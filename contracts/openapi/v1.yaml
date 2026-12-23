@@ -6273,6 +6273,43 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/standing:
+    post:
+      summary: Own monthly place, visits and guardian titles.
+      description: >
+        B-BR-COIN-25. The account of the session in the current month of America/Sao_Paulo, for one
+        city, its state and Brazil, with the visits and order of the monthly ranking. An area without a
+        visit, and an account that the public ranking leaves out, has no place. guardian_of lists the
+        stations that the account leads, also when its public title is off. The answer never names
+        another driver. Session proof in the body; no request signature.
+      operationId: readOwnMonthlyStanding
+      tags: [community]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommunityStandingRequest'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityOwnStanding'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413':
+          description: Command body exceeds its size limit.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/drivers/{public_alias}:
     get:
       summary: Read a public driver profile.
@@ -61206,6 +61243,44 @@ components:
               public_name: {type: [string, 'null'], description: Confirmed public name or null., minLength: 2, maxLength: 40}
               visits: {type: integer, format: int64, minimum: 1}
               has_photo: {type: boolean}
+    CommunityStandingRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, state, municipality_code]
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        state: {type: string, pattern: '^[A-Z]{2}$', example: MT}
+        municipality_code: {type: string, pattern: '^[0-9]{7}$', description: IBGE code of a city of the state., example: '5103403'}
+    CommunityAreaStanding:
+      type: object
+      additionalProperties: false
+      required: [place, visits, visits_above]
+      properties:
+        place: {type: [integer, 'null'], format: int64, minimum: 1, description: Null without a visit in the area or outside the public ranking.}
+        visits: {type: integer, format: int64, minimum: 0}
+        visits_above: {type: [integer, 'null'], format: int64, minimum: 1, description: Visits of the next place above. Null without a place and in the first place.}
+    CommunityOwnStanding:
+      type: object
+      additionalProperties: false
+      required: [month, city, state, brazil, guardian_of]
+      properties:
+        month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
+        city: {$ref: '#/components/schemas/CommunityAreaStanding'}
+        state: {$ref: '#/components/schemas/CommunityAreaStanding'}
+        brazil: {$ref: '#/components/schemas/CommunityAreaStanding'}
+        guardian_of:
+          type: array
+          description: Stations that the account leads, most days first.
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [station_id, station_name, days]
+            properties:
+              station_id: {type: string, format: uuid}
+              station_name: {type: string}
+              days: {type: integer, minimum: 3, maximum: 31}
     StationGuardianView:
       type: object
       additionalProperties: false

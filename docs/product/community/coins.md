@@ -206,9 +206,11 @@ These reads work with the program on or off and never show a balance.
   city and the current month: visits, place in the city, the state and Brazil,
   how many visits the place above has, and the stations it is the guardian of
   with the days counted, also when the public title is off. An account without a
-  visit has no place. An account that the public ranking leaves out gets its
-  visits and no place. The answer never names another driver, and the read works
-  with the program on or off.
+  visit has no place, and an area without a visit has none either. An account
+  that the public ranking leaves out gets its visits and no place. The titles
+  come from the 50 stations where the account has the most days. The answer
+  never names another driver, and the read works with the program on or off. One
+  account reads it at most 30 times at once and then every ten seconds.
 
 ## Use cases
 

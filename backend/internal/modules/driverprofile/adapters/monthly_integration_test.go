@@ -33,10 +33,10 @@ const (
 // contributor, and a has a confirmed public name.
 type monthlyEnv struct {
 	*testing.T
-	admin *pgxpool.Pool
-	http  chi.Router
-	now   time.Time
-	sent  int
+	admin, runtime *pgxpool.Pool
+	http           chi.Router
+	now            time.Time
+	sent           int
 }
 
 func newMonthlyEnv(t *testing.T) *monthlyEnv {
@@ -46,7 +46,7 @@ func newMonthlyEnv(t *testing.T) *monthlyEnv {
 	exec(t, f.Admin, `DELETE FROM community_observation_decisions; DELETE FROM community_observations`)
 	role, secret := f.ProvisionScriptRole(t)
 	pool := f.ScriptRuntimePool(t, role, secret, 4)
-	e := &monthlyEnv{T: t, admin: f.Admin, http: chi.NewRouter(), now: time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)}
+	e := &monthlyEnv{T: t, admin: f.Admin, runtime: pool, http: chi.NewRouter(), now: time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)}
 	MonthlyHandler{Pool: pool, Now: func() time.Time { return e.now }, ShowsGuardian: coins.NewStore(pool, nil).ShowsGuardian}.RegisterRoutes(e.http)
 	return e
 }

@@ -48,22 +48,34 @@ type guardian struct {
 
 var errZone = errors.New("the Brasília time zone is missing")
 
+// parseMonth reads a month of Brasília; an empty value is the month of now.
+func parseMonth(value string, now time.Time) (domain.Month, error) {
+	zone, ok := kernel.LoadTimeZone("America/Sao_Paulo")
+	if !ok {
+		return domain.Month{}, errZone
+	}
+	month, ok := domain.ParseMonth(value, now, zone)
+	if !ok {
+		return domain.Month{}, errInvalid
+	}
+	return month, nil
+}
+
 func (h MonthlyHandler) monthly(w http.ResponseWriter, r *http.Request) {
 	params, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil || len(params["month"]) > 1 || params.Has("month") && params.Get("month") == "" {
 		failure(w, r, errInvalid)
 		return
 	}
-	zone, ok := kernel.LoadTimeZone("America/Sao_Paulo")
-	if !ok {
-		failure(w, r, errZone)
+	month, err := parseMonth(params.Get("month"), h.Now())
+	if err != nil {
+		failure(w, r, err)
 		return
 	}
-	month, ok := domain.ParseMonth(params.Get("month"), h.Now(), zone)
 	params.Del("month")
 	scope, err := query(params.Encode())
-	if !ok || err != nil {
-		failure(w, r, errInvalid)
+	if err != nil {
+		failure(w, r, err)
 		return
 	}
 	rows, err := db.New(database.PerValue{Querier: h.Pool}).MonthlyDrivers(r.Context(), db.MonthlyDriversParams{

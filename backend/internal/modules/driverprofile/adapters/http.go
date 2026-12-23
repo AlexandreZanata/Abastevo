@@ -146,26 +146,37 @@ type upload struct {
 	Publish bool   `json:"publish"`
 }
 
-// signed decodes one bounded command, restores the exact signed bytes and
-// resolves the account from its session and key.
-func (h Handler) signed(r *http.Request, maxBytes int64, dst any, proof *credentials) (Owner, error) {
+// command decodes one bounded JSON command with its session proof and restores
+// the exact bytes, which a signature covers.
+func command(r *http.Request, maxBytes int64, dst any, proof *credentials) error {
 	mimeType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mimeType != "application/json" || r.URL.RawQuery != "" {
-		return Owner{}, errInvalid
+		return errInvalid
 	}
 	raw, err := httpapi.ReadBody(r, maxBytes)
 	if err != nil {
-		return Owner{}, err
+		return err
 	}
 	if httpapi.DecodeJSON(raw, dst) != nil {
-		return Owner{}, errInvalid
+		return errInvalid
 	}
 	var family pgtype.UUID
-	if h.Authenticate == nil || family.Scan(proof.Family) != nil || proof.Token == "" || len(proof.Token) > 512 {
-		return Owner{}, ErrUnauthorized
+	if family.Scan(proof.Family) != nil || proof.Token == "" || len(proof.Token) > 512 {
+		return ErrUnauthorized
 	}
 	r.Body = io.NopCloser(bytes.NewReader(raw))
 	r.ContentLength = int64(len(raw))
+	return nil
+}
+
+// signed resolves the account of a command from its session and key.
+func (h Handler) signed(r *http.Request, maxBytes int64, dst any, proof *credentials) (Owner, error) {
+	if err := command(r, maxBytes, dst, proof); err != nil {
+		return Owner{}, err
+	}
+	if h.Authenticate == nil {
+		return Owner{}, ErrUnauthorized
+	}
 	return h.Authenticate(r, proof.Family, proof.Token)
 }
 

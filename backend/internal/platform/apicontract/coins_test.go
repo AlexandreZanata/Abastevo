@@ -90,3 +90,30 @@ func visit(t *testing.T, schema *openapi3.Schema, body string) error {
 	}
 	return schema.VisitJSON(value)
 }
+
+// The own standing is private, takes the session and names nobody else
+// (B-BR-COIN-25).
+func TestOwnStandingContract(t *testing.T) {
+	doc, _ := companyRoutes(t)
+	item := doc.Paths.Value("/v1/community/drivers/standing")
+	if item == nil || item.Post == nil || len(item.Operations()) != 1 {
+		t.Fatal("POST only")
+	}
+	for _, status := range []int{200, 400, 401, 413, 429, 503} {
+		if item.Post.Responses.Status(status) == nil {
+			t.Errorf("no %d", status)
+		}
+	}
+	view := doc.Components.Schemas["CommunityOwnStanding"].Value
+	const area = `{"place":2,"visits":3,"visits_above":4}`
+	for body, valid := range map[string]bool{
+		`{"month":"2026-12","city":` + area + `,"state":` + area + `,"brazil":{"place":null,"visits":0,"visits_above":null},"guardian_of":[]}`:                                                               true,
+		`{"month":"2026-12","city":` + area + `,"state":` + area + `,"brazil":` + area + `,"guardian_of":[{"station_id":"11111111-1111-4111-8111-111111111111","station_name":"Posto","days":3}]}`:           true,
+		`{"month":"2026-12","city":` + area + `,"state":` + area + `,"brazil":{"place":2,"visits":3,"visits_above":4,"public_alias_above":"aaaa-2222-aaaa"},"guardian_of":[]}`:                               false,
+		`{"month":"2026-12","city":` + area + `,"state":` + area + `,"brazil":` + area + `,"guardian_of":[{"station_id":"11111111-1111-4111-8111-111111111111","station_name":"Posto","days":3,"rival":1}]}`: false,
+	} {
+		if (visit(t, view, body) == nil) != valid {
+			t.Errorf("%s: valid %v expected", body, valid)
+		}
+	}
+}

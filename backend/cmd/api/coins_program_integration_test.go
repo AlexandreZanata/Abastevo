@@ -182,6 +182,21 @@ func TestCoinsRoutesThroughTheComposedAPI(t *testing.T) {
 		exchange().Refused(http.StatusConflict, "coins.insufficient")
 	})
 
+	// B-BR-COIN-25: the session alone opens the own place, and no other one.
+	t.Run("standing", func(t *testing.T) {
+		m, stranger := e2e.NewMember(t, target), e2e.NewMember(t, target)
+		const path = "/v1/community/drivers/standing"
+		city := e2e.Body{"state": "MT", "municipality_code": "5103403"}
+		answer := m.Post(path, m.Session().With(city)).Want(http.StatusOK).
+			Is("city.place", nil, "city.visits", 0, "brazil.place", nil, "brazil.visits_above", nil, "guardian_of", []any{})
+		if got := answer.Header.Get("Cache-Control"); got != "private, no-store" {
+			t.Errorf("Cache-Control %q", got)
+		}
+		m.Post(path, city).Refused(http.StatusUnauthorized, "driver-profile.unauthorized")
+		m.Post(path, city.With(e2e.Body{"family_id": m.Family, "access_token": stranger.Access})).Refused(http.StatusUnauthorized, "driver-profile.unauthorized")
+		m.Post(path, m.Session()).Refused(http.StatusBadRequest, "driver-profile.invalid")
+	})
+
 	// B-BR-COIN-19: the same data behind an API with the program off.
 	t.Run("off", func(t *testing.T) {
 		on, off := target, c.start(t, "false")
@@ -203,8 +218,13 @@ func TestCoinsRoutesThroughTheComposedAPI(t *testing.T) {
 			return m.Send(other)
 		}
 		reader := e2e.NewClient(t, off)
+		// The missions say the amount only while the program is on (B-BR-COIN-22).
+		const missions = "/v1/community/missions?state=MT&municipality_code=5103403"
+		e2e.NewClient(t, on).Get(missions).Want(http.StatusOK).Is("coins", coinsdomain.CoinsStaleStation)
+		reader.Get(missions).Want(http.StatusOK).Is("coins", nil)
 		reader.Post("/v1/coins/wallet", m.Session()).Want(http.StatusOK).Is("enabled", false, "balance", 100)
 		reader.Post("/v1/coins/ledger", m.Session()).Want(http.StatusOK).Is("items.0.balance_after", 100)
+		reader.Post("/v1/community/drivers/standing", m.Session().With(e2e.Body{"state": "MT", "municipality_code": "5103403"})).Want(http.StatusOK).Is("city.visits", 0)
 		signed(join, accept(e2e.NewID(t))).Refused(http.StatusServiceUnavailable, "coins.off")
 		signed(redeem, e2e.Body{"operation_id": e2e.NewID(t), "offer": "premium-7d"}).Refused(http.StatusServiceUnavailable, "coins.off")
 		signed("/v1/coins/leave", e2e.Body{}).Want(http.StatusOK).Is("joined", false)
