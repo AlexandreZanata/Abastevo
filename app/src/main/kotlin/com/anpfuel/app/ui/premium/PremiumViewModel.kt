@@ -246,7 +246,7 @@ class PremiumViewModel @Inject constructor(
         other != null && provider == other.provider && accountBinding == other.accountBinding &&
             products.map { it.productId }.toSet() == other.products.map { it.productId }.toSet()
 
-    /** Ad-earned time is not a subscription (B-BR-ADS-06): a pending purchase stays pending. */
+    /** Earned time is not a subscription (B-BR-ADS-06, B-BR-COIN-16): a pending purchase stays pending. */
     private fun PremiumStatus.hasSubscription(): Boolean =
         hasPaidSource || purchaseEligibility() == PurchaseEligibility.MANAGED_IN_STORE
 
