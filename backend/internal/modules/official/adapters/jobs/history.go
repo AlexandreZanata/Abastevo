@@ -236,8 +236,14 @@ func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum strin
 	begun, err := h.Import.BeginRun(ctx, odomain.ImportKey{
 		SourceURL: sourceURL, SourceChecksum: checksum, ParserVersion: ParserVersion,
 	}, start, end)
-	if err != nil || begun.NoOp {
+	if err != nil {
 		return err
+	}
+	if begun.NoOp {
+		if _, err := h.Import.CurrentRevision(ctx, start, end); !errors.Is(err, odomain.ErrUnknownRevision) {
+			return err // The weekly import published it in the meantime.
+		}
+		return fmt.Errorf("history: the week of %s was refused before and waits for a person", start.Format("2006-01-02"))
 	}
 	prices := week.place(known, func(row normalizedRow) string {
 		week.tally.Leave(row.Row.Product)
@@ -246,8 +252,15 @@ func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum strin
 	if _, err := h.Import.StageBatch(ctx, begun.RevisionID, prices, &week.tally); err != nil {
 		return err
 	}
-	_, err = h.Import.FinishWeek(ctx, begun.RunID, begun.RevisionID, &week.tally, &cities)
-	return err
+	done, err := h.Import.FinishPastWeek(ctx, begun.RunID, begun.RevisionID, &week.tally, &cities)
+	if err != nil {
+		return err
+	}
+	// Nobody waits for a past week, so a refusal has to end as a dead job.
+	if !done.Published && done.Verdict.Reason != "superseded" {
+		return fmt.Errorf("history: the week of %s was refused: %s", start.Format("2006-01-02"), done.Verdict.Reason)
+	}
+	return nil
 }
 
 // keepWindow quarantines the rows collected outside the survey week.

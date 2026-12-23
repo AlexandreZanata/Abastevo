@@ -28,6 +28,19 @@ type CityWeek struct {
 	MaxMilli         int64
 }
 
+// CitySellers counts the sellers of each city, each once whatever it sells.
+func CitySellers(rows []CityObservation) map[string]int {
+	type seller struct{ city, station string }
+	seen, out := map[seller]bool{}, map[string]int{}
+	for _, row := range rows {
+		if key := (seller{row.MunicipalityCode, row.Station}); !seen[key] {
+			seen[key] = true
+			out[row.MunicipalityCode]++
+		}
+	}
+	return out
+}
+
 // CityWeeks averages the sheet by city and fuel (B-BR-HIST-04). Each station
 // counts once, with its newest collection and, on the same day, its first row.
 func CityWeeks(rows []CityObservation) []CityWeek {

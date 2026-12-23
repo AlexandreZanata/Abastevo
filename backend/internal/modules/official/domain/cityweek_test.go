@@ -53,3 +53,15 @@ func TestReviewCountsTheRowsOfUnlistedSellers(t *testing.T) {
 		t.Errorf("drop = %+v", got)
 	}
 }
+
+func TestCitySellersCountsEachSellerOnce(t *testing.T) {
+	got := CitySellers([]CityObservation{
+		{MunicipalityCode: "5107602", Station: "a", Product: "ETHANOL"},
+		{MunicipalityCode: "5107602", Station: "a", Product: "GASOLINE_REGULAR"},
+		{MunicipalityCode: "5107602", Station: "b", Product: "ETHANOL"},
+		{MunicipalityCode: "1100122", Station: "a", Product: "ETHANOL"},
+	})
+	if want := map[string]int{"5107602": 2, "1100122": 1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("sellers = %v, want %v", got, want)
+	}
+}

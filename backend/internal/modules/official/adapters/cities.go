@@ -4,11 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	official "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/official"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
@@ -18,6 +15,9 @@ import (
 type CitySnapshot struct {
 	SourceChecksum string
 	Weeks          []domain.CityWeek
+	// Sellers counts the sellers of the sheet, CitySellers those of each city.
+	Sellers     int
+	CitySellers map[string]int
 	// Stations maps a directory station to its municipality code.
 	Stations map[string]string
 	// UnknownRows counts rows whose city is not in the IBGE table.
@@ -65,15 +65,18 @@ func (im *Importer) AttachCities(ctx context.Context, revisionID string, cities 
 	if done, err := q.RevisionHasCityWeeks(ctx, revUUID); err != nil || done {
 		return false, err
 	}
-	if err := storeCities(ctx, q, rev, cities); err != nil {
+	// Only the weekly import published weeks without averages, and it lists every
+	// seller in the directory.
+	if err := storeCities(ctx, q, rev, cities, false); err != nil {
 		return false, err
 	}
 	return true, tx.Commit(ctx)
 }
 
-func storeCities(ctx context.Context, q *official.Queries, rev official.OfficialRevision, cities CitySnapshot) error {
+func storeCities(ctx context.Context, q *official.Queries, rev official.OfficialRevision, cities CitySnapshot, unlisted bool) error {
 	created, err := q.CreateCityWeekSource(ctx, official.CreateCityWeekSourceParams{
 		RevisionID: rev.ID, SourceChecksum: cities.SourceChecksum, UnknownCityRows: int32(cities.UnknownRows),
+		HasUnlisted: unlisted, Sellers: int32(cities.Sellers),
 	})
 	if err := checkedRows(created, err, "create city averages"); err != nil {
 		return err
@@ -92,19 +95,19 @@ func storeCities(ctx context.Context, q *official.Queries, rev official.Official
 	if _, err := q.InsertCityWeeks(ctx, weeks); err != nil {
 		return err
 	}
-	stations, codes := make([]pgtype.UUID, 0, len(cities.Stations)), make([]string, 0, len(cities.Stations))
-	// One order for every writer, so two weeks never wait for each other in a circle.
-	for _, station := range slices.Sorted(maps.Keys(cities.Stations)) {
-		code := cities.Stations[station]
+	places := official.InsertCityWeekStationsParams{RevisionID: rev.ID}
+	for code, sellers := range cities.CitySellers {
+		places.MunicipalityCodes = append(places.MunicipalityCodes, code)
+		places.SellerCounts = append(places.SellerCounts, int32(sellers))
+	}
+	for station, code := range cities.Stations {
 		id, err := mustUUID(station)
 		if err != nil {
 			return err
 		}
-		stations, codes = append(stations, id), append(codes, code)
+		places.StationIds, places.StationCodes = append(places.StationIds, id), append(places.StationCodes, code)
 	}
-	_, err = q.UpsertStationCities(ctx, official.UpsertStationCitiesParams{
-		StationIds: stations, MunicipalityCodes: codes, SurveyStart: rev.SurveyStart,
-	})
+	_, err = q.InsertCityWeekStations(ctx, places)
 	return err
 }
 

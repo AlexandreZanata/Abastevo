@@ -71,6 +71,13 @@ type OfficialCityWeekSource struct {
 	ComputedAt      pgtype.Timestamptz `json:"computed_at"`
 }
 
+type OfficialCityWeekStation struct {
+	RevisionID       pgtype.UUID   `json:"revision_id"`
+	MunicipalityCode string        `json:"municipality_code"`
+	SellerCount      int32         `json:"seller_count"`
+	StationIds       []pgtype.UUID `json:"station_ids"`
+}
+
 type OfficialCurrentRevision struct {
 	SurveyStart pgtype.Date        `json:"survey_start"`
 	SurveyEnd   pgtype.Date        `json:"survey_end"`
@@ -120,14 +127,6 @@ type OfficialRevision struct {
 	PublishedAt          pgtype.Timestamptz `json:"published_at"`
 	SupersedesRevisionID pgtype.UUID        `json:"supersedes_revision_id"`
 	Status               string             `json:"status"`
-}
-
-type OfficialStationCity struct {
-	StationID        pgtype.UUID        `json:"station_id"`
-	MunicipalityCode string             `json:"municipality_code"`
-	FirstWeek        pgtype.Date        `json:"first_week"`
-	LastWeek         pgtype.Date        `json:"last_week"`
-	SeenAt           pgtype.Timestamptz `json:"seen_at"`
 }
 
 type OfficialStationPrice struct {

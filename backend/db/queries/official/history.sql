@@ -16,9 +16,12 @@ SELECT unnest(@ids::uuid[]), @revision_id::uuid, unnest(@station_ids::uuid[]),
     unnest(@raw_price_texts::text[]), unnest(@collected_days::date[]), unnest(@source_rows::integer[]);
 
 -- name: CreateCityWeekSource :execrows
+-- With sellers that are not in the directory the stored rows are only a part of
+-- the week, so the sellers of the sheet are counted.
 INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows, station_count)
 VALUES (@revision_id, @source_checksum, @unknown_city_rows,
-    (SELECT count(DISTINCT station_id) FROM official_station_prices WHERE revision_id = @revision_id))
+    CASE WHEN @has_unlisted::boolean THEN @sellers::integer
+        ELSE (SELECT count(DISTINCT station_id) FROM official_station_prices WHERE revision_id = @revision_id) END)
 ON CONFLICT (revision_id) DO NOTHING;
 
 -- name: InsertCityWeeks :execrows
@@ -29,15 +32,16 @@ SELECT @revision_id::uuid, unnest(@municipality_codes::text[]), unnest(@fuel_pro
     unnest(@units::text[]), unnest(@station_counts::integer[]), unnest(@observation_counts::integer[]),
     unnest(@sums::bigint[]), unnest(@minimums::bigint[]), unnest(@maximums::bigint[]);
 
--- name: UpsertStationCities :execrows
--- The order in which the weeks arrive changes nothing. Only a week that is not
--- older than the last one moves seen_at.
-INSERT INTO official_station_cities AS known (station_id, municipality_code, first_week, last_week, seen_at)
-SELECT unnest(@station_ids::uuid[]), unnest(@municipality_codes::text[]), @survey_start::date, @survey_start::date, clock_timestamp()
-ON CONFLICT (station_id, municipality_code) DO UPDATE
-SET first_week = LEAST(known.first_week, EXCLUDED.first_week),
-    last_week = GREATEST(known.last_week, EXCLUDED.last_week),
-    seen_at = CASE WHEN EXCLUDED.last_week >= known.last_week THEN EXCLUDED.seen_at ELSE known.seen_at END;
+-- name: InsertCityWeekStations :execrows
+-- A city without a station of the directory keeps an empty list.
+INSERT INTO official_city_week_stations (revision_id, municipality_code, seller_count, station_ids)
+SELECT @revision_id::uuid, city.code, city.sellers, COALESCE(placed.stations, '{}')
+FROM (SELECT unnest(@municipality_codes::text[]) AS code, unnest(@seller_counts::integer[]) AS sellers) AS city
+LEFT JOIN (
+    SELECT s.code, array_agg(s.station ORDER BY s.station) AS stations
+    FROM (SELECT unnest(@station_ids::uuid[]) AS station, unnest(@station_codes::text[]) AS code) AS s
+    GROUP BY s.code
+) AS placed ON placed.code = city.code;
 
 -- name: RevisionHasCityWeeks :one
 SELECT EXISTS (SELECT 1 FROM official_city_week_sources WHERE revision_id = @revision_id);
@@ -62,11 +66,15 @@ WITH weeks AS MATERIALIZED (
     FROM weeks AS w
     JOIN official_city_weeks AS m ON m.revision_id = w.revision_id
     WHERE w.age <= 52
-), home AS MATERIALIZED (
-    SELECT DISTINCT ON (station_id) station_id, municipality_code,
-        count(*) OVER (PARTITION BY station_id) > 1 AS moved
-    FROM official_station_cities
-    ORDER BY station_id, last_week DESC, seen_at DESC
+), place AS MATERIALIZED (
+    SELECT w.age, unnest(c.station_ids) AS station_id, c.municipality_code
+    FROM weeks AS w
+    JOIN official_city_week_stations AS c ON c.revision_id = w.revision_id
+    WHERE w.age < 52
+), home AS (
+    SELECT DISTINCT ON (station_id) station_id, municipality_code
+    FROM place
+    ORDER BY station_id, age
 ), latest AS (
     SELECT p.station_id, p.fuel_product, p.unit, p.amount_milli_brl, w.age, w.survey_start
     FROM weeks AS w
@@ -78,19 +86,8 @@ WITH weeks AS MATERIALIZED (
         ORDER BY o.fuel_product, o.unit, o.station_id, o.collected_on DESC, o.id
     ) AS p
     WHERE w.age < 52
-), placed AS (
-    SELECT l.*, h.municipality_code AS home_code,
-        CASE WHEN h.moved THEN (
-            SELECT s.municipality_code
-            FROM official_station_cities AS s
-            WHERE s.station_id = l.station_id AND l.survey_start BETWEEN s.first_week AND s.last_week
-            ORDER BY s.first_week DESC, s.seen_at DESC
-            LIMIT 1
-        ) ELSE h.municipality_code END AS week_code
-    FROM latest AS l
-    JOIN home AS h ON h.station_id = l.station_id
 ), station AS (
-    SELECT l.station_id, l.fuel_product, l.unit, l.home_code AS municipality_code,
+    SELECT l.station_id, l.fuel_product, l.unit, h.municipality_code,
         (min(ARRAY[l.age, l.amount_milli_brl]))[2] AS last_amount, -- Of the lowest age.
         max(l.survey_start) AS last_start,
         count(c.mean) FILTER (WHERE l.age < 4) AS weeks_4,
@@ -99,10 +96,12 @@ WITH weeks AS MATERIALIZED (
         round(avg(l.amount_milli_brl - c.mean) FILTER (WHERE l.age < 4)) AS deviation_4,
         round(avg(l.amount_milli_brl - c.mean) FILTER (WHERE l.age < 12)) AS deviation_12,
         round(avg(l.amount_milli_brl - c.mean)) AS deviation_52
-    FROM placed AS l
-    LEFT JOIN city AS c ON c.age = l.age AND c.municipality_code = l.week_code
+    FROM latest AS l
+    JOIN home AS h ON h.station_id = l.station_id
+    LEFT JOIN place AS w ON w.age = l.age AND w.station_id = l.station_id
+    LEFT JOIN city AS c ON c.age = l.age AND c.municipality_code = w.municipality_code
         AND c.fuel_product = l.fuel_product AND c.unit = l.unit
-    GROUP BY l.station_id, l.fuel_product, l.unit, l.home_code
+    GROUP BY l.station_id, l.fuel_product, l.unit, h.municipality_code
 ), trend AS (
     SELECT municipality_code, fuel_product, unit,
         max(station_count) FILTER (WHERE age = 0) AS stations,

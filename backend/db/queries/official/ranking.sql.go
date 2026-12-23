@@ -14,7 +14,8 @@ import (
 const currentRankingRevision = `-- name: CurrentRankingRevision :one
 
 SELECT r.id, r.survey_start, r.survey_end, r.published_at,
-    run.source_url, run.source_checksum
+    run.source_url, run.source_checksum,
+    COALESCE(run.error_summary ? 'unlisted', FALSE)::boolean AS has_unlisted
 FROM official_current_revisions AS c
 JOIN official_revisions AS r ON r.id = c.revision_id
 JOIN official_import_runs AS run ON run.id = r.import_run_id
@@ -31,6 +32,7 @@ type CurrentRankingRevisionRow struct {
 	PublishedAt    pgtype.Timestamptz `json:"published_at"`
 	SourceUrl      string             `json:"source_url"`
 	SourceChecksum string             `json:"source_checksum"`
+	HasUnlisted    bool               `json:"has_unlisted"`
 }
 
 // Owned by official. MEX-28 server-side ANP weekly ranking; no HTTP route.
@@ -44,8 +46,92 @@ func (q *Queries) CurrentRankingRevision(ctx context.Context, surveyWeekStart pg
 		&i.PublishedAt,
 		&i.SourceUrl,
 		&i.SourceChecksum,
+		&i.HasUnlisted,
 	)
 	return i, err
+}
+
+const rankingCityWeekSellers = `-- name: RankingCityWeekSellers :one
+SELECT COALESCE(SUM(seller_count), 0)::bigint AS source_stations
+FROM official_city_week_stations
+WHERE revision_id = $1::uuid
+    AND municipality_code BETWEEN $2::text AND $3::text
+`
+
+type RankingCityWeekSellersParams struct {
+	RevisionID pgtype.UUID `json:"revision_id"`
+	FirstCode  string      `json:"first_code"`
+	LastCode   string      `json:"last_code"`
+}
+
+func (q *Queries) RankingCityWeekSellers(ctx context.Context, arg RankingCityWeekSellersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, rankingCityWeekSellers, arg.RevisionID, arg.FirstCode, arg.LastCode)
+	var source_stations int64
+	err := row.Scan(&source_stations)
+	return source_stations, err
+}
+
+const rankingCityWeeks = `-- name: RankingCityWeeks :many
+SELECT municipality_code, station_count, sum_milli_brl, min_milli_brl, max_milli_brl, observation_count
+FROM official_city_weeks
+WHERE revision_id = $1::uuid
+    AND municipality_code BETWEEN $2::text AND $3::text
+    AND fuel_product = $4::text
+    AND unit = $5::text
+ORDER BY municipality_code
+`
+
+type RankingCityWeeksParams struct {
+	RevisionID  pgtype.UUID `json:"revision_id"`
+	FirstCode   string      `json:"first_code"`
+	LastCode    string      `json:"last_code"`
+	FuelProduct string      `json:"fuel_product"`
+	Unit        string      `json:"unit"`
+}
+
+type RankingCityWeeksRow struct {
+	MunicipalityCode string `json:"municipality_code"`
+	StationCount     int32  `json:"station_count"`
+	SumMilliBrl      int64  `json:"sum_milli_brl"`
+	MinMilliBrl      int64  `json:"min_milli_brl"`
+	MaxMilliBrl      int64  `json:"max_milli_brl"`
+	ObservationCount int32  `json:"observation_count"`
+}
+
+// A past week stores rows only of sellers that are in the directory. Its
+// averages were counted from the whole sheet (B-BR-HIST-04). The first two
+// digits of a municipality code are the state.
+func (q *Queries) RankingCityWeeks(ctx context.Context, arg RankingCityWeeksParams) ([]RankingCityWeeksRow, error) {
+	rows, err := q.db.Query(ctx, rankingCityWeeks,
+		arg.RevisionID,
+		arg.FirstCode,
+		arg.LastCode,
+		arg.FuelProduct,
+		arg.Unit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RankingCityWeeksRow
+	for rows.Next() {
+		var i RankingCityWeeksRow
+		if err := rows.Scan(
+			&i.MunicipalityCode,
+			&i.StationCount,
+			&i.SumMilliBrl,
+			&i.MinMilliBrl,
+			&i.MaxMilliBrl,
+			&i.ObservationCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rankingMunicipalityAggregates = `-- name: RankingMunicipalityAggregates :many

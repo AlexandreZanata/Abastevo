@@ -1,19 +1,11 @@
 -- 000380: twenty-four months of weekly prices (B-BR-HIST-01 to 10).
--- Facts stay append-only. The city averages belong to one published revision
--- and never change; the last two tables are projections that every publication
--- can build again from the facts.
-
--- The history of one station is read from here, newest first, without visiting
--- each week.
-CREATE INDEX official_station_prices_station_idx
-    ON official_station_prices (station_id, collected_on DESC);
--- The surveyed stations of a place in one week. It takes the place of the wide
--- index on the same first columns, dropped at the end of this file.
-CREATE INDEX official_station_prices_revision_station_idx
-    ON official_station_prices (revision_id, station_id);
+-- Facts stay append-only. The averages and the places of a week belong to one
+-- published revision and never change; the last table is a projection that every
+-- publication can build again from the facts.
 
 -- One row says that the averages of this revision are complete, from which bytes
--- of the source they were counted, and how many directory stations have a price.
+-- of the source they were counted, and how many stations have a price: those
+-- of the directory, or every seller when the directory lacks some of them.
 CREATE TABLE official_city_week_sources (
     revision_id UUID PRIMARY KEY REFERENCES official_revisions (id) ON DELETE RESTRICT,
     source_checksum TEXT NOT NULL,
@@ -40,17 +32,15 @@ CREATE TABLE official_city_weeks (
     CHECK (sum_milli_brl BETWEEN min_milli_brl * station_count AND max_milli_brl * station_count)
 );
 
--- The cities in which the sheets place a station, each with its first and last
--- survey week. The weeks may arrive in any order. seen_at decides between two
--- cities of the same last week: a corrected sheet is read after the first one.
-CREATE TABLE official_station_cities (
-    station_id UUID NOT NULL REFERENCES directory_stations (id) ON DELETE RESTRICT,
+-- Who was in each city in that week: how many sellers the sheet has there, of any
+-- fuel, and which of them are in the directory. The city of a station is read
+-- from the current sheet of the week, so a corrected sheet leaves nothing behind.
+CREATE TABLE official_city_week_stations (
+    revision_id UUID NOT NULL REFERENCES official_city_week_sources (revision_id) ON DELETE RESTRICT,
     municipality_code TEXT NOT NULL CHECK (municipality_code ~ '^[0-9]{7}$'),
-    first_week DATE NOT NULL,
-    last_week DATE NOT NULL,
-    seen_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (station_id, municipality_code),
-    CHECK (last_week >= first_week)
+    seller_count INTEGER NOT NULL CHECK (seller_count > 0),
+    station_ids UUID[] NOT NULL,
+    PRIMARY KEY (revision_id, municipality_code)
 );
 
 -- What the price of a station usually is beside the average of its city, and
@@ -81,6 +71,3 @@ CREATE TABLE official_price_comparisons (
     CHECK ((weeks_52 = 0) = (deviation_52_milli_brl IS NULL)),
     CHECK (city_mean_milli_brl IS NULL OR city_stations IS NOT NULL)
 );
-
--- Last, because it stops every read of the prices until this file is committed.
-DROP INDEX official_station_prices_natural_idx;

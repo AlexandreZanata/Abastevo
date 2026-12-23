@@ -3,6 +3,7 @@ package read
 import (
 	"context"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -10,6 +11,7 @@ import (
 
 	official "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/official"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
 // ResolveRankingRevision resolves the current published revision for one ANP
@@ -34,6 +36,7 @@ func (r *Reader) ResolveRankingRevision(ctx context.Context, surveyWeekStart str
 		PublishedAt:     rankingPublishedAt(revision.PublishedAt),
 		SourceURL:       revision.SourceUrl,
 		SourceChecksum:  revision.SourceChecksum,
+		Unlisted:        revision.HasUnlisted,
 	}, nil
 }
 
@@ -49,6 +52,9 @@ func (r *Reader) ReadRankingAt(ctx context.Context, q application.RankingQuery, 
 	scoped := rankingQueries{official.New(r.pool)}
 	uf, municipality := rankingGeographyFilters(q)
 	read := func(ctx context.Context) (rankingCoverage, error) {
+		if revision.Unlisted {
+			return scoped.sheetCoverage(ctx, q, revUUID)
+		}
 		return scoped.coverage(ctx, q, revUUID)
 	}
 	var coverage rankingCoverage
@@ -193,6 +199,47 @@ func (s rankingQueries) coverage(ctx context.Context, q application.RankingQuery
 		}
 	}
 	return out, nil
+}
+
+// sheetCoverage is coverage for a week with sellers out of the directory: it
+// reads the averages counted from the whole sheet (B-BR-HIST-04). Such a week is
+// stored only with its averages.
+func (s rankingQueries) sheetCoverage(ctx context.Context, q application.RankingQuery, revision pgtype.UUID) (rankingCoverage, error) {
+	uf, municipality := rankingGeographyFilters(q)
+	first, last := "0000000", "9999999"
+	if uf != "" {
+		state, ok := municipalities.StateCode(uf)
+		if !ok {
+			return rankingCoverage{}, nil
+		}
+		first, last = state+"00000", state+"99999"
+	}
+	if municipality != "" {
+		if municipality < first || municipality > last {
+			return rankingCoverage{}, nil
+		}
+		first, last = municipality, municipality
+	}
+	rows, err := s.q.RankingCityWeeks(ctx, official.RankingCityWeeksParams{
+		RevisionID: revision, FirstCode: first, LastCode: last, FuelProduct: q.Product.Fuel, Unit: q.Product.Unit,
+	})
+	if err != nil {
+		return rankingCoverage{}, err
+	}
+	out := rankingCoverage{municipalities: make([]application.MunicipalityAggregate, 0, len(rows))}
+	for _, row := range rows {
+		city, _ := municipalities.ByCode(row.MunicipalityCode)
+		out.sourceObservations += int64(row.ObservationCount)
+		out.municipalities = append(out.municipalities, application.MunicipalityAggregate{
+			State: city.UF, MunicipalityCode: row.MunicipalityCode, SumMilliBrl: row.SumMilliBrl,
+			ObservationCount: int64(row.StationCount), MinMilliBrl: row.MinMilliBrl, MaxMilliBrl: row.MaxMilliBrl,
+		})
+	}
+	sort.SliceStable(out.municipalities, func(i, j int) bool { return out.municipalities[i].State < out.municipalities[j].State })
+	out.sourceStations, err = s.q.RankingCityWeekSellers(ctx, official.RankingCityWeekSellersParams{
+		RevisionID: revision, FirstCode: first, LastCode: last,
+	})
+	return out, err
 }
 
 func (s rankingQueries) rankingMunicipalityAggregates(ctx context.Context, p official.RankingMunicipalityAggregatesParams) ([]official.RankingMunicipalityAggregatesRow, error) {

@@ -585,8 +585,9 @@ paths:
       - Prices
       operationId: getCommercialStationPrices
       summary: Get latest official ANP prices for a station
-      description: Returns the latest published official ANP survey values in exact integer milli-BRL. Community data is excluded
-        from MVP v1. Requires `prices.read`.
+      description: Returns the newest official ANP value of each fuel from the last 12 survey weeks, in exact integer milli-BRL.
+        An empty list means that ANP did not survey the station in that time; older values are in the price history. Community data
+        is excluded from MVP v1. Requires `prices.read`.
       parameters:
       - $ref: '#/components/parameters/StationID'
       - $ref: '#/components/parameters/FuelProductQuery'
@@ -2573,7 +2574,7 @@ components:
         generated_at:
           type: string
           format: date-time
-      description: Latest official ANP prices response for one station.
+      description: Official ANP prices of one station from the last 12 survey weeks.
       example:
         station_id: "00000000-0000-4000-8000-000000000101"
         items:

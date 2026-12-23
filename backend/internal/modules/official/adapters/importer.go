@@ -476,6 +476,17 @@ func (im *Importer) FinishRun(ctx context.Context, runID, revisionID string, q *
 // FinishWeek is FinishRun with the city averages of the same sheet. They are
 // stored in the publishing transaction, or not at all.
 func (im *Importer) FinishWeek(ctx context.Context, runID, revisionID string, q *domain.QuarantineTally, cities *CitySnapshot) (FinishResult, error) {
+	return im.finishWeek(ctx, runID, revisionID, q, cities, false)
+}
+
+// FinishPastWeek is FinishWeek for a week that arrives out of order. Its rows are
+// compared only with the week right before it: when that one is still missing,
+// an older one says nothing about this week (B-BR-HIST-11).
+func (im *Importer) FinishPastWeek(ctx context.Context, runID, revisionID string, q *domain.QuarantineTally, cities *CitySnapshot) (FinishResult, error) {
+	return im.finishWeek(ctx, runID, revisionID, q, cities, true)
+}
+
+func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q *domain.QuarantineTally, cities *CitySnapshot, past bool) (FinishResult, error) {
 	revUUID, err := mustUUID(revisionID)
 	if err != nil {
 		return FinishResult{}, domain.ErrUnknownRevision
@@ -570,12 +581,16 @@ func (im *Importer) FinishWeek(ctx context.Context, runID, revisionID string, q 
 	} else {
 		// First publication for this window: compare against the previous
 		// chronological week, not whatever happened to publish most recently.
-		if prev, err := tq.GetLatestPublishedRevisionBeforeWindow(ctx, rev.SurveyStart); err == nil {
+		prev, err := tq.GetLatestPublishedRevisionBeforeWindow(ctx, rev.SurveyStart)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+		case err != nil:
+			return FinishResult{}, err
+		case past && !prev.SurveyEnd.Time.AddDate(0, 0, 1).Equal(rev.SurveyStart.Time):
+		default:
 			if n, err := tq.CountRevisionRows(ctx, prev.ID); err == nil {
 				prevTotal, hasPrev = n, true
 			}
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return FinishResult{}, err
 		}
 	}
 	current, currentExists, err := currentPointer(ctx, tq, rev)
@@ -658,7 +673,7 @@ func (im *Importer) FinishWeek(ctx context.Context, runID, revisionID string, q 
 			return FinishResult{}, err
 		}
 		if cities != nil {
-			if err := storeCities(ctx, tq, rev, *cities); err != nil {
+			if err := storeCities(ctx, tq, rev, *cities, unlisted > 0); err != nil {
 				return FinishResult{}, err
 			}
 		}

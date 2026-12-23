@@ -553,6 +553,10 @@ write(
         <ul>
           <li>Histórico de preços: cada linha traz <code>current</code>. Uma semana corrigida mantém as linhas das revisões anteriores com <code>current: false</code>; use as linhas <code>current: true</code>.</li>
         </ul>
+        <h3>Alterado</h3>
+        <ul>
+          <li><code>/v1/data/stations/{station_id}/prices</code> responde o preço mais novo das últimas 12 semanas de pesquisa. Lista vazia quer dizer que a ANP não pesquisou o posto nesse período; os preços mais antigos ficam no histórico.</li>
+        </ul>
         <h3>Corrigido</h3>
         <ul>
           <li>Paginação de <code>/v1/data/stations/changes</code>, <code>/v1/data/stations/nearby</code> e <code>/v1/data/revisions</code>: seguir <code>next_cursor</code> até o fim entrega cada linha uma única vez. Cursores emitidos antes desta versão respondem <code>400 api.invalid_parameter</code>; recomece a lista sem cursor. Em <code>/nearby</code> o cursor vale só para os mesmos <code>lat</code> e <code>lon</code>.</li>

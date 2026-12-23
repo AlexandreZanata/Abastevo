@@ -14,7 +14,8 @@ import (
 const createCityWeekSource = `-- name: CreateCityWeekSource :execrows
 INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows, station_count)
 VALUES ($1, $2, $3,
-    (SELECT count(DISTINCT station_id) FROM official_station_prices WHERE revision_id = $1))
+    CASE WHEN $4::boolean THEN $5::integer
+        ELSE (SELECT count(DISTINCT station_id) FROM official_station_prices WHERE revision_id = $1) END)
 ON CONFLICT (revision_id) DO NOTHING
 `
 
@@ -22,10 +23,54 @@ type CreateCityWeekSourceParams struct {
 	RevisionID      pgtype.UUID `json:"revision_id"`
 	SourceChecksum  string      `json:"source_checksum"`
 	UnknownCityRows int32       `json:"unknown_city_rows"`
+	HasUnlisted     bool        `json:"has_unlisted"`
+	Sellers         int32       `json:"sellers"`
 }
 
+// With sellers that are not in the directory the stored rows are only a part of
+// the week, so the sellers of the sheet are counted.
 func (q *Queries) CreateCityWeekSource(ctx context.Context, arg CreateCityWeekSourceParams) (int64, error) {
-	result, err := q.db.Exec(ctx, createCityWeekSource, arg.RevisionID, arg.SourceChecksum, arg.UnknownCityRows)
+	result, err := q.db.Exec(ctx, createCityWeekSource,
+		arg.RevisionID,
+		arg.SourceChecksum,
+		arg.UnknownCityRows,
+		arg.HasUnlisted,
+		arg.Sellers,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertCityWeekStations = `-- name: InsertCityWeekStations :execrows
+INSERT INTO official_city_week_stations (revision_id, municipality_code, seller_count, station_ids)
+SELECT $1::uuid, city.code, city.sellers, COALESCE(placed.stations, '{}')
+FROM (SELECT unnest($2::text[]) AS code, unnest($3::integer[]) AS sellers) AS city
+LEFT JOIN (
+    SELECT s.code, array_agg(s.station ORDER BY s.station) AS stations
+    FROM (SELECT unnest($4::uuid[]) AS station, unnest($5::text[]) AS code) AS s
+    GROUP BY s.code
+) AS placed ON placed.code = city.code
+`
+
+type InsertCityWeekStationsParams struct {
+	RevisionID        pgtype.UUID   `json:"revision_id"`
+	MunicipalityCodes []string      `json:"municipality_codes"`
+	SellerCounts      []int32       `json:"seller_counts"`
+	StationIds        []pgtype.UUID `json:"station_ids"`
+	StationCodes      []string      `json:"station_codes"`
+}
+
+// A city without a station of the directory keeps an empty list.
+func (q *Queries) InsertCityWeekStations(ctx context.Context, arg InsertCityWeekStationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertCityWeekStations,
+		arg.RevisionID,
+		arg.MunicipalityCodes,
+		arg.SellerCounts,
+		arg.StationIds,
+		arg.StationCodes,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -142,11 +187,15 @@ WITH weeks AS MATERIALIZED (
     FROM weeks AS w
     JOIN official_city_weeks AS m ON m.revision_id = w.revision_id
     WHERE w.age <= 52
-), home AS MATERIALIZED (
-    SELECT DISTINCT ON (station_id) station_id, municipality_code,
-        count(*) OVER (PARTITION BY station_id) > 1 AS moved
-    FROM official_station_cities
-    ORDER BY station_id, last_week DESC, seen_at DESC
+), place AS MATERIALIZED (
+    SELECT w.age, unnest(c.station_ids) AS station_id, c.municipality_code
+    FROM weeks AS w
+    JOIN official_city_week_stations AS c ON c.revision_id = w.revision_id
+    WHERE w.age < 52
+), home AS (
+    SELECT DISTINCT ON (station_id) station_id, municipality_code
+    FROM place
+    ORDER BY station_id, age
 ), latest AS (
     SELECT p.station_id, p.fuel_product, p.unit, p.amount_milli_brl, w.age, w.survey_start
     FROM weeks AS w
@@ -158,19 +207,8 @@ WITH weeks AS MATERIALIZED (
         ORDER BY o.fuel_product, o.unit, o.station_id, o.collected_on DESC, o.id
     ) AS p
     WHERE w.age < 52
-), placed AS (
-    SELECT l.station_id, l.fuel_product, l.unit, l.amount_milli_brl, l.age, l.survey_start, h.municipality_code AS home_code,
-        CASE WHEN h.moved THEN (
-            SELECT s.municipality_code
-            FROM official_station_cities AS s
-            WHERE s.station_id = l.station_id AND l.survey_start BETWEEN s.first_week AND s.last_week
-            ORDER BY s.first_week DESC, s.seen_at DESC
-            LIMIT 1
-        ) ELSE h.municipality_code END AS week_code
-    FROM latest AS l
-    JOIN home AS h ON h.station_id = l.station_id
 ), station AS (
-    SELECT l.station_id, l.fuel_product, l.unit, l.home_code AS municipality_code,
+    SELECT l.station_id, l.fuel_product, l.unit, h.municipality_code,
         (min(ARRAY[l.age, l.amount_milli_brl]))[2] AS last_amount, -- Of the lowest age.
         max(l.survey_start) AS last_start,
         count(c.mean) FILTER (WHERE l.age < 4) AS weeks_4,
@@ -179,10 +217,12 @@ WITH weeks AS MATERIALIZED (
         round(avg(l.amount_milli_brl - c.mean) FILTER (WHERE l.age < 4)) AS deviation_4,
         round(avg(l.amount_milli_brl - c.mean) FILTER (WHERE l.age < 12)) AS deviation_12,
         round(avg(l.amount_milli_brl - c.mean)) AS deviation_52
-    FROM placed AS l
-    LEFT JOIN city AS c ON c.age = l.age AND c.municipality_code = l.week_code
+    FROM latest AS l
+    JOIN home AS h ON h.station_id = l.station_id
+    LEFT JOIN place AS w ON w.age = l.age AND w.station_id = l.station_id
+    LEFT JOIN city AS c ON c.age = l.age AND c.municipality_code = w.municipality_code
         AND c.fuel_product = l.fuel_product AND c.unit = l.unit
-    GROUP BY l.station_id, l.fuel_product, l.unit, l.home_code
+    GROUP BY l.station_id, l.fuel_product, l.unit, h.municipality_code
 ), trend AS (
     SELECT municipality_code, fuel_product, unit,
         max(station_count) FILTER (WHERE age = 0) AS stations,
@@ -370,29 +410,4 @@ func (q *Queries) StationPriceComparisons(ctx context.Context, stationIds []pgty
 		return nil, err
 	}
 	return items, nil
-}
-
-const upsertStationCities = `-- name: UpsertStationCities :execrows
-INSERT INTO official_station_cities AS known (station_id, municipality_code, first_week, last_week, seen_at)
-SELECT unnest($1::uuid[]), unnest($2::text[]), $3::date, $3::date, clock_timestamp()
-ON CONFLICT (station_id, municipality_code) DO UPDATE
-SET first_week = LEAST(known.first_week, EXCLUDED.first_week),
-    last_week = GREATEST(known.last_week, EXCLUDED.last_week),
-    seen_at = CASE WHEN EXCLUDED.last_week >= known.last_week THEN EXCLUDED.seen_at ELSE known.seen_at END
-`
-
-type UpsertStationCitiesParams struct {
-	StationIds        []pgtype.UUID `json:"station_ids"`
-	MunicipalityCodes []string      `json:"municipality_codes"`
-	SurveyStart       pgtype.Date   `json:"survey_start"`
-}
-
-// The order in which the weeks arrive changes nothing. Only a week that is not
-// older than the last one moves seen_at.
-func (q *Queries) UpsertStationCities(ctx context.Context, arg UpsertStationCitiesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, upsertStationCities, arg.StationIds, arg.MunicipalityCodes, arg.SurveyStart)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +27,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
 	officialread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/read"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
+	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/application"
 	odomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
@@ -169,6 +171,9 @@ func TestHistoryPublishesAWeekWithoutNewStations(t *testing.T) {
 		"SELECT count(*) FROM official_revisions WHERE status = 'published'":                                                                              1,
 		"SELECT count(*) FROM official_station_prices":                                                                                                    2,
 		"SELECT count(*) FROM directory_stations":                                                                                                         2,
+		"SELECT seller_count FROM official_city_week_stations WHERE municipality_code = '5103403'":                                                        6,
+		"SELECT cardinality(station_ids) FROM official_city_week_stations WHERE municipality_code = '5107909'":                                            0,
+		"SELECT station_count FROM official_city_week_sources":                                                                                            207,
 		"SELECT count(*) FROM job_queue":                                                                                                                  0,
 		"SELECT unknown_city_rows FROM official_city_week_sources":                                                                                        1,
 		"SELECT (error_summary->'reasons'->>'conflicting-duplicate')::int FROM official_import_runs":                                                      1,
@@ -177,7 +182,7 @@ func TestHistoryPublishesAWeekWithoutNewStations(t *testing.T) {
 		"SELECT station_count FROM official_city_weeks WHERE municipality_code = '5103403' AND fuel_product = 'ETHANOL'":                                  6,
 		"SELECT observation_count FROM official_city_weeks WHERE municipality_code = '5103403' AND fuel_product = 'ETHANOL'":                              7,
 		"SELECT sum_milli_brl::int FROM official_city_weeks WHERE municipality_code = '5103403'":                                                          25200,
-		"SELECT count(*) FROM official_station_cities WHERE municipality_code = '5103403'":                                                                2,
+		"SELECT cardinality(station_ids) FROM official_city_week_stations WHERE municipality_code = '5103403'":                                            2,
 		"SELECT count(*) FROM official_current_revisions WHERE survey_start = '2025-11-16' AND survey_end = '2025-11-22'":                                 1,
 		"SELECT count(*) FROM official_station_prices WHERE amount_milli_brl = 3900 AND station_id = '" + first + "'":                                     1,
 		"SELECT count(*) FROM official_station_prices WHERE amount_milli_brl = 4100 AND raw_price_text = '4,100' AND station_id = '" + second + "'::uuid": 1,
@@ -338,8 +343,8 @@ func TestHistoryRefusesWhatIsNotAPastWeek(t *testing.T) {
 	}
 	// A sheet without one valid price waits for a person and publishes nothing.
 	empty := weekWorkbook(t, pastWeek, []sheetRow{{1, "CUIABÁ", "MATO GROSSO", "-", pastWeek}})
-	if err := history.ImportWeek(t.Context(), "https://example.test/y.xlsx", "empty", bytes.NewReader(empty)); err != nil {
-		t.Fatal(err)
+	if err := history.ImportWeek(t.Context(), "https://example.test/y.xlsx", "empty", bytes.NewReader(empty)); err == nil || !strings.Contains(err.Error(), "refused: quarantine-share") {
+		t.Errorf("the refusal was hidden: %v", err)
 	}
 	if n := count(t, pool, "SELECT count(*) FROM official_current_revisions"); n != 0 {
 		t.Errorf("%d weeks published", n)
@@ -416,6 +421,122 @@ func TestACorrectedSheetCorrectsTheCityOfAStation(t *testing.T) {
 	}
 }
 
+// The first sheet of the newest week placed the station in Sinop by mistake. The
+// second one puts it back in Cuiabá, or leaves it out.
+func TestACorrectedSheetLeavesNothingOfTheFirstOne(t *testing.T) {
+	for name, leftOut := range map[string]bool{"back": false, "left out": true} {
+		t.Run(name, func(t *testing.T) {
+			pool := freshPool(t)
+			station := knownStation(t, pool, 1)
+			history := historyImport(pool)
+			before := pastWeek.AddDate(0, 0, -7)
+			if err := history.ImportWeek(t.Context(), "https://example.test/before.xlsx", "before", bytes.NewReader(weekWorkbook(t, before, cuiabaWeek(before)))); err != nil {
+				t.Fatal(err)
+			}
+			rows := cuiabaWeek(pastWeek)
+			for seller := range 6 {
+				rows = append(rows, sheetRow{20 + seller, "SINOP", "MATO GROSSO", "6,000", pastWeek})
+			}
+			wrong := append([]sheetRow{}, rows...)
+			wrong[0].city = "SINOP"
+			if leftOut {
+				rows = rows[1:]
+			}
+			for _, sheet := range [][]sheetRow{wrong, rows} {
+				if err := weeklyImport(t, pool, pastWeek, sheet, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := history.Import.RefreshComparisons(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			facts, err := officialread.NewReader(pool).Comparisons(t.Context(), []string{station})
+			if err != nil || len(facts) != 1 {
+				t.Fatalf("facts = %+v, %v", facts, err)
+			}
+			want := [3]int{2, 2, 2}
+			if leftOut {
+				want = [3]int{1, 1, 1}
+			}
+			if f := facts[0]; f.MunicipalityCode != "5103403" || f.Weeks != want || *f.Deviation[0] != -300 {
+				t.Errorf("comparison = %+v %d", f, *f.Deviation[0])
+			}
+		})
+	}
+}
+
+// ANP failed for some minutes and the second week arrives after the third. In
+// the summer of 2025 the sheets lost a fifth of their rows within a month, so
+// the third one would be refused beside the first.
+func TestAMissingWeekNeverMakesTheNextOneLookBroken(t *testing.T) {
+	pool := freshPool(t)
+	for seller := range 5 {
+		knownStation(t, pool, seller+1)
+	}
+	history := historyImport(pool)
+	send := func(week, sellers int) error {
+		start := pastWeek.AddDate(0, 0, 7*week)
+		return history.ImportWeek(t.Context(), fmt.Sprintf("https://example.test/%d.xlsx", week), fmt.Sprint(week), bytes.NewReader(weekWorkbook(t, start, cuiabaWeek(start)[:sellers])))
+	}
+	for _, step := range []struct{ week, sellers int }{{0, 5}, {2, 3}, {1, 4}} {
+		if err := send(step.week, step.sellers); err != nil {
+			t.Fatalf("week %d: %v", step.week, err)
+		}
+	}
+	// Beside the week right before it a loss is still a reason, and it is told
+	// each time the week is tried.
+	for _, reason := range []string{"refused: row-drop", "waits for a person"} {
+		if err := send(3, 1); err == nil || !strings.Contains(err.Error(), reason) {
+			t.Errorf("the refusal was hidden: %v", err)
+		}
+	}
+	if n := count(t, pool, "SELECT count(*) FROM official_current_revisions"); n != 3 {
+		t.Errorf("%d weeks published, want 3", n)
+	}
+}
+
+// The averages of a public ranking count the sellers that are not in the
+// directory, as the benchmark of the same week does.
+func TestARankingOfAPastWeekAveragesTheWholeSheet(t *testing.T) {
+	pool := freshPool(t)
+	knownStation(t, pool, 1)
+	rows := cuiabaWeek(pastWeek)
+	for seller := range 3 {
+		rows = append(rows, sheetRow{20 + seller, "SÃO PAULO", "SÃO PAULO", "4,000", pastWeek})
+	}
+	if err := historyImport(pool).ImportWeek(t.Context(), "https://example.test/week.xlsx", "sum", bytes.NewReader(weekWorkbook(t, pastWeek, rows))); err != nil {
+		t.Fatal(err)
+	}
+	reader := officialread.NewReader(pool)
+	revision, err := reader.ResolveRankingRevision(t.Context(), "2025-11-16")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cuiaba := application.MunicipalityAggregate{State: "MT", MunicipalityCode: "5103403", SumMilliBrl: 25200, ObservationCount: 6, MinMilliBrl: 3900, MaxMilliBrl: 4500}
+	saoPaulo := application.MunicipalityAggregate{State: "SP", MunicipalityCode: "3550308", SumMilliBrl: 12000, ObservationCount: 3, MinMilliBrl: 4000, MaxMilliBrl: 4000}
+	for _, tc := range []struct {
+		geography application.RankingGeography
+		want      []application.MunicipalityAggregate
+		sellers   int64
+	}{
+		{application.RankingGeography{Level: "COUNTRY"}, []application.MunicipalityAggregate{cuiaba, saoPaulo}, 9},
+		{application.RankingGeography{Level: "STATE", UF: "SP"}, []application.MunicipalityAggregate{saoPaulo}, 3},
+		{application.RankingGeography{Level: "MUNICIPALITY", UF: "MT", IBGECode: "5103403"}, []application.MunicipalityAggregate{cuiaba}, 6},
+		{application.RankingGeography{Level: "MUNICIPALITY", UF: "SP", IBGECode: "5103403"}, nil, 0},
+	} {
+		query := application.RankingQuery{Geography: tc.geography}
+		query.Product.Fuel, query.Product.Unit = "ETHANOL", "L"
+		query.Metric.Kind = "AREA_MEAN"
+		got, err := reader.ReadRankingAt(t.Context(), query, revision)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got.Municipalities, tc.want) || got.SourceStations != tc.sellers || got.SourceObservations != tc.sellers {
+			t.Errorf("%+v: %+v", tc.geography, got)
+		}
+	}
+}
+
 func TestAStationThatMovedIsComparedWithTheCityOfEachWeek(t *testing.T) {
 	pool := freshPool(t)
 	moved := knownStation(t, pool, 1)
@@ -460,7 +581,7 @@ func TestAveragesNeverJoinAReplacedSheet(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "SELECT revision_id::text FROM official_current_revisions").Scan(&first); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(t.Context(), "DELETE FROM official_city_weeks; DELETE FROM official_city_week_sources"); err != nil {
+	if _, err := pool.Exec(t.Context(), "DELETE FROM official_city_weeks; DELETE FROM official_city_week_stations; DELETE FROM official_city_week_sources"); err != nil {
 		t.Fatal(err)
 	}
 	rows[0].price = "3,800"
@@ -471,7 +592,7 @@ func TestAveragesNeverJoinAReplacedSheet(t *testing.T) {
 	if err != nil || stored {
 		t.Fatalf("stored = %v, %v", stored, err)
 	}
-	if n := count(t, pool, "SELECT count(*) FROM official_station_cities WHERE municipality_code = '1100122'"); n != 0 {
+	if n := count(t, pool, "SELECT count(*) FROM official_city_week_stations WHERE municipality_code = '1100122'"); n != 0 {
 		t.Error("a replaced sheet moved a station")
 	}
 }

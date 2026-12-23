@@ -60,7 +60,7 @@ func (w *weekSheet) place(known map[string]string, missing func(normalizedRow) s
 // cities averages every valid row of the sheet, also of sellers that are not in
 // the directory (B-BR-HIST-04).
 func (w *weekSheet) cities(checksum string, stations map[string]string) adapters.CitySnapshot {
-	out := adapters.CitySnapshot{SourceChecksum: checksum, Stations: map[string]string{}}
+	out := adapters.CitySnapshot{SourceChecksum: checksum, Sellers: len(w.cnpjs()), Stations: map[string]string{}}
 	seen := make([]odomain.CityObservation, 0, len(w.rows))
 	for _, row := range w.rows {
 		if row.City == "" {
@@ -75,6 +75,6 @@ func (w *weekSheet) cities(checksum string, stations map[string]string) adapters
 			out.Stations[station] = row.City
 		}
 	}
-	out.Weeks = odomain.CityWeeks(seen)
+	out.Weeks, out.CitySellers = odomain.CityWeeks(seen), odomain.CitySellers(seen)
 	return out
 }
