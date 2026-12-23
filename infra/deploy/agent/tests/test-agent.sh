@@ -109,9 +109,10 @@ case "$mode" in
     after-landing)
         [[ "$(readlink "$ORAS_FIXTURE_DIR/landing/current" || true)" != "releases/1111111111111111111111111111111111111111" ]] || exit 22
         ;;
-    ok|no-search|stale-search) ;;
+    ok|no-search|stale-search|no-portal) ;;
     *) exit 1 ;;
 esac
+if [[ "$mode" == "no-portal" && ( "$path" == */consultar/ || "$path" == */dados/* ) ]]; then exit 22; fi
 case "$path" in
     */consultar/)
         if [[ "$mode" == "no-search" ]]; then printf '<form class="finder-form">\n' > "$out"
