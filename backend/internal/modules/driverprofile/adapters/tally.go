@@ -16,9 +16,12 @@ import (
 )
 
 const (
-	// A count of the current month serves tallyAge. After that the next reader
-	// starts a new count and everybody still gets the old one, but never one of
-	// twice that age. A month that has ended only changes by moderation.
+	// A count of the current month serves tallyRest times as long as it took,
+	// at most tallyAge: while the month is cheap to count, a driver sees the
+	// own visit in the ranking almost at once. After that the next reader starts
+	// a new count and everybody still gets the old one, but never one of twice
+	// that age. A month that has ended only changes by moderation.
+	tallyRest      = 60
 	tallyAge       = time.Minute
 	closedTallyAge = 10 * time.Minute
 	// tallyTimeout ends a count that no reader can use any more: the transport
@@ -44,8 +47,9 @@ func CountMonth(pool *pgxpool.Pool) func(context.Context, domain.Month) (*domain
 }
 
 // Tally shares one count of a month among all its readers, so a busy ranking or
-// an account in a loop costs one connection and one count a minute, whatever
-// the number of requests (B-BR-COIN-23, -25).
+// an account in a loop costs at most one connection, and that one for a
+// sixtieth of the time for each month, whatever the number of requests
+// (B-BR-COIN-23, -25).
 type Tally struct {
 	count func(context.Context, domain.Month) (*domain.MonthBoard, error)
 	now   func() time.Time
@@ -57,6 +61,7 @@ type Tally struct {
 type monthTally struct {
 	board   *domain.MonthBoard // nil until the first count ends
 	at      time.Time          // when that count began
+	life    time.Duration      // how long it serves
 	running *tallyRun
 }
 
@@ -71,10 +76,10 @@ func NewTally(count func(context.Context, domain.Month) (*domain.MonthBoard, err
 	return &Tally{count: count, now: now, turn: make(chan struct{}, 1), kept: map[string]*monthTally{}}
 }
 
-// tallyLife is how long a count of the month that began at a moment serves.
-func tallyLife(month domain.Month, at time.Time) time.Duration {
-	if at.Before(month.End) {
-		return tallyAge
+// tallyLife is how long a count of the month serves.
+func tallyLife(month domain.Month, began time.Time, took time.Duration) time.Duration {
+	if began.Before(month.End) {
+		return min(tallyRest*took, tallyAge)
 	}
 	return closedTallyAge
 }
@@ -90,8 +95,8 @@ func (t *Tally) Month(ctx context.Context, month domain.Month) (*domain.MonthBoa
 		entry = &monthTally{}
 		t.kept[month.Label] = entry
 	}
-	age, life := now.Sub(entry.at), tallyLife(month, entry.at)
-	if entry.board != nil && age < life {
+	age := now.Sub(entry.at)
+	if entry.board != nil && age < entry.life {
 		defer t.mu.Unlock()
 		return entry.board, nil
 	}
@@ -105,7 +110,7 @@ func (t *Tally) Month(ctx context.Context, month domain.Month) (*domain.MonthBoa
 		entry.running = run
 		go t.run(context.WithoutCancel(ctx), month, entry, run)
 	}
-	old := entry.board
+	old, life := entry.board, entry.life
 	t.mu.Unlock()
 	if old != nil && age < 2*life {
 		return old, nil
@@ -137,7 +142,7 @@ func (t *Tally) run(ctx context.Context, month domain.Month, entry *monthTally, 
 	defer t.mu.Unlock()
 	entry.running = nil
 	if run.err == nil {
-		entry.board, entry.at = run.board, began
+		entry.board, entry.at, entry.life = run.board, began, tallyLife(month, began, t.now().Sub(began))
 	}
 	close(run.done)
 }

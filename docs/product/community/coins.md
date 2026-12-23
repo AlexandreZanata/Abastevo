@@ -211,10 +211,12 @@ These reads work with the program on or off and never show a balance.
   or without a photo, and the driver does not need to have joined. Eligibility,
   public names, tie-breaking and privacy follow
   [public drivers](public-drivers.md). The all-time ranking does not change.
-  The server counts a month once for all readers and serves that count for about
-  a minute, at most two, or ten to twenty for a month that ended. A name, a photo
-  and the right to be listed are always those of now, so a suspended or deleted
-  account leaves the list at once.
+  The server counts a month once for all readers. A count serves sixty times as
+  long as it took, at most a minute, or ten minutes for a month that ended, and
+  at most as long again while the next one runs: seconds while the month is
+  small, two minutes when it is large. A name, a photo and the right to be
+  listed are always those of now, so a suspended or deleted account leaves the
+  list at once.
 - **B-BR-COIN-24 — Station guardian.** The account with the most days with a
   visit at a station in the last 30 days, at least 3, counted as in
   B-BR-COIN-23. Eligibility and ties are those of public drivers. The title

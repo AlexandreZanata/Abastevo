@@ -187,9 +187,9 @@ stations and city lists stay cheap even when the edge does not cache.
   read; a change by the worker shows within 5 s. Behind the monthly ranking and
   the own place stands one count of the whole month for each process
   (B-BR-COIN-23, `driverprofile/adapters/tally.go`): one database connection at
-  a time, renewed a minute after it began and only while somebody reads. Never add a path whose answer
-  depends on who asks. The bodies carry `generated_at` and no app keeps an
-  `ETag` for them, so they get no `304`.
+  a time, busy for at most a sixtieth of the time for each month that somebody
+  reads. Never add a path whose answer depends on who asks. The bodies carry
+  `generated_at` and no app keeps an `ETag` for them, so they get no `304`.
 - Identical concurrent misses run once. The reader who runs it may leave while
   others wait; the query ends early only when nobody wants the answer. A
   failure (`5xx`) goes to all who waited for it, so it is not repeated once per

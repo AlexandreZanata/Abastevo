@@ -215,6 +215,7 @@ func TestSharedCountKeepsWhatIsOwnFresh_COIN25(t *testing.T) {
 	counts := 0
 	tally := NewTally(func(ctx context.Context, month domain.Month) (*domain.MonthBoard, error) {
 		counts++
+		defer func() { e.now = e.now.Add(time.Second) }() // so it serves a minute
 		return CountMonth(e.runtime)(ctx, month)
 	}, func() time.Time { return e.now })
 	r := chi.NewRouter()
