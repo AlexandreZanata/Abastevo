@@ -140,6 +140,9 @@ outlines and indicators.
     white with the container outline where a place has no driver. The person has
     a 3dp `primary` ring around the photo on the podium, or a 2dp `primary`
     border on the row. The places of the list share one column width.
+  - Station guardian: one quiet white row card below the community price of the
+    station page, with the photo or the initials and a small black shield on
+    it, the label, the name and the days. It takes no room without a guardian.
   - Large text: above 1.3 the coin of a mission goes below the station name,
     which grows up to 1.5 times and takes at most four lines. Letters in the
     goal ring, the podium, the markers and the map attribution stop at 1.3.

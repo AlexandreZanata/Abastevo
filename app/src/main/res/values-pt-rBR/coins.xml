@@ -49,6 +49,7 @@
     <string name="coins_ranking_tile">Ranking</string>
     <string name="coins_ranking_tile_hint">Motoristas da cidade</string>
     <string name="coins_guardian_of">Guardião do %1$s</string>
+    <string name="coins_station_guardian">Guardião do posto</string>
     <plurals name="coins_guardian_days">
         <item quantity="one">%d dia com visita em 30 dias</item>
         <item quantity="many">%d dias com visita em 30 dias</item>
@@ -134,7 +135,7 @@
     <string name="coins_reason_unknown">esta visita não valeu moedas</string>
     <string name="coins_reason_open_unknown">atualize o app para ver os detalhes</string>
     <string name="coins_guardian_switch">Aparecer como guardião</string>
-    <string name="coins_guardian_switch_hint">Permite mostrar seu nome público como guardião do posto que você mais visita.</string>
+    <string name="coins_guardian_switch_hint">Quando você é o guardião de um posto, todos veem seu nome público e sua foto na página dele.</string>
     <string name="coins_location_needed">Sem a localização precisa, suas visitas não ganham moedas.</string>
     <string name="coins_location_allow">Permitir localização</string>
     <string name="coins_left_title">Você saiu do programa</string>

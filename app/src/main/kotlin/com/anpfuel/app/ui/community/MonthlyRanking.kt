@@ -236,11 +236,11 @@ private fun PlaceRow(place: Int?, placeWidth: Dp, name: String, visits: Int?, mo
         avatar()
         if (isLargeText) {
             Column(Modifier.weight(1f)) {
-                RowName(name)
+                DriverRowName(name)
                 if (visits != null) VisitCount(visits)
             }
         } else {
-            RowName(name, Modifier.weight(1f))
+            DriverRowName(name, Modifier.weight(1f))
             if (visits != null) VisitCount(visits)
         }
     }
@@ -248,7 +248,7 @@ private fun PlaceRow(place: Int?, placeWidth: Dp, name: String, visits: Int?, mo
 
 /** A single word, as a public code, gets smaller instead of breaking in the middle. */
 @Composable
-private fun RowName(name: String, modifier: Modifier = Modifier) {
+internal fun DriverRowName(name: String, modifier: Modifier = Modifier) {
     if (' ' in name.trim()) Text(name, style = CoinsType.rowTitle, modifier = modifier)
     else WholeText(name, CoinsType.rowTitle, MaterialTheme.colorScheme.onSurface, modifier)
 }

@@ -49,6 +49,7 @@
     <string name="coins_ranking_tile">Classement</string>
     <string name="coins_ranking_tile_hint">Conducteurs de la ville</string>
     <string name="coins_guardian_of">Gardien de %1$s</string>
+    <string name="coins_station_guardian">Gardien de la station</string>
     <plurals name="coins_guardian_days">
         <item quantity="one">%d jour de visite en 30 jours</item>
         <item quantity="many">%d jours de visite en 30 jours</item>
@@ -134,7 +135,7 @@
     <string name="coins_reason_unknown">pas de pièces pour cette visite</string>
     <string name="coins_reason_open_unknown">mettez l’app à jour pour voir le détail</string>
     <string name="coins_guardian_switch">Apparaître comme gardien</string>
-    <string name="coins_guardian_switch_hint">Permet d’afficher votre nom public comme gardien de la station que vous visitez le plus.</string>
+    <string name="coins_guardian_switch_hint">Quand vous êtes le gardien d’une station, tout le monde voit votre nom public et votre photo sur sa page.</string>
     <string name="coins_location_needed">Sans position précise, vos visites ne rapportent pas de pièces.</string>
     <string name="coins_location_allow">Autoriser la localisation</string>
     <string name="coins_left_title">Vous avez quitté le programme</string>

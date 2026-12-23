@@ -2,15 +2,18 @@ package com.anpfuel.app.ui.coins
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -30,7 +33,10 @@ import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.community.DriversState
 import com.anpfuel.app.ui.community.MonthlyRankingActions
 import com.anpfuel.app.ui.community.MonthlyRankingContent
+import com.anpfuel.app.ui.community.initialsOf
 import com.anpfuel.app.ui.header.AbastevoHeader
+import com.anpfuel.app.ui.stations.StationPageContent
+import com.anpfuel.app.ui.stations.StationPageState
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.coins.AreaStanding
 import com.anpfuel.domain.coins.CityGoal
@@ -61,6 +67,7 @@ import com.anpfuel.domain.coins.RankingBoard
 import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentGoal
 import com.anpfuel.domain.coins.SentStation
+import com.anpfuel.domain.coins.StationGuardian
 import com.anpfuel.domain.coins.coinDay
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverProfile
@@ -123,6 +130,33 @@ class CoinsScreensTest {
                 communityCoins(tab, false, today, "SORRISO", { routes += it }, { routes += "ranking" })
             }
         }
+    }
+
+    private fun stationPage(state: StationPageState, opened: MutableList<String> = mutableListOf(), dark: Boolean = false, font: Float = 1f) = show(dark, font) {
+        StationPageContent(
+            state, onBack = {}, onRetry = {}, onFuel = {}, onSignIn = {}, onUpdatePrice = { _, _ -> }, onRoute = {},
+            onGuardian = { opened += "profile" }, avatar = { driver, _ -> Text(initialsOf(driver).orEmpty()) },
+        )
+    }
+
+    /** B-BR-COIN-24. */
+    @Test fun theStationPageNamesItsGuardianAndOpensTheProfile() {
+        val opened = mutableListOf<String>()
+        val guardian = StationGuardian(DriverProfile("rph3-qv4s-7ckw", 9, false, "Ana Lima"), 9)
+        stationPage(StationPageState(name = "Synthetic station 1", loading = false, guardian = guardian), opened, dark = true, font = 2f)
+        scrollTo("Ana Lima")
+        val row = compose.onNode(hasText("Ana Lima") and hasClickAction())
+        row.assert(hasText(context.getString(R.string.coins_station_guardian)))
+            .assert(hasText(context.resources.getQuantityString(R.plurals.coins_guardian_days, 9, 9)))
+            .assert(hasText("AL"))
+        row.performClick()
+        assertEquals(listOf("profile"), opened)
+    }
+
+    @Test fun aStationWithoutAGuardianSaysNothingAboutOne() {
+        stationPage(StationPageState(name = "Synthetic station 1", loading = false))
+        scrollTo(context.getString(R.string.station_page_community_empty))
+        compose.onNodeWithText(context.getString(R.string.coins_station_guardian)).assertDoesNotExist()
     }
 
     @Test fun missionsLeadToCaptureMapAndWallet() {

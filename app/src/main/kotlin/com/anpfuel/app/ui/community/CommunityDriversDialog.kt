@@ -76,7 +76,7 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * The contributor ranking, or with [mine] only My public profile (B-BR-DRIVER-PHOTO-05), as opened
- * from Profile and Manage account.
+ * from Profile and Manage account, or with [driver] only the public profile of that driver.
  */
 @Composable
 internal fun CommunityDriversDialog(
@@ -84,11 +84,18 @@ internal fun CommunityDriversDialog(
     onClose: () -> Unit,
     onNavigate: (String) -> Unit,
     mine: Boolean = false,
+    driver: DriverProfile? = null,
     onTab: (String) -> Unit = onNavigate,
     viewModel: CommunityDriversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(city, mine) { if (mine) viewModel.openMine() else viewModel.open(city) }
+    LaunchedEffect(city, mine, driver?.alias) {
+        when {
+            mine -> viewModel.openMine()
+            driver != null -> viewModel.openDriver(driver)
+            else -> viewModel.open(city)
+        }
+    }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { viewModel.picked(it) }
     val pick = {
         viewModel.beginPick()
@@ -132,7 +139,7 @@ internal fun CommunityDriversDialog(
                             if (route == Routes.COMMUNITY) onClose() else onTab(route)
                         },
                     ),
-                ) { driver, size, initials -> Avatar(driver, true, viewModel, size, initials) }
+                ) { driver, size, initials -> DriverAvatar(driver, true, viewModel, size, initials) }
             }
             return@Dialog
         }
@@ -301,7 +308,7 @@ private fun RankedDriver(position: Int, driver: DriverProfile, viewModel: Commun
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(position.toString(), style = MaterialTheme.typography.titleMedium)
-            Avatar(driver, true, viewModel)
+            DriverAvatar(driver, true, viewModel)
             Column(Modifier.weight(1f)) {
                 Text(driver.shownName, style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -328,7 +335,7 @@ private fun PublicDriver(driver: DriverProfile, viewModel: CommunityDriversViewM
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Avatar(driver, false, viewModel)
+            DriverAvatar(driver, false, viewModel)
             Text(driver.shownName, style = MaterialTheme.typography.titleMedium)
             Text(NumberFormat.getIntegerInstance().format(driver.contributions), style = MaterialTheme.typography.displaySmall)
             Text(stringResource(R.string.drivers_total), textAlign = TextAlign.Center)
@@ -340,7 +347,7 @@ private const val INITIALS_SHARE = 0.29f
 private const val PERSON_SHARE = 0.5f
 
 @Composable
-private fun Avatar(
+internal fun DriverAvatar(
     driver: DriverProfile,
     thumbnail: Boolean,
     viewModel: CommunityDriversViewModel,

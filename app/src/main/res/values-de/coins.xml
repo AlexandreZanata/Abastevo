@@ -44,6 +44,7 @@
     <string name="coins_ranking_tile">Rangliste</string>
     <string name="coins_ranking_tile_hint">Fahrer deiner Stadt</string>
     <string name="coins_guardian_of">Wächter von %1$s</string>
+    <string name="coins_station_guardian">Wächter der Tankstelle</string>
     <plurals name="coins_guardian_days">
         <item quantity="one">%d Besuchstag in 30 Tagen</item>
         <item quantity="other">%d Besuchstage in 30 Tagen</item>
@@ -123,7 +124,7 @@
     <string name="coins_reason_unknown">keine Münzen für diesen Besuch</string>
     <string name="coins_reason_open_unknown">App aktualisieren, um Details zu sehen</string>
     <string name="coins_guardian_switch">Als Wächter erscheinen</string>
-    <string name="coins_guardian_switch_hint">Erlaubt, deinen öffentlichen Namen als Wächter der Tankstelle zu zeigen, die du am häufigsten besuchst.</string>
+    <string name="coins_guardian_switch_hint">Wenn du Wächter einer Tankstelle bist, sehen alle auf ihrer Seite deinen öffentlichen Namen und dein Foto.</string>
     <string name="coins_location_needed">Ohne genauen Standort bringen deine Besuche keine Münzen.</string>
     <string name="coins_location_allow">Standort erlauben</string>
     <string name="coins_left_title">Du hast das Programm verlassen</string>

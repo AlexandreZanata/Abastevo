@@ -9,6 +9,7 @@ import com.anpfuel.domain.community.DriverProfile
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,8 +20,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -79,6 +82,45 @@ class MonthlyRankingViewModelTest {
         advanceUntilIdle()
         assertNotNull(vm.state.value.board)
         assertEquals(DriverPage.RANKING, vm.state.value.page)
+    }
+
+    /** The month and the guardian of a station do not say how many prices a driver sent, only the profile does. */
+    @Test fun `the number of contributions comes only from the profile`() = runTest(main) {
+        coEvery { directory.profile(any()) } answers { firstArg<DriverProfile>().copy(contributions = 240) }
+        vm.open(phone.city)
+        advanceUntilIdle()
+        val first = checkNotNull(vm.state.value.board).podium.first().entry.driver
+        vm.profile(first)
+        assertNull(vm.state.value.profile, "nothing to show while it is read")
+        advanceUntilIdle()
+        assertEquals(240, vm.state.value.profile?.contributions)
+        coEvery { directory.profile(any()) } throws IOException()
+        vm.profile(first)
+        advanceUntilIdle()
+        assertNull(vm.state.value.profile)
+        assertEquals(DriverIssue.NETWORK, vm.state.value.issue)
+    }
+
+    /** B-BR-COIN-24: the row of the station page opens one profile. */
+    @Test fun `the guardian of a station opens as one profile and Back closes it`() = runTest(main) {
+        val guardian = person.copy(contributions = 3)
+        coEvery { directory.profile(guardian) } returns person.copy(contributions = 240)
+        vm.openDriver(guardian)
+        advanceUntilIdle()
+        assertEquals(DriverPage.PROFILE, vm.state.value.page)
+        assertEquals(240, vm.state.value.profile?.contributions)
+        vm.openDriver(guardian)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { directory.profile(any()) }
+        assertFalse(vm.back())
+        assertEquals(DriversState(), vm.state.value)
+        coVerify(exactly = 0) { directory.ranking(any()) }
+        // The dialog of Comunidade still goes back to its list.
+        vm.open(phone.city)
+        advanceUntilIdle()
+        vm.profile(guardian)
+        advanceUntilIdle()
+        assertTrue(vm.back())
     }
 
     @Test fun `without the monthly read the dialog is today's one`() = runTest(main) {

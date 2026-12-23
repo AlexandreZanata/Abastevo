@@ -74,14 +74,14 @@ class CommunityDriversViewModel @Inject constructor(
     private var task: Job? = null
     private var opened = false
     private var pickerOwner: DriverOwner? = null
-    /** Opened from Profile or Manage account: My public profile is the first page, and Back from it closes. */
-    private var mineOnly = false
+    /** The first page when it is not the ranking: a profile opened from another screen. Back from it closes. */
+    private var only: DriverPage? = null
 
     internal fun open(locality: FeedCity?) {
         if (opened && city == locality) return
         city = locality
         opened = true
-        mineOnly = false
+        only = null
         // Missions that pay were read a moment ago, so the program is on and the month is what comes.
         if (community?.recentMissions()?.coins != null) {
             mutable.value = DriversState(month = YearMonth.from(coinDay(Instant.now())))
@@ -90,11 +90,18 @@ class CommunityDriversViewModel @Inject constructor(
     }
 
     internal fun openMine() {
-        if (opened && mineOnly) return
+        if (!opened || only != DriverPage.MINE) openOnly(null)
+    }
+
+    internal fun openDriver(driver: DriverProfile) {
+        if (!opened || only != DriverPage.PROFILE || state.value.selected?.alias != driver.alias) openOnly(driver)
+    }
+
+    private fun openOnly(driver: DriverProfile?) {
         city = null
         opened = true
-        mineOnly = true
-        profile(null)
+        only = if (driver == null) DriverPage.MINE else DriverPage.PROFILE
+        profile(driver)
     }
 
     internal fun ranking(area: DriverArea) {
@@ -240,7 +247,7 @@ class CommunityDriversViewModel @Inject constructor(
             current.report == DriverPhotoReport.GONE -> profile(current.selected)
             current.page == DriverPage.REPORT ->
                 mutable.value = current.copy(page = DriverPage.PROFILE, reason = null, report = null, issue = null)
-            current.page == DriverPage.MINE && mineOnly -> {
+            current.page == only -> {
                 close()
                 return false
             }
@@ -257,7 +264,7 @@ class CommunityDriversViewModel @Inject constructor(
         task?.cancel()
         pickerOwner = null
         opened = false
-        mineOnly = false
+        only = null
         city = null
         mutable.value = DriversState()
     }

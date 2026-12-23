@@ -45,6 +45,7 @@
     <string name="coins_ranking_tile">Ranking</string>
     <string name="coins_ranking_tile_hint">Drivers in your city</string>
     <string name="coins_guardian_of">Guardian of %1$s</string>
+    <string name="coins_station_guardian">Station guardian</string>
     <plurals name="coins_guardian_days">
         <item quantity="one">Visited on %d day in 30 days</item>
         <item quantity="other">Visited on %d days in 30 days</item>
@@ -124,7 +125,7 @@
     <string name="coins_reason_unknown">no coins for this visit</string>
     <string name="coins_reason_open_unknown">update the app to see the details</string>
     <string name="coins_guardian_switch">Appear as guardian</string>
-    <string name="coins_guardian_switch_hint">Allows your public name to show as the guardian of the station you visit most.</string>
+    <string name="coins_guardian_switch_hint">When you are the guardian of a station, everyone sees your public name and photo on its page.</string>
     <string name="coins_location_needed">Without precise location, your visits earn no coins.</string>
     <string name="coins_location_allow">Allow location</string>
     <string name="coins_left_title">You left the program</string>

@@ -54,6 +54,7 @@
     <string name="coins_ranking_tile">Рейтинг</string>
     <string name="coins_ranking_tile_hint">Водители вашего города</string>
     <string name="coins_guardian_of">Хранитель: %1$s</string>
+    <string name="coins_station_guardian">Хранитель АЗС</string>
     <plurals name="coins_guardian_days">
         <item quantity="one">%d день с визитом за 30 дней</item>
         <item quantity="few">%d дня с визитом за 30 дней</item>
@@ -145,7 +146,7 @@
     <string name="coins_reason_unknown">без монет за этот визит</string>
     <string name="coins_reason_open_unknown">обновите приложение, чтобы увидеть детали</string>
     <string name="coins_guardian_switch">Показывать меня хранителем</string>
-    <string name="coins_guardian_switch_hint">Разрешает показывать ваше публичное имя как хранителя АЗС, где вы бываете чаще всего.</string>
+    <string name="coins_guardian_switch_hint">Когда вы хранитель АЗС, все видят ваше публичное имя и фото на её странице.</string>
     <string name="coins_location_needed">Без точной геолокации визиты не приносят монет.</string>
     <string name="coins_location_allow">Разрешить геолокацию</string>
     <string name="coins_left_title">Вы вышли из программы</string>

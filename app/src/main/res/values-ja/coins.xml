@@ -39,6 +39,7 @@
     <string name="coins_ranking_tile">ランキング</string>
     <string name="coins_ranking_tile_hint">都市のドライバー</string>
     <string name="coins_guardian_of">%1$sの守り手</string>
+    <string name="coins_station_guardian">このスタンドの守り手</string>
     <plurals name="coins_guardian_days">
         <item quantity="other">30日間で%d日訪問</item>
     </plurals>
@@ -112,7 +113,7 @@
     <string name="coins_reason_unknown">この訪問はコイン対象外</string>
     <string name="coins_reason_open_unknown">詳細を見るにはアプリを更新</string>
     <string name="coins_guardian_switch">守り手として表示</string>
-    <string name="coins_guardian_switch_hint">いちばん多く訪れたスタンドの守り手として、公開名の表示を許可します。</string>
+    <string name="coins_guardian_switch_hint">スタンドの守り手になると、公開名と写真がそのスタンドのページで全員に表示されます。</string>
     <string name="coins_location_needed">正確な位置情報がないと、訪問してもコインはもらえません。</string>
     <string name="coins_location_allow">位置情報を許可</string>
     <string name="coins_left_title">プログラムを退会しました</string>

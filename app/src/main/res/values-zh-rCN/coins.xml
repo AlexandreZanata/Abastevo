@@ -39,6 +39,7 @@
     <string name="coins_ranking_tile">排名</string>
     <string name="coins_ranking_tile_hint">本市司机</string>
     <string name="coins_guardian_of">%1$s守护者</string>
+    <string name="coins_station_guardian">加油站守护者</string>
     <plurals name="coins_guardian_days">
         <item quantity="other">30 天内到访 %d 天</item>
     </plurals>
@@ -112,7 +113,7 @@
     <string name="coins_reason_unknown">此次到访没有金币</string>
     <string name="coins_reason_open_unknown">更新应用以查看详情</string>
     <string name="coins_guardian_switch">显示为守护者</string>
-    <string name="coins_guardian_switch_hint">允许以守护者身份在您最常去的加油站显示您的公开名称。</string>
+    <string name="coins_guardian_switch_hint">成为加油站守护者后，所有人都能在该站页面看到您的公开名称和照片。</string>
     <string name="coins_location_needed">没有精确位置，到访不会获得金币。</string>
     <string name="coins_location_allow">允许位置权限</string>
     <string name="coins_left_title">您已退出计划</string>
