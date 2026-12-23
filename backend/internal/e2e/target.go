@@ -62,6 +62,7 @@ func Journeys() []Journey {
 		{"key account", keyAccount},
 		{"forum", forum},
 		{"rewarded ads", rewardedAds},
+		{"Abastevo Coins", abastevoCoins},
 		{"Play subscription", playPremium},
 		{"Google account", googleAccount},
 		{"Empresas export", companyExport},
