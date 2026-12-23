@@ -250,6 +250,7 @@ struct OfficialOccurrenceExplorerView: View {
 }
 
 private struct OccurrenceFilterView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @State private var draft: OccurrenceFilter
     @State private var fromDay: String
@@ -329,7 +330,10 @@ private struct OccurrenceFilterView: View {
                 ForEach(BrazilianState.allCases) { state in Text(state.rawValue).tag(Optional(state)) }
             }
         } label: {
-            AbIcon("more_vert").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            AbIcon("more_vert")
+                .foregroundStyle(AbastevoTheme.primary(scheme))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(String(localized: "android.occurrence_filter_uf"))
     }

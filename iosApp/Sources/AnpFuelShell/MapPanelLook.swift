@@ -105,7 +105,6 @@ struct MapActionLabel: View {
 /// Android's square 48 dp outlined icon button.
 struct OutlinedIconButton: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var isEnabled
     let icon: String
     let label: String
     let action: () -> Void
@@ -119,8 +118,7 @@ struct OutlinedIconButton: View {
                 .overlay { shape.strokeBorder(AbastevoTheme.primary(scheme), lineWidth: 1.5) }
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.45)
+        .buttonStyle(DisabledAsAndroidStyle())
         .accessibilityLabel(label)
     }
 }
@@ -140,7 +138,7 @@ struct PlainIconButton: View {
                 .frame(minWidth: 48, minHeight: 48)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DisabledAsAndroidStyle())
         .accessibilityLabel(label)
     }
 }
@@ -330,7 +328,6 @@ struct StationPanelFrame<Content: View, Actions: View>: View {
             tint: favorite.isSaved ? AbastevoTheme.accent(scheme) : nil, action: favorite.toggle
         )
         .disabled(!favorite.isEnabled)
-        .opacity(favorite.isEnabled ? 1 : 0.38)
         .accessibilityIdentifier("map.sheet.favorite")
     }
 

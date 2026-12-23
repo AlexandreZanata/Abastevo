@@ -687,9 +687,23 @@ struct ToolRow: View {
                 icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right", isDestructive: isDestructive
             )
         }
-        .buttonStyle(.plain)
-        .opacity(locked ? 0.38 : 1)
+        .buttonStyle(DisabledAsAndroidStyle())
         .disabled(locked)
+    }
+}
+
+/// A plain button with Android's 38 % when it is disabled. `.plain` halves the label by itself, and also on top of
+/// an opacity that the label already has.
+struct DisabledAsAndroidStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Label(configuration: configuration) }
+
+    private struct Label: View {
+        @Environment(\.isEnabled) private var isEnabled
+        let configuration: Configuration
+
+        var body: some View {
+            configuration.label.opacity(!isEnabled ? 0.38 : configuration.isPressed ? 0.7 : 1)
+        }
     }
 }
 
@@ -711,7 +725,6 @@ struct SettingsGroup<Content: View>: View {
 /// Icon, title and an optional second line; anything else goes at the end.
 struct SettingsRowLabel<Trailing: View>: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var isEnabled
     let icon: String
     let title: String
     var subtitle: String?
@@ -735,7 +748,6 @@ struct SettingsRowLabel<Trailing: View>: View {
         .padding(.vertical, 12)
         .frame(minHeight: 56)
         .contentShape(Rectangle())
-        .opacity(isEnabled ? 1 : 0.38)
     }
 
     private var tint: Color {
@@ -757,11 +769,12 @@ struct SettingsRow: View {
                 AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DisabledAsAndroidStyle())
     }
 }
 
 struct SettingsSwitchRow: View {
+    @Environment(\.isEnabled) private var isEnabled
     let icon: String
     let title: String
     var subtitle: String?
@@ -770,6 +783,7 @@ struct SettingsSwitchRow: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             SettingsRowLabel(icon: icon, title: title, subtitle: subtitle) { EmptyView() }
+                .opacity(isEnabled ? 1 : 0.38)
                 .padding(.trailing, -16)
         }
         .padding(.trailing, 16)

@@ -8,7 +8,6 @@ import UIKit
 
 /// Android's checkbox row. VoiceOver reads it as a native switch.
 struct EnterpriseCheckRow: View {
-    @Environment(\.isEnabled) private var isEnabled
     let title: String
     let isOn: Bool
     let change: (Bool) -> Void
@@ -22,8 +21,7 @@ struct EnterpriseCheckRow: View {
             .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.45)
+        .buttonStyle(DisabledAsAndroidStyle())
         .accessibilityRepresentation {
             Toggle(title, isOn: Binding(get: { isOn }, set: { change($0) }))
         }

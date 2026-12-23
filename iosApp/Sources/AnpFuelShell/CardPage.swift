@@ -161,7 +161,7 @@ struct SettingsLink<Destination: View>: View {
                 AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DisabledAsAndroidStyle())
     }
 }
 
@@ -306,7 +306,6 @@ struct LinkCard<Destination: View, Label: View>: View {
 struct ActionCardButton: View {
     enum Kind { case primary, outlined, destructive }
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var isEnabled
     let title: String
     let icon: String
     var kind = Kind.outlined
@@ -332,7 +331,6 @@ struct ActionCardButton: View {
             }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.38)
+        .buttonStyle(DisabledAsAndroidStyle())
     }
 }

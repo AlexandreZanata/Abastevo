@@ -381,7 +381,6 @@ private struct PremiumActions: View {
 /// Row of the management page: gold icon, title, an optional note and where it leads.
 private struct PremiumActionRow: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var isEnabled
     let icon: String
     let title: String
     var subtitle: String?
@@ -404,9 +403,8 @@ private struct PremiumActionRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .frame(minHeight: 48)
-            .opacity(isEnabled ? 1 : 0.38)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DisabledAsAndroidStyle())
     }
 }

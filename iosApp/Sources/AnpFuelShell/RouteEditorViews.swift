@@ -130,12 +130,10 @@ struct RouteEditorSheet: View {
                 draft.moveStop(index, by: -1)
             }
             .disabled(index == 0)
-            .opacity(index == 0 ? 0.38 : 1)
             PlainIconButton(icon: "arrow_downward", label: String(localized: "android.map22_move_down") + " · " + stop.label) {
                 draft.moveStop(index, by: 1)
             }
             .disabled(index == draft.stops.count - 1)
-            .opacity(index == draft.stops.count - 1 ? 0.38 : 1)
             PlainIconButton(icon: "close", label: String(localized: "android.map25_delete") + " · " + stop.label) {
                 draft.removeStop(index)
             }

@@ -97,9 +97,8 @@ public struct CommunityRootView: View {
             Button { Task { await prices.refresh(viewModel) } } label: {
                 AbIcon("refresh").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DisabledAsAndroidStyle())
             .disabled(viewModel.selectedMunicipality == nil || isLoading)
-            .opacity(viewModel.selectedMunicipality == nil || isLoading ? 0.38 : 1)
             .accessibilityLabel(String(localized: "android.feed_refresh"))
         }
     }
