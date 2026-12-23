@@ -495,6 +495,10 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
     public let qualitySummary: StationQualitySummary
     public let isClaimedOwner: Bool
     public let ownerPromotionText: String?
+    public let legalName: String?
+
+    /// The registered name, only when it says something the shown name does not.
+    public var secondaryLegalName: String? { StationDossier.secondaryLegalName(legalName, displayName: name) }
 
     public init(
         id: String,
@@ -514,7 +518,8 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
         paymentMethods: [String] = [],
         qualitySummary: StationQualitySummary = StationQualitySummary(samplesTested: 0, nonConformingCount: 0, enforcementNotices: 0, lastAuditLabel: ""),
         isClaimedOwner: Bool = false,
-        ownerPromotionText: String? = nil
+        ownerPromotionText: String? = nil,
+        legalName: String? = nil
     ) {
         self.id = id
         self.cnpj = cnpj
@@ -534,6 +539,7 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
         self.qualitySummary = qualitySummary
         self.isClaimedOwner = isClaimedOwner
         self.ownerPromotionText = ownerPromotionText
+        self.legalName = legalName
     }
 
     public func officialPrice(for product: FuelProduct) -> Int64? {

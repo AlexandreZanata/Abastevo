@@ -165,16 +165,38 @@ public final class QualityReportJournal: @unchecked Sendable {
             try? FileManager.default.removeItem(at: file)
             return nil
         }
-        let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize
-        guard let size, size <= 16 * 1024 else { throw QualityReportError.unavailable(retryAfterSeconds: nil) }
-        let box = try AES.GCM.SealedBox(combined: Data(contentsOf: file))
-        let bytes = try AES.GCM.open(box, using: key, authenticating: Data(scope.key.utf8))
-        let item = try JSONDecoder().decode(Record.self, from: bytes)
+        guard let bytes = try sealedBytes(file) else {
+            try? FileManager.default.removeItem(at: file)
+            return nil
+        }
+        let item: Record
+        do {
+            let box = try AES.GCM.SealedBox(combined: bytes)
+            let opened = try AES.GCM.open(box, using: key, authenticating: Data(scope.key.utf8))
+            item = try JSONDecoder().decode(Record.self, from: opened)
+        } catch {
+            // No later try can open it, and while it stays no other report can be sent.
+            try? FileManager.default.removeItem(at: file)
+            return nil
+        }
         guard item.createdAt <= tick, item.expiresAt > tick, item.expiresAt - item.createdAt <= Self.retentionMillis else {
             try FileManager.default.removeItem(at: file)
             return nil
         }
         return item
+    }
+
+    /// Nil when the file is larger than any record. A file that cannot be read now, as on a locked phone, is an error and stays.
+    private func sealedBytes(_ file: URL) throws -> Data? {
+        do {
+            guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+                throw QualityReportError.unavailable(retryAfterSeconds: nil)
+            }
+            guard size <= 16 * 1024 else { return nil }
+            return try Data(contentsOf: file)
+        } catch {
+            throw QualityReportError.unavailable(retryAfterSeconds: nil)
+        }
     }
 
     private func save(_ item: Record, scope: QualityReportScope) throws {

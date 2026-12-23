@@ -943,7 +943,8 @@ extension AbastevoHttpClient {
             pinTier: pin == nil ? .cityCentroid : tier ?? .cityCentroid,
             officialPricesMilli: [:],
             officialDateLabel: "",
-            communityObservations: []
+            communityObservations: [],
+            legalName: row.legalName?.trimmingCharacters(in: .whitespacesAndNewlines)
         )
     }
 
@@ -1024,6 +1025,7 @@ private struct StationWire: Decodable {
 
     let stationId: String
     let displayName: String
+    let legalName: String?
     let cnpjNormalized: String?
     let municipalityCode: String?
     let state: String?

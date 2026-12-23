@@ -17,6 +17,9 @@ public struct StationBusinessProfile: Equatable, Sendable {
     public var verifiedRepresentation: Bool {
         hasBadge && operatorSource.map { ["registry", "dou", "review"].contains($0) } == true
     }
+
+    /// Android's `ProfileBadgeRule`: an earlier answer never stands for a current representation.
+    public func showsVerifiedBadge(isOld: Bool) -> Bool { verifiedRepresentation && !isOld }
 }
 
 public enum StationClaimRole: String, CaseIterable, Hashable, Identifiable, Sendable {
