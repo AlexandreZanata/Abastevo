@@ -299,13 +299,14 @@ struct FormField: View {
 /// White card with even spacing, the shape of Android's account and driver forms.
 struct FormCard<Content: View>: View {
     var spacing: CGFloat = 12
+    var padding: CGFloat = 16
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         RowsCard {
             VStack(alignment: .leading, spacing: spacing, content: content)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
+                .padding(padding)
         }
     }
 }

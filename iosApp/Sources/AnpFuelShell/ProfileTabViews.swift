@@ -163,11 +163,11 @@ public struct AccountManagementSheetView: View {
                 if let message = viewModel.authStatusMessage { PageNotice(text: message) }
                 if viewModel.currentAccountIdOrNil != nil {
                     RowsCard {
-                        SettingsRow(icon: "logout", title: String(localized: "android.auth_logout")) { asksSignOut = true }
+                        ToolRow(icon: "logout", title: String(localized: "android.auth_logout")) { asksSignOut = true }
                         RowDivider()
-                        SettingsRow(
+                        ToolRow(
                             icon: "delete_outline", title: String(localized: "android.auth_delete_account"),
-                            subtitle: String(localized: "android.auth_delete_copy"), destructive: true
+                            subtitle: String(localized: "android.auth_delete_copy"), isDestructive: true
                         ) { confirmDelete = true }
                     }
                 }

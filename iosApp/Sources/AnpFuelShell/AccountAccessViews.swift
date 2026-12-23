@@ -509,8 +509,8 @@ struct GoogleSignInControl: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(.white, in: RoundedRectangle(cornerRadius: 20))
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color(white: 0.45), lineWidth: 1))
+                .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(white: 0.45), lineWidth: 1))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

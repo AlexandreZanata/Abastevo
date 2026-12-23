@@ -81,7 +81,7 @@ private struct ContributionsHero: View {
                 AbIcon("assignment_turned_in", size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(String(localized: "android.profile_contributions_section"))
-                        .font(.display(22, .bold))
+                        .font(.titleLarge)
                         .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "android.contributions_screen_subtitle")).font(.bodySmall)
                 }
@@ -95,7 +95,7 @@ private struct ContributionsHero: View {
         }
         .foregroundStyle(AbastevoTheme.primary(scheme))
         .padding(20)
-        .background(AbastevoTheme.cardBackground(scheme))
+        .background(AbastevoTheme.primaryContainer(scheme))
         .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
     }
 
