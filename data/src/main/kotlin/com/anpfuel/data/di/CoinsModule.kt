@@ -6,9 +6,11 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.coins.JoinedPresenceEvidence
+import com.anpfuel.data.coins.CoinsExchangePreferences
 import com.anpfuel.data.coins.CoinsInstallationStore
 import com.anpfuel.data.coins.CoinsOffGateway
 import com.anpfuel.data.coins.CoinsSnapshotPreferences
+import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsInstallation
 import com.anpfuel.domain.coins.CoinsSnapshotStore
@@ -36,13 +38,17 @@ object CoinsModule {
     fun provideCoinsSnapshots(store: CoinsSnapshotPreferences): CoinsSnapshotStore = store
 
     @Provides
+    fun provideCoinsExchanges(store: CoinsExchangePreferences): CoinsExchangeStore = store
+
+    @Provides
     @Singleton
     fun provideCoinsAccount(
         gateway: CoinsGateway,
         snapshots: CoinsSnapshotStore,
+        exchanges: CoinsExchangeStore,
         installation: CoinsInstallation,
         sessions: AuthSessionStore,
-    ): CoinsAccount = CoinsAccount(gateway, snapshots, installation, sessions)
+    ): CoinsAccount = CoinsAccount(gateway, snapshots, exchanges, installation, sessions)
 
     @Provides
     @Singleton

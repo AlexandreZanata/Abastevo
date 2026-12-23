@@ -6,6 +6,8 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.community.GetCityCommunityFeedUseCase
+import com.anpfuel.domain.coins.CoinsExchange
+import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsInstallation
 import com.anpfuel.domain.coins.CoinsSnapshot
@@ -20,7 +22,7 @@ import java.time.Instant
 
 /** The coins use cases of one phone over the in-memory server. */
 internal class CoinsFixture {
-    val now: Instant = Instant.parse("2026-12-22T13:00:00Z")
+    var now: Instant = Instant.parse("2026-12-22T13:00:00Z")
     val server = InMemoryCoins(now)
     var accountId: String? = "a"
     var city: FeedCity? = FeedCity("5107925", BrazilianState.MATO_GROSSO, "Sorriso")
@@ -40,10 +42,16 @@ internal class CoinsFixture {
         override fun save(snapshot: CoinsSnapshot) { kept = snapshot }
         override fun clear() { kept = null }
     }
+    val exchanges = object : CoinsExchangeStore {
+        private var open: CoinsExchange? = null
+        override fun load() = open
+        override fun save(exchange: CoinsExchange) = true.also { open = exchange }
+        override fun clear() { open = null }
+    }
     val missions = CommunityMissions(server, sessions, { now })
 
     fun account(gateway: CoinsGateway = server) = CoinsAccount(
-        gateway, snapshots, object : CoinsInstallation { override fun forJoining() = "phone" }, sessions, { now },
+        gateway, snapshots, exchanges, object : CoinsInstallation { override fun forJoining() = "phone" }, sessions, { now },
     )
 
     fun allowLocation() {

@@ -2,6 +2,8 @@ package com.anpfuel.data.coins
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.anpfuel.domain.coins.CoinsExchange
+import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsInstallation
 import com.anpfuel.domain.coins.CoinsSnapshot
 import com.anpfuel.domain.coins.CoinsSnapshotStore
@@ -83,5 +85,40 @@ class CoinsSnapshotPreferences internal constructor(
     companion object {
         const val PREFS_NAME = "coins_snapshot"
         const val KEY_SNAPSHOT = "snapshot"
+    }
+}
+
+/** The exchange without a clear answer (B-BR-COIN-16). It leaves the phone with the account. */
+@Singleton
+class CoinsExchangePreferences internal constructor(
+    private val readValue: () -> String?,
+    /** True only when the value is on disk. */
+    private val writeValue: (String?) -> Boolean,
+) : CoinsExchangeStore {
+    @Inject constructor(@ApplicationContext context: Context) : this(
+        readValue = { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_OPEN, null) },
+        writeValue = { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_OPEN, it).commit() },
+    )
+
+    @Synchronized
+    override fun load(): CoinsExchange? = runCatching {
+        val json = JSONObject(readValue() ?: return null)
+        CoinsExchange(json.getString("account"), json.getString("offer"), json.getString("operation"))
+    }.getOrNull()
+
+    @Synchronized
+    override fun save(exchange: CoinsExchange): Boolean {
+        val json = JSONObject().put("account", exchange.accountId).put("offer", exchange.offerId).put("operation", exchange.operationId)
+        return runCatching { writeValue(json.toString()) }.getOrDefault(false)
+    }
+
+    @Synchronized
+    override fun clear() {
+        runCatching { writeValue(null) }
+    }
+
+    companion object {
+        const val PREFS_NAME = "coins_exchange"
+        const val KEY_OPEN = "open"
     }
 }
