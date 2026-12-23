@@ -104,6 +104,9 @@ public struct CommunityDriverDirectory: Sendable {
     }()
 
     private func get(_ endpoint: DriverDirectoryRequest) async throws -> Data {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return try InterfaceTestData.drivers(endpoint) }
+#endif
         let request = try endpoint.request(environment: environment)
         let budget = endpoint.image ? CommunityAvatar.maxBytes : 64 * 1024
         let (bytes, response) = try await Self.session.bytes(for: request, delegate: RedirectRefusal())

@@ -31,12 +31,19 @@ struct ForumTopicDraftFields: Equatable {
     }
 }
 
+/// A category chip of the form.
+private struct ForumTopicChoice: Identifiable {
+    let code: String
+    let name: String
+    var id: String { code }
+}
+
 /// The fields of Android's topic form, shared by a new topic and an edit.
 private struct ForumTopicFields: View {
     @Environment(\.colorScheme) private var scheme
     @Binding var fields: ForumTopicDraftFields
     @Binding var issue: ForumTopicIssue?
-    let categories: [(code: String, name: String)]
+    let categories: [ForumTopicChoice]
     var showsAlias = true
 
     var body: some View {
@@ -53,7 +60,7 @@ private struct ForumTopicFields: View {
             String(localized: "android.forum_topic_category_label"),
             problem: issue == .categoryMissing ? String(localized: "android.forum_topic_validation_category") : nil
         ) {
-            ForEach(categories, id: \.code) { category in
+            ForEach(categories) { category in
                 PillButton(title: category.name, selected: fields.category == category.code) {
                     fields.category = fields.category == category.code ? nil : category.code
                     clear(.categoryMissing)
@@ -196,14 +203,14 @@ public struct ForumNewTopicSheetView: View {
 
     private var hasDraft: Bool { fields != ForumTopicDraftFields() }
 
-    private var choices: [(code: String, name: String)] {
-        (categories.isEmpty ? loadedCategories : categories).map { (code: $0.code, name: $0.name) }
+    private var choices: [ForumTopicChoice] {
+        (categories.isEmpty ? loadedCategories : categories).map { ForumTopicChoice(code: $0.code, name: $0.name) }
     }
 
     public var body: some View {
         NavigationStack {
             CardPage(spacing: 16) {
-                if let failure { ForumFormProblem(text: failure) { self.failure = nil } }
+                if let failure { ForumFormProblem(text: failure, close: { self.failure = nil }) }
                 ForumTopicFields(fields: $fields, issue: $issue, categories: choices)
                 note(String(localized: "forum.moderation_notice"))
                 if viewModel.currentAccountIdOrNil == nil { note(String(localized: "forum.topic_draft")) }
@@ -274,10 +281,10 @@ struct ForumTopicEditSheet: View {
     private var isLocked: Bool { discussion.isWriting || discussion.pendingNeedsReview }
 
     /// The saved category stays available even when the public list no longer has it.
-    private var choices: [(code: String, name: String)] {
-        let known = categories.map { (code: $0.code, name: $0.name) }
+    private var choices: [ForumTopicChoice] {
+        let known = categories.map { ForumTopicChoice(code: $0.code, name: $0.name) }
         let saved = topic.draft.category
-        return known.contains { $0.code == saved } ? known : [(code: saved, name: saved)] + known
+        return known.contains { $0.code == saved } ? known : [ForumTopicChoice(code: saved, name: saved)] + known
     }
 
     var body: some View {
@@ -332,7 +339,7 @@ struct ForumTopicEditSheet: View {
             if discussion.pendingNeedsReview {
                 ForumFormProblem(text: notice, retry: { Task { await discussion.refreshAfterConflict(viewModel) } }, close: { dismiss() })
             } else {
-                ForumFormProblem(text: notice) { discussion.dismissNotice() }
+                ForumFormProblem(text: notice, close: { discussion.dismissNotice() })
             }
         }
     }

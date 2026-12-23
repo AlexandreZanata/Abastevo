@@ -496,7 +496,7 @@ final class FirstLaunchUITests: XCTestCase {
         captureWithScroll(app, "community", parts: 2)
         app.swipeDown()
         app.swipeDown()
-        visit("android.community_action_contribute", name: "capture", in: app)
+        visit("android.community_hero_cta", name: "capture", in: app)
         visit("android.forum_card_title", name: "forum", in: app) {
             let post = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Cinco hábitos")).firstMatch
             XCTAssertTrue(post.waitForExistence(timeout: 20))
@@ -508,7 +508,17 @@ final class FirstLaunchUITests: XCTestCase {
             fresh.tap()
             XCTAssertTrue(app.staticTexts["Calibrei ontem e já senti a diferença."].waitForExistence(timeout: 10))
             capture(app, "forum-new-reply")
+            let signIn = app.buttons[text("android.forum_sign_in_to_participate")].firstMatch
+            reach(signIn, in: app)
+            capture(app, "forum-sign-in")
             app.navigationBars.buttons.element(boundBy: 0).tap()
+            let filters = app.buttons[text("android.forum_filters")].firstMatch
+            XCTAssertTrue(filters.waitForExistence(timeout: 10))
+            filters.tap()
+            XCTAssertTrue(app.buttons[text("android.forum_filter_apply")].firstMatch.waitForExistence(timeout: 10))
+            capture(app, "forum-filters")
+            app.navigationBars.buttons[text("android.forum_filter_cancel")].firstMatch.tap()
+            XCTAssertTrue(app.buttons[text("android.forum_filter_apply")].firstMatch.waitForNonExistence(timeout: 10))
         }
         tabButton("map", in: app).tap()
         dismissSystemAlert()
@@ -565,6 +575,8 @@ final class FirstLaunchUITests: XCTestCase {
         page("alerts", tab: "explore", ["android.nav_settings", "alerts.title"], in: app)
         page("training-consent", tab: "explore", ["android.nav_settings", "privacy.ocr_consent"], in: app)
         page("drivers", tab: "community", ["android.drivers_ranking"], in: app)
+        page("driver-profile", tab: "community", ["android.drivers_ranking", "*Ana Exemplo"], in: app)
+        page("driver-mine", tab: "community", ["android.drivers_ranking", "android.drivers_mine"], in: app)
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
         page("bulletin", tab: "community", ["android.forum_card_title", "*Boletim de exemplo: gasolina comum"], in: app, parts: 2)
         XCTAssertEqual(app.state, .runningForeground)
@@ -599,7 +611,39 @@ final class FirstLaunchUITests: XCTestCase {
         page("games-finished", tab: "profile", ["android.games_title", "Escolher Fuel Flight", "android.games_start"], in: app)
         page("company", tab: "profile", ["android.enterprise_invitation_entry"], in: app)
         page("privacy", tab: "profile", ["android.profile_tool_privacy_title"], in: app)
-        page("contributors", tab: "profile", ["android.contributors_entry_title"], in: app, parts: 2)
+        page("contributors", tab: "profile", ["android.contributors_entry_title"], in: app, parts: 2, closesAtTheEnd: true)
+        page("contributor-claim", tab: "profile", ["android.contributors_entry_title", "android.claim_entry_button"], in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// What an account adds to Community: votes on a price, the composer of a conversation and the form of a topic.
+    @MainActor
+    func testSignedInCommunityPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchWithRecords(prefix: "conta", extra: ["-AbastevoInterfaceTestCompany"])
+        tabButton("community", in: app).tap()
+        let helpful = app.buttons[text("android.community_helpful_helpful")].firstMatch
+        XCTAssertTrue(helpful.waitForExistence(timeout: 20))
+        let confirm = app.buttons[text("android.community_confirm_price")].firstMatch
+        reach(confirm, in: app)
+        capture(app, "price-votes")
+        let report = app.buttons[text("android.community_helpful_report")].firstMatch
+        reach(report, in: app)
+        report.tap()
+        XCTAssertTrue(app.buttons[text("android.community_report_wrong_station")].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "price-report")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.buttons[text("android.community_report_wrong_station")].firstMatch.waitForNonExistence(timeout: 10))
+
+        page("account-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
+        page("account-article", tab: "community", ["android.forum_card_title", "*Cinco hábitos"], in: app)
+        let hint = text("android.forum_comment_composer_hint")
+        let composer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "placeholderValue == %@ OR label == %@", hint, hint)).firstMatch
+        reach(composer, in: app)
+        composer.tap()
+        composer.typeText("Vou conferir os pneus hoje.")
+        capture(app, "account-composer")
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -824,7 +868,9 @@ final class FirstLaunchUITests: XCTestCase {
     /// Starts at a tab, taps each button in turn and records the page it reaches. One that could not be opened
     /// does not stop the next ones.
     @MainActor
-    private func page(_ name: String, tab: String, _ path: [String], in app: XCUIApplication, parts: Int = 1) {
+    private func page(
+        _ name: String, tab: String, _ path: [String], in app: XCUIApplication, parts: Int = 1, closesAtTheEnd: Bool = false
+    ) {
         returnToTabs(tab, in: app)
         let start = tabButton(tab, in: app)
         XCTAssertTrue(appears(start, within: 10), name)
@@ -852,8 +898,10 @@ final class FirstLaunchUITests: XCTestCase {
         }
         let bar = app.navigationBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), name)
-        let leading = bar.buttons.allElementsBoundByIndex.filter { $0.frame.midX < bar.frame.width / 3 }
-        XCTAssertEqual(leading.count, 1, "\(name) must show one way back")
+        let ways = bar.buttons.allElementsBoundByIndex.filter {
+            closesAtTheEnd ? $0.frame.midX > bar.frame.width * 2 / 3 : $0.frame.midX < bar.frame.width / 3
+        }
+        XCTAssertEqual(ways.count, 1, "\(name) must show one way back")
         captureWithScroll(app, name, parts: parts)
     }
 
@@ -939,9 +987,10 @@ final class FirstLaunchUITests: XCTestCase {
                 capture(app, "\(index + 4)-\(key)-\(part)")
             }
         }
+        open("android.contributors_entry_title", closing: "android.feed_close", in: app)
         // Explore shows its own shortcuts only after a survey, so the stations page opens from Profile.
         for key in [
-            "android.contributors_entry_title", "android.premium_entry_title", "android.profile_tool_settings_title",
+            "android.premium_entry_title", "android.profile_tool_settings_title",
             "android.profile_tool_stations_title",
         ] {
             open(key, in: app)
@@ -971,12 +1020,12 @@ final class FirstLaunchUITests: XCTestCase {
 
     /// Opens a destination whose button starts with this copy, records it and returns.
     @MainActor
-    private func open(_ key: String, in app: XCUIApplication) {
+    private func open(_ key: String, closing: String = "android.action_back", in app: XCUIApplication) {
         let title = text(key)
         let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         reach(button, in: app)
         button.tap()
-        let close = app.buttons[text("android.action_back")].firstMatch
+        let close = app.buttons[text(closing)].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10), title)
         capture(app, "8-\(key.split(separator: ".").last ?? "screen")")
         close.tap()

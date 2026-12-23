@@ -159,8 +159,8 @@ private struct ForumThread: View {
     }
 
     var body: some View {
-        let preview = preview
-        let replies = replies
+        let preview = self.preview
+        let replies = self.replies
         let isLoading = isExpanded && discussion.replies[comment.id]?.isLoading == true
         VStack(alignment: .leading, spacing: 0) {
             row(comment, continues: preview != nil || !replies.isEmpty || isLoading)

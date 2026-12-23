@@ -44,7 +44,7 @@ public struct ForumPostDetailView: View {
     public var body: some View {
         ScrollViewReader { scroll in
             page.overlay(alignment: .top) {
-                ForumNewRepliesPill(count: discussion.newReplies.filter(isVisible).count) {
+                ForumNewRepliesPill(count: discussion.newReplies.filter { isVisible($0) }.count) {
                     discussion.showNewReplies()
                     withAnimation { scroll.scrollTo(ForumConversation.anchor, anchor: .top) }
                 }

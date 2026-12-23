@@ -178,7 +178,7 @@ public struct ContributorsSheetView: View {
             do {
                 let client = try viewModel.socialReadClient()
                 // The numbers are an extra: the profiles still show without them, and they without the profiles.
-                async let numbers: GitHubContributorStats? = reset ? (try? client.contributorStats()) : nil
+                async let numbers = Self.numbers(client, wanted: reset)
                 let page: Result<ProjectContributorPage, any Error>
                 do { page = .success(try await client.projectContributors(cursor: continuation)) } catch { page = .failure(error) }
                 let loadedStats = await numbers
@@ -190,6 +190,11 @@ public struct ContributorsSheetView: View {
                 if !reset || stats == nil { failure = describe(error, offline: start.offline) }
             }
         }
+    }
+
+    private static func numbers(_ client: AbastevoHttpClient, wanted: Bool) async -> GitHubContributorStats? {
+        guard wanted else { return nil }
+        return try? await client.contributorStats()
     }
 
     private func accept(_ page: ProjectContributorPage, after continuation: String?) throws {
