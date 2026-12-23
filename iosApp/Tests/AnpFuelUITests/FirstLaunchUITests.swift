@@ -661,6 +661,17 @@ final class FirstLaunchUITests: XCTestCase {
         captureWithScroll(app, "community", parts: 2)
         app.swipeDown()
         app.swipeDown()
+        // The tab has a fuel of its own. Nothing is saved for this one and the invented server has no answer.
+        let fuel = app.buttons[text("android.history_fuel_product_label")].firstMatch
+        reach(fuel, in: app)
+        fuel.tap()
+        let ethanol = app.buttons["Etanol"].firstMatch
+        XCTAssertTrue(ethanol.waitForExistence(timeout: 10))
+        ethanol.tap()
+        reach(app.staticTexts[text("android.feed_unavailable")].firstMatch, in: app)
+        capture(app, "community-ethanol")
+        app.swipeDown()
+        app.swipeDown()
         visit("android.community_hero_cta", name: "capture", in: app, parts: 2) { photographPrices(in: app) }
         visit("android.forum_card_title", name: "forum", in: app) {
             let post = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Cinco hábitos")).firstMatch
@@ -771,6 +782,12 @@ final class FirstLaunchUITests: XCTestCase {
         page("driver-profile", tab: "community", ["android.drivers_ranking", "*Ana Exemplo"], in: app)
         page("driver-mine", tab: "community", ["android.drivers_ranking", "android.drivers_mine"], in: app)
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
+        // A guest hears first what the text still needs.
+        let publish = app.buttons[text("android.forum_topic_publish")].firstMatch
+        reach(publish, in: app)
+        publish.tap()
+        reach(app.staticTexts[text("android.forum_topic_validation_title_empty")].firstMatch, in: app)
+        capture(app, "new-topic-empty")
         page("bulletin", tab: "community", ["android.forum_card_title", "*Boletim de exemplo: gasolina comum"], in: app, parts: 2)
         XCTAssertEqual(app.state, .runningForeground)
     }

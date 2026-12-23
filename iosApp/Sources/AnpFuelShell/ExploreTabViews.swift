@@ -855,6 +855,7 @@ private struct MunicipalPriceCard: View {
                     stations: Int(row.stationCount), confirmations: row.confirmations(metric).map { Int64($0) }
                 ) {
                     app.selectFuel(row.product)
+                    app.communityPrices.select(row.product)
                     app.selectTab(.community)
                 }
             }

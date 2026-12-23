@@ -39,9 +39,6 @@ public final class AppStateViewModel: ObservableObject {
         set { if let newValue { openPages.open(newValue) } else { openPages.closeTop() } }
     }
     @Published public var selectedStation: StationRecord?
-    @Published public var feedSortOrder: FeedSortOrder = .recent {
-        didSet { if oldValue != feedSortOrder { reloadCityData() } }
-    }
     @Published public var isOfflineSimulation: Bool = false {
         didSet {
             if oldValue != isOfflineSimulation {
@@ -83,20 +80,16 @@ public final class AppStateViewModel: ObservableObject {
     lazy var driverWork = DriverWorkModel(host: self)
 
     // Community & Outbox
+    /// The newest prices of the chosen fuel, for the station list, the station page and the map. The Community tab keeps a
+    /// list of its own.
     @Published public var communityFeed: [CommunityPriceObservation] = []
+    let communityPrices = CommunityPricesModel()
     @Published public var stations: [StationRecord] = []
     @Published public var evMapPoints: [ChargingMapPoint] = []
     @Published private(set) var stationReadState: PublicReadState = .loading
-    @Published private(set) var communityReadState: PublicReadState = .loading
     @Published private(set) var nextStationCursor: String?
     @Published private(set) var isLoadingMoreStations = false
     @Published private(set) var stationPageUnavailable = false
-    @Published private(set) var nextCommunityCursor: String?
-    @Published private(set) var isLoadingMoreCommunity = false
-    /// The last read of the prices failed. Those on the screen stay.
-    @Published private(set) var communityReadFailed = false
-    /// The oldest rows left a very long list. Only the first page brings them back.
-    @Published private(set) var communityTrimmed = false
 
     // Official ANP weeks, EV catalog and offline public reads
     public let anpSurvey: AnpSurveyModel
@@ -106,13 +99,6 @@ public final class AppStateViewModel: ObservableObject {
     let publicCatalog: PublicCatalogModel
     let mapSession = MapSessionModel()
     @Published public private(set) var directoryCachedAt: Date?
-    /// The first page changed while later pages are on screen. The list stays where the person is reading.
-    @Published private(set) var hasNewCommunityPrices = false
-    private var communityHead: [CommunityPriceObservation] = []
-    private var communityRefresh = CommunityFeedRefresh()
-    private var communityPageTurn = 0
-    var communityIsStale: Bool { communityRefresh.isStale(at: Date()) }
-    @Published public private(set) var communityExpiredCount = 0
     @Published private var surveyWeekTitle = String(localized: "app.survey.label")
     private var communityExpiries: [String: Int64] = [:]
 
@@ -351,33 +337,6 @@ public final class AppStateViewModel: ObservableObject {
             let left = communityObservation(stationId: lhs.id, product: fuel)?.amountMilli ?? Int64.max
             let right = communityObservation(stationId: rhs.id, product: fuel)?.amountMilli ?? Int64.max
             return left == right ? lhs.name < rhs.name : left < right
-        }
-    }
-
-    var communityExpiryDates: [Date] {
-        communityExpiries.values.map { Date(timeIntervalSince1970: Double($0)) }.sorted()
-    }
-
-    var standardTankOffers: [CommunityPriceObservation] {
-        visibleCommunityFeed.filter {
-            $0.condition == .standard && $0.product.unitWire == "L" && communityExpiries[$0.id] != nil
-        }
-    }
-
-    public var visibleCommunityFeed: [CommunityPriceObservation] {
-        let fuel = snapshot.selectedFuel
-        guard let city = selectedMunicipality else { return [] }
-        let now = Int64(Date().timeIntervalSince1970)
-        let values = communityFeed.filter {
-            $0.product == fuel && $0.municipalityCode == city.ibgeCode && (communityExpiries[$0.id].map { $0 > now } ?? true)
-        }
-        switch feedSortOrder {
-        case .recent:
-            return values.sorted { $0.observedEpochSeconds > $1.observedEpochSeconds }
-        case .cheapest:
-            return values.sorted { $0.amountMilli < $1.amountMilli }
-        case .best, .worst:
-            return values
         }
     }
 
@@ -694,7 +653,6 @@ public final class AppStateViewModel: ObservableObject {
         cityReadGeneration = generation
         let municipality = selectedMunicipality
         let fuel = snapshot.selectedFuel
-        let order = feedSortOrder
         let client = httpClient
         let cache = publicReadCache
         let origin = snapshot.apiEnvironment.origin
@@ -705,28 +663,18 @@ public final class AppStateViewModel: ObservableObject {
         nextStationCursor = nil
         isLoadingMoreStations = false
         stationPageUnavailable = false
-        nextCommunityCursor = nil
-        isLoadingMoreCommunity = false
-        communityReadFailed = false
-        communityTrimmed = false
         directoryCachedAt = nil
-        communityExpiredCount = 0
-        hasNewCommunityPrices = false
-        communityHead = []
-        communityRefresh = CommunityFeedRefresh()
         anpSurvey.cityContextChanged()
         guard let municipality else {
             stationReadState = .unavailable
-            communityReadState = .unavailable
             return
         }
         guard !isOfflineSimulation else {
             applyCachedDirectory(origin: origin, municipality: municipality)
-            applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel, sort: order)
+            applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel)
             return
         }
         stationReadState = .loading
-        communityReadState = .loading
 
         directoryRead = Task { [weak self] in
             let loaded = try? await client.fetchStations(in: municipality)
@@ -743,76 +691,30 @@ public final class AppStateViewModel: ObservableObject {
         }
         communityRead = Task { [weak self] in
             let fetched = try? await client.fetchCommunityFeedPage(
-                state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: order
+                state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: .recent
             )
             guard !Task.isCancelled, let self, self.cityReadGeneration == generation else { return }
             guard let page = fetched else {
-                self.communityRefresh.failed(at: Date())
-                self.applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel, sort: order)
+                self.applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel)
                 return
             }
-            self.communityRefresh.succeeded(at: Date())
-            self.showCommunityHead(page)
-            cache.saveCommunityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: order, items: page.items)
+            self.showCommunityPrices(page.items)
+            cache.saveCommunityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel, items: page.items)
         }
     }
 
-    private func showCommunityHead(_ page: CommunityFeedPage) {
+    private func showCommunityPrices(_ items: [CachedCommunityItem]) {
         let now = Int64(Date().timeIntervalSince1970)
-        let live = page.items.filter { $0.isLive(nowEpochSeconds: now) }
+        let live = items.filter { $0.isLive(nowEpochSeconds: now) }
         communityFeed = live.map(\.observation)
         communityExpiries = Dictionary(live.map { ($0.observation.id, $0.expiresAtEpochSeconds) }, uniquingKeysWith: { first, _ in first })
-        communityHead = communityFeed
-        nextCommunityCursor = page.nextCursor
-        communityExpiredCount = 0
-        communityReadState = .loaded
-        communityReadFailed = false
-        communityTrimmed = false
-        hasNewCommunityPrices = false
     }
 
-    /// Reads the first page again while the feed is open, without a spinner and without moving a longer list.
-    func refreshCommunityFeedIfDue() async {
-        guard !isLoadingMoreCommunity, communityRefresh.isDue(at: Date()) else { return }
-        await readCommunityHead(restarts: false)
-    }
-
-    /// The person asked for the newest prices. Those on the screen stay until the answer arrives.
-    func refreshCommunityPrices() async {
-        guard !communityFeed.isEmpty, !isOfflineSimulation else {
-            await refreshCityData()
-            return
-        }
-        communityPageTurn += 1
-        isLoadingMoreCommunity = false
-        await readCommunityHead(restarts: true)
-    }
-
-    private func readCommunityHead(restarts: Bool) async {
-        guard !isOfflineSimulation, communityReadState != .loading, let municipality = selectedMunicipality else { return }
-        let generation = cityReadGeneration
-        let fuel = snapshot.selectedFuel
-        let sort = feedSortOrder
-        let page = try? await httpClient.fetchCommunityFeedPage(
-            state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort
-        )
-        guard !Task.isCancelled, cityReadGeneration == generation else { return }
-        guard let page else {
-            communityRefresh.failed(at: Date())
-            communityReadFailed = true
-            return
-        }
-        communityRefresh.succeeded(at: Date())
-        publicReadCache.saveCommunityFeed(
-            origin: snapshot.apiEnvironment.origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort, items: page.items
-        )
-        if !restarts, communityFeed.count > communityHead.count || isLoadingMoreCommunity || communityTrimmed {
-            communityReadFailed = false
-            let now = Int64(Date().timeIntervalSince1970)
-            hasNewCommunityPrices = page.items.filter { $0.isLive(nowEpochSeconds: now) }.map(\.observation) != communityHead
-        } else {
-            showCommunityHead(page)
-        }
+    /// The Community tab just read the newest prices. They serve the stations too when both show the same fuel and city.
+    func takeCommunityPrices(_ items: [CachedCommunityItem], from read: CommunityPriceList.Read) {
+        guard read.order == .recent, read.fuel == snapshot.selectedFuel, read.place.city == selectedMunicipality,
+              read.place.origin == snapshot.apiEnvironment.origin else { return }
+        showCommunityPrices(items)
     }
 
     /// The complete offline copy when the person keeps one, otherwise the last page read online.
@@ -833,19 +735,11 @@ public final class AppStateViewModel: ObservableObject {
         stationReadState = .loaded
     }
 
-    /// Saved community prices still before their server expiry; expired ones are only counted.
-    private func applyCachedCommunity(origin: String, municipality: Municipality, fuel: FuelProduct, sort: FeedSortOrder) {
-        communityReadFailed = true
-        guard let cached = publicReadCache.communityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort) else {
-            communityReadState = .unavailable
-            return
+    /// Saved community prices still before their server expiry.
+    private func applyCachedCommunity(origin: String, municipality: Municipality, fuel: FuelProduct) {
+        if let cached = publicReadCache.communityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel) {
+            showCommunityPrices(cached.items)
         }
-        let now = Int64(Date().timeIntervalSince1970)
-        let live = cached.items.filter { $0.isLive(nowEpochSeconds: now) }
-        communityFeed = live.map(\.observation)
-        communityExpiries = Dictionary(live.map { ($0.observation.id, $0.expiresAtEpochSeconds) }, uniquingKeysWith: { first, _ in first })
-        communityExpiredCount = cached.expiredCount(nowEpochSeconds: now)
-        communityReadState = .loaded
     }
 
     public func refreshCityData() async {
@@ -896,37 +790,6 @@ public final class AppStateViewModel: ObservableObject {
         publicReadCache.saveDirectory(
             origin: snapshot.apiEnvironment.origin, municipalityCode: city.ibgeCode, stations: stations
         )
-    }
-
-    public func loadMoreCommunity() async {
-        guard !isOfflineSimulation, !isLoadingMoreCommunity,
-              let cursor = nextCommunityCursor, let municipality = selectedMunicipality else { return }
-        let generation = cityReadGeneration
-        let fuel = snapshot.selectedFuel
-        let sort = feedSortOrder
-        isLoadingMoreCommunity = true
-        communityPageTurn += 1
-        let turn = communityPageTurn
-        let page = try? await httpClient.fetchCommunityFeedPage(
-            state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort, after: cursor
-        )
-        guard cityReadGeneration == generation, communityPageTurn == turn else { return }
-        isLoadingMoreCommunity = false
-        guard !Task.isCancelled else { return }
-        guard let page else {
-            communityReadFailed = true
-            return
-        }
-        communityReadFailed = false
-        let now = Int64(Date().timeIntervalSince1970)
-        let live = page.items.filter { $0.isLive(nowEpochSeconds: now) }
-        for item in live where communityExpiries[item.observation.id] == nil {
-            communityExpiries[item.observation.id] = item.expiresAtEpochSeconds
-        }
-        let longer = CommunityFeedWindow.appending(live.map(\.observation), to: communityFeed, id: \.stationId)
-        communityFeed = longer.items
-        communityTrimmed = communityTrimmed || longer.trimmed
-        nextCommunityCursor = cursor == page.nextCursor ? nil : page.nextCursor
     }
 
     public func officialPrices(for station: StationRecord) async throws -> [OfficialStationPrice] {
@@ -1899,6 +1762,7 @@ public final class AppStateViewModel: ObservableObject {
         publicReadCache.clear()
         publicCatalog.clear()
         qualityPublicCache.purge()
+        communityPrices.forget()
         store.clearCacheKeepingAccount(&snapshot)
         reloadCityData()
     }
