@@ -118,8 +118,12 @@ jobs:
             done
             xcrun simctl bootstatus "$device" -b | while read -r line; do echo "$(date -u +%T) $line"; done
             # Its first map can block an app for a minute: let Apple's own app take that wait. The company
-            # walks open their first map long after the start, so they do not wait.
-            [ "$LEG" = company ] || xcrun simctl launch "$device" com.apple.Maps
+            # walks open their first map long after the start, so they do not wait. Without the permission its
+            # question about the location covers the first pictures.
+            if [ "$LEG" != company ]; then
+              xcrun simctl privacy "$device" grant location com.apple.Maps || true
+              xcrun simctl launch "$device" com.apple.Maps
+            fi
             echo "$(date -u +%T) ready"
           ) > "$RUNNER_TEMP/simulator.log" 2>&1 &
           xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
@@ -129,15 +133,7 @@ jobs:
       - name: Run XCTest
         working-directory: iosApp
         run: |
-          # An app that stops answering leaves no reason in the result: after 20 busy seconds, write down what it does.
-          (
-            busy=0
-            while sleep 10; do
-              app=$(ps -axo pid=,%cpu=,comm= | awk '$3 ~ /AnpFuel\.app\/AnpFuel$/ && $2 > 90 {print $1; exit}')
-              if [ -n "$app" ]; then busy=$((busy + 1)); else busy=0; fi
-              if [ "$busy" -eq 2 ]; then date -u +%T; sudo sample "$app" 3 -mayDie; fi
-            done
-          ) > "$RUNNER_TEMP/busy-app.log" 2>&1 &
+          bash Tests/sample-busy-app.sh > "$RUNNER_TEMP/busy-app.log" 2>&1 &
           # The longest walk takes 9 minutes on a slow runner. A test that hangs ends alone, not with the whole job.
           # shellcheck disable=SC2046 # one flag per test, none with spaces
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
@@ -283,8 +279,13 @@ jobs:
           )
           # Two running simulators do not fit in the memory of the runner.
           xcrun simctl shutdown "$IPAD" || true
-          # On a phone that was still starting the app took a minute to open and one tap had no effect.
           xcrun simctl bootstatus "$device" -b
+          # The drive test opens the first map of this phone. That blocked the app for 26 seconds twice, and both times
+          # the first tap after it had no effect. Apple's own app takes that wait, as on the other phones.
+          xcrun simctl privacy "$device" grant location com.apple.Maps || true
+          xcrun simctl launch "$device" com.apple.Maps
+          sleep 45
+          bash Tests/sample-busy-app.sh > "$RUNNER_TEMP/busy-app.log" 2>&1 &
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination "platform=iOS Simulator,id=$device" \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testSavingsWithAccessibilityType \
@@ -293,6 +294,7 @@ jobs:
       - name: Export the compact screenshots
         if: always()
         run: |
+          head -n 400 "$RUNNER_TEMP/busy-app.log" || true
           test -d "$RUNNER_TEMP/compact.xcresult" || exit 0
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/compact.xcresult" --output-path "$RUNNER_TEMP/compact-screens"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
