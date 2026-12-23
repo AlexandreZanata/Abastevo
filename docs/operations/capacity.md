@@ -76,30 +76,39 @@ answered from an index in memory. Repeated reads come from the
 
 Rehearsed on the second server with a restored daily copy, the production
 limits (database 1 CPU / 1 GiB, API 2 CPU / 1 GiB, importer half a CPU) and the
-real ANP files, on 2026-12-22. Rules: [ANP ingestion](../backend/anp-ingestion.md#weekly-price-history).
+real ANP files, on 2026-12-23. The readers asked for 3 000 surveyed stations.
+Rules: [ANP ingestion](../backend/anp-ingestion.md#weekly-price-history).
 
-| | With 10 weeks, production release | With 120 weeks, this version |
+| | With 10 weeks, production release | With 120 weeks, this version, three runs |
 |---|---|---|
-| Price rows | 221 970 | about 2.1 million |
-| Database | 1.34 GB | 2.12 GB |
-| Daily dump | 204 MB | 270 MB, 27 s |
-| 6 public price and station reads, 1 500 a second | slowest 5 % 25 ms, 0 refused | 2 ms, 0 refused |
-| Current price and history only, 3 000 a second | slowest 5 % 5.3 ms, slowest 1 % 13 ms | 4.8 ms and 13 ms, 0 refused |
-| Database processor in that last run | 0.60 | 0.56 |
+| Price rows | 221 970 | 2 129 081 |
+| Database | 1.34 GB | 2.22 GB |
+| Daily dump | 204 MB | 286 MB, 30 s |
+| 6 public price and station reads, 1 500 a second | slowest 5 % 2.0 ms | 2.1 to 4.7 ms |
+| Current price and history only, 3 000 a second | slowest 5 % 1.6 ms, slowest 1 % 2.5 ms | 2.0 to 6.0 ms, 3.4 to 33 ms |
+| Database processor in that last run | 0.16 | 0.19 to 0.23 |
+| Rankings of a city or state, mostly not in memory, 50 a second | slowest 5 % 239 ms | 30 to 229 ms |
 
-- **Import.** 120 weeks took 297 seconds, 2.5 seconds for the median week with
-  its download. Meanwhile 300 reads a second had no error and their slowest 1 %
-  took 7 ms.
-- **Migration.** 7 seconds with the start of its pod. The previous release also
-  serves the new schema, so an automatic rollback stays possible.
-- **Weekly comparison.** 36 829 rows from a year of prices in 4.5 seconds, once
+No request of the table failed. The slowest of the three runs was the one right
+after the import.
+
+- **Import.** 120 weeks took 297 seconds, 2.3 seconds for the median week with
+  its download, 77 MiB of memory. Meanwhile 300 reads a second had no error;
+  their slowest 1 % took 46 ms and the slowest one 2.1 s.
+- **Migration.** 6 seconds with the start of its pod, while 300 reads a second
+  had no error and their slowest 1 % took 3 ms. The previous release then served
+  the new schema during the whole import, so an automatic rollback stays possible.
+- **Weekly comparison.** 36 891 rows from a year of prices in 5 to 7 seconds, once
   after each publication. A request reads finished rows by key.
 - **Why current prices stayed cheap.** The read used to visit every week of a
   station; with 104 weeks that cost four times more and 3 000 requests a second
   were refused in part. It now starts at the newest row.
+- **A ranking that is not in memory** costs about 10 ms of database, before and
+  after. It is the first thing to fill the processor of the database.
 - **Correctness.** A second program, without code in common, read 108 ANP sheets:
-  1 903 203 prices and 233 326 city averages were identical, and 36 827 of 36 829
-  comparisons; the other two differ by 0.001 BRL of rounding.
+  1 903 203 prices, 233 885 city averages and the stations of 39 165 city weeks
+  were identical, and 36 889 of 36 891 comparisons; the other two differ by
+  0.001 BRL of rounding.
 
 ## When something fails
 
