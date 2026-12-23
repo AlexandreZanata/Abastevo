@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// What failed away from the page on screen: private data that could not be erased, a station that cannot open.
-/// The tabs and every page over them draw it, because a page covers the tabs. It stays until it is dismissed.
+/// The tabs and the page over them draw it, because a page covers the tabs. It stays until it is dismissed, so a page
+/// that covers another one shows it after it closes.
 struct AppNotice: ViewModifier {
     @ObservedObject var viewModel: AppStateViewModel
 
