@@ -441,6 +441,13 @@
 		66A0E7F82140A60E9A5178BA /* MapPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C7F8E1E33A56448032F42A4 /* MapPresentation.swift */; };
 		67EB23C6651227F2C2813B0E /* StationText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53368B8064D754B86615B7AA /* StationText.swift */; };
 		B69C793BF739C59EAF15F307 /* MapPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF93D5FC997495633BD1DE91 /* MapPresentationTests.swift */; };
+		CF2349718DFCE0DDC6A5EB3E /* EvExploreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0436F6154FF2456E774B9F /* EvExploreViews.swift */; };
+		5CB7DBF18A4205D611E49DCD /* MapControlsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83C9BC3170D71B2F104CCB70 /* MapControlsViews.swift */; };
+		8ED6D92A2A70B01FB467E8EF /* MapFiltersViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBEF26286AB17A6B5B6D693 /* MapFiltersViews.swift */; };
+		E2D5A51D0B8C5D6D020C99D1 /* MapPanelLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B4DA062D0C5846005E9491 /* MapPanelLook.swift */; };
+		DFA911E5902863EA72AF82DB /* MapSearchViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E1181D132BA0FA02E71F97 /* MapSearchViews.swift */; };
+		1BE49079A505A5C61F668E27 /* MapStationPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5E39C0874689B744E341AF /* MapStationPanels.swift */; };
+		8D28136BB2D6E1C2F1FA13D7 /* RouteEditorViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3352AC206766FA3E333D6C52 /* RouteEditorViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -918,6 +925,13 @@
 		3C7F8E1E33A56448032F42A4 /* MapPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPresentation.swift; sourceTree = "<group>"; };
 		53368B8064D754B86615B7AA /* StationText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationText.swift; sourceTree = "<group>"; };
 		AF93D5FC997495633BD1DE91 /* MapPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPresentationTests.swift; sourceTree = "<group>"; };
+		CE0436F6154FF2456E774B9F /* EvExploreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvExploreViews.swift; sourceTree = "<group>"; };
+		83C9BC3170D71B2F104CCB70 /* MapControlsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapControlsViews.swift; sourceTree = "<group>"; };
+		BCBEF26286AB17A6B5B6D693 /* MapFiltersViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapFiltersViews.swift; sourceTree = "<group>"; };
+		94B4DA062D0C5846005E9491 /* MapPanelLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPanelLook.swift; sourceTree = "<group>"; };
+		D7E1181D132BA0FA02E71F97 /* MapSearchViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSearchViews.swift; sourceTree = "<group>"; };
+		9D5E39C0874689B744E341AF /* MapStationPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapStationPanels.swift; sourceTree = "<group>"; };
+		3352AC206766FA3E333D6C52 /* RouteEditorViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteEditorViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1203,6 +1217,13 @@
 			FF1ACD9D50F3A2C93D840B2F,
 			8F6C3A741F6A1CBE92BA0812,
 			98040C13C90C0874A9D7AB5F,
+			CE0436F6154FF2456E774B9F,
+			83C9BC3170D71B2F104CCB70,
+			BCBEF26286AB17A6B5B6D693,
+			94B4DA062D0C5846005E9491,
+			D7E1181D132BA0FA02E71F97,
+			9D5E39C0874689B744E341AF,
+			3352AC206766FA3E333D6C52,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1839,6 +1860,13 @@
 			69C253D9B95AACBCBB577F79,
 			D576DADA8FD9717611651E18,
 			91664F5F5A86DA0606F478A2,
+			CF2349718DFCE0DDC6A5EB3E,
+			5CB7DBF18A4205D611E49DCD,
+			8ED6D92A2A70B01FB467E8EF,
+			E2D5A51D0B8C5D6D020C99D1,
+			DFA911E5902863EA72AF82DB,
+			1BE49079A505A5C61F668E27,
+			8D28136BB2D6E1C2F1FA13D7,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
