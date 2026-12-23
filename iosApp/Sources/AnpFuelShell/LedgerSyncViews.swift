@@ -20,7 +20,7 @@ struct LedgerSyncView: View {
     var body: some View {
         CardPage {
             Text(String(localized: "android.ledger_sync_explanation")).font(.bodyLarge)
-            if ledger.isWorking || ledger.isPulling { DownloadBar(fraction: nil) }
+            if ledger.isWorking || ledger.isSyncing || ledger.isPulling { DownloadBar(fraction: nil) }
             if let notice = ledger.notice { Text(notice).font(.bodyLarge).accessibilityAddTraits(.updatesFrequently) }
             account
             switches
@@ -126,7 +126,7 @@ struct LedgerSyncView: View {
         if open.isEmpty { Text(String(localized: "android.ledger_sync_no_conflicts")).font(.bodyLarge) }
         ForEach(open) { conflict in
             FormCard(spacing: 8) {
-                Text(conflictTitle(conflict))
+                Text(conflictTitle(conflict)).privacySensitive()
                 Button(String(localized: "android.ledger_sync_keep_mine")) { ledger.resolveConflict(conflict, choice: .keepMine) }
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(!ledger.canResolve(conflict.dataset) || conflict.current.state != .present || conflict.current.voided)

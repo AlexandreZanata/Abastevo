@@ -507,7 +507,7 @@ final class FirstLaunchUITests: XCTestCase {
         app.buttons["detour.close"].tap()
         XCTAssertTrue(savings.waitForExistence(timeout: 10))
         captureWithScroll(app, "explore", parts: 3)
-        visit("android.nav_stations", name: "stations", in: app) {
+        visit("android.nav_stations", name: "stations", in: app, parts: 2) {
             let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
             reach(station, in: app)
             station.tap()
@@ -516,7 +516,7 @@ final class FirstLaunchUITests: XCTestCase {
             captureWithScroll(app, "station", parts: 3)
             back(in: app)
         }
-        visit("android.nav_history", name: "history", in: app)
+        visit("android.nav_history", name: "history", in: app) { captureChosenBar(in: app) }
         visit("android.nav_vehicles", name: "vehicles", in: app) {
             let records = app.buttons[text("android.ledger_entries_title")].firstMatch
             reach(records, in: app)
@@ -528,11 +528,13 @@ final class FirstLaunchUITests: XCTestCase {
         visit("android.nav_settings", name: "settings", in: app, parts: 5)
         visit("android.nav_location", name: "city", in: app) {
             let state = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mato Grosso,")).firstMatch
-            if state.waitForExistence(timeout: 5), state.isHittable {
-                state.tap()
-                capture(app, "city-municipalities")
-                back(in: app)
-            }
+            // The states below the first screen are only drawn when the list gets there.
+            reach(state, in: app)
+            state.tap()
+            XCTAssertTrue(app.staticTexts[String(format: text("android.location_municipality_label"), "Mato Grosso")]
+                .firstMatch.waitForExistence(timeout: 10))
+            capture(app, "city-municipalities")
+            back(in: app)
         }
         let weekChip = text("android.a11y_survey_week_chip_latest").components(separatedBy: "%").first ?? ""
         let week = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", weekChip)).firstMatch
@@ -624,11 +626,13 @@ final class FirstLaunchUITests: XCTestCase {
         app.buttons[text("android.feed_close")].firstMatch.tap()
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
+        page("questions-answer", tab: "explore", ["android.nav_stations", "android.master_explore_open", "questions.high"], in: app, parts: 2)
         page("quality", tab: "explore", ["android.nav_stations", "explore.quality"], in: app)
         page("vehicle-edit", tab: "explore", ["android.nav_vehicles", "Carro exemplo"], in: app, parts: 2)
         page("record-add", tab: "explore", ["android.nav_vehicles", "android.ledger_entries_title", "android.ledger_entry_add_expense"], in: app)
         page("month", tab: "explore", ["android.nav_vehicles", "android.ledger_entries_title", "android.monthly_open"], in: app)
         page("records-all", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export"], in: app, parts: 2)
+        page("records-sync", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export", "android.ledger_sync_title"], in: app, parts: 3)
         page("records-analysis", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export", "ledger.server.analysis"], in: app)
         page("alerts", tab: "explore", ["android.nav_settings", "alerts.title"], in: app)
         page("training-consent", tab: "explore", ["android.nav_settings", "privacy.ocr_consent"], in: app)
@@ -1161,6 +1165,59 @@ final class FirstLaunchUITests: XCTestCase {
         answer.tap()
         captureWithScroll(app, "checklist-questions", parts: 3)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// The introduction page by page, the city question and the city list before any survey is on the device.
+    @MainActor
+    func testFirstStepsForVisualReview() throws {
+        let app = try launch(language: "pt-BR", prefix: "inicio", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestFirstRun"])
+        let consent = app.switches[text("android.terms_gate_check")]
+        XCTAssertTrue(consent.waitForExistence(timeout: 25))
+        reach(consent, in: app)
+        consent.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let accept = app.buttons[text("android.terms_gate_accept")]
+        reach(accept, in: app)
+        capture(app, "termos-marcados")
+        accept.tap()
+
+        let tour = app.buttons[text("android.onboarding_take_tour")].firstMatch
+        XCTAssertTrue(tour.waitForExistence(timeout: 20))
+        tour.tap()
+        for (key, shot) in [("android.onboarding_title_offline", "sem-internet"),
+                            ("android.onboarding_title_contribute", "contribuir"), ("android.onboarding_premium_title", "premium")] {
+            XCTAssertTrue(app.staticTexts[text(key)].firstMatch.waitForExistence(timeout: 10), key)
+            capture(app, shot)
+            let next = app.buttons[text("android.action_next")].firstMatch
+            reach(next, in: app)
+            next.tap()
+        }
+        let start = app.buttons[text("android.onboarding_action_get_started")].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        capture(app, "pronto")
+        start.tap()
+
+        // The city can be answered while the survey is still on its way, or without one.
+        let choose = app.buttons[text("android.onboarding_setup_manual")].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 20))
+        capture(app, "cidade")
+        reach(choose, in: app)
+        choose.tap()
+        XCTAssertTrue(app.staticTexts[text("android.location_picker_title")].firstMatch.waitForExistence(timeout: 20))
+        capture(app, "estados")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// A tap on a bar of the trend writes its week and price under the chart.
+    @MainActor
+    private func captureChosenBar(in app: XCUIApplication) {
+        let chart = app.otherElements[text("android.a11y_price_trend_chart")].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        let bar = chart.buttons.firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.tap()
+        XCTAssertTrue(bar.isSelected)
+        capture(app, "history-week")
     }
 
     @MainActor

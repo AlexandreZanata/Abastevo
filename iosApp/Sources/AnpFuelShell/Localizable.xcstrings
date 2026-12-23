@@ -71796,49 +71796,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search state"
+            "value": "Search city or state"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar estado"
+            "value": "Buscar cidade ou estado"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar estado"
+            "value": "Buscar ciudad o estado"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bundesstaat suchen"
+            "value": "Stadt oder Bundesstaat suchen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher un État"
+            "value": "Rechercher une ville ou un État"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "州を検索"
+            "value": "都市または州を検索"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поиск штата"
+            "value": "Поиск города или штата"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索州"
+            "value": "搜索城市或州"
           }
         }
       }
@@ -82921,53 +82921,52 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download the weekly ANP survey, choose your city and find stations on the map. It’s free, with no account required."
+            "value": "Choose your city, see prices from the weekly ANP survey and find stations on the map. It’s free, with no account required."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baixe a pesquisa semanal da ANP, escolha sua cidade e encontre postos no mapa. A consulta é grátis e dispensa cadastro."
+            "value": "Escolha sua cidade, veja os preços da pesquisa semanal da ANP e encontre postos no mapa. A consulta é grátis e dispensa cadastro."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Descarga la encuesta semanal de la ANP, elige tu ciudad y busca estaciones en el mapa. La consulta es gratis y no requiere una cuenta."
+            "value": "Elige tu ciudad, consulta los precios de la encuesta semanal de la ANP y busca estaciones en el mapa. La consulta es gratis y no requiere una cuenta."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Laden Sie die wöchentliche ANP-Erhebung, wählen Sie Ihre Stadt und finden Sie Tankstellen auf der Karte. Kostenlos und ohne Konto."
+            "value": "Wählen Sie Ihre Stadt, sehen Sie die Preise der wöchentlichen ANP-Erhebung und finden Sie Tankstellen auf der Karte. Kostenlos und ohne Konto."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Téléchargez le relevé hebdomadaire de l’ANP, choisissez votre ville et repérez les stations sur la carte. La consultation est gratuite, sans compte."
+            "value": "Choisissez votre ville, consultez les prix du relevé hebdomadaire de l’ANP et repérez les stations sur la carte. La consultation est gratuite, sans compte."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ANP の週間調査をダウンロードし、都市を選んで地図で給油所を探せます。無料で、アカウントも不要です。"
+            "value": "都市を選ぶと、ANP の週間調査の価格を確認し、地図で給油所を探せます。無料で、アカウントも不要です。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скачайте недельный обзор ANP, выберите город и найдите АЗС на карте. Это бесплатно, регистрация не нужна."
+            "value": "Выберите город, посмотрите цены из недельного обзора ANP и найдите АЗС на карте. Это бесплатно, регистрация не нужна."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下载 ANP 每周调查，选择城市，在地图上查找加油站。免费查询，无需注册。"
+            "value": "选择城市，查看 ANP 每周调查的油价，并在地图上查找加油站。免费查询，无需注册。"
           }
         }
-      },
-      "comment": "Android resource: onboarding_compare_body"
+      }
     },
     "android.onboarding_compare_title": {
       "extractionState": "manual",
@@ -83945,53 +83944,52 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a survey week"
+            "value": "Ready to compare"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolha a semana de pesquisa"
+            "value": "Pronto para comparar"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elija la semana de encuesta"
+            "value": "Todo listo para comparar"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erhebungswoche wählen"
+            "value": "Bereit zum Vergleichen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisir la semaine d'enquête"
+            "value": "Prêt à comparer"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "調査週を選択"
+            "value": "比較の準備ができました"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите неделю опроса"
+            "value": "Можно сравнивать"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择调查周"
+            "value": "可以开始比较了"
           }
         }
-      },
-      "comment": "Android resource: onboarding_title_ready"
+      }
     },
     "android.onboarding_view_prices": {
       "extractionState": "manual",

@@ -364,7 +364,6 @@ struct StationCorrectionEntry: View {
 @MainActor
 private struct StationCorrectionForm: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var app: AppStateViewModel
     let dossier: StationDossier
     let scope: AccountDataExportScope
@@ -413,7 +412,7 @@ private struct StationCorrectionForm: View {
                         Text(station.name).font(.titleMedium)
                         if !station.address.isEmpty { Text(station.address) }
                         if !online { Text(String(localized: "correction.offline")) }
-                        if let failure { Text(failure).foregroundStyle(AbastevoTheme.error(scheme)) }
+                        if let failure { Text(failure).foregroundStyle(AbastevoTheme.errorRed) }
                         if needsSignIn {
                             Button(String(localized: "android.notifications_sign_in_action")) {
                                 dismiss()
@@ -487,7 +486,7 @@ private struct StationCorrectionForm: View {
                 }))
                 Text(String(localized: "correction.privacy")).font(.bodySmall)
                 if !text.isEmpty && draft == nil {
-                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.error(scheme))
+                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.errorRed)
                 }
             }
             if sent { Text(String(localized: "android.station_correction_sent")) }
