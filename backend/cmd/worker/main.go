@@ -621,6 +621,7 @@ func run() error {
 		Fetch:  &fetcher,
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
 		Import: importer,
+		Known:  directoryRepo.KnownCNPJs,
 		Resolve: func(ctx context.Context, cnpj, display string, addr map[string]string) (string, error) {
 			st, err := directoryRepo.ResolveCNPJ(ctx, cnpj, display, addr)
 			if err != nil {
@@ -628,6 +629,11 @@ func run() error {
 			}
 			return st.ID, nil
 		},
+	}
+	officialImport.Compare = func(ctx context.Context, revisionID string) error {
+		_, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
+			officialjobs.ComparisonRefreshKind+":"+revisionID, 5, time.Time{})
+		return err
 	}
 	officialImport.AfterPublish = func(ctx context.Context, revisionID string) error {
 		if cfg.ForumEnabled {
@@ -663,7 +669,15 @@ func run() error {
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,
 		},
-		"anp-import":                         spaced(officialImport, officialImportWaits),
+		"anp-import": spaced(officialImport, officialImportWaits),
+		officialjobs.HistoryPlanKind: officialjobs.HistoryPlan{
+			Fetch: &fetcher, ListingURL: source.ANPListingURL, DB: raw,
+		},
+		officialjobs.HistoryImportKind: spaced(officialjobs.HistoryImport{
+			Fetch: &fetcher, Parser: anp.Parser{Limits: anp.DefaultLimits()},
+			Import: importer, Known: directoryRepo.KnownCNPJs, DB: raw,
+		}, officialImportWaits),
+		officialjobs.ComparisonRefreshKind:   officialjobs.ComparisonRefresh{Refresh: importer.RefreshComparisons},
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},
 		forumjobs.ForumModerationAppliedKind: forumjobs.ModerationApplied{Reports: forumStore},
 		"geocode-station": directoryjobs.Geocode{
@@ -1091,7 +1105,8 @@ func run() error {
 			}
 		}
 	}
-	nativeKinds := []string{}
+	// ANP may answer slowly for hours; the past weeks never keep other work waiting.
+	nativeKinds := []string{officialjobs.HistoryImportKind}
 	if cfg.EnterpriseExportEnabled {
 		nativeKinds = append(nativeKinds, enterprisejobs.BuildKind)
 	}

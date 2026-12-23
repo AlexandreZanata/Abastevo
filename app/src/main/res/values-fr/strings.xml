@@ -381,7 +381,7 @@
     <!-- UC-007 Stations -->
     <string name="stations_title">Stations</string>
     <string name="stations_sort_by_price">Trié par prix (du plus bas au plus haut)</string>
-    <string name="stations_tap_to_navigate_hint">Appuyez sur une station pour l\'ouvrir dans Google Maps.</string>
+    <string name="stations_tap_to_navigate_hint">Touchez une station : détails, prix et itinéraires.</string>
     <string name="stations_download_prompt">Les prix par station ne sont pas encore sur cet appareil. Téléchargez le fichier des stations ANP de cette semaine pour comparer les prix par station.</string>
     <string name="stations_download_action">Télécharger les prix par station</string>
     <string name="stations_empty">Aucune station n\'a signalé ce carburant dans la ville sélectionnée cette semaine.</string>
@@ -1506,7 +1506,7 @@
     <string name="premium_purchase_pending">Votre paiement est en attente dans Google Play. Premium ne démarre qu’une fois le paiement confirmé et vérifié.</string>
     <string name="premium_purchase_cancelled">Achat annulé. Rien n’a été acheté.</string>
     <string name="premium_purchase_verified">Achat vérifié avec Google Play.</string>
-    <string name="premium_purchase_denied">Cet achat n’a pas pu être confirmé pour ce compte, aucun accès n’a donc été accordé.</string>
+    <string name="premium_purchase_denied">Cet achat n’a pas pu être confirmé pour ce compte, aucun accès n’a donc été accordé. Si vous l’avez acheté avec un autre compte Abastevo, connectez-vous à celui-ci.</string>
     <string name="premium_purchase_retry">L’achat n’a pas pu être confirmé pour le moment. Il reste enregistré dans Google Play et sera vérifié à nouveau.</string>
     <string name="premium_purchase_store_error">Google Play n’a pas pu traiter la demande. Réessayez plus tard.</string>
     <string name="premium_purchase_already_owned">Ce compte Google possède déjà cet abonnement. Restaurez-le sur ce compte.</string>
@@ -1522,7 +1522,6 @@
     <string name="auth_email_helper">Votre e-mail reste privé et sert à vérifier et à récupérer votre compte.</string>
     <string name="auth_send_code">Envoyer le code</string>
     <string name="auth_email_verification_title">Vérifiez votre e-mail</string>
-    <string name="auth_email_check_inbox">Recherchez le code à 6 chiffres dans votre messagerie.</string>
     <string name="auth_verify_code">Vérifier le code</string>
     <string name="auth_resend_code">Renvoyer le code</string>
     <string name="auth_resend_after">Renvoyer dans %1$d s</string>

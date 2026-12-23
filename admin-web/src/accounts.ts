@@ -1,5 +1,6 @@
 import { errorMessage, isUnauthorized, type AdminApi, type AccountDetail, type AccountSummary, type GrantView, type StaffAssignment } from './api.js';
 import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
+import { rowTitle } from './labels.js';
 import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, searchError, toEndOfDayIso } from './validators.js';
 
 // The directory and its controls share one account selection for this session.
@@ -153,10 +154,8 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
 
   function renderGrant(detail: AccountDetail, grant: GrantView): HTMLLIElement {
     const row = document.createElement('li');
-    const status = grant.state === 'REVOKED' ? 'Revogado' : expired(grant) ? 'Expirado' :
-      grant.state === 'ACTIVE' ? 'Ativo' : grant.state;
     const until = grant.end_at ? 'até ' + formatDateTime(grant.end_at) : 'sem data final';
-    row.appendChild(text('strong', `${grant.tier === 'PRO' ? 'Premium' : grant.tier} · ${status}`));
+    rowTitle(row, grant.tier === 'PRO' ? 'Premium' : grant.tier, expired(grant) ? 'EXPIRED' : grant.state);
     row.appendChild(text('p', `Desde ${formatDateTime(grant.start_at)} · ${until}`));
     row.appendChild(text('p', grant.reason));
     if (grant.revoked_at) row.appendChild(text('p', `Revogado em ${formatDateTime(grant.revoked_at)} · ${grant.revoke_reason ?? ''}`));
@@ -329,9 +328,9 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
 
   function renderAssignmentRow(assignment: StaffAssignment): HTMLLIElement {
     const row = document.createElement('li');
-    const until = assignment.end_at === null || assignment.end_at === '' ? 'sem data final' : formatDateTime(assignment.end_at);
-    row.appendChild(text('strong', `${assignment.label} · ${assignment.state}`));
-    row.appendChild(text('span', ` válido até ${until}`));
+    const until = assignment.end_at === null || assignment.end_at === '' ? '' : formatDateTime(assignment.end_at);
+    rowTitle(row, assignment.label, assignment.state);
+    row.appendChild(text('p', until === '' ? 'Sem data final' : `Válido até ${until}`));
     if (assignment.state === 'ACTIVE') {
       const revokeForm = document.createElement('form');
       revokeForm.className = 'inline-form';
@@ -361,7 +360,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
             const revoked = await api.revokeRole(assignment.id, reason.trim());
             setAlert('role-error', '');
             clearChildren(row);
-            row.appendChild(text('strong', `${revoked.label} · ${revoked.state}`));
+            rowTitle(row, revoked.label, revoked.state);
           } catch (error) {
             if (!isUnauthorized(error)) {
               setAlert('role-error', errorMessage(error));

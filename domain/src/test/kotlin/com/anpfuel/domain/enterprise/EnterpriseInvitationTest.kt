@@ -50,4 +50,18 @@ class EnterpriseInvitationTest {
         assertEquals("AIN1.$id.opaque-secret", EnterpriseInvitationContract.normalizeCode(" AIN1.${id.replace("-", "")}.opaque-secret "))
         assertEquals("bad-code", EnterpriseInvitationContract.normalizeCode(" bad-code "))
     }
+
+    @Test fun `the pasted invitation link gives its code`() {
+        val code = "AIN1.$id.opaque-secret"
+        assertEquals(code, EnterpriseInvitationContract.normalizeCode(" https://empresas.example.invalid/convite/#invitation=$code\n"))
+        assertTrue(EnterpriseInvitationContract.looksComplete("https://empresas.example.invalid/convite/#invitation=$code"))
+    }
+
+    @Test fun `an incomplete code is known before asking the server`() {
+        assertTrue(EnterpriseInvitationContract.looksComplete("AIN1.$id.opaque-secret"))
+        assertTrue(EnterpriseInvitationContract.looksComplete("AIN1.${id.replace("-", "")}.opaque-secret"))
+        for (typed in listOf("", "bad-code", "AIN1", "AIN1.$id", "AIN1.$id.", "AIN1.${id.dropLast(1)}.opaque-secret", "AIN1.$id.two words", "https://empresas.example.invalid/convite/")) {
+            assertFalse(EnterpriseInvitationContract.looksComplete(typed), typed)
+        }
+    }
 }

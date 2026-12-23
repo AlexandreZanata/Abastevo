@@ -300,7 +300,6 @@ private struct DrivingMap: View {
 
 /// Android's tonal icon button.
 private struct DriveButton: View {
-    @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var scheme
     let icon: String
     let label: String
@@ -317,8 +316,7 @@ private struct DriveButton: View {
                 .background(AbastevoTheme.accentContainer(scheme), in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
-        .opacity(enabled ? 1 : 0.45)
+        .buttonStyle(DisabledAsAndroidStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier("guidance." + id)
     }

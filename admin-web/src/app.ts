@@ -14,6 +14,7 @@ import {
   type Whoami,
 } from './api.js';
 import { bindAccounts } from './accounts.js';
+import { auditActor, auditName } from './audit.js';
 import { AFFILIATES_PATH, AffiliateView } from './affiliates.js';
 import { INDICATORS_PATH, IndicatorsView } from './indicators.js';
 import { USAGE_PATH, UsageView } from './usage.js';
@@ -25,6 +26,7 @@ import { TEAM_PATH, TeamView } from './team.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
 import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
+import { rowTitle, stateName } from './labels.js';
 import {
   forumBodyError,
   forumExcerptError,
@@ -62,7 +64,7 @@ const companiesView = new CompaniesView(api, allows);
 const moderationView = new ModerationView(api);
 const claimsView = new ClaimsView(api, allows);
 const teamView = new TeamView(api);
-const overviewView = new OverviewView(api, navigate);
+const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
 const affiliateView = new AffiliateView(api);
 const clearAccounts = bindAccounts(api, () => access.owner);
@@ -118,6 +120,7 @@ function navigate(path: string): void {
 
 function goLogin(): void {
   api.clearSession();
+  overviewView.signOut();
   access = { owner: false, permissions: [] };
   navigate(LOGIN_PATH);
 }
@@ -145,7 +148,6 @@ function showLogin(): void {
   hideAllViews();
   el<HTMLElement>('view-login').hidden = false;
   el<HTMLElement>('main-nav').hidden = true;
-  el<HTMLElement>('session-info').hidden = true;
   el<HTMLButtonElement>('logout-button').hidden = true;
   selectedForumPost = null;
 }
@@ -162,9 +164,11 @@ function showAuthed(viewId: string): void {
     link.hidden = !allows(ROUTE_NEEDS[target]);
   }
   for (const [id, permission] of Object.entries(SECTION_NEEDS)) {
-    el<HTMLElement>(id).hidden = !allows(permission);
+    const section = el<HTMLElement>(id);
+    section.hidden = !allows(permission);
+    // The search of the frame leaves out what this person may not use.
+    section.setAttribute('data-denied', String(section.hidden));
   }
-  el<HTMLElement>('session-info').hidden = false;
   el<HTMLButtonElement>('logout-button').hidden = false;
 }
 
@@ -220,10 +224,12 @@ async function refreshContributors(): Promise<void> {
 }
 
 function renderHeader({ fingerprint, expiresAt, name }: Whoami): void {
-  el<HTMLElement>('session-fingerprint').textContent = name === '' ? fingerprint : name;
+  el<HTMLElement>('session-fingerprint').textContent = name === '' ? 'Dono' : name;
+  el<HTMLElement>('session-fingerprint').setAttribute('title', `Sessão ${fingerprint}`);
   const expiry = el<HTMLTimeElement>('session-expiry');
   expiry.dateTime = expiresAt;
-  expiry.textContent = formatDateTime(expiresAt);
+  const time = Date.parse(expiresAt);
+  expiry.textContent = Number.isNaN(time) ? '—' : new Date(time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
 function wireLogin(): void {
@@ -310,6 +316,8 @@ function boot(): void {
   wireAudit();
   wireForum();
   window.addEventListener('popstate', route);
+  // The frame reads its functions from the page before any record is on it.
+  document.dispatchEvent(new Event('portal:ready'));
   route();
 }
 
@@ -369,12 +377,9 @@ function endPage(paging: PagedList, seq: number, moreId: string): void {
 function renderSnapshotRow(item: SnapshotContributor): HTMLLIElement {
   const row = document.createElement('li');
   row.appendChild(text('strong', item.login));
-  const state = item.linked_account_id
-    ? ` vinculado a ${item.linked_account_id}`
-    : ' sem vínculo';
-  row.appendChild(text('span', state));
+  row.appendChild(text('p', item.linked_account_id ? `Vinculado à conta ${item.linked_account_id}` : 'Sem vínculo'));
   if (item.claim_id) {
-    row.appendChild(text('span', ` · claim ${item.claim_state ?? ''} (${item.claim_proof_status ?? ''})`));
+    row.appendChild(text('p', `Pedido: ${stateName(item.claim_state ?? '')} · ${stateName(item.claim_proof_status ?? '')}`));
   }
   return row;
 }
@@ -390,7 +395,7 @@ async function loadSnapshot(refresh: boolean): Promise<void> {
     clearChildren(list);
     if (snapshot.contributors.length === 0) {
       const empty = document.createElement('li');
-      empty.textContent = 'Snapshot vazio.';
+      empty.textContent = 'Nenhum contribuidor na lista.';
       list.appendChild(empty);
       return;
     }
@@ -406,8 +411,8 @@ async function loadSnapshot(refresh: boolean): Promise<void> {
 
 function renderClaimRow(claim: ClaimView): HTMLLIElement {
   const row = document.createElement('li');
-  row.appendChild(text('strong', `${claim.github_login} · ${claim.state}`));
-  row.appendChild(text('span', ` prova ${claim.proof_status}`));
+  rowTitle(row, claim.github_login, claim.state);
+  row.appendChild(text('p', stateName(claim.proof_status)));
   if (claim.state === 'PENDING') {
     for (const action of ['approve', 'reject'] as const) {
       const form = document.createElement('form');
@@ -425,7 +430,7 @@ function renderClaimRow(claim: ClaimView): HTMLLIElement {
         overrideInput.type = 'checkbox';
         overrideInput.name = 'override';
         overrideLabel.appendChild(overrideInput);
-        overrideLabel.appendChild(text('span', 'Override'));
+        overrideLabel.appendChild(text('span', 'Aceitar sem prova ou fora da lista'));
         form.appendChild(overrideLabel);
       }
       const button = document.createElement('button');
@@ -442,7 +447,7 @@ function renderClaimRow(claim: ClaimView): HTMLLIElement {
         }
         const override = action === 'approve'
           && (form.querySelector('input[name="override"]') as HTMLInputElement | null)?.checked === true;
-        if (!window.confirm(`${action === 'approve' ? 'Aprovar' : 'Rejeitar'} claim de ${claim.github_login}?`)) {
+        if (!window.confirm(`${action === 'approve' ? 'Aprovar' : 'Rejeitar'} o vínculo de ${claim.github_login}?`)) {
           return;
         }
         void (async () => {
@@ -600,15 +605,12 @@ function wireContributors(): void {
   });
 }
 
-// Without a session nobody was recognised yet: a failed entry or a new key.
-function auditActor(event: AuditEvent): string {
-  return event.member_name || (event.session_id ? 'dono' : 'sem sessão');
-}
-
 function renderAuditRow(event: AuditEvent): HTMLLIElement {
   const row = document.createElement('li');
-  row.appendChild(text('strong', event.action));
-  row.appendChild(text('span', ` · ${auditActor(event)} · alvo ${event.target_id} · em ${formatDateTime(event.at)} · ${event.reason}`));
+  const name = auditName(event.action);
+  row.appendChild(text('strong', name));
+  row.appendChild(text('span', `${auditActor(event)} · ${formatDateTime(event.at)} · alvo ${event.target_id}${name === event.action ? '' : ` · ${event.action}`}`));
+  row.appendChild(text('p', event.reason));
   return row;
 }
 
@@ -659,6 +661,12 @@ function wireAudit(): void {
   });
 }
 
+// The names are the ones of the filter on the same page.
+function categoryName(code: string): string {
+  const option = el<HTMLSelectElement>('forum-filter-category').querySelector(`option[value="${code}"]`);
+  return option?.textContent ?? code;
+}
+
 function renderForumPostRow(post: ForumPostSummary): HTMLElement {
   const row = document.createElement('li');
   row.className = 'admin-list-item forum-post-item';
@@ -672,7 +680,7 @@ function renderForumPostRow(post: ForumPostSummary): HTMLElement {
 
   const meta = document.createElement('span');
   meta.className = 'forum-post-meta';
-  meta.textContent = ` · ${post.publication_state} · ${post.visibility} · ${post.category} · rev ${post.revision} · ${formatDateTime(post.created_at)}`;
+  meta.textContent = ` · ${stateName(post.publication_state)} · ${stateName(post.visibility)} · ${categoryName(post.category)} · revisão ${post.revision} · ${formatDateTime(post.created_at)}`;
   header.appendChild(meta);
 
   row.appendChild(header);
@@ -740,7 +748,7 @@ function renderForumCommentRow(comment: ForumCommentReview): HTMLLIElement {
   const row = document.createElement('li');
   row.className = 'admin-list-item forum-post-item';
   row.appendChild(text('strong', comment.public_alias === '' ? 'Autor sem apelido' : comment.public_alias));
-  row.appendChild(text('span', ` · rev ${comment.revision} · ${formatDateTime(comment.created_at)}`));
+  row.appendChild(text('span', ` · revisão ${comment.revision} · ${formatDateTime(comment.created_at)}`));
   const body = document.createElement('p');
   body.className = 'forum-post-excerpt';
   body.textContent = comment.body_text;
@@ -839,8 +847,8 @@ async function selectForumPost(postId: string): Promise<void> {
 function renderSelectedForumPost(detail: ForumPostDetail): void {
   el<HTMLElement>('forum-detail-card').hidden = false;
   el<HTMLElement>('forum-detail-id').textContent = detail.id;
-  el<HTMLElement>('forum-detail-state').textContent = detail.publication_state;
-  el<HTMLElement>('forum-detail-visibility').textContent = detail.visibility;
+  el<HTMLElement>('forum-detail-state').textContent = stateName(detail.publication_state);
+  el<HTMLElement>('forum-detail-visibility').textContent = stateName(detail.visibility);
   el<HTMLElement>('forum-detail-revision').textContent = String(detail.revision);
   el<HTMLElement>('forum-detail-source').textContent = detail.source_name;
   const landingRoute = detail.landing_route ?? detail.LandingRoute ?? '';

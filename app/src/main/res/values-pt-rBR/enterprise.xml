@@ -4,7 +4,7 @@
     <string name="enterprise_invitation_entry">Entrar em uma empresa</string>
     <string name="enterprise_invitation_entry_hint">Veja suas empresas, use um convite ou solicite o piloto gratuito.</string>
     <string name="enterprise_invitation_title">Abastevo Empresas</string>
-    <string name="enterprise_invitation_intro">Digite o código que o responsável da empresa enviou para você.</string>
+    <string name="enterprise_invitation_intro">Digite o código ou cole o link que o responsável da empresa enviou para você.</string>
     <string name="enterprise_invitation_account_required">Entre na sua conta pessoal do Abastevo para consultar e decidir sobre o convite.</string>
     <string name="enterprise_invitation_code_label">Código do convite</string>
     <string name="enterprise_invitation_preview">Consultar convite</string>

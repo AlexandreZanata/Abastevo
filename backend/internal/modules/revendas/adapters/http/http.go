@@ -125,6 +125,10 @@ func (h Handler) private(op string) http.HandlerFunc {
 		}
 		ctx := r.Context()
 		owner, err := h.Validate(ctx, proof.Family, proof.Access)
+		if errors.Is(err, httpapi.ErrProofUnavailable) {
+			refuse(w, r, 503)
+			return
+		}
 		if err != nil || owner == "" {
 			refuse(w, r, 401)
 			return

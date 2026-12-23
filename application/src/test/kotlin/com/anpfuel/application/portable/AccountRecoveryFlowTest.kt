@@ -95,7 +95,7 @@ class AccountRecoveryFlowTest {
         every { api.loginWithGoogle("synthetic-id-token", rawNonce) } returns AuthApiResult.Ok(google)
         val current = session.copy(accountId = "different-account", familyId = "prior-family")
         storedSession = current
-        assertEquals(AuthApiResult.Err(AuthFlow.CLIENT_INVALID), flow.loginWithGoogle("synthetic-id-token", rawNonce, current.accountId))
+        assertEquals(AuthApiResult.Err(AuthFlow.OTHER_ACCOUNT), flow.loginWithGoogle("synthetic-id-token", rawNonce, current.accountId))
         assertEquals(current, storedSession)
         verify(exactly = 1) { api.loginWithGoogle("synthetic-id-token", rawNonce) }
         storedSession = null

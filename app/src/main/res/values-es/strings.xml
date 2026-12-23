@@ -381,7 +381,7 @@
     <!-- UC-007 Stations -->
     <string name="stations_title">Estaciones</string>
     <string name="stations_sort_by_price">Ordenado por precio (menor primero)</string>
-    <string name="stations_tap_to_navigate_hint">Toque una estación para abrirla en Google Maps.</string>
+    <string name="stations_tap_to_navigate_hint">Toque una estación: detalles, precios y rutas.</string>
     <string name="stations_download_prompt">Los precios por estación aún no están en este dispositivo. Descargue el archivo de estaciones de la ANP de esta semana para comparar precios por estación.</string>
     <string name="stations_download_action">Descargar precios por estación</string>
     <string name="stations_empty">Ninguna estación reportó este combustible en la ciudad seleccionada esta semana.</string>
@@ -483,7 +483,7 @@
     <string name="settings_show_price_history">Mostrar historial de precios</string>
     <string name="settings_retention_weeks">Retención de datos de estaciones</string>
     <string name="settings_retention_weeks_option">%1$d semanas</string>
-    <string name="settings_nearest_station_radius">Radio de búsqueda de "Más barato cerca de mí"</string>
+    <string name="settings_nearest_station_radius">Radio de búsqueda de \"Más barato cerca de mí\"</string>
     <string name="settings_nearest_station_radius_option">%1$d km</string>
     <string name="settings_storage_usage">Uso de almacenamiento</string>
     <string name="settings_storage_summary_rows">Resúmenes de precios</string>
@@ -1506,7 +1506,7 @@
     <string name="premium_purchase_pending">Tu pago está pendiente en Google Play. Premium empieza solo cuando el pago se confirme y se verifique.</string>
     <string name="premium_purchase_cancelled">Compra cancelada. No se compró nada.</string>
     <string name="premium_purchase_verified">Compra verificada con Google Play.</string>
-    <string name="premium_purchase_denied">No se pudo confirmar esta compra para esta cuenta, así que no se concedió acceso.</string>
+    <string name="premium_purchase_denied">No se pudo confirmar esta compra para esta cuenta, así que no se concedió acceso. Si la compraste con otra cuenta de Abastevo, entra en ella.</string>
     <string name="premium_purchase_retry">No se pudo confirmar la compra ahora. Sigue guardada en Google Play y se volverá a comprobar.</string>
     <string name="premium_purchase_store_error">Google Play no pudo completar la solicitud. Inténtalo más tarde.</string>
     <string name="premium_purchase_already_owned">Esta cuenta de Google ya tiene esta suscripción. Restáurala en esta cuenta.</string>
@@ -1522,7 +1522,6 @@
     <string name="auth_email_helper">Tu correo es privado y se usa para verificar y recuperar tu cuenta.</string>
     <string name="auth_send_code">Enviar código</string>
     <string name="auth_email_verification_title">Verifica tu correo</string>
-    <string name="auth_email_check_inbox">Busca en tu correo el código de 6 dígitos.</string>
     <string name="auth_verify_code">Verificar código</string>
     <string name="auth_resend_code">Reenviar código</string>
     <string name="auth_resend_after">Reenviar en %1$d s</string>

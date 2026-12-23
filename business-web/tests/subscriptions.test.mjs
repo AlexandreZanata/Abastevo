@@ -5,6 +5,7 @@ import { compile, deferred, uuid } from './support.mjs';
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
 const { PlanOverviewApi, PlanPanelController, planStateLabel } = await load('subscriptions');
+const { ApiError } = await load('api');
 
 const observed = '2026-11-21T12:00:00Z';
 const termEnd = '2026-12-21T12:00:00Z';
@@ -130,4 +131,19 @@ test('changing company aborts an old vehicle selection load', async () => {
   await choosing;
   assert.equal(controller.state.plans[0].name, 'Empresa B');
   assert.equal(controller.state.vehicleEdit, undefined);
+});
+
+test('a refused plan read says so and can be tried again; a concealed section stays closed', async () => {
+  const authority = { accountId: uuid(90), organization: { id: uuid(1), membershipId: uuid(51), name: 'Empresa sintética' }, permissions: ['subs.plan.read'] };
+  const read = async error => {
+    const lost = [];
+    const controller = new PlanPanelController({ async read() { throw error; } }, () => {}, message => lost.push(message));
+    controller.select(authority); await new Promise(setImmediate);
+    return { controller, lost };
+  };
+  const refused = await read(new ApiError('denied', 'FORBIDDEN'));
+  assert.equal(refused.controller.state.phase, 'unavailable'); assert.match(refused.controller.state.message, /acesso ao plano da empresa/);
+  assert.equal((await read(new ApiError('denied', 'NOT_FOUND'))).controller.state.phase, 'closed');
+  const expired = await read(new ApiError('fresh', 'FRESH_AUTH_REQUIRED'));
+  assert.equal(expired.controller.state.phase, 'closed'); assert.equal(expired.lost.length, 1);
 });

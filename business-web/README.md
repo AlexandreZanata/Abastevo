@@ -28,10 +28,13 @@ photos, sensitive data, GPS and tracking. Legacy demonstration workspaces
 retain their synthetic terms. Validate every explicit data mode against
 the two allowed values. Never infer approval from the mode alone.
 
-The section finder filters only the headings of available panels in this
-workspace. It does not search records, save queries or trigger a network
-request. The sticky company header returns keyboard users to the section picker.
-A sign-out, switch or permission change removes the selection, search text,
+The panel uses the shared frame of the
+[portal design system](../docs/product/portal-design-system.md).
+`scripts/portal.mjs` holds the groups of the menu and the company picker;
+`src/sections.ts` puts each section in its group, shows one at a time and keeps
+it in the address after `#`. A new section appears in the menu by itself, in
+"Outras seções" until it has a group. The search covers functions, not
+records, and triggers no network request. A sign-out, switch or permission change removes the selection, search text,
 private suggestions, pending view work and any displayed invitation code.
 
 The optional operations summary reads one page each of invitations,
@@ -46,6 +49,28 @@ next permitted step, not a fabricated deadline, approval or fleet size.
 Run `python3 -B tests/workspace.py` after building. This loopback-only
 browser check uses synthetic responses and complements the real API
 and database exercise in `tests/browser.py`.
+
+### Form refusals
+
+`src/forms.ts` holds the rules and the wording the sign-in, company and
+invitation forms share. A form checks what it can before sending: the key has
+32 characters of the server's alphabet, names have at most 120 characters and
+the first unit carries no invisible character. Each problem is written below
+its field, with `aria-invalid`, and the first one takes the focus. A refusal
+about no field in particular goes beside the button, or scrolls to the status
+that offers the same operation again. Only registered codes reach the page and
+none is printed: `ApiError` also carries the `Retry-After` seconds, the range
+codes of the settings and whether the server answered at all. The three
+requests of a sign-in share one time limit.
+
+A typed key leaves the field once it worked or the server refused it. When a
+session expires, the company being typed stays in memory for the same account
+and returns after sign-in without the terms acceptance. An explicit sign-out
+discards it. The server answers the ceiling of three companies in setup with
+the same `RATE_LIMITED` code as the write budget; only the budget sends
+`Retry-After`, and that is how the panel tells them apart.
+
+`python3 -B tests/formstates.py` walks these states on loopback at two widths.
 
 ### Cross-client mission check
 

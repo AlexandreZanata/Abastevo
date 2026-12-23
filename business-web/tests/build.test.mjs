@@ -5,11 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import {build,root} from '../scripts/build.mjs';
 import {checkDist,caddyfile} from '../scripts/check.mjs';
+import {companyShell} from '../scripts/portal.mjs';
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),130);
+  assert.equal(checkDist(outDir),135);
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
   assert.ok(assets['format.js']);
@@ -45,7 +46,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),130);
+  assert.equal(checkDist(outDir),135);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
@@ -54,7 +55,7 @@ test('runtime source never uses unsafe DOM, persistence, console, privileged rou
   const source=fs.readFileSync(path.join(root,'src',file),'utf8');
   for(const pattern of [/innerHTML/,/outerHTML/,/insertAdjacentHTML/,/document\.write/,/\beval\s*\(/,/localStorage/,/sessionStorage/,/indexedDB/,/console\./,/serviceWorker/,/\/v1\/admin/,/X-Admin-CSRF/])assert.doesNotMatch(source,pattern,file);
  }
- const html=fs.readFileSync(path.join(root,'static/index.html'),'utf8');
+ const html=fs.readFileSync(path.join(root,'static/index.html'),'utf8')+Object.values(companyShell('/empresas')).join('');
  for(const required of ['for="account-key"','type="password"','for="organization-select"','aria-describedby="organization-help"','aria-live="polite"','Pular para o conteúdo',
   // EMP-TRIP-022 board: labelled choices and an announced status.
   'aria-labelledby="missions-title"','id="mission-status" role="status"','for="mission-vehicle"','for="assign-employee"','for="vehicle-asset"','for="plan-cost-centre"','for="cancel-reason"','aria-label="Reservas do veículo"',

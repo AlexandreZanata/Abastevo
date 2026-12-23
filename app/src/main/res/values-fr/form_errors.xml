@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_email">Saisissez une adresse complète, comme nom@exemple.com.</string>
+    <string name="auth_error_key_format">La clé compte 32 lettres et chiffres, sans les tirets. Elle n’utilise jamais i, l, o, 0 ni 1.</string>
+    <string name="auth_error_code_used">Ce code a déjà été utilisé. Demandez-en un autre. Si le compte existe déjà, connectez-vous avec votre clé ou récupérez-la.</string>
+    <string name="auth_error_too_many">Trop de demandes à la suite. Patientez un peu, puis réessayez.</string>
+    <string name="auth_error_too_many_minutes">Trop de demandes à la suite. Réessayez dans %1$d min.</string>
+    <string name="auth_error_signups_full">Beaucoup de comptes sont créés en ce moment. Réessayez plus tard.</string>
+    <string name="auth_error_device_limit">Votre compte est ouvert sur trop d’appareils. Déconnectez-vous de l’un d’eux, puis réessayez.</string>
+    <string name="auth_error_server">Abastevo ne répond pas pour le moment. Ce n’est pas votre faute. Réessayez dans un instant.</string>
+    <string name="auth_error_last_owner">Vous êtes seul propriétaire d’une entreprise sur Abastevo. Transférez-la à une autre personne avant de supprimer votre compte.</string>
+    <string name="auth_error_google_no_account">Aucun compte Google n’a été trouvé sur cet appareil. Ajoutez-en un dans les paramètres Android ou utilisez votre e-mail.</string>
+    <string name="auth_error_other_account">Cet accès correspond à un autre compte. Utilisez le compte déjà ouvert ici.</string>
+    <string name="auth_code_destination">Saisissez le code à 6 chiffres envoyé à %1$s.</string>
+    <string name="auth_code_help">Rien reçu ? Vérifiez vos indésirables et l’adresse saisie. Le code est valable 10 minutes.</string>
+    <string name="auth_working">Patientez, cela peut prendre quelques secondes…</string>
+    <string name="premium_restore_retry">L’achat n’a pas pu être restauré pour le moment. Il reste enregistré dans Google Play. Réessayez dans un instant.</string>
+    <string name="enterprise_invitation_code_incomplete">Ce code n’est pas complet. Copiez à nouveau le code ou le lien de l’invitation.</string>
+    <string name="enterprise_invitation_conflict">Cette invitation a déjà reçu une réponse ou a changé. Demandez-en une nouvelle au responsable.</string>
+    <string name="enterprise_invitation_managed">Ce compte est géré par une entreprise et ne peut pas en rejoindre une autre. Utilisez votre compte personnel.</string>
+</resources>

@@ -54,6 +54,7 @@ import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.enterprise.CompanyModeEntryRule
 import com.anpfuel.application.enterprise.EnterpriseAccessError
+import com.anpfuel.application.enterprise.EnterpriseInvitationContract
 import com.anpfuel.application.enterprise.EnterpriseInvitationDecision
 import com.anpfuel.application.enterprise.EnterpriseInvitationStage
 
@@ -74,7 +75,9 @@ fun EnterpriseInvitationScreen(
     val inputEpoch = viewModel.epochs.collectAsState().value
     // Never use rememberSaveable, navigation arguments or SavedState for this input.
     // Reset during composition, so an old asynchronous effect cannot erase new input.
-    var code by remember(viewModel, inputEpoch, state.stage, state.error) { mutableStateOf("") }
+    // A failure of the connection keeps the typed code; every other outcome drops it.
+    var code by remember(viewModel, inputEpoch, state.stage, state.error.takeUnless { it.keepsTypedCode() }) { mutableStateOf("") }
+    var incomplete by remember(viewModel, inputEpoch, state.stage) { mutableStateOf(false) }
     var consent by remember(viewModel, inputEpoch, state.preview, state.error) { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val back = { viewModel.restart(); onNavigateBack() }
@@ -126,8 +129,12 @@ fun EnterpriseInvitationScreen(
                             if (!state.signedIn) Text(stringResource(R.string.enterprise_invitation_account_required))
                             OutlinedTextField(
                                 value = code,
-                                onValueChange = { if (inputEpoch == viewModel.epochs.value) code = it.take(256) },
+                                onValueChange = { if (inputEpoch == viewModel.epochs.value) { code = it.take(CODE_INPUT_MAX); incomplete = false } },
                                 label = { Text(stringResource(R.string.enterprise_invitation_code_label)) },
+                                isError = incomplete,
+                                supportingText = if (incomplete) {
+                                    { Text(stringResource(R.string.enterprise_invitation_code_incomplete), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                                } else null,
                                 modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-code"),
                                 enabled = !state.busy && state.signedIn,
                                 singleLine = true,
@@ -135,7 +142,13 @@ fun EnterpriseInvitationScreen(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                             )
                             Button(
-                                onClick = { val submitted = code; focus.clearFocus(); viewModel.preview(submitted, inputEpoch) },
+                                onClick = {
+                                    val submitted = code
+                                    if (EnterpriseInvitationContract.looksComplete(submitted)) {
+                                        focus.clearFocus()
+                                        viewModel.preview(submitted, inputEpoch)
+                                    } else incomplete = true
+                                },
                                 enabled = connected && state.signedIn && !state.busy && code.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-preview"),
                             ) { Text(stringResource(R.string.enterprise_invitation_preview)) }
@@ -224,14 +237,21 @@ fun EnterpriseInvitationScreen(
     }
 }
 
+/** Long enough for the whole invitation link. */
+private const val CODE_INPUT_MAX = 2_048
+
+private fun EnterpriseAccessError?.keepsTypedCode(): Boolean =
+    this == EnterpriseAccessError.UNAVAILABLE || this == EnterpriseAccessError.RATE_LIMITED
+
 private fun invitationError(error: EnterpriseAccessError): Int = when (error) {
     EnterpriseAccessError.SIGN_IN_REQUIRED, EnterpriseAccessError.FRESH_AUTH_REQUIRED -> R.string.enterprise_invitation_fresh_required
     EnterpriseAccessError.INVALID_CODE -> R.string.enterprise_invitation_invalid
     EnterpriseAccessError.RATE_LIMITED -> R.string.enterprise_invitation_limited
     EnterpriseAccessError.ALREADY_MEMBER -> R.string.enterprise_invitation_already_member
     EnterpriseAccessError.STALE -> R.string.enterprise_invitation_stale
-    EnterpriseAccessError.MANAGED_RESTRICTED -> R.string.enterprise_invitation_unavailable
-    EnterpriseAccessError.CONFLICT, EnterpriseAccessError.UNAVAILABLE, EnterpriseAccessError.ACCESS_DENIED -> R.string.enterprise_invitation_unavailable
+    EnterpriseAccessError.MANAGED_RESTRICTED -> R.string.enterprise_invitation_managed
+    EnterpriseAccessError.CONFLICT -> R.string.enterprise_invitation_conflict
+    EnterpriseAccessError.UNAVAILABLE, EnterpriseAccessError.ACCESS_DENIED -> R.string.enterprise_invitation_unavailable
 }
 
 @Composable

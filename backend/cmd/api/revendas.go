@@ -18,7 +18,7 @@ import (
 
 func registerRevendas(r chi.Router, pool *pgxpool.Pool, c config.RevendasConfig, accounts *account.Service) error {
 	store := proposals.Store{Pool: pool, Live: c.Mode == "live"}
-	handler := web.Handler{Store: store, Sales: c.Sales, Validate: accounts.ValidateAccess, Logout: func(ctx context.Context, family string) error {
+	handler := web.Handler{Store: store, Sales: c.Sales, Validate: sessionOwner(accounts.ValidateAccess), Logout: func(ctx context.Context, family string) error {
 		return accounts.Store.RevokeFamily(ctx, family, time.Now().Unix())
 	}}
 	var hook http.HandlerFunc = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }

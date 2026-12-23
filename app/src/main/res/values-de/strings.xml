@@ -381,7 +381,7 @@
     <!-- UC-007 Stations -->
     <string name="stations_title">Tankstellen</string>
     <string name="stations_sort_by_price">Nach Preis sortiert (niedrigster zuerst)</string>
-    <string name="stations_tap_to_navigate_hint">Tippen Sie auf eine Tankstelle, um sie in Google Maps zu öffnen.</string>
+    <string name="stations_tap_to_navigate_hint">Tankstelle antippen: Details, Preise und Routen.</string>
     <string name="stations_download_prompt">Tankstellenpreise sind auf diesem Gerät noch nicht vorhanden. Laden Sie die ANP-Tankstellendatei für diese Woche herunter, um Preise nach Tankstelle zu vergleichen.</string>
     <string name="stations_download_action">Tankstellenpreise herunterladen</string>
     <string name="stations_empty">Keine Tankstelle hat diesen Kraftstoff in der ausgewählten Stadt für diese Woche gemeldet.</string>
@@ -1505,7 +1505,7 @@
     <string name="premium_purchase_pending">Ihre Zahlung ist bei Google Play noch ausstehend. Premium startet erst, wenn die Zahlung bestätigt und geprüft ist.</string>
     <string name="premium_purchase_cancelled">Kauf abgebrochen. Es wurde nichts gekauft.</string>
     <string name="premium_purchase_verified">Kauf mit Google Play bestätigt.</string>
-    <string name="premium_purchase_denied">Dieser Kauf konnte für dieses Konto nicht bestätigt werden, daher wurde kein Zugang gewährt.</string>
+    <string name="premium_purchase_denied">Dieser Kauf konnte für dieses Konto nicht bestätigt werden, daher wurde kein Zugang gewährt. Wenn du mit einem anderen Abastevo-Konto gekauft hast, melde dich dort an.</string>
     <string name="premium_purchase_retry">Der Kauf konnte gerade nicht bestätigt werden. Er bleibt bei Google Play gespeichert und wird erneut geprüft.</string>
     <string name="premium_purchase_store_error">Google Play konnte die Anfrage nicht abschließen. Versuchen Sie es später erneut.</string>
     <string name="premium_purchase_already_owned">Dieses Google-Konto hat dieses Abo bereits. Stellen Sie es für dieses Konto wieder her.</string>
@@ -1521,7 +1521,6 @@
     <string name="auth_email_helper">Deine E-Mail-Adresse bleibt privat und dient zur Bestätigung und Wiederherstellung deines Kontos.</string>
     <string name="auth_send_code">Code senden</string>
     <string name="auth_email_verification_title">E-Mail-Adresse bestätigen</string>
-    <string name="auth_email_check_inbox">Prüfe dein Postfach auf den sechsstelligen Code.</string>
     <string name="auth_verify_code">Code prüfen</string>
     <string name="auth_resend_code">Code erneut senden</string>
     <string name="auth_resend_after">Erneut senden in %1$d s</string>

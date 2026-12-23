@@ -7008,6 +7008,9 @@ paths:
       summary: Product groups with official and community sections (anonymous).
       operationId: stationPrices
       tags: [directory]
+      description: |
+        The official section has the prices of the newest ANP survey week that has the station, among the last 12 weeks.
+        Older values are only in the history of the station.
       security: []
       parameters:
         - name: station_id
@@ -7149,6 +7152,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /v1/prices/comparison:
+    post:
+      summary: Usual price of stations beside their city, and the trend of the city.
+      operationId: comparePrices
+      tags: [official]
+      description: |
+        Premium analysis over the ANP weekly survey. The prices and the history
+        that it is made of stay public and free. Requires a live account session,
+        the signature of the exact body and the `professional.report` capability.
+        A period without enough observed weeks, or a city with fewer than five
+        surveyed stations, answers `INSUFFICIENT_SAMPLE` and no figure.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceComparisonRequest'
+            example:
+              family_id: 5f0f4a4e-7d0c-4c54-8f0a-3a1c1a0b7f11
+              access_token: opaque-session-token
+              station_ids: [d6c74c23-63db-4c24-a2e5-408cb23bad26]
+      responses:
+        '200':
+          description: One entry for each station, in the order of the request.
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceComparisonResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/quality/reports/commands:
     post:
       tags:
@@ -19087,7 +19131,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseAdvanceGive
       summary: Record money given to an employee before the expenses
-      description: Requires fresh proof. Records money that was already given and moves none. An advance is never a cost. The day is today or before. The beneficiary receives 409 SELF_APPROVAL.
+      description: Requires fresh proof. Records money that was already given and moves none. An advance is never a cost. The day is today or before in the time zone of the company; another one returns 422 with given_on and AFTER_TODAY or TOO_EARLY. The beneficiary receives 409 SELF_APPROVAL.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -19271,7 +19315,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseAdvanceReturn
       summary: Record money that the employee gave back
-      description: Requires fresh proof. The amount is at most the open one and the day is between the day of the advance and today.
+      description: Requires fresh proof. The amount is at most the open one and the day is between the day of the advance and today in the time zone of the company; another one returns 422 with returned_on and AFTER_TODAY or TOO_EARLY.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -19630,7 +19674,7 @@ paths:
       - enterprise-organizations
       operationId: enterprisePayablePay
       summary: Record a payment that was made to the supplier
-      description: Requires fresh proof. Records money that was already paid and moves none. The amount is at most what remains. The day goes from the oldest expense to today. A stale revision or a cancelled payable returns 409 CONFLICT.
+      description: Requires fresh proof. Records money that was already paid and moves none. The amount is at most what remains. The day goes from the oldest expense to today in the time zone of the company; another one returns 422 with paid_on and AFTER_TODAY or TOO_EARLY. A stale revision or a cancelled payable returns 409 CONFLICT.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -19989,7 +20033,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseReimbursementPay
       summary: Record an external payment to an employee
-      description: Requires fresh proof. Records a payment that already happened elsewhere and moves no money. The amount is at most the remaining one and the day is between the reporting day and today. The beneficiary receives 409 SELF_APPROVAL. A stale revision returns 409 CONFLICT.
+      description: Requires fresh proof. Records a payment that already happened elsewhere and moves no money. The amount is at most the remaining one and the day is between the reporting day and today in the time zone of the company; another one returns 422 with paid_on and AFTER_TODAY or TOO_EARLY. The beneficiary receives 409 SELF_APPROVAL. A stale revision returns 409 CONFLICT.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -53653,6 +53697,7 @@ components:
       - account_id
       - organization
       - employee_id
+      - time_zone
       - permissions
       - scoped_permissions
       - invitation_grants
@@ -53668,6 +53713,13 @@ components:
           description: The requesting membership's own employee record (immutable for that membership, EDR-054). The
             Android app writes it only as the driver of its own trip.start (EMP-TRIP-005, EDR-244); it grants nothing
             and the list never carries it.
+        time_zone:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Additive B-BR-EMP-846 field. IANA time zone of the company. Its calendar decides which day is
+            today for advances, returns and payments. The list never carries it.
+          example: America/Manaus
         permissions:
           type: array
           uniqueItems: true
@@ -53771,6 +53823,7 @@ components:
         account_id: 7b0e2a54-0000-4000-8000-000000000101
         organization: {id: 7b0e2a54-0000-4000-8000-000000000001, name: Synthetic company, membership_id: 7b0e2a54-0000-4000-8000-000000000601}
         employee_id: 7b0e2a54-0000-4000-8000-000000000501
+        time_zone: America/Manaus
         permissions:
         - idn.employee.read
         scoped_permissions:
@@ -60340,6 +60393,112 @@ components:
         variation_milli_brl: {type: integer, minimum: 0}
         observations: {type: integer, minimum: 1}
         currency: {type: string, enum: [BRL]}
+    PriceComparisonRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, station_ids]
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1}
+        station_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, format: uuid}
+    PriceComparisonResponse:
+      type: object
+      additionalProperties: false
+      required: [source, currency, stations]
+      properties:
+        source: {type: string, enum: [ANP]}
+        currency: {type: string, enum: [BRL]}
+        stations:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [station_id, fuels]
+            properties:
+              station_id: {type: string, format: uuid}
+              fuels:
+                type: array
+                description: Empty when ANP did not survey the station in the last 52 weeks.
+                items: {$ref: '#/components/schemas/FuelComparison'}
+    PriceSample:
+      type: string
+      enum: [AVAILABLE, INSUFFICIENT_SAMPLE]
+    FuelComparison:
+      type: object
+      additionalProperties: false
+      required: [fuel_product, unit, last_amount_milli_brl, last_survey_week_start, survey_week_start, survey_week_end, windows, city]
+      properties:
+        fuel_product: {$ref: '#/components/schemas/FuelProduct'}
+        unit: {type: string, enum: [L, M3, KG_13]}
+        last_amount_milli_brl: {type: integer, format: int64, minimum: 1}
+        last_survey_week_start:
+          type: string
+          format: date
+          description: Week in which ANP last surveyed this fuel at the station.
+        survey_week_start: {type: string, format: date, description: Newest week of the comparison.}
+        survey_week_end: {type: string, format: date}
+        windows:
+          type: array
+          description: The last 4, 12 and 52 weeks.
+          minItems: 3
+          maxItems: 3
+          items: {$ref: '#/components/schemas/PriceComparisonWindow'}
+        city: {$ref: '#/components/schemas/CityAverage'}
+    PriceComparisonWindow:
+      type: object
+      additionalProperties: false
+      required: [weeks, observed_weeks, required_weeks, sample, deviation_milli_brl, position]
+      properties:
+        weeks: {type: integer, enum: [4, 12, 52]}
+        observed_weeks:
+          type: integer
+          minimum: 0
+          description: Weeks in which ANP surveyed the station and the city it was in had an average.
+        required_weeks: {type: integer, minimum: 1}
+        sample: {$ref: '#/components/schemas/PriceSample'}
+        deviation_milli_brl:
+          type: [integer, 'null']
+          format: int64
+          description: Mean of the weekly differences between the station and the average of its city.
+        position:
+          type: [string, 'null']
+          enum: [BELOW, EQUAL, ABOVE, null]
+    CityAverage:
+      type: object
+      additionalProperties: false
+      required: [municipality_code, sample, stations, required_stations, mean_milli_brl, trend]
+      properties:
+        municipality_code: {type: string, pattern: '^[0-9]{7}$'}
+        sample: {$ref: '#/components/schemas/PriceSample'}
+        stations:
+          type: integer
+          minimum: 0
+          description: Sellers of the city surveyed in the newest week, also when they are too few for an average.
+        required_stations: {type: integer, minimum: 1}
+        mean_milli_brl: {type: [integer, 'null'], format: int64}
+        trend:
+          type: array
+          description: Change of the city average since 4, 12 and 52 weeks before.
+          minItems: 3
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [weeks, sample, earlier_mean_milli_brl, change_milli_brl, direction]
+            properties:
+              weeks: {type: integer, enum: [4, 12, 52]}
+              sample: {$ref: '#/components/schemas/PriceSample'}
+              earlier_mean_milli_brl: {type: [integer, 'null'], format: int64}
+              change_milli_brl: {type: [integer, 'null'], format: int64}
+              direction:
+                type: [string, 'null']
+                enum: [FALLING, STEADY, RISING, null]
     PriceRankingResponse:
       type: object
       additionalProperties: false

@@ -615,7 +615,7 @@
     <string name="settings_show_price_history">Exibir histórico de preços</string>
     <string name="settings_retention_weeks">Retenção de dados de postos</string>
     <string name="settings_retention_weeks_option">%1$d semanas</string>
-    <string name="settings_nearest_station_radius">Distância de busca do "Mais barato perto de mim"</string>
+    <string name="settings_nearest_station_radius">Distância de busca do \"Mais barato perto de mim\"</string>
     <string name="settings_nearest_station_radius_option">%1$d km</string>
     <string name="settings_storage_usage">Uso de armazenamento</string>
     <string name="settings_storage_summary_rows">Resumos de preços</string>
@@ -1519,7 +1519,7 @@
     <string name="premium_purchase_pending">Seu pagamento está pendente no Google Play. O Premium só começa depois que o pagamento for aprovado e confirmado.</string>
     <string name="premium_purchase_cancelled">Compra cancelada. Nada foi comprado.</string>
     <string name="premium_purchase_verified">Compra confirmada com o Google Play.</string>
-    <string name="premium_purchase_denied">Não foi possível confirmar esta compra para esta conta, então nenhum acesso foi liberado.</string>
+    <string name="premium_purchase_denied">Não foi possível confirmar esta compra para esta conta, então nenhum acesso foi liberado. Se você comprou com outra conta do Abastevo, entre nela.</string>
     <string name="premium_purchase_retry">Não deu para confirmar a compra agora. Ela continua salva no Google Play e será verificada de novo.</string>
     <string name="premium_purchase_store_error">O Google Play não conseguiu concluir o pedido. Tente de novo mais tarde.</string>
     <string name="premium_purchase_already_owned">Esta conta Google já tem esta assinatura. Restaure a assinatura nesta conta.</string>
@@ -1535,7 +1535,6 @@
     <string name="auth_email_helper">Seu e-mail é privado e serve para verificar e recuperar sua conta.</string>
     <string name="auth_send_code">Enviar código</string>
     <string name="auth_email_verification_title">Verifique seu e-mail</string>
-    <string name="auth_email_check_inbox">Procure no seu e-mail o código de 6 dígitos.</string>
     <string name="auth_verify_code">Verificar código</string>
     <string name="auth_resend_code">Reenviar código</string>
     <string name="auth_resend_after">Reenviar em %1$d s</string>

@@ -91,6 +91,9 @@ giving, the settlements, the returns and their reversals, append-only.
   advances with their entries.
 - There is no request or approval of an advance, and the app does not show
   advances: the employee reads them in the company panel.
+- The day follows the time zone of the company, as in every payment below
+  (B-BR-EMP-846). A refused day answers `VALIDATION_FAILED` with the field
+  (`given_on`, `returned_on` or `paid_on`) and `AFTER_TODAY` or `TOO_EARLY`.
 
 ### Payable to a supplier
 

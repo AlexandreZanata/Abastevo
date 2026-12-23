@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000373.
+-- Schema version: 000382.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -179,8 +179,12 @@ GRANT SELECT, INSERT ON TABLE public.map_generation_revocations TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.map_generations TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.moderation_actions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.moderation_cases TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.official_city_week_sources TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.official_city_week_stations TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.official_city_weeks TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.official_current_revisions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.official_import_runs TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.official_price_comparisons TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.official_revisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.official_station_prices TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_advance_entries TO :"runtime_role";

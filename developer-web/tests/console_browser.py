@@ -60,11 +60,11 @@ class API:
             return 200, {'/v1/developer/terms': TERMS,
                          '/v1/developer/billing/catalog': dict(sales=True, free_signup=True, plans=[])}[path]
         if path == '/v1/accounts/keys':
-            assert body == dict(username='frota-teste')
-            return 201, dict(username='frota-teste', account_key=ACCOUNT_KEY)
+            assert body == dict(username='frotateste')
+            return 201, dict(username='frotateste', account_key=ACCOUNT_KEY)
         if path == '/v1/accounts/keys/login':
             if body != dict(account_key=ACCOUNT_KEY, purpose='company_web'):
-                return refused(401, 'account.key-denied')
+                return refused(401, 'account.key-invalid')
             return 200, dict(session=PROOF, account=dict(account_id='a-test'))
         assert {name: body.pop(name) for name in PROOF} == PROOF
         if path == '/v1/developer/logout':
@@ -93,9 +93,49 @@ class API:
                      '/v1/developer/billing/portal': dict(url='https://billing.stripe.com/p/test')}[path]
 
 
+def go(page, name):
+    """One page at a time, opened from the black menu (B-BR-PORTAL-04)."""
+    page.locator('#console-nav').get_by_role('link', name=name, exact=True).click()
+    expect(page.get_by_role('heading', name=name, exact=True)).to_be_focused()
+
+
 def sign_in(page, key):
     page.locator('#login-key').fill(key)
     page.locator('#form-login button').click()
+
+
+def navigation(page, api):
+    """The search over all functions, the address and the widths of the frame."""
+    calls = len(api.calls)
+    search, results = page.locator('#portal-query'), page.locator('#portal-results li')
+    page.keyboard.press('Control+k')
+    expect(search).to_be_focused()
+    search.fill('pedagio')
+    expect(results.first).to_contain_text('Frete e pedágio')
+    search.press('Enter')
+    expect(page.get_by_role('heading', name='Frete e pedágio', exact=True)).to_be_focused()
+    assert page.url == CONSOLE + '#frete', page.url
+    # A field inside a page opens that page.
+    search.fill('allowlist')
+    search.press('Enter')
+    expect(page.locator('#key-allowlist')).to_be_focused()
+    expect(page.locator('#frete')).to_be_hidden()
+    page.go_back()
+    expect(page.locator('#frete')).to_be_visible()
+    assert len(api.calls) == calls, 'the menu or the search called the server'
+    for width in (360, 768, 1440):
+        page.set_viewport_size({'width': width, 'height': 900})
+        for link in page.locator('#console-nav a[data-page]').all():
+            link.evaluate('link => link.click()')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, page.url)
+            assert not page.evaluate("[...document.querySelectorAll('main :is(input, select)')].some(e => e.checkVisibility() && !e.labels.length)")
+    page.set_viewport_size({'width': 360, 'height': 800})
+    menu = page.get_by_role('button', name='Menu', exact=True)
+    expect(page.locator('#console-nav')).to_be_hidden()
+    menu.click()
+    go(page, 'Consumo')
+    expect(page.locator('#console-nav')).to_be_hidden()
+    page.set_viewport_size({'width': 1440, 'height': 900})
 
 
 def run(browser):
@@ -107,18 +147,35 @@ def run(browser):
     page.on('console', lambda message: api.errors.append(message.text) if 'Content Security Policy' in message.text else None)
     page.goto(CONSOLE)
     expect(page.locator('#panel-workspace')).to_be_hidden()
+    expect(page.locator('.portal-bar')).to_be_hidden()
 
+    # A name the server would refuse is explained below its field and never sent.
     page.locator('#signup-username').fill('Frota-Teste')
+    page.locator('#form-create-account button').click()
+    expect(page.locator('#signup-username-error')).to_contain_text('Sugestão: frotateste')
+    assert '/v1/accounts/keys' not in api.calls
+    page.locator('#signup-username').fill('Frotateste')
     page.locator('#form-create-account button').click()
     expect(page.locator('#created-account-key')).to_have_value(ACCOUNT_KEY)
 
     sign_in(page, 'x' * 32)
-    expect(page.locator('#console-banner')).to_contain_text('account.key-denied')
+    expect(page.locator('#login-key-error')).to_contain_text('Nenhuma conta usa essa chave')
     expect(page.locator('#panel-workspace')).to_be_hidden()
 
     sign_in(page, ACCOUNT_KEY)
     expect(page.locator('#panel-onboarding')).to_be_visible()
+    # The frame replaces the header of the site; the pages wait for a workspace.
+    expect(page.locator('.topbar')).to_be_hidden()
+    expect(page.locator('#console-nav a[data-page]:visible')).to_have_count(0)
     expect(page.locator('#terms-version-label')).to_have_text(TERMS['version'])
+    # One click checks the whole form: the message that shows up under a field
+    # on the way does not move the button away from the pointer.
+    page.locator('#ws-input-cnpj').fill('123')
+    page.locator('#btn-create-ws').click()
+    for field in ('ws-input-name', 'ws-input-cnpj', 'ws-terms-check'):
+        expect(page.locator(f'#{field}-error')).to_be_visible()
+    expect(page.locator('#ws-input-name')).to_be_focused()
+    page.locator('#ws-input-cnpj').fill('')
     page.locator('#ws-input-name').fill('Frota Sintética')
     page.locator('#ws-input-usecase').select_option('erp')
     # The terms are a decision of the customer: without it nothing is sent.
@@ -131,7 +188,10 @@ def run(browser):
     expect(page.locator('#usage-summary')).to_have_text('40 / 1.000 consultas neste ciclo')
     expect(page.locator('#usage-chart rect')).to_have_count(1)
     expect(page.locator('#btn-portal')).to_be_hidden()
+    expect(page.locator('#console-banner')).to_contain_text('Workspace criado')
+    navigation(page, api)
 
+    go(page, 'Chaves de API')
     page.locator('#key-label').fill('erp-prod')
     for scope in ('history.read', 'regional.read', 'roads.read', 'usage.read'):
         page.locator(f'input[name="scope"][value="{scope}"]').uncheck()
@@ -143,6 +203,8 @@ def run(browser):
     # one whose answer arrives after the sign-out.
     page.locator('#btn-logout').click()
     expect(page.locator('#panel-auth')).to_be_visible()
+    expect(page.locator('.portal-bar')).to_be_hidden()
+    expect(page.locator('.topbar')).to_be_visible()
     expect(page.locator('#created-account-box')).to_be_hidden()
     assert page.locator('#created-account-key').input_value() == '' and page.locator('#issued-key-secret').input_value() == ''
     sign_in(page, ACCOUNT_KEY)
@@ -153,19 +215,26 @@ def run(browser):
         window.fetch = async (...args) => {
             const answer = await send(...args);
             if (String(args[0]).endsWith('/keys/issue')) {
-                await new Promise((done) => { window.answerIssue = done; });
+                await new Promise((done) => {
+                    window.answerIssue = done;
+                    document.documentElement.dataset.issueHeld = 'yes';
+                });
             }
             return answer;
         };
     }""")
+    go(page, 'Chaves de API')
     page.locator('#key-label').fill('erp-prod')
     page.locator('#form-issue-key button').click()
-    page.wait_for_function('window.answerIssue !== undefined')
+    # A locator, because the page's policy refuses the eval of wait_for_function.
+    expect(page.locator('html[data-issue-held]')).to_have_count(1)
     page.locator('#btn-logout').click()
     expect(page.locator('#panel-auth')).to_be_visible()
     page.evaluate('window.answerIssue()')
     sign_in(page, ACCOUNT_KEY)
     expect(page.locator('#ws-name')).to_be_visible()
+    # The request that was dropped does not keep the button of the next person.
+    expect(page.locator('#form-issue-key button')).to_be_enabled()
     expect(page.locator('#issued-key-box')).to_be_hidden()
     assert page.locator('#issued-key-secret').input_value() == ''
     api.keys.pop()
@@ -181,6 +250,7 @@ def run(browser):
 
     # The page follows a payment address of Stripe and no other one.
     api.checkout = 'https://buy.stripe.com.evil.example.invalid/test'
+    go(page, 'Plano e cobrança')
     with page.expect_response('**/v1/developer/billing/checkout'):
         page.locator('[data-upgrade-plan="starter"]').click()
     expect(page.locator('#ws-name')).to_be_visible()
@@ -193,6 +263,7 @@ def run(browser):
     page.goto(CONSOLE)
     sign_in(page, ACCOUNT_KEY)
     expect(page.locator('#ws-plan')).to_have_text('STARTER')
+    go(page, 'Chaves de API')
     page.locator('#keys-tbody button').click()
     expect(page.locator('#keys-tbody tr')).to_contain_text('REVOKED')
     expect(page.locator('#keys-tbody button')).to_have_count(0)
@@ -200,6 +271,8 @@ def run(browser):
     expect(page.locator('#panel-auth')).to_be_visible()
     expect(page.locator('#panel-workspace')).to_be_hidden()
     sign_in(page, ACCOUNT_KEY)
+    expect(page.locator('#ws-name')).to_be_visible()
+    go(page, 'Plano e cobrança')
     page.locator('#btn-portal').click()
     page.wait_for_url('https://billing.stripe.com/p/test')
     assert not api.errors, api.errors

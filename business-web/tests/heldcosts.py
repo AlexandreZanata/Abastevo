@@ -57,7 +57,7 @@ class Costs(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = Costs(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="heldcosts")
     expect(page.locator("#heldcosts-panel")).to_be_visible()
     page.locator("#heldcosts-load").press("Enter")
     rows = page.locator("#heldcosts-list > li")

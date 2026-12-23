@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from missionboard import ACCOUNT, DIST, MEMBER, ORG, Synthetic, uid
-from panels import AUDIT, GROW, SHRINK, WIDE
+from panels import AUDIT, GROW, SHRINK, WIDE, offered, open_section
 
 ORIGIN = "http://127.0.0.1:41910"
 COMPANY = {"id": ORG, "membership_id": MEMBER, "name": "Transportes do Vale", "state": "ACTIVE", "data_mode": "PILOT"}
@@ -80,6 +80,67 @@ def check_layout(page, selector):
     page.emulate_media(color_scheme="light")
 
 
+def navigation(page):
+    """One section per screen, the search over all functions and the address (B-BR-PORTAL-03 to 05)."""
+    search, results = page.locator("#portal-query"), page.locator("#portal-results li")
+    here, calls = page.locator("#workspace-nav a[aria-current=page]"), []
+    listen = lambda request: calls.append(request.url) if "/v1/" in request.url else None
+    page.on("request", listen)
+    assert not offered(page, "budgets"), "a section without permission is in the menu"
+    page.keyboard.press("Control+k")
+    expect(search).to_be_focused()
+    expect(page.locator("#portal-total")).to_have_text("Acesso rápido")
+    search.fill("missoes")
+    expect(results.first).to_contain_text("Planejamento e atribuição de missões")
+    search.press("Enter")
+    expect(page.locator("#missions-title")).to_be_focused()
+    expect(search).to_have_value("")
+    # A function inside a section opens the section and the closed part.
+    search.fill("adicionar funcionario")
+    expect(results).to_have_count(0)
+    expect(page.locator("#portal-total")).to_contain_text("Nenhuma função")
+    search.fill("consultar frota")
+    expect(results.first).to_contain_text("Veículos e condutores")
+    search.press("Enter")
+    expect(page.locator("#fleet-load")).to_be_focused()
+    expect(page.locator("#mission-board")).to_be_hidden()
+    expect(here).to_have_text("Veículos e condutores")
+    assert page.url.endswith("/#fleet"), page.url
+    # One group of the menu is open at a time: the one of this section.
+    assert page.locator("#workspace-nav details[open]").count() == 1
+    for text in ("orcamento", "<b>x</b>", "inexistente"):
+        search.fill(text)
+        expect(results).to_have_count(0)
+    search.press("Escape")
+    expect(search).to_have_value("")
+    assert not calls, ("the menu or the search called the server", calls)
+    page.go_back()
+    expect(page.locator("#missions-title")).to_be_focused()
+    # The page stays as it was: going back never asks the server again.
+    expect(page.locator("#mission-detail-title")).to_be_visible()
+    page.go_forward()
+    expect(page.locator("#fleet-title")).to_be_focused()
+    assert not calls, calls
+    page.remove_listener("request", listen)
+    # Small screens keep the menu behind a button.
+    page.set_viewport_size({"width": 360, "height": 800})
+    menu, nav = page.get_by_role("button", name="Menu", exact=True), page.locator("#workspace-nav")
+    expect(nav).to_be_hidden()
+    menu.click()
+    expect(menu).to_have_attribute("aria-expanded", "true")
+    issues = nav.evaluate(AUDIT.replace("if (!heading?.textContent.trim()) found.push('panel without a heading');", ""))
+    assert not issues, issues
+    page.keyboard.press("Escape")
+    expect(nav).to_be_hidden()
+    expect(menu).to_be_focused()
+    menu.click()
+    page.locator("#home-section-link").click()
+    expect(nav).to_be_hidden()
+    expect(page.locator("#page-title")).to_be_focused()
+    expect(page.locator("#overview-quick")).to_be_visible()
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+
 def exercise(browser, screenshots=None):
     errors = []
     api = Company()
@@ -96,7 +157,7 @@ def exercise(browser, screenshots=None):
     expect(page.locator("#invitation-card")).to_be_visible()
     expect(page.locator("#request-pilot")).to_have_attribute("href", "/empresas/criar/")
     check_layout(page, "#login-view")
-    page.locator("#account-key").fill("synthetic-account-key")
+    page.locator("#account-key").fill("a" * 32)
     page.locator("#account-key").press("Enter")
     expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
     expect(page.locator("#invitation-code")).to_have_value("")
@@ -105,7 +166,7 @@ def exercise(browser, screenshots=None):
     expect(page.locator("#selected-company")).to_have_text(COMPANY["name"])
     assert api.read_count == 1
     expect(page.locator("#scope-note")).to_contain_text("Piloto")
-    expect(page.locator("#ops-panel")).to_be_hidden()
+    assert not offered(page, "ops"), "the pilot offers no location"
     expect(page.locator("#employee-email")).to_be_hidden()
     expect(page.locator("#employee-phone")).to_be_hidden()
     assert not any("/tracking/" in p or "/location/" in p for p in api.calls)
@@ -117,44 +178,39 @@ def exercise(browser, screenshots=None):
     agenda.locator("button").press("Enter")
     expect(page.locator("#mission-detail-title")).to_have_text(api.mission["title"])
     expect(page.locator("#mission-detail-title")).to_be_focused()
-    search = page.locator("#section-search")
-    search.fill("missoes")
-    expect(page.locator("#section-results button[aria-controls='missions-title']")).to_be_visible()
-    search.press("Enter")
-    expect(page.locator("#missions-title")).to_be_focused()
-    search.fill("inexistente")
-    expect(page.locator("#section-results button")).to_have_count(0)
-    expect(page.locator("#section-feedback")).to_contain_text("Nenhuma seção")
-    search.press("Escape")
-    expect(search).to_have_value("")
+    navigation(page)
+    search = page.locator("#portal-query")
+    home = page.locator("#home-section-link")
     api.mode = "long"
     page.set_viewport_size({"width": 360, "height": 800})
+    home.evaluate("link => link.click()")
     page.locator("#overview-load").click()
     expect(agenda.locator("li")).to_have_count(3)
     expect(page.locator("#overview-status")).to_contain_text("Apenas a primeira página")
     expect(page.locator("#overview-next")).to_be_hidden()
+    expect(page.locator("#overview-summary > div")).to_have_count(4)
+    assert page.locator("#overview-summary > div").evaluate_all("rows => rows[0].offsetTop === rows[1].offsetTop")
+    open_section(page, "missions")
     page.locator("#missions-load").click()
     expect(page.locator("#mission-list li")).to_have_count(20)
     expect(page.locator("#mission-list li button").first).to_have_text("Abrir missão")
-    expect(page.locator("#overview-summary > div")).to_have_count(4)
-    assert page.locator("#overview-summary > div").evaluate_all("rows => rows[0].offsetTop === rows[1].offsetTop")
     expect(page.locator("#mission-board")).to_have_attribute("aria-busy", "false")
     for mode in ("light", "dark"):
         page.emulate_media(color_scheme=mode)
-        for selector in ("#workspace-state-card", "#mission-board"):
+        for link, selector in (("home-section-link", "#workspace-state-card"), ("missions", "#mission-board")):
+            page.locator(f"#{link}, #workspace-nav a[href='#{link}']").evaluate("link => link.click()")
             box = page.locator(selector)
+            expect(box).to_be_visible()
             assert not box.evaluate(AUDIT), (mode, selector)
             assert not box.evaluate(WIDE), (mode, selector)
             box.evaluate(GROW)
             assert not box.evaluate(WIDE), (mode, selector, "large text")
             box.evaluate(SHRINK)
-        if screenshots:
-            page.locator(".company-context").evaluate("e => window.scrollBy(0, e.parentElement.getBoundingClientRect().top)")
-            page.screenshot(path=screenshots / ("summary-360-" + mode + ".png"))
-            page.locator("#missions-title").evaluate("e => e.scrollIntoView({block: 'start'})")
-            page.screenshot(path=screenshots / ("missions-360-" + mode + ".png"))
+            if screenshots:
+                page.screenshot(path=screenshots / f"{link}-360-{mode}.png")
     page.set_viewport_size({"width": 1366, "height": 900})
     page.emulate_media(color_scheme="light")
+    home.click()
     if screenshots:
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=screenshots / "workspace.png")
@@ -169,13 +225,16 @@ def exercise(browser, screenshots=None):
     page.locator("#overview-next").click()
     expect(page.locator("#employees-title")).to_be_focused()
     search.fill("frota")
+    expect(page.locator("#portal-results li").first).to_be_visible()
     api.directory[0]["state"] = "PENDING_SETUP"
-    page.locator("#organization-open").click()
+    page.locator("#organization-form").evaluate("form => form.requestSubmit()")
     expect(page.locator("#finish-setup")).to_be_visible()
     expect(page.locator("#mission-board")).to_be_hidden()
     expect(page.locator("#overview-progress")).to_be_hidden()
     expect(page.locator("#overview-agenda")).to_be_empty()
-    expect(page.locator("#section-results")).to_be_empty()
+    expect(page.locator("#portal-results")).to_be_empty()
+    assert not page.locator("#workspace-nav a[href^='#']:not([hidden])").count(), "a section stayed in the menu"
+    expect(search).to_have_value("")
     api.directory = []
     page.locator("#overview-link").click()
     expect(page.locator("#page-title")).to_have_text("Nenhuma empresa por aqui ainda")

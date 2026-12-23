@@ -925,7 +925,7 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'contributor.not-found': 'Claim ou perfil não encontrado.',
   'contributor.conflict': 'Já existe um registro concorrente.',
   'contributor.quota': 'Cota esgotada. Tente mais tarde.',
-  'contributor.override-required': 'É preciso marcar override com motivo para este caso.',
+  'contributor.override-required': 'Falta a prova ou o login não está na lista do GitHub. Marque a opção de aceitar mesmo assim e escreva o motivo.',
   'contributor.claim-state': 'A claim não está mais pendente.',
   'contributor.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'staff.invalid': 'Papel ou data inválidos.',

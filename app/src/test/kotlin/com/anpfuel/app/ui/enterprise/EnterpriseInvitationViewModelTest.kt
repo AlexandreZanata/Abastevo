@@ -62,6 +62,19 @@ class EnterpriseInvitationViewModelTest {
         assertNull(vm.state.value.acknowledgement)
     }
 
+    @Test fun `an answer cut by the connection is sent again as the same operation`() = runTest(dispatcher) {
+        coEvery { gateway.accept(any(), any(), any(), any()) } returns EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
+        online.value = true
+        val vm = model(); advanceUntilIdle(); vm.preview(code); advanceUntilIdle()
+        vm.accept(true); advanceUntilIdle()
+        online.value = false; advanceUntilIdle()
+        assertEquals(EnterpriseInvitationDecision.ACCEPT, vm.state.value.retryDecision)
+        assertNotNull(vm.state.value.preview)
+        online.value = true; advanceUntilIdle()
+        vm.accept(true); advanceUntilIdle()
+        coVerify(exactly = 2) { gateway.accept(any(), "10000000-0000-4000-8000-000000000004", code, "d".repeat(64)) }
+    }
+
     @Test fun `background fence invalidates visible consent without another user action`() = runTest(dispatcher) {
         online.value = true
         val vm = model(); advanceUntilIdle(); vm.preview(code); advanceUntilIdle()

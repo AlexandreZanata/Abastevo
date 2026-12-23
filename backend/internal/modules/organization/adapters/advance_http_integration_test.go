@@ -60,6 +60,12 @@ func advanceCommand(t *testing.T, revision int, fields map[string]any) map[strin
 	return body
 }
 
+// refusesDay sends an entry that is right except for its day (B-BR-EMP-846).
+func (x advanceState) refusesDay(t *testing.T, path string, body map[string]any, detail string) {
+	t.Helper()
+	matrixCall(t, x.deviceFixtureState, x.router, x.finance, x.base+path, body, 422, "VALIDATION_FAILED", detail, nil)
+}
+
 func (x advanceState) today(t *testing.T) string {
 	t.Helper()
 	return x.value(t, `SELECT timezone(time_zone,clock_timestamp())::date::text FROM organizations WHERE org_id=$1`)
@@ -174,6 +180,10 @@ func TestAdvanceIsSettledReturnedAndReversedOnce(t *testing.T) {
 			for key, value := range change {
 				body[key] = value
 			}
+			if name == "tomorrow" {
+				x.refusesDay(t, "/advances/give", body, "given_on:AFTER_TODAY")
+				return
+			}
 			x.ask(t, x.finance, "/advances/give", body, 422, "VALIDATION_FAILED")
 		})
 	}
@@ -253,7 +263,7 @@ func TestAdvanceIsSettledReturnedAndReversedOnce(t *testing.T) {
 	}
 	today := x.today(t)
 	x.ask(t, x.finance, path+"/return", back(3, "36751", today), 422, "VALIDATION_FAILED")
-	x.ask(t, x.finance, path+"/return", back(3, "36750", "2001-01-01"), 422, "VALIDATION_FAILED")
+	x.refusesDay(t, path+"/return", back(3, "36750", "2001-01-01"), "returned_on:TOO_EARLY")
 	x.ask(t, x.finance, path+"/return", back(2, "36750", today), 409, "CONFLICT")
 	returned := back(3, "36750", today)
 	x.ask(t, x.finance, path+"/return", returned, 200, "")

@@ -299,9 +299,10 @@ func TestFuelingHistoryImportThroughCompanyHTTP(t *testing.T) {
 		t.Fatal("undoing touched other records")
 	}
 
-	// The private facts are not in the audit trail.
+	// The private facts are not in the audit trail. A random id can hold "ab-7"
+	// by chance, so the ids are taken out first.
 	var trail string
-	if err := h.f.Admin.QueryRow(t.Context(), `SELECT COALESCE(string_agg(to_jsonb(a)::text,' '),'') FROM org_audit_events a WHERE a.org_id=$1 AND target_type='fueling.import'`, h.org).Scan(&trail); err != nil {
+	if err := h.f.Admin.QueryRow(t.Context(), `SELECT COALESCE(string_agg(regexp_replace(to_jsonb(a)::text,'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}','<id>','g'),' '),'') FROM org_audit_events a WHERE a.org_id=$1 AND target_type='fueling.import'`, h.org).Scan(&trail); err != nil {
 		t.Fatal(err)
 	}
 	for _, private := range []string{"64900", "Sint", "Nota de papel", "outra empresa", "ab-7", "AB7"} {

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_email">name@example.com のように、メールアドレスを最後まで入力してください。</string>
+    <string name="auth_error_key_format">キーはハイフンを除いて32文字の英数字です。i、l、o、0、1 は使われません。</string>
+    <string name="auth_error_code_used">このコードは使用済みです。新しいコードを請求してください。アカウントが作成済みの場合は、キーでログインするか、キーを再取得してください。</string>
+    <string name="auth_error_too_many">リクエストが続きすぎています。しばらく待ってからもう一度お試しください。</string>
+    <string name="auth_error_too_many_minutes">リクエストが続きすぎています。%1$d分後にもう一度お試しください。</string>
+    <string name="auth_error_signups_full">現在、多くのアカウントが作成されています。後でもう一度お試しください。</string>
+    <string name="auth_error_device_limit">アカウントを開いている端末が多すぎます。いずれかの端末でログアウトしてから、もう一度お試しください。</string>
+    <string name="auth_error_server">現在Abastevoが応答していません。お客様の操作の問題ではありません。少し待ってからもう一度お試しください。</string>
+    <string name="auth_error_last_owner">あなたはAbastevo上の会社の唯一のオーナーです。アカウントを削除する前に、別の人に会社を引き継いでください。</string>
+    <string name="auth_error_google_no_account">この端末にGoogleアカウントが見つかりません。Androidの設定で追加するか、メールアドレスをご利用ください。</string>
+    <string name="auth_error_other_account">別のアカウントの情報です。ここで開いているアカウントと同じものをご利用ください。</string>
+    <string name="auth_code_destination">%1$s に送信した6桁のコードを入力してください。</string>
+    <string name="auth_code_help">届かない場合は、迷惑メールフォルダとメールアドレスをご確認ください。コードの有効期限は10分です。</string>
+    <string name="auth_working">お待ちください。数秒かかることがあります…</string>
+    <string name="premium_restore_retry">現在購入を復元できません。購入はGoogle Playに保存されたままです。少し待ってからもう一度お試しください。</string>
+    <string name="enterprise_invitation_code_incomplete">コードが途中で切れています。招待コードまたはリンクをもう一度コピーしてください。</string>
+    <string name="enterprise_invitation_conflict">この招待は回答済みか、内容が変更されています。担当者に新しい招待を依頼してください。</string>
+    <string name="enterprise_invitation_managed">このアカウントは会社が管理しているため、別の会社には参加できません。個人のアカウントをご利用ください。</string>
+</resources>

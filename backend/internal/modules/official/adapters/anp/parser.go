@@ -1,9 +1,12 @@
 package anp
 
 import (
+	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Parse reads one ANP workbook and streams data rows of the selected sheet
@@ -14,9 +17,49 @@ import (
 // pass through as raw text: rejection with cause belongs to the import flow,
 // which owns the quarantine codes.
 func (p Parser) Parse(data []byte, sheetHint string, yield func(Row) error) (sheet string, headerRow int, err error) {
+	found, err := p.ParseSheet(data, sheetHint, yield)
+	return found.Name, found.HeaderRow, err
+}
+
+// Sheet describes the sheet that was read.
+type Sheet struct {
+	Name      string
+	HeaderRow int
+	// Titles are the texts above the header, in order.
+	Titles []string
+}
+
+var (
+	// ErrNoPeriod marks a sheet whose title does not say one survey week.
+	ErrNoPeriod = errors.New("anp: sheet has no survey period")
+	periodTitle = regexp.MustCompile(`^PERIODO: *(\d{2}/\d{2}/\d{4}) +A +(\d{2}/\d{2}/\d{4})$`)
+)
+
+// Period reads the survey week from the title of the sheet. File names of older
+// weeks do not say it, so the content decides (B-BR-HIST-01).
+func (s Sheet) Period() (start, end time.Time, err error) {
+	for _, title := range s.Titles {
+		m := periodTitle.FindStringSubmatch(normalizeHeader(accentFoldHeader(strings.ToUpper(title))))
+		if m == nil {
+			continue
+		}
+		start, err = time.Parse("02/01/2006", m[1])
+		if err == nil {
+			end, err = time.Parse("02/01/2006", m[2])
+		}
+		if err != nil || start.Weekday() != time.Sunday || end.Sub(start) != 6*24*time.Hour {
+			return time.Time{}, time.Time{}, fmt.Errorf("%w: %q", ErrNoPeriod, title)
+		}
+		return start, end, nil
+	}
+	return time.Time{}, time.Time{}, ErrNoPeriod
+}
+
+// ParseSheet is Parse with the description of the sheet that was read.
+func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error) (Sheet, error) {
 	zr, err := p.openZip(data)
 	if err != nil {
-		return "", 0, err
+		return Sheet{}, err
 	}
 	files := map[string][]byte{}
 	read := func(name string) ([]byte, error) {
@@ -41,10 +84,10 @@ func (p Parser) Parse(data []byte, sheetHint string, yield func(Row) error) (she
 	}
 	sheets, err := workbookSheets(zr, read)
 	if err != nil {
-		return "", 0, err
+		return Sheet{}, err
 	}
 	if len(sheets) > p.Limits.MaxSheets {
-		return "", 0, fmt.Errorf("%w: sheets", ErrTooLarge)
+		return Sheet{}, fmt.Errorf("%w: sheets", ErrTooLarge)
 	}
 	shared := []string{}
 	for _, f := range zr.File {
@@ -53,11 +96,11 @@ func (p Parser) Parse(data []byte, sheetHint string, yield func(Row) error) (she
 		}
 		raw, err := read(f.Name)
 		if err != nil {
-			return "", 0, err
+			return Sheet{}, err
 		}
 		shared, err = sharedStrings(raw, p.Limits)
 		if err != nil {
-			return "", 0, err
+			return Sheet{}, err
 		}
 	}
 	ordered := sheets
@@ -79,30 +122,30 @@ func (p Parser) Parse(data []byte, sheetHint string, yield func(Row) error) (she
 			lastErr = err
 			continue
 		}
-		headers, hdrRow, herr := detectHeaders(raw, shared, p.Limits)
+		headers, hdrRow, titles, herr := detectHeaders(raw, shared, p.Limits)
 		if herr != nil {
 			lastErr = herr
 			continue
 		}
 		if err := streamRows(raw, shared, headers, hdrRow, p.Limits, yield); err != nil {
-			return "", 0, err
+			return Sheet{}, err
 		}
-		return s.Name, hdrRow, nil
+		return Sheet{Name: s.Name, HeaderRow: hdrRow, Titles: titles}, nil
 	}
 	if lastErr != nil {
-		return "", 0, lastErr
+		return Sheet{}, lastErr
 	}
-	return "", 0, fmt.Errorf("%w: %q", ErrMissingSheet, sheetHint)
+	return Sheet{}, fmt.Errorf("%w: %q", ErrMissingSheet, sheetHint)
 }
 
 // detectHeaders scans the first rows for a signature row carrying every
 // required column, returning canonical header names per column plus the
 // source row number. Fixed offsets are never assumed (A07).
-func detectHeaders(raw []byte, shared []string, lim Limits) ([]string, int, error) {
+func detectHeaders(raw []byte, shared []string, lim Limits) (columns []string, headerRow int, titles []string, err error) {
 	var found []string
 	foundRow := 0
 	scanned := 0
-	err := sheetCells(raw, shared, lim.MaxHeaderScanRows+5, func(num int, cells []cell) error {
+	err = sheetCells(raw, shared, lim.MaxHeaderScanRows+5, func(num int, cells []cell) error {
 		scanned++
 		if scanned > lim.MaxHeaderScanRows {
 			return errStopScan
@@ -136,15 +179,20 @@ func detectHeaders(raw []byte, shared []string, lim Limits) ([]string, int, erro
 			foundRow = num
 			return errStopScan
 		}
+		for _, col := range cols {
+			if strings.TrimSpace(byCol[col]) != "" {
+				titles = append(titles, byCol[col])
+			}
+		}
 		return nil
 	})
 	if err != nil && err != errStopScan {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	if found == nil {
-		return nil, 0, fmt.Errorf("%w: %v", ErrMissingColumns, requiredHeaders)
+		return nil, 0, nil, fmt.Errorf("%w: %v", ErrMissingColumns, requiredHeaders)
 	}
-	return found, foundRow, nil
+	return found, foundRow, titles, nil
 }
 
 type stopScan struct{}

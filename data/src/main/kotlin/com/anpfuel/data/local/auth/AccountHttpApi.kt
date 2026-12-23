@@ -23,9 +23,9 @@ import org.json.JSONObject
  * Blocking calls fit the synchronous portable flows; threading stays
  * with the caller (coroutines on device). Error envelopes
  * `{"error":{"code":"account.<verdict>"}}` map to their verdict
- * verbatim for UI mapping; transport failures, non-2xx surprises and
- * unparsable replies map to [PortableAuth.UNAVAILABLE] (retryable,
- * never an auth refusal). Times arrive RFC3339 and convert to epoch
+ * verbatim for UI mapping. No usable reply maps to
+ * [PortableAuth.UNAVAILABLE] and a failure of the server to
+ * [PortableAuth.SERVER_UNAVAILABLE] (both retryable, never an auth refusal). Times arrive RFC3339 and convert to epoch
  * seconds here, keeping portable code clock-pure.
  */
 class AccountHttpApi(
@@ -252,8 +252,8 @@ class AccountHttpApi(
 
     private sealed interface HttpResult {
         data class Ok(val body: JSONObject) : HttpResult
-        data class Err(val verdict: String, val offline: Boolean = false) : HttpResult {
-            fun refusal() = AuthApiResult.Err(verdict, offline)
+        data class Err(val verdict: String, val retryAfterSeconds: Long? = null, val offline: Boolean = false) : HttpResult {
+            fun refusal() = AuthApiResult.Err(verdict, retryAfterSeconds, offline)
         }
     }
 
@@ -282,12 +282,13 @@ class AccountHttpApi(
                 return HttpResult.Err(PortableAuth.UNAVAILABLE)
             }
             if (!it.isSuccessful) {
-                val verdict = parseVerdict(raw)
+                val verdict = parseVerdict(raw, path)
+                if (it.code >= 500 && verdict == PortableAuth.UNAVAILABLE) return HttpResult.Err(PortableAuth.SERVER_UNAVAILABLE)
                 // The cancellation guidance is specific to an authenticated deletion conflict.
                 if (verdict in RENEWALS && (path != DELETE_PATH || it.code != 409)) {
                     return HttpResult.Err(PortableAuth.UNAVAILABLE)
                 }
-                return HttpResult.Err(verdict)
+                return HttpResult.Err(verdict, it.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { wait -> wait in 1..MAX_RETRY_AFTER_SECONDS })
             }
             val doc = try {
                 JSONObject(raw)
@@ -298,13 +299,18 @@ class AccountHttpApi(
         }
     }
 
-    private fun parseVerdict(raw: String): String {
+    private fun parseVerdict(raw: String, path: String): String {
         return try {
             val code = JSONObject(raw)
                 .optJSONObject("error")
                 ?.optString("code", "")
                 .orEmpty()
-            if (code.startsWith("account.")) code.removePrefix("account.") else PortableAuth.UNAVAILABLE
+            when {
+                code.startsWith("account.") -> code.removePrefix("account.")
+                // The company rule answers account deletion with its own code.
+                code == "LAST_OWNER" && path == DELETE_PATH -> PortableAuth.Verdict.LAST_OWNER
+                else -> PortableAuth.UNAVAILABLE
+            }
         } catch (_: Exception) {
             PortableAuth.UNAVAILABLE
         }
@@ -337,6 +343,7 @@ class AccountHttpApi(
         private const val DELETE_PATH = "/v1/accounts/deletion"
         private val RENEWALS = setOf("revendas_renewal", "pauta_renewal")
         private const val MAX_RESPONSE_BYTES = 64L * 1024L
+        private const val MAX_RETRY_AFTER_SECONDS = 86_400L
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }

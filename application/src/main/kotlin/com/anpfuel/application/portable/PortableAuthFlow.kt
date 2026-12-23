@@ -1,6 +1,7 @@
 package com.anpfuel.application.portable
 
 import com.anpfuel.domain.account.PublicName
+import com.anpfuel.domain.portable.AccountInput
 import com.anpfuel.domain.portable.PortableAuth
 import kotlin.math.abs
 
@@ -14,6 +15,8 @@ class AuthFlow(private val ports: AuthPorts) {
     companion object {
         const val CLIENT_INVALID: String = "client-invalid"
         const val SECURE_STORAGE_UNAVAILABLE: String = "secure-storage-unavailable"
+        /** The proof is valid, but for an account other than the one asked for. */
+        const val OTHER_ACCOUNT: String = "other-account"
 
         /** Backend bodies cap at 8KiB; proofs must fit comfortably inside. */
         const val MAX_PROOF_CHARS: Int = 8192
@@ -52,12 +55,12 @@ class AuthFlow(private val ports: AuthPorts) {
 
     /** Requests an access code. Unknown addresses answer identically. */
     fun requestEmailCode(email: String): AuthApiResult<Unit> {
-        if (!isEmailHint(email)) return AuthApiResult.Err(CLIENT_INVALID)
+        if (!AccountInput.isEmail(email)) return AuthApiResult.Err(CLIENT_INVALID)
         return ports.api.requestCode(email.trim())
     }
 
     fun requestCode(email: String, purpose: PortableAuth.CodePurpose, locale: String): AuthApiResult<Unit> {
-        if (!isEmailHint(email)) return AuthApiResult.Err(CLIENT_INVALID)
+        if (!AccountInput.isEmail(email)) return AuthApiResult.Err(CLIENT_INVALID)
         return ports.api.requestCode(email.trim(), purpose, locale)
     }
 
@@ -78,7 +81,7 @@ class AuthFlow(private val ports: AuthPorts) {
         code: String,
         request: (String) -> AuthApiResult<IssuedAccountKey>,
     ): AuthApiResult<NewKey> = ports.lock.withLock {
-        if (!isEmailHint(email) || !PortableAuth.isCodeShape(code)) {
+        if (!AccountInput.isEmail(email) || !PortableAuth.isCodeShape(code)) {
             return@withLock AuthApiResult.Err(CLIENT_INVALID)
         }
         when (val result = request(email.trim())) {
@@ -116,7 +119,7 @@ class AuthFlow(private val ports: AuthPorts) {
             is AuthApiResult.Ok -> {
                 val session = result.value.session
                 if (expectedAccountId != null && expectedAccountId != session.accountId) {
-                    return@withLock AuthApiResult.Err(CLIENT_INVALID)
+                    return@withLock AuthApiResult.Err(OTHER_ACCOUNT)
                 }
                 if (previous?.accountId != session.accountId && ports.keys.loadKey() != null) {
                     try {
@@ -138,7 +141,7 @@ class AuthFlow(private val ports: AuthPorts) {
     }
 
     fun setRecoveryEmail(email: String, code: String): AuthApiResult<PortableAuth.Profile> {
-        if (!isEmailHint(email) || !PortableAuth.isCodeShape(code)) return AuthApiResult.Err(CLIENT_INVALID)
+        if (!AccountInput.isEmail(email) || !PortableAuth.isCodeShape(code)) return AuthApiResult.Err(CLIENT_INVALID)
         return withSession { ports.api.setRecoveryEmail(it, email.trim(), code) }
     }
 
@@ -170,7 +173,7 @@ class AuthFlow(private val ports: AuthPorts) {
         // Export and explicitly log out before switching away from a key account.
         // A legacy email ceremony must not overwrite its only recovery key.
         if (ports.keys.loadKey() != null) return@withLock AuthApiResult.Err(CLIENT_INVALID)
-        if (!isEmailHint(email) || !PortableAuth.isCodeShape(code)) {
+        if (!AccountInput.isEmail(email) || !PortableAuth.isCodeShape(code)) {
             return@withLock AuthApiResult.Err(CLIENT_INVALID)
         }
         return@withLock when (val res = ports.api.consumeCode(email.trim(), code)) {
@@ -220,7 +223,7 @@ class AuthFlow(private val ports: AuthPorts) {
             is AuthApiResult.Err -> res
             is AuthApiResult.Ok -> {
                 if (expectedAccountId != null && res.value.session.accountId != expectedAccountId) {
-                    return@withLock AuthApiResult.Err(CLIENT_INVALID)
+                    return@withLock AuthApiResult.Err(OTHER_ACCOUNT)
                 }
                 val backup = KeyBackup(res.value.username, rawKey.trim())
                 val previousBackup = ports.keys.loadKey()
@@ -457,14 +460,6 @@ class AuthFlow(private val ports: AuthPorts) {
 
     private val spentNonces: MutableSet<String> = mutableSetOf()
 
-    private fun isEmailHint(address: String): Boolean {
-        if (address.any { it.isISOControl() }) return false
-        val trimmed = address.trim()
-        if (trimmed.isEmpty() || trimmed.length > 254) return false
-        val at = trimmed.indexOf('@')
-        return at > 0 && at < trimmed.length - 1 && !trimmed.contains(' ')
-    }
-
     private fun isUsernameHint(name: String): Boolean {
         if (name.length < 3 || name.length > 20) return false
         if (name[0] !in 'a'..'z') return false
@@ -561,9 +556,11 @@ data class KeyLogin(
 /** API outcome: success value or stable backend verdict, never thrown. */
 sealed interface AuthApiResult<out T> {
     data class Ok<T>(val value: T) : AuthApiResult<T>
-
-    /** [offline] tells an [PortableAuth.UNAVAILABLE] without any answer of the server from one that the server caused. */
-    data class Err(val verdict: String, val offline: Boolean = false) : AuthApiResult<Nothing>
+    /**
+     * [retryAfterSeconds] is the server's own wait, when it sent one. [offline] tells an [PortableAuth.UNAVAILABLE]
+     * without any answer of the server from one that the server caused.
+     */
+    data class Err(val verdict: String, val retryAfterSeconds: Long? = null, val offline: Boolean = false) : AuthApiResult<Nothing>
 }
 
 /** Serializes load/network/save against logout; Android supplies a reentrant lock. */

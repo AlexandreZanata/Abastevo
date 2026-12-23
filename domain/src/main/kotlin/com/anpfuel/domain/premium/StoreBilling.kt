@@ -369,8 +369,11 @@ sealed interface StoreVerification : StorePurchaseOutcome {
     /** 401: the session or the device key bound to the account is no longer accepted. */
     data object SignInRequired : StoreVerification
 
-    /** 409/429: retry the same attempt later with the same operation ID. */
-    data class RetryLater(val retryAfterSeconds: Long?) : StoreVerification
+    /**
+     * 409/429: try again later. [newOperation] tells that the server accepts nothing more under
+     * this operation ID (its five attempts are spent), so the same ID would be refused forever.
+     */
+    data class RetryLater(val retryAfterSeconds: Long?, val newOperation: Boolean = false) : StoreVerification
 
     /** 503 or network failure: the purchase stays unverified and is sent again later. */
     data object Unavailable : StoreVerification

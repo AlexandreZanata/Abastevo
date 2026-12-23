@@ -67,22 +67,49 @@ SHRINK = "panel => [panel, ...panel.querySelectorAll('*')].forEach(e => e.style.
 WIDE = "panel => panel.scrollWidth > panel.clientWidth || panel.getBoundingClientRect().right > innerWidth || document.documentElement.scrollWidth > innerWidth"
 
 
+def open_section(page, key):
+    """Open one section from the black menu; the portal shows one at a time."""
+    if key == "overview":
+        page.locator("#home-section-link:not([hidden])").evaluate("link => link.click()")
+        expect(page.locator("#workspace-state-card")).to_be_visible()
+        return
+    page.locator(f"#workspace-nav a[href='#{key}']:not([hidden])").evaluate("link => link.click()")
+    expect(page.locator(f"#{key}-title")).to_be_visible()
+
+
+def offered(page, key):
+    """Whether the menu offers a section to this person in this company."""
+    expect(page.locator("#workspace")).to_have_attribute("aria-busy", "false")
+    return page.locator(f"#workspace-nav a[href='#{key}']:not([hidden])").count() == 1
+
+
 def walk(page, screenshots=None):
-    """Load every visible panel once, then check it at each width and theme."""
+    """Load every section of the menu once, then check it at each width and theme."""
     problems = []
     twice = page.evaluate("() => [...document.querySelectorAll('[id]')].map(e => e.id).filter((id, i, all) => all.indexOf(id) !== i)")
     problems += ["duplicate id " + name for name in twice]
-    names = page.locator(PANELS).evaluate_all("all => all.filter(e => e.checkVisibility()).map(e => e.id)")
-    assert len(names) > 12, names
-    for name in names:
-        panel = page.locator("#" + name)
-        load = panel.locator("button[id$='-load'], button[id$='-refresh']").first
-        if load.count() and load.is_visible() and load.is_enabled():
-            load.click()
-            page.wait_for_load_state("networkidle")
-        if panel.get_attribute("aria-busy") is not None:
-            expect(panel).to_have_attribute("aria-busy", "false")
-    for name in names:
+    keys = page.locator("#workspace-nav a[data-view][href^='#']:not([hidden]):not(#home-section-link)").evaluate_all("links => links.map(link => link.hash.slice(1))")
+    assert len(keys) > 12, keys
+    places = []
+    for key in keys:
+        # An answer of the server may take a section out of the menu.
+        if not offered(page, key):
+            continue
+        open_section(page, key)
+        assert page.locator("#workspace > section:visible, #workspace > div:visible").count() == 1, ("one section per screen", key)
+        for name in page.locator(PANELS).evaluate_all("all => all.filter(e => e.checkVisibility()).map(e => e.id)"):
+            places.append((key, name))
+            panel = page.locator("#" + name)
+            load = panel.locator("button[id$='-load'], button[id$='-refresh']").first
+            if load.count() and load.is_visible() and load.is_enabled():
+                load.click()
+                page.wait_for_load_state("networkidle")
+            if panel.get_attribute("aria-busy") is not None:
+                expect(panel).to_have_attribute("aria-busy", "false")
+    for key, name in places:
+        if not offered(page, key):
+            continue
+        open_section(page, key)
         panel = page.locator("#" + name)
         if not panel.is_visible():
             continue
@@ -101,4 +128,4 @@ def walk(page, screenshots=None):
             panel.evaluate(SHRINK)
     page.emulate_media(color_scheme="light")
     page.set_viewport_size({"width": 1440, "height": 1000})
-    return names, problems
+    return [name for _, name in places], problems

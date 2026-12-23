@@ -13,9 +13,11 @@ npm test        # Verifies routes, CSP hygiene, OpenAPI parity, plan pricing and
 
 - **Contract-first OpenAPI 3.1.0:** generated directly from `contracts/openapi/commercial-v1.yaml` (validated with `vacuum v0.30.6`).
 - **Shared look (B-BR-SEO-67):** the header, tokens, buttons, fonts and brand files come from the home at build time through `landing/scripts/site-chrome.mjs`; `static/assets/developers.css` only holds what the portal adds. One light black-and-white theme, no inline styles. Assets carry `?v=<hash>` because the portal caches them for one hour.
+- **Console frame:** after sign-in the console leaves the site header and uses the black strip, menu and search of the [portal design system](../docs/product/portal-design-system.md), one page at a time (`#consumo`, `#chaves`, `#plano`, `#frete`).
 - **Diátaxis Framework:** Tutorials, How-to Guides, Reference and Explanation.
 - **Road costs:** `scripts/road-costs.mjs` owns the toll, trip and freight section, docs, call weights and the freight panel markup. The price per query is computed from `commercialapi/domain/plan.go`; the rules are in [road costs](../docs/product/road-costs.md).
 - **Freight panel:** `static/assets/freight-panel.js` calls `GET /v1/data/freight/quote` with the API key typed in the console. The key stays in the form field, is cleared at sign-out and never appears in the URL or in the cURL example. City names come from the public `GET /v1/road-costs/cities`.
 - **Changelog:** Keep a Changelog 1.1.0.
 - **Agent discovery:** `/developers/llms.txt`, `/developers/openapi.yaml`, `/developers/openapi.json`.
+- **Console forms ([B-BR-FORM-01/02](../docs/product/forms.md)):** `static/assets/console-forms.js` holds the pure checks, the message of each server refusal and the terms layout; `console.js` only wires them. Each field has its own error line. `/developers/terms/` shows the same terms.
 - **Console privacy:** `/developers/console/` ships with `noindex, nofollow`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.

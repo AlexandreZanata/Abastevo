@@ -30,6 +30,7 @@ import (
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters"
 	qualityapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	qualitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/standbytest"
 )
@@ -441,8 +442,12 @@ func sameAnswer(t *testing.T, a, b apiHarness, request string, status int) strin
 		return ""
 	}
 	for _, name := range []string{"Etag", "Cache-Control", "Content-Type"} {
-		if wanted.Header.Get(name) != got.Header.Get(name) {
-			t.Errorf("%s: %s %q on the primary, %q on the standby", request, name, wanted.Header.Get(name), got.Header.Get(name))
+		onPrimary, onStandby := wanted.Header.Get(name), got.Header.Get(name)
+		// A tag of the whole body also covers generated_at, in seconds, so two
+		// reads around the turn of a second differ. The bodies are compared below.
+		ofWholeBody := name == "Etag" && onPrimary == httpapi.ETag(wantedBody) && onStandby == httpapi.ETag(gotBody)
+		if onPrimary != onStandby && !ofWholeBody {
+			t.Errorf("%s: %s %q on the primary, %q on the standby", request, name, onPrimary, onStandby)
 		}
 	}
 	if !strings.HasPrefix(wanted.Header.Get("Content-Type"), "application/json") {

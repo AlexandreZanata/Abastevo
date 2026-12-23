@@ -96,7 +96,7 @@ class SubmitStorePurchaseUseCase(
             } catch (_: Exception) {
                 StoreVerification.Unavailable
             }
-            retain = verdict is StoreVerification.RetryLater ||
+            retain = (verdict is StoreVerification.RetryLater && !verdict.newOperation) ||
                 verdict == StoreVerification.Unavailable ||
                 verdict == StoreVerification.OwnerChanged
             if (sessions.load()?.accountId != owner) return StoreVerification.OwnerChanged

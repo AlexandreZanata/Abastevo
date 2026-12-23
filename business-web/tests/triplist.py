@@ -10,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import DIST, VEHICLE, Dist, error, session, uid
 from tripreviews import BASE, DATA, SECOND, TRIP, Reviews, event, viewport_checks
+from panels import offered, open_section
 
 OPEN, DRIVER, EXPENSE, WAITING, HELD = (uid(i) for i in range(300, 305))
 LABEL = "Caminhão 12 · FROTA-12 · ABC1D23"
@@ -80,14 +81,15 @@ class Company(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = Company(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="triplist")
     at = lambda name: page.locator("#" + name)
-    destinations = at("workspace-destination").locator("optgroup[label='Operação'] option").all_inner_texts()
+    destinations = page.locator("#workspace-nav details", has=page.locator("summary", has_text="Operação")).locator("a:not([hidden])").all_text_contents()
     assert destinations[0] == "Aprovações pendentes" and "Viagens da empresa" in destinations, destinations
     assert not any(tail.startswith(("trips/", "expenses/", "fuelings/", "sync/")) for tail, _ in api.bodies)
 
     # One failed queue is named and never shown as empty.
     api.offline.add("fuelings/review/list")
+    open_section(page, "approvals")
     at("approvals-load").focus()
     page.keyboard.press("Enter")
     expect(at("approvals-list").locator("> li")).to_have_count(7)
@@ -105,11 +107,13 @@ def exercise(browser, origin, screenshots):
     expect(at("heldtrips-title")).to_be_focused()
     expect(at("heldtrips-filter")).to_have_value("EXPIRED_UNRESOLVED")
     expect(at("heldtrips-list").locator("> li")).to_have_count(1)
+    open_section(page, "approvals")
     page.get_by_role("button", name="Abrir seção · Despesas avulsas").click()
     expect(at("expenses-list").locator("> li")).to_have_count(1)
     expect(at("expenses-list")).to_contain_text("Parte da empresa em análise R$")
 
     # Every trip, with three separate texts.
+    open_section(page, "triplist")
     at("triplist-load").focus()
     page.keyboard.press("Enter")
     rows = at("triplist-list").locator("> li")
@@ -146,14 +150,18 @@ def exercise(browser, origin, screenshots):
     at("triplist-costs").locator("button").nth(1).press("Enter")
     expect(at("expenses-heading")).to_be_focused()
     expect(at("expenses-history")).to_contain_text("Aprovação")
+    open_section(page, "triplist")
     at("triplist-costs").locator("button").first.click()
     expect(at("fuels-heading")).to_be_focused()
+    open_section(page, "triplist")
     at("triplist-held").click()
     expect(at("heldtrips-title")).to_be_focused()
+    open_section(page, "triplist")
     at("triplist-analyse").click()
     expect(at("trips-heading")).to_be_focused()
 
     # Decided expenses are told apart by their state.
+    open_section(page, "expenses")
     at("expenses-state").select_option("APPROVED")
     at("expenses-filter").press("Enter")
     expect(at("expenses-stamp")).to_contain_text("Histórico da empresa — Aprovada")
@@ -170,14 +178,15 @@ def exercise(browser, origin, screenshots):
     api.permissions = ["trip.trip.read"]
     at("organization-select").select_option(SECOND)
     at("organization-open").click()
-    for name in ["approvals-panel", "triplist-panel", "expenses-panel"]:
-        expect(at(name)).to_be_hidden()
+    for name in ["approvals", "expenses"]:
+        assert not offered(page, name), name
+    expect(at("triplist-panel")).to_be_hidden()
     assert "João Sintético" not in page.content() and "Troca de turno" not in page.content()
     expect(at("triplist-search")).to_have_value("")
     at("organization-select").select_option(BASE.split("/")[3])
     at("organization-open").click()
-    expect(at("triplist-panel")).to_be_visible()
-    expect(at("approvals-panel")).to_be_hidden()
+    open_section(page, "triplist")
+    assert not offered(page, "approvals")
     at("triplist-load").click()
     api.bodies.clear()
     rows.nth(1).locator("button").click()

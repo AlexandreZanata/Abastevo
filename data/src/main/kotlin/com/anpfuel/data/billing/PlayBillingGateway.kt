@@ -87,11 +87,13 @@ class PlayBillingGateway internal constructor(
                 },
             )
             .build()
-        val (code, details) = suspendCancellableCoroutine<Pair<Int, List<ProductDetails>>> { continuation ->
-            client.queryProductDetailsAsync(params) { result, query ->
-                if (continuation.isActive) continuation.resume(result.responseCode to query.productDetailsList.orEmpty())
+        val (code, details) = withTimeoutOrNull(QUERY_TIMEOUT_MILLIS) {
+            suspendCancellableCoroutine<Pair<Int, List<ProductDetails>>> { continuation ->
+                client.queryProductDetailsAsync(params) { result, query ->
+                    if (continuation.isActive) continuation.resume(result.responseCode to query.productDetailsList.orEmpty())
+                }
             }
-        }
+        } ?: return StoreQueryResult.Unavailable
         if (code != BillingClient.BillingResponseCode.OK) return StoreQueryResult.Unavailable
         details.forEach { productCache[it.productId] = it }
         return StoreQueryResult.Ok(details.map(::toStoreProduct))
@@ -127,11 +129,13 @@ class PlayBillingGateway internal constructor(
     override suspend fun ownedSubscriptions(): StoreQueryResult<List<StorePurchase>> {
         if (!connected()) return StoreQueryResult.Unavailable
         val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
-        val (code, purchases) = suspendCancellableCoroutine<Pair<Int, List<Purchase>>> { continuation ->
-            client.queryPurchasesAsync(params) { result, list ->
-                if (continuation.isActive) continuation.resume(result.responseCode to list.orEmpty())
+        val (code, purchases) = withTimeoutOrNull(QUERY_TIMEOUT_MILLIS) {
+            suspendCancellableCoroutine<Pair<Int, List<Purchase>>> { continuation ->
+                client.queryPurchasesAsync(params) { result, list ->
+                    if (continuation.isActive) continuation.resume(result.responseCode to list.orEmpty())
+                }
             }
-        }
+        } ?: return StoreQueryResult.Unavailable
         if (code != BillingClient.BillingResponseCode.OK) return StoreQueryResult.Unavailable
         return StoreQueryResult.Ok(purchases.map(::toStorePurchase))
     }
@@ -160,6 +164,9 @@ class PlayBillingGateway internal constructor(
     private companion object {
         const val UPDATE_BUFFER = 8
         const val CONNECT_TIMEOUT_MILLIS = 10_000L
+
+        /** Play may never call back; a query without an answer must not hold the screen. */
+        const val QUERY_TIMEOUT_MILLIS = 15_000L
     }
 }
 

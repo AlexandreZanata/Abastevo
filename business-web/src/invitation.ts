@@ -13,11 +13,12 @@ export function takeInvitation(browser: Window): string {
 }
 export function mountInvitation(doc: Document, browser: Window): void {
   const el = <T extends HTMLElement>(id: string) => doc.getElementById('invitation-' + id) as T;
-  const card = el('card'), field = el<HTMLInputElement>('code'), status = el('status');
+  const card = el('card'), field = el<HTMLInputElement>('code'), status = el('status'), broken = el('broken');
   function show(): void {
     if (!browser.location.hash.startsWith('#invitation=')) return;
     const code = takeInvitation(browser);
     card.hidden = !code; field.value = code; status.textContent = '';
+    broken.textContent = code ? '' : 'Este link de convite está incompleto. Peça um novo convite a quem convidou você.';
     if (code) el('title').focus();
   }
   el('copy').onclick = () => {

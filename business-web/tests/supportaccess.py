@@ -17,6 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from browser import (ADMIN_DIST, ROOT, capture_panel_login, connector_checks, disposable_database,
                      enable_test_operator_capability, run, synthetic_client)
+from panels import open_section
 from tripreviews import viewport_checks
 
 RUNBOOK = ROOT / "docs/operations/enterprise-support.md"
@@ -115,6 +116,7 @@ def exercise(origin, dsn, key):
         desk.clock.install()
         administration(people[1], desk, admin_origin, key, staff)
         panel = owner.locator("#support-panel")
+        open_section(owner, "support")
 
         def ask(target=org):
             desk.locator("#support-company").fill(target)

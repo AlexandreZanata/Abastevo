@@ -204,7 +204,9 @@ class AccountHttpApiTest {
         server.enqueue(MockResponse().setResponseCode(500).setBody("<html>down</html>"))
         val html = api.requestCode("case-01@example.invalid")
         check(html is AuthApiResult.Err)
-        assertEquals(PortableAuth.UNAVAILABLE, html.verdict)
+        assertEquals(PortableAuth.SERVER_UNAVAILABLE, html.verdict)
+        server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":{"code":"account.unavailable","message":"x"}}"""))
+        assertEquals(AuthApiResult.Err(PortableAuth.SERVER_UNAVAILABLE), api.refresh("family-1", "synthetic-refresh"))
         server.enqueue(MockResponse().setResponseCode(200).setBody("not json"))
         val bad = api.consumeCode("case-01@example.invalid", "482916")
         check(bad is AuthApiResult.Err)
@@ -262,6 +264,24 @@ class AccountHttpApiTest {
             server.enqueue(MockResponse().setResponseCode(409).setBody(envelope))
             assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), api.createKeyAccount("ana123"))
         }
+    }
+
+    @Test
+    fun limitsCarryTheServersOwnWait() {
+        val limited = """{"error":{"code":"account.client-rate-limited","message":"x"}}"""
+        for ((header, wait) in listOf("1500" to 1500L, "0" to null, "-5" to null, "Wed, 21 Oct 2026 07:28:00 GMT" to null, "999999999" to null)) {
+            server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", header).setBody(limited))
+            assertEquals(AuthApiResult.Err("client-rate-limited", wait), api.requestCode("case-01@example.invalid"), header)
+        }
+    }
+
+    @Test
+    fun theOnlyOwnerOfACompanyIsToldWhyTheAccountStays() {
+        val envelope = """{"error":{"code":"LAST_OWNER","message":"x"}}"""
+        server.enqueue(MockResponse().setResponseCode(409).setBody(envelope))
+        assertEquals(AuthApiResult.Err(PortableAuth.Verdict.LAST_OWNER), api.deleteAccount(session()))
+        server.enqueue(MockResponse().setResponseCode(409).setBody(envelope))
+        assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), api.createKeyAccount("ana123"))
     }
 
     @Test

@@ -51,6 +51,33 @@ type DirectoryStation struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+type OfficialCityWeek struct {
+	RevisionID       pgtype.UUID `json:"revision_id"`
+	MunicipalityCode string      `json:"municipality_code"`
+	FuelProduct      string      `json:"fuel_product"`
+	Unit             string      `json:"unit"`
+	StationCount     int32       `json:"station_count"`
+	ObservationCount int32       `json:"observation_count"`
+	SumMilliBrl      int64       `json:"sum_milli_brl"`
+	MinMilliBrl      int64       `json:"min_milli_brl"`
+	MaxMilliBrl      int64       `json:"max_milli_brl"`
+}
+
+type OfficialCityWeekSource struct {
+	RevisionID      pgtype.UUID        `json:"revision_id"`
+	SourceChecksum  string             `json:"source_checksum"`
+	UnknownCityRows int32              `json:"unknown_city_rows"`
+	StationCount    int32              `json:"station_count"`
+	ComputedAt      pgtype.Timestamptz `json:"computed_at"`
+}
+
+type OfficialCityWeekStation struct {
+	RevisionID       pgtype.UUID   `json:"revision_id"`
+	MunicipalityCode string        `json:"municipality_code"`
+	SellerCount      int32         `json:"seller_count"`
+	StationIds       []pgtype.UUID `json:"station_ids"`
+}
+
 type OfficialCurrentRevision struct {
 	SurveyStart pgtype.Date        `json:"survey_start"`
 	SurveyEnd   pgtype.Date        `json:"survey_end"`
@@ -69,6 +96,27 @@ type OfficialImportRun struct {
 	FinishedAt     pgtype.Timestamptz `json:"finished_at"`
 	RowCounts      []byte             `json:"row_counts"`
 	ErrorSummary   []byte             `json:"error_summary"`
+}
+
+type OfficialPriceComparison struct {
+	StationID           pgtype.UUID `json:"station_id"`
+	FuelProduct         string      `json:"fuel_product"`
+	Unit                string      `json:"unit"`
+	RevisionID          pgtype.UUID `json:"revision_id"`
+	MunicipalityCode    string      `json:"municipality_code"`
+	LastAmountMilliBrl  int64       `json:"last_amount_milli_brl"`
+	LastSurveyStart     pgtype.Date `json:"last_survey_start"`
+	Weeks4              int16       `json:"weeks_4"`
+	Weeks12             int16       `json:"weeks_12"`
+	Weeks52             int16       `json:"weeks_52"`
+	Deviation4MilliBrl  pgtype.Int8 `json:"deviation_4_milli_brl"`
+	Deviation12MilliBrl pgtype.Int8 `json:"deviation_12_milli_brl"`
+	Deviation52MilliBrl pgtype.Int8 `json:"deviation_52_milli_brl"`
+	CityStations        pgtype.Int4 `json:"city_stations"`
+	CityMeanMilliBrl    pgtype.Int8 `json:"city_mean_milli_brl"`
+	CityMean4MilliBrl   pgtype.Int8 `json:"city_mean_4_milli_brl"`
+	CityMean12MilliBrl  pgtype.Int8 `json:"city_mean_12_milli_brl"`
+	CityMean52MilliBrl  pgtype.Int8 `json:"city_mean_52_milli_brl"`
 }
 
 type OfficialRevision struct {

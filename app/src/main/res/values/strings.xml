@@ -615,7 +615,7 @@
     <string name="settings_show_price_history">Show price history</string>
     <string name="settings_retention_weeks">Station data retention</string>
     <string name="settings_retention_weeks_option">%1$d weeks</string>
-    <string name="settings_nearest_station_radius">Search radius for "Cheapest near me"</string>
+    <string name="settings_nearest_station_radius">Search radius for \"Cheapest near me\"</string>
     <string name="settings_nearest_station_radius_option">%1$d km</string>
     <string name="settings_storage_usage">Storage usage</string>
     <string name="settings_storage_summary_rows">Price summaries</string>
@@ -1525,7 +1525,7 @@
     <string name="premium_purchase_pending">Your payment is pending in Google Play. Premium starts only after the payment is confirmed and verified.</string>
     <string name="premium_purchase_cancelled">Purchase cancelled. Nothing was bought.</string>
     <string name="premium_purchase_verified">Purchase verified with Google Play.</string>
-    <string name="premium_purchase_denied">This purchase could not be confirmed for this account, so no access was granted.</string>
+    <string name="premium_purchase_denied">This purchase could not be confirmed for this account, so no access was granted. If you bought it with another Abastevo account, sign in to that one.</string>
     <string name="premium_purchase_retry">The purchase could not be confirmed right now. It stays saved in Google Play and will be checked again.</string>
     <string name="premium_purchase_store_error">Google Play could not complete the request. Try again later.</string>
     <string name="premium_purchase_already_owned">This Google account already has this subscription. Restore it to this account.</string>
@@ -1541,7 +1541,6 @@
     <string name="auth_email_helper">Your email is private and used to verify and recover your account.</string>
     <string name="auth_send_code">Send code</string>
     <string name="auth_email_verification_title">Verify your email</string>
-    <string name="auth_email_check_inbox">Check your email for the 6-digit code.</string>
     <string name="auth_verify_code">Verify code</string>
     <string name="auth_resend_code">Resend code</string>
     <string name="auth_resend_after">Resend in %1$d s</string>

@@ -2,7 +2,8 @@
 
 -- name: CurrentRankingRevision :one
 SELECT r.id, r.survey_start, r.survey_end, r.published_at,
-    run.source_url, run.source_checksum
+    run.source_url, run.source_checksum,
+    COALESCE(run.error_summary ? 'unlisted', FALSE)::boolean AS has_unlisted
 FROM official_current_revisions AS c
 JOIN official_revisions AS r ON r.id = c.revision_id
 JOIN official_import_runs AS run ON run.id = r.import_run_id
@@ -189,3 +190,24 @@ ORDER BY
     CASE WHEN @sort_asc::boolean THEN l.amount_milli_brl ELSE -l.amount_milli_brl END ASC,
     d.id ASC
 LIMIT @limit_plus_one::int;
+
+-- A past week stores rows only of sellers that are in the directory. Its
+-- averages were counted from the whole sheet (B-BR-HIST-04). The first two
+-- digits of a municipality code are the state.
+-- name: RankingCityWeeks :many
+SELECT municipality_code, station_count, sum_milli_brl, min_milli_brl, max_milli_brl, observation_count
+FROM official_city_weeks
+WHERE revision_id = @revision_id::uuid
+    AND municipality_code BETWEEN @first_code::text AND @last_code::text
+    AND fuel_product = @fuel_product::text
+    AND unit = @unit::text
+ORDER BY municipality_code;
+
+-- name: RankingCityWeekSellers :one
+-- The whole country also has the sellers whose city is not known.
+SELECT COALESCE(CASE WHEN @country::boolean
+    THEN (SELECT w.station_count FROM official_city_week_sources AS w WHERE w.revision_id = @revision_id::uuid)
+    ELSE (SELECT SUM(s.seller_count) FROM official_city_week_stations AS s
+        WHERE s.revision_id = @revision_id::uuid
+            AND s.municipality_code BETWEEN @first_code::text AND @last_code::text)
+    END, 0)::bigint AS source_stations;

@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthReauthenticationTest {
     private val dispatcher = StandardTestDispatcher()
+    private val enteredKey = "abcdefgh".repeat(4)
+
     @BeforeEach fun setup() { Dispatchers.setMain(dispatcher) }
     @AfterEach fun cleanup() { Dispatchers.resetMain() }
 
@@ -32,10 +34,10 @@ class AuthReauthenticationTest {
         every { auth.rehydrate() } returns AuthFlow.AuthState.Active(session)
         val vm = AuthViewModel(auth, erasure).also { it.ioDispatcher = dispatcher }
         // The initializer's queued refresh must not replace this deliberate form.
-        vm.beginReauthentication(); vm.onKeyChange("synthetic-entered-key")
+        vm.beginReauthentication(); vm.onKeyChange(enteredKey)
         advanceUntilIdle()
         assertEquals(AuthStep.REAUTHENTICATION, vm.uiState.value.step)
-        assertEquals("synthetic-entered-key", vm.uiState.value.accountKey)
+        assertEquals(enteredKey, vm.uiState.value.accountKey)
         verify(exactly = 0) { auth.logout() }
         assertNull(vm.uiState.value.keyBackup)
     }
@@ -47,14 +49,14 @@ class AuthReauthenticationTest {
         every { auth.rehydrate() } returns AuthFlow.AuthState.LoggedOut
         every { auth.profile() } returns AuthApiResult.Err(PortableAuth.Verdict.SESSION_EXPIRED)
         every { auth.currentKey() } returns null
-        every { auth.loginWithKey("synthetic-entered-key") } returns AuthApiResult.Ok(AuthFlow.Login(session, false))
+        every { auth.loginWithKey(enteredKey) } returns AuthApiResult.Ok(AuthFlow.Login(session, false))
         val vm = AuthViewModel(auth, erasure).also { it.ioDispatcher = dispatcher }
         vm.beginReauthentication()
         advanceUntilIdle()
-        vm.onKeyChange("synthetic-entered-key")
+        vm.onKeyChange(enteredKey)
         vm.onLoginWithKey()
         advanceUntilIdle()
         assertEquals(AuthStep.AUTHENTICATED, vm.uiState.value.step)
-        verify(exactly = 1) { auth.loginWithKey("synthetic-entered-key") }
+        verify(exactly = 1) { auth.loginWithKey(enteredKey) }
     }
 }

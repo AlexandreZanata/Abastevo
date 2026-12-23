@@ -8,6 +8,7 @@ import (
 
 	documentpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/adapters"
 	enterprisejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/adapters/jobs"
+	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	orgexport "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
@@ -97,6 +98,22 @@ func TestWorkerNativeSlotsAreExplicitAndIndependent(t *testing.T) {
 	delete(handlers, "quality-import")
 	if _, e := workerDispatchers(nil, handlers, "quality-import"); e == nil {
 		t.Fatal("missing enabled native handler accepted")
+	}
+}
+
+// While ANP does not answer, each past week holds its worker for a minute, eight
+// times. Photo checks and price validation run on the general worker.
+func TestPastWeeksNeverHoldTheGeneralWorker(t *testing.T) {
+	handlers := map[string]jobs.Handler{officialjobs.HistoryImportKind: dispatcherHandler(officialjobs.HistoryImportKind)}
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox"} {
+		handlers[kind] = dispatcherHandler(kind)
+	}
+	dispatchers, err := workerDispatchers(nil, handlers, officialjobs.HistoryImportKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := dispatchers[len(dispatchers)-1]; last.Kind != officialjobs.HistoryImportKind || !slices.Contains(dispatchers[0].ExcludedKinds, officialjobs.HistoryImportKind) {
+		t.Fatalf("no own worker for the past weeks: %+v", dispatchers)
 	}
 }
 

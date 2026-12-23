@@ -12,6 +12,7 @@ from checkpanel import AT, DIST, Dist, error, session
 from expensereviews import EXPENSE, ORIGINAL, ExpenseSession
 from expensesplits import opened
 from tripreviews import BASE, SECOND, event, viewport_checks
+from panels import open_section
 
 LONG = "Contrato com um nome bastante comprido de uma categoria nova"
 
@@ -67,7 +68,7 @@ class Categories(ExpenseSession):
 
 def exercise(browser, origin, screenshots):
     api, errors, asked = Categories(), [], []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="categories")
     page.on("dialog", lambda dialog: asked.append(dialog.message))
     part = {name: page.locator("#categories-" + name) for name in ("panel", "load", "edit", "fixed", "name", "note", "save", "cancel", "active", "past", "retired", "status")}
     expect(part["edit"]).to_be_hidden()
@@ -106,6 +107,7 @@ def exercise(browser, origin, screenshots):
     expect(part["fixed"]).to_be_visible()
 
     # The reviewer sees only the ones under the fixed category of the expense.
+    open_section(page, "expenses")
     opened(page)
     choice = {name: page.locator("#category-" + name) for name in ("panel", "load", "now", "edit", "pick", "save", "status", "past", "history")}
     expect(choice["edit"]).to_be_hidden()
@@ -121,6 +123,7 @@ def exercise(browser, origin, screenshots):
     expect(choice["status"]).to_contain_text("continuam pela categoria fixa")
 
     # Renamed and retired in the settings: the expense keeps the name.
+    open_section(page, "categories")
     page.get_by_role("button", name="Mudar o nome de Zona azul").click()
     part["name"].fill("Zona azul digital")
     part["save"].click()
@@ -130,6 +133,7 @@ def exercise(browser, origin, screenshots):
     assert "Encerrar a categoria Zona azul digital de Transportes Exemplo?" in asked[-1], asked
     part["past"].locator("summary").click()
     expect(part["retired"]).to_contain_text("Zona azul digital · Estacionamento · Encerrada em")
+    open_section(page, "expenses")
     choice["load"].click()
     expect(choice["status"]).to_have_text("Categoria consultada.")
     expect(choice["now"]).to_have_text("Zona azul, dentro de Estacionamento.")

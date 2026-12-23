@@ -893,6 +893,7 @@ final class FirstLaunchUITests: XCTestCase {
         page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
         let charger = ["android.map_filters", "ev.catalog.title", "ELETROPOSTO EXEMPLO CENTRO"]
         page("charging-site", tab: "map", charger, in: app, parts: 2)
+        expectLitTab("map", on: "charging-site", in: app)
         page("charging-community", tab: "map", charger + ["android.charging_place_report_status"], in: app, parts: 3)
         page("charging-route", tab: "map", ["android.map_filters", "map.ev_route"], in: app, parts: 2)
         XCTAssertEqual(app.state, .runningForeground)

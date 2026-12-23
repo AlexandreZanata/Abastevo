@@ -269,7 +269,7 @@ test('roles and audit: paths, bodies and error codes', async () => {
   const audits = await api.listAudit('admin.staff.assign', 'account-1', '');
   assert.equal(audits.items.length, 1);
   assert.ok(fetchFn.calls[4].input.includes('action=admin.staff.assign'));
-  assert.equal(errorMessage(new ApiError(409, 'contributor.override-required', 'x')), 'É preciso marcar override com motivo para este caso.');
+  assert.equal(errorMessage(new ApiError(409, 'contributor.override-required', 'x')), 'Falta a prova ou o login não está na lista do GitHub. Marque a opção de aceitar mesmo assim e escreva o motivo.');
   assert.equal(errorMessage(new ApiError(409, 'staff.exists', 'x')), 'Já existe assignment ativo desse papel para a conta.');
   assert.equal(errorMessage(new ApiError(409, 'contributor.claim-state', 'x')), 'A claim não está mais pendente.');
 });

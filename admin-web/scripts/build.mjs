@@ -3,6 +3,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PORTAL_FILES, portalFile } from '../../landing/scripts/portal/shell.mjs';
+import { fontHints } from '../../landing/scripts/site-chrome.mjs';
+import { renderShell } from './portal.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,6 +104,15 @@ export function build(options = {}) {
     const adminCssName = `admin.${computeHash(adminCssContent)}.css`;
     fs.writeFileSync(path.join(outDir, 'assets', adminCssName), adminCssContent);
 
+    // The frame shared by every signed-in portal, as it is.
+    const portalAssets = new Map(PORTAL_FILES.map((file) => {
+      const content = portalFile(file);
+      const { name, ext } = path.parse(file);
+      const dest = `${name}.${computeHash(content)}${ext}`;
+      fs.writeFileSync(path.join(outDir, 'assets', dest), content);
+      return [file, dest];
+    }));
+
     // 5. Self-hosted fonts from landing, hash-verified like the landing build
     const fontsStaticDir = path.join(landing, 'static', 'assets', 'fonts');
     const fontsOutDir = path.join(outDir, 'assets', 'fonts');
@@ -171,9 +183,11 @@ export function build(options = {}) {
         throw new Error(`Required HTML file missing: ${srcRel}`);
       }
       let html = fs.readFileSync(srcPath, 'utf8');
+      if (srcRel === 'app/index.html') html = renderShell(html);
+      html = html.replace('  <link rel="stylesheet"', () => `${fontHints(`${ASSETS_URL}/fonts`).map((hint) => `  ${hint}\n`).join('')}  <link rel="stylesheet"`);
       html = html.replaceAll(`"${ASSETS_URL}/styles.css"`, `"${ASSETS_URL}/${cssName}"`);
       html = html.replaceAll(`"${ASSETS_URL}/admin.css"`, `"${ASSETS_URL}/${adminCssName}"`);
-      for (const [file, fingerprintedName] of fingerprinted) {
+      for (const [file, fingerprintedName] of [...fingerprinted, ...portalAssets]) {
         html = html.replaceAll(`"${ASSETS_URL}/${file}"`, `"${ASSETS_URL}/${fingerprintedName}"`);
       }
       for (const [source, dest] of landingAssets) {

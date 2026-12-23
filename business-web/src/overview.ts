@@ -23,7 +23,7 @@ export function onboarding(invites:Page<Invitation>, assets:Page<Asset>, mission
   else { target = 'missions-title'; action = completed ? 'Consultar missões' : 'Planejar a primeira missão'; }
   return {partial,target,action,accepted:accepted.length,active:active.length,completed,open:open.length,agenda};
 }
-export function mountOverview(doc:Document, api:CompanyTransport, lost:(message:string)=>void, openMission:(id:string)=>void) {
+export function mountOverview(doc:Document, api:CompanyTransport, lost:(message:string)=>void, openMission:(id:string)=>void, openSection:(title:string)=>void) {
   const load = doc.getElementById('overview-load') as HTMLButtonElement;
   const next = doc.getElementById('overview-next') as HTMLButtonElement;
   const status = doc.getElementById('overview-status')!;
@@ -82,12 +82,7 @@ export function mountOverview(doc:Document, api:CompanyTransport, lost:(message:
       next.hidden = !info.target;
       load.className = info.target ? 'button-quiet' : 'button-primary';
       next.textContent = info.action;
-      next.onclick = () => {
-        const heading = doc.getElementById(info.target);
-        if (heading && !signal.aborted && !heading.closest('[hidden]')) {
-          heading.focus({preventScroll:true}); heading.scrollIntoView({block:'start'});
-        }
-      };
+      next.onclick = () => { if (!signal.aborted) openSection(info.target); };
       load.textContent = 'Atualizar resumo';
     } catch (e) {
       if (signal.aborted) return;

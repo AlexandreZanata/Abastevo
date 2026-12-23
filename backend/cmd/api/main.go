@@ -1384,6 +1384,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		return premiumStore.RequireCapability(ctx, tx, owner, capability)
 	}
+	officialhttp.ComparisonHandler{
+		Read: prices, Owner: comparisonOwner(premiumHTTP.Sessions, premiumHTTP.SignedOwner),
+		Allowed: comparisonAllowed(pool.Underlying(), requireCapability),
+	}.RegisterRoutes(router)
 	cloudStore.Paid = func(ctx context.Context, tx pgx.Tx, owner string) error {
 		return mapCloudError(requireCapability(ctx, tx, owner, "cloud.sync"))
 	}

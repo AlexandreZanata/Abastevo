@@ -25,7 +25,7 @@ func registerPauta(r chi.Router, pool *pgxpool.Pool, c config.PautaConfig, accou
 	referral.Referral{Store: partner, Origin: origin}.RegisterRoutes(r)
 	store := editorial.Store{Pool: pool, Live: c.Mode == "live"}
 	service := &app.Service{Store: store, Now: time.Now, Sales: c.Sales, Affiliates: c.Affiliates}
-	handler := web.Handler{Service: service, Origin: origin, Validate: accounts.ValidateAccess, Logout: func(ctx context.Context, family string) error {
+	handler := web.Handler{Service: service, Origin: origin, Validate: sessionOwner(accounts.ValidateAccess), Logout: func(ctx context.Context, family string) error {
 		return accounts.Store.RevokeFamily(ctx, family, time.Now().Unix())
 	}}
 	handler.RegisterRoutes(r)

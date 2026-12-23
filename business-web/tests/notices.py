@@ -10,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import AT, DIST, MEMBER, Dist, session, uid
 from tripreviews import BASE, DATA, SECOND, Reviews, viewport_checks
+from panels import open_section
 
 SELF = BASE + "memberships/" + MEMBER + "/"
 CLOSURE = "org.lifecycle.closure_requested"
@@ -52,7 +53,7 @@ class OwnInbox(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = OwnInbox(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="notices")
     panel = page.locator("#notices-panel")
     expect(panel).to_be_visible()
     assert not any(path.startswith(SELF) for path in api.calls)
@@ -73,6 +74,7 @@ def exercise(browser, origin, screenshots):
     page.locator("#organization-select").select_option(SECOND)
     page.locator("#organization-open").click()
     expect(page.locator("#selected-company")).to_have_text("Entregas Modelo")
+    open_section(page, "notices")
     expect(panel).to_be_visible()
     expect(page.locator("#notices-list")).to_be_empty()
     expect(page.locator("#notices-options")).to_be_empty()

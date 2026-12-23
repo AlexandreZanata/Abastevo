@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   attributionNote, CALL_COST, DOCS_EXPLANATION, DOCS_HOW_TO, DOCS_REFERENCE, explanationSection, freightPanel, howToSections,
   LLMS_ROADS, parsePlans, priceTable, productSection, referenceSections,
 } from './road-costs.mjs';
+import { PORTAL_FILES, portalBar, portalFile, portalNav } from '../../landing/scripts/portal/shell.mjs';
 import { BRAND_FILES, brandFile, fontHints, PORTAL_URL, SITE_ORIGIN, siteFonts, siteHeader, siteStyles } from '../../landing/scripts/site-chrome.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +38,21 @@ function writeAsset(name, bytes) {
 const SITE_HEADER = siteHeader({ origin: SITE_ORIGIN, brand: '/developers/assets/brand' })
   .replaceAll(`href="${PORTAL_URL}"`, 'href="/developers/" aria-current="true"');
 
+// The terms are split for reading only: parseTerms refuses any lost character,
+// because the console records acceptance of the exact text by its SHA-256.
+const forms = { TextEncoder };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'static', 'assets', 'console-forms.js'), 'utf8'), forms);
+const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function termsArticle(text) {
+  const terms = forms.consoleForms.parseTerms(text);
+  if (!terms) throw new Error('The API terms no longer follow "N. Heading: text"; update parseTerms');
+  const items = terms.items.map(({ number, heading, body }) => `
+        <section><h2>${number}. ${escapeText(heading)}</h2><p>${escapeText(body)}</p></section>`);
+  return `<div class="terms-page">
+        <p class="terms-title">${escapeText(terms.title)}</p>${items.join('')}
+      </div>`;
+}
+
 const PAGES = [
   ['/developers/', 'Visão Geral', 'home'],
   ['/developers/docs/', 'Documentação', 'docs'],
@@ -45,12 +62,15 @@ const PAGES = [
   ['/developers/status/', 'Status', 'status'],
 ];
 
-function layout({ title, description, active, body, noindex = false, scripts = [] }) {
+function layout({ title, description, active, body, noindex = false, scripts = [], styles = [], frame = '' }) {
   const robots = noindex
     ? '<meta name="robots" content="noindex, nofollow" />'
     : '<meta name="robots" content="index, follow" />';
   const link = ([href, label, id]) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`;
-  const scriptTags = scripts.map((s) => `<script src="${asset(s)}" defer></script>`).join('\n  ');
+  const scriptTags = [
+    ...styles.map((s) => `<link rel="stylesheet" href="${asset(s)}" />`),
+    ...scripts.map((s) => `<script src="${asset(s)}" ${s === 'portal.js' ? 'type="module"' : 'defer'}></script>`),
+  ].join('\n  ');
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -64,21 +84,20 @@ function layout({ title, description, active, body, noindex = false, scripts = [
   <link rel="icon" type="image/svg+xml" sizes="any" href="/developers/assets/brand/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
   ${fontHints('/developers/assets/fonts').join('\n  ')}
   <link rel="stylesheet" href="${asset('site.css')}" />
-  <link rel="stylesheet" href="${asset('developers.css')}" />
-  ${scriptTags}
+  ${styles.length > 0 ? '' : `<link rel="stylesheet" href="${asset('developers.css')}" />\n  `}${scriptTags}
 </head>
 <body class="landing-home">
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
   ${SITE_HEADER}
-  <div class="portal-bar">
-    <div class="shell portal-bar-inner">
-      <nav class="portal-nav" aria-label="Navegação Developers">
+  <div class="docs-bar">
+    <div class="shell docs-bar-inner">
+      <nav class="docs-nav" aria-label="Navegação Developers">
         ${PAGES.map(link).join('\n        ')}
       </nav>
       <a class="btn btn-primary btn-sm" href="/developers/console/">Console / Chaves</a>
     </div>
   </div>
-  <main id="conteudo" class="shell">
+${frame}  <main id="conteudo" class="shell">
 ${body}
   </main>
   <footer class="footer">
@@ -124,6 +143,7 @@ for (const file of fs.readdirSync(path.join(ROOT, 'static', 'assets'))) {
   writeAsset(file, fs.readFileSync(path.join(ROOT, 'static', 'assets', file)));
 }
 writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page'] }));
+for (const name of PORTAL_FILES) writeAsset(name, portalFile(name));
 for (const { file, bytes } of siteFonts()) write(path.join('assets', 'fonts', file), bytes);
 for (const name of BRAND_FILES) write(path.join('assets', 'brand', name), brandFile(name));
 
@@ -553,6 +573,10 @@ write(
         <ul>
           <li>Histórico de preços: cada linha traz <code>current</code>. Uma semana corrigida mantém as linhas das revisões anteriores com <code>current: false</code>; use as linhas <code>current: true</code>.</li>
         </ul>
+        <h3>Alterado</h3>
+        <ul>
+          <li><code>/v1/data/stations/{station_id}/prices</code> responde os preços da semana de pesquisa mais nova do posto, entre as últimas 12. Um combustível que a ANP não coletou nessa semana não aparece. Sem filtro de combustível, lista vazia quer dizer que a ANP não pesquisou o posto nas últimas 12 semanas; os preços mais antigos ficam no histórico.</li>
+        </ul>
         <h3>Corrigido</h3>
         <ul>
           <li>Paginação de <code>/v1/data/stations/changes</code>, <code>/v1/data/stations/nearby</code> e <code>/v1/data/revisions</code>: seguir <code>next_cursor</code> até o fim entrega cada linha uma única vez. Cursores emitidos antes desta versão respondem <code>400 api.invalid_parameter</code>; recomece a lista sem cursor. Em <code>/nearby</code> o cursor vale só para os mesmos <code>lat</code> e <code>lon</code>.</li>
@@ -642,12 +666,36 @@ write(
     body: `
     <section>
       <h1>Termos de Uso da Abastevo API</h1>
-      <pre><code>${termsText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>
+      ${termsArticle(termsText)}
     </section>`,
   }),
 );
 
-// 9. Console (/developers/console/) — private, noindex
+// 9. Console (/developers/console/) — private, noindex. Before sign-in it is a
+// page of the site; after it, one of the portals (docs/product/portal-design-system.md).
+const page = (id, label, icon, find) => ({ href: `#${id}`, label, icon, view: id, hidden: true, find, data: { 'data-page': id } });
+const CONSOLE_FRAME = `${portalBar({
+  brand: '/developers/assets/brand', home: '/developers/console/', menu: 'console-nav', hidden: true,
+  session: '<p><strong id="ws-name"></strong><span id="ws-plan-line" hidden>Plano <span id="ws-plan"></span></span></p><button id="btn-logout" type="button" aria-label="Sair da conta">Sair</button>',
+})}
+${portalNav({
+  id: 'console-nav', label: 'Navegação do console',
+  groups: [
+    { links: [
+      page('consumo', 'Consumo', 'chart', 'uso cota limite chamadas gráfico'),
+      page('chaves', 'Chaves de API', 'key', 'api key token credencial emitir revogar'),
+      page('plano', 'Plano e cobrança', 'card', 'assinatura upgrade pagamento fatura starter business scale'),
+      page('frete', 'Frete e pedágio', 'truck', 'antt piso mínimo rota calcular'),
+    ] },
+    { label: 'Documentação', links: [
+      { href: '/developers/docs/', label: 'Documentação', icon: 'book', find: 'guia como usar' },
+      { href: '/developers/reference/', label: 'Referência da API', icon: 'list', find: 'endpoints openapi contrato' },
+      { href: '/developers/playground/', label: 'Playground', icon: 'play', find: 'testar exemplo' },
+      { href: '/developers/status/', label: 'Status', icon: 'pulse', find: 'disponibilidade saúde' },
+    ] },
+  ],
+})}
+`;
 write(
   'console/index.html',
   layout({
@@ -655,31 +703,38 @@ write(
     description: 'Gerencie seu workspace, chaves de API, cotas e assinatura da Abastevo API.',
     active: '',
     noindex: true,
-    scripts: ['console.js', 'freight-panel.js'],
+    styles: ['portal.css', 'developers.css'],
+    scripts: ['portal.js', 'console-forms.js', 'console.js', 'freight-panel.js'],
+    frame: CONSOLE_FRAME,
     body: `
     <section>
-      <h1>Console do Desenvolvedor</h1>
-      <div id="console-banner" class="notice" hidden></div>
+      <h1 id="console-title">Console do Desenvolvedor</h1>
+      <div id="console-banner" class="notice" role="status" hidden></div>
 
       <div id="panel-auth" class="grid grid-2">
         <div class="card">
           <h2>Entrar com chave de conta Abastevo</h2>
           <p class="muted">Sua chave de sessão fica apenas em memória nesta aba (nunca em cookies ou localStorage).</p>
-          <form id="form-login" class="form-grid">
+          <form id="form-login" class="form-grid" novalidate>
             <div>
               <label for="login-key">Chave da conta (32 caracteres)</label>
-              <input id="login-key" type="password" autocomplete="off" required />
+              <input id="login-key" type="password" autocomplete="off" required aria-describedby="login-key-error" />
+              <p id="login-key-error" class="field-error" hidden></p>
             </div>
+            <p id="form-login-error" class="field-error" role="alert"></p>
             <button type="submit" class="btn btn-primary">Entrar</button>
           </form>
         </div>
         <div class="card">
           <h2>Criar nova conta gratuita</h2>
-          <form id="form-create-account" class="form-grid">
+          <form id="form-create-account" class="form-grid" novalidate>
             <div>
               <label for="signup-username">Nome de usuário</label>
-              <input id="signup-username" type="text" minlength="3" maxlength="32" required />
+              <input id="signup-username" type="text" maxlength="64" required autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="signup-username-error signup-username-help" />
+              <p id="signup-username-error" class="field-error" hidden></p>
+              <p id="signup-username-help" class="field-help">De 3 a 20 letras sem acento e números, sem espaços. Comece com uma letra.</p>
             </div>
+            <p id="form-create-account-error" class="field-error" role="alert"></p>
             <button type="submit" class="btn">Criar conta</button>
           </form>
           <div id="created-account-box" class="notice notice-warn" hidden>
@@ -689,13 +744,19 @@ write(
         </div>
       </div>
 
-      <div id="panel-onboarding" class="card" hidden>
-        <h2>Criar Workspace Desenvolvedor (1.000/mês grátis)</h2>
-        <p class="muted">Termos: <code id="terms-version-label">-</code> · SHA-256: <code id="terms-sha-label">-</code></p>
-        <pre><code id="terms-preview-text"></code></pre>
-        <form id="form-workspace" class="form-grid">
-          <div><label for="ws-input-name">Nome da empresa / projeto</label><input id="ws-input-name" type="text" minlength="2" maxlength="120" required /></div>
-          <div><label for="ws-input-cnpj">CNPJ (opcional no plano Desenvolvedor)</label><input id="ws-input-cnpj" type="text" placeholder="00.000.000/0000-00" /></div>
+      <div id="panel-onboarding" hidden>
+        <h2 tabindex="-1" aria-level="1">Criar Workspace Desenvolvedor (1.000/mês grátis)</h2>
+        <form id="form-workspace" class="form-grid" novalidate>
+          <div>
+            <label for="ws-input-name">Nome da empresa / projeto</label>
+            <input id="ws-input-name" type="text" maxlength="200" required aria-describedby="ws-input-name-error" />
+            <p id="ws-input-name-error" class="field-error" hidden></p>
+          </div>
+          <div>
+            <label for="ws-input-cnpj">CNPJ (opcional no plano Desenvolvedor)</label>
+            <input id="ws-input-cnpj" type="text" inputmode="numeric" maxlength="32" placeholder="00.000.000/0000-00" aria-describedby="ws-input-cnpj-error" />
+            <p id="ws-input-cnpj-error" class="field-error" hidden></p>
+          </div>
           <div>
             <label for="ws-input-usecase">Caso de uso principal</label>
             <select id="ws-input-usecase">
@@ -708,60 +769,43 @@ write(
               <option value="other">Outro</option>
             </select>
           </div>
-          <label class="check"><input id="ws-terms-check" type="checkbox" required /> Li e aceito os Termos de Uso da Abastevo API</label>
+          <div class="terms">
+            <div class="terms-head">
+              <h3 id="terms-heading">Termos de Uso da API</h3>
+              <a href="/developers/terms/" target="_blank" rel="noopener">Abrir em outra aba</a>
+            </div>
+            <div id="terms-body" class="terms-body" role="region" aria-labelledby="terms-heading" tabindex="0"></div>
+            <p class="terms-id">Versão <span id="terms-version-label">-</span> · SHA-256 <span id="terms-sha-label">-</span></p>
+          </div>
+          <div>
+            <label class="check check-accept" for="ws-terms-check"><input id="ws-terms-check" type="checkbox" required aria-describedby="ws-terms-check-error" /> <span>Li e aceito os Termos de Uso da Abastevo API <span class="required">(obrigatório)</span></span></label>
+            <p id="ws-terms-check-error" class="field-error" hidden></p>
+          </div>
+          <p id="form-workspace-error" class="field-error" role="alert"></p>
           <button id="btn-create-ws" type="submit" class="btn btn-primary">Criar workspace gratuito</button>
         </form>
       </div>
 
       <div id="panel-workspace" hidden>
-        <div class="card">
-          <div class="toolbar toolbar-split">
-            <div>
-              <h2 id="ws-name">-</h2>
-              <p class="muted">ID: <code id="ws-id">-</code> · Plano: <span id="ws-plan" class="pill pill-ok">-</span> · Estado: <span id="ws-state" class="pill">-</span></p>
-            </div>
-            <button id="btn-logout" type="button" class="btn btn-sm">Sair</button>
-          </div>
-        </div>
-
-        <section class="grid grid-2">
-          <div class="card">
-            <h3>Consumo no ciclo</h3>
-            <p id="usage-summary"><strong>-</strong></p>
-            <p id="usage-rate" class="muted">-</p>
-            <div id="usage-chart" class="chart-box"></div>
-          </div>
-          <div class="card">
-            <h3>Plano &amp; Cobrança</h3>
-            <p id="billing-state">-</p>
-            <p id="billing-note" class="muted">-</p>
-            <div class="toolbar">
-              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="starter">Starter (R$ 99,90)</button>
-              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="business">Business (R$ 299,90)</button>
-              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="scale">Scale (R$ 999,90)</button>
-              <button id="btn-portal" type="button" class="btn btn-sm" hidden>Gerenciar assinatura</button>
-            </div>
-          </div>
+        <section id="consumo" class="console-page" hidden>
+          <h2 tabindex="-1" aria-level="1">Consumo</h2>
+          <p class="muted">Quantas consultas o workspace já fez neste ciclo e quanto ainda pode fazer.</p>
+          <h3>Consumo no ciclo</h3>
+          <p id="usage-summary"><strong>-</strong></p>
+          <p id="usage-rate" class="muted">-</p>
+          <h3>Chamadas por dia</h3>
+          <div id="usage-chart" class="chart-box"></div>
         </section>
 
-        <section class="card">
+        <section id="chaves" class="console-page" hidden>
+          <h2 tabindex="-1" aria-level="1">Chaves de API</h2>
+          <p class="muted">Cada sistema usa a sua chave. Revogar uma chave vale na hora.</p>
+          <h3>Chaves do workspace</h3>
+          <div class="table-scroll" tabindex="0"><table>
+            <thead><tr><th>Label</th><th>Estado</th><th>Escopos</th><th>Expira em</th><th>Ações</th></tr></thead>
+            <tbody id="keys-tbody"></tbody>
+          </table></div>
           <h3>Emitir nova API Key</h3>
-          <form id="form-issue-key" class="form-grid">
-            <div><label for="key-label">Identificação (ex.: erp-prod)</label><input id="key-label" type="text" maxlength="100" required /></div>
-            <div>
-              <span class="muted">Escopos:</span>
-              <div class="checks">
-              <label class="check"><input type="checkbox" name="scope" value="stations.read" checked /> stations.read</label>
-              <label class="check"><input type="checkbox" name="scope" value="prices.read" checked /> prices.read</label>
-              <label class="check"><input type="checkbox" name="scope" value="history.read" checked /> history.read</label>
-              <label class="check"><input type="checkbox" name="scope" value="regional.read" checked /> regional.read</label>
-              <label class="check"><input type="checkbox" name="scope" value="roads.read" checked /> roads.read</label>
-              <label class="check"><input type="checkbox" name="scope" value="usage.read" checked /> usage.read</label>
-              </div>
-            </div>
-            <div><label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label><input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" /></div>
-            <button type="submit" class="btn btn-primary">Emitir chave</button>
-          </form>
           <div id="issued-key-box" class="notice notice-warn" hidden>
             <strong>Copie agora (esta chave nunca mais será exibida):</strong>
             <div class="toolbar">
@@ -769,14 +813,50 @@ write(
               <button id="btn-copy-secret" type="button" class="btn btn-sm">Copiar</button>
             </div>
           </div>
+          <form id="form-issue-key" class="form-grid" novalidate>
+            <div>
+              <label for="key-label">Identificação (ex.: erp-prod)</label>
+              <input id="key-label" type="text" maxlength="200" required aria-describedby="key-label-error" />
+              <p id="key-label-error" class="field-error" hidden></p>
+            </div>
+            <div>
+              <span class="muted">Escopos:</span>
+              <div id="key-scopes" class="checks" role="group" aria-label="Escopos" aria-describedby="key-scopes-error">
+              <label class="check"><input type="checkbox" name="scope" value="stations.read" checked /> stations.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="prices.read" checked /> prices.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="history.read" checked /> history.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="regional.read" checked /> regional.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="roads.read" checked /> roads.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="usage.read" checked /> usage.read</label>
+              </div>
+              <p id="key-scopes-error" class="field-error" hidden></p>
+            </div>
+            <div>
+              <label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label>
+              <input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" aria-describedby="key-allowlist-error" />
+              <p id="key-allowlist-error" class="field-error" hidden></p>
+            </div>
+            <p id="form-issue-key-error" class="field-error" role="alert"></p>
+            <button type="submit" class="btn btn-primary">Emitir chave</button>
+          </form>
         </section>
 
-        <section>
-          <h3>Chaves do workspace</h3>
-          <table>
-            <thead><tr><th>Label</th><th>Estado</th><th>Escopos</th><th>Expira em</th><th>Ações</th></tr></thead>
-            <tbody id="keys-tbody"></tbody>
-          </table>
+        <section id="plano" class="console-page" hidden>
+          <h2 tabindex="-1" aria-level="1">Plano e cobrança</h2>
+          <p class="muted">O plano atual, a troca de plano e os dados do workspace.</p>
+          <p id="billing-state">-</p>
+          <p id="billing-note" class="muted">-</p>
+          <div class="toolbar">
+            <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="starter">Starter (R$ 99,90)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="business">Business (R$ 299,90)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="scale">Scale (R$ 999,90)</button>
+            <button id="btn-portal" type="button" class="btn btn-sm" hidden>Gerenciar assinatura</button>
+          </div>
+          <h3>Dados do workspace</h3>
+          <dl class="console-facts">
+            <div><dt>Identificação</dt><dd><code id="ws-id">-</code></dd></div>
+            <div><dt>Estado</dt><dd id="ws-state">-</dd></div>
+          </dl>
         </section>
 
         ${freightPanel()}

@@ -50,7 +50,7 @@ export class TeamView {
   private readonly commands = new Commands('team-status', 'team-error');
 
   constructor(private readonly api: AdminApi) {
-    button(node('team-actions'), 'Convidar pessoa', () => this.editMember(null), 'btn-dark');
+    button(node('team-actions'), 'Convidar pessoa', () => this.editMember(null), 'btn-dark').setAttribute('data-quick', '4');
     button(node('team-actions'), 'Criar cargo', () => this.editRole(null));
   }
 

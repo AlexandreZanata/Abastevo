@@ -8,6 +8,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.anpfuel.app.BuildConfig
 import com.anpfuel.application.portable.GoogleSignInGateway
 import com.anpfuel.application.portable.GoogleSignInResult
@@ -26,6 +27,8 @@ class CredentialManagerGoogleSignIn(private val context: Context) : GoogleSignIn
             GoogleSignInResult.Selected(selected.idToken, selected.displayName)
         } catch (_: GetCredentialCancellationException) {
             GoogleSignInResult.Cancelled
+        } catch (_: NoCredentialException) {
+            GoogleSignInResult.NoAccount
         } catch (_: GetCredentialException) {
             GoogleSignInResult.Unavailable
         }

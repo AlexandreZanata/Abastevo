@@ -133,3 +133,44 @@ test('Free pilot consent is the exact UTF-8 disclosure for the registered terms 
  const {createHash}=await import('node:crypto');
  assert.equal(createHash('sha256').update(PILOT_CONSENT,'utf8').digest('hex'),PILOT_TERMS.digest);
 });
+
+test('every company field is checked before sending and its problem names the remedy',async()=>{
+ const {draftProblems}=await load('setup');const only=change=>draftProblems({...draft(),...change});
+ assert.deepEqual(draftProblems(draft()),{});
+ assert.deepEqual(Object.keys(draftProblems({name:'',time_zone:'',unit_name:' ',kinds:[],acceptedTerms:false})),['name','time_zone','unit_name','kinds','terms']);
+ for(const [change,field,text] of [
+  [{name:'\u200b '},'name',/Digite o nome da empresa/],[{name:'x'.repeat(121)},'name',/até 120/],[{name:'a\u202eb'},'name',/não são aceitos/],[{unit_name:''},'unit_name',/primeira unidade/],
+  [{unit_name:'Matriz \u{1f469}\u200d\u{1f527}'},'unit_name',/invisíveis.*sem emojis/],[{unit_name:'Mat\u200briz'},'unit_name',/invisíveis/],[{time_zone:'GMT'},'time_zone',/Escolha o fuso/],
+  [{kinds:[]},'kinds',/pelo menos uma atividade/],[{acceptedTerms:false},'terms',/marque o aceite/]]){
+  const found=only(change);assert.deepEqual(Object.keys(found),[field]);assert.match(found[field],text);
+ }
+ assert.deepEqual(only({name:' '+'x'.repeat(120)+' '}),{});
+ const f=fixture();await f.controller.open(account);const bodies=[];f.source.create=async(_,body)=>{bodies.push(body);throw new ApiError('unavailable');};
+ await f.controller.create({...draft(),name:'',acceptedTerms:false});assert.equal(bodies.length,0);assert.deepEqual(Object.keys(f.controller.state.problems),['name','terms']);assert.equal(f.controller.retryable,false);
+ await f.controller.create({...draft(),unit_name:'Sa\u0303o Paulo '});assert.equal(bodies[0].unit_name,'S\u00e3o Paulo');assert.deepEqual(f.controller.state.problems,{});
+});
+test('the ceiling of three companies in setup is told apart from the write budget by its missing wait',async()=>{
+ for(const [detail,text] of [[{},/três empresas com a configuração pendente/],[{retryAfter:600},/Espere 10 minutos/]]){
+  const f=fixture();await f.controller.open(account);f.source.create=async()=>{throw new ApiError('limited','RATE_LIMITED',[],null,detail);};
+  await f.controller.create(draft());assert.match(f.controller.state.message,text);assert.equal(f.controller.retryable,false);
+ }
+ // An edge refusal has no registered code and never claims the ceiling.
+ const g=fixture();await g.controller.open(account);g.source.create=async()=>{throw new ApiError('limited');};await g.controller.create(draft());assert.match(g.controller.state.message,/Muitas tentativas/);
+ const h=fixture();await h.controller.open(account,org);h.source.change=async()=>{throw new ApiError('limited','RATE_LIMITED');};await h.controller.save(values(),'Synthetic reason');assert.match(h.controller.state.message,/Muitas tentativas/);
+});
+test('settings problems are found locally and server range codes become the exact limits',async()=>{
+ const f=fixture();await f.controller.open(account,org);let writes=0;f.source.change=async()=>{writes++;throw new ApiError('invalid','VALIDATION_FAILED',['policies.invitation_validity_days'],null,{reasons:{'policies.invitation_validity_days':'RANGE_1_30'}});};
+ const wrong=values();wrong.policies.intake_window_days=NaN;wrong.policies.invitation_validity_days=31;wrong.responsibilities.billing.substitute=member;
+ await f.controller.save(wrong,'linha\noutra');assert.equal(writes,0);
+ assert.deepEqual(Object.keys(f.controller.state.problems),['policies.intake_window_days','policies.invitation_validity_days','responsibilities.billing.substitute','reason']);
+ assert.match(f.controller.state.problems['policies.intake_window_days'],/de 0 a 60/);assert.match(f.controller.state.problems.reason,/uma linha/);
+ await f.controller.save(values(),'Synthetic reason');assert.equal(writes,1);assert.equal(f.controller.retryable,false);
+ assert.match(f.controller.state.problems['policies.invitation_validity_days'],/de 1 a 30/);assert.match(f.controller.state.message,/campos indicados/);
+ f.source.change=async()=>{throw new ApiError('invalid','VALIDATION_FAILED');};await f.controller.save(values(),'Synthetic reason');assert.deepEqual(f.controller.state.problems,{});assert.doesNotMatch(f.controller.state.message,/indicados/);
+});
+test('an unanswered command says it may have been done; an unanswered read only asks to try again',async()=>{
+ const f=fixture();await f.controller.open(account);f.source.create=async()=>{throw new ApiError('unavailable','',[],null,{noAnswer:true});};await f.controller.create(draft());
+ assert.match(f.controller.state.message,/pode ter sido concluída/);assert.equal(f.controller.retryable,true);
+ const g=fixture();g.source.setups=async()=>{throw new ApiError('unavailable','',[],null,{noAnswer:true});};await g.controller.open(account);
+ assert.equal(g.controller.state.message,'Sem resposta do servidor. Confira a conexão e tente de novo.');assert.equal(g.controller.retryable,false);
+});

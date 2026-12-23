@@ -135,8 +135,11 @@ func (f ReimbursementFacts) Admit(in PaymentInput) (EntryKind, int64, error) {
 	}
 	if in.ReversedID == "" {
 		amounts, err := expense.NewAmounts(&in.Amount, &in.Amount)
-		if err != nil || amounts.CompanyCentavos() < 1 || amounts.CompanyCentavos() > f.Due-f.Paid || !methodKnown(in.Method) || !dayBetween(f.ReportingDay, in.PaidOn, f.Today) {
+		if err != nil || amounts.CompanyCentavos() < 1 || amounts.CompanyCentavos() > f.Due-f.Paid || !methodKnown(in.Method) {
 			return "", 0, review.ErrInvalid
+		}
+		if err := admitDay(f.ReportingDay, in.PaidOn, f.Today); err != nil {
+			return "", 0, err
 		}
 		return Payment, amounts.CompanyCentavos(), nil
 	}

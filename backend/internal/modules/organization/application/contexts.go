@@ -27,7 +27,9 @@ type AccountContextView struct {
 	Organization AccountContext
 	// EmployeeID is the requesting membership's own employee record, immutable
 	// for that membership (EDR-054); only the read names it (EDR-244).
-	EmployeeID  string
+	EmployeeID string
+	// TimeZone decides which day is today for the company (B-BR-EMP-846).
+	TimeZone    string
 	Permissions []permissions.Permission
 	// ScopedPermissions are held only over a unit, cost centre, team or asset
 	// (B-BR-EMP-701); Permissions are held organization-wide.

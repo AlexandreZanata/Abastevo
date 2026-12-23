@@ -28,6 +28,12 @@ and signs out other devices. A failed delivery leaves the address editable.
 The app distinguishes a delivery failure from a server resend cooldown,
 and starts its own resend countdown only after an accepted request.
 
+Errors follow [B-BR-FORM-01](../product/forms.md). The app checks the email and
+the key format before asking the server and shows the message under the field.
+A typed key stays when the connection, the server or a limit failed, and leaves
+when the server refuses it. A server outage, a lost connection, a device with no
+Google account and a proof for another account each have their own message.
+
 Configure `googleServerClientId` as a Gradle property or
 `ANPFUEL_GOOGLE_SERVER_CLIENT_ID` as an environment variable. The Android
 release workflow supplies the GitHub repository variable. The value is the

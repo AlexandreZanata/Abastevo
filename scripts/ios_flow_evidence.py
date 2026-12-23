@@ -27,6 +27,7 @@ ChargingExplore|EvCatalogViews|EvCatalog EvTripPlanning|Filtros, conectores, alc
 ChecklistRun|EnterpriseChecklistsView EnterpriseReturnChecklistView|EnterpriseReturnChecklist|Saída, retorno e foto obrigatória com recibo
 Claim|ProjectContributorViews|CommunitySafetyClient|Validar a titularidade de um perfil de colaborador
 Community|CommunityFeedViews CommunityDriverViews CommunityPriceActionsRow|CommunityFeedRules CommunityPriceActions CommunityDriver DriverRankingActions ObservationActions|Ranking, voto repetido, publicação própria e denúncia
+CompanyNotice|EnterpriseNoticeViews|EnterpriseCompanyNotice|Aviso de registro devolvido e recusado, mais de uma página e troca de empresa
 Contributors|ContributorsPage ContributorPortrait|ContributorCredits CommunitySafetyClient|Créditos, links e atribuição
 DriverHub|ProfileTabViews DriverServerReportsView|DriverServerReports|Conferir receita e relatório com conta vinculada
 DriverWork|DriverGpsControls DriverAccountingViews|DriverGpsDistance DriverAccounting|Turno manual, perda de sinal, tela bloqueada e parada
@@ -55,6 +56,7 @@ Notifications|NotificationsViews PersonalInboxView WeatherAlertViews DriverRemin
 OccurrenceDetail|OccurrenceExplorerViews|OfficialQuality|Origem, data, abrangência e estabelecimento correto
 OccurrenceExplorer|OccurrenceExplorerViews|OfficialQuality|Filtros e ausência de cobertura
 Onboarding|OnboardingAndTermsViews DocumentReader|DomainAndFeatures PublishedDocuments|Primeiro uso, consentimento, cidade e recusa de permissões
+OwnReimbursement|EnterpriseMemberViews EnterpriseMemberActions|EnterpriseReimbursement|Pagamento parcial e total, histórico e troca de empresa
 Premium|PremiumPageViews PremiumCards PremiumStoreViews DriverEngagementViews RewardOfferCard RewardedAdPlayer|PremiumStoreBilling PremiumPresentation DriverEngagement AdReward|Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa
 PremiumManagement|PremiumPageViews PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
 Privacy|PrivacyPageViews TrainingConsentViews AccountExportViews DocumentReader|TrainingConsent AccountDataExport PublishedDocuments|Exportação parcial, revogação e exclusão
@@ -71,12 +73,13 @@ StationProfile|StationBusinessProfileViews|StationRepresentation|Página públic
 Stations|StationsPageView|AnpOfficialRules DomainAndFeatures|Pesquisa, distância, falta de sinal e ordenação
 SuggestStation|StationSuggestionViews|StationIntake|Sugestão, identificação fiscal, recibo e cancelamento
 Trip|EnterpriseTripViews EnterpriseTripLifecycleViews|EnterpriseTripLifecycle EnterpriseRoutePlan|Missão, rota, pausa, ocorrência, retorno e encerramento
+TripCalculator|TripCalculatorViews|RoadCostState RoadCostToll RoadCostData|Rota real com pedágios e conta Premium
 Vehicle|VehicleEditorViews LedgerViews|VehicleEditing VehicleBackup|Limites, híbrido leve, elétrico, foto e alerta
 WeekPicker|AnpWeekViews|AnpSurveyCatalog AnpXlsxImport|Importar, atualizar, cancelar e reabrir sem internet
 """
 
-# Screens that the iPhone app does not have yet (ROADMAP, iOS app).
-ANDROID_ONLY = {"CoinsJoin", "CoinsWallet", "CompanyNotice", "MissionsMap", "OwnReimbursement", "PriceSent", "TripCalculator"}
+# Screens that the iPhone app does not have yet. A new one also goes to ROADMAP, iOS app.
+ANDROID_ONLY = {"CoinsJoin", "CoinsWallet", "MissionsMap", "PriceSent"}
 
 
 def test_results(log):

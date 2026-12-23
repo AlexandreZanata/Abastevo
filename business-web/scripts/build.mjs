@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BRAND_FILES,brandFile,fontHints,siteFonts,siteHeader,siteStyles } from '../../landing/scripts/site-chrome.mjs';
+import { PORTAL_FILES,portalFile } from '../../landing/scripts/portal/shell.mjs';
+import { companyShell } from './portal.mjs';
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const mount='/empresas';
 export const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex').slice(0,8);
@@ -31,15 +33,16 @@ export function build({outDir=path.join(root,'dist')}={}){
   module('main.js');
   // Header, tokens, fonts and brand come from the home (B-BR-SEO-67).
   write('site.css',siteStyles({fonts:mount+'/assets/fonts'}));write('business.css',fs.readFileSync(path.join(root,'static/assets/business.css')));
+  // The frame of the signed-in portals (B-BR-PORTAL-01).
+  for(const name of PORTAL_FILES)write(name,portalFile(name));
   fs.mkdirSync(path.join(out,'assets/fonts'),{recursive:true});
   for(const {file,bytes}of siteFonts())fs.writeFileSync(path.join(out,'assets/fonts',file),bytes);
   for(const name of BRAND_FILES)write(name,brandFile(name));
-  const logout='<button id="logout-button" class="pill-light" type="button" hidden>Sair da conta</button>\n        ';
-  const header=siteHeader({brand:mount+'/assets',actions:logout}),hints=fontHints(mount+'/assets/fonts').join('\n');
+  const header=siteHeader({brand:mount+'/assets'}),shell=companyShell(mount),hints=fontHints(mount+'/assets/fonts').join('\n');
   for(const [source,dest]of [['index.html','index.html'],['index.html','entrar/index.html'],['index.html','criar/index.html'],['404.html','404.html']]){
    // Indentation serves the source only; the page has no preformatted text.
    let html=fs.readFileSync(path.join(root,'static',source),'utf8').replace(/^[ \t]+/gm,'');
-   for(const [slot,value]of [['<!-- SITE_HEADER -->',header.replace(/^[ \t]+/gm,'')],['<!-- FONT_HINTS -->',hints]]){
+   for(const [slot,value]of Object.entries({'<!-- SITE_HEADER -->':header.replace(/^[ \t]+/gm,''),'<!-- FONT_HINTS -->':hints,...source==='index.html'?shell:{}})){
     if(!html.includes(slot))throw new Error('Missing '+slot+' in '+source);
     html=html.replace(slot,()=>value);
    }

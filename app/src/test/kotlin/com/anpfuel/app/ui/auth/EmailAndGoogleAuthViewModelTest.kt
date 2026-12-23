@@ -34,7 +34,8 @@ class EmailAndGoogleAuthViewModelTest {
     private val profile = PortableAuth.Profile(
         "account", "Public Person", "Public Person", true, "t***@example.invalid", true, setOf("google"),
     )
-    private val backup = AuthFlow.KeyBackup("Public Person", "synthetic-key")
+    private val accountKey = "abcdefgh".repeat(4)
+    private val backup = AuthFlow.KeyBackup("Public Person", accountKey)
 
     @BeforeEach
     fun setup() {
@@ -222,14 +223,14 @@ class EmailAndGoogleAuthViewModelTest {
     @Test
     fun staleRecoveryEmailMutationPromptsForNewProofAndPreservesTheCode() = runTest(dispatcher) {
         every { auth.rehydrate() } returns AuthFlow.AuthState.Active(session)
-        every { auth.loginWithKey("synthetic-key", "account") } returns AuthApiResult.Ok(AuthFlow.Login(session, false))
+        every { auth.loginWithKey(accountKey, "account") } returns AuthApiResult.Ok(AuthFlow.Login(session, false))
         every { auth.requestCode(email, CodePurpose.ATTACH, "en") } returns AuthApiResult.Ok(Unit)
         every { auth.setRecoveryEmail(email, "012345") } returns AuthApiResult.Err("reauthentication-required")
         val vm = viewModel()
         runCurrent()
         vm.beginRecoveryEmailChange()
         assertEquals(AuthStep.REAUTHENTICATION, vm.uiState.value.step)
-        vm.onKeyChange("synthetic-key")
+        vm.onKeyChange(accountKey)
         vm.onLoginWithKey()
         runCurrent()
         assertEquals(AuthStep.ATTACH_EMAIL, vm.uiState.value.step)
@@ -241,7 +242,7 @@ class EmailAndGoogleAuthViewModelTest {
         runCurrent()
         assertEquals(AuthStep.REAUTHENTICATION, vm.uiState.value.step)
         assertEquals(AuthUiError.ReauthenticationRequired, vm.uiState.value.error)
-        vm.onKeyChange("synthetic-key")
+        vm.onKeyChange(accountKey)
         vm.onLoginWithKey()
         runCurrent()
         assertEquals(AuthStep.CODE_SENT, vm.uiState.value.step)
@@ -322,7 +323,7 @@ class EmailAndGoogleAuthViewModelTest {
             AuthApiResult.Ok(unlinkedProfile),
             AuthApiResult.Ok(linkedProfile),
         )
-        every { auth.loginWithKey("synthetic-key", "account") } returns AuthApiResult.Ok(AuthFlow.Login(session, false))
+        every { auth.loginWithKey(accountKey, "account") } returns AuthApiResult.Ok(AuthFlow.Login(session, false))
         every { auth.linkGoogle("synthetic-id-token", any()) } returnsMany listOf(
             AuthApiResult.Err("reauthentication-required"),
             AuthApiResult.Err("link-cross-account-refused"),
@@ -333,7 +334,7 @@ class EmailAndGoogleAuthViewModelTest {
         vm.beginGoogleLink()
         assertEquals(AuthStep.REAUTHENTICATION, vm.uiState.value.step)
 
-        vm.onKeyChange("synthetic-key")
+        vm.onKeyChange(accountKey)
         vm.onLoginWithKey()
         runCurrent()
         assertEquals(AuthStep.LINK_GOOGLE, vm.uiState.value.step)
@@ -343,7 +344,7 @@ class EmailAndGoogleAuthViewModelTest {
         assertEquals(AuthStep.REAUTHENTICATION, vm.uiState.value.step)
         assertEquals(AuthUiError.ReauthenticationRequired, vm.uiState.value.error)
 
-        vm.onKeyChange("synthetic-key")
+        vm.onKeyChange(accountKey)
         vm.onLoginWithKey()
         runCurrent()
         assertEquals(AuthStep.LINK_GOOGLE, vm.uiState.value.step)

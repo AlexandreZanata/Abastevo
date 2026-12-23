@@ -1,4 +1,5 @@
 import { type CompanyTransport } from './api.js';
+import { dayField } from './companyday.js';
 import { cents } from './expensereviews.js';
 import { dateTime, money } from './format.js';
 import { type Cost, PAID_BY, Payables, SHOWN, type Shown, SITUATION, sum } from './payables.js';
@@ -7,8 +8,6 @@ import { controls } from './privatepanel.js';
 const date = (value: string) => value.split('-').reverse().join('/');
 const local = (value: string) => value.padStart(3, '0').replace(/(\d{2})$/, ',$1');
 const many = (n: number, one: string, more: string) => n + ' ' + (n === 1 ? one : more);
-// The day of this device; the server applies the company's own calendar.
-const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
 export function mountPayables(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
   const { make, form, area, button, input, options, select, panel, title, heading, retry, update } = controls(doc, 'payables');
@@ -69,6 +68,7 @@ export function mountPayables(doc: Document, browser: Window, api: CompanyTransp
   const why = input(area(stop, 'field-grid'), 'why', 'Motivo do cancelamento'); why.maxLength = 280;
   button(stop, 'cancel-save', 'Cancelar conta');
   let current: Payables['state']['detail'] = null, listed: Cost[] = [], offered = false;
+  const paymentDay = dayField(paidOn, () => c.today, () => ({ first: current?.first ?? '', early: 'A despesa mais antiga desta conta é de ' + date(current?.first ?? '') + '. O pagamento não pode ter data anterior.' }));
 
   const boxes = () => [...costs.querySelectorAll<HTMLInputElement>('input')];
   const picked = () => { const ids = new Set(boxes().filter(box => box.checked).map(box => box.value)); return listed.filter(cost => ids.has(cost.id)); };
@@ -108,7 +108,7 @@ export function mountPayables(doc: Document, browser: Window, api: CompanyTransp
     }
     for (const e of item.entries) make(entries, 'li', '', [e.title, e.amount && money(e.amount), e.method, e.day && date(e.day), e.note, 'anotado em ' + dateTime(e.at)].filter(Boolean).join(' · '));
     options(entry, { '': 'Selecione o pagamento', ...Object.fromEntries(item.entries.filter(e => e.open).map(e => [e.id, [money(e.amount), e.method, date(e.day)].join(' · ')])) });
-    amount.value = local(item.left); paidOn.min = item.first; paidOn.max = paidOn.value = today();
+    amount.value = local(item.left); paymentDay.offer(c.today);
   }
   function draw(state: Payables['state']) {
     start.hidden = !c.active;
@@ -152,6 +152,7 @@ export function mountPayables(doc: Document, browser: Window, api: CompanyTransp
     if (changed && current) name.focus();
     else if (state.creating && !offered) supplier.focus();
     offered = state.creating;
+    paymentDay.refuse(c.refusedDay);
   }
   const c = new Payables(api, draw, lost);
   retry.onclick = () => { void c.retry(); };

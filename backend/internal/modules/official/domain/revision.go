@@ -53,8 +53,15 @@ type Verdict struct {
 // comparable published row count with hasPrev false on first import.
 // Quarantine share counts quarantined rows over staged + quarantined rows.
 func ReviewGate(staged, quarantined int64, prevTotal int64, hasPrev bool) Verdict {
-	total := staged + quarantined
-	if total <= 0 {
+	return ReviewSheet(staged, 0, quarantined, prevTotal, hasPrev)
+}
+
+// ReviewSheet is ReviewGate for a sheet that also holds valid rows of sellers
+// out of the directory: they are part of the sheet when its quality is judged,
+// and never enough to publish it.
+func ReviewSheet(staged, unlisted, quarantined int64, prevTotal int64, hasPrev bool) Verdict {
+	total := staged + unlisted + quarantined
+	if total <= 0 || unlisted > 0 && staged <= 0 {
 		return Verdict{Reason: "empty"}
 	}
 	if float64(quarantined)/float64(total) > MaxQuarantineShare {
@@ -98,6 +105,18 @@ type QuarantineTally struct {
 	// float-noise). They stage normally and never count as quarantined;
 	// the run's review evidence records them apart.
 	Admitted map[string]int64
+	// Unlisted counts rows of sellers that are not in the directory
+	// (B-BR-HIST-03). Only a history import leaves them out: the week keeps
+	// them in its city averages and they never count as quarantined.
+	Unlisted map[string]int64
+}
+
+// Leave records one row of a seller that is not in the directory.
+func (q *QuarantineTally) Leave(product string) {
+	if q.Unlisted == nil {
+		q.Unlisted = map[string]int64{}
+	}
+	q.Unlisted[product]++
 }
 
 // Admit records one row a documented source rule admitted.

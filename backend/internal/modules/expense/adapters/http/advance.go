@@ -25,6 +25,10 @@ const (
 	AdvanceReversePath = advances + "/{advance_id}/reverse"
 )
 
+// advanceDay is the field that carries the day of each command. A settlement
+// happens on the day it is recorded.
+var advanceDay = map[app.AdvanceKind]string{app.Given: "given_on", app.Returned: "returned_on"}
+
 type advanceGiveRequest struct {
 	orgapi.Command
 	EmployeeID string `json:"employee_id"`
@@ -102,7 +106,7 @@ func RegisterAdvances(router chi.Router, service app.AdvanceService, cookies com
 			input.Revision = *command.Revision
 		}
 		revision, replayed, err := service.RecordAdvance(ctx, p.Scope, actor, p.MembershipID, id, command.OperationID, input)
-		return map[string]any{"advance_id": id, "entry_id": command.OperationID, "revision": revision, "replayed": replayed}, reimbursementError(err, app.ReimbursementWrite)
+		return map[string]any{"advance_id": id, "entry_id": command.OperationID, "revision": revision, "replayed": replayed}, entryError(err, advanceDay[input.Kind])
 	}
 	if err := registerReimbursement(owned, AdvanceGivePath, gateway, authorization, app.ReimbursementWrite,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, _ string, in advanceGiveRequest) (any, error) {
