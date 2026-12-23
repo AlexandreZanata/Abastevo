@@ -1,0 +1,170 @@
+package com.anpfuel.domain.coins
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/** What the program shows to this person now. */
+sealed interface CoinsProgram {
+    /** Off, older server or not known yet: the app says nothing about coins. */
+    data object Unavailable : CoinsProgram
+
+    /**
+     * The program is on and the person did not join, or left; also without an
+     * account. Leaving keeps the balance of [wallet] and its exchange.
+     */
+    data class NotJoined(val signedIn: Boolean, val wallet: CoinsWallet? = null) : CoinsProgram
+
+    /** [lastKnownAt] is set when the numbers are not from a read that just worked. */
+    data class Joined(
+        val balance: Int,
+        val pendingCoins: Int,
+        val wallet: CoinsWallet?,
+        val lastKnownAt: Instant? = null,
+    ) : CoinsProgram
+
+    companion object {
+        /**
+         * [wallet] is null without an account or before the first read. Only
+         * the missions read tells a person without an account that the program
+         * is on. A wallet that cannot be read never invites to join, because
+         * the person may have joined already.
+         */
+        fun of(signedIn: Boolean, wallet: CoinsWalletView?, missions: CoinsResult<MissionList>?): CoinsProgram {
+            val missionsPay = missions?.valueOrNull()?.coins != null
+            if (!signedIn) return if (missionsPay) NotJoined(signedIn = false) else Unavailable
+            return when (wallet) {
+                null -> Unavailable
+                is CoinsWalletView.Current -> wallet.wallet.let {
+                    when {
+                        !it.enabled -> Unavailable
+                        it.membership.joined -> Joined(it.balance, it.pendingCoins, it)
+                        else -> NotJoined(signedIn = true, wallet = it)
+                    }
+                }
+                is CoinsWalletView.LastKnown -> wallet.snapshot.let {
+                    when {
+                        !it.enabled -> Unavailable
+                        it.joined -> Joined(it.balance, it.pendingCoins, wallet.wallet, it.savedAt)
+                        else -> NotJoined(signedIn = true, wallet = wallet.wallet)
+                    }
+                }
+                is CoinsWalletView.Failed ->
+                    if (wallet.failure == CoinsFailure.SESSION_REQUIRED && missionsPay) NotJoined(signedIn = false) else Unavailable
+            }
+        }
+    }
+}
+
+/** How much more this person can earn now (B-BR-COIN-09). */
+sealed interface EarningRoom {
+    /** "You can still earn at [stations] stations today." */
+    data class Open(val stations: Int) : EarningRoom
+    data class DayFull(val resetsAt: Instant?) : EarningRoom
+    data class WeekFull(val resetsAt: Instant?) : EarningRoom
+    data object Suspended : EarningRoom
+
+    companion object {
+        fun of(wallet: CoinsWallet): EarningRoom = with(wallet) {
+            when {
+                membership.suspended -> Suspended
+                limits.weekCoinsLeft == 0 -> WeekFull(limits.weekResetsAt)
+                limits.dayVisitsLeft == 0 -> DayFull(limits.dayResetsAt)
+                else -> Open(limits.dayVisitsLeft)
+            }
+        }
+    }
+}
+
+/** What still separates the person from an exchange; several may apply. */
+sealed interface ExchangeStep {
+    data class MissingCoins(val coins: Int) : ExchangeStep
+    data class AccountAge(val readyAt: Instant, val daysLeft: Int) : ExchangeStep
+    data class Visits(val done: Int, val needed: Int, val days: Int, val daysNeeded: Int) : ExchangeStep
+    data object PremiumActive : ExchangeStep
+    data object PremiumBankFull : ExchangeStep
+    data class Suspended(val until: Instant?) : ExchangeStep
+    data object ProgramOff : ExchangeStep
+
+    /** The server refuses for a reason that this version does not know. */
+    data object Unknown : ExchangeStep
+}
+
+/** The exchange card. [possible] only when the server allows it and nothing here contradicts it. */
+data class ExchangeCard(val offer: CoinsOffer, val balance: Int, val steps: List<ExchangeStep>) {
+    val possible: Boolean get() = steps.isEmpty()
+    val missingCoins: Int get() = (offer.coins - balance).coerceAtLeast(0)
+    val fraction: Float get() = (balance.toFloat() / offer.coins).coerceIn(0f, 1f)
+
+    companion object {
+        /** Null when the server offers nothing. */
+        fun of(wallet: CoinsWallet, now: Instant): ExchangeCard? {
+            val offer = wallet.mainOffer ?: return null
+            val first = wallet.firstExchange
+            val steps = buildList {
+                if (!wallet.enabled || offer.reason == CoinsExchangeReason.OFF) add(ExchangeStep.ProgramOff)
+                if (wallet.membership.suspended || offer.reason == CoinsExchangeReason.SUSPENDED) {
+                    add(ExchangeStep.Suspended(wallet.membership.suspendedUntil))
+                }
+                if (offer.reason == CoinsExchangeReason.PREMIUM_ACTIVE) add(ExchangeStep.PremiumActive)
+                if (offer.reason == CoinsExchangeReason.PREMIUM_BANK_FULL) add(ExchangeStep.PremiumBankFull)
+                if (wallet.balance < offer.coins) add(ExchangeStep.MissingCoins(offer.coins - wallet.balance))
+                if (!first.ready) {
+                    first.accountReadyAt?.takeIf { now.isBefore(it) }?.let { add(ExchangeStep.AccountAge(it, daysUntil(now, it))) }
+                    if (first.visits < first.visitsNeeded || first.days < first.daysNeeded) {
+                        add(ExchangeStep.Visits(first.visits, first.visitsNeeded, first.days, first.daysNeeded))
+                    }
+                }
+                if (isEmpty() && !(offer.available && offer.reason == CoinsExchangeReason.OK)) add(ExchangeStep.Unknown)
+            }
+            return ExchangeCard(offer, wallet.balance, steps)
+        }
+
+        private fun daysUntil(now: Instant, end: Instant): Int =
+            ((ChronoUnit.SECONDS.between(now, end) + SECONDS_PER_DAY - 1) / SECONDS_PER_DAY).toInt()
+
+        private const val SECONDS_PER_DAY = 86_400L
+    }
+}
+
+/** What a row of the wallet says about one visit. */
+sealed interface CoinVisitStory {
+    /** The server waits for the other prices of the board. */
+    data object Checking : CoinVisitStory
+
+    /** Coins on the way ([credited] false) or in the balance; [line] is null when the week limit cut them. */
+    data class Earned(val coins: Int, val credited: Boolean, val inReview: Boolean, val line: EarningLine?) : CoinVisitStory
+    data class NoCoins(val reason: CoinVisitReason) : CoinVisitStory
+
+    /** A state of a newer server. */
+    data object Unknown : CoinVisitStory
+
+    companion object {
+        fun of(visit: CoinVisit): CoinVisitStory = when (visit.state) {
+            CoinVisitState.OPEN -> Checking
+            CoinVisitState.PENDING, CoinVisitState.CREDITED -> Earned(
+                visit.coins,
+                credited = visit.state == CoinVisitState.CREDITED,
+                inReview = visit.inReview && visit.state == CoinVisitState.PENDING,
+                line = EarningLine.of(visit.coins),
+            )
+            CoinVisitState.CLOSED -> NoCoins(visit.reason ?: CoinVisitReason.UNKNOWN)
+            CoinVisitState.UNKNOWN -> Unknown
+        }
+    }
+}
+
+/** The line of the amounts table (policy `coins-v1`), read from the coins paid. */
+enum class EarningLine(val coins: Int) {
+    STALE_STATION(CoinsPolicyV1.STALE_STATION_COINS),
+    UPDATED_PRICE(CoinsPolicyV1.UPDATED_PRICE_COINS),
+    CONFIRMATION(CoinsPolicyV1.CONFIRMATION_COINS),
+    ;
+
+    companion object {
+        fun of(coins: Int): EarningLine? = entries.firstOrNull { it.coins == coins }
+    }
+}
+
+/** The coin day of an instant, which is a calendar day of Brasília. */
+fun coinDay(at: Instant): LocalDate = at.atZone(COINS_ZONE).toLocalDate()
