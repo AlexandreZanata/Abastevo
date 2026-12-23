@@ -41,6 +41,13 @@ moderation decision or a ranking. The program is off until
   visit, also when its receipt is older, while a visit already recorded still
   finishes. Joining again starts a new period: only a receipt issued in the
   current period can become a visit.
+  The complete terms are the public page
+  [`/regulamento-abastevo-coins/`](../../../landing/static/regulamento-abastevo-coins/index.html),
+  in Portuguese, linked from the joining screen, the rules inside the app and
+  the general terms of use. The page, the server and the app name one version,
+  and [a test](../../../landing/tests/coins-terms.test.mjs) compares every number
+  of the page and of the app's rules with the policy. A text that changes a
+  rule needs a new version in the three places.
 - **B-BR-COIN-02 — One account per installation.** Joining sends a random
   installation identifier that the app creates for this program and shares
   between the accounts of that phone. The server keeps only its SHA-256 digest.

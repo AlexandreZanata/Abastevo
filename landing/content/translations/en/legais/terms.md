@@ -3,15 +3,15 @@ title: "Terms of Use and Moderation"
 description: "Read Abastevo’s purpose, contribution and community standards, human moderation, reporting and blocking options, and software and trademark terms."
 slug: terms
 datePublished: 2026-11-22
-dateModified: 2026-12-22
+dateModified: 2026-12-23
 translationOf: /termos/
-sourceRevision: 2026-12-22
+sourceRevision: 2026-12-23
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-22
+reviewedAt: 2026-12-23
 ---
 
-**Version 1.3 · December 22, 2026**
+**Version 1.4 · December 23, 2026**
 
 ## 1. Purpose of the project
 
@@ -78,3 +78,7 @@ Once payment is confirmed, prepare artwork, a news story, a caption and a radio 
 To cancel, sign in to Pauta and choose “Gerenciar assinatura”. Confirm cancellation in the Stripe portal. Cancellation stops the next renewal. You keep access until the end of the paid term. Cancellation and account deletion are separate. Turn off renewal and wait for Stripe to confirm before requesting account deletion.
 
 For billing questions, cancellations, refunds or rights requests, contact the operator, ZAFLAS INOVA SIMPLES (I.S.), at [+55 (66) 9631-4240](tel:+556696314240). Never share your key or card details. Your rights under applicable law remain in force.
+
+## 8. Abastevo Coins program
+
+Abastevo Coins is an optional program of the app, open only when the app shows it. Drivers who join earn coins for price photos and can exchange them for Premium days. Coins are not money. The [Abastevo Coins terms](/regulamento-abastevo-coins/), in Portuguese, hold the complete rules and apply together with these terms.

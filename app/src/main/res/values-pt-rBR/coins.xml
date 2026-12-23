@@ -190,6 +190,8 @@
     <string name="coins_error_generic">Algo deu errado. Tente de novo.</string>
 
     <!-- Rules -->
+    <string name="coins_terms">Regulamento do programa</string>
+    <string name="coins_terms_hint">Ao participar, você aceita estas regras</string>
     <string name="coins_rules_title">Regras do programa</string>
     <string name="coins_rules_close">Entendi</string>
     <string name="coins_rules_worth_title">Quanto vale cada visita</string>
@@ -199,13 +201,13 @@
     <string name="coins_rules_location_title">Foto e localização</string>
     <string name="coins_rules_location">A foto precisa ser nova e feita perto do posto. A localização é lida só nessa hora. Guardamos apenas se você estava perto ou longe, nunca o lugar. Sem localização o preço ajuda do mesmo jeito, mas não dá moedas.</string>
     <string name="coins_rules_review_title">Conferência e liberação</string>
-    <string name="coins_rules_review">A equipe confere suas 5 primeiras visitas e algumas outras. As moedas entram no saldo em até 48 horas, ou antes se outro motorista confirmar. Preço contestado espera a resposta.</string>
+    <string name="coins_rules_review">A equipe confere suas 5 primeiras visitas e algumas outras. Envie os preços logo: foto sem conferência a tempo pode valer zero. As moedas entram no saldo em até 48 horas, ou antes se outro motorista confirmar. Preço contestado espera a resposta.</string>
     <string name="coins_rules_exchange_title">Troca</string>
-    <string name="coins_rules_exchange">100 moedas valem 7 dias de Premium. A primeira troca pede conta de 14 dias e 5 visitas que valeram moedas, em 3 dias diferentes. Se você já tem Premium, troque quando ele terminar.</string>
+    <string name="coins_rules_exchange">100 moedas valem 7 dias de Premium. A primeira troca pede conta de 14 dias e 5 visitas que valeram moedas, em 3 dias diferentes. Os dias se somam até 31. Com Premium de outra origem, troque quando ele terminar.</string>
     <string name="coins_rules_money_title">Moeda não é dinheiro</string>
     <string name="coins_rules_money">Não são vendidas, transferidas nem trocadas por dinheiro. Não mudam a confiança, os preços nem o ranking, e o ranking não dá prêmio. Não vencem enquanto estas regras valerem. A equipe pode encerrar o programa com aviso.</string>
     <string name="coins_rules_account_title">Sua conta</string>
-    <string name="coins_rules_account">Uma conta por celular. Você sai quando quiser e o saldo fica guardado. Excluir a conta apaga tudo. Foto falsa ou repetida pode zerar o saldo e suspender os ganhos.</string>
+    <string name="coins_rules_account">Uma conta por celular. Você sai quando quiser e o saldo fica guardado. Excluir a conta apaga tudo. Foto falsa ou repetida pode zerar o saldo e suspender os ganhos. Conta bloqueada guarda o saldo, mas não ganha nem troca.</string>
 
     <!-- Monthly ranking -->
     <string name="coins_month_ranking">Ranking de %1$s</string>

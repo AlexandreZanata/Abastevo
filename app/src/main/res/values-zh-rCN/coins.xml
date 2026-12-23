@@ -164,6 +164,8 @@
     <string name="coins_error_generic">出了点问题，请重试。</string>
 
     <!-- Rules -->
+    <string name="coins_terms">计划条款</string>
+    <string name="coins_terms_hint">参加即表示您接受条款（葡萄牙语）</string>
     <string name="coins_rules_title">计划规则</string>
     <string name="coins_rules_close">知道了</string>
     <string name="coins_rules_worth_title">每次到访的金币</string>
@@ -173,13 +175,13 @@
     <string name="coins_rules_location_title">照片与位置</string>
     <string name="coins_rules_location">照片必须是新的，并在加油站附近拍摄。仅在拍照时读取位置。我们只保存“近”或“远”，绝不保存地点。没有位置，价格仍有帮助，但不计金币。</string>
     <string name="coins_rules_review_title">核对与到账</string>
-    <string name="coins_rules_review">团队会核对您的前 5 次到访和部分其他到访。金币在 48 小时内到账，若其他司机确认则更早。有争议的价格需等待处理。</string>
+    <string name="coins_rules_review">团队会核对您的前 5 次到访和部分其他到访。请尽快发送价格：未能及时核对的照片可能为零。金币在 48 小时内到账，若其他司机确认则更早。有争议的价格需等待处理。</string>
     <string name="coins_rules_exchange_title">兑换</string>
-    <string name="coins_rules_exchange">100 金币可换 7 天 Premium。首次兑换需账户满 14 天，并在 3 个不同日期有 5 次获得金币的到访。若已有 Premium，到期后再兑换。</string>
+    <string name="coins_rules_exchange">100 金币可换 7 天 Premium。首次兑换需账户满 14 天，并在 3 个不同日期有 5 次获得金币的到访。天数可累加至 31 天。若有其他来源的 Premium，到期后再兑换。</string>
     <string name="coins_rules_money_title">金币不是钱</string>
     <string name="coins_rules_money">不出售、不转让、不兑换现金。不影响信任度、价格或排名，排名也没有奖品。在本规则有效期内不会过期。团队可在通知后结束计划。</string>
     <string name="coins_rules_account_title">您的账户</string>
-    <string name="coins_rules_account">每部手机一个账户。您可随时退出，余额会保留。删除账户会清除所有数据。虚假或重复的照片可能导致余额清零并暂停收入。</string>
+    <string name="coins_rules_account">每部手机一个账户。您可随时退出，余额会保留。删除账户会清除所有数据。虚假或重复的照片可能导致余额清零并暂停收入。被封锁的账户保留余额，但不能获得或兑换金币。</string>
 
     <!-- Monthly ranking -->
     <string name="coins_month_ranking">%1$s排行榜</string>
