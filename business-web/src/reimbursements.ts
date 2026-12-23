@@ -1,8 +1,8 @@
 import { type CompanyTransport } from './api.js';
 import { cents } from './expensereviews.js';
 import { CATEGORY } from './budgets.js';
+import { DatedPanel } from './companyday.js';
 import { isDataMode, isUuid, record } from './model.js';
-import { CompanyPanel } from './privatepanel.js';
 import { check, day, instant, known, positive, validReason } from './reviewqueue.js';
 
 const ROOT = 'reimbursements/', RECORD = 'fin.payment.record', OWN = 'exp.expense.read';
@@ -49,9 +49,9 @@ interface State {
 }
 const initial = (): State => ({ mine: false, history: false, items: [], cursor: '', records: 0, total: '', detail: null, written: '' });
 
-export class Reimbursements extends CompanyPanel<State> {
-  constructor(api: CompanyTransport, render: (state: Reimbursements['state']) => void, lost: (message: string) => void) {
-    super(api, render, lost, [RECORD, OWN], initial);
+export class Reimbursements extends DatedPanel<State> {
+  constructor(api: CompanyTransport, render: (state: Reimbursements['state']) => void, lost: (message: string) => void, now?: () => Date) {
+    super(api, render, lost, [RECORD, OWN], initial, now);
   }
   get canRecord() { return this.has(RECORD); }
   get canReadOwn() { return this.has(OWN); }
@@ -82,7 +82,7 @@ export class Reimbursements extends CompanyPanel<State> {
   async pay(v: PaymentInput, operation: string) {
     const { detail } = this.state, value = cents(v.amount);
     if (this.locked || !this.active || !this.canRecord || !detail || !isUuid(operation)) return;
-    if (value === null || value === '0' || BigInt(value) > BigInt(detail.left) || !day(v.day) || v.day < detail.day || !known(MEANS, v.method) || !validReason(v.note, false)) {
+    if (value === null || value === '0' || BigInt(value) > BigInt(detail.left) || !day(v.day) || v.day < detail.day || v.day > this.today || !known(MEANS, v.method) || !validReason(v.note, false)) {
       this.message('Confira o valor, que não pode superar o que falta pagar, a data do pagamento e o meio.'); return;
     }
     await this.#write('pay', { amount_centavos: value, paid_on: v.day, method: v.method, ...(v.note && { note: v.note }) }, operation, 'Pagamento registrado.');

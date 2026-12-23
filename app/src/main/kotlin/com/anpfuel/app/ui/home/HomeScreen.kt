@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.locale.AppLocales
 import com.anpfuel.app.mapper.AppErrorMapper
 import com.anpfuel.app.mapper.LastSyncFormatter
 import com.anpfuel.app.mapper.SurveyWeekFormatter
@@ -107,6 +108,7 @@ import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.app.ui.onboarding.FirstSurveyStatus
+import com.anpfuel.app.update.AppUpdates
 import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.BrazilianState
@@ -141,7 +143,9 @@ fun HomeScreen(
             viewModel.refreshAlertOffer()
             val offersAlert = viewModel.uiState.value.alertOfferDue && canAskForAlerts
             if (!offersAlert) viewModel.refreshPremiumOffer()
-            val anotherQuestion = asksLocation || offersAlert || viewModel.premiumOfferPending()
+            val earlierQuestion = asksLocation || offersAlert || viewModel.premiumOfferPending()
+            if (!earlierQuestion) viewModel.refreshUpdateNotice()
+            val anotherQuestion = earlierQuestion || viewModel.updateNoticePending()
             if (viewModel.claimReviewMoment(anotherQuestion = anotherQuestion) && PlayReviewRequest.isAvailable) {
                 PlayReviewRequest.launch(context, onRequested = viewModel::onReviewRequested)
             }
@@ -172,6 +176,18 @@ fun HomeScreen(
             kotlinx.coroutines.delay(remaining)
             viewModel.expireCommunity(expiry)
         }
+    }
+
+    uiState.updateNotice?.let { notice ->
+        UpdateNoticeDialog(
+            notice = notice,
+            languageTag = AppLocales.resolveDeviceLocaleTag(context),
+            onUpdate = {
+                viewModel.closeUpdateNotice()
+                AppUpdates.start(context, notice.versionName)
+            },
+            onLater = viewModel::closeUpdateNotice,
+        )
     }
 
     HomeContent(

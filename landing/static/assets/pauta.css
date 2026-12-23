@@ -47,6 +47,7 @@
   background: white; color: var(--pa-ink); font: 500 1.1rem/1.2 var(--font-sans);
 }
 .pauta label { display: grid; gap: .36rem; min-width: 0; font-size: 1rem; font-weight: 650; }
+.pauta #new-key { padding-inline: .5rem; font-size: 1rem; }
 .pauta .choice { display: flex; gap: .6rem; font-weight: 450; cursor: pointer; }
 .pauta .choice input { flex: none; width: 1.2rem; height: 1.2rem; min-height: 0; margin-top: .14rem; accent-color: var(--pa-ink); }
 .pa-fields { display: grid; grid-template-columns: minmax(0, 1fr) 8.4rem; gap: clamp(.75rem, 2vw, 1.4rem); }
@@ -77,8 +78,13 @@
 .pa-account { padding: clamp(1.25rem, 2.5vw, 2rem); border-radius: 1.25rem; background: white; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .06); }
 .pa-account form .btn-dark { width: 100%; }
 .pauta #edition { border: 1px solid var(--pa-rule); }
-.pauta :is(.pa-account, form, #member, #referral, #editor, #edition) > * + * { margin-top: 1rem; }
+.pauta :is(.pa-account, form, #auth, #member, #referral, #editor, #edition) > * + * { margin-top: 1rem; }
 .pauta form small { display: block; margin-top: .25rem; }
+.pauta :is(input, [role=status]) { scroll-margin-block: 6.5rem 4rem; }
+.pauta input[aria-invalid=true] { border-color: #ae1d27; box-shadow: inset 0 0 0 1px #ae1d27; }
+.pauta :is(.field-error, [role=status][data-error]) { color: #981620; font-weight: 600; }
+.pauta .field-error { margin-top: .36rem; font-size: .9375rem; line-height: 1.4; }
+.pauta .field-error:empty { display: none; }
 .pauta :is(#conta, #editor, #edition-title) { scroll-margin-top: 6.5rem; }
 .pauta .pa-account details { border-top: 1px solid var(--pa-rule); }
 .pauta .pa-account summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.15rem; font-size: 1.08rem; font-weight: 750; letter-spacing: -.025em; list-style: none; cursor: pointer; }

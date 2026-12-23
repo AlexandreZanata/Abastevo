@@ -60,11 +60,11 @@ class API:
             return 200, {'/v1/developer/terms': TERMS,
                          '/v1/developer/billing/catalog': dict(sales=True, free_signup=True, plans=[])}[path]
         if path == '/v1/accounts/keys':
-            assert body == dict(username='frota-teste')
-            return 201, dict(username='frota-teste', account_key=ACCOUNT_KEY)
+            assert body == dict(username='frotateste')
+            return 201, dict(username='frotateste', account_key=ACCOUNT_KEY)
         if path == '/v1/accounts/keys/login':
             if body != dict(account_key=ACCOUNT_KEY, purpose='company_web'):
-                return refused(401, 'account.key-denied')
+                return refused(401, 'account.key-invalid')
             return 200, dict(session=PROOF, account=dict(account_id='a-test'))
         assert {name: body.pop(name) for name in PROOF} == PROOF
         if path == '/v1/developer/logout':
@@ -149,12 +149,17 @@ def run(browser):
     expect(page.locator('#panel-workspace')).to_be_hidden()
     expect(page.locator('.portal-bar')).to_be_hidden()
 
+    # A name the server would refuse is explained below its field and never sent.
     page.locator('#signup-username').fill('Frota-Teste')
+    page.locator('#form-create-account button').click()
+    expect(page.locator('#signup-username-error')).to_contain_text('Sugestão: frotateste')
+    assert '/v1/accounts/keys' not in api.calls
+    page.locator('#signup-username').fill('Frotateste')
     page.locator('#form-create-account button').click()
     expect(page.locator('#created-account-key')).to_have_value(ACCOUNT_KEY)
 
     sign_in(page, 'x' * 32)
-    expect(page.locator('#console-banner')).to_contain_text('account.key-denied')
+    expect(page.locator('#login-key-error')).to_contain_text('Nenhuma conta usa essa chave')
     expect(page.locator('#panel-workspace')).to_be_hidden()
 
     sign_in(page, ACCOUNT_KEY)
@@ -163,6 +168,14 @@ def run(browser):
     expect(page.locator('.topbar')).to_be_hidden()
     expect(page.locator('#console-nav a[data-page]:visible')).to_have_count(0)
     expect(page.locator('#terms-version-label')).to_have_text(TERMS['version'])
+    # One click checks the whole form: the message that shows up under a field
+    # on the way does not move the button away from the pointer.
+    page.locator('#ws-input-cnpj').fill('123')
+    page.locator('#btn-create-ws').click()
+    for field in ('ws-input-name', 'ws-input-cnpj', 'ws-terms-check'):
+        expect(page.locator(f'#{field}-error')).to_be_visible()
+    expect(page.locator('#ws-input-name')).to_be_focused()
+    page.locator('#ws-input-cnpj').fill('')
     page.locator('#ws-input-name').fill('Frota Sintética')
     page.locator('#ws-input-usecase').select_option('erp')
     # The terms are a decision of the customer: without it nothing is sent.
@@ -202,7 +215,10 @@ def run(browser):
         window.fetch = async (...args) => {
             const answer = await send(...args);
             if (String(args[0]).endsWith('/keys/issue')) {
-                await new Promise((done) => { window.answerIssue = done; });
+                await new Promise((done) => {
+                    window.answerIssue = done;
+                    document.documentElement.dataset.issueHeld = 'yes';
+                });
             }
             return answer;
         };
@@ -210,16 +226,15 @@ def run(browser):
     go(page, 'Chaves de API')
     page.locator('#key-label').fill('erp-prod')
     page.locator('#form-issue-key button').click()
-    # Polled from here: the policy of the page refuses the eval of wait_for_function.
-    for _ in range(200):
-        if page.evaluate('window.answerIssue !== undefined'):
-            break
-        page.wait_for_timeout(25)
+    # A locator, because the page's policy refuses the eval of wait_for_function.
+    expect(page.locator('html[data-issue-held]')).to_have_count(1)
     page.locator('#btn-logout').click()
     expect(page.locator('#panel-auth')).to_be_visible()
     page.evaluate('window.answerIssue()')
     sign_in(page, ACCOUNT_KEY)
     expect(page.locator('#ws-name')).to_be_visible()
+    # The request that was dropped does not keep the button of the next person.
+    expect(page.locator('#form-issue-key button')).to_be_enabled()
     expect(page.locator('#issued-key-box')).to_be_hidden()
     assert page.locator('#issued-key-secret').input_value() == ''
     api.keys.pop()

@@ -1,6 +1,7 @@
 import { CompanyApi, type SessionPort } from './api.js';
 import { CompanyController, unavailableMemberships, type MembershipSource, type Phase, type State } from './controller.js';
 import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model.js';
+import { accountKey, keyProblem } from './forms.js';
 import { mountOverview } from './overview.js';
 import { mountSections } from './sections.js';
 import { CurrentMemberships, orgNotice, reachNotice, suspendedNotice } from './company.js';
@@ -79,6 +80,12 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   };
   const key = el<HTMLInputElement>('account-key');
   const form = el<HTMLFormElement>('login-form');
+  // One line between the key and the button carries every refusal; only a
+  // wrong key marks the field.
+  function loginProblem(message: string, wrongKey: boolean): void {
+    el('login-error').textContent = message;
+    if (wrongKey) key.setAttribute('aria-invalid', 'true'); else key.removeAttribute('aria-invalid');
+  }
   const select = el<HTMLSelectElement>('organization-select');
   const picker = el<HTMLFormElement>('organization-form');
   let target = route(browser.location.pathname, browser.location.search);
@@ -179,7 +186,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     const operational = state.phase === 'ready' && !pendingSetup;
     el('finish-setup').hidden = !pendingSetup;
     el<HTMLInputElement>('invitation-code').value = '';
-    el('invitation-status').textContent = ''; el('invitation-card').hidden = true;
+    el('invitation-status').textContent = ''; el('invitation-broken').textContent = ''; el('invitation-card').hidden = true;
     for (const feature of panels) {
       if (operational) feature?.select(state.authority);
       else feature?.clear();
@@ -205,9 +212,11 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el<HTMLButtonElement>('logout-button').disabled = state.phase === 'signing-out';
     form.setAttribute('aria-busy', String(busy));
     key.disabled = busy;
+    // A typed key survives an outage or a wait; it goes once it worked or was refused.
+    if (session.authenticated || controller.keyRefused) key.value = '';
     el<HTMLButtonElement>('login-button').disabled = busy;
     el('login-button').textContent = busy ? 'Entrando…' : 'Entrar no painel';
-    el('login-error').textContent = state.message;
+    loginProblem(state.message, controller.keyRefused);
     el('page-title').textContent = COPY[state.phase]?.[0] ?? 'Abastevo Empresas';
     el('page-description').textContent = COPY[state.phase]?.[1] ?? '';
     if (pendingSetup) {
@@ -297,9 +306,11 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (el<HTMLButtonElement>('login-button').disabled) return;
-    const value = key.value; key.value = '';
-    void controller.signIn(value, target);
+    const problem = keyProblem(key.value);
+    if (problem) { loginProblem(problem, true); key.focus(); return; }
+    void controller.signIn(accountKey(key.value), target);
   });
+  key.addEventListener('input', () => { loginProblem('', false); });
   // Choosing an option changes nothing until the user opens it (WCAG 3.2.2):
   // arrow keys on a closed select fire change on every step.
   picker.addEventListener('submit', event => {
@@ -308,6 +319,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   });
   el('logout-button').addEventListener('click', () => {
     key.value = ''; target = { kind: 'overview' };
+    setup?.discardDraft();
     browser.history.replaceState({}, '', LOGIN);
     void controller.signOut();
   });

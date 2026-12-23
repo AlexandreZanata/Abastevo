@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
@@ -215,25 +214,15 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, msg = http.StatusServiceUnavailable, "account.provider-unavailable", "provider sign-in unavailable"
 	case "provider-proof-malformed", "session-purpose-invalid":
 		status, code, msg = http.StatusBadRequest, "account.bad-body", "malformed account request"
-	case "ok":
+	case "ok", "invalid-value":
+		// A failure no rule names is ours, not the caller's: answering 401 here
+		// made clients drop a valid session and its saved key.
 		status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
-	case "invalid-value":
-		if databaseFailure(err) {
-			status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
-		}
 	}
 	if retryAfter != "" {
 		w.Header().Set("Retry-After", retryAfter)
 	}
 	httpapi.WriteError(w, r, status, code, msg, nil)
-}
-
-// databaseFailure tells an outage from a refused proof: the database refused
-// the statement, could not be reached or did not answer in time.
-func databaseFailure(err error) bool {
-	var refused *pgconn.PgError
-	var unreachable *pgconn.ConnectError
-	return errors.As(err, &refused) || errors.As(err, &unreachable) || errors.Is(err, context.DeadlineExceeded)
 }
 
 func bad(w http.ResponseWriter, r *http.Request) {
@@ -625,12 +614,6 @@ func (h Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		// The proof was valid: an unregistered failure (trigger, commit,
-		// billing provider) is an outage, never a reason to sign out.
-		if domain.VerdictCode(err) == "invalid-value" {
-			httpapi.WriteError(w, r, http.StatusServiceUnavailable, "account.unavailable", "account service unavailable", nil)
-			return
-		}
 		fail(w, r, err)
 		return
 	}

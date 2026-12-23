@@ -273,6 +273,13 @@ class AuthViewModelTest {
         )
         assertEquals(AuthUiError.Offline, AuthViewModel.mapError(PortableAuth.UNAVAILABLE))
         assertEquals(AuthUiError.Unknown, AuthViewModel.mapError("something-new"))
+        assertEquals(AuthUiError.ServerUnavailable, AuthViewModel.mapError(PortableAuth.SERVER_UNAVAILABLE))
+        assertEquals(AuthUiError.UsedCode, AuthViewModel.mapError("code-consumed"))
+        assertEquals(AuthUiError.SignupsFull, AuthViewModel.mapError("admission-exhausted"))
+        assertEquals(AuthUiError.DeviceLimit, AuthViewModel.mapError("session-budget-exhausted"))
+        assertEquals(AuthUiError.LastOwner, AuthViewModel.mapError("last-owner"))
+        assertEquals(AuthUiError.OtherAccount, AuthViewModel.mapError(AuthFlow.OTHER_ACCOUNT))
+        assertEquals(AuthUiError.InvalidEmail, AuthViewModel.mapError("email-invalid"))
         assertEquals(AuthUiError.WrongKey, AuthViewModel.mapError("key-invalid"))
         assertEquals(AuthUiError.InvalidName, AuthViewModel.mapError("name-invalid"))
         assertEquals(AuthUiError.AddressLinked, AuthViewModel.mapError("address-linked"))
@@ -343,11 +350,11 @@ class AuthViewModelTest {
     @Test
     fun keyLoginNavigatesBack() = runTest {
         advanceUntilIdle()
-        every { authFlow.loginWithKey("key-for-ana123") } returns
+        every { authFlow.loginWithKey("abcdefgh".repeat(4)) } returns
             AuthApiResult.Ok(AuthFlow.Login(session(), created = false))
         every { authFlow.currentKey() } returns AuthFlow.KeyBackup("ana123", "key-for-ana123")
         viewModel.onGoToKeyEntry()
-        viewModel.onKeyChange("key-for-ana123")
+        viewModel.onKeyChange("abcdefgh".repeat(4))
         viewModel.navigation.test {
             viewModel.onLoginWithKey()
             advanceUntilIdle()
@@ -370,6 +377,74 @@ class AuthViewModelTest {
         assertEquals(AuthStep.KEY_ENTRY, state.step)
         assertEquals(AuthUiError.WrongKey, state.error)
     }
+
+    @Test
+    fun anImpossibleKeyIsExplainedWithoutAskingTheServer() = runTest {
+        advanceUntilIdle()
+        viewModel.onGoToKeyEntry()
+        for (typed in listOf("short", "abcdefgh".repeat(4) + "a", "ilo01".padEnd(32, 'a'))) {
+            viewModel.onKeyChange(typed)
+            viewModel.onLoginWithKey()
+            advanceUntilIdle()
+            assertEquals(AuthStep.KEY_ENTRY, viewModel.uiState.value.step)
+            assertEquals(AuthUiError.InvalidKeyFormat, viewModel.uiState.value.error)
+            assertEquals(typed, viewModel.uiState.value.accountKey)
+        }
+        verify(exactly = 0) { authFlow.loginWithKey(any(), any()) }
+    }
+
+    @Test
+    fun aFailureThatIsNotAboutTheKeyKeepsWhatWasTyped() = runTest {
+        advanceUntilIdle()
+        val key = "abcdefgh".repeat(4)
+        viewModel.onGoToKeyEntry()
+        for ((refusal, shown) in listOf(
+            AuthApiResult.Err(PortableAuth.UNAVAILABLE) to AuthUiError.Offline,
+            AuthApiResult.Err(PortableAuth.SERVER_UNAVAILABLE) to AuthUiError.ServerUnavailable,
+            AuthApiResult.Err("client-rate-limited", 61L) to AuthUiError.TooManyRequests(2),
+            AuthApiResult.Err("client-rate-limited") to AuthUiError.TooManyRequests(null),
+            AuthApiResult.Err("session-budget-exhausted") to AuthUiError.DeviceLimit,
+        )) {
+            every { authFlow.loginWithKey(any()) } returns refusal
+            viewModel.onKeyChange(key)
+            viewModel.onLoginWithKey()
+            advanceUntilIdle()
+            assertEquals(shown, viewModel.uiState.value.error)
+            assertEquals(key, viewModel.uiState.value.accountKey)
+        }
+        every { authFlow.loginWithKey(any()) } returns AuthApiResult.Err("key-invalid")
+        viewModel.onLoginWithKey()
+        advanceUntilIdle()
+        assertEquals("", viewModel.uiState.value.accountKey)
+    }
+
+    @Test
+    fun aMistypedEmailIsExplainedWithoutAskingTheServer() = runTest {
+        advanceUntilIdle()
+        viewModel.beginRecovery()
+        viewModel.onEmailChange("case-01@example")
+        viewModel.onRequestCode("en")
+        advanceUntilIdle()
+        assertEquals(AuthStep.RECOVERY_FORM, viewModel.uiState.value.step)
+        assertEquals(AuthUiError.InvalidEmail, viewModel.uiState.value.error)
+        viewModel.onEmailChange("case-01@example.invalid")
+        assertEquals(null, viewModel.uiState.value.error)
+        verify(exactly = 0) { authFlow.requestCode(any(), any(), any()) }
+    }
+
+    @Test
+    fun errorsSitUnderTheFieldOnlyWhileThatFieldIsOnScreen() {
+        assertEquals(AuthField.NAME, AuthUiError.InvalidName.fieldAt(AuthStep.SIGNUP_FORM))
+        assertEquals(AuthField.NAME, AuthUiError.InvalidName.fieldAt(AuthStep.EDIT_NAME))
+        assertEquals(null, AuthUiError.InvalidName.fieldAt(AuthStep.CODE_SENT))
+        assertEquals(AuthField.EMAIL, AuthUiError.InvalidEmail.fieldAt(AuthStep.ATTACH_EMAIL))
+        assertEquals(null, AuthUiError.AddressLinked.fieldAt(AuthStep.CODE_SENT))
+        assertEquals(AuthField.CODE, AuthUiError.UsedCode.fieldAt(AuthStep.CODE_SENT))
+        assertEquals(AuthField.KEY, AuthUiError.WrongKey.fieldAt(AuthStep.REAUTHENTICATION))
+        assertEquals(null, AuthUiError.WrongKey.fieldAt(AuthStep.ENTRY))
+        assertEquals(null, AuthUiError.Offline.fieldAt(AuthStep.KEY_ENTRY))
+    }
+
     @Test
     fun offlineRefreshKeepsLocalAccountInsteadOfSignup() = runTest {
         every { authFlow.rehydrate() } returns AuthFlow.AuthState.NeedsRefresh(session())

@@ -95,6 +95,7 @@ fun premiumNoticeMessageRes(notice: PremiumNotice): Int = when (notice) {
     PremiumNotice.PURCHASE_OWNER_CHANGED -> R.string.premium_purchase_owner_changed
     PremiumNotice.RESTORE_DONE -> R.string.premium_restore_done
     PremiumNotice.RESTORE_NONE -> R.string.premium_restore_none
+    PremiumNotice.RESTORE_RETRY -> R.string.premium_restore_retry
     PremiumNotice.RESTORE_OTHER_ACCOUNT -> R.string.premium_restore_other_account
 }
 

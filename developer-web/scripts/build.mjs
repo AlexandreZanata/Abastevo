@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -36,6 +37,21 @@ function writeAsset(name, bytes) {
 
 const SITE_HEADER = siteHeader({ origin: SITE_ORIGIN, brand: '/developers/assets/brand' })
   .replaceAll(`href="${PORTAL_URL}"`, 'href="/developers/" aria-current="true"');
+
+// The terms are split for reading only: parseTerms refuses any lost character,
+// because the console records acceptance of the exact text by its SHA-256.
+const forms = { TextEncoder };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'static', 'assets', 'console-forms.js'), 'utf8'), forms);
+const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function termsArticle(text) {
+  const terms = forms.consoleForms.parseTerms(text);
+  if (!terms) throw new Error('The API terms no longer follow "N. Heading: text"; update parseTerms');
+  const items = terms.items.map(({ number, heading, body }) => `
+        <section><h2>${number}. ${escapeText(heading)}</h2><p>${escapeText(body)}</p></section>`);
+  return `<div class="terms-page">
+        <p class="terms-title">${escapeText(terms.title)}</p>${items.join('')}
+      </div>`;
+}
 
 const PAGES = [
   ['/developers/', 'Visão Geral', 'home'],
@@ -650,7 +666,7 @@ write(
     body: `
     <section>
       <h1>Termos de Uso da Abastevo API</h1>
-      <pre><code>${termsText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>
+      ${termsArticle(termsText)}
     </section>`,
   }),
 );
@@ -688,7 +704,7 @@ write(
     active: '',
     noindex: true,
     styles: ['portal.css', 'developers.css'],
-    scripts: ['portal.js', 'console.js', 'freight-panel.js'],
+    scripts: ['portal.js', 'console-forms.js', 'console.js', 'freight-panel.js'],
     frame: CONSOLE_FRAME,
     body: `
     <section>
@@ -699,21 +715,26 @@ write(
         <div class="card">
           <h2>Entrar com chave de conta Abastevo</h2>
           <p class="muted">Sua chave de sessão fica apenas em memória nesta aba (nunca em cookies ou localStorage).</p>
-          <form id="form-login" class="form-grid">
+          <form id="form-login" class="form-grid" novalidate>
             <div>
               <label for="login-key">Chave da conta (32 caracteres)</label>
-              <input id="login-key" type="password" autocomplete="off" required />
+              <input id="login-key" type="password" autocomplete="off" required aria-describedby="login-key-error" />
+              <p id="login-key-error" class="field-error" hidden></p>
             </div>
+            <p id="form-login-error" class="field-error" role="alert"></p>
             <button type="submit" class="btn btn-primary">Entrar</button>
           </form>
         </div>
         <div class="card">
           <h2>Criar nova conta gratuita</h2>
-          <form id="form-create-account" class="form-grid">
+          <form id="form-create-account" class="form-grid" novalidate>
             <div>
               <label for="signup-username">Nome de usuário</label>
-              <input id="signup-username" type="text" minlength="3" maxlength="32" required />
+              <input id="signup-username" type="text" maxlength="64" required autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="signup-username-error signup-username-help" />
+              <p id="signup-username-error" class="field-error" hidden></p>
+              <p id="signup-username-help" class="field-help">De 3 a 20 letras sem acento e números, sem espaços. Comece com uma letra.</p>
             </div>
+            <p id="form-create-account-error" class="field-error" role="alert"></p>
             <button type="submit" class="btn">Criar conta</button>
           </form>
           <div id="created-account-box" class="notice notice-warn" hidden>
@@ -725,11 +746,17 @@ write(
 
       <div id="panel-onboarding" hidden>
         <h2 tabindex="-1" aria-level="1">Criar Workspace Desenvolvedor (1.000/mês grátis)</h2>
-        <p class="muted">Termos: <code id="terms-version-label">-</code> · SHA-256: <code id="terms-sha-label">-</code></p>
-        <pre><code id="terms-preview-text"></code></pre>
-        <form id="form-workspace" class="form-grid">
-          <div><label for="ws-input-name">Nome da empresa / projeto</label><input id="ws-input-name" type="text" minlength="2" maxlength="120" required /></div>
-          <div><label for="ws-input-cnpj">CNPJ (opcional no plano Desenvolvedor)</label><input id="ws-input-cnpj" type="text" placeholder="00.000.000/0000-00" /></div>
+        <form id="form-workspace" class="form-grid" novalidate>
+          <div>
+            <label for="ws-input-name">Nome da empresa / projeto</label>
+            <input id="ws-input-name" type="text" maxlength="200" required aria-describedby="ws-input-name-error" />
+            <p id="ws-input-name-error" class="field-error" hidden></p>
+          </div>
+          <div>
+            <label for="ws-input-cnpj">CNPJ (opcional no plano Desenvolvedor)</label>
+            <input id="ws-input-cnpj" type="text" inputmode="numeric" maxlength="32" placeholder="00.000.000/0000-00" aria-describedby="ws-input-cnpj-error" />
+            <p id="ws-input-cnpj-error" class="field-error" hidden></p>
+          </div>
           <div>
             <label for="ws-input-usecase">Caso de uso principal</label>
             <select id="ws-input-usecase">
@@ -742,7 +769,19 @@ write(
               <option value="other">Outro</option>
             </select>
           </div>
-          <label class="check"><input id="ws-terms-check" type="checkbox" required /> Li e aceito os Termos de Uso da Abastevo API</label>
+          <div class="terms">
+            <div class="terms-head">
+              <h3 id="terms-heading">Termos de Uso da API</h3>
+              <a href="/developers/terms/" target="_blank" rel="noopener">Abrir em outra aba</a>
+            </div>
+            <div id="terms-body" class="terms-body" role="region" aria-labelledby="terms-heading" tabindex="0"></div>
+            <p class="terms-id">Versão <span id="terms-version-label">-</span> · SHA-256 <span id="terms-sha-label">-</span></p>
+          </div>
+          <div>
+            <label class="check check-accept" for="ws-terms-check"><input id="ws-terms-check" type="checkbox" required aria-describedby="ws-terms-check-error" /> <span>Li e aceito os Termos de Uso da Abastevo API <span class="required">(obrigatório)</span></span></label>
+            <p id="ws-terms-check-error" class="field-error" hidden></p>
+          </div>
+          <p id="form-workspace-error" class="field-error" role="alert"></p>
           <button id="btn-create-ws" type="submit" class="btn btn-primary">Criar workspace gratuito</button>
         </form>
       </div>
@@ -774,11 +813,15 @@ write(
               <button id="btn-copy-secret" type="button" class="btn btn-sm">Copiar</button>
             </div>
           </div>
-          <form id="form-issue-key" class="form-grid">
-            <div><label for="key-label">Identificação (ex.: erp-prod)</label><input id="key-label" type="text" maxlength="100" required /></div>
+          <form id="form-issue-key" class="form-grid" novalidate>
+            <div>
+              <label for="key-label">Identificação (ex.: erp-prod)</label>
+              <input id="key-label" type="text" maxlength="200" required aria-describedby="key-label-error" />
+              <p id="key-label-error" class="field-error" hidden></p>
+            </div>
             <div>
               <span class="muted">Escopos:</span>
-              <div class="checks">
+              <div id="key-scopes" class="checks" role="group" aria-label="Escopos" aria-describedby="key-scopes-error">
               <label class="check"><input type="checkbox" name="scope" value="stations.read" checked /> stations.read</label>
               <label class="check"><input type="checkbox" name="scope" value="prices.read" checked /> prices.read</label>
               <label class="check"><input type="checkbox" name="scope" value="history.read" checked /> history.read</label>
@@ -786,8 +829,14 @@ write(
               <label class="check"><input type="checkbox" name="scope" value="roads.read" checked /> roads.read</label>
               <label class="check"><input type="checkbox" name="scope" value="usage.read" checked /> usage.read</label>
               </div>
+              <p id="key-scopes-error" class="field-error" hidden></p>
             </div>
-            <div><label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label><input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" /></div>
+            <div>
+              <label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label>
+              <input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" aria-describedby="key-allowlist-error" />
+              <p id="key-allowlist-error" class="field-error" hidden></p>
+            </div>
+            <p id="form-issue-key-error" class="field-error" role="alert"></p>
             <button type="submit" class="btn btn-primary">Emitir chave</button>
           </form>
         </section>

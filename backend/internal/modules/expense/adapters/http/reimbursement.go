@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -107,7 +108,7 @@ func RegisterReimbursements(router chi.Router, service app.ReimbursementService,
 	}
 	record := func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id, operation string, input app.PaymentInput) (any, error) {
 		revision, replayed, err := service.RecordReimbursement(ctx, p.Scope, actor, p.MembershipID, id, operation, input)
-		return map[string]any{"entry_id": operation, "revision": revision, "replayed": replayed}, reimbursementError(err, app.ReimbursementWrite)
+		return map[string]any{"entry_id": operation, "revision": revision, "replayed": replayed}, entryError(err, "paid_on")
 	}
 	if err := registerReimbursement(owned, ReimbursementPayPath, gateway, authorization, app.ReimbursementWrite,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, in paymentRequest) (any, error) {
@@ -144,4 +145,18 @@ func registerReimbursement[T orgapi.Request](router chi.Router, path string, gat
 
 func reimbursementError(err error, action app.ReimbursementAction) error {
 	return mapped(err, string(app.ReimbursementPolicy(action).Permission))
+}
+
+// entryError names the field of a refused day (B-BR-EMP-846). A command without
+// a day of its own names none.
+func entryError(err error, day string) error {
+	if day != "" {
+		switch {
+		case errors.Is(err, app.ErrDayAfterToday):
+			return orgapi.EntryDayValidation(day, "AFTER_TODAY")
+		case errors.Is(err, app.ErrDayTooEarly):
+			return orgapi.EntryDayValidation(day, "TOO_EARLY")
+		}
+	}
+	return reimbursementError(err, app.ReimbursementWrite)
 }

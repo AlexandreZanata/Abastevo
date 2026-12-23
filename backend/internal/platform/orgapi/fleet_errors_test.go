@@ -46,3 +46,19 @@ func TestFleetRefusalsAreRegisteredBoundedAndCopied(t *testing.T) {
 		}
 	})
 }
+
+// B-BR-EMP-846: the refused day names its field and one of two reasons.
+func TestEntryDayRefusalIsRegistered(t *testing.T) {
+	for _, field := range []string{"given_on", "returned_on", "paid_on"} {
+		for _, reason := range []string{"AFTER_TODAY", "TOO_EARLY"} {
+			writer := httptest.NewRecorder()
+			WriteError(writer, httptest.NewRequest("POST", "/", nil), EntryDayValidation(field, reason))
+			if want := `"details":[{"field":"` + field + `","code":"` + reason + `"}]`; writer.Code != 422 || !strings.Contains(writer.Body.String(), want) {
+				t.Fatal(field, reason, writer.Code, writer.Body.String())
+			}
+		}
+	}
+	if EntryDayValidation("reason", "AFTER_TODAY") != Unavailable || EntryDayValidation("paid_on", "2026-12-23") != Unavailable {
+		t.Fatal("an unregistered day refusal was accepted")
+	}
+}

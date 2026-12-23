@@ -44,8 +44,8 @@ func TestAdvanceAdmission(t *testing.T) {
 		"one centavo, long ago":            {person, with(give, func(i *AdvanceInput) { i.Amount, i.Day = "1", "2000-01-01" }), 1, nil},
 		"given to oneself":                 {of(person, func(f *AdvanceFacts) { f.Own = true }), give, 0, review.ErrSelfApproval},
 		"given to who left":                {of(person, func(f *AdvanceFacts) { f.Active = false }), give, 0, review.ErrInvalid},
-		"given tomorrow":                   {person, with(give, func(i *AdvanceInput) { i.Day = "2026-12-21" }), 0, review.ErrInvalid},
-		"given in another century":         {person, with(give, func(i *AdvanceInput) { i.Day = "1999-12-31" }), 0, review.ErrInvalid},
+		"given tomorrow":                   {person, with(give, func(i *AdvanceInput) { i.Day = "2026-12-21" }), 0, ErrDayAfterToday},
+		"given in another century":         {person, with(give, func(i *AdvanceInput) { i.Day = "1999-12-31" }), 0, ErrDayTooEarly},
 		"no such day":                      {person, with(give, func(i *AdvanceInput) { i.Day = "2026-11-31" }), 0, review.ErrInvalid},
 		"no amount":                        {person, with(give, func(i *AdvanceInput) { i.Amount = "" }), 0, review.ErrInvalid},
 		"zero":                             {person, with(give, func(i *AdvanceInput) { i.Amount = "0" }), 0, review.ErrInvalid},
@@ -63,8 +63,8 @@ func TestAdvanceAdmission(t *testing.T) {
 		"own settlement":                   {of(held, func(f *AdvanceFacts) { f.Own = true }), settle, 0, review.ErrSelfApproval},
 		"returns all on the first day":     {held, back, 46750, nil},
 		"returns one centavo more":         {held, with(back, func(i *AdvanceInput) { i.Amount = "46751" }), 0, review.ErrInvalid},
-		"returns before it was given":      {held, with(back, func(i *AdvanceInput) { i.Day = "2026-12-09" }), 0, review.ErrInvalid},
-		"returns tomorrow":                 {held, with(back, func(i *AdvanceInput) { i.Day = "2026-12-21" }), 0, review.ErrInvalid},
+		"returns before it was given":      {held, with(back, func(i *AdvanceInput) { i.Day = "2026-12-09" }), 0, ErrDayTooEarly},
+		"returns tomorrow":                 {held, with(back, func(i *AdvanceInput) { i.Day = "2026-12-21" }), 0, ErrDayAfterToday},
 		"returns by no means":              {held, with(back, func(i *AdvanceInput) { i.Method = "" }), 0, review.ErrInvalid},
 		"who left still returns":           {held, with(back, func(i *AdvanceInput) { i.Amount = "5" }), 5, nil},
 		"undoes a settlement":              {held, undo, 3250, nil},
@@ -79,5 +79,36 @@ func TestAdvanceAdmission(t *testing.T) {
 		if amount, err := c.facts.Admit(c.in); amount != c.amount || !errors.Is(err, c.err) {
 			t.Errorf("%s: %d %v, want %d %v", name, amount, err, c.amount, c.err)
 		}
+	}
+}
+
+// B-BR-EMP-846: only a real day outside its limits is named; every refusal is
+// still an invalid entry for the callers that do not tell them apart.
+func TestARefusedDayIsNamedAlone(t *testing.T) {
+	for name, c := range map[string]struct {
+		day  string
+		want error
+	}{
+		"first day":      {"2026-12-10", nil},
+		"today":          {"2026-12-20", nil},
+		"tomorrow":       {"2026-12-21", ErrDayAfterToday},
+		"the day before": {"2026-12-09", ErrDayTooEarly},
+		"no such day":    {"2026-11-31", review.ErrInvalid},
+		"empty":          {"", review.ErrInvalid},
+		"not canonical":  {"2026-12-1", review.ErrInvalid},
+	} {
+		if err := admitDay("2026-12-10", c.day, "2026-12-20"); err != c.want {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+	for _, err := range []error{ErrDayAfterToday, ErrDayTooEarly} {
+		if !errors.Is(err, review.ErrInvalid) {
+			t.Error(err, "is not an invalid entry")
+		}
+	}
+	facts := AdvanceFacts{Active: true, Today: "2026-12-20"}
+	late := AdvanceInput{Kind: Given, Amount: "0", Day: "2026-12-21", Method: "PIX", Note: "Synthetic trip"}
+	if _, err := facts.Admit(late); errors.Is(err, ErrDayAfterToday) || !errors.Is(err, review.ErrInvalid) {
+		t.Error("a day was blamed for another mistake", err)
 	}
 }

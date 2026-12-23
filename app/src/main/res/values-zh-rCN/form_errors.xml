@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_email">请输入完整的邮箱地址，例如 name@example.com。</string>
+    <string name="auth_error_key_format">密钥由 32 个字母和数字组成（不含连字符），不会出现 i、l、o、0 或 1。</string>
+    <string name="auth_error_code_used">此验证码已被使用，请重新获取。如果账户已创建，请用密钥登录或找回密钥。</string>
+    <string name="auth_error_too_many">请求过于频繁。请稍等片刻再试。</string>
+    <string name="auth_error_too_many_minutes">请求过于频繁。请在 %1$d 分钟后重试。</string>
+    <string name="auth_error_signups_full">当前创建账户的人数较多，请稍后再试。</string>
+    <string name="auth_error_device_limit">您的账户已在过多设备上登录。请先在其中一台设备上退出，然后重试。</string>
+    <string name="auth_error_server">Abastevo 暂时没有响应，这不是您的问题。请稍后重试。</string>
+    <string name="auth_error_last_owner">您是 Abastevo 上某家公司的唯一所有者。请先将公司转交他人，再删除账户。</string>
+    <string name="auth_error_google_no_account">此设备上未找到 Google 账号。请在 Android 设置中添加，或使用邮箱。</string>
+    <string name="auth_error_other_account">这属于另一个账户。请使用此处已登录的同一账户。</string>
+    <string name="auth_code_destination">请输入发送至 %1$s 的 6 位验证码。</string>
+    <string name="auth_code_help">没有收到？请查看垃圾邮件并确认邮箱是否正确。验证码 10 分钟内有效。</string>
+    <string name="auth_working">请稍候，这可能需要几秒钟…</string>
+    <string name="premium_restore_retry">目前无法恢复购买。它仍保存在 Google Play 中。请稍后重试。</string>
+    <string name="enterprise_invitation_code_incomplete">此代码不完整。请重新复制邀请代码或链接。</string>
+    <string name="enterprise_invitation_conflict">此邀请已被答复或已更改。请向负责人索取新的邀请。</string>
+    <string name="enterprise_invitation_managed">此账户由公司管理，无法加入其他公司。请使用您的个人账户。</string>
+</resources>

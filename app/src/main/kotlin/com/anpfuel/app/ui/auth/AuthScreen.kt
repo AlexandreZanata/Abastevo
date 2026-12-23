@@ -210,8 +210,10 @@ internal fun AccountAuthForm(
     }
     val showGoogleChoice = googleEnabled && (step == AuthStep.ENTRY || step == AuthStep.SIGNUP_FORM)
     val googleError = showGoogleChoice && state.error in setOf(
-        AuthUiError.ProviderEmailInUse, AuthUiError.GoogleUnavailable, AuthUiError.ProviderDenied,
+        AuthUiError.ProviderEmailInUse, AuthUiError.GoogleUnavailable, AuthUiError.GoogleNoAccount, AuthUiError.ProviderDenied,
     )
+    val errorField = state.error?.fieldAt(step)
+    fun errorAt(field: AuthField): AuthUiError? = state.error.takeIf { errorField == field }
     Card(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
         shape = AnpContainerDefaults.containerShape(),
@@ -252,7 +254,7 @@ internal fun AccountAuthForm(
                                 modifier = Modifier.semantics { heading() },
                             )
                         }
-                        PublicNameField(state.name, viewModel::onNameChange, !busy, imeAction = ImeAction.Next)
+                        PublicNameField(state.name, viewModel::onNameChange, !busy, errorAt(AuthField.NAME), imeAction = ImeAction.Next)
                     } else {
                         AuthHeading(if (step == AuthStep.ATTACH_EMAIL) R.string.auth_recovery_email_title else R.string.auth_lost_key)
                         if (step == AuthStep.RECOVERY_FORM) AuthHint(R.string.auth_recovery_address_hint)
@@ -266,9 +268,11 @@ internal fun AccountAuthForm(
                         value = state.email,
                         onValueChange = viewModel::onEmailChange,
                         label = { Text(stringResource(R.string.auth_email_label)) },
-                        supportingText = if (signup || step == AuthStep.ATTACH_EMAIL) {
-                            { Text(stringResource(R.string.auth_email_helper)) }
-                        } else null,
+                        isError = errorAt(AuthField.EMAIL) != null,
+                        supportingText = fieldMessage(
+                            errorAt(AuthField.EMAIL),
+                            R.string.auth_email_helper.takeIf { signup || step == AuthStep.ATTACH_EMAIL },
+                        ),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Email,
@@ -287,7 +291,11 @@ internal fun AccountAuthForm(
                 }
                 AuthStep.CODE_SENT -> {
                     AuthHeading(R.string.auth_email_verification_title)
-                    AuthHint(R.string.auth_email_check_inbox)
+                    Text(
+                        text = stringResource(R.string.auth_code_destination, state.email.trim()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (state.purpose == PortableAuth.CodePurpose.RECOVERY) {
                         AuthHint(R.string.auth_recovery_warning)
                     }
@@ -300,6 +308,8 @@ internal fun AccountAuthForm(
                         value = state.code,
                         onValueChange = viewModel::onCodeChange,
                         label = { Text(stringResource(R.string.auth_code_label)) },
+                        isError = errorAt(AuthField.CODE) != null,
+                        supportingText = fieldMessage(errorAt(AuthField.CODE), null),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { if (canVerify) verify() }),
@@ -311,6 +321,7 @@ internal fun AccountAuthForm(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = canVerify,
                     ) { Text(stringResource(R.string.auth_verify_code)) }
+                    AuthHint(R.string.auth_code_help)
                     OutlinedButton(
                         onClick = { viewModel.onRequestCode(locale) },
                         modifier = Modifier.fillMaxWidth(),
@@ -334,6 +345,8 @@ internal fun AccountAuthForm(
                             value = state.accountKey,
                             onValueChange = viewModel::onKeyChange,
                             label = { Text(stringResource(R.string.auth_key_label)) },
+                            isError = errorAt(AuthField.KEY) != null,
+                            supportingText = fieldMessage(errorAt(AuthField.KEY), null),
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(
@@ -363,7 +376,7 @@ internal fun AccountAuthForm(
                 }
                 AuthStep.CONFIRM_NAME, AuthStep.EDIT_NAME -> {
                     AuthHeading(if (step == AuthStep.CONFIRM_NAME) R.string.auth_confirm_public_name else R.string.auth_edit_name)
-                    PublicNameField(state.name, viewModel::onNameChange, !busy)
+                    PublicNameField(state.name, viewModel::onNameChange, !busy, errorAt(AuthField.NAME))
                     Button(
                         onClick = viewModel::onSaveName,
                         modifier = Modifier.fillMaxWidth(),
@@ -376,8 +389,16 @@ internal fun AccountAuthForm(
                 }
                 else -> Unit
             }
-            if (!googleError) AuthError(state, viewModel::onDismissError)
-            if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (!googleError && errorField == null) AuthError(state, viewModel::onDismissError)
+            if (busy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text(
+                    text = stringResource(R.string.auth_working),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.liveRegionSemantics(),
+                )
+            }
             if (!busy && step != AuthStep.ENTRY && step != AuthStep.CONFIRM_NAME) {
                 OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
             }
@@ -404,12 +425,19 @@ private fun AuthHint(resource: Int) {
 }
 
 @Composable
-private fun PublicNameField(name: String, onChange: (String) -> Unit, enabled: Boolean, imeAction: ImeAction = ImeAction.Default) {
+private fun PublicNameField(
+    name: String,
+    onChange: (String) -> Unit,
+    enabled: Boolean,
+    error: AuthUiError?,
+    imeAction: ImeAction = ImeAction.Default,
+) {
     OutlinedTextField(
         value = name,
         onValueChange = onChange,
         label = { Text(stringResource(R.string.auth_public_name)) },
-        supportingText = { Text(stringResource(R.string.auth_name_helper)) },
+        isError = error != null,
+        supportingText = fieldMessage(error, R.string.auth_name_helper),
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
         singleLine = true,
         enabled = enabled,
@@ -451,35 +479,55 @@ private fun GoogleSignInButton(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+private fun authErrorText(error: AuthUiError): String = when (error) {
+    AuthUiError.InvalidInput -> stringResource(R.string.auth_error_input)
+    AuthUiError.WrongCode -> stringResource(R.string.auth_error_code)
+    AuthUiError.MailDeliveryUnavailable -> stringResource(R.string.auth_error_mail_delivery)
+    AuthUiError.CodeCooldown -> stringResource(R.string.auth_error_code_cooldown)
+    AuthUiError.WrongKey -> stringResource(R.string.auth_error_key)
+    AuthUiError.ExpiredCode -> stringResource(R.string.auth_error_expired)
+    AuthUiError.LockedCode -> stringResource(R.string.auth_error_locked)
+    AuthUiError.SessionExpired -> stringResource(R.string.auth_error_session)
+    AuthUiError.Suspended -> stringResource(R.string.auth_error_suspended)
+    AuthUiError.Deleted -> stringResource(R.string.auth_error_deleted)
+    AuthUiError.RevendasRenewal -> stringResource(R.string.auth_error_revendas_renewal)
+    AuthUiError.PautaRenewal -> stringResource(R.string.auth_error_pauta_renewal)
+    AuthUiError.Offline -> stringResource(R.string.auth_error_offline)
+    AuthUiError.ProviderDenied -> stringResource(R.string.auth_error_provider)
+    AuthUiError.SecureStorage -> stringResource(R.string.auth_error_secure_storage)
+    AuthUiError.Unknown -> stringResource(R.string.auth_error_unknown)
+    AuthUiError.InvalidName -> stringResource(R.string.auth_error_public_name)
+    AuthUiError.AddressLinked -> stringResource(R.string.auth_error_address_linked)
+    AuthUiError.RecoveryNoAccount -> stringResource(R.string.auth_error_recovery_no_account)
+    AuthUiError.ProviderEmailInUse -> stringResource(R.string.auth_error_provider_email_in_use)
+    AuthUiError.ReauthenticationRequired -> stringResource(R.string.auth_error_fresh_login)
+    AuthUiError.EmailLoginRetired -> stringResource(R.string.auth_error_email_login_retired)
+    AuthUiError.GoogleUnavailable -> stringResource(R.string.auth_error_google_unavailable)
+    AuthUiError.GoogleNoAccount -> stringResource(R.string.auth_error_google_no_account)
+    AuthUiError.InvalidEmail -> stringResource(R.string.auth_error_email)
+    AuthUiError.InvalidKeyFormat -> stringResource(R.string.auth_error_key_format)
+    AuthUiError.UsedCode -> stringResource(R.string.auth_error_code_used)
+    is AuthUiError.TooManyRequests -> error.minutes?.let { stringResource(R.string.auth_error_too_many_minutes, it) }
+        ?: stringResource(R.string.auth_error_too_many)
+    AuthUiError.SignupsFull -> stringResource(R.string.auth_error_signups_full)
+    AuthUiError.DeviceLimit -> stringResource(R.string.auth_error_device_limit)
+    AuthUiError.ServerUnavailable -> stringResource(R.string.auth_error_server)
+    AuthUiError.LastOwner -> stringResource(R.string.auth_error_last_owner)
+    AuthUiError.OtherAccount -> stringResource(R.string.auth_error_other_account)
+}
+
+/** What sits under a field: its error, or the help text when there is none. */
+private fun fieldMessage(error: AuthUiError?, helper: Int?): (@Composable () -> Unit)? = when {
+    error != null -> { { Text(authErrorText(error), modifier = Modifier.liveRegionSemantics()) } }
+    helper != null -> { { Text(stringResource(helper)) } }
+    else -> null
+}
+
+@Composable
 internal fun AuthError(state: AuthUiState, onDismiss: () -> Unit) {
     state.error?.let { error ->
-        val resource = when (error) {
-            AuthUiError.InvalidInput -> R.string.auth_error_input
-            AuthUiError.WrongCode -> R.string.auth_error_code
-            AuthUiError.MailDeliveryUnavailable -> R.string.auth_error_mail_delivery
-            AuthUiError.CodeCooldown -> R.string.auth_error_code_cooldown
-            AuthUiError.WrongKey -> R.string.auth_error_key
-            AuthUiError.ExpiredCode -> R.string.auth_error_expired
-            AuthUiError.LockedCode -> R.string.auth_error_locked
-            AuthUiError.SessionExpired -> R.string.auth_error_session
-            AuthUiError.Suspended -> R.string.auth_error_suspended
-            AuthUiError.Deleted -> R.string.auth_error_deleted
-            AuthUiError.RevendasRenewal -> R.string.auth_error_revendas_renewal
-            AuthUiError.PautaRenewal -> R.string.auth_error_pauta_renewal
-            AuthUiError.Offline -> R.string.auth_error_offline
-            AuthUiError.ProviderDenied -> R.string.auth_error_provider
-            AuthUiError.SecureStorage -> R.string.auth_error_secure_storage
-            AuthUiError.Unknown -> R.string.auth_error_unknown
-            AuthUiError.InvalidName -> R.string.auth_error_public_name
-            AuthUiError.AddressLinked -> R.string.auth_error_address_linked
-            AuthUiError.RecoveryNoAccount -> R.string.auth_error_recovery_no_account
-            AuthUiError.ProviderEmailInUse -> R.string.auth_error_provider_email_in_use
-            AuthUiError.ReauthenticationRequired -> R.string.auth_error_fresh_login
-            AuthUiError.EmailLoginRetired -> R.string.auth_error_email_login_retired
-            AuthUiError.GoogleUnavailable -> R.string.auth_error_google_unavailable
-        }
         Text(
-            text = stringResource(resource),
+            text = authErrorText(error),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.liveRegionSemantics(),

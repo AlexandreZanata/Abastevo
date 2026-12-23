@@ -157,7 +157,7 @@ def exercise(browser, screenshots=None):
     expect(page.locator("#invitation-card")).to_be_visible()
     expect(page.locator("#request-pilot")).to_have_attribute("href", "/empresas/criar/")
     check_layout(page, "#login-view")
-    page.locator("#account-key").fill("synthetic-account-key")
+    page.locator("#account-key").fill("a" * 32)
     page.locator("#account-key").press("Enter")
     expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
     expect(page.locator("#invitation-code")).to_have_value("")

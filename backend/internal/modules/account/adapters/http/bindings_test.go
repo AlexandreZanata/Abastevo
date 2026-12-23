@@ -136,7 +136,8 @@ func TestFailMapsBindingErrors(t *testing.T) {
 		{domain.ErrBindingInvalid, 400, "account.binding-invalid"},
 		{domain.ErrKeyUnavailable, 503, "account.key-unavailable"},
 		{domain.ErrKeyProofDenied, 401, "account.key-proof-denied"},
-		{errors.New("account: key proof denied by stub"), 401, "account.code-unknown"},
+		// Still refused, but as an outage: 401 would sign the caller out.
+		{errors.New("account: a failure no rule names"), 503, "account.unavailable"},
 	}
 	for _, tc := range cases {
 		req := httptest.NewRequest("POST", "/v1/accounts/bindings/bind", nil)

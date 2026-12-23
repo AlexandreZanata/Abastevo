@@ -14,6 +14,7 @@ code and its tests are the final word on what ships today.
 - [Portal design system](portal-design-system.md): the frame, menu, search and page rules of every signed-in portal, and how to apply them.
 - [Notifications: in-app inbox, account events and local alerts](notifications.md) and the future push [notification content](notification-content.md).
 - [Device location: city follow and station pre-selection](device-location.md).
+- [Forms, refusals and waiting](forms.md): validation, error messages, retries and terms acceptance in every product.
 - [Share links and App Links](share-links.md): canonical shared URLs, verified app opening and the station fallback page.
 - [Usage funnel and owner overview](usage-funnel.md), [accounts and grants](admin-accounts.md) and the [VPS commands](../operations/owner-overview.md).
 

@@ -142,14 +142,22 @@ def run(browser):
     expect(loc('#price-range')).to_contain_text('R$ 98,85 a R$ 104,85')
     page.select_option('#volume', '50')
     click('#signup summary')
+    # One click checks the whole form: a message that shows up under a field
+    # on the way does not move the button away from the pointer.
+    page.fill('#username', 'Jornal 123!')
+    click('#create button')
+    expect(loc('#username-error')).not_to_be_empty()
+    expect(loc('#agree-error')).not_to_be_empty()
+    expect(loc('#username')).to_be_focused()
+    assert '/v1/accounts/keys' not in CALLS
     page.fill('#username', 'Jornal123')
     page.check('#agree')
     click('#create button')
     expect(loc('#new-key')).to_have_value(SECRET)
-    click('#created button')
+    click('#created button[type=submit]')
     assert '/v1/accounts/keys/login' not in CALLS
     page.check('#saved')
-    click('#created button')
+    click('#created button[type=submit]')
     expect(loc('#checkout')).to_be_visible()
     expect(loc('#new-key')).to_have_value('')
     click('#checkout')

@@ -48,3 +48,17 @@ test('definitive history denial after resend acknowledgement clears delivery and
  const f=fixture({async invitations(){if(denied)throw new ApiError('denied');return {items:[base],nextCursor:''};},async invitationAction(){denied=true;return {invitation:{...base,id:uuid(7)},delivery:{code:'AIN1.synthetic-new-private',link:'synthetic-link'}};}});
  await f.c.open(authority);await f.c.openEmployee(employee.id);await f.c.invitationAction(base.id,'resend');assert.equal(f.c.state.phase,'denied');assert.equal(f.c.state.delivery,null);assert.equal(f.c.state.employee,null);assert.deepEqual(f.c.state.employees,[]);
 });
+test('a refused invitation says why and keeps the records; only a lost access closes them',async()=>{
+ const issue=async error=>{const f=fixture({issue:async()=>{throw error;}});await f.c.open(authority);await f.c.openEmployee(employee.id);await f.c.issue([{role:'DRIVER',scope:'SELF'}]);return f.c;};
+ for(const [error,text,retryable] of [
+  [new ApiError('denied','LIMIT_REACHED'),/limite contratado/,false],[new ApiError('denied','ORG_SUSPENDED'),/empresa está suspensa/,false],[new ApiError('denied','ORG_ARCHIVED'),/arquivada/,false],
+  [new ApiError('denied','ENTITLEMENT_REQUIRED'),/não está liberada/,false],[new ApiError('conflict','EMPLOYEE_HAS_ACCESS'),/já tem acesso/,false],
+  [new ApiError('limited','RATE_LIMITED',[],null,{retryAfter:300}),/Espere 5 minutos/,true],[new ApiError('invalid','VALIDATION_FAILED'),/não aceitou os dados/,false]]){
+  const c=await issue(error);assert.equal(c.state.phase,'failed');assert.match(c.state.message,text);assert.equal(c.retryable,retryable,error.code);assert.equal(c.state.employee.id,employee.id);assert.equal(c.state.employees.length,1);
+ }
+ for(const [error,text] of [[new ApiError('denied','FORBIDDEN'),/não pôde ser confirmado/],[new ApiError('denied','MEMBERSHIP_SUSPENDED'),/está suspenso/]]){
+  const c=await issue(error);assert.equal(c.state.phase,'denied');assert.match(c.state.message,text);assert.equal(c.state.employee,null);assert.deepEqual(c.state.employees,[]);
+ }
+ const f=fixture({create:async()=>{throw new ApiError('invalid','VALIDATION_FAILED',['registration_number'],null,{reasons:{registration_number:'DUPLICATE'}});}});await f.c.open(authority);
+ await f.c.create({display_name:'Synthetic employee',registration_number:'SYN-4',work_email:'',work_phone:'',job_title:'',home_unit_id:''},false);assert.match(f.c.state.message,/matrícula já está em outro cadastro/);
+});

@@ -1,6 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { Advances, ENTRY, most, SITUATION } from './advances.js';
 import { CATEGORY } from './budgets.js';
+import { dayField } from './companyday.js';
 import { cents } from './expensereviews.js';
 import { dateTime, money } from './format.js';
 import { controls } from './privatepanel.js';
@@ -8,8 +9,6 @@ import { MEANS } from './reimbursements.js';
 
 const date = (value: string) => value.split('-').reverse().join('/');
 const local = (value: string) => value.padStart(3, '0').replace(/(\d{2})$/, ',$1');
-// The day of this device; the server applies the company's own calendar.
-const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const OUTSIDE = '\nO Abastevo não movimenta dinheiro: confirme só se isso já aconteceu.';
 
 export function mountAdvances(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
@@ -67,6 +66,9 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
   const reason = input(undoing, 'reason', 'Motivo do estorno'); reason.maxLength = 280;
   button(undo, 'undo', 'Registrar estorno');
   let shown: Advances['state']['detail'] = null, offered = false;
+  const today = () => c.today;
+  const giftDay = dayField(givenOn, today, () => ({ first: '2000-01-01', early: 'Esta data é antiga demais. Confira o ano.' }));
+  const returnDay = dayField(returnedOn, today, () => ({ first: shown?.day ?? '', early: 'O dinheiro foi entregue em ' + date(shown?.day ?? '') + '. A devolução não pode ter data anterior.' }));
 
   // A settlement happens on the day it is recorded, so its day is not repeated.
   const line = (e: Advances['state']['items'][number]['entries'][number]) =>
@@ -80,7 +82,7 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
       const kept = employee.value;
       options(employee, { '': 'Selecione o funcionário', ...Object.fromEntries(state.people.map(p => [p.id, p.name])) });
       employee.value = state.people.some(p => p.id === kept) ? kept : '';
-      if (!offered) { giving.reset(); givenOn.value = givenOn.max = today(); }
+      if (!offered) { giving.reset(); giftDay.offer(c.today); }
     }
     rows.replaceChildren(); rows.hidden = !state.items.length; next.hidden = !state.cursor;
     for (const item of state.items) {
@@ -107,7 +109,7 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
         options(cost, { '': 'Selecione a despesa', ...Object.fromEntries(current.costs.map(x => [x.id, CATEGORY[x.category] + ' de ' + date(x.day) + ' · falta pagar ' + money(x.left)])) });
         options(entry, { '': 'Selecione o registro', ...Object.fromEntries(current.entries.filter(e => e.open).map(e => [e.id, [ENTRY[e.part], money(e.amount), e.cost || date(e.day)].join(' · ')])) });
         settled.value = ''; returned.value = local(current.open);
-        returnedOn.min = current.day; returnedOn.max = returnedOn.value = today();
+        returnDay.offer(c.today);
       }
     }
     const usable = !!current && c.active && current.open !== '0';
@@ -118,6 +120,7 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
     if (changed && current) name.focus();
     else if (state.giving && !offered) employee.focus();
     offered = state.giving;
+    (state.giving ? giftDay : returnDay).refuse(c.refusedDay);
   }
   const c = new Advances(api, draw, lost);
   retry.onclick = () => { void c.retry(); };

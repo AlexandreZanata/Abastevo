@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,9 @@ func TestAccessBoundary(t *testing.T) {
 		Validate: func(_ context.Context, family, token string) (string, error) {
 			if family == "session" && token == "valid" {
 				return "account", nil
+			}
+			if token == "outage" {
+				return "", httpapi.ErrProofUnavailable
 			}
 			return "", errors.New("expired")
 		},
@@ -35,6 +39,7 @@ func TestAccessBoundary(t *testing.T) {
 	}{
 		{"checkout", proof, origin, 503}, {"portal", proof, origin, 503}, {"status", proof, "", 403}, {"status", proof, "https://example.invalid", 403},
 		{"status", `{"family_id":"session","access_token":"bad"}`, origin, 401},
+		{"status", `{"family_id":"session","access_token":"outage"}`, origin, 503},
 		{"status", `{"family_id":"session","access_token":"bad","access_token":"valid"}`, origin, 400},
 		{"checkout", `{"family_id":"session","access_token":"valid","price":1}`, origin, 400},
 		{"proposals", proof, origin, 400}, {"logout", proof, origin, 204}, {"logout?sid=1", proof, origin, 400}, {"revoke", strings.Repeat("x", 4100), origin, 413},

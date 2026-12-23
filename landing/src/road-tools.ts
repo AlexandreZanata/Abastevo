@@ -5,7 +5,7 @@
  * /v1/road-costs; every typed value keeps working when that request fails.
  */
 
-import { decimalText, fill, loadList, make, moneyText, plain, readRoadStrings, setupCombobox, type Combobox, type Dict, type Option, type RoadStrings } from './road-lib.js';
+import { decimalText, fill, loadList, make, moneyText, plain, readRoadStrings, setupCombobox, within, type Combobox, type Dict, type Option, type RoadStrings } from './road-lib.js';
 import { parseDecimal } from './tools.js';
 
 export interface Toll {
@@ -162,7 +162,7 @@ class NoResultError extends Error {
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  const response = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: within(16) });
   if (response.status === 400 || response.status === 404 || response.status === 422) throw new NoResultError(response.status);
   if (!response.ok) throw new Error(String(response.status));
   return await response.json() as T;

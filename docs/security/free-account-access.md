@@ -173,7 +173,7 @@ mail for the whole country every hour, and send that mail to third parties.
 - When the database refuses a statement, cannot be reached or is too slow, every
   account route answers 503 `account.unavailable` and never 401: a 401 says that
   the proof is wrong, and a person with a good key or session would sign in again
-  during an outage.
+  during an outage. Any other failure that no rule names answers the same 503.
 - The client address comes from the trusted-proxy resolver used by the
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy

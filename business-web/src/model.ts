@@ -7,7 +7,7 @@ export type OrganizationState = 'ACTIVE' | 'PENDING_SETUP' | 'SUSPENDED' | 'ARCH
 export interface Organization { id: string; name: string; membershipId: string; state?: OrganizationState; reason?: string; dataMode?: DataMode }
 export interface MembershipSnapshot { accountId: string; organizations: Organization[]; suspended?: string[] }
 export interface InvitationGrant { role: string; scope: 'ORG' | 'SELF' }
-export interface Authority { accountId: string; organization: Organization; permissions?: string[]; scoped?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number }
+export interface Authority { accountId: string; organization: Organization; permissions?: string[]; scoped?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number; timeZone?: string }
 // `scoped` are the permissions held only over some units, cost centres, teams or
 // vehicles: the lists show that part, and the server decides each record again.
 export function may(authority: Authority | null | undefined, key: string): boolean {

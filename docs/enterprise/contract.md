@@ -9780,6 +9780,17 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-422 — The trip comes back at noon.** Carla returns a trip of João because the
   stop has no explanation. João opens the notices of the company and reads that a trip of
   his came back. He opens it in his trips, reads the reason, corrects it and sends it again.
+- **B-BR-EMP-846 — Today is the day of the company.** The day of an advance, of a return
+  and of a payment to an employee or a supplier is a calendar day in the time zone of the
+  company, for every person, wherever the device is. The company context names that zone,
+  and the panel offers and accepts days up to that today. The server decides. It refuses a
+  later day as `AFTER_TODAY` and a day before the record it belongs to as `TOO_EARLY`,
+  both naming the field, only when the rest of the entry is right. The panel explains the
+  refusal under the date and keeps what was typed, and nothing is recorded.
+- **BUC-EMP-423 — Half past midnight in Brasília.** Carla works from Brasília for a company
+  in Manaus. At 00:30 of 23/12 she records an advance and the form offers 22/12, the day of
+  the company. She changes it to 23/12 and reads under the date that the company is still
+  in 22/12. She corrects the date and the advance is recorded once.
 - **BUC-EMP-337 — Inspect an official price change in a company watch.** A permitted member creates a watch from a published baseline. A repeated evaluation or an unchanged comparison adds no notice. A later comparable observation settles its revision once. A missing sample or withdrawn source cannot publish a price change.
 
 - **B-BR-EMP-627 — Build market comparisons from an explicit admitted basis (EMP-DATA-006).** A private export names two exact prepared regional revisions and one fuel. The company proof and export and Data read permissions are independent of a Data API key. The current active Data plan admits both inputs and their current redistribution reviews must cover each revision. The service checks these facts at request, build and delivery. It reports source, coverage, method and limits. A temporal comparison uses the same geography and non-overlapping survey periods, while a geographic comparison uses the same dates. Both require the same measurement method, fuel and unit and adequate station counts. An exact difference of station means describes the sample. It has no projected savings or company-price input.

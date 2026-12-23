@@ -72,7 +72,7 @@ func TestReimbursementIsPaidOnceAndReversedOnce(t *testing.T) {
 	call(finance, path+"/pay", pay(1, "3251"), 422, "VALIDATION_FAILED")
 	future := pay(1, "1")
 	future["paid_on"] = time.Now().AddDate(0, 0, 3).Format(time.DateOnly)
-	call(finance, path+"/pay", future, 422, "VALIDATION_FAILED")
+	matrixCall(t, fx, router, finance, base+path+"/pay", future, 422, "VALIDATION_FAILED", "paid_on:AFTER_TODAY", nil)
 	call(finance, "/reimbursements/"+company+"/pay", pay(1, "1"), 404, "NOT_FOUND")
 	call(finance, "/reimbursements/"+onboardingID(t)+"/read", map[string]any{}, 404, "NOT_FOUND")
 	matrixCall(t, fx, router, auditor, base+path+"/pay", pay(1, "1"), 403, "FORBIDDEN", "fin.payment.record", nil)

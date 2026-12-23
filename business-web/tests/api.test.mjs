@@ -97,3 +97,32 @@ test('organization setup routes are allowlisted and only registered refusal code
  const g=fixture(path=>path.endsWith('/keys/login')?json(proof):path.includes('/session/')?json({...view(),csrf_token:csrf}):json({error:{code:'ORG_SETUP_INCOMPLETE',message:'PRIVATE',details:[{field:'name',code:'REQUIRED'},{field:'PRIVATE-IDENTITY',code:'PRIVATE'}]}},409));await g.api.signIn('key');await assert.rejects(g.api.privatePost(`/v1/orgs/${uuid(2)}/organization/activate`,{}),e=>e.code==='ORG_SETUP_INCOMPLETE'&&e.fields.join(',')==='name'&&!JSON.stringify(e).includes('PRIVATE'));
  assert.equal(new ApiError('invalid','PRIVATE-CODE',['PRIVATE-IDENTITY']).code,'');
 });
+test('sign-in refusals keep their registered account code, the wait and the difference between silence and an outage',async()=>{
+ const refusal=(code,status,headers={})=>()=>new Response(JSON.stringify({error:{code,message:'PRIVATE'}}),{status,headers:{'Content-Type':'application/json',...headers}});
+ const attempt=async(login,plane)=>{const f=fixture(login,plane);try{await f.api.signIn('key');}catch(e){assert.equal(f.api.authenticated,false);assert.equal(JSON.stringify(e).includes('PRIVATE'),false);return e;}assert.fail('Sign-in was not refused');};
+ for(const [code,status,kind] of [['account.key-invalid',401,'unauthenticated'],['account.account-suspended',403,'denied'],['account.account-deleted',410,'denied']]){
+  const e=await attempt(refusal(code,status));assert.deepEqual([e.kind,e.code],[kind,code]);
+ }
+ const budget=await attempt(refusal('account.session-budget-exhausted',429,{'Retry-After':'60'}));assert.deepEqual([budget.kind,budget.code,budget.retryAfter],['limited','account.session-budget-exhausted',60]);
+ const rate=await attempt(refusal('account.client-rate-limited',429,{'Retry-After':'125'}));assert.deepEqual([rate.kind,rate.code,rate.retryAfter],['limited','',125]);
+ const edge=await attempt(()=>new Response('<html>',{status:429,headers:{'Retry-After':'Wed, 21 Oct 2026 07:28:00 GMT'}}));assert.deepEqual([edge.kind,edge.retryAfter],['limited',0]);
+ const probed=await attempt(undefined,()=>new Response('',{status:429,headers:{'Retry-After':'30'}}));assert.deepEqual([probed.kind,probed.retryAfter],['limited',30]);
+ const down=await attempt(refusal('account.unavailable',503));assert.deepEqual([down.kind,down.noAnswer],['unavailable',false]);
+ const garbled=await attempt(()=>new Response('not json',{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}}));assert.deepEqual([garbled.kind,garbled.noAnswer],['unavailable',false]);
+ for(const e of [await attempt(()=>Promise.reject(new TypeError('PRIVATE'))),await attempt(undefined,()=>Promise.reject(new TypeError('PRIVATE')))])assert.deepEqual([e.kind,e.noAnswer],['unavailable',true]);
+});
+test('the three requests of a sign-in share one limit that reads as silence, never as a cancellation',async()=>{
+ const timeout=AbortSignal.timeout;const limits=[];const shared=new AbortController();
+ try{
+  AbortSignal.timeout=ms=>{limits.push(ms);return limits.length===1?shared.signal:new AbortController().signal;};
+  const f=fixture((path,init)=>path.endsWith('/keys/login')?json(proof):new Promise((_,no)=>init.signal.addEventListener('abort',()=>no(init.signal.reason))));
+  const login=f.api.signIn('key');while(f.calls.length<3)await new Promise(setImmediate);
+  assert.ok(limits[0]<30_000);assert.equal(limits.filter(ms=>ms===limits[0]).length,1);
+  shared.abort(new DOMException('late','TimeoutError'));
+  await assert.rejects(login,e=>e.kind==='unavailable'&&e.noAnswer===true);assert.equal(f.api.authenticated,false);
+ }finally{AbortSignal.timeout=timeout;}
+});
+test('only registered range codes of known fields reach the text beside a setting',async()=>{
+ const f=fixture(path=>path.endsWith('/keys/login')?json(proof):path.includes('/session/')?json({...view(),csrf_token:csrf}):json({error:{code:'VALIDATION_FAILED',details:[{field:'policies.intake_window_days',code:'RANGE_0_60'},{field:'reason',code:'PRIVATE'},{field:'PRIVATE',code:'RANGE_1_3'}]}},422));
+ await f.api.signIn('key');await assert.rejects(f.api.privatePost(`/v1/orgs/${uuid(2)}/settings/change`,{}),e=>{assert.deepEqual({...e.reasons},{'policies.intake_window_days':'RANGE_0_60'});assert.deepEqual([...e.fields],['policies.intake_window_days','reason']);return e.kind==='invalid';});
+});
