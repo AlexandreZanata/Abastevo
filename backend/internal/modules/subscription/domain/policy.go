@@ -164,6 +164,16 @@ func Evaluate(s *Snapshot, now time.Time, live bool) Status {
 	return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 }
 
+// laterEnd is the end of the merged access. Only a source that gives access
+// has a say: without one, current is the date of a purchase that was refunded,
+// is on hold or lost its proof, and a client would keep Premium until then.
+func laterEnd(current *time.Time, until time.Time, active bool) *time.Time {
+	if active && current != nil && !until.After(*current) {
+		return current
+	}
+	return &until
+}
+
 func mergeWeb(result Status, s *Snapshot, now time.Time) Status {
 	if len(s.WebCapabilities) == 0 || s.WebValidUntil.IsZero() || !now.Before(s.WebValidUntil) {
 		return result
@@ -186,9 +196,7 @@ func mergeWeb(result Status, s *Snapshot, now time.Time) Status {
 		result.Reason = "verified-web"
 	}
 	until := s.WebValidUntil.UTC()
-	if result.ValidUntil == nil || until.After(*result.ValidUntil) {
-		result.ValidUntil = &until
-	}
+	result.ValidUntil = laterEnd(result.ValidUntil, until, hadPlay)
 	result.Tiers = append(result.Tiers, TierStatus{Tier: "PRO", Source: "web", ValidUntil: &until})
 	return result
 }
@@ -223,10 +231,7 @@ func mergeAdmin(result Status, s *Snapshot, now time.Time) Status {
 	if unbounded {
 		result.ValidUntil = nil
 	} else if !s.AdminValidUntil.IsZero() {
-		until := s.AdminValidUntil.UTC()
-		if result.ValidUntil == nil || until.After(*result.ValidUntil) {
-			result.ValidUntil = &until
-		}
+		result.ValidUntil = laterEnd(result.ValidUntil, s.AdminValidUntil.UTC(), hadAny)
 	}
 	result.Tiers = append(result.Tiers, s.Tiers...)
 	return result

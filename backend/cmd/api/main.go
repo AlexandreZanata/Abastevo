@@ -1346,11 +1346,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		return clouddomain.ErrUnavailable
 	}
-	// Without configured payment ports only admin grants unlock (ENT-10);
-	// Play and web rows keep unlocking nothing in that state.
+	// Without configured payment ports only admin grants (ENT-10) and time
+	// earned with ads or coins (B-BR-COIN-16) unlock; Play and web rows keep
+	// unlocking nothing in that state.
 	requireCapability := func(ctx context.Context, tx pgx.Tx, owner, capability string) error {
 		if !premiumService.Configured() {
-			return premiumStore.RequireAdminCapability(ctx, tx, owner, capability)
+			return premiumStore.RequireOwnGrant(ctx, tx, owner, capability)
 		}
 		return premiumStore.RequireCapability(ctx, tx, owner, capability)
 	}
@@ -1464,25 +1465,19 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}.RegisterRoutes(router)
 	driverStore := driveradapters.NewWithLedger(pool.Underlying(), cloudadapters.RequireDriverOwnedVehicle, ledgeradapters.RequireDriverLedgerCost)
 	driverStore.SetPaid(func(ctx context.Context, tx pgx.Tx, owner string) error {
-		if !premiumService.Configured() {
-			return driverapp.ErrDenied
-		}
-		if err := premiumStore.RequireCapability(ctx, tx, owner, "professional.write"); err != nil {
+		if err := requireCapability(ctx, tx, owner, "professional.write"); err != nil {
 			return driverapp.ErrDenied
 		}
 		return nil
 	})
 	driverReports := &driverapp.ReportService{Store: driverStore, Snapshots: driveradapters.NewReportStore(pool.Underlying()), Now: time.Now}
 	driverReports.Paid = func(ctx context.Context, owner string) error {
-		if !premiumService.Configured() {
-			return driverapp.ErrDenied
-		}
 		tx, err := pool.Underlying().Begin(ctx)
 		if err != nil {
 			return driverapp.ErrUnavailable
 		}
 		defer tx.Rollback(ctx)
-		if err := premiumStore.RequireCapability(ctx, tx, owner, "professional.report"); err != nil {
+		if err := requireCapability(ctx, tx, owner, "professional.report"); err != nil {
 			return driverapp.ErrDenied
 		}
 		if err := tx.Commit(ctx); err != nil {

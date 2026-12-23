@@ -46,9 +46,9 @@ func newCoinsAPI(t *testing.T) coinsAPI {
 }
 
 // start runs one more API process on the same database.
-func (c coinsAPI) start(t *testing.T, enabled string) *e2e.Target {
+func (c coinsAPI) start(t *testing.T, enabled string, env ...string) *e2e.Target {
 	t.Helper()
-	api, _ := startAPIProcess(t, c.runDSN, append(c.stack.Env(), "ANPFUEL_COINS_ENABLED="+enabled)...)
+	api, _ := startAPIProcess(t, c.runDSN, append(append(c.stack.Env(), "ANPFUEL_COINS_ENABLED="+enabled), env...)...)
 	return &e2e.Target{API: api.base, Stack: c.stack, Operator: e2e.Operator{Pool: c.owner}}
 }
 
@@ -180,6 +180,39 @@ func TestCoinsRoutesThroughTheComposedAPI(t *testing.T) {
 			t.Errorf("second exchange until %s, want seven days after %s (B-BR-COIN-16)", two, one)
 		}
 		exchange().Refused(http.StatusConflict, "coins.insufficient")
+	})
+
+	// B-BR-COIN-16: the routes of the bundle accept what the coins bought, also
+	// while no store is configured.
+	t.Run("without a store", func(t *testing.T) {
+		store := []string{"ANPFUEL_DRIVER_ENABLED=true"}
+		none := append(slices.Clone(store), "ANPFUEL_PLAY_PACKAGE_NAME=", "ANPFUEL_PLAY_PRODUCTS=", "ANPFUEL_PLAY_SERVICE_ACCOUNT_FILE=",
+			"ANPFUEL_PLAY_PUSH_SUBSCRIPTION=", "ANPFUEL_PLAY_PUSH_AUDIENCE=", "ANPFUEL_PLAY_PUSH_SERVICE_ACCOUNT=")
+		for name, env := range map[string][]string{"store": store, "no store": none} {
+			t.Log(name)
+			api := c.start(t, "true", env...)
+			m := e2e.NewMember(t, api)
+			// The report checks the access first and then this wrong period.
+			report := e2e.Body{"vehicle_id": e2e.NewID(t), "timezone": "UTC", "period": "NEVER", "anchor": "2026-10-26", "basis": "ODOMETER"}
+			paid := map[string]e2e.Answer{}
+			use := func() {
+				t.Helper()
+				paid["cloud"] = m.Signed("/v1/cloud/devices", e2e.Body{})
+				paid["report"] = m.Signed("/v1/driver/reports/build", report)
+			}
+			m.Signed("/v1/cloud/consent", e2e.Body{"datasets": []string{"vehicles"}, "enabled": true}).Want(http.StatusOK)
+			use()
+			paid["cloud"].Refused(http.StatusForbidden, "cloud.capability-or-consent-required")
+			paid["report"].Refused(http.StatusForbidden, "driver.capability-required")
+			m.Signed(join, accept(e2e.NewID(t))).Want(http.StatusOK)
+			if err := api.Operator.CoinsPast(t.Context(), m.ID, 5); err != nil {
+				t.Fatal(err)
+			}
+			m.Signed(redeem, e2e.Body{"operation_id": e2e.NewID(t), "offer": "premium-7d"}).Want(http.StatusOK)
+			use()
+			paid["cloud"].Want(http.StatusOK)
+			paid["report"].Refused(http.StatusBadRequest, "driver.invalid")
+		}
 	})
 
 	// B-BR-COIN-25: the session alone opens the own place, and no other one.

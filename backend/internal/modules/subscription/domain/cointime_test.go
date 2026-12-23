@@ -68,6 +68,27 @@ func TestCoinsSourceMergesAsAdditivePremium(t *testing.T) {
 	if lapsed := Evaluate(&Snapshot{State: Expired, ValidUntil: adNow.Add(-time.Hour), CoinValidUntil: until}, adNow, true); len(lapsed.Capabilities) != len(PremiumCapabilities()) || !lapsed.ValidUntil.Equal(until) {
 		t.Fatalf("lapsed purchase: %+v", lapsed)
 	}
+	// A purchase that gives no access gives no date either.
+	for name, purchase := range map[string]Snapshot{
+		"revoked": {State: Revoked, VerifiedAt: adNow}, "hold": {State: Hold, VerifiedAt: adNow}, "paused": {State: Paused, VerifiedAt: adNow},
+		"pending": {State: Pending, VerifiedAt: adNow}, "retired": {State: Active, VerifiedAt: adNow, Retired: true}, "stale": {State: Active},
+	} {
+		purchase.ValidUntil = adNow.Add(300 * 24 * time.Hour)
+		for source, change := range map[string]func(*Snapshot){
+			"coins": func(s *Snapshot) { s.CoinValidUntil = until }, "ads": func(s *Snapshot) { s.AdValidUntil = until },
+			"web":   func(s *Snapshot) { s.WebCapabilities, s.WebValidUntil = PremiumCapabilities(), until },
+			"admin": func(s *Snapshot) { s.AdminCapabilities, s.AdminValidUntil = PremiumCapabilities(), until },
+		} {
+			s := purchase
+			change(&s)
+			if got := Evaluate(&s, adNow, true); got.State != Active || got.ValidUntil == nil || !got.ValidUntil.Equal(until) {
+				t.Errorf("%s purchase with %s: %s until %v, want %v", name, source, got.State, got.ValidUntil, until)
+			}
+		}
+		if got := Evaluate(&purchase, adNow, true); len(got.Capabilities) != 0 || got.ValidUntil == nil || !got.ValidUntil.Equal(purchase.ValidUntil) {
+			t.Errorf("%s purchase alone lost its own date: %+v", name, got)
+		}
+	}
 	admin := Evaluate(&Snapshot{CoinValidUntil: until, AdminCapabilities: PremiumCapabilities(), Tiers: []TierStatus{{Tier: "PRO", Source: "admin"}}}, adNow, true)
 	if admin.ValidUntil != nil || len(admin.Tiers) != 2 {
 		t.Fatalf("admin plus coins: %+v", admin)

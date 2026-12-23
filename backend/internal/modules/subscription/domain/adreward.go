@@ -225,9 +225,7 @@ func mergeEarned(result Status, end, now time.Time, source, reason string) Statu
 		result.Reason = reason
 	}
 	until := end.UTC()
-	if result.ValidUntil == nil || until.After(*result.ValidUntil) {
-		result.ValidUntil = &until
-	}
+	result.ValidUntil = laterEnd(result.ValidUntil, until, hadAny)
 	result.Tiers = append(result.Tiers, TierStatus{Tier: "PRO", Source: source, ValidUntil: &until})
 	return result
 }
