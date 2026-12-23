@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import SwiftUI
+import AnpFuelCore
 
 /// Whether this iPhone has a network path, for company pages that ask the server only while connected.
 @MainActor

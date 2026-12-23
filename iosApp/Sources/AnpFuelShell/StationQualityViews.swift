@@ -139,7 +139,7 @@ struct StationQualityView: View {
                 }
                 if catalogLoading { ProgressView().progressViewStyle(.linear) }
                 ForEach(revisions) { item in
-                    Button(item.edition + (item.isCurrent ? " • " + String(localized: "android.quality_current") : "")) { choose(item.id) }
+                    Button(item.edition + (item.isCurrentStream ? " • " + String(localized: "android.quality_current") : "")) { choose(item.id) }
                         .accessibilityAddTraits(item.id == revision ? .isSelected : [])
                         .disabled(!item.isSelectable || loading)
                 }
