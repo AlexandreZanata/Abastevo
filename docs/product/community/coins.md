@@ -54,9 +54,11 @@ moderation decision or a ranking. The program is off until
   the frozen location rules, measures the distance to the station pin and keeps
   only a band on the receipt: `NEAR`, `FAR` or `UNKNOWN`. Coordinates, distance
   and accuracy are never stored or logged. `NEAR` needs a `VERIFIED` fix within
-  150 m of the pin plus the reported accuracy (at most 100 m). A station whose
-  pin does not exist gives `NO_PIN`. For an account that did not join, the
-  server stores no band. A failure to derive the band never refuses the receipt.
+  150 m of the pin plus the reported accuracy (at most 100 m), and the pin may
+  have any quality that the directory shows. A station without a pin gives
+  `NO_PIN` to a fix that passed the same rules; any other fix is `UNKNOWN` there
+  too. For an account that did not join, the server stores no band. A failure to
+  derive the band never refuses the receipt and never gives `NEAR`.
 - **B-BR-COIN-04 — What the visit needs.** `FAR` gives no coins (`too-far`) and
   a missing or `UNKNOWN` band gives no coins (`no-location`). `NO_PIN` goes to
   review (`no-station-pin`). A photo from the system camera, recognized by the
@@ -163,7 +165,10 @@ moderation decision or a ranking. The program is off until
   receipt 90 days after it was made; the ledger keeps the amount and the time. A
   visit that still waits at that age closes with zero coins first (`expired`).
   Deleting the account erases its program data in the same transaction. The
-  account's data export includes it.
+  account's data export includes the membership, the balance, the ledger and the
+  visits with their band, at most the latest 1,000 of each, and says when a list
+  was cut. It leaves out the installation digest and the reasons of a review,
+  which would show how the sample of B-BR-COIN-10 is drawn.
 
 ## Community reads
 
@@ -244,5 +249,24 @@ signed also need the device signature, like a purchase verification.
 | `GET /v1/admin/coins/accounts/{id}` | Program state of one account |
 | `POST /v1/admin/coins/accounts/{id}/suspension` | Suspends or lifts a suspension |
 
+The owner routes answer these stable codes. An account sends at most 30 signed
+commands an hour, from all its phones together.
+
+| Status | Codes |
+|---|---|
+| 400 | `coins.invalid` |
+| 401 | `coins.auth-required`: session, signature or device of another account |
+| 409, joining | `coins.device-in-use`, `coins.terms-outdated`, `coins.not-joined` |
+| 409, exchange | `coins.first-exchange`, `coins.insufficient` (reason `insufficient-balance`), `coins.premium-active`, `coins.premium-bank-full`, `coins.suspended`, `coins.conflict` (operation ID used for something else) |
+| 429 | `coins.quota` with `Retry-After` |
+| 503 | `coins.off`, `coins.unavailable` |
+
 Reviews need the permission `coins.review`; account state and suspension need
 `coins.manage` ([backoffice](../backoffice.md)).
+
+## Worker
+
+The visit is recorded inside the transaction that validates the price, in a
+savepoint. When it fails, the price is still validated and a `coins-visit` job
+of the same transaction records the visit later. A `coins-sweep` job every
+minute settles, releases and forgets up to 100 visits of each step.

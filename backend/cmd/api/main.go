@@ -1094,6 +1094,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	premiumHTTP.RegisterRoutes(router)
+	coins := newCoins(pool.Underlying(), premiumStore, cfg.CoinsEnabled, directoryadapters.NewRepository(pool.Underlying()).FixDistance)
+	coinsHTTP(coins, premiumHTTP, pool.Underlying()).RegisterRoutes(router)
 	// Contributor claims, profiles and the consented public list (ADR-023).
 	// Admin-only routes are mounted below with the shared admin middleware.
 	entitlementStore := entitlementadapters.NewStore(pool.Underlying())
@@ -1588,7 +1590,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		StationDistance: func(ctx context.Context, a, b string) (float64, error) {
 			return directoryRepo.StationPairDistanceM(ctx, a, b)
 		},
-		NewID: newUUID,
+		Presence: coinsPresence(coins, logger),
+		NewID:    newUUID,
 		Attribution: func(ctx context.Context, contributorID string) (string, error) {
 			return identityRegistrar.AttributionToken(ctx, contributorID)
 		},

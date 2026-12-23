@@ -72,6 +72,8 @@ tags:
     description: Unlisted vehicle comparisons and the optional monthly dealer subscription.
   - name: premium
     description: Private optional Premium subscription infrastructure; real payments OFF.
+  - name: coins
+    description: Abastevo Coins of the signed-in driver (B-BR-COIN); off by default and never money.
   - name: admin
     description: Owner administrative session surface; unmounted unless a key hash is configured.
   - name: forum
@@ -11410,6 +11412,271 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/coins/wallet:
+    post:
+      tags: [coins]
+      summary: Coins wallet of the driver
+      operationId: coinsWallet
+      security: []
+      description: >-
+        The whole program state of the account: membership, balance, pending coins, what is left of the
+        day and of the week and when it resets, progress to the first exchange, the offers and the 20 latest
+        visits with their reason codes. It works with the program off, with enabled false, and before joining.
+        Session proof in the body; no request signature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoinsSessionRequest'
+      responses:
+        '200':
+          description: Owner-only program state.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoinsWallet'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: coins.unavailable; retry later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /v1/coins/ledger:
+    post:
+      tags: [coins]
+      summary: Balance entries of the driver
+      operationId: coinsLedger
+      security: []
+      description: >-
+        Immutable balance entries, newest first (B-BR-COIN-14). Send next_before as before for the next page.
+        Session proof in the body; no request signature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoinsLedgerRequest'
+      responses:
+        '200':
+          description: One page of entries.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoinsLedgerPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: coins.unavailable; retry later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /v1/coins/join:
+    post:
+      tags: [coins]
+      summary: Join the program
+      operationId: coinsJoin
+      security: []
+      description: >-
+        Signed command (B-BR-COIN-01, -02). The app sends the installation identifier that it created for this
+        program; the server keeps only its digest. Repeating the command changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoinsJoinRequest'
+      responses:
+        '200':
+          description: The membership after the command.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoinsMembership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: coins.device-in-use when the installation belongs to another account, or coins.terms-outdated when the version is not the one in force.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: coins.quota; more than 30 signed coins commands of this account in one hour. Honor Retry-After.
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1, example: 60}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: coins.off while the program is off (B-BR-COIN-19), or coins.unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /v1/coins/leave:
+    post:
+      tags: [coins]
+      summary: Leave the program
+      operationId: coinsLeave
+      security: []
+      description: >-
+        Signed command that stops earning and location bands at once and keeps the balance. It works with the
+        program off, and repeating it changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoinsSessionRequest'
+      responses:
+        '200':
+          description: The membership after the command.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoinsMembership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: coins.quota; more than 30 signed coins commands of this account in one hour. Honor Retry-After.
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1, example: 60}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: coins.unavailable; retry later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /v1/coins/settings:
+    post:
+      tags: [coins]
+      summary: Turn the public guardian title on or off
+      operationId: coinsSettings
+      security: []
+      description: >-
+        Signed command (B-BR-COIN-24). Off by default. It works with the program off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoinsSettingsRequest'
+      responses:
+        '200':
+          description: The membership after the command.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoinsMembership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: coins.not-joined.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: coins.quota; more than 30 signed coins commands of this account in one hour. Honor Retry-After.
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1, example: 60}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: coins.unavailable; retry later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /v1/coins/redeem:
+    post:
+      tags: [coins]
+      summary: Exchange coins for Premium time
+      operationId: coinsRedeem
+      security: []
+      description: >-
+        Signed command (B-BR-COIN-15, -16). Repeating an operation_id returns the first result and spends
+        nothing. Premium time appears in the Premium status with the source coins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoinsRedeemRequest'
+      responses:
+        '200':
+          description: The exchange, new or repeated.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoinsRedemption'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: coins.insufficient, coins.first-exchange, coins.premium-active, coins.premium-bank-full, coins.suspended, or coins.conflict when the operation_id belongs to another offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: coins.quota; more than 30 signed coins commands of this account in one hour. Honor Retry-After.
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1, example: 60}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: coins.off while the program is off (B-BR-COIN-19), or coins.unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /v1/premium/ad-rewards/offer:
     post:
       tags:
@@ -55580,6 +55847,263 @@ components:
           type: string
           enum: [credited, duplicate, ticket-used, unknown-ticket, expired, account-inactive,
             no-ticket, wrong-unit]
+    CoinsSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token]
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+    CoinsLedgerRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token]
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        before:
+          type: integer
+          format: int64
+          minimum: 1
+          description: next_before of the previous page.
+    CoinsJoinRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, installation_id, terms_version]
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        installation_id:
+          type: string
+          format: uuid
+          description: Random identifier that the app creates for this program. Never an identifier of the phone.
+        terms_version:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9.-]{0,63}$'
+          description: current_terms_version of the wallet, after the driver accepted that text.
+    CoinsSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, show_guardian]
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        show_guardian:
+          type: boolean
+    CoinsRedeemRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, operation_id, offer]
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        operation_id:
+          type: string
+          format: uuid
+        offer:
+          type: string
+          enum: [premium-7d]
+    CoinsMembership:
+      type: object
+      additionalProperties: false
+      required: [joined, joined_at, terms_version, show_guardian, suspended, suspended_until]
+      properties:
+        joined:
+          type: boolean
+        joined_at:
+          type: [string, 'null']
+          format: date-time
+        terms_version:
+          type: string
+          description: The accepted version; empty for an account that never joined.
+        show_guardian:
+          type: boolean
+        suspended:
+          type: boolean
+        suspended_until:
+          description: Null while suspended means that the suspension has no end.
+          type: [string, 'null']
+          format: date-time
+    CoinsLimits:
+      type: object
+      additionalProperties: false
+      description: Use of the current coin day and week in America/Sao_Paulo (B-BR-COIN-09).
+      required: [day_visits, day_limit, day_visits_left, day_resets_at, week_coins, week_limit, week_coins_left,
+        week_resets_at]
+      properties:
+        day_visits: {type: integer, minimum: 0}
+        day_limit: {type: integer, minimum: 1}
+        day_visits_left: {type: integer, minimum: 0}
+        day_resets_at: {type: string, format: date-time}
+        week_coins: {type: integer, minimum: 0}
+        week_limit: {type: integer, minimum: 1}
+        week_coins_left: {type: integer, minimum: 0}
+        week_resets_at: {type: string, format: date-time}
+    CoinsFirstExchange:
+      type: object
+      additionalProperties: false
+      description: Progress of B-BR-COIN-15; credited visits and the different days of them.
+      required: [ready, account_ready_at, visits, visits_needed, days, days_needed]
+      properties:
+        ready: {type: boolean}
+        account_ready_at: {type: string, format: date-time}
+        visits: {type: integer, minimum: 0}
+        visits_needed: {type: integer, minimum: 1}
+        days: {type: integer, minimum: 0}
+        days_needed: {type: integer, minimum: 1}
+    CoinsOffer:
+      type: object
+      additionalProperties: false
+      required: [id, coins, days, available, reason]
+      properties:
+        id: {type: string, enum: [premium-7d]}
+        coins: {type: integer, minimum: 1}
+        days: {type: integer, minimum: 1}
+        available: {type: boolean}
+        reason:
+          type: string
+          enum: [ok, 'off', suspended, first-exchange, insufficient-balance, premium-active, premium-bank-full]
+    CoinsVisit:
+      type: object
+      additionalProperties: false
+      description: >-
+        One photographed price board. OPEN waits ten minutes for the other fuels, PENDING holds coins that
+        are not in the balance yet, CREDITED and CLOSED are final.
+      required: [id, received_at, state, coins, in_review, release_at, closed_at]
+      properties:
+        id: {type: string, format: uuid}
+        station_id:
+          type: string
+          format: uuid
+          description: Absent after 90 days (B-BR-COIN-20).
+        station_name:
+          type: string
+        received_at: {type: string, format: date-time}
+        state: {type: string, enum: [OPEN, PENDING, CREDITED, CLOSED]}
+        coins: {type: integer, minimum: 0, maximum: 20}
+        reason:
+          type: string
+          description: Why a CLOSED visit gave no coins.
+          enum: [price-removed, suspended, blocked, own-station, too-far, no-location, recent-price,
+            daily-limit, station-limit, weekly-limit, review-expired, rejected, fraud, expired]
+        in_review:
+          type: boolean
+          description: A person of the team still looks at the photo.
+        release_at:
+          description: Earliest credit of a PENDING visit without a confirmation; null in every other state.
+          type: [string, 'null']
+          format: date-time
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+    CoinsWallet:
+      type: object
+      additionalProperties: false
+      required: [enabled, policy, current_terms_version, membership, balance, pending_coins, pending_visits,
+        limits, first_exchange, offers, premium_until, visits]
+      properties:
+        enabled: {type: boolean}
+        policy: {type: string, enum: [coins-v1]}
+        current_terms_version: {type: string}
+        membership:
+          $ref: '#/components/schemas/CoinsMembership'
+        balance: {type: integer, minimum: 0}
+        pending_coins: {type: integer, minimum: 0}
+        pending_visits: {type: integer, minimum: 0}
+        limits:
+          $ref: '#/components/schemas/CoinsLimits'
+        first_exchange:
+          $ref: '#/components/schemas/CoinsFirstExchange'
+        offers:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/CoinsOffer'
+        premium_until:
+          description: End of the Premium time bought with coins, while it lasts.
+          type: [string, 'null']
+          format: date-time
+        visits:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/CoinsVisit'
+    CoinsLedgerEntry:
+      type: object
+      additionalProperties: false
+      required: [sequence, kind, coins, balance_after, at]
+      properties:
+        sequence: {type: integer, format: int64, minimum: 1}
+        kind: {type: string, enum: [EARN, REDEEM, REVERSAL]}
+        coins:
+          type: integer
+          description: Positive for EARN, negative for the others.
+        balance_after: {type: integer, minimum: 0}
+        visit_id: {type: string, format: uuid}
+        offer: {type: string}
+        premium_until: {type: string, format: date-time}
+        at: {type: string, format: date-time}
+    CoinsLedgerPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_before]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CoinsLedgerEntry'
+        next_before:
+          description: Null on the last page.
+          type: [integer, 'null']
+          format: int64
+    CoinsRedemption:
+      type: object
+      additionalProperties: false
+      required: [operation_id, offer, balance, premium_until, redeemed_at]
+      properties:
+        operation_id: {type: string, format: uuid}
+        offer:
+          type: object
+          additionalProperties: false
+          required: [id, coins, days]
+          properties:
+            id: {type: string}
+            coins: {type: integer, minimum: 1}
+            days: {type: integer, minimum: 1}
+        balance: {type: integer, minimum: 0}
+        premium_until: {type: string, format: date-time}
+        redeemed_at: {type: string, format: date-time}
     TierStatus:
       type: object
       additionalProperties: false
@@ -55590,7 +56114,7 @@ components:
           enum: [PRO, CONTRIBUTOR, ENTERPRISE]
         source:
           type: string
-          enum: [play, app_store, web, ads, admin]
+          enum: [play, app_store, web, ads, coins, admin]
         valid_until:
           type: [string, 'null']
           format: date-time
