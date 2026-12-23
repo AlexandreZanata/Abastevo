@@ -98,23 +98,19 @@ public struct AbastevoRootView: View {
                         mainFourTabShell
                     }
                 }
-                .fullScreenCover(item: $viewModel.selectedStation) { station in
-                    page { StationDetailSheetView(viewModel: viewModel, station: station) }
+                .pageCover(item: $viewModel.selectedStation) { station in
+                    StationDetailSheetView(viewModel: viewModel, station: station)
                 }
                 .sheet(isPresented: $showsWeeks) {
                     WeekPickerSheetView(viewModel: viewModel, inSheet: true).abastevoDefaults()
                 }
-                .fullScreenCover(item: $viewModel.activeSheet) { sheet in
-                    // As on Android, the company takes the whole screen. It is left by its own back button.
-                    if sheet == .enterpriseHub && viewModel.currentAccountIdOrNil != nil {
-                        sheetDestination(sheet).abastevoDefaults()
-                    } else {
-                        page { sheetDestination(sheet) }
-                    }
-                }
                 .fullScreenCover(item: $viewModel.navigationDestination) { destination in
                     ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()
                 }
+                .holdsPages(at: PagePlace(app: viewModel, level: 0) { page in
+                    AnyView(sheetDestination(page).modifier(AppNotice(viewModel: viewModel)))
+                })
+                .environment(\.tabOpener, TabOpener(open: { openTab($0) }))
             }
         }
         .onOpenURL { url in
@@ -131,6 +127,7 @@ public struct AbastevoRootView: View {
         }
         .task(id: scenePhase == .active && viewModel.hasAcceptedTerms) {
             guard scenePhase == .active, viewModel.hasAcceptedTerms else { return }
+            await viewModel.weatherAlerts.check(on: viewModel)
             await viewModel.personalInbox.evaluateReminders(on: viewModel)
         }
         #endif
@@ -140,6 +137,7 @@ public struct AbastevoRootView: View {
         .onChange(of: viewModel.activeSheet) { _, sheet in
             if sheet != .locationPicker { linkedCity = nil }
         }
+        .onChange(of: viewModel.bannerMessage) { _, message in AppNotice.announce(message) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 viewModel.recheckTerms()
@@ -147,12 +145,14 @@ public struct AbastevoRootView: View {
                 viewModel.premiumStore.foregrounded()
                 viewModel.sendChargingReports()
                 viewModel.driverGPS.verifyOwner()
+                viewModel.driverWork.checkpoint()
                 viewModel.navigation.foregrounded()
                 viewModel.driverAccounting.foregrounded()
                 viewModel.configureTrainingConsent()
                 viewModel.trainingConsent.foregrounded()
                 viewModel.anpSurvey.automaticSyncIfDue()
                 viewModel.publicCatalog.syncIfDue()
+                Task { await viewModel.followCityIfDue() }
             } else {
                 #if os(iOS)
                 if phase == .background {
@@ -160,6 +160,7 @@ public struct AbastevoRootView: View {
                     viewModel.personalInbox.schedule(on: viewModel)
                 }
                 #endif
+                if phase == .background { viewModel.enterprise.unconfirm() }
                 viewModel.trainingConsent.backgrounded()
                 viewModel.driverAccounting.backgrounded()
             }
@@ -170,7 +171,7 @@ public struct AbastevoRootView: View {
             let flags = ProcessInfo.processInfo.arguments
             if InterfaceTestData.isActive, flags.contains("-AbastevoDriveControls") {
                 viewModel.navigationDestination = viewModel.navigation.startInterfaceDrive(
-                    weakSignal: flags.contains("-AbastevoDriveSignalLoss")
+                    weakSignal: flags.contains("-AbastevoDriveSignalLoss"), driving: !flags.contains("-AbastevoDrivePreview")
                 )
             }
             #endif
@@ -182,13 +183,9 @@ public struct AbastevoRootView: View {
         }
     }
 
-    private func page<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
-        AbastevoPage(onSelectTab: { openTab($0) }, content: content)
-    }
-
     /// The bar may be used from a page over other pages, so all of them leave together.
     private func openTab(_ tab: AppTab) {
-        viewModel.activeSheet = nil
+        viewModel.openPages.close(from: 1)
         viewModel.selectedStation = nil
         viewModel.selectTab(tab)
     }
@@ -203,7 +200,11 @@ public struct AbastevoRootView: View {
                     anp: viewModel.anpSurvey,
                     isOffline: viewModel.isOfflineSimulation,
                     signedInAlias: viewModel.signedInAlias,
-                    showsCity: viewModel.selectedTab != .profile,
+                    // Without a city Explore asks for one in the page; Community asks in this field.
+                    showsCity: viewModel.selectedTab == .community
+                        || (viewModel.selectedTab == .explore && viewModel.selectedMunicipality != nil),
+                    showsWeek: viewModel.selectedTab != .explore || !viewModel.exploreShowsCommunity,
+                    showsProfile: viewModel.selectedTab != .profile,
                     onLocationTap: { viewModel.activeSheet = .locationPicker },
                     onWeekTap: { showsWeeks = true },
                     onNotificationsTap: { viewModel.activeSheet = .personalInbox },
@@ -224,12 +225,15 @@ public struct AbastevoRootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(AppNotice(viewModel: viewModel))
 
             AbastevoBottomTabBar(
                 selectedTab: viewModel.selectedTab,
                 onSelectTab: { viewModel.selectTab($0) }
             )
         }
+        // Explore has no field of its own, so a keyboard there belongs to a sheet above it and must not move the page.
+        .ignoresSafeArea(viewModel.selectedTab == .explore ? .keyboard : [], edges: .bottom)
         .environment(\.tabOpener, TabOpener(closesPages: false, open: { openTab($0) }))
     }
 
@@ -254,7 +258,7 @@ public struct AbastevoRootView: View {
             SuggestStationSheetView(viewModel: viewModel)
         case .masterFaq:
             MasterFaqSheetView(app: viewModel, survey: viewModel.anpSurvey)
-                .id(viewModel.officialQualityScope)
+                .freshForAnotherAccount(viewModel.officialQualityScope)
         case .capturePrice:
             CapturePriceSheetView(viewModel: viewModel)
         case .forumFeed:
@@ -279,7 +283,7 @@ public struct AbastevoRootView: View {
             if viewModel.currentAccountIdOrNil == nil {
                 PremiumGuestOverview(host: viewModel) { viewModel.activeSheet = .auth }
             } else {
-                PremiumStoreSheetView(model: viewModel.premiumStore)
+                PremiumStoreSheetView(model: viewModel.premiumStore) { viewModel.activeSheet = .auth }
             }
         case .vehiclesLedger:
             VehiclesAndLedgerSheetView(viewModel: viewModel)
@@ -339,7 +343,7 @@ struct TankFillView: View {
     }
 }
 
-private extension View {
+extension View {
     /// The clock is always light, so every full screen starts with the brand's black band.
     func statusBarStrip() -> some View {
         overlay(alignment: .top) { AbastevoTheme.ink.ignoresSafeArea(edges: .top).frame(height: 0) }

@@ -16,6 +16,8 @@ public final class LedgerCoordinator: ObservableObject {
     @Published public private(set) var isPulling = false
     @Published public private(set) var isWorking = false
     @Published public private(set) var notice: String?
+    /// Why the last change to the entries was not kept. The pages of entries show it.
+    @Published private(set) var entryIssue: String?
     @Published public private(set) var restorePreview: LedgerRestorePreview?
     private var restoreTask: Task<Void, Never>?
     private var restoreToken: UUID?
@@ -73,6 +75,7 @@ public final class LedgerCoordinator: ObservableObject {
     private func save(_ state: LedgerSyncState) -> Bool {
         guard store.save(state) else {
             notice = String(localized: "ledger.scope.write_failed")
+            entryIssue = notice
             return false
         }
         if currentScope == state.scope { syncState = state }
@@ -94,40 +97,57 @@ public final class LedgerCoordinator: ObservableObject {
         notice = nil
     }
 
+    func dismissEntryIssue() {
+        entryIssue = nil
+    }
+
     // MARK: - Entries
 
-    public func save(form: LedgerEntryForm, editing existing: LedgerEntryRecord?) -> Result<LedgerEntryRecord, AppValidationError> {
-        guard let host else { return .failure(AppValidationError(String(localized: "ledger.unavailable"))) }
-        let id = existing?.id ?? LedgerIds.newId()
-        switch form.build(id: id, vehicles: host.snapshot.vehicles, timezone: TimeZone.current.identifier, existing: existing) {
-        case .failure(let error):
-            return .failure(AppValidationError(error.localizedMessage))
-        case .success(let record):
-            var entries = host.snapshot.ledgerEntries
-            if let index = entries.firstIndex(where: { $0.id == record.id }) {
-                entries[index] = record
-            } else {
-                entries.insert(record, at: 0)
-            }
-            host.snapshot.ledgerEntries = entries
-            host.persist()
-            let now = Self.nowMillis()
-            mutate { LedgerSyncEngine.reconcile($0, records: entries, nowMillis: now) }
-            dispatchPending()
-            return .success(record)
-        }
+    /// The failure names the field, so the form marks it.
+    func save(form: LedgerEntryForm, editing existing: LedgerEntryRecord?) -> Result<LedgerEntryRecord, LedgerFormError> {
+        guard let host else { return .failure(.recordInvalid) }
+        entryIssue = nil
+        let result = form.save(
+            id: existing?.id ?? LedgerIds.newId(), in: host.snapshot, timezone: TimeZone.current.identifier,
+            write: { host.saveSelection($0) }
+        )
+        if case .success = result { queueEntries() }
+        return result
+    }
+
+    /// Keeps on the next record of the vehicle that a fill before it was not registered.
+    func declareGap(before record: LedgerEntryRecord) {
+        guard let host, keep(host.snapshot.storing(record.with(missedFillBefore: true)), in: host) else { return }
+        queueEntries()
     }
 
     /// Deleting is always free: the local copy goes now and a tombstone keeps pulls from restoring it.
-    public func delete(_ record: LedgerEntryRecord) {
-        guard let host else { return }
-        host.snapshot.ledgerEntries.removeAll { $0.id == record.id && $0.kind == record.kind }
-        host.persist()
+    /// False leaves the entry where it was.
+    @discardableResult
+    public func delete(_ record: LedgerEntryRecord) -> Bool {
+        guard let host, keep(host.snapshot.removing(record), in: host) else { return false }
         if let dataset = record.dataset {
             let now = Self.nowMillis()
             mutate { LedgerSyncEngine.markDeleted($0, dataset: dataset, recordId: record.id, nowMillis: now) }
             dispatchPending()
         }
+        return true
+    }
+
+    /// The entries on screen change only after the write succeeded. Otherwise the person reads why nothing changed.
+    private func keep(_ next: PersistedAppSnapshot, in host: AppStateViewModel) -> Bool {
+        entryIssue = nil
+        guard host.saveSelection(next) else {
+            entryIssue = LedgerFormError.notSaved.localizedMessage
+            return false
+        }
+        return true
+    }
+
+    private func queueEntries() {
+        let now = Self.nowMillis()
+        mutate { LedgerSyncEngine.reconcile($0, records: records, nowMillis: now) }
+        dispatchPending()
     }
 
     public func exportCsv() -> String {
@@ -339,10 +359,10 @@ public final class LedgerCoordinator: ObservableObject {
     }
 
     func setDatasetEnabled(_ dataset: LedgerDataset, enabled: Bool) {
-        guard !isWorking, let scope = currentScope else { return }
+        guard !isWorking else { return }
         var choice = participation
         choice.setDataset(dataset, enabled: enabled)
-        if enabled, store.load(scope: scope).enabled {
+        if LedgerParticipation.needsConsent(enabling: enabled, state: currentScope.map { store.load(scope: $0) }) {
             requestConsent([dataset], enabled: true, adopting: choice)
         } else if saveParticipation(choice) {
             dispatchPending()
@@ -411,7 +431,8 @@ public final class LedgerCoordinator: ObservableObject {
     }
 
     public func syncNow() {
-        mutate { LedgerSyncEngine.retryNow($0, participation: participation) }
+        let now = Self.nowMillis()
+        mutate { LedgerSyncEngine.syncNow($0, records: records, participation: participation, nowMillis: now) }
         dispatchPending()
     }
 
@@ -585,25 +606,32 @@ public final class LedgerCoordinator: ObservableObject {
         let now = Self.nowMillis()
         switch LedgerSyncEngine.resolve(store.load(scope: scope), conflictKey: conflict.key, choice: choice, localRecord: local, nowMillis: now) {
         case .requeued(let next):
-            save(LedgerSyncEngine.reconcile(next, records: host.snapshot.ledgerEntries, nowMillis: now))
+            closeConflict(LedgerSyncEngine.reconcile(next, records: host.snapshot.ledgerEntries, nowMillis: now))
             dispatchPending()
         case .adoptServer(let next, let record):
-            var entries = host.snapshot.ledgerEntries
-            if let index = entries.firstIndex(where: { $0.id == record.id && $0.dataset == record.dataset }) {
-                entries[index] = record
+            var snapshot = host.snapshot
+            if let index = snapshot.ledgerEntries.firstIndex(where: { $0.id == record.id && $0.dataset == record.dataset }) {
+                snapshot.ledgerEntries[index] = record
             } else {
-                entries.insert(record, at: 0)
+                snapshot.ledgerEntries.insert(record, at: 0)
             }
-            host.snapshot.ledgerEntries = entries
-            host.persist()
-            save(LedgerSyncEngine.reconcile(next, records: entries, nowMillis: now))
+            closeConflict(LedgerSyncEngine.reconcile(next, records: snapshot.ledgerEntries, nowMillis: now), writing: snapshot)
         case .removeLocal(let next):
-            host.snapshot.ledgerEntries.removeAll { $0.id == conflict.recordId && $0.dataset == conflict.dataset }
-            host.persist()
-            save(next)
+            var snapshot = host.snapshot
+            snapshot.ledgerEntries.removeAll { $0.id == conflict.recordId && $0.dataset == conflict.dataset }
+            closeConflict(next, writing: snapshot)
         case .unavailable(let code):
             notice = Self.codeLabel(code)
         }
+    }
+
+    /// The conflict closes only when the entry it changes is on the phone. A failed write keeps it open and says so.
+    private func closeConflict(_ next: LedgerSyncState, writing snapshot: PersistedAppSnapshot? = nil) {
+        if let snapshot, host?.saveSelection(snapshot) != true {
+            notice = LedgerFormError.notSaved.localizedMessage
+            return
+        }
+        if save(next) { notice = String(localized: "android.ledger_sync_resolved") }
     }
 
     /// Reads the server's current copy again (for example after an offline conflict).
@@ -668,6 +696,7 @@ public final class LedgerCoordinator: ObservableObject {
         }
         syncState = nil
         notice = nil
+        entryIssue = nil
     }
 
     // MARK: - Labels
@@ -721,11 +750,11 @@ public final class LedgerCoordinator: ObservableObject {
 
     public static func statusLabel(_ status: LedgerRecordSyncStatus) -> String {
         switch status {
-        case .localOnly: return String(localized: "ledger.status.local_only")
+        case .localOnly: return String(localized: "android.ledger_entry_state_local")
         case .reviewRequired: return String(localized: "ledger.status.review_required")
-        case .pending: return String(localized: "ledger.status.pending")
+        case .pending: return String(localized: "android.ledger_entry_state_pending")
         case .synced(let revision): return String(localized: "ledger.status.synced", defaultValue: "Synced (revision \(revision.formatted()))")
-        case .conflict: return String(localized: "ledger.status.conflict")
+        case .conflict: return String(localized: "android.ledger_entry_state_conflict")
         case .refused(let code): return String(localized: "ledger.status.refused", defaultValue: "Refused · \(codeLabel(code))")
         case .paused: return String(localized: "ledger.status.paused")
         case .erasedFromCloud: return String(localized: "ledger.status.erased")

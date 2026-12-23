@@ -6,7 +6,7 @@ struct EnterpriseSyncHomeCard: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
 
     var body: some View {
-        FormCard {
+        FormCard(spacing: 12) {
             Text(String(localized: "android.enterprise_sync_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
             Text(String(localized: "android.enterprise_sync_local_scope"))
             if let overview = enterprise.snapshot.map(EnterpriseSyncOverview.init) {
@@ -25,7 +25,7 @@ struct EnterpriseSyncHomeCard: View {
             NavigationLink(String(localized: "android.enterprise_sync_open")) {
                 EnterpriseSyncView(enterprise: enterprise)
             }
-            .buttonStyle(.abastevoWideFilled)
+            .buttonStyle(.abastevoWideOutlined)
         }
     }
 }
@@ -61,7 +61,7 @@ struct EnterpriseSyncView: View {
                 records(overview.items(mode), in: snapshot)
                 if mode == .pending { refusedTrips(snapshot) }
             } else {
-                Text(String(localized: "android.enterprise_sync_unavailable"))
+                EnterpriseLiveText(String(localized: "android.enterprise_sync_unavailable"))
             }
         }
         .pageTitle(String(localized: "android.enterprise_sync_title"))
@@ -70,11 +70,14 @@ struct EnterpriseSyncView: View {
 
     @ViewBuilder
     private func controls(_ snapshot: EnterprisePartitionSnapshot) -> some View {
-        let offline = enterprise.isOfflineProbe()
+        let offline = enterprise.isOffline
         Text(String(localized: "android.enterprise_sync_local_scope"))
-        Text(String(localized: "enterprise.queue.offline_notice")).font(.bodySmall).foregroundStyle(.secondary)
+        Text(String(localized: "enterprise.queue.offline_notice")).font(.bodySmall)
         if offline {
-            Text(String(localized: "android.enterprise_sync_offline"))
+            EnterpriseLiveText(String(localized: "android.enterprise_sync_offline"))
+        }
+        if let failure = enterprise.report.delivery {
+            EnterpriseLiveText(Self.words(failure)).accessibilityIdentifier("enterprise-sync-error")
         }
         Button(String(localized: "android.enterprise_sync_check"), action: check)
             .buttonStyle(.abastevoWideFilled)
@@ -82,6 +85,18 @@ struct EnterpriseSyncView: View {
             .accessibilityIdentifier("enterprise-sync-check")
         if enterprise.isDelivering {
             ProgressView(String(localized: "enterprise.queue.sending"))
+        }
+    }
+
+    /// Why the last check stopped (Android `EnterpriseSyncScreen`).
+    private static func words(_ failure: EnterpriseAccessError) -> String {
+        switch failure {
+        case .signInRequired, .freshAuthRequired: return String(localized: "android.enterprise_sync_sign_in")
+        case .rateLimited: return String(localized: "android.enterprise_sync_limited")
+        case .stale: return String(localized: "android.enterprise_sync_stale")
+        default:
+            return failure.endsSelection ? String(localized: "android.enterprise_sync_denied")
+                : String(localized: "android.enterprise_sync_unavailable")
         }
     }
 
@@ -260,6 +275,9 @@ struct EnterpriseSyncRecordView: View {
         FormCard(spacing: 8) {
             Text(String(localized: "android.enterprise_sync_attachment", defaultValue: "Attachment \(number)")).font(.titleMedium)
             Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: orphan))
+            if let reason = EnterpriseCoordinator.attachmentReason(photo) {
+                Text(String(localized: "android.enterprise_receipts_reason", defaultValue: "Reason: \(reason)"))
+            }
             if photo.status == .exhausted && !orphan {
                 Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(photo.id) }
                     .buttonStyle(.abastevoWideOutlined)

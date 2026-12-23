@@ -48,3 +48,41 @@ public struct DriverPhotoCrop: Sendable, Equatable {
         adjust(horizontal: moved(panX, delta: dx, extent: width), vertical: moved(panY, delta: dy, extent: height))
     }
 }
+
+/// A photo between the pick and the publication (Android `CommunityDriversViewModel.back`): the picked image and its frame
+/// stay while the encoded picture is reviewed, so back from the preview returns to the same crop.
+public struct DriverPhotoEdit<Source, Picture> {
+    public private(set) var source: Source
+    public private(set) var frame: DriverPhotoCrop
+    /// The encoded picture, once it waits for the confirmation.
+    public private(set) var picture: Picture?
+    /// The picture could not be made from this frame.
+    public private(set) var failed = false
+
+    public init(source: Source, frame: DriverPhotoCrop) {
+        self.source = source
+        self.frame = frame
+    }
+
+    /// The person chose this frame of the image, which may have been turned.
+    public mutating func use(_ source: Source, _ frame: DriverPhotoCrop) {
+        self.source = source
+        self.frame = frame
+        picture = nil
+        failed = false
+    }
+
+    public mutating func show(_ picture: Picture) { self.picture = picture }
+
+    public mutating func fail() {
+        picture = nil
+        failed = true
+    }
+
+    /// False on the crop, which leads back to the profile.
+    public mutating func back() -> Bool {
+        guard picture != nil else { return false }
+        picture = nil
+        return true
+    }
+}

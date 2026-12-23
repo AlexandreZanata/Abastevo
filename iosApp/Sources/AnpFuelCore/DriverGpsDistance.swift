@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-public enum DriverShiftDistanceBasis: String, CaseIterable, Identifiable, Sendable {
+public enum DriverShiftDistanceBasis: String, Codable, CaseIterable, Identifiable, Sendable {
     case odometer = "ODOMETER"
     case gpsEstimate = "GPS_ESTIMATE"
 
@@ -17,7 +17,7 @@ public struct DriverGpsScope: Equatable, Sendable {
         self.origin = origin
     }
 
-    fileprivate var storageKey: String {
+    var storageKey: String {
         let owner = accountId.map { "account:" + $0 } ?? "local"
         return Self.digest(owner + "\u{0}" + origin)
     }

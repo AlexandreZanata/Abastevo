@@ -89,6 +89,30 @@ public enum AnpCalendar {
         return "\(pad(components.year ?? 0, 4))-\(pad(components.month ?? 0, 2))-\(pad(components.day ?? 0, 2))"
     }
 
+    /// A day as the language writes it, "8 de nov. de 2026" (Android `FormatStyle.MEDIUM`). Nil for an invalid date.
+    public static func mediumDay(_ iso: String, locale: Locale) -> String? {
+        parseIsoDay(iso).map { mediumStyle(locale).string(from: $0) }
+    }
+
+    /// Both days of a survey in full (Android `SurveyWeekFormatter.formatRange`).
+    public static func mediumRange(startIso: String, endIso: String, locale: Locale) -> String? {
+        guard let start = parseIsoDay(startIso), let end = parseIsoDay(endIso), start <= end else { return nil }
+        let style = mediumStyle(locale)
+        if start == end { return style.string(from: start) }
+        let separator = locale.language.languageCode?.identifier == "pt" ? " a " : " – "
+        return style.string(from: start) + separator + style.string(from: end)
+    }
+
+    private static func mediumStyle(_ locale: Locale) -> DateFormatter {
+        let style = DateFormatter()
+        style.locale = locale
+        style.calendar = utc
+        style.timeZone = utc.timeZone
+        style.dateStyle = .medium
+        style.timeStyle = .none
+        return style
+    }
+
     public static func daysBetween(_ startIso: String, _ endIso: String) -> Int? {
         guard let start = parseIsoDay(startIso), let end = parseIsoDay(endIso) else { return nil }
         return utc.dateComponents([.day], from: start, to: end).day
@@ -310,6 +334,39 @@ public struct AnpSurveyCatalogEntry: Codable, Equatable, Identifiable, Sendable 
         self.stationUrl = stationUrl
         self.publishedOnIso = publishedOnIso
         self.operationalNote = operationalNote
+    }
+}
+
+/// What the driver last asked of the week list, so that a retry repeats that week and not the newest one
+/// (Android `WeekPickerViewModel.retrySync`).
+public struct SurveyWeekRequest: Equatable, Sendable {
+    public enum Retry: Equatable, Sendable {
+        /// Only brings the week. The one on the screen stays.
+        case download(AnpSurveyCatalogEntry)
+        case select(AnpSurveyCatalogEntry)
+        /// Nothing was asked for here, so the failure is of the check for a newer week.
+        case checkLatest
+    }
+
+    private var weekId: String?
+    private var downloadOnly = false
+
+    public init() {}
+
+    /// Without an entry, a kept week that ANP no longer lists was chosen: there is nothing to download again.
+    public mutating func ask(_ entry: AnpSurveyCatalogEntry?, downloadOnly: Bool) {
+        weekId = entry?.week.id
+        self.downloadOnly = downloadOnly
+    }
+
+    public mutating func finished(failed: Bool) {
+        if !failed { weekId = nil }
+    }
+
+    /// The list may have been read again since, so the entry comes from the one on the screen.
+    public func retry(in catalog: [AnpSurveyCatalogEntry]) -> Retry {
+        guard let entry = catalog.first(where: { $0.week.id == weekId }) else { return .checkLatest }
+        return downloadOnly ? .download(entry) : .select(entry)
     }
 }
 

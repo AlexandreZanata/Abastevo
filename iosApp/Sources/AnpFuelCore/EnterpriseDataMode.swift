@@ -31,7 +31,8 @@ extension EnterprisePartitionSnapshot {
             guard companyMode == mode else { throw EnterpriseAccessError.accessDenied }
         } else {
             guard mode == .synthetic || (enrollment == nil && queue.isEmpty && trips.isEmpty && attachments.isEmpty &&
-                  reference == nil && trackingPolicy == nil && missionInbox == nil && returnChecklists == nil) else {
+                  reference == nil && trackingPolicy == nil && missionInbox == nil && returnChecklists == nil &&
+                  checklistRuns == nil) else {
                 throw EnterpriseAccessError.accessDenied
             }
             companyMode = mode

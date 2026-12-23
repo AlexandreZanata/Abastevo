@@ -1,13 +1,17 @@
 import SwiftUI
 import AnpFuelCore
 
+/// Enforcement actions that ANP published, block by block as Android's `OccurrenceExplorerScreen`. The list of stations
+/// and the period filter are extra on iPhone.
 @MainActor
 struct OfficialOccurrenceExplorerView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @State private var filter = OccurrenceFilter()
     @State private var showingFilters = false
     @State private var mode = Mode.records
+    @State private var showsTimeline = false
     @State private var records: [OfficialOccurrence] = []
     @State private var stations: [OccurrenceStation] = []
     @State private var coverage: OccurrenceCoverage?
@@ -25,16 +29,7 @@ struct OfficialOccurrenceExplorerView: View {
         _filter = State(initialValue: initialFilter)
     }
 
-    private enum Mode: CaseIterable, Hashable {
-        case records, stations
-
-        var label: String {
-            switch self {
-            case .records: return String(localized: "android.occurrence_action_label")
-            case .stations: return String(localized: "quality.occurrences.stations")
-            }
-        }
-    }
+    private enum Mode: Hashable { case records, stations }
 
     private struct Request: Equatable {
         let scope: QualityReadScope
@@ -47,25 +42,19 @@ struct OfficialOccurrenceExplorerView: View {
         Request(scope: viewModel.officialQualityScope, offline: viewModel.isOfflineSimulation, mode: mode, filter: filter)
     }
 
+    private var isCurrent: Bool { loadedRequest == request }
+    private var notice: OccurrenceNotice? {
+        OccurrenceNotice(
+            failure: failure, isSourceAvailable: lease?.available, hasRecords: !records.isEmpty || !stations.isEmpty, isLoading: loading
+        )
+    }
+
     var body: some View {
         NavigationStack {
-            CardPage {
-                Text(String(localized: "android.occurrence_no_guilt"))
-                    .font(.bodyMedium)
-                    .foregroundStyle(.secondary)
-                FlowRow {
-                    Button(String(localized: "android.occurrence_filter_type")) { showingFilters = true }
-                        .buttonStyle(.abastevoOutlined)
-                    ForEach(Mode.allCases, id: \.self) { type in
-                        PillButton(title: type.label, selected: mode == type) { mode = type }
-                    }
-                }
-                .onChange(of: mode) { _, selected in
-                    if selected == .stations { filter.subject = nil }
-                }
-                if loadedRequest == request {
-                    currentResults
-                }
+            CardPage(spacing: 16) {
+                status
+                controls
+                if isCurrent { results }
             }
             .rootPageTitle(String(localized: "android.occurrence_title"))
             .toolbar {
@@ -79,13 +68,26 @@ struct OfficialOccurrenceExplorerView: View {
         }
     }
 
-    @ViewBuilder private var currentResults: some View {
-        if stale {
-            Text(String(localized: "android.occurrence_stale")).foregroundStyle(.secondary)
+    private var status: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "android.occurrence_no_guilt")).font(.bodyMedium)
+            if loading && (cursor == nil || !isCurrent) {
+                ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.a11y_loading"))
+            }
+            if isCurrent {
+                if notice == .unavailable || notice == .unsupportedFilter {
+                    Text(notice == .unsupportedFilter ? String(localized: "android.occurrence_unsupported_filter")
+                         : String(localized: "android.occurrence_unavailable"))
+                    Button(String(localized: "android.occurrence_retry")) { Task { await load(after: cursor) } }
+                        .buttonStyle(.abastevoOutlined)
+                }
+                if stale { Text(String(localized: "android.occurrence_stale")).foregroundStyle(AbastevoTheme.error(scheme)) }
+                counts
+            }
         }
-        if let lease, !lease.edition.isEmpty {
-            Text(lease.edition).foregroundStyle(.secondary)
-        }
+    }
+
+    @ViewBuilder private var counts: some View {
         if let coverage {
             Text(String(localized: "android.occurrence_coverage",
                         defaultValue: "\(coverage.observations) records in \(coverage.cases) documents"))
@@ -94,52 +96,74 @@ struct OfficialOccurrenceExplorerView: View {
         if let stationCoverage {
             Text(String(localized: "quality.occurrences.station_coverage",
                         defaultValue: "\(stationCoverage.stations.formatted()) associated stations · \(stationCoverage.records.formatted()) records"))
+                .font(.titleMedium)
         }
-        if mode == .records {
-            occurrenceSection(title: String(localized: "android.occurrence_company_section"), company: true)
-            occurrenceSection(title: String(localized: "android.occurrence_global_section"), company: false)
-        } else {
-            stationSection
-        }
-        if loading {
-            ProgressView()
-        } else if let failure {
-            EmptyStateCard(message: failure == .invalid ? String(localized: "android.occurrence_unsupported_filter")
-                           : String(localized: "android.occurrence_unavailable"))
-            Button(String(localized: "android.occurrence_retry")) { Task { await load(after: cursor) } }
-        } else if lease?.available == false {
-            EmptyStateCard(message: String(localized: "android.occurrence_unavailable"))
-        } else if records.isEmpty && stations.isEmpty {
-            EmptyStateCard(message: String(localized: "android.occurrence_empty"))
-        }
-        if let cursor, !loading, failure == nil {
-            Button(String(localized: "quality.occurrences.more")) { Task { await load(after: cursor) } }
+        if let lease, !lease.edition.isEmpty {
+            Text(lease.edition).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
         }
     }
 
-    @ViewBuilder private func occurrenceSection(title: String, company: Bool) -> some View {
-        let items = records.filter { $0.isCompanyShaped == company }.sorted { $0.documentDay > $1.documentDay }
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                GroupTitle(text: title)
-                ForEach(items) { item in
-                    LinkCard {
-                        OccurrenceRecordView(viewModel: viewModel, id: item.id, revision: lease?.revisionId)
-                    } label: {
-                        OccurrenceRow(record: item)
-                    }
-                }
+    private var controls: some View {
+        FlowRow {
+            Button(String(localized: "android.occurrence_filter_type")) { showingFilters = true }
+                .buttonStyle(.abastevoOutlined)
+            PillButton(title: String(localized: "android.occurrence_timeline"), selected: showsTimeline && mode == .records) {
+                showsTimeline = mode == .stations || !showsTimeline
+                mode = .records
+            }
+            PillButton(title: String(localized: "quality.occurrences.stations"), selected: mode == .stations) {
+                mode = mode == .stations ? .records : .stations
+                // The list of stations knows no subject.
+                if mode == .stations { filter.subject = nil }
+            }
+            if filter != OccurrenceFilter() {
+                Button(String(localized: "android.occurrence_clear")) { filter = OccurrenceFilter() }
+                    .buttonStyle(.abastevoOutlined)
             }
         }
     }
 
+    @ViewBuilder private var results: some View {
+        if notice == .empty {
+            Text(String(localized: "android.occurrence_empty"))
+        }
+        if mode == .stations {
+            stationSection
+        } else if showsTimeline {
+            section(title: String(localized: "android.occurrence_company_section"), company: true)
+            section(title: String(localized: "android.occurrence_global_section"), company: false)
+        } else {
+            ForEach(records) { item in card(item) }
+        }
+        if let cursor {
+            Button { Task { await load(after: cursor) } } label: {
+                if loading { ProgressView() } else { Text(String(localized: "quality.occurrences.more")) }
+            }
+            .disabled(loading)
+        }
+    }
+
+    @ViewBuilder private func section(title: String, company: Bool) -> some View {
+        let items = records.filter { $0.isCompanyShaped == company }.sorted { $0.documentDay > $1.documentDay }
+        if !items.isEmpty {
+            Text(title).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            ForEach(items) { item in card(item) }
+        }
+    }
+
+    private func card(_ item: OfficialOccurrence) -> some View {
+        NavigationLink {
+            OccurrenceRecordView(viewModel: viewModel, id: item.id, revision: lease?.revisionId)
+        } label: {
+            OccurrenceRow(record: item)
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder private var stationSection: some View {
         if !stations.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                GroupTitle(text: String(localized: "quality.occurrences.stations"))
-                Text(String(localized: "android.occurrence_company_note"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(String(localized: "android.occurrence_company_note")).font(.bodySmall)
                 ForEach(stations) { station in
                     FormCard(spacing: 4) {
                         Text(station.displayName).font(.titleMedium)
@@ -226,6 +250,7 @@ struct OfficialOccurrenceExplorerView: View {
 }
 
 private struct OccurrenceFilterView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @State private var draft: OccurrenceFilter
     @State private var fromDay: String
@@ -241,54 +266,81 @@ private struct OccurrenceFilterView: View {
         _toDay = State(initialValue: initial.toDay ?? "")
     }
 
+    /// The states that Android offers, plus the one that is chosen now.
+    private var states: [BrazilianState?] {
+        let common: [BrazilianState?] = [nil, .SP, .RJ, .DF]
+        return common.contains(draft.state) ? common : common + [draft.state]
+    }
+
     var body: some View {
-        NavigationStack {
-            CardPage {
-                CardPicker(String(localized: "android.occurrence_filter_uf"), selection: $draft.state) {
-                    Text(String(localized: "android.occurrence_all")).tag(nil as BrazilianState?)
-                    ForEach(BrazilianState.allCases) { state in Text(state.rawValue).tag(Optional(state)) }
+        ContributionSheet(title: String(localized: "android.occurrence_filter_type")) {
+            Text(String(localized: "android.occurrence_filter_uf"))
+            FlowRow {
+                ForEach(states, id: \.self) { state in
+                    PillButton(title: state?.rawValue ?? Self.country, selected: draft.state == state) { draft.state = state }
                 }
-                ChipPicker(
-                    title: String(localized: "android.occurrence_filter_segment"),
-                    values: [nil, "Revenda de Combustíveis", "Revenda de GLP"] as [String?], selection: $draft.segment
-                ) { segment in
-                    switch segment {
-                    case "Revenda de Combustíveis"?: return String(localized: "quality.occurrences.fuel_retail")
-                    case "Revenda de GLP"?: return String(localized: "quality.occurrences.lpg_retail")
-                    default: return String(localized: "android.occurrence_all")
-                    }
-                }
-                if !stationList {
-                    ChipPicker(
-                        title: String(localized: "android.occurrence_filter_kind"),
-                        values: [nil] + OccurrenceSubject.allCases.map(Optional.some), selection: $draft.subject
-                    ) { $0?.label ?? String(localized: "android.occurrence_all") }
-                }
-                PageSection(String(localized: "android.occurrence_filter_period")) {
-                    FormField(String(localized: "quality.occurrences.from_day"), text: $fromDay)
-                    FormField(String(localized: "quality.occurrences.to_day"), text: $toDay)
-                }
-                HStack(spacing: 8) {
-                    Button(String(localized: "android.occurrence_clear")) {
-                        apply(OccurrenceFilter())
-                        dismiss()
-                    }
-                    Button(String(localized: "android.occurrence_apply")) {
-                        draft.fromDay = fromDay.isEmpty ? nil : fromDay
-                        draft.toDay = toDay.isEmpty ? nil : toDay
-                        apply(draft)
-                        dismiss()
-                    }
-                    .buttonStyle(.abastevoWideFilled)
+                otherStates
+            }
+            Text(String(localized: "android.occurrence_filter_segment"))
+            FlowRow {
+                ForEach(Self.segments, id: \.self) { segment in
+                    PillButton(title: Self.label(segment), selected: draft.segment == segment) { draft.segment = segment }
                 }
             }
-            .rootPageTitle(String(localized: "android.occurrence_filter_type"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
+            if !stationList {
+                Text(String(localized: "android.occurrence_filter_kind"))
+                FlowRow {
+                    ForEach([nil] + OccurrenceSubject.allCases.map(Optional.some), id: \.self) { subject in
+                        PillButton(title: subject?.label ?? String(localized: "android.occurrence_all"), selected: draft.subject == subject) {
+                            draft.subject = subject
+                        }
+                    }
                 }
+            }
+            Text(String(localized: "android.occurrence_filter_period"))
+            FormField(String(localized: "quality.occurrences.from_day"), text: $fromDay).keyboardType(.numbersAndPunctuation)
+            FormField(String(localized: "quality.occurrences.to_day"), text: $toDay).keyboardType(.numbersAndPunctuation)
+            HStack(spacing: 8) {
+                Button(String(localized: "android.occurrence_clear")) { finish(OccurrenceFilter()) }.buttonStyle(.abastevoWideOutlined)
+                Button(String(localized: "android.occurrence_apply")) {
+                    draft.fromDay = fromDay.isEmpty ? nil : fromDay
+                    draft.toDay = toDay.isEmpty ? nil : toDay
+                    finish(draft)
+                }
+                .buttonStyle(.abastevoWideFilled)
             }
         }
+    }
+
+    private static let country = "BR"
+    private static let segments: [String?] = [nil, "Revenda de Combustíveis", "Revenda de GLP"]
+
+    private static func label(_ segment: String?) -> String {
+        switch segment {
+        case "Revenda de Combustíveis"?: return String(localized: "quality.occurrences.fuel_retail")
+        case "Revenda de GLP"?: return String(localized: "quality.occurrences.lpg_retail")
+        default: return String(localized: "android.occurrence_all")
+        }
+    }
+
+    private var otherStates: some View {
+        Menu {
+            Picker(String(localized: "android.occurrence_filter_uf"), selection: $draft.state) {
+                Text(String(localized: "android.occurrence_all")).tag(nil as BrazilianState?)
+                ForEach(BrazilianState.allCases) { state in Text(state.rawValue).tag(Optional(state)) }
+            }
+        } label: {
+            AbIcon("more_vert")
+                .foregroundStyle(AbastevoTheme.primary(scheme))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(String(localized: "android.occurrence_filter_uf"))
+    }
+
+    private func finish(_ filter: OccurrenceFilter) {
+        apply(filter)
+        dismiss()
     }
 }
 
@@ -302,29 +354,43 @@ private extension OccurrenceSubject {
     }
 }
 
+private extension OfficialOccurrence {
+    var place: String {
+        let known = [municipality, uf].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return known.isEmpty ? String(localized: "android.quality_unknown") : known
+    }
+
+    var dayLine: String {
+        let date = QualityDisplay.date(documentDay)
+        return String(localized: "android.occurrence_document_day", defaultValue: "Document date: \(date)")
+    }
+}
+
 private struct OccurrenceRow: View {
+    @Environment(\.colorScheme) private var scheme
     let record: OfficialOccurrence
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(record.procedure.isEmpty ? String(localized: "android.occurrence_action_label") : record.procedure)
-                .font(.titleMedium)
-            let date = QualityDisplay.date(record.documentDay)
-            if !record.result.isEmpty {
-                Text(record.result).font(.bodyMedium).lineLimit(2)
-            }
-            Text(String(localized: "android.occurrence_document_day", defaultValue: "Document date: \(date)"))
-                .font(.bodySmall)
-            let location = [record.municipality, record.uf].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-            Text(location.isEmpty ? String(localized: "android.quality_unknown") : location)
-                .font(.bodySmall)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(String(localized: "android.occurrence_action_label")).font(.titleMedium)
+            if !record.result.isEmpty { Text(record.result).font(.bodyMedium).lineLimit(2) }
+            Text(record.dayLine).font(.bodySmall)
+            Text(record.place).font(.bodySmall)
         }
+        .multilineTextAlignment(.leading)
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
 
 @MainActor
 private struct OccurrenceRecordView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let id: String
     let revision: String?
@@ -334,18 +400,13 @@ private struct OccurrenceRecordView: View {
     var body: some View {
         CardPage {
             if let detail {
-                if detail.stale { Text(String(localized: "android.occurrence_stale")) }
-                FormCard {
-                    OccurrenceRow(record: detail.record)
-                    LabeledContent(String(localized: "quality.occurrences.document_number"), value: detail.record.documentNumber)
-                    LabeledContent(String(localized: "quality.occurrences.source_result"), value: detail.record.result)
-                    LabeledContent(String(localized: "quality.occurrences.source_reference"), value: detail.record.evidenceRef)
-                }
-                Text(String(localized: "android.occurrence_no_guilt")).foregroundStyle(.secondary)
+                content(detail.record)
+                if detail.stale { Text(String(localized: "android.occurrence_stale")).foregroundStyle(AbastevoTheme.error(scheme)) }
+                Text(String(localized: "android.occurrence_no_guilt")).font(.bodySmall)
             } else if failed {
-                EmptyStateCard(message: String(localized: "android.occurrence_unavailable"))
+                Text(String(localized: "android.occurrence_unavailable"))
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.a11y_loading"))
             }
         }
         .pageTitle(String(localized: "android.occurrence_detail_title"))
@@ -358,5 +419,23 @@ private struct OccurrenceRecordView: View {
             detail = loaded
             failed = loaded == nil
         }
+    }
+
+    @ViewBuilder private func content(_ record: OfficialOccurrence) -> some View {
+        Text(String(localized: "android.occurrence_action_label")).font(.titleLarge).accessibilityAddTraits(.isHeader)
+        if !record.result.isEmpty { Text(record.result).font(.bodyLarge) }
+        Group {
+            Text(record.dayLine)
+            if !record.procedure.isEmpty { Text(record.procedure) }
+            Text(record.place)
+            if let segment = record.segment, !segment.isEmpty { Text(segment) }
+        }
+        .font(.bodyMedium)
+        Group {
+            Text(record.documentNumber)
+            Text(record.evidenceRef).foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+        .font(.bodySmall)
+        .textSelection(.enabled)
     }
 }

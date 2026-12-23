@@ -35,7 +35,7 @@ Previous generic icons from [Material Design Icons (Pictogrammers)](https://pict
 
 ### iOS copies
 
-The iOS app uses the same fuel artwork and flags (`iosApp/Assets.xcassets/Artwork`), the Manrope and Source Sans 3 files in `app/src/main/res/font` with their OFL texts, and SVG outlines of [Material Icons](https://github.com/google/material-design-icons) by Google (Apache 2.0) in `iosApp/Assets.xcassets/Icons`.
+The iOS app uses the same fuel artwork, flags and 3D illustrations (pump, crown and contributors group, resized for 2x and 3x screens; `iosApp/Assets.xcassets/Artwork`), the Manrope and Source Sans 3 files in `app/src/main/res/font` with their OFL texts, and SVG outlines of [Material Icons](https://github.com/google/material-design-icons) by Google (Apache 2.0) in `iosApp/Assets.xcassets/Icons`.
 
 ## ANP data source
 

@@ -77,6 +77,10 @@ public final class CommunitySafetyViewModel: ObservableObject {
         revision += 1
     }
 
+    public func dismissNotice() {
+        notice = nil
+    }
+
     public func isLocallyHidden(_ reference: CommunitySafetyReference) -> Bool {
         locallyBlocked[reference] != nil
     }

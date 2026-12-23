@@ -20,6 +20,18 @@ extension Font {
         .custom("SourceSans3ExtraLight-Regular", size: size, relativeTo: style)
     }
 
+    enum DisplayWeight: String { case medium = "Medium", semiBold = "SemiBold", bold = "Bold", extraBold = "ExtraBold" }
+
+    /// Title font in a size that is not one of the roles below, as some Android cards ask for.
+    static func display(_ size: CGFloat, _ weight: DisplayWeight = .extraBold) -> Font {
+        manrope(weight.rawValue, size, size >= 21 ? .title2 : size >= 17 ? .title3 : .subheadline)
+    }
+
+    /// Text font in a size that is not one of the roles below.
+    static func text(_ size: CGFloat, bold: Bool = false) -> Font {
+        .custom("SourceSans3ExtraLight-" + (bold ? "Bold" : "Regular"), size: size, relativeTo: size >= 16 ? .body : .subheadline)
+    }
+
     static let displaySmall = manrope("ExtraBold", 34, .largeTitle)
     static let headlineMedium = manrope("Bold", 26, .title)
     static let headlineSmall = manrope("Bold", 22, .title2)
@@ -28,6 +40,7 @@ extension Font {
     static let titleMedium = manrope("SemiBold", 16, .headline)
     static let titleMediumBold = manrope("Bold", 16, .headline)
     static let titleSmall = manrope("SemiBold", 14, .subheadline)
+    static let titleSmallBold = manrope("Bold", 14, .subheadline)
     static let bodyLarge = sourceSans(17, .body)
     static let bodyMedium = sourceSans(15, .subheadline)
     static let bodySmall = sourceSans(13, .footnote)
@@ -65,10 +78,15 @@ extension AbastevoTheme {
     static func divider(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.204, green: 0.208, blue: 0.227) : Color(red: 0.871, green: 0.871, blue: 0.847)
     }
+    static func error(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0xF2B8B5) : errorRed }
+    /// Tracks and placeholders, the only gray fill.
+    static func placeholder(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x2F3033) : Color(hex: 0xEDEDE9) }
     static func hero(_ scheme: ColorScheme) -> Color { scheme == .dark ? darkElevated : ink }
     static func goldAccent(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 1, green: 0.835, blue: 0.31) : Color(red: 0.478, green: 0.353, blue: 0)
     }
+    /// The native thumb is always white, so the dark theme needs a colored track.
+    static func switchTrack(_ scheme: ColorScheme) -> Color { scheme == .dark ? accentLight : ink }
     static let chromeMuted = Color(red: 0.725, green: 0.729, blue: 0.737)
     static let heroNavy = Color(red: 0.024, green: 0.118, blue: 0.173)
     static let heroMint = Color(red: 0.388, green: 0.906, blue: 0.643)
@@ -82,7 +100,7 @@ enum AbastevoAppearance {
         #if os(iOS) && canImport(UIKit)
         let bar = UINavigationBarAppearance()
         bar.configureWithOpaqueBackground()
-        bar.backgroundColor = .black
+        bar.backgroundColor = UIColor(AbastevoTheme.ink)
         bar.shadowColor = .clear
         bar.titleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 18, .headline)]
         bar.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 26, .title1)]
@@ -154,9 +172,30 @@ private struct PageTitle: ViewModifier {
             // The editor role shows the arrow of a pushed page alone, as on Android. A page that covers others would get a
             // second arrow next to its own.
             .toolbarRole(isRootPage ? .automatic : .editor)
+            // Without a color of its own SwiftUI draws a translucent bar here, and the page shows through it as gray.
+            // With one it keeps the system's chevron on pushed pages, in place of Android's arrow.
             .toolbarBackground(AbastevoTheme.ink, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar { ToolbarItem(placement: .principal) { PageBarTitle(text: title) } }
+    }
+}
+
+/// Title right after the arrow, as Android's page bars. The system would center it.
+private struct PageBarTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.titleLarge)
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            // The bar centers a title of its own width, so this one asks for more than there is.
+            .frame(idealWidth: 2_000, maxWidth: .infinity, alignment: .leading)
+            // The bar keeps its height, so larger text would be cut.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -193,17 +232,27 @@ struct FormField: View {
     @FocusState private var isFocused: Bool
     @Binding private var text: String
     private let label: String
+    private let spokenLabel: String
     private let prompt: String
     private let axis: Axis
     private let isSecure: Bool
+    private let prefix: String?
+    private let suffix: String?
 
-    /// `prompt` is the example shown while an empty field is being edited.
-    init(_ label: String, text: Binding<String>, prompt: String = "", axis: Axis = .horizontal, isSecure: Bool = false) {
+    /// `prompt` is the example shown while an empty field is being edited. `prefix` and `suffix` are a unit the
+    /// label already names, so only the eye needs them. `spokenLabel` tells apart two fields with the same label.
+    init(
+        _ label: String, text: Binding<String>, prompt: String = "", axis: Axis = .horizontal, isSecure: Bool = false,
+        prefix: String? = nil, suffix: String? = nil, spokenLabel: String? = nil
+    ) {
         self.label = label
+        self.spokenLabel = spokenLabel ?? label
         _text = text
         self.prompt = prompt
         self.axis = axis
         self.isSecure = isSecure
+        self.prefix = prefix
+        self.suffix = suffix
     }
 
     var body: some View {
@@ -217,7 +266,10 @@ struct FormField: View {
             }
         }
         .focused($isFocused)
+        // The placeholder is empty once the label sits on the border, and VoiceOver would say no name.
+        .accessibilityLabel(spokenLabel)
         .textFieldStyle(.plain)
+        .modifier(FieldUnits(prefix: floats ? prefix : nil, suffix: floats ? suffix : nil))
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(minHeight: 52)
@@ -258,16 +310,52 @@ struct FormField: View {
     }
 }
 
+private struct FieldUnits: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let prefix: String?
+    let suffix: String?
+
+    func body(content: Content) -> some View {
+        HStack(spacing: 4) {
+            if let prefix { unit(prefix) }
+            content
+            if let suffix { unit(suffix) }
+        }
+    }
+
+    private func unit(_ text: String) -> some View {
+        Text(verbatim: text).foregroundStyle(AbastevoTheme.muted(scheme)).accessibilityHidden(true)
+    }
+}
+
+/// A white group without a line around it, as the cards of Android's records page.
+struct PlainCard<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    var padding: CGFloat = 16
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: padding == 0 ? 0 : 12, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(padding)
+            .background(scheme == .dark ? Color(hex: 0x1F2023) : AbastevoTheme.paper, in: shape)
+            .clipShape(shape)
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 20, style: .continuous) }
+}
+
 /// White card with even spacing, the shape of Android's account and driver forms.
 struct FormCard<Content: View>: View {
     var spacing: CGFloat = 12
+    var padding: CGFloat = 16
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         RowsCard {
             VStack(alignment: .leading, spacing: spacing, content: content)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
+                .padding(padding)
         }
     }
 }
@@ -295,8 +383,7 @@ private struct SwitchRowStyle: ToggleStyle {
                 .accessibilityHidden(true)
             Toggle(isOn: configuration.$isOn) { configuration.label }
                 .labelsHidden()
-                // The native thumb is always white, so the dark theme needs a colored track.
-                .toggleStyle(SwitchToggleStyle(tint: scheme == .dark ? AbastevoTheme.accentLight : AbastevoTheme.ink))
+                .toggleStyle(SwitchToggleStyle(tint: AbastevoTheme.switchTrack(scheme)))
         }
     }
 }
@@ -307,7 +394,7 @@ struct PageBackButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "chevron.backward").fontWeight(.semibold)
+            AbIcon("arrow_back").frame(minWidth: 32, minHeight: 44).contentShape(Rectangle())
         }
         .tint(.white)
         .accessibilityLabel(String(localized: "android.action_back"))
@@ -332,62 +419,140 @@ extension EnvironmentValues {
     }
 }
 
+/// The tab that an inner page belongs to. The bar of the page keeps it lit; most pages belong to none.
+@MainActor
+final class LitTab: ObservableObject {
+    @Published private(set) var tab: AppTab?
+    private var pages: [(id: UUID, tab: AppTab)] = []
+
+    /// A page that comes and the one that leaves are both on the screen for a moment. The newest one counts.
+    func enter(_ id: UUID, _ tab: AppTab) {
+        pages.removeAll { $0.id == id }
+        pages.append((id, tab))
+        self.tab = tab
+    }
+
+    func leave(_ id: UUID) {
+        pages.removeAll { $0.id == id }
+        tab = pages.last?.tab
+    }
+}
+
+private struct LitTabKey: EnvironmentKey {
+    static let defaultValue: LitTab? = nil
+}
+
+extension EnvironmentValues {
+    var litTab: LitTab? {
+        get { self[LitTabKey.self] }
+        set { self[LitTabKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Keeps a tab lit while this page is on top, as Android's `NavigationTab.fromRoute` does for its routes.
+    func lightsTab(_ tab: AppTab?) -> some View { modifier(LightsTab(tab: tab)) }
+}
+
+private struct LightsTab: ViewModifier {
+    @Environment(\.litTab) private var lit
+    @State private var id = UUID()
+    let tab: AppTab?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if let tab { lit?.enter(id, tab) } }
+            .onDisappear { lit?.leave(id) }
+    }
+}
+
+private struct PageTabBar: View {
+    @ObservedObject var lit: LitTab
+    let onSelectTab: (AppTab) -> Void
+
+    var body: some View { AbastevoBottomTabBar(selectedTab: lit.tab, onSelectTab: onSelectTab) }
+}
+
+/// A page whose own fixed button takes the place of the bottom bar, as the price review.
+struct HidesTabBar: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// Android keeps the bottom bar on inner pages. A page covers the shell, so it carries its own.
 struct AbastevoPage<Content: View>: View {
-    let onSelectTab: (AppTab) -> Void
+    /// Nil on a page that takes the whole screen. Its content stays the same when the bar comes or goes.
+    let onSelectTab: ((AppTab) -> Void)?
+    var place: PagePlace?
     @ViewBuilder let content: () -> Content
+    @State private var hidesTabBar = false
+    @State private var lit = LitTab()
 
     var body: some View {
         VStack(spacing: 0) {
-            content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            AbastevoBottomTabBar(selectedTab: nil, onSelectTab: onSelectTab)
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onPreferenceChange(HidesTabBar.self) { [$hidesTabBar] in $hidesTabBar.wrappedValue = $0 }
+            if let onSelectTab, !hidesTabBar { PageTabBar(lit: lit, onSelectTab: onSelectTab) }
         }
-        .background(AbastevoTheme.ink.ignoresSafeArea())
-        .environment(\.tabOpener, TabOpener(open: onSelectTab))
+        .background((onSelectTab == nil ? Color.clear : AbastevoTheme.ink).ignoresSafeArea())
+        .holdsPages(at: place)
+        .environment(\.tabOpener, onSelectTab.map { TabOpener(open: $0) })
+        .environment(\.litTab, lit)
         .abastevoDefaults()
     }
 }
 
 /// A cover starts without the styles of the page under it, so it takes them, and the tab bar, again.
-private struct CoverPage<Content: View>: View {
+struct CoverPage<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     let opener: TabOpener?
+    let place: PagePlace?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if let opener {
-            AbastevoPage(onSelectTab: { tab in
-                if !opener.closesPages { dismiss() }
-                opener.open(tab)
-            }, content: content)
-        } else {
-            content().abastevoDefaults()
+        AbastevoPage(onSelectTab: selectTab, place: place, content: content)
+    }
+
+    private var selectTab: ((AppTab) -> Void)? {
+        guard let opener else { return nil }
+        return { tab in
+            if !opener.closesPages { dismiss() }
+            opener.open(tab)
         }
     }
 }
 
 private struct FlagPageCover<Page: View>: ViewModifier {
     @Environment(\.tabOpener) private var opener
+    @Environment(\.pagePlace) private var place
     @Binding var isPresented: Bool
     let onDismiss: (() -> Void)?
     let page: () -> Page
 
     func body(content: Content) -> some View {
-        content.fullScreenCover(isPresented: $isPresented, onDismiss: onDismiss) {
-            CoverPage(opener: opener, content: page)
+        content.fullScreenCover(isPresented: $isPresented, onDismiss: {
+            place?.pageLeft()
+            onDismiss?()
+        }) {
+            CoverPage(opener: opener, place: place?.above, content: page)
         }
     }
 }
 
 private struct ItemPageCover<Item: Identifiable, Page: View>: ViewModifier {
     @Environment(\.tabOpener) private var opener
+    @Environment(\.pagePlace) private var place
     @Binding var item: Item?
     let onDismiss: (() -> Void)?
     let page: (Item) -> Page
 
     func body(content: Content) -> some View {
-        content.fullScreenCover(item: $item, onDismiss: onDismiss) { value in
-            CoverPage(opener: opener) { page(value) }
+        content.fullScreenCover(item: $item, onDismiss: {
+            place?.pageLeft()
+            onDismiss?()
+        }) { value in
+            CoverPage(opener: opener, place: place?.above) { page(value) }
         }
     }
 }
@@ -420,7 +585,7 @@ extension FuelProduct {
 
 // MARK: - Icons
 
-/// Native system actions grow with Dynamic Type. Retain a fallback for older symbol sets.
+/// Android's icon shape. It grows with Dynamic Type; a name without artwork takes the system symbol.
 struct AbIcon: View {
     let name: String
     @ScaledMetric private var side: CGFloat
@@ -433,22 +598,22 @@ struct AbIcon: View {
     var body: some View {
         Group {
             #if canImport(UIKit)
-            if let symbol = NativeSymbol.actions[name], UIImage(systemName: symbol) != nil {
+            if UIImage(named: "ic_" + name) == nil, let symbol = NativeSymbol.actions[name] {
                 Image(systemName: symbol)
                     .font(.system(size: side * 0.88, weight: .medium))
                     .symbolRenderingMode(.monochrome)
             } else {
-                fallback
+                artwork
             }
             #else
-            fallback
+            artwork
             #endif
         }
         .frame(width: side, height: side)
         .accessibilityHidden(true)
     }
 
-    private var fallback: some View {
+    private var artwork: some View {
         Image(decorative: "ic_" + name)
             .renderingMode(.template)
             .resizable()
@@ -559,11 +724,13 @@ struct ToolRowLabel: View {
     var subtitle: String?
     var trailing = "chevron_right"
     var isDestructive = false
+    /// Gray without one.
+    var iconTint: Color?
 
     var body: some View {
-        let danger = scheme == .dark ? Color.red : AbastevoTheme.errorRed
+        let danger = AbastevoTheme.error(scheme)
         HStack(spacing: 16) {
-            AbIcon(icon).foregroundStyle(isDestructive ? danger : AbastevoTheme.muted(scheme))
+            AbIcon(icon).foregroundStyle(isDestructive ? danger : iconTint ?? AbastevoTheme.muted(scheme))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.bodyLarge).foregroundStyle(isDestructive ? danger : AbastevoTheme.primary(scheme))
                 if let subtitle {
@@ -587,17 +754,33 @@ struct ToolRow: View {
     var subtitle: String?
     var locked = false
     var isDestructive = false
+    var iconTint: Color?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             ToolRowLabel(
-                icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right", isDestructive: isDestructive
+                icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right",
+                isDestructive: isDestructive, iconTint: iconTint
             )
         }
-        .buttonStyle(.plain)
-        .opacity(locked ? 0.38 : 1)
+        .buttonStyle(DisabledAsAndroidStyle())
         .disabled(locked)
+    }
+}
+
+/// A plain button with Android's 38 % when it is disabled. `.plain` halves the label by itself, and also on top of
+/// an opacity that the label already has.
+struct DisabledAsAndroidStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Label(configuration: configuration) }
+
+    private struct Label: View {
+        @Environment(\.isEnabled) private var isEnabled
+        let configuration: Configuration
+
+        var body: some View {
+            configuration.label.opacity(!isEnabled ? 0.38 : configuration.isPressed ? 0.7 : 1)
+        }
     }
 }
 
@@ -619,7 +802,6 @@ struct SettingsGroup<Content: View>: View {
 /// Icon, title and an optional second line; anything else goes at the end.
 struct SettingsRowLabel<Trailing: View>: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var isEnabled
     let icon: String
     let title: String
     var subtitle: String?
@@ -643,11 +825,10 @@ struct SettingsRowLabel<Trailing: View>: View {
         .padding(.vertical, 12)
         .frame(minHeight: 56)
         .contentShape(Rectangle())
-        .opacity(isEnabled ? 1 : 0.38)
     }
 
     private var tint: Color {
-        destructive ? (scheme == .dark ? .red : AbastevoTheme.errorRed) : AbastevoTheme.primary(scheme)
+        destructive ? (AbastevoTheme.error(scheme)) : AbastevoTheme.primary(scheme)
     }
 }
 
@@ -665,11 +846,12 @@ struct SettingsRow: View {
                 AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DisabledAsAndroidStyle())
     }
 }
 
 struct SettingsSwitchRow: View {
+    @Environment(\.isEnabled) private var isEnabled
     let icon: String
     let title: String
     var subtitle: String?
@@ -678,6 +860,7 @@ struct SettingsSwitchRow: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             SettingsRowLabel(icon: icon, title: title, subtitle: subtitle) { EmptyView() }
+                .opacity(isEnabled ? 1 : 0.38)
                 .padding(.trailing, -16)
         }
         .padding(.trailing, 16)
@@ -777,14 +960,27 @@ struct RowDivider: View {
 
 struct GroupTitle: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.groupTitleFont) private var font
     let text: String
 
     var body: some View {
         Text(text)
-            .font(.titleSmall)
+            .font(font)
             .foregroundStyle(AbastevoTheme.primary(scheme))
             .padding(.horizontal, 4)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct GroupTitleFontKey: EnvironmentKey {
+    static let defaultValue: Font = .titleSmall
+}
+
+extension EnvironmentValues {
+    /// Android's driver hub writes its group titles one size larger.
+    var groupTitleFont: Font {
+        get { self[GroupTitleFontKey.self] }
+        set { self[GroupTitleFontKey.self] = newValue }
     }
 }
 
@@ -841,7 +1037,9 @@ struct SegmentedChoice<Value: Hashable>: View {
                 } label: {
                     HStack(spacing: 8) {
                         if selected { AbIcon("check", size: 18) }
+                        // A single word gets smaller instead of breaking inside itself.
                         Text(option.title).font(.labelLarge).multilineTextAlignment(.center)
+                            .lineLimit(option.title.contains(" ") ? nil : 1).minimumScaleFactor(0.6)
                     }
                     .foregroundStyle(selected ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme))
                     .padding(.horizontal, 8)
@@ -861,25 +1059,28 @@ struct SegmentedChoice<Value: Hashable>: View {
     }
 }
 
-/// Pill that is either an action or a choice; a chosen one is solid.
+/// Pill that is either an action or a choice. A chosen one is solid, and one that can still be chosen has a gray label.
 struct PillButton: View {
     @Environment(\.colorScheme) private var scheme
     let title: String
     var icon: String?
     var fuel: FuelProduct?
-    var selected = false
+    /// Nil on an action.
+    var selected: Bool?
     let action: () -> Void
 
     var body: some View {
+        let selected = self.selected == true
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if let icon { AbIcon(icon, size: 18) }
                 if let fuel { FuelIcon(fuel, size: 18) }
                 Text(title).font(.labelLarge)
             }
-            .foregroundStyle(selected ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme))
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
+            .foregroundStyle(label)
+            .padding(.leading, icon == nil && fuel == nil ? 16 : 8)
+            .padding(.trailing, 16)
+            .frame(minHeight: 32)
             .background(selected ? AbastevoTheme.primary(scheme) : .clear, in: Capsule())
             .overlay { if !selected { Capsule().strokeBorder(AbastevoTheme.outline(scheme)) } }
             .frame(minHeight: 44)
@@ -887,6 +1088,14 @@ struct PillButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var label: Color {
+        switch selected {
+        case true?: return AbastevoTheme.onPrimary(scheme)
+        case false?: return AbastevoTheme.muted(scheme)
+        case nil: return AbastevoTheme.primary(scheme)
+        }
     }
 }
 

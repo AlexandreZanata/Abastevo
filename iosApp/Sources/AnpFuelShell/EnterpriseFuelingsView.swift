@@ -11,38 +11,44 @@ struct EnterpriseFuelingsView: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
     let partition: EnterprisePartition
     let membershipId: String
+    @State private var saved: EnterpriseSavedNotice?
 
     var body: some View {
-        CardPage {
-            if let held = enterprise.heldSnapshot(partition, membershipId: membershipId), let active = enterprise.active {
-                EnterpriseCompanyHeader(summary: active.summary)
-                Text(String(localized: "android.enterprise_fuelings_synthetic_notice")).font(.bodySmall)
-                if enterprise.isOfflineProbe() {
-                    Text(String(localized: "android.enterprise_fuelings_send_offline"))
+        EnterpriseStepScroll(step: saved) {
+            CardPage {
+                if let held = enterprise.heldSnapshot(partition, membershipId: membershipId), let active = enterprise.active {
+                    EnterpriseCompanyHeader(summary: active.summary)
+                    EnterpriseFuelingNotices(enterprise: enterprise, saved: saved?.text)
+                    list(held)
+                } else {
+                    EnterpriseRetryCard(message: String(localized: "android.enterprise_fuelings_unavailable"),
+                                        retryTitle: String(localized: "android.enterprise_fuelings_retry")) { enterprise.reopen() }
                 }
-                if enterprise.offersNewWork {
-                    NavigationLink(String(localized: "android.enterprise_fuelings_new")) {
-                        EnterpriseFuelingCapture(enterprise: enterprise, partition: partition, membershipId: membershipId)
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                    .accessibilityIdentifier("enterprise-fueling-new")
-                }
-                let rows = held.queue.reversed().filter { $0.kind == .fueling }
-                if rows.isEmpty {
-                    FormCard { Text(String(localized: "android.enterprise_fuelings_empty")) }
-                }
-                ForEach(rows) { row in
-                    if let fact = EnterpriseFuelingOperations.fact(row.operation, partition: partition) {
-                        card(row, fact: fact, in: held)
-                    } else {
-                        Text(String(localized: "android.enterprise_fuelings_unavailable"))
-                    }
-                }
+            }
+        }
+        .pageTitle(String(localized: "android.enterprise_fuelings_title"))
+    }
+
+    @ViewBuilder
+    private func list(_ held: EnterprisePartitionSnapshot) -> some View {
+        if enterprise.offersNewWork {
+            NavigationLink(String(localized: "android.enterprise_fuelings_new")) {
+                EnterpriseFuelingCapture(enterprise: enterprise, partition: partition, membershipId: membershipId) { saved = $0 }
+            }
+            .buttonStyle(.abastevoWideFilled)
+            .accessibilityIdentifier("enterprise-fueling-new")
+        }
+        let rows = held.queue.reversed().filter { $0.kind == .fueling }
+        if rows.isEmpty {
+            FormCard { Text(String(localized: "android.enterprise_fuelings_empty")) }
+        }
+        ForEach(rows) { row in
+            if let fact = EnterpriseFuelingOperations.fact(row.operation, partition: partition) {
+                card(row, fact: fact, in: held)
             } else {
                 Text(String(localized: "android.enterprise_fuelings_unavailable"))
             }
         }
-        .pageTitle(String(localized: "android.enterprise_fuelings_title"))
     }
 
     private func card(_ row: EnterpriseQueueItem, fact: EnterpriseFuelingFact, in held: EnterprisePartitionSnapshot) -> some View {
@@ -58,13 +64,33 @@ struct EnterpriseFuelingsView: View {
                 Text(change.fieldTitle).font(.titleSmall)
                 EnterpriseSyncLines(item: change.item)
             }
-            ForEach(held.attachments.filter { row.ownsFuelingReceipt($0) }) { photo in
-                Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: row.holdsOrphanCost)).font(.bodySmall)
-            }
+            EnterprisePhotoRows(photos: held.attachments.filter { row.ownsFuelingReceipt($0) }, orphan: row.holdsOrphanCost)
             NavigationLink(String(localized: "android.enterprise_fuelings_open")) {
                 EnterpriseFuelingDetail(enterprise: enterprise, partition: partition, membershipId: membershipId, operationId: row.id)
             }
         }
+    }
+}
+
+/// What the data of this company is, the lost connection and the last saved step.
+struct EnterpriseFuelingNotices: View {
+    @ObservedObject var enterprise: EnterpriseCoordinator
+    let saved: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let mode = enterprise.active?.summary.dataMode {
+                EnterpriseModeNotice(mode: mode, synthetic: String(localized: "android.enterprise_fuelings_synthetic_notice"))
+            }
+            if enterprise.isOffline { EnterpriseLiveText(String(localized: "android.enterprise_fuelings_send_offline")) }
+            if enterprise.report.delivery != nil {
+                EnterpriseLiveText(String(localized: "android.enterprise_fuelings_send_failed"))
+            } else if let saved {
+                EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-fueling-saved")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .id(EnterpriseStepTop.id)
     }
 }
 
@@ -83,23 +109,24 @@ struct EnterpriseTripAuthorizationSection: View {
     var body: some View {
         let available = enterprise.tripFieldAvailable(tripId: tripId)
         let state = enterprise.tripFieldState(tripId: tripId)
-        PageSection {
+        FormCard(spacing: 8) {
+            Text(String(localized: "android.enterprise_agreement_card_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
             if !available {
-                Text(String(localized: "enterprise.fueling.authorization_after_start")).foregroundStyle(.secondary)
+                Text(String(localized: "enterprise.fueling.authorization_after_start"))
             } else if let state {
                 if let notice = state.field?.authorization {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         EnterpriseAuthorizationNoticeView(notice: notice, nowEpochSeconds: Int64(context.date.timeIntervalSince1970))
                     }
                 } else {
-                    Text(String(localized: "enterprise.fueling.authorization_none")).foregroundStyle(.secondary)
+                    Text(String(localized: "enterprise.fueling.authorization_none"))
                 }
             }
             if enterprise.isRefreshingTripField {
                 ProgressView(String(localized: "enterprise.fueling.authorization_loading"))
             }
             if let error = enterprise.tripFieldError {
-                Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
+                EnterpriseLiveText(error).enterpriseError()
             }
             if available {
                 Button(String(localized: "enterprise.fueling.authorization_refresh")) {
@@ -107,9 +134,8 @@ struct EnterpriseTripAuthorizationSection: View {
                 }
                 .disabled(!enterprise.canRefreshTripField)
             }
-            Text(String(localized: "enterprise.fueling.redemption_at_station")).font(.bodySmall).foregroundStyle(.secondary)
-        } header: {
-            Text(String(localized: "enterprise.fueling.authorization_title"))
+            Text(String(localized: "enterprise.fueling.redemption_at_station")).font(.bodySmall)
+            Text(String(localized: "android.enterprise_agreement_announced_source")).font(.bodySmall)
         }
         .task(id: ReadKey(tripId: tripId, available: available)) {
             if available { enterprise.refreshTripField(tripId: tripId) }
@@ -122,13 +148,13 @@ private struct EnterpriseAuthorizationNoticeView: View {
     let nowEpochSeconds: Int64
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(FuelProduct.fromWireCode(notice.product)?.localizedName ?? notice.product).font(.titleMedium)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(FuelProduct.fromWireCode(notice.product)?.localizedName ?? notice.product).font(.titleSmall)
             if notice.state(at: nowEpochSeconds) == .issued {
                 Text(limits)
-                Text(validUntil).font(.bodySmall).foregroundStyle(.secondary)
+                Text(validUntil)
             } else {
-                Text(stateText).foregroundStyle(.secondary)
+                Text(stateText)
             }
         }
     }
@@ -167,6 +193,7 @@ private struct EnterpriseFuelingCapture: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
     let partition: EnterprisePartition
     let membershipId: String
+    let onSaved: (EnterpriseSavedNotice) -> Void
 
     @State private var form = EnterpriseFuelingFormInput()
     @State private var assetId: String?
@@ -206,7 +233,7 @@ private struct EnterpriseFuelingCapture: View {
             if let asset {
                 fields(asset)
             } else if current {
-                EnterpriseAssetPicker(enterprise: enterprise, onChoose: choose)
+                EnterpriseAssetPicker(enterprise: enterprise, accepts: { $0.kind != "IMPLEMENT" }, onChoose: choose)
             }
         }
         .pageTitle(String(localized: "android.enterprise_fuelings_title"))
@@ -256,7 +283,7 @@ private struct EnterpriseFuelingCapture: View {
                 Text(String(localized: "android.enterprise_fuelings_receipt_optional")).font(.titleSmall)
                 EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
             }
-            if let errorText { Text(errorText).foregroundStyle(AbastevoTheme.errorRed) }
+            if let errorText { Text(errorText).enterpriseError() }
             Button(String(localized: "android.enterprise_fuelings_save"), action: save)
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(!current || preparing || staleTrip || isBlank(form.quantity) || isBlank(form.paid)
@@ -356,6 +383,8 @@ private struct EnterpriseFuelingCapture: View {
         switch enterprise.submitFueling(partition: partition, membershipId: membershipId, assetId: assetId,
                                         form: form, evidence: readingEvidence, receipt: receipt, linkedTripId: linkedTripId) {
         case .success:
+            onSaved(EnterpriseSavedNotice(text: receipt == nil ? String(localized: "android.enterprise_fuelings_saved")
+                                          : String(localized: "android.enterprise_fuelings_saved_with_receipt")))
             receipt = nil
             dismiss()
         case .failure(let failure):
@@ -387,33 +416,37 @@ private struct EnterpriseFuelingDetail: View {
             ? enterprise.snapshot : nil
         let entry = snapshot?.queue.first { $0.id == operationId && $0.kind == .fueling }
         let current = entry?.status == .accepted ? enterprise.fuelingReviewBinding(operationId) : nil
-        CardPage {
-            if let entry, let fact = EnterpriseFuelingOperations.fact(entry.operation, partition: partition) {
-                let changes = snapshot?.fuelingChanges(fact)
-                let decision = changes?.current(visibleDecision(current))
-                Text(String(localized: "android.enterprise_fuelings_synthetic_notice")).font(.bodySmall)
-                if let notice { Text(notice) }
-                FormCard(spacing: 8) {
-                    EnterpriseFuelingFacts(fact: fact, item: entry)
-                    reviewLines(entry.status, current: current, decision: decision, cancelled: changes?.isCancelled == true)
-                    if let own = changes?.rows.first {
-                        EnterpriseOwnFuelingChange(row: own, product: fact.product)
+        EnterpriseStepScroll(step: notice) {
+            CardPage {
+                if let entry, let fact = EnterpriseFuelingOperations.fact(entry.operation, partition: partition) {
+                    let changes = snapshot?.fuelingChanges(fact)
+                    let decision = changes?.current(visibleDecision(current))
+                    EnterpriseFuelingNotices(enterprise: enterprise, saved: notice)
+                    FormCard(spacing: 8) {
+                        EnterpriseFuelingFacts(fact: fact, item: entry)
+                        reviewLines(entry.status, decision: decision, changes: changes)
+                        if let own = changes?.rows.first {
+                            EnterpriseOwnFuelingChange(row: own, product: fact.product)
+                        }
+                        if let decision, let current, let changes, enterprise.offersNewWork {
+                            authorActions(decision, binding: current, changes: changes)
+                        }
+                        reviewRefresh(entry.status, current: current, returned: decision?.state == .returned)
+                        receipts(entry, changes: changes, in: snapshot, writable: writable)
                     }
-                    if let decision, let current, let changes, enterprise.offersNewWork {
-                        authorActions(decision, binding: current, changes: changes)
-                    }
-                    reviewRefresh(entry.status, current: current, returned: decision?.state == .returned)
-                    receipts(entry, changes: changes, in: snapshot, writable: writable)
+                } else {
+                    Text(String(localized: "android.enterprise_fuelings_unavailable"))
                 }
-            } else {
-                Text(String(localized: "android.enterprise_fuelings_unavailable"))
             }
         }
         .navigationDestination(item: $changing) { request in
-            EnterpriseFuelingChangeView(enterprise: enterprise, request: request)
+            EnterpriseFuelingChangeView(enterprise: enterprise, request: request) {
+                notice = String(localized: "android.enterprise_fuelings_change_saved")
+            }
         }
         .pageTitle(String(localized: "android.enterprise_fuelings_title"))
-        .onDisappear { clearReview() }
+        // The change form covers this page; its return shows the same decision with the driver's change below.
+        .onDisappear { if changing == nil { clearReview() } }
         .onChange(of: phase) { _, value in
             if value != .active { clearReview() }
         }
@@ -432,9 +465,9 @@ private struct EnterpriseFuelingDetail: View {
 
     @ViewBuilder
     private func reviewLines(
-        _ status: EnterpriseQueueStatus, current: EnterpriseFuelingReviewBinding?, decision: EnterpriseFuelingAuthorReview?, cancelled: Bool
+        _ status: EnterpriseQueueStatus, decision: EnterpriseFuelingAuthorReview?, changes: EnterpriseFuelingChanges?
     ) -> some View {
-        Text(cancelled ? String(localized: "android.enterprise_fuelings_review_cancelled") : reviewLabel(status, state: decision?.state))
+        Text(changes?.isCancelled == true ? String(localized: "android.enterprise_fuelings_review_cancelled") : reviewLabel(status, state: decision?.state))
             .accessibilityIdentifier("enterprise-fueling-review")
         if let decision, let time = EnterpriseValues.parseInstantMillis(decision.recordedAt) {
             Text(String(format: String(localized: "android.enterprise_trips_review_recorded"),
@@ -445,6 +478,12 @@ private struct EnterpriseFuelingDetail: View {
                                       locale: Locale.current, decision.reason))
                     .privacySensitive()
                     .accessibilityIdentifier("enterprise-fueling-review-reason")
+            }
+            // A change on its way already says who acts next, in its own lines below.
+            if let changes, !changes.rows.contains(where: { $0.isWaiting }) {
+                EnterpriseNextStepLine(step: EnterpriseReviewNextStep.of(
+                    decision.state, canCorrect: enterprise.offersNewWork && changes.canCorrect(decision)
+                ))
             }
             if decision.revision > 1 {
                 let values = decision.values
@@ -478,14 +517,12 @@ private struct EnterpriseFuelingDetail: View {
     private func reviewRefresh(_ status: EnterpriseQueueStatus, current: EnterpriseFuelingReviewBinding?, returned: Bool) -> some View {
         if status == .accepted {
             if current == nil || (lookup == current && reviewFailed) {
-                Text(String(localized: "android.enterprise_trips_review_unavailable"))
-            } else if enterprise.isOfflineProbe() {
-                Text(String(localized: "android.enterprise_trips_review_not_received"))
+                EnterpriseLiveText(String(localized: "android.enterprise_trips_review_unavailable"))
             }
             if let current {
                 if reviewRequest != nil { ProgressView() }
                 let refresh = Button(String(localized: "android.enterprise_trips_review_refresh")) { checkReview(current) }
-                    .disabled(enterprise.isOfflineProbe() || phase != .active || reviewRequest != nil)
+                    .disabled(enterprise.isOffline || phase != .active || reviewRequest != nil)
                     .accessibilityIdentifier("enterprise-fueling-review-refresh")
                 // The correction is the main action while one is open.
                 if returned { refresh.buttonStyle(.abastevoWideOutlined) } else { refresh.buttonStyle(.abastevoWideFilled) }
@@ -498,9 +535,7 @@ private struct EnterpriseFuelingDetail: View {
         _ entry: EnterpriseQueueItem, changes: EnterpriseFuelingChanges?, in snapshot: EnterprisePartitionSnapshot?, writable: Bool
     ) -> some View {
         let photos = snapshot?.attachments ?? []
-        ForEach(photos.filter { entry.ownsFuelingReceipt($0) }) { photo in
-            Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: entry.holdsOrphanCost)).font(.bodySmall)
-        }
+        EnterprisePhotoRows(photos: photos.filter { entry.ownsFuelingReceipt($0) }, orphan: entry.holdsOrphanCost)
         if snapshot?.locked == false, entry.status != .rejected, enterprise.allowsCompanyPhotos {
             Text(String(localized: "android.enterprise_fuelings_receipt_title")).font(.titleSmall)
             EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { writable }
@@ -513,7 +548,7 @@ private struct EnterpriseFuelingDetail: View {
             Button(String(localized: "android.enterprise_fuelings_send_now")) {
                 enterprise.sendRecordsNow([entry.id] + waiting, partition: partition, membershipId: membershipId)
             }
-            .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering || reviewRequest != nil || phase != .active)
+            .disabled(enterprise.isOffline || enterprise.isDelivering || reviewRequest != nil || phase != .active)
             .accessibilityIdentifier("enterprise-fueling-send")
         }
     }
@@ -522,7 +557,7 @@ private struct EnterpriseFuelingDetail: View {
         switch enterprise.attachCostReceipt(photo, kind: .fueling, operationId: operationId, partition: partition, membershipId: membershipId) {
         case .success:
             receipt = nil
-            notice = String(localized: "android.enterprise_receipts_label_saved")
+            notice = String(localized: "android.enterprise_receipts_saved")
         case .failure(let failure):
             notice = failure.message
         }
@@ -548,7 +583,7 @@ private struct EnterpriseFuelingDetail: View {
     private func checkReview(_ binding: EnterpriseFuelingReviewBinding) {
         guard reviewRequest == nil, phase == .active, binding.operationId == operationId,
               binding.partition == partition, binding.enrollment.membershipId == membershipId,
-              enterprise.fuelingReviewBinding(operationId) == binding, !enterprise.isOfflineProbe() else { return }
+              enterprise.fuelingReviewBinding(operationId) == binding, !enterprise.isOffline else { return }
         if lookup != binding { decision = nil }
         lookup = binding
         reviewFailed = false

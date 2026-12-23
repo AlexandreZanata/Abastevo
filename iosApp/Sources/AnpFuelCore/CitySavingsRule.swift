@@ -40,13 +40,17 @@ public enum CitySavingsRule {
         return nil
     }
 
-    public static func ethanolParity(_ averages: [AnpMunicipalityAverage]) -> EthanolParity? {
+    /// The two averages any ethanol comparison starts from, with the same minimum sample.
+    public static func parityPrices(_ averages: [AnpMunicipalityAverage]) -> ParityPrices? {
         guard let ethanol = sampledAverage(averages, .ethanol),
               let gasoline = sampledAverage(averages, .gasolineRegular) else { return nil }
-        // Half up, in integers: (1000 × ethanol ÷ gasoline) + ½.
-        let (scaled, overflow) = ethanol.multipliedReportingOverflow(by: 2_000)
-        guard !overflow, gasoline <= Int64.max / 2, scaled <= Int64.max - gasoline else { return nil }
-        guard let tenths = Int(exactly: (scaled + gasoline) / (2 * gasoline)) else { return nil }
+        return ParityPrices(ethanolMilli: ethanol, gasolineMilli: gasoline)
+    }
+
+    /// General 70% reference; a car with its own numbers uses `OwnCarParityRule` (B-BR-ROAD-07).
+    public static func ethanolParity(_ averages: [AnpMunicipalityAverage]) -> EthanolParity? {
+        guard let prices = parityPrices(averages),
+              let tenths = OwnCarParityRule.tenths(prices.ethanolMilli, prices.gasolineMilli) else { return nil }
         let position: EthanolParityPosition = tenths < parityReferenceTenths ? .below : tenths > parityReferenceTenths ? .above : .even
         return EthanolParity(ratioTenths: tenths, position: position)
     }

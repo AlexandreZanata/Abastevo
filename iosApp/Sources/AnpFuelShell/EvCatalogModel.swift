@@ -42,6 +42,7 @@ public final class EvCatalogModel: ObservableObject {
     private var activeRefresh: UUID?
     private var activeLoad: UUID?
     private var loaded = false
+    private var openingVehicleId: String?
 
     init(service: EvCatalogService = EvCatalogService()) {
         self.service = service
@@ -50,6 +51,18 @@ public final class EvCatalogModel: ObservableObject {
     func attach(_ host: AppStateViewModel) {
         self.host = host
         loadIfNeeded()
+    }
+
+    /// The charging page opens next for this vehicle, with only the filter of its plug, as from Android's garage.
+    func prepare(for vehicle: VehicleRecord) {
+        filter = ChargingFilter(connector: vehicle.chargeConnector)
+        openingVehicleId = vehicle.id
+    }
+
+    /// The page takes the vehicle once, so a later visit from another place starts without it.
+    func takeOpeningVehicle() -> String? {
+        defer { openingVehicleId = nil }
+        return openingVehicleId
     }
 
     public var isRefreshing: Bool { refreshProgress != nil }
@@ -102,6 +115,12 @@ public final class EvCatalogModel: ObservableObject {
             snapshot = nil
         }
         host.evMapPoints = ChargingRules.mapPoints(snapshot?.places ?? [])
+    }
+
+    /// Without a saved catalog there is nothing to show, so the first visit downloads it.
+    func refreshIfMissing() {
+        guard loaded, !isLoading, snapshot == nil, errorMessage == nil, host?.isOfflineSimulation == false else { return }
+        refresh()
     }
 
     /// Single-flight manual refresh; the saved catalog stays until a new one is complete.

@@ -2,24 +2,24 @@ import AnpFuelCore
 import MapKit
 import SwiftUI
 
-enum MapSearchSelection {
+enum MapSearchSelection: Identifiable {
     case station(StationRecord)
     case charging(ChargingPlace)
     case apple(title: String, coordinate: EvCoordinate)
+
+    var id: String {
+        switch self {
+        case .station(let station): return station.id
+        case .charging(let place): return place.id
+        case .apple(let title, let point): return "\(title)|\(point.latitude)|\(point.longitude)"
+        }
+    }
 
     var title: String {
         switch self {
         case .station(let station): return station.name
         case .charging(let place): return place.displayName
         case .apple(let title, _): return title
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .station: return "fuelpump"
-        case .charging: return "bolt.car"
-        case .apple: return "mappin"
         }
     }
 
@@ -32,7 +32,7 @@ enum MapSearchSelection {
     }
 }
 
-private struct ApplePlaceMatch: Identifiable {
+struct ApplePlaceMatch: Identifiable {
     let id = UUID()
     let title: String
     let address: String?
@@ -40,7 +40,7 @@ private struct ApplePlaceMatch: Identifiable {
 }
 
 @MainActor
-private final class MapPlaceSearchModel: ObservableObject {
+final class MapPlaceSearchModel: ObservableObject {
     enum Phase {
         case idle
         case loading
@@ -114,7 +114,8 @@ struct MapDiscoverySearchSheet: View {
     let showCharging: Bool
     let onFocus: (MapSearchSelection?) -> Void
     let onSelect: (MapSearchSelection) -> Void
-    /// A company trip's destination, already written for the driver to confirm. Only places are searched for it.
+    /// A destination already written for the driver to confirm: of a company trip, or of a station without a verified
+    /// position. Only places are searched for it.
     var destination: String?
 
     @StateObject private var stations = StationCatalogSearchModel(pageSize: MapSearchPolicy.directoryPageSize)
@@ -135,12 +136,13 @@ struct MapDiscoverySearchSheet: View {
     var body: some View {
         NavigationStack {
             CardPage {
-                if let scope = activeScope, destination != nil {
-                    appleSection(scope: scope)
-                } else if let scope = activeScope, let city = viewModel.selectedMunicipality, scope.municipalityCode == city.ibgeCode {
-                    if showStations { stationSection(scope: scope) }
-                    if showCharging { chargingSection(scope: scope, city: city) }
-                    appleSection(scope: scope)
+                if let scope = activeScope, destination != nil || scope.municipalityCode == viewModel.selectedMunicipality?.ibgeCode {
+                    let chargers = chargingMatches(scope: scope, city: viewModel.selectedMunicipality)
+                    MapSearchResults(
+                        viewModel: viewModel, stations: stations, apple: apple, scope: scope,
+                        showStations: showStations && destination == nil,
+                        chargers: showCharging && destination == nil ? chargers : nil, retry: submit, onSelect: onSelect
+                    )
                 } else {
                     EmptyStateCard(icon: "search", message: String(localized: "android.search_min_chars_hint"))
                 }
@@ -167,20 +169,24 @@ struct MapDiscoverySearchSheet: View {
                 }
             }
             .onAppear {
-                if text.isEmpty, let destination { text = destination }
+                // A written address is searched at once, as on Android. The driver still picks the place.
+                if text.isEmpty, let destination {
+                    text = destination
+                    submittedQuery = StationDossierCodec.normalizedSearch(destination)
+                }
             }
             .task(id: Request(scope: activeScope, refreshID: refreshID)) {
                 if let scope = activeScope, destination != nil {
                     await apple.load(scope: scope, city: nil)
                     return
                 }
-                guard let scope = activeScope, let city = viewModel.selectedMunicipality,
-                      scope.municipalityCode == city.ibgeCode else {
+                let city = viewModel.selectedMunicipality
+                guard let scope = activeScope, scope.municipalityCode == city?.ibgeCode else {
                     apple.cancel()
                     return
                 }
                 async let local: Void = apple.load(scope: scope, city: city)
-                if showStations {
+                if showStations, city != nil {
                     await stations.load(scope, host: viewModel, reset: true, debounce: true)
                 }
                 if !Task.isCancelled, scope == activeScope {
@@ -202,15 +208,15 @@ struct MapDiscoverySearchSheet: View {
         refreshID = UUID()
     }
 
-    private func chargingMatches(scope: StationCatalogSearchModel.Scope, city: Municipality) -> [ChargingPlace] {
+    private func chargingMatches(scope: StationCatalogSearchModel.Scope, city: Municipality?) -> [ChargingPlace] {
         guard showCharging else { return [] }
         return MapSearchPolicy.chargingMatches(
             viewModel.evCatalog.places, query: scope.query, municipality: city, filter: viewModel.evCatalog.filter
         )
     }
 
-    private func focusSingleMatch(scope: StationCatalogSearchModel.Scope, city: Municipality) {
-        if showStations {
+    private func focusSingleMatch(scope: StationCatalogSearchModel.Scope, city: Municipality?) {
+        if showStations, city != nil {
             guard stations.isCurrent(scope), stations.failure == nil || stations.showsLoadedFallback, stations.cursor == nil else { return }
         }
         let fuelMatches = showStations ? stations.rows : []
@@ -218,125 +224,5 @@ struct MapDiscoverySearchSheet: View {
         guard fuelMatches.count + chargers.count == 1 else { return }
         let selection = fuelMatches.first.map(MapSearchSelection.station) ?? chargers.first.map(MapSearchSelection.charging)
         if let selection, selection.coordinate != nil { onFocus(selection) }
-    }
-
-    private func stationSection(scope: StationCatalogSearchModel.Scope) -> some View {
-        PageSection(String(localized: "map.search_abastevo_stations")) {
-            if stations.isCurrent(scope) {
-                if stations.showsLoadedFallback {
-                    Text(String(localized: "android.server_station_cached"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
-                } else if stations.failure != nil {
-                    Button(String(localized: "android.action_retry"), action: submit)
-                    Text(String(localized: "android.map_station_search_failed"))
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(stations.rows) { station in
-                    Button {
-                        onSelect(.station(station))
-                    } label: {
-                        searchRow(
-                            station.name, address: station.address,
-                            warning: stationLocationWarning(station),
-                            icon: "local_gas_station"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-                if stations.cursor != nil, !stations.isLoading {
-                    Button(String(localized: "android.feed_load_more")) {
-                        Task { await stations.load(scope, host: viewModel, reset: false) }
-                    }
-                }
-                if stations.isLoading {
-                    ProgressView().accessibilityLabel(String(localized: "android.map_search"))
-                } else if stations.rows.isEmpty, stations.failure == nil {
-                    emptyMessage
-                }
-            } else {
-                ProgressView().accessibilityLabel(String(localized: "android.map_search"))
-            }
-        }
-    }
-
-    private func stationLocationWarning(_ station: StationRecord) -> String? {
-        guard MapSearchPolicy.pin(for: station) != nil else { return String(localized: "android.map_location_unknown") }
-        return station.pinTier == .reviewed ? nil : station.pinTier.localizedLabel
-    }
-
-    private func chargingSection(scope: StationCatalogSearchModel.Scope, city: Municipality) -> some View {
-        PageSection(String(localized: "android.charging_explore_title")) {
-            let matches = chargingMatches(scope: scope, city: city)
-            if viewModel.evCatalog.snapshot == nil {
-                Text(String(localized: "android.charging_catalog_unavailable"))
-                    .foregroundStyle(.secondary)
-            } else if matches.isEmpty {
-                emptyMessage
-            } else {
-                ForEach(matches) { place in
-                    Button {
-                        onSelect(.charging(place))
-                    } label: {
-                        searchRow(
-                            place.displayName, address: place.addressLine,
-                            warning: place.coordinate == nil ? String(localized: "android.map_location_unknown") : nil,
-                            icon: "ev_station"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
-    private func appleSection(scope: StationCatalogSearchModel.Scope) -> some View {
-        PageSection(String(localized: "map.search_apple_maps")) {
-            switch apple.phase(for: scope) {
-            case .idle, .loading:
-                ProgressView().accessibilityLabel(String(localized: "android.map_search"))
-            case .failed:
-                Text(String(localized: "map.search_apple_unavailable"))
-                    .foregroundStyle(.secondary)
-                if !scope.offline { Button(String(localized: "android.action_retry"), action: submit) }
-            case .loaded(let matches):
-                if matches.isEmpty {
-                    emptyMessage
-                } else {
-                    ForEach(matches) { place in
-                        Button {
-                            onSelect(.apple(title: place.title, coordinate: place.coordinate))
-                        } label: {
-                            searchRow(place.title, address: place.address, warning: nil, icon: "location_on_outlined")
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-    }
-
-    private var emptyMessage: some View {
-        Text(String(localized: "android.map_no_results")).foregroundStyle(.secondary)
-    }
-
-    private func searchRow(_ title: String, address: String?, warning: String?, icon: String) -> some View {
-        HStack(spacing: 12) {
-            AbIcon(icon)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.titleMedium)
-                if let address, !address.isEmpty, address != title {
-                    Text(address).foregroundStyle(.secondary).font(.bodyMedium)
-                }
-                if let warning {
-                    Text(warning).foregroundStyle(.secondary).font(.bodySmall)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            AbIcon("chevron_right")
-        }
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }

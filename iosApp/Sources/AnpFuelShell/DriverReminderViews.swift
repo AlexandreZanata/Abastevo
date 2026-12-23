@@ -4,9 +4,11 @@ import AnpFuelCore
 
 @MainActor
 struct ReminderControls: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var host: AppStateViewModel
     @ObservedObject var model: PersonalInboxModel
     let input: PersonalInboxModel.Context
+    @Environment(\.openURL) private var openURL
     @State private var editing = false
     @State private var monthly = false
     @State private var compare = false
@@ -20,79 +22,98 @@ struct ReminderControls: View {
     }
 
     var body: some View {
-        Button {
-            monthly = model.settings.monthly
-            compare = model.settings.mileage != nil
-            ethanol = model.settings.mileage?.ethanol ?? ""
-            gasoline = model.settings.mileage?.gasoline ?? ""
-            failed = false
-            editing = true
-        } label: {
-            Label(String(localized: "android.reminder_title"), systemImage: "bell.badge")
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .disabled(model.storageError)
-        .sheet(isPresented: $editing) {
-            NavigationStack {
-                Form {
-                    Toggle(String(localized: "android.reminder_monthly"), isOn: $monthly)
-                        .accessibilityIdentifier("reminders.monthly")
-                    Section {
-                        Toggle(String(localized: "android.reminder_compare"), isOn: $compare)
-                            .accessibilityIdentifier("reminders.compare")
-                        if compare {
-                            ReminderInput(label: String(localized: "android.reminder_ethanol"), amount: $ethanol)
-                            ReminderInput(label: String(localized: "android.reminder_gasoline"), amount: $gasoline)
-                        }
-                    }
+        Button(String(localized: "android.reminder_title"), action: edit)
+            .buttonStyle(.abastevoWideOutlined)
+            .disabled(model.storageError)
+            .sheet(isPresented: $editing) {
+                ReminderSheet(title: String(localized: "android.reminder_title"), isBusy: saving) {
+                    fields
                     if failed {
-                        Text(String(localized: "anp.alert.settings_permission")).foregroundStyle(.red)
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            Link(String(localized: "android.notifications_settings"), destination: url)
-                        }
+                        ReminderError(text: String(localized: "anp.alert.settings_permission"))
+                        Button(String(localized: "android.notifications_settings")) { openURL.notificationSettings() }
+                            .buttonStyle(.abastevoWideOutlined)
                     }
-                    if model.storageError { Text(String(localized: "inbox.storage_error")) }
-                    Button(String(localized: "android.reminder_save")) {
-                        guard !saving, let choice = selection else { return }
-                        saving = true
-                        Task {
-                            let saved = await model.save(on: host, input: input, monthly: choice.monthly, mileage: choice.mileage)
-                            saving = false
-                            failed = !saved
-                            if saved { editing = false }
-                        }
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                    .disabled(selection == nil || saving)
-                    if saving { ProgressView() }
-                }
-                .toggleStyle(.switch)
-                .disabled(saving)
-                .interactiveDismissDisabled(saving)
-                .navigationTitle(String(localized: "android.reminder_title"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.action_cancel")) { editing = false }.disabled(saving)
-                    }
+                    if model.storageError { ReminderError(text: String(localized: "inbox.storage_error")) }
+                    Button(String(localized: "android.reminder_save"), action: save)
+                        .buttonStyle(.abastevoWideFilled)
+                        .disabled(selection == nil || saving)
+                    Button(String(localized: "android.action_cancel")) { editing = false }
+                        .buttonStyle(.abastevoWideOutlined)
                 }
             }
+    }
+
+    private var fields: some View {
+        FormCard(spacing: 8) {
+            Toggle(String(localized: "android.reminder_monthly"), isOn: $monthly)
+                .accessibilityIdentifier("reminders.monthly")
+                .frame(minHeight: 48)
+            RowDivider()
+            Toggle(String(localized: "android.reminder_compare"), isOn: $compare)
+                .accessibilityIdentifier("reminders.compare")
+                .frame(minHeight: 48)
+            if compare {
+                FormField(String(localized: "android.reminder_ethanol"), text: $ethanol).keyboardType(.decimalPad)
+                FormField(String(localized: "android.reminder_gasoline"), text: $gasoline).keyboardType(.decimalPad)
+            }
+        }
+        .toggleStyle(SwitchToggleStyle(tint: AbastevoTheme.switchTrack(scheme)))
+    }
+
+    private func edit() {
+        monthly = model.settings.monthly
+        compare = model.settings.mileage != nil
+        ethanol = model.settings.mileage?.ethanol ?? ""
+        gasoline = model.settings.mileage?.gasoline ?? ""
+        failed = false
+        editing = true
+    }
+
+    private func save() {
+        guard !saving, let choice = selection else { return }
+        saving = true
+        Task {
+            let saved = await model.save(on: host, input: input, monthly: choice.monthly, mileage: choice.mileage)
+            saving = false
+            failed = !saved
+            if saved { editing = false }
         }
     }
 }
 
-private struct ReminderInput: View {
-    let label: String
-    @Binding var amount: String
+/// Android's reminder dialogs as a native sheet: a title, white cards and the two buttons at the end.
+private struct ReminderSheet<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    let isBusy: Bool
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text(label).font(.subheadline)
-            TextField(label, text: $amount)
-                .keyboardType(.decimalPad)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel(label)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title).font(.headlineSmall).accessibilityAddTraits(.isHeader)
+                content()
+                if isBusy { ProgressView().frame(maxWidth: .infinity) }
+            }
+            .padding(20)
+            .padding(.top, 8)
+            .foregroundStyle(AbastevoTheme.primary(scheme), AbastevoTheme.muted(scheme))
+            .disabled(isBusy)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
+        .abastevoDefaults()
+        .interactiveDismissDisabled(isBusy)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+private struct ReminderError: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.bodyMedium).foregroundStyle(AbastevoTheme.errorRed)
     }
 }
 
@@ -108,6 +129,7 @@ struct FavoriteAlertButton: View {
     @State private var editing = false
     @State private var failed = false
     @State private var saving = false
+    @State private var opensPremium = false
 
     private var active: DriverReminders.Watch? {
         guard model.context == input, let item = model.settings.watches[place.id], item.station == station else { return nil }
@@ -119,57 +141,60 @@ struct FavoriteAlertButton: View {
     }
 
     var body: some View {
-        Button {
-            let selected = host.snapshot.selectedFuel
-            product = active?.product ?? (selected.unitWire == "L" ? selected : .gasolineRegular)
-            amount = active?.amount ?? ""
-            failed = false
-            editing = true
-        } label: {
-            Label(active == nil ? String(localized: "android.watch_title") : String(localized: "android.watch_active"),
-                  systemImage: active == nil ? "bell" : "bell.badge.fill")
-                .frame(minHeight: 44)
-        }
-        .buttonStyle(.borderless)
+        Button(
+            active == nil ? String(localized: "android.watch_title") : String(localized: "android.watch_active"), action: edit
+        )
+        .buttonStyle(.abastevoWideOutlined)
         .accessibilityHint(place.name)
         .disabled(model.context != input)
         .onAppear { model.loadSettings(on: host) }
-        .sheet(isPresented: $editing) {
-            NavigationStack {
-                Form {
-                    Section {
-                        Picker(String(localized: "android.history_fuel_product_label"), selection: $product) {
-                            ForEach(FuelProduct.allCases.filter { $0.unitWire == "L" }) { fuel in
-                                Text(fuel.localizedName).tag(fuel)
-                            }
-                        }
-                        ReminderInput(label: String(localized: "android.watch_amount"), amount: $amount)
-                    } header: {
-                        Text(place.name)
-                    } footer: {
-                        Text(String(localized: "android.watch_hint"))
-                    }
-                    if model.storageError { Text(String(localized: "inbox.storage_error")) }
-                    if failed { Text(String(localized: "android.watch_failed")).foregroundStyle(.red) }
-                    Button(String(localized: "android.watch_enable")) {
-                        if let candidate { update(candidate) }
-                    }.disabled(candidate == nil)
-                    if active != nil {
-                        Button(String(localized: "android.watch_disable"), role: .destructive) { update(nil) }
-                    }
-                    if saving { ProgressView() }
-                }
-                .disabled(saving)
-                .interactiveDismissDisabled(saving)
-                .navigationTitle(String(localized: "android.watch_title"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.action_cancel")) { editing = false }.disabled(saving)
+        .sheet(isPresented: $editing, onDismiss: showPremium) {
+            ReminderSheet(title: place.name, isBusy: saving) {
+                Text(String(localized: "android.watch_hint")).font(.bodyMedium)
+                CardPicker(String(localized: "android.history_fuel_product_label"), selection: $product) {
+                    ForEach(FuelProduct.allCases.filter { $0.unitWire == "L" }) { fuel in
+                        Text(fuel.localizedName).tag(fuel)
                     }
                 }
+                FormField(String(localized: "android.watch_amount"), text: $amount).keyboardType(.decimalPad)
+                if failed { failure }
+                if model.storageError { ReminderError(text: String(localized: "inbox.storage_error")) }
+                if active != nil {
+                    Button(String(localized: "android.watch_disable")) { update(nil) }.buttonStyle(.abastevoWideOutlined)
+                }
+                Button(String(localized: "android.watch_enable")) {
+                    if let candidate { update(candidate) }
+                }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(candidate == nil || saving)
+                Button(String(localized: "android.feed_close")) { editing = false }.buttonStyle(.abastevoWideOutlined)
             }
         }
+    }
+
+    /// A refusal is usually a missing Premium, so the way to it is right there.
+    @ViewBuilder
+    private var failure: some View {
+        ReminderError(text: String(localized: "android.watch_failed"))
+        Button(String(localized: "android.watch_title")) {
+            opensPremium = true
+            editing = false
+        }
+        .buttonStyle(.abastevoWideOutlined)
+    }
+
+    private func edit() {
+        let selected = host.snapshot.selectedFuel
+        product = active?.product ?? (selected.unitWire == "L" ? selected : .gasolineRegular)
+        amount = active?.amount ?? ""
+        failed = false
+        editing = true
+    }
+
+    private func showPremium() {
+        guard opensPremium else { return }
+        opensPremium = false
+        host.activeSheet = .premium
     }
 
     private func update(_ target: DriverReminders.Watch?) {

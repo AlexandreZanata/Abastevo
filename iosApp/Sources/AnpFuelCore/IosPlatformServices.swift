@@ -36,6 +36,29 @@ public final class IosLocationManager: NSObject, CLLocationManagerDelegate {
         #endif
     }
 
+    /// The answer of the person for this app, apart from the switch of the phone.
+    public var access: MapPositionNotice.Access {
+        #if os(iOS)
+        guard let manager else { return .undecided }
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: return .allowed
+        case .denied, .restricted: return .denied
+        default: return .undecided
+        }
+        #else
+        return .undecided
+        #endif
+    }
+
+    /// The switch of the phone. The system warns when the main thread asks for it.
+    public static func servicesEnabled() async -> Bool {
+        #if os(iOS)
+        return await Task.detached { CLLocationManager.locationServicesEnabled() }.value
+        #else
+        return false
+        #endif
+    }
+
     /// Use the actual timestamp of this one-shot request, without rounding its age or reusing another fix.
     public func recentRouteCoordinate(matching point: CLLocationCoordinate2D?, at now: Date) -> CLLocationCoordinate2D? {
         #if os(iOS)

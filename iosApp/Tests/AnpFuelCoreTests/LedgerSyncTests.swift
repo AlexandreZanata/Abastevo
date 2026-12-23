@@ -453,6 +453,31 @@ final class LedgerSyncTests: XCTestCase {
         XCTAssertNil(PersistedAppSnapshot().ledgerParticipation)
     }
 
+    func testSyncNowQueuesARecordThatNeverHadACommand() throws {
+        let choice = LedgerParticipation()
+        let state = try enabledState()
+        XCTAssertEqual(LedgerSyncEngine.status(of: record(), in: state), .localOnly)
+        let queued = LedgerSyncEngine.syncNow(state, records: [record()], participation: choice, nowMillis: 5)
+        XCTAssertEqual(LedgerSyncEngine.status(of: record(), in: queued), .pending)
+        XCTAssertNotNil(LedgerSyncEngine.nextDispatchable(queued, nowMillis: 5, participation: choice))
+
+        var parked = queued
+        parked.paidUploadsPaused = true
+        parked.commands[0].nextAttemptAtMillis = 9_000
+        let retried = LedgerSyncEngine.syncNow(parked, records: [record()], participation: choice, nowMillis: 6)
+        XCTAssertEqual(retried.commands.count, 1, "the waiting command is tried again, not doubled")
+        XCTAssertNotNil(LedgerSyncEngine.nextDispatchable(retried, nowMillis: 6, participation: choice))
+        XCTAssertTrue(LedgerSyncEngine.syncNow(LedgerSyncState(scope: try scope()), records: [record()], participation: choice, nowMillis: 5)
+            .commands.isEmpty, "no upload without opt-in")
+    }
+
+    func testAChoiceAsksForConsentOnlyWhileTheAccountTakesPart() throws {
+        XCTAssertFalse(LedgerParticipation.needsConsent(enabling: true, state: nil), "without an account the choice is only local")
+        XCTAssertFalse(LedgerParticipation.needsConsent(enabling: true, state: LedgerSyncState(scope: try scope())))
+        XCTAssertTrue(LedgerParticipation.needsConsent(enabling: true, state: try enabledState([.expense])))
+        XCTAssertFalse(LedgerParticipation.needsConsent(enabling: false, state: try enabledState()))
+    }
+
     func testConsentRequiresEveryRequestedDatasetAndRejectsChangedScopeAtRestore() throws {
         let status = LedgerConsentStatus(revision: 1, datasets: [.expense])
         XCTAssertFalse(status.confirms([.refuel, .expense], enabled: true))

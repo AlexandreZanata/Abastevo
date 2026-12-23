@@ -472,15 +472,17 @@ private struct AdvancedAlertStationPicker: View {
         let visible = known.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         let unknown = selected.subtracting(Set(known.map(\.id))).sorted()
         CardPage {
-            ForEach(visible) { station in
-                FormCard {
-                    Toggle(station.name, isOn: Binding(
-                        get: { selected.contains(station.id) }, set: { value in
-                            if value { selected.insert(station.id) } else { selected.remove(station.id) }
-                        }
-                    ))
+            LongRows {
+                ForEach(visible) { station in
+                    FormCard {
+                        Toggle(station.name, isOn: Binding(
+                            get: { selected.contains(station.id) }, set: { value in
+                                if value { selected.insert(station.id) } else { selected.remove(station.id) }
+                            }
+                        ))
+                    }
+                    .disabled(selected.count >= 10 && !selected.contains(station.id))
                 }
-                .disabled(selected.count >= 10 && !selected.contains(station.id))
             }
             ForEach(unknown, id: \.self) { id in
                 Button(String(localized: "alerts.remove_unknown_station"), role: .destructive) { selected.remove(id) }

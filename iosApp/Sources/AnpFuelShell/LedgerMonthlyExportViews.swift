@@ -70,7 +70,7 @@ struct LedgerEstimateEditor: View {
         }
     }
 
-    private var danger: Color { scheme == .dark ? .red : AbastevoTheme.errorRed }
+    private var danger: Color { AbastevoTheme.error(scheme) }
 
     private func save() {
         guard let estimate = LedgerEstimatedEfficiency(input) else {
@@ -109,7 +109,7 @@ struct LedgerMonthlyExportLink: View {
             filename: String(format: "abastevo-monthly-%04d-%02d.csv", report.year, report.month)
         )
         ShareLink(item: file, preview: SharePreview(String(localized: "android.monthly_export_subject"))) {
-            Label(String(localized: "android.monthly_export"), systemImage: "square.and.arrow.up")
+            Text(String(localized: "android.monthly_export"))
         }
     }
 }
@@ -138,7 +138,8 @@ struct GarageMonthlyExport: View {
     @State private var request: UUID?
     @State private var unavailable = false
 
-    private struct Attachment {
+    private struct Attachment: Identifiable {
+        let id = UUID()
         let owner: AccountDataExportScope
         let status: PremiumStatusWire
         let generated: Date
@@ -148,30 +149,24 @@ struct GarageMonthlyExport: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "android.garage_name")).font(.titleMedium)
-            Text(String(localized: "android.garage_hint")).font(.footnote).foregroundStyle(.secondary)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                if let ready = attachment, valid(ready, at: max(context.date, Date())) {
-                    ShareLink(item: ready.file, preview: SharePreview(String(localized: "android.garage_name"))) {
-                        Label(String(localized: "android.garage_action"), systemImage: "square.and.arrow.up")
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                } else {
-                    Button {
-                        unavailable = false
-                        attachment = nil
-                        request = UUID()
-                    } label: {
-                        Label(String(localized: "android.garage_action"), systemImage: "doc.text")
-                    }
-                    .buttonStyle(.abastevoWideOutlined)
-                    .disabled(request != nil)
-                }
+            Text(String(localized: "android.garage_hint")).font(.bodySmall)
+            Button(String(localized: "android.garage_action")) {
+                unavailable = false
+                attachment = nil
+                request = UUID()
             }
+            .buttonStyle(.abastevoWideText)
+            .disabled(request != nil)
             if request != nil { ProgressView() }
-            if unavailable { Text(String(localized: "android.garage_unavailable")).font(.footnote) }
+            if unavailable { Text(String(localized: "android.garage_unavailable")).font(.bodyLarge) }
         }
         .task(id: request) { if let request { await prepare(request) } }
+        #if os(iOS)
+        .sheet(item: $attachment) { ready in
+            GarageShareSheet(file: ready.file, title: String(localized: "android.garage_name"))
+                .presentationDetents([.medium, .large])
+        }
+        #endif
         .onChange(of: app.accountDataExportScope) { _, _ in clear() }
         .onChange(of: app.snapshot.vehicles) { _, _ in clear() }
         .onChange(of: app.snapshot.ledgerEntries) { _, _ in clear() }
@@ -209,7 +204,34 @@ struct GarageMonthlyExport: View {
         }), let csv = LedgerMonthlyCSV.garage(rows, year: year, month: month, timezone: zone) else { return }
         let file = LedgerMonthlyCSVFile(bytes: Data(csv.utf8), filename: String(format: "abastevo-%04d-%02d.csv", year, month))
         let result = Attachment(owner: scope, status: status, generated: Date(), zone: zone, file: file)
+        // The share sheet opens at once, so this is the last look at the access before the file is offered.
         guard valid(result, at: Date()) else { return }
         attachment = result
     }
 }
+
+#if os(iOS)
+/// Offers the file from memory under its own name. Nothing is written to the device.
+private struct GarageShareSheet: UIViewControllerRepresentable {
+    let file: LedgerMonthlyCSVFile
+    let title: String
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let bytes = file.bytes
+        let provider = NSItemProvider()
+        provider.suggestedName = file.filename
+        provider.registerDataRepresentation(
+            forTypeIdentifier: UTType.commaSeparatedText.identifier, visibility: .all
+        ) { completion in
+            completion(bytes, nil)
+            return nil
+        }
+        let title = self.title
+        let items = UIActivityItemsConfiguration(itemProviders: [provider])
+        items.metadataProvider = { key in key == .title ? title : nil }
+        return UIActivityViewController(activityItemsConfiguration: items)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+#endif
