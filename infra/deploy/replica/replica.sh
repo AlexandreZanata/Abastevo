@@ -13,7 +13,7 @@
 #   replica.sh edge ROLE       alone, primary or follower: where the edge sends requests
 #   replica.sh schedules on|off   the CronJobs and timers of the primary
 #   replica.sh role ROLE       primary or follower: what the release agent does here
-#   replica.sh settings        names and digests of the Secrets and ConfigMaps
+#   replica.sh settings        names and digests of the Secrets, ConfigMaps and switches
 #   replica.sh takeover        standby: the other server is dead, do everything here
 #   replica.sh last-position   end of the history of a database that was stopped
 #
@@ -203,13 +203,19 @@ takeover() {
   echo "replica: this server does everything now. Point the DNS records here, and never start the database of the other server again: take a new copy there (replica.sh copy)."
 }
 
-# One line for each object, to compare two servers. The digest hides the values;
-# do not publish it, a short value could be guessed from it.
+# One line for each object, to compare two servers, and one for each ANPFUEL_
+# variable that the Deployment itself gives to the API and to the worker: a
+# release changes only the images, so a switch such as ANPFUEL_COINS_ENABLED is
+# set by hand on each server. The digest hides the values; do not publish it, a
+# short value could be guessed from it.
 settings() {
-  k get secret,configmap -o json | jq -r '.items[]
+  { k get secret,configmap -o json | jq -r '.items[]
       | select(.metadata.name | IN("abastevo-replica", "kube-root-ca.crt") | not)
-      | [.kind + "/" + .metadata.name, ([.data, .binaryData] | tojson | @base64)] | @tsv' |
-    while IFS=$'\t' read -r name data; do printf '%s %s\n' "$name" "$(printf %s "$data" | sha256sum | cut -d' ' -f1)"; done | sort
+      | [.kind + "/" + .metadata.name, ([.data, .binaryData] | tojson | @base64)] | @tsv'
+    k get "$API" -o json | jq -r '.metadata.name as $deployment | .spec.template.spec.containers[]
+      | .name as $container | .env[]? | select(.name | startswith("ANPFUEL_"))
+      | ["Deployment/\($deployment)/\($container)/\(.name)", ([.value, .valueFrom] | tojson | @base64)] | @tsv'
+  } | while IFS=$'\t' read -r name data; do printf '%s %s\n' "$name" "$(printf %s "$data" | sha256sum | cut -d' ' -f1)"; done | LC_ALL=C sort
 }
 
 schedules() {

@@ -176,6 +176,8 @@ moderation decision or a ranking. The program is off until
   false, the wallet answers `enabled: false`, join and exchange answer `503
   coins.off`, no band is stored and no visit is created. Turning the program off
   stops new visits; visits already pending still finish and the balance stays.
+  The API and the worker need the same value, on
+  [both servers](../../operations/two-servers.md#settings-of-each-server).
   The owner turns it on after the privacy policy, the Play Data safety form and
   the program terms describe it.
 - **B-BR-COIN-20 — Retention and deletion.** A visit forgets its station and its

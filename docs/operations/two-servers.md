@@ -67,6 +67,13 @@ two servers for many minutes after a copy of about 800 MB. TCP kept working.
   same day.** `abastevo-replica settings` prints a digest of each; a planned
   change refuses to start while one differs. They are in no backup: when both
   servers are lost they are lost.
+- So is every `ANPFUEL_` variable that the Deployment gives to the API and to the
+  worker. A release changes only the images, so a switch is set by hand on both
+  servers, and `settings` compares it too. `ANPFUEL_COINS_ENABLED`
+  ([Abastevo Coins](../product/community/coins.md)) must be equal in both
+  containers of both servers: with the switch on the primary only, the next change
+  of the primary would turn the program off. The version of its terms is part of
+  the program and needs no setting: a planned change also requires equal images.
 
 `replica.sh`, `sync.sh` and `link.sh` are installed as
 `/usr/local/sbin/abastevo-replica`, `abastevo-sync` and `abastevo-link`, by hand
