@@ -52,10 +52,7 @@ struct AnpHistoryContent: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
         }
-        .onAppear {
-            fuel = app.snapshot.selectedFuel
-            connection.start()
-        }
+        .onAppear { connection.start() }
         .onDisappear { connection.stop() }
         .task(id: "\(fuel.rawValue)|\(app.snapshot.selectedMunicipalityCode)|\(anp.manifests.count)|\(attempt)") {
             isLoading = true
