@@ -1,0 +1,119 @@
+package adapters
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	official "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/official"
+	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+)
+
+// CitySnapshot is what one official sheet says about its cities.
+type CitySnapshot struct {
+	SourceChecksum string
+	Weeks          []domain.CityWeek
+	// Stations maps a directory station to its municipality code.
+	Stations map[string]string
+	// UnknownRows counts rows whose city is not in the IBGE table.
+	UnknownRows int
+}
+
+// AttachCities stores the averages of a week that was published before they
+// existed. It returns false when the week already has them.
+func (im *Importer) AttachCities(ctx context.Context, revisionID string, cities CitySnapshot) (bool, error) {
+	revUUID, err := mustUUID(revisionID)
+	if err != nil {
+		return false, domain.ErrUnknownRevision
+	}
+	tx, err := im.pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := official.New(tx)
+	rev, err := q.LockRevision(ctx, revUUID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, domain.ErrUnknownRevision
+		}
+		return false, err
+	}
+	if rev.Status != domain.RevisionPublished {
+		return false, fmt.Errorf("adapters: revision %s is %s, not published", revisionID, rev.Status)
+	}
+	if done, err := q.RevisionHasCityWeeks(ctx, revUUID); err != nil || done {
+		return false, err
+	}
+	if err := storeCities(ctx, q, rev, cities); err != nil {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
+}
+
+func storeCities(ctx context.Context, q *official.Queries, rev official.OfficialRevision, cities CitySnapshot) error {
+	created, err := q.CreateCityWeekSource(ctx, official.CreateCityWeekSourceParams{
+		RevisionID: rev.ID, SourceChecksum: cities.SourceChecksum, UnknownCityRows: int32(cities.UnknownRows),
+	})
+	if err := checkedRows(created, err, "create city averages"); err != nil {
+		return err
+	}
+	weeks := official.InsertCityWeeksParams{RevisionID: rev.ID}
+	for _, week := range cities.Weeks {
+		weeks.MunicipalityCodes = append(weeks.MunicipalityCodes, week.MunicipalityCode)
+		weeks.FuelProducts = append(weeks.FuelProducts, week.Product)
+		weeks.Units = append(weeks.Units, week.Unit)
+		weeks.StationCounts = append(weeks.StationCounts, int32(week.Stations))
+		weeks.Sums = append(weeks.Sums, week.SumMilli)
+		weeks.Minimums = append(weeks.Minimums, week.MinMilli)
+		weeks.Maximums = append(weeks.Maximums, week.MaxMilli)
+	}
+	if _, err := q.InsertCityWeeks(ctx, weeks); err != nil {
+		return err
+	}
+	stations, codes := make([]pgtype.UUID, 0, len(cities.Stations)), make([]string, 0, len(cities.Stations))
+	// One order for every writer, so two weeks never wait for each other in a circle.
+	for _, station := range slices.Sorted(maps.Keys(cities.Stations)) {
+		code := cities.Stations[station]
+		id, err := mustUUID(station)
+		if err != nil {
+			return err
+		}
+		stations, codes = append(stations, id), append(codes, code)
+	}
+	_, err = q.UpsertStationCities(ctx, official.UpsertStationCitiesParams{
+		StationIds: stations, MunicipalityCodes: codes, SurveyEnd: rev.SurveyEnd,
+	})
+	return err
+}
+
+// ComparisonRefresh reports one refresh of the comparisons.
+type ComparisonRefresh struct{ Stored, Removed int64 }
+
+// RefreshComparisons builds the comparison of every surveyed station again from
+// the published weeks (B-BR-HIST-07). Readers see the old or the new rows, never
+// a mix, and two refreshes wait for each other.
+func (im *Importer) RefreshComparisons(ctx context.Context) (ComparisonRefresh, error) {
+	tx, err := im.pool.Begin(ctx)
+	if err != nil {
+		return ComparisonRefresh{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := official.New(tx)
+	if err := q.LockPriceComparisons(ctx); err != nil {
+		return ComparisonRefresh{}, err
+	}
+	row, err := q.RefreshPriceComparisons(ctx, domain.MinCityStations)
+	if err != nil {
+		return ComparisonRefresh{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ComparisonRefresh{}, err
+	}
+	return ComparisonRefresh{Stored: row.Kept, Removed: row.Removed}, nil
+}

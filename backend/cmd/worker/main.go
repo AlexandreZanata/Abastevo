@@ -614,6 +614,7 @@ func run() error {
 		Fetch:  &fetcher,
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
 		Import: importer,
+		Known:  directoryRepo.KnownCNPJs,
 		Resolve: func(ctx context.Context, cnpj, display string, addr map[string]string) (string, error) {
 			st, err := directoryRepo.ResolveCNPJ(ctx, cnpj, display, addr)
 			if err != nil {
@@ -623,6 +624,10 @@ func run() error {
 		},
 	}
 	officialImport.AfterPublish = func(ctx context.Context, revisionID string) error {
+		if _, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
+			officialjobs.ComparisonRefreshKind+":"+revisionID, 5, time.Time{}); err != nil {
+			return err
+		}
 		if cfg.ForumEnabled {
 			payload, err := json.Marshal(forumjobs.BulletinGeneratePayload{Version: 1, RevisionID: revisionID})
 			if err != nil {
@@ -654,7 +659,15 @@ func run() error {
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,
 		},
-		"anp-import":                         spaced(officialImport, officialImportWaits),
+		"anp-import": spaced(officialImport, officialImportWaits),
+		officialjobs.HistoryPlanKind: officialjobs.HistoryPlan{
+			Fetch: &fetcher, ListingURL: source.ANPListingURL, DB: raw,
+		},
+		officialjobs.HistoryImportKind: officialjobs.HistoryImport{
+			Fetch: &fetcher, Parser: anp.Parser{Limits: anp.DefaultLimits()},
+			Import: importer, Known: directoryRepo.KnownCNPJs,
+		},
+		officialjobs.ComparisonRefreshKind:   officialjobs.ComparisonRefresh{Refresh: importer.RefreshComparisons},
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},
 		forumjobs.ForumModerationAppliedKind: forumjobs.ModerationApplied{Reports: forumStore},
 		"geocode-station": directoryjobs.Geocode{

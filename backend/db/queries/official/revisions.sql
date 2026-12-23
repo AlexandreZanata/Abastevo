@@ -106,33 +106,6 @@ WHERE status = 'published'
 ORDER BY survey_end DESC, survey_start DESC, published_at DESC, id DESC
 LIMIT 1;
 
--- name: StageStationPrice :one
-INSERT INTO official_station_prices
-    (id, revision_id, station_id, fuel_product, unit, amount_milli_brl,
-     raw_price_text, collected_on, source_row)
-VALUES (@id, @revision_id, @station_id, @fuel_product, @unit,
-    @amount_milli_brl, @raw_price_text, @collected_on, @source_row)
-ON CONFLICT (revision_id, source_row) DO NOTHING
-RETURNING id;
-
--- name: FindConflictingStationPrice :many
-SELECT id, source_row, amount_milli_brl
-FROM official_station_prices
-WHERE revision_id = @revision_id
-    AND station_id = @station_id
-    AND fuel_product = @fuel_product
-    AND unit = @unit
-    AND collected_on = @collected_on
-    AND source_row <> @source_row
-    AND amount_milli_brl <> @amount_milli_brl;
-
--- name: GetRevisionRowBySourceRow :one
-SELECT id, revision_id, station_id, fuel_product, unit, amount_milli_brl,
-    raw_price_text, collected_on, source_row
-FROM official_station_prices
-WHERE revision_id = @revision_id
-    AND source_row = @source_row;
-
 -- name: CountRevisionRows :one
 SELECT count(*) FROM official_station_prices WHERE revision_id = @revision_id;
 

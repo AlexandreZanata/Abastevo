@@ -284,9 +284,14 @@ func requireSameSurveyWindow(rev official.OfficialRevision, surveyStart, surveyE
 	return nil
 }
 
-// StageBatch inserts one batch of validated rows, counting staged rows and
-// quarantining conflicting duplicates instead of overwriting. Restaging
-// identical rows is a no-op. Tallies accumulate in q for the finish verdict.
+// stageChunk bounds the rows of one insert statement.
+const stageChunk = 5000
+
+// StageBatch stores validated rows of one revision in one transaction, counting
+// staged rows and quarantining conflicting duplicates instead of overwriting.
+// Restaging identical rows is a no-op. Tallies accumulate in q for the finish
+// verdict. The rows already staged are read once and the new ones are inserted
+// together, so a whole survey week costs a few statements (B-BR-HIST-02).
 func (im *Importer) StageBatch(ctx context.Context, revisionID string, rows []domain.PriceRow, q *domain.QuarantineTally) (int64, error) {
 	revUUID, err := mustUUID(revisionID)
 	if err != nil {
@@ -318,68 +323,75 @@ func (im *Importer) StageBatch(ctx context.Context, revisionID string, rows []do
 	if rev.Status != domain.RevisionStaging {
 		return 0, fmt.Errorf("%w: revision %s is %s", domain.ErrRevisionFrozen, revisionID, rev.Status)
 	}
+	stored, err := qq.ListStagedRows(ctx, revUUID)
+	if err != nil {
+		return 0, err
+	}
+	bySource := make(map[int32]official.ListStagedRowsRow, len(stored))
+	// Every stored row of one price key has the same amount: a different one
+	// was quarantined when it arrived.
+	amounts := make(map[priceKey]int64, len(stored)+len(rows))
+	for _, row := range stored {
+		bySource[row.SourceRow] = row
+		amounts[priceKey{row.StationID, row.FuelProduct, row.Unit, dayText(row.CollectedOn.Time)}] = row.AmountMilliBrl
+	}
 	// A batch either commits whole or leaves the revision untouched. Tallies
 	// are merged only after commit so a rejected batch cannot inflate the
 	// caller's review counts.
 	var local domain.QuarantineTally
 	var staged int64
+	fresh := official.StageStationPricesParams{RevisionID: revUUID}
 	for _, row := range rows {
 		stationUUID, err := mustUUID(row.StationID)
 		if err != nil {
 			return 0, err
 		}
-		existing, err := qq.GetRevisionRowBySourceRow(ctx, official.GetRevisionRowBySourceRowParams{
-			RevisionID: revUUID,
-			SourceRow:  int32(row.SourceRow),
-		})
-		if err == nil {
+		source := int32(row.SourceRow)
+		if existing, ok := bySource[source]; ok {
 			if !sameStagedRow(existing, stationUUID, row) {
 				return 0, fmt.Errorf("%w: revision %s source row %d", domain.ErrDivergentRestage, revisionID, row.SourceRow)
 			}
 			staged++
 			continue
 		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+		key := priceKey{stationUUID, row.Product, row.Unit, dayText(row.CollectedOn)}
+		if amount, ok := amounts[key]; ok && amount != row.AmountMilli {
+			local.Add("conflicting-duplicate", row.StationID+"/"+row.Product)
+			continue
+		}
+		amounts[key] = row.AmountMilli
+		bySource[source] = official.ListStagedRowsRow{
+			SourceRow: source, StationID: stationUUID, FuelProduct: row.Product, Unit: row.Unit,
+			AmountMilliBrl: row.AmountMilli, RawPriceText: row.RawText, CollectedOn: pgDate(row.CollectedOn),
+		}
+		id, err := newUUIDv7(time.Now())
+		if err != nil {
 			return 0, err
 		}
-		conflicts, err := qq.FindConflictingStationPrice(ctx, official.FindConflictingStationPriceParams{
-			RevisionID:     revUUID,
-			StationID:      stationUUID,
-			FuelProduct:    row.Product,
-			Unit:           row.Unit,
-			CollectedOn:    pgDate(row.CollectedOn),
-			SourceRow:      int32(row.SourceRow),
-			AmountMilliBrl: row.AmountMilli,
+		fresh.Ids = append(fresh.Ids, id)
+		fresh.StationIds = append(fresh.StationIds, stationUUID)
+		fresh.FuelProducts = append(fresh.FuelProducts, row.Product)
+		fresh.Units = append(fresh.Units, row.Unit)
+		fresh.Amounts = append(fresh.Amounts, row.AmountMilli)
+		fresh.RawPriceTexts = append(fresh.RawPriceTexts, row.RawText)
+		fresh.CollectedDays = append(fresh.CollectedDays, pgDate(row.CollectedOn))
+		fresh.SourceRows = append(fresh.SourceRows, source)
+		staged++
+	}
+	for from := 0; from < len(fresh.Ids); from += stageChunk {
+		to := min(from+stageChunk, len(fresh.Ids))
+		inserted, err := qq.StageStationPrices(ctx, official.StageStationPricesParams{
+			RevisionID: revUUID, Ids: fresh.Ids[from:to], StationIds: fresh.StationIds[from:to],
+			FuelProducts: fresh.FuelProducts[from:to], Units: fresh.Units[from:to],
+			Amounts: fresh.Amounts[from:to], RawPriceTexts: fresh.RawPriceTexts[from:to],
+			CollectedDays: fresh.CollectedDays[from:to], SourceRows: fresh.SourceRows[from:to],
 		})
 		if err != nil {
 			return 0, err
 		}
-		if len(conflicts) > 0 {
-			local.Add("conflicting-duplicate", row.StationID+"/"+row.Product)
-			continue
+		if inserted != int64(to-from) {
+			return 0, fmt.Errorf("adapters: staged %d of %d rows", inserted, to-from)
 		}
-		idText, err := newUUIDv4()
-		if err != nil {
-			return 0, err
-		}
-		id, err := mustUUID(idText)
-		if err != nil {
-			return 0, err
-		}
-		if _, err := qq.StageStationPrice(ctx, official.StageStationPriceParams{
-			ID:             id,
-			RevisionID:     revUUID,
-			StationID:      stationUUID,
-			FuelProduct:    row.Product,
-			Unit:           row.Unit,
-			AmountMilliBrl: row.AmountMilli,
-			RawPriceText:   row.RawText,
-			CollectedOn:    pgDate(row.CollectedOn),
-			SourceRow:      int32(row.SourceRow),
-		}); err != nil {
-			return 0, err
-		}
-		staged++
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
@@ -388,14 +400,40 @@ func (im *Importer) StageBatch(ctx context.Context, revisionID string, rows []do
 	return staged, nil
 }
 
-func sameStagedRow(existing official.OfficialStationPrice, station pgtype.UUID, row domain.PriceRow) bool {
+// priceKey is one price of one station on one day.
+type priceKey struct {
+	station   pgtype.UUID
+	product   string
+	unit      string
+	collected string
+}
+
+func dayText(t time.Time) string { return t.Format("2006-01-02") }
+
+// newUUIDv7 mints a time-ordered identifier, so the rows of a week sit together
+// at the end of the primary key instead of touching all of its pages.
+func newUUIDv7(now time.Time) (pgtype.UUID, error) {
+	id := pgtype.UUID{Valid: true}
+	if _, err := rand.Read(id.Bytes[6:]); err != nil {
+		return pgtype.UUID{}, err
+	}
+	ms := uint64(now.UnixMilli())
+	for i := range 6 {
+		id.Bytes[i] = byte(ms >> (40 - 8*i))
+	}
+	id.Bytes[6] = id.Bytes[6]&0x0f | 0x70
+	id.Bytes[8] = id.Bytes[8]&0x3f | 0x80
+	return id, nil
+}
+
+func sameStagedRow(existing official.ListStagedRowsRow, station pgtype.UUID, row domain.PriceRow) bool {
 	return existing.StationID == station &&
 		existing.FuelProduct == row.Product &&
 		existing.Unit == row.Unit &&
 		existing.AmountMilliBrl == row.AmountMilli &&
 		existing.RawPriceText == row.RawText &&
 		existing.CollectedOn.Valid &&
-		existing.CollectedOn.Time.Format("2006-01-02") == pgDate(row.CollectedOn).Time.Format("2006-01-02")
+		dayText(existing.CollectedOn.Time) == dayText(row.CollectedOn)
 }
 
 func mergeTally(dst *domain.QuarantineTally, src domain.QuarantineTally) {
@@ -432,6 +470,12 @@ type FinishResult struct {
 // leaves the pointer untouched; an interrupted transaction leaves no
 // partial run, revision or pointer change.
 func (im *Importer) FinishRun(ctx context.Context, runID, revisionID string, q *domain.QuarantineTally) (FinishResult, error) {
+	return im.FinishWeek(ctx, runID, revisionID, q, nil)
+}
+
+// FinishWeek is FinishRun with the city averages of the same sheet. They are
+// stored in the publishing transaction, or not at all.
+func (im *Importer) FinishWeek(ctx context.Context, runID, revisionID string, q *domain.QuarantineTally, cities *CitySnapshot) (FinishResult, error) {
 	revUUID, err := mustUUID(revisionID)
 	if err != nil {
 		return FinishResult{}, domain.ErrUnknownRevision
@@ -549,11 +593,18 @@ func (im *Importer) FinishRun(ctx context.Context, runID, revisionID string, q *
 	} else {
 		stale = currentExists
 	}
-	verdict := domain.ReviewGate(staged, q.Total(), prevTotal, hasPrev)
+	var unlisted int64
+	for _, rows := range q.Unlisted {
+		unlisted += rows
+	}
+	verdict := domain.ReviewSheet(staged, unlisted, q.Total(), prevTotal, hasPrev)
 	counts, _ := json.Marshal(map[string]int64{"staged": staged, "quarantined": q.Total()})
 	evidence := map[string]any{"reasons": q.Counts, "samples": q.Samples}
 	if len(q.Admitted) > 0 {
 		evidence["admitted"] = q.Admitted
+	}
+	if len(q.Unlisted) > 0 {
+		evidence["unlisted"] = q.Unlisted
 	}
 	summary, _ := json.Marshal(evidence)
 	runStatus := domain.RunCompleted
@@ -605,6 +656,11 @@ func (im *Importer) FinishRun(ctx context.Context, runID, revisionID string, q *
 		})
 		if err := checkedRows(affected, err, "switch current revision"); err != nil {
 			return FinishResult{}, err
+		}
+		if cities != nil {
+			if err := storeCities(ctx, tq, rev, *cities); err != nil {
+				return FinishResult{}, err
+			}
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

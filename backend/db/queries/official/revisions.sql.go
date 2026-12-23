@@ -234,62 +234,6 @@ func (q *Queries) ExportRevisionPrices(ctx context.Context, arg ExportRevisionPr
 	return items, nil
 }
 
-const findConflictingStationPrice = `-- name: FindConflictingStationPrice :many
-SELECT id, source_row, amount_milli_brl
-FROM official_station_prices
-WHERE revision_id = $1
-    AND station_id = $2
-    AND fuel_product = $3
-    AND unit = $4
-    AND collected_on = $5
-    AND source_row <> $6
-    AND amount_milli_brl <> $7
-`
-
-type FindConflictingStationPriceParams struct {
-	RevisionID     pgtype.UUID `json:"revision_id"`
-	StationID      pgtype.UUID `json:"station_id"`
-	FuelProduct    string      `json:"fuel_product"`
-	Unit           string      `json:"unit"`
-	CollectedOn    pgtype.Date `json:"collected_on"`
-	SourceRow      int32       `json:"source_row"`
-	AmountMilliBrl int64       `json:"amount_milli_brl"`
-}
-
-type FindConflictingStationPriceRow struct {
-	ID             pgtype.UUID `json:"id"`
-	SourceRow      int32       `json:"source_row"`
-	AmountMilliBrl int64       `json:"amount_milli_brl"`
-}
-
-func (q *Queries) FindConflictingStationPrice(ctx context.Context, arg FindConflictingStationPriceParams) ([]FindConflictingStationPriceRow, error) {
-	rows, err := q.db.Query(ctx, findConflictingStationPrice,
-		arg.RevisionID,
-		arg.StationID,
-		arg.FuelProduct,
-		arg.Unit,
-		arg.CollectedOn,
-		arg.SourceRow,
-		arg.AmountMilliBrl,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []FindConflictingStationPriceRow
-	for rows.Next() {
-		var i FindConflictingStationPriceRow
-		if err := rows.Scan(&i.ID, &i.SourceRow, &i.AmountMilliBrl); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const finishImportRun = `-- name: FinishImportRun :execrows
 UPDATE official_import_runs
 SET status = $1,
@@ -517,36 +461,6 @@ func (q *Queries) GetRevisionByRun(ctx context.Context, importRunID pgtype.UUID)
 	return i, err
 }
 
-const getRevisionRowBySourceRow = `-- name: GetRevisionRowBySourceRow :one
-SELECT id, revision_id, station_id, fuel_product, unit, amount_milli_brl,
-    raw_price_text, collected_on, source_row
-FROM official_station_prices
-WHERE revision_id = $1
-    AND source_row = $2
-`
-
-type GetRevisionRowBySourceRowParams struct {
-	RevisionID pgtype.UUID `json:"revision_id"`
-	SourceRow  int32       `json:"source_row"`
-}
-
-func (q *Queries) GetRevisionRowBySourceRow(ctx context.Context, arg GetRevisionRowBySourceRowParams) (OfficialStationPrice, error) {
-	row := q.db.QueryRow(ctx, getRevisionRowBySourceRow, arg.RevisionID, arg.SourceRow)
-	var i OfficialStationPrice
-	err := row.Scan(
-		&i.ID,
-		&i.RevisionID,
-		&i.StationID,
-		&i.FuelProduct,
-		&i.Unit,
-		&i.AmountMilliBrl,
-		&i.RawPriceText,
-		&i.CollectedOn,
-		&i.SourceRow,
-	)
-	return i, err
-}
-
 const latestPublishedRevision = `-- name: LatestPublishedRevision :one
 SELECT r.id, r.survey_start, r.survey_end, r.published_at,
     r.supersedes_revision_id, run.source_url, run.source_checksum,
@@ -684,45 +598,6 @@ type SetRevisionStatusParams struct {
 func (q *Queries) SetRevisionStatus(ctx context.Context, arg SetRevisionStatusParams) error {
 	_, err := q.db.Exec(ctx, setRevisionStatus, arg.Status, arg.ID)
 	return err
-}
-
-const stageStationPrice = `-- name: StageStationPrice :one
-INSERT INTO official_station_prices
-    (id, revision_id, station_id, fuel_product, unit, amount_milli_brl,
-     raw_price_text, collected_on, source_row)
-VALUES ($1, $2, $3, $4, $5,
-    $6, $7, $8, $9)
-ON CONFLICT (revision_id, source_row) DO NOTHING
-RETURNING id
-`
-
-type StageStationPriceParams struct {
-	ID             pgtype.UUID `json:"id"`
-	RevisionID     pgtype.UUID `json:"revision_id"`
-	StationID      pgtype.UUID `json:"station_id"`
-	FuelProduct    string      `json:"fuel_product"`
-	Unit           string      `json:"unit"`
-	AmountMilliBrl int64       `json:"amount_milli_brl"`
-	RawPriceText   string      `json:"raw_price_text"`
-	CollectedOn    pgtype.Date `json:"collected_on"`
-	SourceRow      int32       `json:"source_row"`
-}
-
-func (q *Queries) StageStationPrice(ctx context.Context, arg StageStationPriceParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, stageStationPrice,
-		arg.ID,
-		arg.RevisionID,
-		arg.StationID,
-		arg.FuelProduct,
-		arg.Unit,
-		arg.AmountMilliBrl,
-		arg.RawPriceText,
-		arg.CollectedOn,
-		arg.SourceRow,
-	)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
 }
 
 const stationCurrentPrices = `-- name: StationCurrentPrices :many

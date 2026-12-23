@@ -48,6 +48,8 @@ func run(args []string, getenv func(string) string) error {
 		return runPrivacy(args[1:], getenv)
 	case "monitoring":
 		return runMonitoring(args[1:], getenv)
+	case "prices":
+		return runPrices(args[1:], getenv, os.Stdout)
 	case "jobs":
 		return runJobs(args[1:], getenv, os.Stdout)
 	case "evidence-url":
@@ -91,6 +93,8 @@ const usage = `usage:
   ops privacy erase --contributor <id> --reason <text> [--client-key <k>] [--operator <id>]
   ops privacy replay --contributor <id> [--operator <id>]
   ops monitoring eval [--webhook <url>] [--backup-manifest <path>] [--state <path>] [--repeat <duration>]
+  ops prices history --weeks <n> [--operator <id>]
+  ops prices compare [--operator <id>]
   ops jobs dead [--limit <n>]
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
   ops evidence-url --case <id> --evidence-id <id> [--operator <id>]
