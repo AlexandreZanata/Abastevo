@@ -42,7 +42,10 @@ struct EnterpriseReturnChecklistView: View {
             if let binding, loadedBinding == binding {
                 let vehicle = trip.assetLabel
                 Text(String(localized: "android.enterprise_checklists_vehicle", defaultValue: "Vehicle: \(vehicle)"))
-                FormCard {
+                if enterprise.isOfflineProbe() {
+                    EnterpriseLiveText(String(localized: "android.enterprise_checklists_send_offline"))
+                }
+                FormCard(spacing: 8) {
                     if let template = draft?.applicable ?? book?.cached(assetId: trip.assetId) {
                         if template.required {
                             if let name = template.name { Text(name).font(.titleMedium) }
@@ -55,7 +58,7 @@ struct EnterpriseReturnChecklistView: View {
                         Text(String(localized: "android.enterprise_checklists_not_downloaded"))
                     }
                     if loading { ProgressView(String(localized: "enterprise.checklist.loading")) }
-                    if let message { Text(message) }
+                    if let message { EnterpriseLiveText(message) }
                     Button(String(localized: "android.enterprise_checklists_refresh")) { Task { await refresh(binding) } }
                         .disabled(loading || enterprise.isOfflineProbe())
                 }
@@ -64,8 +67,11 @@ struct EnterpriseReturnChecklistView: View {
                 } else if let draft {
                     TimelineView(.periodic(from: .now, by: 10)) { context in
                         if draft.isExpired(nowMillis: Int64(context.date.timeIntervalSince1970 * 1_000)) {
-                            Text(String(localized: "android.enterprise_checklists_expired"))
-                            Button(String(localized: "android.enterprise_checklists_start_again")) { start(binding) }
+                            FormCard(spacing: 8) {
+                                EnterpriseLiveText(String(localized: "android.enterprise_checklists_expired"))
+                                Button(String(localized: "android.enterprise_checklists_start_again")) { start(binding) }
+                                    .buttonStyle(.abastevoWideFilled)
+                            }
                         } else {
                             answerSections(draft, binding: binding)
                         }
@@ -131,11 +137,9 @@ struct EnterpriseReturnChecklistView: View {
         Group {
             if draft.applicable.policyMode == "WARN" && hasCriticalIssue(draft) {
                 Text(String(localized: "android.enterprise_checklists_acknowledge_copy"))
-                Toggle(String(localized: "android.enterprise_checklists_acknowledge"), isOn: Binding(
-                    get: { self.draft?.acknowledged == true }, set: { value in
-                        present(enterprise.acknowledgeReturnChecklist(binding, draftId: draft.id, acknowledged: value))
-                    }
-                ))
+                EnterpriseCheckRow(title: String(localized: "android.enterprise_checklists_acknowledge"), isOn: draft.acknowledged) { value in
+                    present(enterprise.acknowledgeReturnChecklist(binding, draftId: draft.id, acknowledged: value))
+                }
             }
             Button(String(localized: "android.enterprise_checklists_complete")) {
                 present(enterprise.completeReturnChecklist(binding, draftId: draft.id))
@@ -181,7 +185,7 @@ struct EnterpriseReturnChecklistView: View {
     }
 
     private func completionSection(_ completion: EnterpriseReturnChecklistCompletion, binding: EnterpriseReturnChecklistBinding) -> some View {
-        FormCard {
+        FormCard(spacing: 8) {
             Text(String(localized: "android.enterprise_checklists_outcome_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
             EnterpriseOutcomeLine(outcome: completion.outcome)
             Text(String(localized: "android.enterprise_checklists_company_rechecks"))

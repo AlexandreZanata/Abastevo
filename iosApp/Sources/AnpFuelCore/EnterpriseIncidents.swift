@@ -118,7 +118,7 @@ public struct EnterpriseIncidentRow: Equatable, Sendable, Identifiable {
 public extension EnterprisePartitionSnapshot {
     /// The open trip this driver may still report about: their own start, neither refused nor held for review.
     func incidentTrip(tripId: String, employeeId: String) -> EnterpriseTripRecord? {
-        guard let trip = openTrip, trip.id == tripId else { return nil }
+        guard let trip = openTrip(id: tripId) else { return nil }
         return costTrips(assetId: trip.assetId, employeeId: employeeId).first { $0.id == tripId }
     }
 

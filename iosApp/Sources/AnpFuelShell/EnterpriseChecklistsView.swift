@@ -21,7 +21,8 @@ struct EnterpriseChecklistsView: View {
                     EnterpriseAssetPicker(enterprise: enterprise, onChoose: { id, _ in assetId = id })
                 }
             } else {
-                Text(String(localized: "android.enterprise_checklists_unavailable"))
+                EnterpriseRetryCard(message: String(localized: "android.enterprise_checklists_unavailable"),
+                                    retryTitle: String(localized: "android.enterprise_checklists_retry")) { enterprise.revalidate() }
             }
         }
         .pageTitle(String(localized: "android.enterprise_checklists_title"))
@@ -64,22 +65,29 @@ private struct EnterpriseChecklistRunView: View {
     @State private var outcome: EnterpriseChecklistOutcome?
 
     var body: some View {
-        CardPage {
-            if let held = enterprise.heldSnapshot(partition, membershipId: membershipId), !held.locked {
-                Text(String(localized: "android.enterprise_checklists_vehicle", defaultValue: "Vehicle: \(vehicle)"))
-                template
-                if let outcome {
-                    result(outcome, item: held.queue.first { $0.kind == .checklist && $0.operation.entityId == completedRunId })
-                }
-                if enterprise.offersNewWork, applicable?.required == true {
-                    Button(String(localized: "android.enterprise_checklists_start")) {
-                        startedAt = EnterpriseValues.formatInstant(epochMillis: EnterpriseLabels.nowMillis())
+        EnterpriseStepScroll(step: completedRunId) {
+            CardPage {
+                if let held = enterprise.heldSnapshot(partition, membershipId: membershipId), !held.locked {
+                    Text(String(localized: "android.enterprise_checklists_vehicle", defaultValue: "Vehicle: \(vehicle)")).id(EnterpriseStepTop.id)
+                    if enterprise.isOfflineProbe() {
+                        EnterpriseLiveText(String(localized: "android.enterprise_checklists_send_offline"))
                     }
-                    .buttonStyle(.abastevoWideFilled)
-                    .accessibilityIdentifier("enterprise-checklist-start")
+                    if outcome != nil { EnterpriseLiveText(String(localized: "android.enterprise_checklists_saved")) }
+                    template
+                    if let outcome {
+                        result(outcome, item: held.queue.first { $0.kind == .checklist && $0.operation.entityId == completedRunId })
+                    }
+                    if enterprise.offersNewWork, applicable?.required == true {
+                        Button(String(localized: "android.enterprise_checklists_start")) {
+                            startedAt = EnterpriseValues.formatInstant(epochMillis: EnterpriseLabels.nowMillis())
+                        }
+                        .buttonStyle(.abastevoWideFilled)
+                        .accessibilityIdentifier("enterprise-checklist-start")
+                    }
+                } else {
+                    EnterpriseRetryCard(message: String(localized: "android.enterprise_checklists_unavailable"),
+                                        retryTitle: String(localized: "android.enterprise_checklists_retry")) { enterprise.revalidate() }
                 }
-            } else {
-                Text(String(localized: "android.enterprise_checklists_unavailable"))
             }
         }
         .pageTitle(EnterpriseLabels.checklistTitle(context))
@@ -98,7 +106,7 @@ private struct EnterpriseChecklistRunView: View {
     }
 
     private var template: some View {
-        FormCard {
+        FormCard(spacing: 8) {
             if loading {
                 ProgressView(String(localized: "enterprise.checklist.loading"))
             } else if let applicable {
@@ -112,14 +120,14 @@ private struct EnterpriseChecklistRunView: View {
             } else {
                 Text(String(localized: "android.enterprise_checklists_not_downloaded"))
             }
-            if let message { Text(message).foregroundStyle(AbastevoTheme.errorRed) }
+            if let message { EnterpriseLiveText(message) }
             Button(String(localized: "android.enterprise_checklists_refresh")) { Task { await load() } }
                 .disabled(loading || enterprise.isOfflineProbe())
         }
     }
 
     private func result(_ outcome: EnterpriseChecklistOutcome, item: EnterpriseQueueItem?) -> some View {
-        FormCard {
+        FormCard(spacing: 8) {
             Text(String(localized: "android.enterprise_checklists_outcome_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
             EnterpriseOutcomeLine(outcome: outcome)
             Text(String(localized: "android.enterprise_checklists_company_rechecks"))

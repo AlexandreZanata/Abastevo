@@ -147,13 +147,16 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
     public internal(set) var events: [EnterpriseTripEventFact]?
     /// Optional so pre-submission logbooks still decode. Review reasons never enter the snapshot.
     public let authorMembershipId: String?
+    /// The driver took a vehicle that the company did not assign now, and knew that the company reviews the choice.
+    public let reviewWarningAccepted: Bool?
     var trackingJournal: EnterpriseTrackingJournal?
     public internal(set) var submissionOperationIds: [String]?
 
     public var isOpen: Bool { localState == .running || localState == .paused }
 
     public init(id: String, assetId: String, assetLabel: String, startOperationId: String, startedAtMillis: Int64, startMeterId: String?,
-                missionId: String? = nil, departureRunId: String? = nil, authorMembershipId: String? = nil) {
+                missionId: String? = nil, departureRunId: String? = nil, authorMembershipId: String? = nil,
+                reviewWarningAccepted: Bool? = nil) {
         self.id = id
         self.assetId = assetId
         self.assetLabel = assetLabel
@@ -167,6 +170,7 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
         self.finishedAtMillis = nil
         self.events = nil
         self.authorMembershipId = authorMembershipId
+        self.reviewWarningAccepted = reviewWarningAccepted
         self.submissionOperationIds = nil
     }
 }
@@ -203,10 +207,17 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
         self.missionInbox = nil
     }
 
-    /// The trip in progress; a trip whose start the server refused is not in progress.
-    public var openTrip: EnterpriseTripRecord? {
-        return trips.last { trip in
-            trip.isOpen && queue.first(where: { $0.id == trip.startOperationId })?.status != .rejected
+    /// The latest trip in progress; a trip whose start the server refused is not in progress.
+    public var openTrip: EnterpriseTripRecord? { inProgress { _ in true } }
+
+    /// Android's rule: every vehicle has at most one trip in progress, and several vehicles can each have one.
+    public func openTrip(id: String) -> EnterpriseTripRecord? { inProgress { $0.id == id } }
+
+    public func openTrip(assetId: String) -> EnterpriseTripRecord? { inProgress { $0.assetId == assetId } }
+
+    private func inProgress(_ matches: (EnterpriseTripRecord) -> Bool) -> EnterpriseTripRecord? {
+        trips.last { trip in
+            matches(trip) && trip.isOpen && queue.first(where: { $0.id == trip.startOperationId })?.status != .rejected
         }
     }
 
@@ -576,8 +587,8 @@ public enum EnterpriseQueue {
         }) { return false }
         if item.status != .accepted, item.kind == .tripStart,
            snapshot.trips.contains(where: { $0.startOperationId == item.id }) { return false }
-        if let completion = snapshot.returnChecklists?.draft?.completion, completion.operationId == item.id,
-           snapshot.openTrip?.id == completion.tripId { return false }
+        if let completion = snapshot.returnChecklists?.completion(operationId: item.id),
+           snapshot.openTrip(id: completion.tripId) != nil { return false }
         if item.kind == .missionResponse, let inbox = snapshot.missionInbox, !inbox.canReleaseDismissedAnswer(item.id) {
             return false
         }

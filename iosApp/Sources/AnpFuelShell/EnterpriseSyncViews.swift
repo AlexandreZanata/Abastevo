@@ -61,7 +61,7 @@ struct EnterpriseSyncView: View {
                 records(overview.items(mode), in: snapshot)
                 if mode == .pending { refusedTrips(snapshot) }
             } else {
-                Text(String(localized: "android.enterprise_sync_unavailable"))
+                EnterpriseLiveText(String(localized: "android.enterprise_sync_unavailable"))
             }
         }
         .pageTitle(String(localized: "android.enterprise_sync_title"))
@@ -72,9 +72,9 @@ struct EnterpriseSyncView: View {
     private func controls(_ snapshot: EnterprisePartitionSnapshot) -> some View {
         let offline = enterprise.isOfflineProbe()
         Text(String(localized: "android.enterprise_sync_local_scope"))
-        Text(String(localized: "enterprise.queue.offline_notice")).font(.bodySmall).foregroundStyle(.secondary)
+        Text(String(localized: "enterprise.queue.offline_notice")).font(.bodySmall)
         if offline {
-            Text(String(localized: "android.enterprise_sync_offline"))
+            EnterpriseLiveText(String(localized: "android.enterprise_sync_offline"))
         }
         Button(String(localized: "android.enterprise_sync_check"), action: check)
             .buttonStyle(.abastevoWideFilled)
@@ -260,6 +260,9 @@ struct EnterpriseSyncRecordView: View {
         FormCard(spacing: 8) {
             Text(String(localized: "android.enterprise_sync_attachment", defaultValue: "Attachment \(number)")).font(.titleMedium)
             Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: orphan))
+            if let reason = EnterpriseCoordinator.attachmentReason(photo) {
+                Text(String(localized: "android.enterprise_receipts_reason", defaultValue: "Reason: \(reason)"))
+            }
             if photo.status == .exhausted && !orphan {
                 Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(photo.id) }
                     .buttonStyle(.abastevoWideOutlined)

@@ -241,6 +241,12 @@ public struct EnterpriseMissionRow: Equatable, Identifiable, Sendable {
     public let tripId: String?
 
     public var canStartTrip: Bool { state == .accepted && tripId == nil }
+
+    /// Why the trip of this mission cannot start here, when the mission is otherwise close to it (Kotlin `MissionView.startBlocked`).
+    public var startBlocked: EnterpriseMissionError? {
+        if tripId != nil { return state == .accepted || state == .inProgress ? .alreadyStarted : nil }
+        return state == .assigned && !canAnswer && queuedResponse == .accept ? .notAccepted : nil
+    }
 }
 
 public struct EnterpriseMissionInbox: Codable, Equatable, Sendable {

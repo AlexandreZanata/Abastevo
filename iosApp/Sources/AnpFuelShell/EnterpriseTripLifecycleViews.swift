@@ -7,6 +7,7 @@ struct EnterpriseTripLifecycleControls: View {
     let trip: EnterpriseTripRecord
     /// The steps offered at this position of the page. Android keeps the cancellation apart from the pause.
     let actions: [EnterpriseTripTransitionAction]
+    let onSaved: () -> Void
     @State private var choice: Choice?
     @State private var reason = ""
     @State private var error: String?
@@ -75,6 +76,7 @@ struct EnterpriseTripLifecycleControls: View {
         ) {
         case .success:
             choice = nil
+            onSaved()
         case .failure(let failure):
             error = failure.message
         }

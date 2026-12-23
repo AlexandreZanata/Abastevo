@@ -154,17 +154,20 @@ final class EnterpriseMissionTests: XCTestCase {
         loaded.queue[0].status = .accepted
         XCTAssertEqual(EnterpriseQueue.dueBatch(loaded, nowMillis: 200).map(\.id), [answer.operationId])
         XCTAssertEqual(loaded.missionInbox?.rows(queue: loaded.queue, trips: []).first?.response, .saved)
+        XCTAssertEqual(loaded.missionInbox?.rows(queue: loaded.queue, trips: []).first?.startBlocked, .notAccepted)
         XCTAssertThrowsError(try inbox.readyTrip(missionId: missionId, assetId: assetId, queue: loaded.queue, trips: []))
 
         loaded.queue[1].status = .accepted
         loaded.queue[1].entityRevision = 3
         XCTAssertNoThrow(try inbox.readyTrip(missionId: missionId, assetId: assetId, queue: loaded.queue, trips: []))
+        XCTAssertNil(inbox.rows(queue: loaded.queue, trips: []).first?.startBlocked)
         XCTAssertThrowsError(try inbox.readyTrip(missionId: missionId, assetId: id("9788"), queue: loaded.queue, trips: []))
         let started = EnterpriseTripRecord(
             id: id("9611"), assetId: assetId, assetLabel: "Fixture", startOperationId: other.id, startedAtMillis: 200,
             startMeterId: nil, missionId: missionId
         )
         XCTAssertThrowsError(try inbox.readyTrip(missionId: missionId, assetId: assetId, queue: loaded.queue, trips: [started]))
+        XCTAssertEqual(inbox.rows(queue: loaded.queue, trips: [started]).first?.startBlocked, .alreadyStarted)
         XCTAssertFalse(EnterpriseQueue.canDismiss(loaded.queue[1], in: loaded), "No Dismiss action that would do nothing")
         XCTAssertEqual(loaded.missionInbox?.canReleaseDismissedAnswer(answer.operationId), false)
         EnterpriseQueue.dismiss(id: answer.operationId, in: &loaded)

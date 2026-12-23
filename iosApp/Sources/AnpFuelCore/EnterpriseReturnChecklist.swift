@@ -110,10 +110,38 @@ public struct EnterpriseReturnChecklistBook: Codable, Equatable, Sendable {
     public private(set) var applicables: [EnterpriseChecklistApplicable] = []
     public private(set) var draft: EnterpriseReturnChecklistDraft?
     public private(set) var serverRun: EnterpriseChecklistRunResult?
+    /// The checks of the other open trips, one per vehicle; absent in books written while one trip could be open.
+    private var others: [Other]?
+
+    private struct Other: Codable, Equatable, Sendable {
+        let draft: EnterpriseReturnChecklistDraft
+        let serverRun: EnterpriseChecklistRunResult?
+    }
+
+    static let maxOthers = 20
 
     public init(membershipId: String, enrollmentId: String) {
         self.membershipId = membershipId
         self.enrollmentId = enrollmentId
+    }
+
+    /// The completed check of this command, also when another trip's check is the current one.
+    func completion(operationId: String) -> EnterpriseReturnChecklistCompletion? {
+        ([draft] + (others ?? []).map(\.draft)).lazy.compactMap { $0?.completion }.first { $0.operationId == operationId }
+    }
+
+    /// This book with the check of one trip as its current one. The other checks stay beside it and none is lost.
+    public func bound(to trip: EnterpriseTripRecord) -> EnterpriseReturnChecklistBook {
+        if let draft, draft.matches(trip) { return self }
+        var next = self
+        var kept = others ?? []
+        let own = kept.last { $0.draft.matches(trip) }
+        kept.removeAll { $0.draft.tripId == trip.id || $0.draft.tripId == draft?.tripId }
+        if let draft { kept.append(Other(draft: draft, serverRun: serverRun)) }
+        next.others = kept.isEmpty ? nil : Array(kept.suffix(Self.maxOthers))
+        next.draft = own?.draft
+        next.serverRun = own?.serverRun
+        return next
     }
 
     public func matches(membershipId: String, enrollmentId: String) -> Bool {

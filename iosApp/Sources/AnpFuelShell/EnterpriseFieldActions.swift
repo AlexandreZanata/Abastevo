@@ -27,7 +27,7 @@ extension EnterpriseCoordinator {
     ) -> Result<Void, AppValidationError> {
         do {
             let current = try writableCompany()
-            guard current.partition == expectedPartition, let original = snapshot?.openTrip, original.id == tripId else {
+            guard current.partition == expectedPartition, let original = snapshot?.openTrip(id: tripId) else {
                 throw AppValidationError(String(localized: "android.enterprise_trips_refusal_not_open"))
             }
             let now = Self.nowMillis()

@@ -163,12 +163,14 @@ private struct CompanyModeRow: View {
     let open: () -> Void
 
     var body: some View {
-        let linked = signedIn && (enterprise.active != nil || !enterprise.contexts.isEmpty)
+        let linked = signedIn && enterprise.entry.isOpen
         ToolRow(
             icon: "business", title: String(localized: "android.enterprise_context_entry"),
             subtitle: linked ? String(localized: "android.enterprise_context_intro") : String(localized: "android.enterprise_context_entry_locked"),
             locked: !linked, action: open
         )
+        .onAppear { if signedIn { enterprise.checkEntry() } }
+        .onChange(of: signedIn) { _, value in if value { enterprise.checkEntry() } }
     }
 }
 

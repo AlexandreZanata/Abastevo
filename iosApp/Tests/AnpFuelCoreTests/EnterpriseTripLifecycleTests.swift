@@ -152,6 +152,28 @@ final class EnterpriseTripLifecycleTests: XCTestCase {
         return snapshot
     }
 
+    /// Kotlin `TripBook.withStart`: a vehicle has one unfinished trip here, and another vehicle can have its own.
+    func testEveryVehicleHasItsOwnOpenTrip() throws {
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: EnterpriseValues.newId(), origin: "https://company.example.invalid",
+                                                          organizationId: EnterpriseValues.newId()))
+        let otherAsset = EnterpriseValues.newId()
+        var held = EnterprisePartitionSnapshot(partition: partition, membershipId: EnterpriseValues.newId())
+        held.trips = [(tripId, asset), (EnterpriseValues.newId(), otherAsset)].map { id, vehicle in
+            EnterpriseTripRecord(id: id, assetId: vehicle, assetLabel: "Synthetic asset", startOperationId: EnterpriseValues.newId(),
+                                 startedAtMillis: 1_800_000_000_000, startMeterId: nil)
+        }
+        XCTAssertEqual(held.openTrip(id: tripId)?.assetId, asset)
+        XCTAssertEqual(held.openTrip(assetId: asset)?.id, tripId)
+        XCTAssertEqual(held.openTrip(assetId: otherAsset)?.id, held.trips[1].id)
+        XCTAssertNil(held.openTrip(assetId: operation))
+
+        try held.trips[0].recordTransition(.pause, operationId: operation, declaredAtMillis: 1_800_000_000_001)
+        XCTAssertNotNil(held.openTrip(assetId: asset), "a paused trip still holds its vehicle")
+        try held.trips[0].recordTransition(.cancel, operationId: start, declaredAtMillis: 1_800_000_000_002)
+        XCTAssertNil(held.openTrip(assetId: asset))
+        XCTAssertEqual(held.openTrip?.id, held.trips[1].id)
+    }
+
     func testTripChainWaitsOnlyWhileItsPredecessorIsHeldOnThisDevice() throws {
         var snapshot = try pausedAndResumed()
         snapshot.queue[1].nextAttemptAtMillis = 9000

@@ -167,6 +167,14 @@ public extension InterfaceTestData {
         )
     }
 
+    /// The finished trip that the company returned, so its page shows the reason and the way to add a note.
+    static func returnedTrip(_ tripId: String, revision: Int64, nowMillis: Int64) -> EnterpriseTripAuthorReview {
+        EnterpriseTripAuthorReview(
+            tripId: tripId, state: .returned, revision: revision, sequence: 2, reason: "Explique a parada fora da rota.",
+            recordedAt: EnterpriseValues.formatInstant(epochMillis: nowMillis)
+        )
+    }
+
     /// What the invented company still owes the invented member, read by the same rules as a real answer.
     static func reimbursements(history: Bool) throws -> EnterpriseReimbursementPage {
         func cost(_ number: Int, _ category: String, day: String, due: Int, paid: Int, state: String) -> [String: Any] {

@@ -210,7 +210,7 @@ struct EnterpriseChecklistQuestion: View {
     var saveNote: (() -> Void)?
 
     var body: some View {
-        FormCard {
+        FormCard(spacing: 8) {
             Text(String(format: String(localized: "android.enterprise_checklists_item"), locale: Locale.current, item.position, item.label))
                 .font(.titleMedium)
             if item.critical {
@@ -305,7 +305,7 @@ struct EnterpriseChecklistView: View {
 
     var body: some View {
         CardPage {
-            FormCard {
+            FormCard(spacing: 8) {
                 Text(applicable.name ?? "").font(.titleMedium)
                 let time = EnterpriseLabels.dateTime(millis: applicable.evaluatedAtMillis)
                 Text(String(localized: "android.enterprise_checklists_confirmed_at", defaultValue: "Checklist confirmed by the company: \(time)"))
@@ -324,9 +324,9 @@ struct EnterpriseChecklistView: View {
             let warned = hasCriticalIssue && applicable.policyMode == "WARN"
             if warned {
                 Text(String(localized: "android.enterprise_checklists_acknowledge_copy"))
-                Toggle(String(localized: "android.enterprise_checklists_acknowledge"), isOn: $acknowledged)
+                EnterpriseCheckRow(title: String(localized: "android.enterprise_checklists_acknowledge"), isOn: acknowledged) { acknowledged = $0 }
             }
-            if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+            if let error { EnterpriseLiveText(error) }
             Button(String(localized: "android.enterprise_checklists_complete"), action: submit)
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(answered < answers.count || (warned && !acknowledged))
@@ -370,10 +370,8 @@ struct EnterpriseCostTripPicker: View {
 
     var body: some View {
         if let selected, !trips.contains(where: { $0.id == selected }) {
-            Toggle(isOn: Binding(get: { true }, set: { if !$0 { self.selected = nil } })) {
-                Text(String(localized: "android.enterprise_cost_trip_changed")).foregroundStyle(AbastevoTheme.errorRed)
-            }
-            .accessibilityIdentifier("enterprise-cost-trip-changed")
+            EnterpriseCheckRow(title: String(localized: "android.enterprise_cost_trip_changed"), isOn: true) { _ in self.selected = nil }
+                .accessibilityIdentifier("enterprise-cost-trip-changed")
         } else {
             let finished = trips.filter { $0.finishedAtMillis != nil }
             ForEach(trips.filter { $0.finishedAtMillis == nil }) { trip in
@@ -395,7 +393,7 @@ struct EnterpriseCostTripPicker: View {
     }
 
     private func choice(_ trip: EnterpriseTripRecord, title: String) -> some View {
-        Toggle(title, isOn: Binding(get: { selected == trip.id }, set: { selected = $0 ? trip.id : nil }))
+        EnterpriseCheckRow(title: title, isOn: selected == trip.id) { selected = $0 ? trip.id : nil }
     }
 }
 

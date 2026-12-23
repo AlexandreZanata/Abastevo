@@ -29,10 +29,7 @@ struct EnterpriseExpensesView: View {
         CardPage {
             if let snapshot = enterprise.expenseSnapshot(company) {
                 EnterpriseCompanyHeader(summary: enterprise.active?.summary ?? company.summary)
-                Text(String(localized: "android.enterprise_expenses_synthetic_notice")).font(.bodySmall)
-                if enterprise.isOfflineProbe() {
-                    Text(String(localized: "android.enterprise_expenses_send_offline"))
-                }
+                EnterpriseExpenseNotices(enterprise: enterprise, saved: nil)
                 if enterprise.offersNewWork {
                     NavigationLink(String(localized: "android.enterprise_expenses_new")) {
                         EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: nil)
@@ -52,9 +49,8 @@ struct EnterpriseExpensesView: View {
                             Text(String(format: String(localized: "android.enterprise_expenses_amounts"), locale: Locale.current,
                                         EnterpriseLabels.reais(fact.values.paid), EnterpriseLabels.reais(fact.values.company)))
                             EnterpriseSyncLines(item: item)
-                            ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
-                                Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost)).font(.bodySmall)
-                            }
+                            EnterprisePhotoRows(photos: snapshot.attachments.filter { item.ownsExpenseReceipt($0) },
+                                                orphan: item.holdsOrphanCost)
                             NavigationLink(String(localized: "android.enterprise_expenses_open")) {
                                 EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: item.id)
                             }
@@ -65,10 +61,29 @@ struct EnterpriseExpensesView: View {
                     }
                 }
             } else {
-                Text(String(localized: "android.enterprise_expenses_unavailable")).foregroundStyle(.secondary)
+                EnterpriseRetryCard(message: String(localized: "android.enterprise_expenses_unavailable"),
+                                    retryTitle: String(localized: "android.enterprise_expenses_retry")) { enterprise.revalidate() }
             }
         }
         .pageTitle(String(localized: "android.enterprise_expenses_title"))
+    }
+}
+
+/// What the data of this company is, the lost connection and the last saved step.
+private struct EnterpriseExpenseNotices: View {
+    @ObservedObject var enterprise: EnterpriseCoordinator
+    let saved: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let mode = enterprise.active?.summary.dataMode {
+                EnterpriseModeNotice(mode: mode, synthetic: String(localized: "android.enterprise_expenses_synthetic_notice"))
+            }
+            if enterprise.isOfflineProbe() { EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_offline")) }
+            if let saved { EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-expense-saved") }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .id(EnterpriseStepTop.id)
     }
 }
 
@@ -183,7 +198,7 @@ private struct EnterpriseExpenseView: View {
             if let asset = assetId.flatMap({ enterprise.findAsset($0) }) {
                 fields(asset)
             } else {
-                EnterpriseAssetPicker(enterprise: enterprise, onChoose: { id, accepted in
+                EnterpriseAssetPicker(enterprise: enterprise, accepts: { $0.kind != "IMPLEMENT" }, onChoose: { id, accepted in
                     assetId = id
                     warningAccepted = accepted
                     linkedTripId = nil
@@ -267,25 +282,26 @@ private struct EnterpriseExpenseDetail: View {
         let current = snapshot == nil ? nil : enterprise.expenseReviewBinding(operationId)
         let visible = phase == .active && lookup != nil && lookup == current && !failed ? decision : nil
         let correcting = visible?.state == .returned && enterprise.allowsExpenseCorrection
-        CardPage {
-            if let snapshot, let item = snapshot.queue.first(where: { $0.id == operationId && $0.kind == .expense }),
-               let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
-                Text(String(localized: "android.enterprise_expenses_synthetic_notice")).font(.bodySmall)
-                if let notice { Text(notice) }
-                FormCard(spacing: 8) {
-                    facts(fact, item: item, visible: visible)
-                    reviewRefresh(item, current: current, correcting: correcting)
-                    receipts(item, snapshot: snapshot)
-                    if correcting, let current {
-                        correctionFields(current)
-                    } else if !snapshot.locked, item.canSendExpense(attachments: snapshot.attachments) {
-                        Button(String(localized: "android.enterprise_expenses_send_now")) { send(item) }
-                            .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
-                            .accessibilityIdentifier("enterprise-expense-send")
+        EnterpriseStepScroll(step: notice) {
+            CardPage {
+                if let snapshot, let item = snapshot.queue.first(where: { $0.id == operationId && $0.kind == .expense }),
+                   let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
+                    EnterpriseExpenseNotices(enterprise: enterprise, saved: notice)
+                    FormCard(spacing: 8) {
+                        facts(fact, item: item, visible: visible)
+                        reviewRefresh(item, current: current, correcting: correcting)
+                        receipts(item, snapshot: snapshot)
+                        if correcting, let current {
+                            correctionFields(current)
+                        } else if !snapshot.locked, item.canSendExpense(attachments: snapshot.attachments) {
+                            Button(String(localized: "android.enterprise_expenses_send_now")) { send(item) }
+                                .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
+                                .accessibilityIdentifier("enterprise-expense-send")
+                        }
                     }
+                } else {
+                    Text(String(localized: "android.enterprise_expenses_unavailable"))
                 }
-            } else {
-                Text(String(localized: "android.enterprise_expenses_unavailable"))
             }
         }
         .privacySensitive()
@@ -311,6 +327,7 @@ private struct EnterpriseExpenseDetail: View {
                     .privacySensitive()
                     .accessibilityIdentifier("enterprise-expense-review-reason")
             }
+            EnterpriseNextStepLine(step: EnterpriseReviewNextStep.of(visible.state, canCorrect: enterprise.allowsExpenseCorrection))
         } else if item.status == .accepted {
             Text(String(localized: "android.enterprise_expenses_review_original")).font(.bodySmall)
         }
@@ -327,9 +344,6 @@ private struct EnterpriseExpenseDetail: View {
     private func reviewRefresh(_ item: EnterpriseQueueItem, current: EnterpriseExpenseReviewBinding?, correcting: Bool) -> some View {
         if item.status == .accepted {
             if let current {
-                if enterprise.isOfflineProbe() {
-                    Text(String(localized: "android.enterprise_trips_review_not_received"))
-                }
                 if request != nil { ProgressView() }
                 let refresh = Button(String(localized: "android.enterprise_trips_review_refresh")) { check(current, values: nil) }
                     .disabled(enterprise.isOfflineProbe() || phase != .active || preparing || request != nil)
@@ -344,9 +358,7 @@ private struct EnterpriseExpenseDetail: View {
 
     @ViewBuilder
     private func receipts(_ item: EnterpriseQueueItem, snapshot: EnterprisePartitionSnapshot) -> some View {
-        ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
-            Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost)).font(.bodySmall)
-        }
+        EnterprisePhotoRows(photos: snapshot.attachments.filter { item.ownsExpenseReceipt($0) }, orphan: item.holdsOrphanCost)
         if !snapshot.locked, item.status != .rejected, enterprise.allowsCompanyPhotos {
             Group {
                 Text(String(localized: "android.enterprise_expenses_receipt_title")).font(.titleSmall)
@@ -374,7 +386,7 @@ private struct EnterpriseExpenseDetail: View {
             check(current, values: values)
         }
         .buttonStyle(.abastevoWideFilled)
-        .disabled(enterprise.isOfflineProbe() || preparing || request != nil)
+        .disabled(enterprise.isOfflineProbe() || preparing || request != nil || correction.values == nil)
         .accessibilityIdentifier("enterprise-expense-resubmit")
     }
 
@@ -392,7 +404,7 @@ private struct EnterpriseExpenseDetail: View {
                                             membershipId: company.summary.membershipId) {
         case .success:
             receipt = nil
-            notice = String(localized: "android.enterprise_receipts_label_saved")
+            notice = String(localized: "android.enterprise_receipts_saved")
         case .failure(let failure):
             notice = failure.message
         }
