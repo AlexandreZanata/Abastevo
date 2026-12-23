@@ -436,6 +436,10 @@
 		5CF6E6B75CBE36E9413F65AB /* EvDrivePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98BA30C8B96B1A399B6253A4 /* EvDrivePlan.swift */; };
 		A3ADAF13FF605B607FFCF593 /* RealServerAnswersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D9E585250C20B050770309B /* RealServerAnswersTests.swift */; };
 		6FE85F9C72166D9270797605 /* expected_public_reads.json in Resources */ = {isa = PBXBuildFile; fileRef = D8CFC7E8B7CC110E57EF6827 /* expected_public_reads.json */; };
+		8303EC648D2D3FE8DD47262A /* ContributionFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F209D784E28DC2A727CB448 /* ContributionFlow.swift */; };
+		4F3BDBDCC1115772D578C8C9 /* FuelBoardOcr.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DE44AAA46E265D4645E23A /* FuelBoardOcr.swift */; };
+		E444D01DCB7C40A6DE9C067A /* ContributionFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C264ED69F5F9795081CE4EC8 /* ContributionFlowTests.swift */; };
+		9AF70AE050058D6B8465863F /* FuelBoardOcrTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0767B431D0C9D537C4F1152E /* FuelBoardOcrTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -908,6 +912,10 @@
 		98BA30C8B96B1A399B6253A4 /* EvDrivePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvDrivePlan.swift; sourceTree = "<group>"; };
 		4D9E585250C20B050770309B /* RealServerAnswersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealServerAnswersTests.swift; sourceTree = "<group>"; };
 		D8CFC7E8B7CC110E57EF6827 /* expected_public_reads.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "expected_public_reads.json"; path = "../backend/cmd/api/testdata/expected_public_reads.json"; sourceTree = SOURCE_ROOT; };
+		0F209D784E28DC2A727CB448 /* ContributionFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContributionFlow.swift; sourceTree = "<group>"; };
+		C5DE44AAA46E265D4645E23A /* FuelBoardOcr.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuelBoardOcr.swift; sourceTree = "<group>"; };
+		C264ED69F5F9795081CE4EC8 /* ContributionFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContributionFlowTests.swift; sourceTree = "<group>"; };
+		0767B431D0C9D537C4F1152E /* FuelBoardOcrTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuelBoardOcrTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1089,6 +1097,8 @@
 			03F48D3074BBD49949237129,
 			88C11FFC9B28BFFE60819C20,
 			98BA30C8B96B1A399B6253A4,
+			0F209D784E28DC2A727CB448,
+			C5DE44AAA46E265D4645E23A,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1378,6 +1388,8 @@
 			FD31DD703D2B1AD0129E3AA7,
 			4D9E585250C20B050770309B,
 			D8CFC7E8B7CC110E57EF6827 /* expected_public_reads.json */,
+			C264ED69F5F9795081CE4EC8,
+			0767B431D0C9D537C4F1152E,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -1721,6 +1733,8 @@
 			B39C50B0BF4C7C5BABB6FC8A,
 			0DFEBF972303715BED8D160D,
 			5CF6E6B75CBE36E9413F65AB,
+			8303EC648D2D3FE8DD47262A,
+			4F3BDBDCC1115772D578C8C9,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -1921,6 +1935,8 @@
 			759274792F128648CF4F8E13,
 			C3D9C113B91EB377F017C9B4,
 			A3ADAF13FF605B607FFCF593,
+			E444D01DCB7C40A6DE9C067A,
+			9AF70AE050058D6B8465863F,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,

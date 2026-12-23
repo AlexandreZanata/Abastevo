@@ -7,7 +7,7 @@ import Foundation
 /// Portable OCR price parsing, spatial board association, framing and live zoom
 /// (P10-T04 / P21-T02 / B-BR-PC02).
 ///
-/// Mirrors `PortablePriceOcr.kt`, `FuelBoardOcr.kt`, `FuelBoardFraming.kt`, and `LiveBoardZoom.kt`.
+/// Mirrors `PortablePriceOcr.kt`, `FuelBoardFraming.kt`, and `LiveBoardZoom.kt`; `FuelBoardOcr.swift` holds the board reader.
 /// Zero postfix unwrap operators anywhere in this file.
 public enum PortablePriceOcr {
     public static let lowConfidenceThreshold: Double = 0.60
@@ -129,355 +129,10 @@ public enum OcrFuelProduct: String, CaseIterable, Codable, Equatable, Hashable, 
     case lpgP13 = "LPG_P13"
 }
 
-public enum FuelBoardOcr {
-    public struct Token: Equatable, Hashable, Sendable {
-        public let text: String
-        public let left: Int
-        public let top: Int
-        public let right: Int
-        public let bottom: Int
-        public let angle: Double
-
-        public var height: Int { max(1, bottom - top) }
-        public var cx: Double { Double(left + right) / 2.0 }
-        public var cy: Double { Double(top + bottom) / 2.0 }
-
-        public init(text: String, left: Int, top: Int, right: Int, bottom: Int, angle: Double = 0) {
-            self.text = text
-            self.left = left
-            self.top = top
-            self.right = right
-            self.bottom = bottom
-            self.angle = angle
-        }
-    }
-
-    public struct Row: Equatable, Hashable, Sendable {
-        public let product: OcrFuelProduct
-        public let amountMilli: Int64
-
-        public init(product: OcrFuelProduct, amountMilli: Int64) {
-            self.product = product
-            self.amountMilli = amountMilli
-        }
-    }
-
-    public struct Result: Equatable, Sendable {
-        public let rows: [Row]
-        public let conditional: Bool
-        public let unresolved: Bool
-        public let orphans: [Int64]
-        public let conflictingProducts: Set<OcrFuelProduct>
-        public let competingAmounts: [OcrFuelProduct: Set<Int64>]
-
-        public init(
-            rows: [Row],
-            conditional: Bool,
-            unresolved: Bool,
-            orphans: [Int64] = [],
-            conflictingProducts: Set<OcrFuelProduct> = [],
-            competingAmounts: [OcrFuelProduct: Set<Int64>] = [:]
-        ) {
-            self.rows = rows
-            self.conditional = conditional
-            self.unresolved = unresolved
-            self.orphans = orphans
-            self.conflictingProducts = conflictingProducts
-            self.competingAmounts = competingAmounts
-        }
-    }
-
-    public static let maxOrphans = 5
-    public static let maxViews = 4
-    private static let maxSuggestedUnitPriceMilli: Int64 = 15_000
-
-    private static let paymentHint = #"\b(VISTA|AVISTA|DINHEIRO|CARTAO|CARTOES|CREDITO|DEBITO|PIX|APP|CLUBE|FIDELIDADE|PROMOCAO|DESCONTOS?|CASHBACK)\b"#
-    private static let nonPrice = #"\b(TOTAL|VOLUME|LITROS|TEL|TELEFONE|FONE|WHATSAPP|CONTATO|DATA|VALIDADE|DESCONTOS?|ECONOMIZE|ECONOMIA|CASHBACK)\b|\d\s*(?:%|L(?:ITROS?)?\b)|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b"#
-
-    private static func aligned(_ a: Token, _ b: Token) -> Bool {
-        abs(a.cy - b.cy) <= Double(max(a.height, b.height)) * 0.5
-    }
-
-    private static func normalizedPriceText(_ text: String) -> String {
-        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: #"(?<=\d)\s*([.,])\s*(?=\d)"#, with: "$1", options: .regularExpression)
-        let raised: [Character] = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
-        if let digit = value.last, let number = raised.firstIndex(of: digit),
-           value.dropLast().range(of: #"\d[.,]\d\d$"#, options: .regularExpression) != nil {
-            value = String(value.dropLast()) + String(number)
-        }
-        return value.replacingOccurrences(of: #"(?i)(?<=\d)\s*/\s*L(?:ITRO)?\b"#, with: "", options: .regularExpression)
-    }
-
-    /// Apply context before matching or framing so a crop cannot turn a discount into a price.
-    fileprivate static func boardTokens(_ input: [Token]) -> [Token] {
-        var seen = Set<Token>()
-        let tokens = input.prefix(512).compactMap { token -> Token? in
-            guard token.text.count <= 256, token.right > token.left, token.bottom > token.top else { return nil }
-            let normalized = Token(text: normalizedPriceText(token.text), left: token.left, top: token.top,
-                                   right: token.right, bottom: token.bottom, angle: token.angle)
-            return seen.insert(normalized).inserted ? normalized : nil
-        }
-        let excluded = tokens.filter { normalizeFuelText($0.text).range(of: nonPrice, options: .regularExpression) != nil }
-        let headings = excluded.filter { !$0.text.contains(where: \.isNumber) }
-        let suffixes = tokens.filter { ["%", "L", "LITRO", "LITROS"].contains(normalizeFuelText($0.text)) }
-        let fuels = tokens.filter { isFuelLabel($0.text) }
-        let clean = tokens.filter { value in
-            guard value.text.contains(where: \.isNumber) else { return true }
-            if excluded.contains(where: {
-                $0.left <= value.left + 2 && $0.top <= value.top + 2 &&
-                    $0.right >= value.right - 2 && $0.bottom >= value.bottom - 2
-            }) { return false }
-            if suffixes.contains(where: { (0...value.height).contains($0.left - value.right) && aligned(value, $0) }) { return false }
-            guard let heading = headings.filter({ $0.right <= value.left && aligned($0, value) })
-                .max(by: { $0.right < $1.right }) else { return true }
-            return fuels.contains { $0.left >= heading.right && $0.right <= value.left && aligned($0, value) }
-        }
-
-        // Rejoin a detached diesel grade before considering separator-less LED prices.
-        let prefixes = clean.filter { normalizeFuelText($0.text).range(of: #"^(?:DIESEL\s*)?S\s*-?$"#, options: .regularExpression) != nil }
-        let digits = clean.filter { $0.text.count == 1 && $0.text.first?.isNumber == true }
-        return clean.compactMap { value in
-            if value.text.range(of: #"^[0-9]{1,3}$"#, options: .regularExpression) != nil,
-               let prefix = prefixes.filter({ (0...value.height).contains(value.left - $0.right) && aligned($0, value) })
-                .max(by: { $0.right < $1.right }) {
-                return Token(text: "S" + value.text, left: prefix.left, top: value.top, right: value.right,
-                             bottom: value.bottom, angle: value.angle)
-            }
-            if value.text.count == 3, value.text.allSatisfy(\.isNumber), clean.contains(where: { parent in
-                parent != value && parent.left <= value.left + 2 && parent.right >= value.right - 2 &&
-                    parent.top <= value.top + 2 && parent.bottom >= value.bottom - 2 &&
-                    PortablePriceOcr.parseCandidates(parent.text).contains { $0.raw.hasSuffix(value.text) }
-            }) { return nil }
-            guard value.text.range(of: #"^(?:R\$\s*)?\d{1,2}[.,]\d{2}$"#, options: .regularExpression) != nil else { return value }
-            let raised = digits.filter { digit in
-                let h = Double(value.height)
-                return (0...(value.height / 4)).contains(digit.left - value.right) &&
-                    (0.3...0.7).contains(Double(digit.height) / h) &&
-                    Double(abs(digit.top - value.top)) <= h * 0.2 && digit.bottom < value.bottom
-            }
-            guard raised.count == 1, let digit = raised.first else { return value }
-            return Token(text: value.text + digit.text, left: value.left, top: value.top, right: digit.right,
-                         bottom: value.bottom, angle: value.angle)
-        }
-    }
-
-    fileprivate static func boardAngle(_ tokens: [Token]) -> Double {
-        let degrees = tokens.map(\.angle).filter {
-            (FuelBoardFraming.minSkewDegrees...FuelBoardFraming.maxSkewDegrees).contains(abs($0))
-        }.sorted()
-        guard degrees.count >= 2 else { return 0 }
-        let median = degrees[degrees.count / 2]
-        return degrees.filter { abs($0 - median) <= FuelBoardFraming.minSkewDegrees }.count > degrees.count / 2 ? median : 0
-    }
-
-    public static func associate(tokens input: [Token]) -> Result {
-        let original = boardTokens(input)
-        let slope = tan(boardAngle(original) * .pi / 180)
-        let conditional = input.prefix(512).contains {
-            $0.text.count <= 256 && normalizeFuelText($0.text).range(of: paymentHint, options: .regularExpression) != nil
-        }
-
-        let grades = original.filter {
-            normalizeFuelText($0.text).range(of: #"^S[ -]?\d{1,3}$"#, options: .regularExpression) != nil
-        }
-        let labels = original.compactMap { token -> (Token, OcrFuelProduct)? in
-            var name = normalizeFuelText(token.text)
-            if name == "DIESEL", let grade = grades.filter({ aligned(token, $0) && $0.left >= token.right })
-                .min(by: { $0.left < $1.left }) {
-                name += " " + normalizeFuelText(grade.text)
-            }
-            guard let product = classifyProduct(name) else { return nil }
-            return (token, product)
-        }
-
-        var rawPrices: [(Token, Int64)] = []
-        for token in original {
-            let candidates = PortablePriceOcr.parseCandidates(token.text)
-            if !candidates.isEmpty {
-                for candidate in candidates {
-                    rawPrices.append((token, candidate.priceMilli))
-                }
-            } else if !labels.isEmpty, token.text.count == 3, token.text.allSatisfy({ $0 >= "0" && $0 <= "9" }) {
-                let recovered = "\(token.text.prefix(1)),\(token.text.dropFirst())"
-                if let milli = try? PortableMoney.parse(recovered) {
-                    rawPrices.append((token, milli))
-                }
-            }
-        }
-
-        var rows: [Row] = []
-        var orphans: [Int64] = []
-        var assignedByFuel: [OcrFuelProduct: Set<Int64>] = [:]
-        var unresolved = false
-
-        for (valueToken, amount) in rawPrices {
-            if !plausible(amount) {
-                unresolved = true
-                continue
-            }
-            var bestScore = Double.greatestFiniteMagnitude
-            var bestProduct: OcrFuelProduct?
-            for (labelToken, product) in labels {
-                let h = Double(max(labelToken.height, valueToken.height))
-                if labelToken == valueToken {
-                    bestScore = 0
-                    bestProduct = product
-                    break
-                }
-                let rowOffset = abs(valueToken.cy - labelToken.cy - slope * (valueToken.cx - labelToken.cx)) / h
-                let sameRow = rowOffset <= 0.75 && Double(valueToken.left) >= Double(labelToken.right) - h
-                let below = Double(valueToken.top) >= Double(labelToken.bottom) - h * 0.2
-                    && (Double(valueToken.top) - Double(labelToken.bottom)) / h <= 2.0
-                    && abs(labelToken.cx - valueToken.cx) <= Double(max(labelToken.right - labelToken.left, valueToken.right - valueToken.left)) * 0.75
-                let score: Double?
-                if sameRow {
-                    score = rowOffset + max(0.0, Double(valueToken.left - labelToken.right)) / (h * 20.0)
-                } else if below {
-                    score = 1.0 + max(0.0, Double(valueToken.top - labelToken.bottom)) / h + abs(labelToken.cx - valueToken.cx) / (h * 10.0)
-                } else {
-                    score = nil
-                }
-                if let s = score, s < bestScore {
-                    bestScore = s
-                    bestProduct = product
-                }
-            }
-            if let fuel = bestProduct {
-                var set = assignedByFuel[fuel] ?? []
-                set.insert(amount)
-                assignedByFuel[fuel] = set
-            } else {
-                unresolved = true
-                if !orphans.contains(amount) && orphans.count < maxOrphans {
-                    orphans.append(amount)
-                }
-            }
-        }
-
-        var conflicts: Set<OcrFuelProduct> = []
-        for fuel in assignedByFuel.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
-            let amounts = assignedByFuel[fuel] ?? []
-            if amounts.count == 1, let single = amounts.first {
-                rows.append(Row(product: fuel, amountMilli: single))
-            } else {
-                unresolved = true
-                conflicts.insert(fuel)
-                for amount in rawPrices.map({ $0.1 }) where amounts.contains(amount) {
-                    if !orphans.contains(amount) && orphans.count < maxOrphans {
-                        orphans.append(amount)
-                    }
-                }
-            }
-        }
-        rows.sort { $0.product.rawValue < $1.product.rawValue }
-        return Result(
-            rows: rows,
-            conditional: conditional,
-            unresolved: unresolved,
-            orphans: orphans,
-            conflictingProducts: conflicts,
-            competingAmounts: assignedByFuel.filter { conflicts.contains($0.key) }
-        )
-    }
-
-    /// Each view casts at most one vote per product. Never infer trust from repeated reads.
-    public static func reconcile(_ views: [Result]) -> Result {
-        guard (1...maxViews).contains(views.count) else {
-            return Result(rows: [], conditional: views.contains { $0.conditional }, unresolved: true)
-        }
-        let assigned = views.flatMap(\.rows)
-        let counts = Dictionary(grouping: assigned, by: { $0 }).mapValues(\.count)
-        let doubted = Set(views.flatMap(\.conflictingProducts))
-        var competing: [OcrFuelProduct: Set<Int64>] = [:]
-        for view in views {
-            for (fuel, values) in view.competingAmounts {
-                competing[fuel, default: []].formUnion(values)
-            }
-        }
-        var manual = views.flatMap(\.orphans)
-        var rows: [Row] = []
-        var conflicts: Set<OcrFuelProduct> = []
-        var visited: Set<OcrFuelProduct> = []
-        for fuel in assigned.map(\.product) + doubted.sorted(by: { $0.rawValue < $1.rawValue })
-            where visited.insert(fuel).inserted {
-            let amounts = views.compactMap { view -> Int64? in
-                let matches = view.rows.filter { $0.product == fuel }
-                return matches.count == 1 ? matches.first?.amountMilli : nil
-            }
-            let votes = Dictionary(grouping: amounts, by: { $0 }).mapValues(\.count)
-            if let winner = votes.max(by: { $0.value < $1.value }),
-               votes.values.filter({ $0 == winner.value }).count == 1, plausible(winner.key) {
-                let explained = (competing[fuel] ?? []).allSatisfy { rival in
-                    rival == winner.key || counts.contains { row, count in
-                        count >= 2 && row.product != fuel && row.amountMilli == rival
-                    }
-                }
-                let lone = winner.value == 1 && votes.count == 1 && !doubted.contains(fuel)
-                if lone || (winner.value >= 2 && explained) {
-                    rows.append(Row(product: fuel, amountMilli: winner.key))
-                    continue
-                }
-            }
-            conflicts.insert(fuel)
-            manual += amounts
-        }
-        for row in rows where rows.contains(where: { other in
-            row.product != other.product && row.amountMilli == other.amountMilli &&
-                !views.contains { $0.rows.contains(row) && $0.rows.contains(other) }
-        }) {
-            conflicts.insert(row.product)
-            manual.append(row.amountMilli)
-        }
-        var seen: Set<Int64> = []
-        return Result(
-            rows: rows.filter { !conflicts.contains($0.product) },
-            conditional: views.contains { $0.conditional },
-            unresolved: !conflicts.isEmpty || views.contains { $0.unresolved },
-            orphans: Array(manual.filter { seen.insert($0).inserted }.prefix(maxOrphans)),
-            conflictingProducts: conflicts,
-            competingAmounts: competing.filter { conflicts.contains($0.key) }
-        )
-    }
-
-    public static func isFuelLabel(_ text: String) -> Bool {
-        return classifyProduct(normalizeFuelText(text)) != nil
-    }
-
-    public static func classifyProduct(_ normalized: String) -> OcrFuelProduct? {
-        if normalized.contains("ETANOL") || normalized.contains("ALCOOL") {
-            return .ethanol
-        }
-        if normalized.contains("DIESEL") {
-            if normalized.range(of: #"\bS[ -]?10\b"#, options: .regularExpression) != nil { return .dieselS10 }
-            if normalized.range(of: #"\bS[ -]?500\b"#, options: .regularExpression) != nil { return .dieselS500 }
-            return normalized.range(of: #"\bS[ -]?\d+"#, options: .regularExpression) == nil ? .dieselS500 : nil
-        }
-        if normalized.contains("GNV") || normalized.contains("GAS NATURAL") {
-            return .cng
-        }
-        if normalized.contains("PODIUM") || normalized.contains("PREMIUM") || normalized.contains("OCTAPRO") || normalized.contains("RACING") {
-            return .gasolinePremiumGrade
-        }
-        if normalized.contains("ADITIV") || normalized.contains("GRID") {
-            return .gasolinePremium
-        }
-        if normalized.contains("GASOLINA") {
-            return .gasolineRegular
-        }
-        return nil
-    }
-
-    private static func normalizeFuelText(_ text: String) -> String {
-        return text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR")).uppercased()
-    }
-
-    private static func plausible(_ amountMilli: Int64) -> Bool {
-        return amountMilli >= 1_000 && amountMilli < maxSuggestedUnitPriceMilli
-    }
-}
-
+/// Finds the price board in a photo from spatial OCR tokens (B-BR-PC02 framing): where to crop, how far to zoom and how much
+/// to straighten before reading again. It only chooses pixels to look at; it never reads, repairs or assigns a price.
 public enum FuelBoardFraming {
+    /// Board rectangle in the token coordinate space, with the digit height and text tilt found there.
     public struct Frame: Equatable {
         public let left: Int
         public let top: Int
@@ -489,6 +144,9 @@ public enum FuelBoardFraming {
 
         public var width: Int { right - left }
         public var height: Int { bottom - top }
+        // Bounding box after straightening. Keeping the original size can cut off the leftmost fuel name.
+        public var uprightWidth: Double { upright(width, height) }
+        public var uprightHeight: Double { upright(height, width) }
 
         public init(left: Int, top: Int, right: Int, bottom: Int, priceHeight: Int, angleDegrees: Double, labeled: Bool) {
             self.left = left
@@ -499,63 +157,158 @@ public enum FuelBoardFraming {
             self.angleDegrees = angleDegrees
             self.labeled = labeled
         }
+
+        private func upright(_ side: Int, _ other: Int) -> Double {
+            let radians = angleDegrees * .pi / 180
+            return Double(side) * abs(cos(radians)) + Double(other) * abs(sin(radians))
+        }
     }
 
+    /// Digit height the framed reading aims for; small digits are the main cause of missed rows.
     public static let targetPriceHeight = 64
+    /// Digit height of the compact framed reading; it may shrink a board whose digits are larger.
     public static let compactPriceHeight = 40
     public static let maxZoom = 6.0
     public static let minZoom = 0.4
+    /// Below this tilt the axis-aligned association is unaffected.
     public static let minSkewDegrees = 2.5
+    /// Beyond this the reported angle is not trusted as a board tilt.
     public static let maxSkewDegrees = 35.0
 
-    public static func locate(tokens: [FuelBoardOcr.Token], width: Int, height: Int) -> Frame? {
-        if width <= 0 || height <= 0 { return nil }
-        let usable = FuelBoardOcr.boardTokens(tokens)
-        let labels = usable.filter { FuelBoardOcr.isFuelLabel($0.text) }
-        let prices = usable.filter { token in
-            if PortablePriceOcr.parseCandidates(token.text).contains(where: { (1_000..<15_000).contains($0.priceMilli) }) {
-                return true
-            }
-            return token.text.count == 3 && token.text.allSatisfy(\.isNumber) && labels.contains { label in
-                token.left >= label.left && abs(label.cy - token.cy) <= Double(max(label.height, token.height)) * 1.5
-            }
+    private static let separatedPrice = BoardPattern.whole(#"(?:R\$ ?)?[0-9]{1,2}[.,] ?[0-9]{2,3}"#)
+    private static let barePrice = BoardPattern.whole("[0-9]{3}")
+    private static let zeroPrice = BoardPattern.whole(#"(?:R\$ ?)?0?0[.,] ?0{2,3}"#)
+    private static let digits = BoardPattern.whole("[0-9]{1,3}[.,]?")
+
+    private struct Box {
+        var left: Int
+        var top: Int
+        var right: Int
+        var bottom: Int
+
+        init(_ tokens: [FuelBoardOcr.Token]) {
+            left = tokens.map(\.left).min() ?? 0
+            top = tokens.map(\.top).min() ?? 0
+            right = tokens.map(\.right).max() ?? 0
+            bottom = tokens.map(\.bottom).max() ?? 0
         }
-        guard !prices.isEmpty else { return nil }
-        let near = labels.filter { label in
-            prices.contains { abs(label.cy - $0.cy) <= Double(max(label.height, $0.height)) * 3 &&
-                abs(label.cx - $0.cx) <= Double(width) * 0.65 }
-        }
-        if near.isEmpty && !prices.contains(where: { a in prices.contains { b in a.right <= b.left || a.bottom <= b.top } }) {
-            return nil
-        }
-        let box = prices + near
-        let left = max(0, box.map { $0.left }.min() ?? 0)
-        let top = max(0, box.map { $0.top }.min() ?? 0)
-        let right = min(width, box.map { $0.right }.max() ?? width)
-        let bottom = min(height, box.map { $0.bottom }.max() ?? height)
-        if right - left < 8 || bottom - top < 8 { return nil }
-        let heights = prices.map { $0.height }.sorted()
-        let medianHeight = heights[heights.count / 2]
-        return Frame(
-            left: left,
-            top: top,
-            right: right,
-            bottom: bottom,
-            priceHeight: medianHeight,
-            angleDegrees: FuelBoardOcr.boardAngle(usable),
-            labeled: !near.isEmpty
-        )
     }
 
+    public static func locate(tokens: [FuelBoardOcr.Token], width: Int, height: Int) -> Frame? {
+        guard width > 0, height > 0 else { return nil }
+        let usable = FuelBoardOcr.priceBoardTokens(tokens)
+        let labels = usable.filter { FuelBoardOcr.isFuelLabel($0.text) && !isPrice($0) }
+        let candidates = priceTokens(usable, labels: labels)
+        guard let tallest = candidates.map(textHeight).max() else { return nil }
+        // Board digits are the largest prices in the scene; small ones are ads or watermarks.
+        let prices = candidates.filter { Double(textHeight($0)) >= Double(tallest) * 0.5 }
+        let near = labels.filter { label in
+            prices.contains { value in
+                let h = Double(max(textHeight(label), textHeight(value)))
+                return abs(value.cy - label.cy) <= h * 3 && abs(value.cx - label.cx) <= Double(width) * 0.65
+            }
+        }
+        // A line and its own amount element count as one observation.
+        if near.isEmpty, !prices.contains(where: { a in prices.contains { a.right <= $0.left || a.bottom <= $0.top } }) { return nil }
+        let priceHeight = median(prices.map(textHeight))
+        let board = stacked(prices + near, usable: usable, labels: labels, priceHeight: priceHeight)
+        var box = Box(board)
+        if near.isEmpty {
+            // Names were too small to read: boards print them left of or above the digits.
+            let priceWidth = median(prices.map(\.width))
+            box.left -= priceWidth * 4
+            box.right += priceWidth
+            box.top -= priceHeight * 2
+            box.bottom += priceHeight * 2
+        } else {
+            let horizontal = max(24, priceHeight)
+            let vertical = max(24, priceHeight * 3 / 2)
+            box.left -= horizontal
+            box.right += horizontal
+            box.top -= vertical
+            box.bottom += vertical
+        }
+        let left = max(0, box.left)
+        let top = max(0, box.top)
+        let right = min(width, box.right)
+        let bottom = min(height, box.bottom)
+        if right - left < 8 || bottom - top < 8 { return nil }
+        let angles = board.map(\.angle).filter { abs($0) <= maxSkewDegrees }.sorted()
+        let angle = angles.isEmpty ? 0 : angles[angles.count / 2]
+        return Frame(left: left, top: top, right: right, bottom: bottom, priceHeight: priceHeight,
+                     angleDegrees: abs(angle) >= minSkewDegrees ? angle : 0, labeled: !near.isEmpty)
+    }
+
+    /// Everything that can be a board price: separated numbers, LED digits beside a fuel name and complete lines.
+    private static func priceTokens(_ usable: [FuelBoardOcr.Token], labels: [FuelBoardOcr.Token]) -> [FuelBoardOcr.Token] {
+        let separated = usable.filter(isPrice)
+        let bare = usable.filter { value in
+            barePrice.found(in: value.text.trimmingCharacters(in: .whitespacesAndNewlines)) && labels.contains { label in
+                let h = Double(max(textHeight(label), textHeight(value)))
+                return abs(label.cy - value.cy) <= h * 1.5 && value.left >= label.left
+            }
+        }
+        let inline = labels.filter { label in
+            FuelBoardOcr.isPricedFuelLine(label.text) && !separated.contains { amount in
+                amount.cx >= Double(label.left) && amount.cx <= Double(label.right) &&
+                    amount.cy >= Double(label.top) && amount.cy <= Double(label.bottom)
+            }
+        }
+        var seen = Set<FuelBoardOcr.Token>()
+        return (separated + bare + inline).filter { seen.insert($0).inserted }
+    }
+
+    /// Rows whose price was read in pieces ("6." + "45") or not at all still belong to the board: take in names and
+    /// board-sized digit groups stacked with what was found.
+    private static func stacked(
+        _ found: [FuelBoardOcr.Token], usable: [FuelBoardOcr.Token], labels: [FuelBoardOcr.Token], priceHeight: Int
+    ) -> [FuelBoardOcr.Token] {
+        let groups = usable.filter {
+            digits.found(in: $0.text.trimmingCharacters(in: .whitespacesAndNewlines)) &&
+                Double(textHeight($0)) >= Double(priceHeight) * 0.5
+        }
+        let reach = priceHeight * 4
+        var board = found
+        for _ in 1...6 {
+            let box = Box(board)
+            let spread = (box.right - box.left) / 2
+            let added = (labels + groups).filter { token in
+                !board.contains(token) && token.right >= box.left - spread && token.left <= box.right + spread &&
+                    token.bottom >= box.top - reach && token.top <= box.bottom + reach
+            }
+            if added.isEmpty { break }
+            board += added
+        }
+        return board
+    }
+
+    /// Scale that brings the digits to `digitHeight` without exceeding `maxSide` pixels. The target reading only enlarges;
+    /// the compact reading may also shrink oversized digits.
     public static func zoomFor(frame: Frame, maxSide: Int = 2048, digitHeight: Int = targetPriceHeight) -> Double {
         let floorVal = digitHeight >= targetPriceHeight ? 1.0 : minZoom
         let wanted = min(maxZoom, max(floorVal, Double(digitHeight) / Double(max(1, frame.priceHeight))))
-        let radians = frame.angleDegrees * .pi / 180
-        let uprightWidth = Double(frame.width) * abs(cos(radians)) + Double(frame.height) * abs(sin(radians))
-        let uprightHeight = Double(frame.height) * abs(cos(radians)) + Double(frame.width) * abs(sin(radians))
-        let fit = Double(maxSide) / max(1, uprightWidth, uprightHeight)
+        let fit = Double(maxSide) / max(1, frame.uprightWidth, frame.uprightHeight)
         return min(wanted, fit)
     }
+
+    /// Height of the text itself: a tilted token's axis-aligned box is taller than its glyphs.
+    static func textHeight(_ token: FuelBoardOcr.Token) -> Int {
+        let radians = min(abs(token.angle), maxSkewDegrees) * .pi / 180
+        let c = cos(radians)
+        let s = sin(radians)
+        let boxHeight = Double(token.height)
+        let denominator = c * c - s * s
+        guard s >= 0.02, denominator >= 0.2 else { return token.height }
+        let straight = (boxHeight * c - Double(token.width) * s) / denominator
+        return straight >= 1 && straight <= boxHeight ? Int(straight.rounded()) : token.height
+    }
+
+    private static func isPrice(_ token: FuelBoardOcr.Token) -> Bool {
+        let text = token.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return separatedPrice.found(in: text) && !zeroPrice.found(in: text)
+    }
+
+    private static func median(_ values: [Int]) -> Int { values.sorted()[values.count / 2] }
 }
 
 public enum LiveBoardZoom {
@@ -635,8 +388,74 @@ public struct CapturePriceReview: Equatable, Sendable {
     private var fields: [FuelProduct: String] = [:]
     private var removed: [FuelProduct: String] = [:]
     private var consumed: Set<Int64> = []
+    /// Rows the driver wrote, chose or crossed out: another reading never replaces them.
+    private var touched: Set<FuelProduct> = []
+    /// Prices read without a fuel name. None of them is sent before the driver chooses its fuel.
+    public private(set) var unnamed: [Int64] = []
+    /// Rows without a usable price at the last attempt to send.
+    public private(set) var marked: Set<FuelProduct> = []
+
+    /// A photo review starts empty: its rows come from the board.
+    public init() { products = [] }
 
     public init(initial: FuelProduct) { products = [initial] }
+
+    /// The rows in the order most boards use.
+    public var rows: [FuelProduct] { FuelProduct.allCases.filter { products.contains($0) } }
+
+    /// The rows with something typed; a blank row is never sent.
+    public var filled: Int { products.filter { !text($0).trimmingCharacters(in: .whitespaces).isEmpty }.count }
+
+    public func amount(_ product: FuelProduct) -> Int64? {
+        try? PortableMoney.parse(PortableMoney.canonicalUserInput(text(product)))
+    }
+
+    /// Rows the driver did not touch follow the newest reading, so no guess of an older cut remains.
+    public mutating func read(_ result: FuelBoardOcr.Result) {
+        for product in products where !touched.contains(product) {
+            fields[product] = nil
+            products.removeAll { $0 == product }
+        }
+        for row in result.rows {
+            let product = FuelProduct.fromOcr(row.product)
+            guard !touched.contains(product), !products.contains(product), removed[product] == nil else { continue }
+            products.append(product)
+            fields[product] = Self.typed(row.amountMilli)
+        }
+        let known = Set(products.compactMap { amount($0) })
+        var fresh: [Int64] = []
+        for value in result.orphans where !known.contains(value) && !fresh.contains(value) { fresh.append(value) }
+        unnamed = fresh
+        consumed = []
+        marked = []
+        recordReading(conditional: result.conditional)
+    }
+
+    @discardableResult
+    public mutating func name(_ milli: Int64, as product: FuelProduct) -> Bool {
+        guard unnamed.contains(milli), !products.contains(product) else { return false }
+        add(product)
+        edit(product, text: Self.typed(milli))
+        unnamed.removeAll { $0 == milli }
+        return true
+    }
+
+    public mutating func ignoreUnnamed(_ milli: Int64) { unnamed.removeAll { $0 == milli } }
+
+    /// Marks each written row that is not a price. True when nothing is wrong.
+    @discardableResult
+    public mutating func check() -> Bool {
+        marked = Set(products.filter { product in
+            guard !text(product).trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+            guard let amount = amount(product) else { return true }
+            return !(1...CommunityWire.maxAmountMilli).contains(amount)
+        })
+        return marked.isEmpty
+    }
+
+    private static func typed(_ milli: Int64) -> String {
+        ContributionPrices.shown((Decimal(milli) / 1_000).formatted(.number.precision(.fractionLength(3)).grouping(.never)))
+    }
 
     public var canRestore: Bool { !removed.isEmpty }
     public var hasEdits: Bool { !fields.isEmpty || canRestore || !consumed.isEmpty }
@@ -662,6 +481,8 @@ public struct CapturePriceReview: Equatable, Sendable {
     public mutating func edit(_ product: FuelProduct, text: String) {
         guard products.contains(product) else { return }
         fields[product] = text
+        touched.insert(product)
+        marked.remove(product)
         ordinaryConfirmed = false
     }
 
@@ -669,6 +490,7 @@ public struct CapturePriceReview: Equatable, Sendable {
         guard !products.contains(product) else { return }
         products.append(product)
         fields[product] = removed.removeValue(forKey: product) ?? ""
+        touched.insert(product)
         ordinaryConfirmed = false
     }
 
@@ -676,6 +498,8 @@ public struct CapturePriceReview: Equatable, Sendable {
         guard products.contains(product) else { return }
         removed[product] = fields.removeValue(forKey: product) ?? ""
         products.removeAll { $0 == product }
+        touched.insert(product)
+        marked.remove(product)
         ordinaryConfirmed = false
     }
 
@@ -688,6 +512,8 @@ public struct CapturePriceReview: Equatable, Sendable {
         guard let index = products.firstIndex(of: product), !products.contains(new) else { return false }
         removed.removeValue(forKey: new)
         products[index] = new
+        touched.insert(new)
+        marked.remove(product)
         fields[new] = fields.removeValue(forKey: product) ?? ""
         ordinaryConfirmed = false
         return true

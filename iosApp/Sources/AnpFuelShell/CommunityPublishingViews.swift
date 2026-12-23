@@ -125,7 +125,7 @@ public struct CommunityOutboxRow: View {
             return AbastevoTheme.accentLight
         case .refused, .expired:
             return AbastevoTheme.errorRed
-        case .draft, .pending, .unconfirmed:
+        case .draft, .pending, .unconfirmed, .cancelled:
             return Color.secondary
         }
     }

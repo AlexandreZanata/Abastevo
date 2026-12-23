@@ -219,18 +219,22 @@ public struct NearbyStationMatch: Sendable {
 /// B-BR-LOC-01. Count plausible branches across municipal borders before
 /// filtering by city. Same-name stations with distinct identifiers stay distinct.
 public struct PhotoStationChoices: Sendable {
+    /// Every station with a pin around the driver, nearest first: they lead the list and carry the distances.
+    public let around: [NearbyStationMatch]
+    /// Close enough to be the station of the photo, on either side of a city border. The driver chooses.
     public let candidates: [NearbyStationMatch]
     public let suggestion: NearbyStationMatch?
 
     public init(matches: [NearbyStationMatch], accuracy: Double, city: Municipality?) {
         let margin = accuracy.isFinite && accuracy > 0 ? accuracy : 0
         var seen: Set<String> = []
-        let pinned = matches.filter { $0.hasMapPin && (0...(250 + margin)).contains($0.distanceMeters) }
+        around = matches.filter { $0.hasMapPin && $0.distanceMeters.isFinite && $0.distanceMeters >= 0 }
             .sorted { $0.distanceMeters < $1.distanceMeters }
             .filter { seen.insert($0.stationId.lowercased()).inserted }
+        let pinned = around.filter { $0.distanceMeters <= 250 + margin }
         let plausible = pinned.filter { $0.distanceMeters <= 100 + margin }
         let local = pinned.filter { city != nil && $0.state == city?.state && $0.municipalityCode == city?.ibgeCode }
-        candidates = local
+        candidates = pinned
         if margin > 0, margin <= 50, plausible.count == 1, let nearest = plausible.first,
            nearest.distanceMeters + margin <= 100, local.first?.stationId == nearest.stationId {
             suggestion = nearest

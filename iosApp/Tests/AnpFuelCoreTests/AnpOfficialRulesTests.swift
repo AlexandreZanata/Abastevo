@@ -83,6 +83,11 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertNil(suggestion([try station(id, 2, state: "SP")], 1))
         XCTAssertNil(suggestion([try station(id, 2, quality: "city-centroid")], 1))
         for invalid in [Double.nan, .infinity, 0, -1, 51] { XCTAssertNil(suggestion([branch], invalid)) }
+        // A station across the city border is offered, never chosen; a far one only gives its distance.
+        let far = try station("33333333-3333-4333-8333-333333333333", 900)
+        let choices = PhotoStationChoices(matches: [far, other, branch], accuracy: 50, city: city)
+        XCTAssertEqual(choices.candidates.map(\.stationId), [branch.stationId, other.stationId])
+        XCTAssertEqual(choices.around.map(\.stationId), [branch.stationId, other.stationId, far.stationId])
     }
 
     private func average(_ product: FuelProduct, avg: Int64?, min: Int64? = nil, municipality: String = "SORRISO") -> AnpMunicipalityAverage {

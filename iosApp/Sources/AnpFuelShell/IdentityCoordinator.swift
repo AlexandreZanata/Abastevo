@@ -297,6 +297,13 @@ public final class IdentityCoordinator: ObservableObject {
         persist()
     }
 
+    /// Stops a price that is still waiting. It stays in the private list, as on Android, and its photo goes away.
+    func cancelContribution(_ id: String) {
+        outboxItems = CommunityOutbox.cancel(outboxItems, id: id)
+        persist()
+        if let item = outboxItems.first(where: { $0.id == id }), item.status == .cancelled { cleanupPhoto(of: item) }
+    }
+
     public func items(of kind: CommunityWriteKind) -> [CommunityOutboxItem] {
         outboxItems.filter { $0.kind == kind }
     }
@@ -412,6 +419,8 @@ public final class IdentityCoordinator: ObservableObject {
     }
 
     private func replace(_ item: CommunityOutboxItem) {
+        // A command cancelled while its request was on the way only changes when the server really took it.
+        if item.status != .accepted, outboxItems.first(where: { $0.id == item.id })?.status == .cancelled { return }
         outboxItems = CommunityOutbox.replacing(item, in: outboxItems)
         persist()
     }
@@ -520,6 +529,8 @@ public final class IdentityCoordinator: ObservableObject {
                 localized: "identity.outbox_unconfirmed",
                 defaultValue: "This might have reached the server. Reload the comments and send it again only if it is missing."
             )
+        case .cancelled:
+            return String(localized: "android.profile_contributions_state_cancelled")
         }
     }
 
