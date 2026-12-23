@@ -30,7 +30,7 @@ struct EnterpriseMissionSections: View {
             }
             Button(String(localized: "android.enterprise_missions_refresh")) { enterprise.refreshMissions() }
                 .disabled(!enterprise.canRefreshMissions)
-            if enterprise.isOfflineProbe() {
+            if enterprise.isOffline {
                 Text(String(localized: "android.enterprise_missions_refresh_offline"))
             }
         }
@@ -122,7 +122,7 @@ private struct EnterpriseMissionDetailView: View {
     var body: some View {
         EnterpriseStepScroll(step: saved) {
             CardPage {
-                EnterpriseTripPageNotices(isOffline: enterprise.isOfflineProbe(), saved: saved)
+                EnterpriseTripPageNotices(isOffline: enterprise.isOffline, sendFailed: enterprise.report.delivery != nil, saved: saved)
                 if let refusal { EnterpriseLiveText(refusal) }
                 if let row {
                     detail(row)

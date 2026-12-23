@@ -22,7 +22,7 @@ struct EnterpriseFuelingsView: View {
                     list(held)
                 } else {
                     EnterpriseRetryCard(message: String(localized: "android.enterprise_fuelings_unavailable"),
-                                        retryTitle: String(localized: "android.enterprise_fuelings_retry")) { enterprise.revalidate() }
+                                        retryTitle: String(localized: "android.enterprise_fuelings_retry")) { enterprise.reopen() }
                 }
             }
         }
@@ -82,8 +82,12 @@ struct EnterpriseFuelingNotices: View {
             if let mode = enterprise.active?.summary.dataMode {
                 EnterpriseModeNotice(mode: mode, synthetic: String(localized: "android.enterprise_fuelings_synthetic_notice"))
             }
-            if enterprise.isOfflineProbe() { EnterpriseLiveText(String(localized: "android.enterprise_fuelings_send_offline")) }
-            if let saved { EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-fueling-saved") }
+            if enterprise.isOffline { EnterpriseLiveText(String(localized: "android.enterprise_fuelings_send_offline")) }
+            if enterprise.report.delivery != nil {
+                EnterpriseLiveText(String(localized: "android.enterprise_fuelings_send_failed"))
+            } else if let saved {
+                EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-fueling-saved")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .id(EnterpriseStepTop.id)
@@ -518,7 +522,7 @@ private struct EnterpriseFuelingDetail: View {
             if let current {
                 if reviewRequest != nil { ProgressView() }
                 let refresh = Button(String(localized: "android.enterprise_trips_review_refresh")) { checkReview(current) }
-                    .disabled(enterprise.isOfflineProbe() || phase != .active || reviewRequest != nil)
+                    .disabled(enterprise.isOffline || phase != .active || reviewRequest != nil)
                     .accessibilityIdentifier("enterprise-fueling-review-refresh")
                 // The correction is the main action while one is open.
                 if returned { refresh.buttonStyle(.abastevoWideOutlined) } else { refresh.buttonStyle(.abastevoWideFilled) }
@@ -544,7 +548,7 @@ private struct EnterpriseFuelingDetail: View {
             Button(String(localized: "android.enterprise_fuelings_send_now")) {
                 enterprise.sendRecordsNow([entry.id] + waiting, partition: partition, membershipId: membershipId)
             }
-            .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering || reviewRequest != nil || phase != .active)
+            .disabled(enterprise.isOffline || enterprise.isDelivering || reviewRequest != nil || phase != .active)
             .accessibilityIdentifier("enterprise-fueling-send")
         }
     }
@@ -579,7 +583,7 @@ private struct EnterpriseFuelingDetail: View {
     private func checkReview(_ binding: EnterpriseFuelingReviewBinding) {
         guard reviewRequest == nil, phase == .active, binding.operationId == operationId,
               binding.partition == partition, binding.enrollment.membershipId == membershipId,
-              enterprise.fuelingReviewBinding(operationId) == binding, !enterprise.isOfflineProbe() else { return }
+              enterprise.fuelingReviewBinding(operationId) == binding, !enterprise.isOffline else { return }
         if lookup != binding { decision = nil }
         lookup = binding
         reviewFailed = false

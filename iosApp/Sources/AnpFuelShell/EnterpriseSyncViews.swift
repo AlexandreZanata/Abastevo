@@ -70,11 +70,14 @@ struct EnterpriseSyncView: View {
 
     @ViewBuilder
     private func controls(_ snapshot: EnterprisePartitionSnapshot) -> some View {
-        let offline = enterprise.isOfflineProbe()
+        let offline = enterprise.isOffline
         Text(String(localized: "android.enterprise_sync_local_scope"))
         Text(String(localized: "enterprise.queue.offline_notice")).font(.bodySmall)
         if offline {
             EnterpriseLiveText(String(localized: "android.enterprise_sync_offline"))
+        }
+        if let failure = enterprise.report.delivery {
+            EnterpriseLiveText(Self.words(failure)).accessibilityIdentifier("enterprise-sync-error")
         }
         Button(String(localized: "android.enterprise_sync_check"), action: check)
             .buttonStyle(.abastevoWideFilled)
@@ -82,6 +85,18 @@ struct EnterpriseSyncView: View {
             .accessibilityIdentifier("enterprise-sync-check")
         if enterprise.isDelivering {
             ProgressView(String(localized: "enterprise.queue.sending"))
+        }
+    }
+
+    /// Why the last check stopped (Android `EnterpriseSyncScreen`).
+    private static func words(_ failure: EnterpriseAccessError) -> String {
+        switch failure {
+        case .signInRequired, .freshAuthRequired: return String(localized: "android.enterprise_sync_sign_in")
+        case .rateLimited: return String(localized: "android.enterprise_sync_limited")
+        case .stale: return String(localized: "android.enterprise_sync_stale")
+        default:
+            return failure.endsSelection ? String(localized: "android.enterprise_sync_denied")
+                : String(localized: "android.enterprise_sync_unavailable")
         }
     }
 

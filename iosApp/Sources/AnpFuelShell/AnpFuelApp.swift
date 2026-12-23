@@ -162,6 +162,7 @@ public struct AbastevoRootView: View {
                     viewModel.personalInbox.schedule(on: viewModel)
                 }
                 #endif
+                if phase == .background { viewModel.enterprise.unconfirm() }
                 viewModel.trainingConsent.backgrounded()
                 viewModel.driverAccounting.backgrounded()
             }

@@ -15,6 +15,7 @@ public enum EnterpriseReturnChecklistError: Error, Equatable, Sendable {
     case expired
     case beforeStart
     case acknowledgementRequired
+    case full
     case invalid
 }
 
@@ -193,7 +194,7 @@ public struct EnterpriseReturnChecklistBook: Codable, Equatable, Sendable {
 
 public extension EnterprisePartitionSnapshot {
     /// Local copies bound to an earlier membership, enrollment or employee record leave the partition:
-    /// a re-enrolled device starts a new mission inbox and return checklist book. Queued commands stay.
+    /// a re-enrolled device starts a new mission inbox and new checklist books. Queued commands stay.
     mutating func dropForeignBindings(membershipId: String, enrollmentId: String, employeeId: String?) {
         for index in trips.indices {
             if let journal = trips[index].trackingJournal,
@@ -209,6 +210,9 @@ public extension EnterprisePartitionSnapshot {
         }
         if let book = returnChecklists, !book.matches(membershipId: membershipId, enrollmentId: enrollmentId) {
             returnChecklists = nil
+        }
+        if let book = checklistRuns, !book.matches(membershipId: membershipId, enrollmentId: enrollmentId) {
+            checklistRuns = nil
         }
     }
 }
@@ -230,4 +234,7 @@ public struct EnterpriseChecklistRunResult: Codable, Equatable, Sendable {
     public let templateSuperseded: Bool
     public let issues: [Int]
     public let criticalIssues: [Int]
+
+    /// The company released a blocked vehicle after its own check, which is the second and last revision of a run.
+    public var isReleased: Bool { revision > 1 }
 }

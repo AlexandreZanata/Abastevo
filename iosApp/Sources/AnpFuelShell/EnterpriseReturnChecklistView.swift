@@ -42,7 +42,7 @@ struct EnterpriseReturnChecklistView: View {
             if let binding, loadedBinding == binding {
                 let vehicle = trip.assetLabel
                 Text(String(localized: "android.enterprise_checklists_vehicle", defaultValue: "Vehicle: \(vehicle)"))
-                if enterprise.isOfflineProbe() {
+                if enterprise.isOffline {
                     EnterpriseLiveText(String(localized: "android.enterprise_checklists_send_offline"))
                 }
                 FormCard(spacing: 8) {
@@ -60,7 +60,7 @@ struct EnterpriseReturnChecklistView: View {
                     if loading { ProgressView(String(localized: "enterprise.checklist.loading")) }
                     if let message { EnterpriseLiveText(message) }
                     Button(String(localized: "android.enterprise_checklists_refresh")) { Task { await refresh(binding) } }
-                        .disabled(loading || enterprise.isOfflineProbe())
+                        .disabled(loading || enterprise.isOffline)
                 }
                 if let draft, let completed = draft.completion {
                     completionSection(completed, binding: binding)
@@ -209,7 +209,7 @@ struct EnterpriseReturnChecklistView: View {
             }
             if queueItem?.status == .accepted {
                 Button(String(localized: "android.action_retry")) { Task { await refreshRun(completion, binding: binding) } }
-                    .disabled(readingRun || enterprise.isOfflineProbe())
+                    .disabled(readingRun || enterprise.isOffline)
             }
             Button(String(localized: "enterprise.checklist.continue_finish")) {
                 guard self.binding == binding,

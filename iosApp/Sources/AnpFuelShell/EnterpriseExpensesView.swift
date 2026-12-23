@@ -62,7 +62,7 @@ struct EnterpriseExpensesView: View {
                 }
             } else {
                 EnterpriseRetryCard(message: String(localized: "android.enterprise_expenses_unavailable"),
-                                    retryTitle: String(localized: "android.enterprise_expenses_retry")) { enterprise.revalidate() }
+                                    retryTitle: String(localized: "android.enterprise_expenses_retry")) { enterprise.reopen() }
             }
         }
         .pageTitle(String(localized: "android.enterprise_expenses_title"))
@@ -79,8 +79,12 @@ private struct EnterpriseExpenseNotices: View {
             if let mode = enterprise.active?.summary.dataMode {
                 EnterpriseModeNotice(mode: mode, synthetic: String(localized: "android.enterprise_expenses_synthetic_notice"))
             }
-            if enterprise.isOfflineProbe() { EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_offline")) }
-            if let saved { EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-expense-saved") }
+            if enterprise.isOffline { EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_offline")) }
+            if enterprise.report.delivery != nil {
+                EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_failed"))
+            } else if let saved {
+                EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-expense-saved")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .id(EnterpriseStepTop.id)
@@ -299,7 +303,7 @@ private struct EnterpriseExpenseDetail: View {
                             correctionFields(current)
                         } else if !snapshot.locked, item.canSendExpense(attachments: snapshot.attachments) {
                             Button(String(localized: "android.enterprise_expenses_send_now")) { send(item) }
-                                .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
+                                .disabled(enterprise.isOffline || enterprise.isDelivering)
                                 .accessibilityIdentifier("enterprise-expense-send")
                         }
                     }
@@ -351,7 +355,7 @@ private struct EnterpriseExpenseDetail: View {
             if let current {
                 if request != nil { ProgressView() }
                 let refresh = Button(String(localized: "android.enterprise_trips_review_refresh")) { check(current, values: nil) }
-                    .disabled(enterprise.isOfflineProbe() || phase != .active || preparing || request != nil)
+                    .disabled(enterprise.isOffline || phase != .active || preparing || request != nil)
                     .accessibilityIdentifier("enterprise-expense-review-refresh")
                 // The correction is the main action while one is open.
                 if correcting { refresh.buttonStyle(.abastevoWideOutlined) } else { refresh.buttonStyle(.abastevoWideFilled) }
@@ -391,7 +395,7 @@ private struct EnterpriseExpenseDetail: View {
             check(current, values: values)
         }
         .buttonStyle(.abastevoWideFilled)
-        .disabled(enterprise.isOfflineProbe() || preparing || request != nil || correction.values == nil)
+        .disabled(enterprise.isOffline || preparing || request != nil || correction.values == nil)
         .accessibilityIdentifier("enterprise-expense-resubmit")
     }
 
@@ -432,7 +436,7 @@ private struct EnterpriseExpenseDetail: View {
     }
 
     private func check(_ binding: EnterpriseExpenseReviewBinding, values: EnterpriseExpenseValues?) {
-        guard request == nil, phase == .active, !enterprise.isOfflineProbe(), enterprise.expenseSnapshot(company) != nil,
+        guard request == nil, phase == .active, !enterprise.isOffline, enterprise.expenseSnapshot(company) != nil,
               binding.operationId == operationId, enterprise.expenseReviewBinding(operationId) == binding else { return }
         if lookup != binding { clearReview() }
         lookup = binding

@@ -16,7 +16,7 @@ struct EnterpriseContextSections: View {
     private var canAsk: Bool { connection.isConnected && !enterprise.isOfflineProbe() && signedIn && !enterprise.isBusy }
 
     private var needsSignIn: Bool {
-        !signedIn || enterprise.accessError == .signInRequired || enterprise.accessError == .freshAuthRequired
+        !signedIn || enterprise.accessError?.needsSignIn == true
     }
 
     var body: some View {
@@ -57,7 +57,7 @@ struct EnterpriseContextSections: View {
             EnterpriseLiveText(String(localized: "android.enterprise_context_busy"))
         }
         if let error = enterprise.accessError, error != .offline {
-            EnterpriseLiveText(message(error)).enterpriseError()
+            EnterpriseLiveText(Self.message(error)).enterpriseError()
         }
         if !signedIn {
             Text(String(localized: "android.enterprise_context_sign_in"))
@@ -108,7 +108,7 @@ struct EnterpriseContextSections: View {
         return enterprise.waitingWork.waiting(partition)
     }
 
-    private func message(_ error: EnterpriseAccessError) -> String {
+    static func message(_ error: EnterpriseAccessError) -> String {
         switch error {
         case .signInRequired: return String(localized: "android.enterprise_invitation_fresh_required")
         case .stale: return String(localized: "android.enterprise_context_unconfirmed")

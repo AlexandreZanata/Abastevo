@@ -110,7 +110,8 @@ extension View {
     func enterpriseError() -> some View { modifier(EnterpriseErrorColour()) }
 }
 
-/// The records on this device cannot be shown now. A new check of the account and company is the only way on.
+/// The records on this device cannot be shown now. A new check of the account and company, and of the records kept here,
+/// is the only way on.
 struct EnterpriseRetryCard: View {
     let message: String
     let retryTitle: String

@@ -193,6 +193,8 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
     public var trackingPolicy: EnterpriseTrackingPolicy?
     public var missionInbox: EnterpriseMissionInbox?
     public var returnChecklists: EnterpriseReturnChecklistBook?
+    /// Departure, return and spot checklists filled outside the end of a trip, unfinished ones included.
+    public var checklistRuns: EnterpriseChecklistRunBook?
 
     public init(partition: EnterprisePartition, membershipId: String) {
         self.schemaVersion = Self.currentVersion
@@ -565,8 +567,9 @@ public enum EnterpriseQueue {
                 isOwnRecord = false
             }
             if snapshot.missionInbox?.releaseDismissedAnswer(id) == false { return }
+            let isChecklistRun = snapshot.checklistRuns?.holds(operationId: id) == true
             // A refusal only leaves the pending list: the record and its receipt stay in the local history (B-BR-EMP-167).
-            if tripRecord || isOwnRecord || snapshot.queue[index].isRefused || snapshot.queue[index].hasAcceptedExpenseReceipt {
+            if tripRecord || isOwnRecord || isChecklistRun || snapshot.queue[index].isRefused || snapshot.queue[index].hasAcceptedExpenseReceipt {
                 snapshot.queue[index].dismissedFromQueue = true
             } else {
                 snapshot.queue.remove(at: index)
