@@ -203,6 +203,26 @@ func TestBuildRedactsForeignRows(t *testing.T) {
 	}
 }
 
+// B-BR-COIN-20: the archive holds the program data of the owner and drops a
+// foreign section like every other foreign row.
+func TestBuildKeepsOnlyTheOwnersCoins(t *testing.T) {
+	for name, c := range map[string]struct {
+		coins *RawCoins
+		want  bool
+	}{
+		"owner":   {&RawCoins{OwnerRef: "attr-c1", Data: json.RawMessage(`{"balance":20}`)}, true},
+		"foreign": {&RawCoins{OwnerRef: "attr-other", Data: json.RawMessage(`{"balance":20}`)}, false},
+		"no data": {nil, false},
+	} {
+		raw := ownerInventory()
+		raw.Coins = c.coins
+		out, err := json.Marshal(redact(raw, domain.Request{ContributorID: "c1", ContributorRef: "attr-c1"}))
+		if err != nil || strings.Contains(string(out), `"coins":{"balance":20}`) != c.want || strings.Contains(string(out), `"coins"`) != c.want {
+			t.Errorf("%s: %s %v", name, out, err)
+		}
+	}
+}
+
 func TestBuildReplaysTerminal(t *testing.T) {
 	store := newFakeExportStore()
 	p := exportPorts(store, fakeInventory{snapshot: ownerInventory()})
