@@ -159,7 +159,7 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   during a build join the next one. The scheduled check every six hours stays
   as the recovery path.
 - **B-BR-FOR-20 — Scheduled publication.** An administrator who may publish can
-  give an unpublished `EDITORIAL`, `NEWS` or `BULLETIN` post a future date, at
+  give an unpublished and visible `EDITORIAL`, `NEWS` or `BULLETIN` post a future date, at
   most one year ahead, and a format: `NEWS`, `REPORT` or `ARTICLE`. The format
   only organizes the agenda and never leaves the panel. A `TOPIC` belongs to a
   person and waits for review, not for a date. At most 200 posts wait.
@@ -174,6 +174,9 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   - Cancelling removes the date and keeps the draft. Publishing or rejecting by
     hand ends the schedule.
   - The public feed, the web and the app show nothing about a waiting post.
+  - The start screen of the backoffice counts the posts that need a person: a
+    refused publication, a text that changed after its approval, or a date late
+    by more than five minutes.
   - Scheduling and cancelling are audited. The publication itself is recorded
     as `SYSTEM` with the reference of the action that approved it.
 
