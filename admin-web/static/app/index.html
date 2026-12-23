@@ -359,6 +359,104 @@
         </form>
       </section>
     </div>
+    <div class="admin-view admin-grid" id="view-agenda" data-tabs hidden>
+      <div class="admin-view-heading agenda-heading">
+        <div>
+          <h1 class="lp-title">Agenda do fórum</h1>
+          <p class="lp-lead">Escreva agora e escolha o dia. O post sai sozinho no app e, em cerca de meia hora, no site.</p>
+        </div>
+        <button class="btn-dark" id="agenda-new" type="button" data-find="agendar programar criar novo artigo notícia relatório">Escrever post</button>
+      </div>
+      <section class="admin-card" data-tab="*">
+        <dl class="admin-metrics agenda-metrics">
+          <div><dt>Agendados</dt><dd id="agenda-waiting">—</dd></div>
+          <div><dt>Próxima publicação</dt><dd id="agenda-next">—</dd></div>
+          <div><dt>Precisam de você</dt><dd id="agenda-attention">—</dd></div>
+        </dl>
+        <p id="agenda-status" role="status"></p>
+        <p id="agenda-error" class="error" role="alert"></p>
+      </section>
+      <section class="admin-card" id="agenda-open" aria-labelledby="agenda-open-title" data-tab="Agendados">
+        <h2 id="agenda-open-title">Agendados</h2>
+        <ol class="agenda-days" id="agenda-days"></ol>
+      </section>
+      <section class="admin-card" id="agenda-write" aria-labelledby="agenda-write-title" hidden>
+        <button class="admin-secondary agenda-back" id="agenda-back" type="button">Voltar para a agenda</button>
+        <h2 id="agenda-write-title" tabindex="-1">Escrever post</h2>
+        <div class="agenda-desk">
+          <form class="admin-form" id="agenda-form" method="post" action="#">
+            <div class="admin-control">
+              <span class="agenda-label"><label for="agenda-title">Título</label> <small id="agenda-title-count"></small></span>
+              <input id="agenda-title" aria-describedby="agenda-title-count" name="title" type="text" maxlength="120" autocomplete="off" required>
+            </div>
+            <div class="admin-control">
+              <span class="agenda-label"><label for="agenda-excerpt">Resumo, para a lista do fórum</label> <small id="agenda-excerpt-count"></small></span>
+              <textarea id="agenda-excerpt" aria-describedby="agenda-excerpt-count" name="excerpt" maxlength="400" rows="3"></textarea>
+            </div>
+            <div class="admin-control">
+              <span class="agenda-label"><label for="agenda-body">Texto</label> <small id="agenda-body-count"></small></span>
+              <textarea id="agenda-body" name="body" maxlength="4000" rows="16" aria-describedby="agenda-body-count agenda-body-help" required></textarea>
+            </div>
+            <p class="agenda-help" id="agenda-body-help">Separe os parágrafos com uma linha em branco. Uma linha curta e sem ponto final vira subtítulo. Linhas que começam com “- ” viram lista.</p>
+            <div class="agenda-pair">
+              <label class="admin-control" for="agenda-format">
+                Formato
+                <select id="agenda-format" name="format">
+                  <option value="NEWS">Notícia</option>
+                  <option value="REPORT">Relatório estatístico</option>
+                  <option value="ARTICLE">Artigo</option>
+                </select>
+              </label>
+              <label class="admin-control" for="agenda-category">
+                Categoria
+                <select id="agenda-category" name="category">
+                  <option value="FUELS">Combustíveis</option>
+                  <option value="ELECTRIC">Eletrificação</option>
+                  <option value="TRAFFIC_RULES">Regras de trânsito</option>
+                  <option value="VEHICLES_TECH">Veículos e tecnologia</option>
+                  <option value="ROADS_MOBILITY">Estradas e mobilidade</option>
+                  <option value="DRIVER_ECONOMY">Economia do motorista</option>
+                  <option value="ABASTEVO_DATA">Dados Abastevo</option>
+                </select>
+              </label>
+            </div>
+            <label class="admin-control" for="agenda-guide">
+              Guia ou ferramenta do site no fim do post
+              <select id="agenda-guide" name="guide"><option value="">Nenhum</option><!-- GUIDE_OPTIONS --></select>
+            </label>
+            <fieldset class="agenda-when">
+              <legend>Quando sai</legend>
+              <div class="agenda-pair">
+                <label class="admin-control" for="agenda-day">Dia <input id="agenda-day" name="day" type="date"></label>
+                <label class="admin-control" for="agenda-time">Hora de Brasília <input id="agenda-time" name="time" type="time" value="09:00"></label>
+              </div>
+              <p id="agenda-date-text"></p>
+            </fieldset>
+            <p id="agenda-write-status" role="status"></p>
+            <p id="agenda-write-error" class="error" role="alert"></p>
+            <div class="admin-actions">
+              <button class="btn-dark" id="agenda-save" type="submit">Agendar post</button>
+              <button class="admin-secondary" id="agenda-draft" type="button">Salvar sem data</button>
+              <button class="admin-secondary" id="agenda-now" type="button">Publicar agora</button>
+            </div>
+          </form>
+          <aside class="agenda-preview" aria-labelledby="agenda-preview-title">
+            <h3 id="agenda-preview-title">Como o leitor vê</h3>
+            <div class="agenda-paper" id="agenda-paper"></div>
+          </aside>
+        </div>
+      </section>
+      <section class="admin-card" aria-labelledby="agenda-drafts-title" data-tab="Rascunhos">
+        <h2 id="agenda-drafts-title">Rascunhos sem data</h2>
+        <p id="agenda-drafts-status"></p>
+        <ul class="admin-list" id="agenda-drafts"></ul>
+      </section>
+      <section class="admin-card" aria-labelledby="agenda-published-title" data-tab="Publicados">
+        <h2 id="agenda-published-title">Publicados pela agenda</h2>
+        <p id="agenda-published-status"></p>
+        <ul class="admin-list" id="agenda-published"></ul>
+      </section>
+    </div>
     <div class="admin-view admin-grid" id="view-forum" data-tabs hidden>
       <div class="admin-view-heading">
         <h1 class="lp-title">Fórum</h1>

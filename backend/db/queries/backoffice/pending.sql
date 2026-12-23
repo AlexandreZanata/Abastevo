@@ -9,3 +9,11 @@ SELECT count(*) FROM forum_comments WHERE publication_state = 'PENDING_REVIEW' A
 
 -- name: CountWaitingPilots :one
 SELECT count(*) FROM org_platform_index WHERE pilot AND NOT approved AND state = 'PENDING_SETUP';
+
+-- name: CountForumAgendaProblems :one
+-- What the agenda asks a person to solve: a refused publication, a text that
+-- changed after its approval, or a date the worker should have met already.
+SELECT count(*) FROM forum_post_schedules s
+JOIN forum_posts p ON p.id = s.post_id
+WHERE s.state = 'FAILED' OR (s.state = 'SCHEDULED'
+    AND (s.approved_revision <> p.revision OR s.publish_at < now() - interval '5 minutes'));
