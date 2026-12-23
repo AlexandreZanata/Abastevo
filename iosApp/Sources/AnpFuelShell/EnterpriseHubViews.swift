@@ -27,6 +27,9 @@ public struct EnterpriseHubSheetView: View {
             }
         }
         .id(familyId)
+        // Pushed pages show the same connection, so it is watched for as long as the company is open.
+        .onAppear { viewModel.enterprise.watchConnection() }
+        .onDisappear { viewModel.enterprise.stopWatchingConnection() }
         .environment(\.enterpriseNavigator, { route = $0 })
         .fullScreenCover(item: $route) { EnterpriseNavigationCover(viewModel: viewModel, request: $0) }
         .onChange(of: familyId) { _, _ in route = nil }
@@ -46,7 +49,8 @@ struct EnterpriseHubContent: View {
     let signedIn: Bool
     let openSignIn: () -> Void
     let usePersonal: () -> Void
-    @StateObject private var connection = EnterpriseConnection()
+
+    private var connection: EnterpriseConnection { enterprise.connection }
 
     var body: some View {
         CardPage(spacing: 16) {
@@ -57,16 +61,36 @@ struct EnterpriseHubContent: View {
             } else {
                 EnterpriseContextSections(enterprise: enterprise, connection: connection, signedIn: signedIn, openSignIn: openSignIn, usePersonal: usePersonal)
             }
-            if let notice = enterprise.notice { PageNotice(text: notice) }
+            EnterpriseReportNotices(report: enterprise.report)
         }
         .onAppear {
-            connection.watch()
             enterprise.revalidate()
             if signedIn && enterprise.active == nil && !enterprise.contextsLoaded {
                 enterprise.refreshContexts()
             }
         }
-        .onDisappear { connection.stop() }
+    }
+}
+
+/// What the server decided about this device, and why the last read or delivery stopped.
+private struct EnterpriseReportNotices: View {
+    let report: EnterpriseCompanyReport
+
+    var body: some View {
+        if let custody = report.custody { PageNotice(text: words(custody)) }
+        if report.delivery?.needsSignIn == true {
+            PageNotice(text: String(localized: "enterprise.queue.sign_in"), isError: true)
+        } else if let failure = report.failure {
+            PageNotice(text: EnterpriseCoordinator.accessMessage(failure), isError: true)
+        }
+    }
+
+    private func words(_ custody: EnterpriseCompanyReport.Custody) -> String {
+        switch custody {
+        case .erased: return String(localized: "enterprise.custody.erased")
+        case .lockedForDelivery: return String(localized: "enterprise.custody.locked_delivery")
+        case .lockedRetained: return String(localized: "enterprise.custody.locked_retained")
+        }
     }
 }
 
@@ -110,6 +134,12 @@ struct EnterpriseCompanySections: View {
             }
         }
         EnterpriseModeNotice(mode: active.summary.dataMode)
+        if !enterprise.selectionConfirmed {
+            Button(String(localized: "android.enterprise_context_reconfirm")) { enterprise.reconfirm() }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(enterprise.isOffline || enterprise.isBusy)
+                .accessibilityIdentifier("enterprise-context-reconfirm")
+        }
         Button(String(localized: "android.enterprise_context_switch")) {
             isChoosing = true
             enterprise.refreshContexts()
@@ -118,22 +148,40 @@ struct EnterpriseCompanySections: View {
         .sheet(isPresented: $isChoosing) { chooser }
         // Another company, or none, ends the choice; the page behind already shows it.
         .onChange(of: active.confirmedAtMillis) { _, _ in isChoosing = false }
+        if enterprise.report.needsSignIn || enterprise.accessError?.needsSignIn == true {
+            Button(String(localized: "android.enterprise_invitation_sign_in"), action: openSignIn)
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(enterprise.isBusy)
+                .accessibilityIdentifier("enterprise-context-sign-in")
+        }
         if let guide = enterprise.currentPanelGuide {
             EnterprisePanelCard(enterprise: enterprise, link: .management(guide),
                                 generation: enterprise.panelGeneration, code: .constant(""))
         }
-        EnterpriseSyncHomeCard(enterprise: enterprise)
+        // A page opened while the company is being read could belong to the one that is leaving.
+        EnterpriseSyncHomeCard(enterprise: enterprise).disabled(enterprise.isBusy)
         Text(String(localized: "android.enterprise_context_ownership")).font(.bodyMedium)
-        if !active.locked { areas }
+        if !active.locked { Group { areas }.disabled(enterprise.isBusy) }
     }
 
     @ViewBuilder
     private var status: some View {
-        if !connection.isConnected { EnterpriseLiveText(String(localized: "android.enterprise_context_offline")) }
+        if enterprise.isOffline { EnterpriseLiveText(String(localized: "android.enterprise_context_offline")) }
         if active.locked {
-            Text(String(localized: "enterprise.context.locked")).foregroundStyle(AbastevoTheme.errorRed)
-        } else {
+            Text(String(localized: "enterprise.context.locked")).enterpriseError()
+        } else if enterprise.selectionConfirmed {
             Text(String(localized: "android.enterprise_context_confirmed"))
+        } else {
+            EnterpriseLiveText(String(localized: "android.enterprise_context_unconfirmed"))
+                .accessibilityIdentifier("enterprise-context-unconfirmed")
+        }
+        if enterprise.isBusy {
+            ProgressView().frame(minHeight: 44)
+            EnterpriseLiveText(String(localized: "android.enterprise_context_busy"))
+        }
+        // The lines above already say that the connection is missing or the answer outdated.
+        if let error = enterprise.accessError, error != .offline, error != .stale {
+            EnterpriseLiveText(EnterpriseContextSections.message(error)).enterpriseError()
         }
     }
 
@@ -218,7 +266,7 @@ struct EnterpriseChecklistQuestion: View {
                     AbIcon("warning_amber_outlined", size: 20)
                     Text(String(localized: "android.enterprise_checklists_critical"))
                 }
-                .foregroundStyle(AbastevoTheme.errorRed)
+                .enterpriseError()
                 .accessibilityElement(children: .combine)
             }
             if item.optional {
@@ -264,98 +312,13 @@ struct EnterpriseOutcomeLine: View {
     var body: some View {
         HStack(spacing: 8) {
             switch outcome {
-            case .blocking: AbIcon("block", size: 28).foregroundStyle(AbastevoTheme.errorRed)
+            case .blocking: AbIcon("block", size: 28).enterpriseError()
             case .completedWithIssues: AbIcon("warning_amber_outlined", size: 28)
             case .completedOk: AbIcon("check_circle", size: 28)
             }
             Text(EnterpriseLabels.checklistOutcome(outcome)).font(.titleLarge)
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-struct EnterpriseChecklistView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    let applicable: EnterpriseChecklistApplicable
-    let startedAt: String
-    let onDone: (String, EnterpriseChecklistOutcome) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var answers: [EnterpriseChecklistAnswer?]
-    @State private var notes: [String]
-    @State private var acknowledged = false
-    @State private var error: String?
-
-    init(enterprise: EnterpriseCoordinator, applicable: EnterpriseChecklistApplicable, startedAt: String,
-         onDone: @escaping (String, EnterpriseChecklistOutcome) -> Void) {
-        self.enterprise = enterprise
-        self.applicable = applicable
-        self.startedAt = startedAt
-        self.onDone = onDone
-        _answers = State(initialValue: Array(repeating: nil, count: applicable.items.count))
-        _notes = State(initialValue: Array(repeating: "", count: applicable.items.count))
-    }
-
-    private var hasCriticalIssue: Bool {
-        applicable.items.indices.contains { index in
-            applicable.items[index].critical && answers[index] == EnterpriseChecklistAnswer.notOk
-        }
-    }
-
-    private var answered: Int { answers.filter { $0 != nil }.count }
-
-    var body: some View {
-        CardPage {
-            FormCard(spacing: 8) {
-                Text(applicable.name ?? "").font(.titleMedium)
-                let time = EnterpriseLabels.dateTime(millis: applicable.evaluatedAtMillis)
-                Text(String(localized: "android.enterprise_checklists_confirmed_at", defaultValue: "Checklist confirmed by the company: \(time)"))
-            }
-            Text(String(format: String(localized: "android.enterprise_checklists_progress"), locale: Locale.current, answered, answers.count))
-                .font(.titleMedium)
-            ForEach(applicable.items) { item in
-                let index = item.position - 1
-                EnterpriseChecklistQuestion(
-                    item: item, answer: answers.indices.contains(index) ? answers[index] : nil, note: noteBinding(index),
-                    choose: { value in
-                        if answers.indices.contains(index) { answers[index] = value }
-                    }
-                )
-            }
-            let warned = hasCriticalIssue && applicable.policyMode == "WARN"
-            if warned {
-                Text(String(localized: "android.enterprise_checklists_acknowledge_copy"))
-                EnterpriseCheckRow(title: String(localized: "android.enterprise_checklists_acknowledge"), isOn: acknowledged) { acknowledged = $0 }
-            }
-            if let error { EnterpriseLiveText(error) }
-            Button(String(localized: "android.enterprise_checklists_complete"), action: submit)
-                .buttonStyle(.abastevoWideFilled)
-                .disabled(answered < answers.count || (warned && !acknowledged))
-            Text(String(localized: "android.enterprise_checklists_company_rechecks")).font(.bodySmall)
-        }
-        .rootPageTitle(EnterpriseLabels.checklistTitle(applicable.context))
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                PageBackButton { dismiss() }
-            }
-        }
-    }
-
-    private func noteBinding(_ index: Int) -> Binding<String> {
-        Binding(
-            get: { index < notes.count ? notes[index] : "" },
-            set: { value in
-                if index < notes.count { notes[index] = value }
-            }
-        )
-    }
-
-    private func submit() {
-        switch enterprise.completeChecklist(applicable, answers: answers, notes: notes, acknowledged: acknowledged, startedAt: startedAt) {
-        case .success(let value):
-            onDone(value.runId, value.outcome)
-        case .failure(let failure):
-            error = failure.message
-        }
     }
 }
 

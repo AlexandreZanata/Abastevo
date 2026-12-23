@@ -510,6 +510,40 @@ final class EnterpriseFieldRecordTests: XCTestCase {
                              "a cancelled trip takes no cost")
     }
 
+    /// The vehicle left the driver's list, or its counter was replaced: the finish still offers the meter read at departure.
+    func testFinishOffersTheDepartureMeterFirstAndEachMeterOnce() throws {
+        let meter = "7b0e2a54-0000-4000-8000-000000009741"
+        let replaced = "7b0e2a54-0000-4000-8000-000000009742"
+        let current = "7b0e2a54-0000-4000-8000-000000009743"
+        let hours = "7b0e2a54-0000-4000-8000-000000009744"
+        let read = EnterpriseMeterEvidence.reading(meterId: meter, segmentId: replaced, kind: .odometer,
+                                                   readingId: EnterpriseValues.newId(), value: 1_000, modulus: nil)
+        var snapshot = try openTrip(evidence: read)
+        let trip = try XCTUnwrap(snapshot.trips.first)
+        XCTAssertEqual(snapshot.finishMeters(trip).map(\.choiceId), [meter + "/" + replaced], "the vehicle is no longer listed")
+
+        func list(_ meters: [EnterpriseReferenceMeter]) {
+            let listed = EnterpriseReferenceAsset(
+                id: asset, revision: 1, kind: "VEHICLE", usageBasis: "DISTANCE", state: "ACTIVE", name: "Van", fleetNumber: "", plate: "",
+                products: [], meters: meters, assignmentKind: "DRIVER", assignmentValidTo: nil
+            )
+            snapshot.reference = EnterpriseReferenceCache(
+                membershipId: membership, enrollmentId: enrollmentId, revision: 1, cursor: "", confirmedAt: "2025-11-15T12:00:00Z",
+                forbidden: false, assets: [listed], receivedAtMillis: noon
+            )
+        }
+        let engine = EnterpriseReferenceMeter(id: hours, kind: .hourMeter, modulus: nil, segmentId: hours, installedAt: "2025-01-01T00:00:00Z")
+        let departed = EnterpriseReferenceMeter(id: meter, kind: .odometer, modulus: 1_000_000, segmentId: replaced, installedAt: "2025-01-01T00:00:00Z")
+        list([engine, departed])
+        XCTAssertEqual(snapshot.finishMeters(trip), [departed, engine], "the listed copy keeps its rollover")
+        list([engine, EnterpriseReferenceMeter(id: meter, kind: .odometer, modulus: nil, segmentId: current, installedAt: "2025-11-15T12:10:00Z")])
+        XCTAssertEqual(snapshot.finishMeters(trip).map(\.choiceId), [meter + "/" + replaced, hours + "/" + hours, meter + "/" + current])
+
+        // A departure without a reading offers the current meters alone.
+        snapshot.queue.removeAll()
+        XCTAssertEqual(snapshot.finishMeters(trip).map(\.choiceId), [hours + "/" + hours, meter + "/" + current])
+    }
+
     func testTimelineAndClosingCheckShowEachRecordWithItsOwnState() throws {
         let tripId = EnterpriseValues.newId()
         let readingId = EnterpriseValues.newId()

@@ -1155,6 +1155,7 @@ final class FirstLaunchUITests: XCTestCase {
         verifyTrackingPages(in: app, hub: hub)
         verifyCompanyMemberPages(in: app)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
+        verifyTripStart(in: app)
         page("trip", tab: "profile", trip, in: app, parts: 6)
         page("trip-event", tab: "profile", trip + ["android.enterprise_trips_add_event"], in: app)
         page("trip-problem", tab: "profile", trip + ["android.enterprise_incident_new"], in: app, parts: 2)
@@ -1177,6 +1178,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(total.exists)
         page("notices", tab: "profile", [hub, "android.enterprise_notices_open"], in: app, parts: 2)
         page("home-again", tab: "profile", [hub], in: app)
+        verifyCompanyReadAgain(in: app)
         let change = app.buttons["enterprise-context-switch"].firstMatch
         reach(change, in: app)
         change.tap()
@@ -1186,6 +1188,53 @@ final class FirstLaunchUITests: XCTestCase {
         reach(close, in: app)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+    }
+
+    /// The departure checklist opens over the start and informs it; one that is not finished does not stop the trip.
+    @MainActor
+    private func verifyTripStart(in app: XCUIApplication) {
+        let start = app.buttons["enterprise-trip-start"].firstMatch
+        reach(start, in: app)
+        start.tap()
+        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Utilitário exemplo")).firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 10))
+        reach(car, in: app)
+        car.tap()
+        let open = app.buttons["enterprise-trip-departure-open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        captureWithScroll(app, "trip-start", parts: 2)
+        reach(open, in: app)
+        open.tap()
+        let begin = app.buttons["enterprise-checklist-start"].firstMatch
+        XCTAssertTrue(begin.waitForExistence(timeout: 10))
+        reach(begin, in: app)
+        begin.tap()
+        XCTAssertTrue(app.staticTexts["enterprise-checklist-progress"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "trip-start-checklist")
+        let close = app.buttons["enterprise-trip-departure-close"].firstMatch
+        reach(close, in: app)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        let reading = app.textFields[text("android.enterprise_trips_departure_value")].firstMatch
+        reach(reading, in: app)
+        reading.tap()
+        reading.typeText("48100")
+        XCTAssertTrue(app.buttons["enterprise-trip-save-start"].firstMatch.isEnabled, "An unfinished checklist must not stop the start")
+    }
+
+    /// Leaving the app keeps the company and its records, and says that they need to be confirmed again.
+    @MainActor
+    private func verifyCompanyReadAgain(in app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        let confirm = app.buttons["enterprise-context-reconfirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["enterprise-context-switch"].firstMatch.exists)
+        capture(app, "home-unconfirmed")
+        reach(confirm, in: app)
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 10))
     }
 
     /// The mission on the screen can be declined only with a reason, and a cancel changes nothing.
@@ -1307,18 +1356,47 @@ final class FirstLaunchUITests: XCTestCase {
         dismissSystemAlert()
         captureWithScroll(app, "trip-route-refused", parts: 2)
 
-        // The questions cover the tab bar, so they come last.
+        verifyChecklistRun(in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Leaving the questions loses no answer, and the finished checklist shows the result of this device.
+    @MainActor
+    private func verifyChecklistRun(in app: XCUIApplication) {
         let moment = [hub, "android.enterprise_checklists_open", vehicle]
+        let departure = moment + ["android.enterprise_checklists_context_departure"]
         page("checklist-moment", tab: "profile", moment, in: app)
-        page("checklist", tab: "profile", moment + ["android.enterprise_checklists_context_departure"], in: app)
+        page("checklist", tab: "profile", departure, in: app)
         let start = app.buttons["enterprise-checklist-start"]
         reach(start, in: app)
         start.tap()
-        let answer = app.buttons[text("android.enterprise_checklists_answer_not_ok")].firstMatch
-        XCTAssertTrue(answer.waitForExistence(timeout: 10))
-        answer.tap()
+        let wrong = app.buttons[text("android.enterprise_checklists_answer_not_ok")].firstMatch
+        XCTAssertTrue(wrong.waitForExistence(timeout: 10))
+        reach(wrong, in: app)
+        wrong.tap()
         captureWithScroll(app, "checklist-questions", parts: 3)
-        XCTAssertEqual(app.state, .runningForeground)
+
+        page("checklist-kept", tab: "profile", departure, in: app)
+        let progress = app.staticTexts["enterprise-checklist-progress"].firstMatch
+        reach(progress, in: app)
+        XCTAssertEqual(progress.label, String(format: text("android.enterprise_checklists_progress"), Int64(1), Int64(3)))
+        let right = app.buttons.matching(NSPredicate(format: "label == %@", text("android.enterprise_checklists_answer_ok")))
+        for question in 1...2 {
+            let answer = right.element(boundBy: question)
+            reach(answer, in: app)
+            answer.tap()
+        }
+        let complete = app.buttons["enterprise-checklist-complete"].firstMatch
+        XCTAssertTrue(complete.waitForExistence(timeout: 10))
+        XCTAssertFalse(complete.isEnabled, "A critical problem must be acknowledged first")
+        let acknowledge = app.switches[text("android.enterprise_checklists_acknowledge")].firstMatch
+        reach(acknowledge, in: app)
+        acknowledge.tap()
+        reach(complete, in: app)
+        complete.tap()
+        XCTAssertTrue(app.staticTexts["enterprise-checklist-saved"].firstMatch.waitForExistence(timeout: 10))
+        captureWithScroll(app, "checklist-result", parts: 2)
+        XCTAssertTrue(progress.waitForNonExistence(timeout: 5))
     }
 
     /// The introduction page by page, the city question and the city list before any survey is on the device.

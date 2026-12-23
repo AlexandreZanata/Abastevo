@@ -391,7 +391,7 @@ public enum EnterpriseCompanyWire {
                                              evaluatedAtMillis: ticks, validitySeconds: validity)
     }
 
-    public static func checklistRun(_ json: [String: Any], assetId: String, runId: String,
+    public static func checklistRun(_ json: [String: Any], assetId: String, runId: String, context expected: String = "RETURN",
                                     mode: EnterpriseDataMode = .synthetic) -> EnterpriseChecklistRunResult? {
         let keys: Set<String> = ["run_id", "asset_id", "template_id", "context", "template_version", "policy_revision",
                                  "server_policy_revision", "revision", "started_at", "completed_at", "received_at",
@@ -400,7 +400,7 @@ public enum EnterpriseCompanyWire {
         guard EnterpriseValues.isId(assetId), EnterpriseValues.isId(runId),
               Set(json.keys) == keys || Set(json.keys) == keys.union(["released_at"]),
               json["run_id"] as? String == runId, json["asset_id"] as? String == assetId,
-              json["data_mode"] as? String == mode.rawValue, let context = json["context"] as? String, context == "RETURN",
+              json["data_mode"] as? String == mode.rawValue, let context = json["context"] as? String, context == expected,
               let template = json["template_id"] as? String, EnterpriseValues.isId(template),
               let version = checklistCounter(json["template_version"]), let policy = checklistCounter(json["policy_revision"]),
               let currentPolicy = checklistCounter(json["server_policy_revision"]), let revision = integer(json["revision"]),
@@ -561,12 +561,13 @@ public actor EnterpriseCompanyClient {
         return applicable
     }
 
-    public func returnChecklistRun(organizationId: String, assetId: String, runId: String,
-                                   mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseChecklistRunResult {
+    /// The company's own result of a delivered run.
+    public func checklistRun(organizationId: String, assetId: String, runId: String, context: String,
+                             mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseChecklistRunResult {
         guard [organizationId, assetId, runId].allSatisfy(EnterpriseValues.isId) else { throw EnterpriseAccessError.unavailable }
         let path = "/v1/orgs/\(organizationId)/checklists/assets/\(assetId)/runs/\(runId)/read"
         let (json, _) = try await post(path, body: [:])
-        guard let run = EnterpriseCompanyWire.checklistRun(json, assetId: assetId, runId: runId, mode: mode) else {
+        guard let run = EnterpriseCompanyWire.checklistRun(json, assetId: assetId, runId: runId, context: context, mode: mode) else {
             throw EnterpriseAccessError.unavailable
         }
         return run

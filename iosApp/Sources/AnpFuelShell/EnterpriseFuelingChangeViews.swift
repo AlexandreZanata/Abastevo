@@ -163,7 +163,7 @@ struct EnterpriseFuelingChangeView: View {
         ForEach(EnterpriseFuelingFill.allCases, id: \.rawValue) { option in
             ChoiceRow(title: option.fieldTitle, selected: fill == option) { fill = option }
         }
-        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+        if let error { Text(error).enterpriseError() }
         Button(String(localized: "android.enterprise_fuelings_change_sign_correction")) {
             sign(.correction(quantity: quantity, paid: paid, fill: fill))
         }
@@ -177,7 +177,7 @@ struct EnterpriseFuelingChangeView: View {
         Text(String(localized: "android.enterprise_fuelings_change_cancellation_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
         Text(String(localized: "android.enterprise_fuelings_change_cancellation_copy"))
         FormField(String(localized: "android.enterprise_fuelings_change_cancellation_reason"), text: $reason)
-        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+        if let error { Text(error).enterpriseError() }
         Button(String(localized: "android.enterprise_fuelings_change_sign_cancellation")) { sign(.cancellation(reason: reason)) }
             .buttonStyle(.abastevoWideFilled)
             .accessibilityIdentifier("enterprise-fueling-cancellation-sign")

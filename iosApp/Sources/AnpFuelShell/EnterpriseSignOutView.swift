@@ -88,7 +88,7 @@ private struct EnterpriseSignOutView: View {
         if question.isUnsent {
             count
             if question.isIncomplete {
-                EnterpriseLiveText(String(localized: "android.sign_out_incomplete")).foregroundStyle(AbastevoTheme.errorRed)
+                EnterpriseLiveText(String(localized: "android.sign_out_incomplete")).enterpriseError()
             }
             if !question.isOnline { EnterpriseLiveText(String(localized: "android.sign_out_offline")) }
             Button(question.isSending ? String(localized: "android.sign_out_sending") : String(localized: "android.sign_out_send"), action: send)

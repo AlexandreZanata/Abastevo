@@ -179,6 +179,6 @@ extension EnterpriseCoordinator {
         let paused = held.queue.filter { wanted.contains($0.id) && $0.status == .exhausted }.map(\.id)
             + held.attachments.filter { wanted.contains($0.ownerOperationId) && $0.status == .exhausted }.map(\.id)
         for id in paused { retryNow(id) }
-        deliverNow()
+        deliverNow(asked: true)
     }
 }

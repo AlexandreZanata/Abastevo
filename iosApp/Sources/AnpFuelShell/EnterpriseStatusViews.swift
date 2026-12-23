@@ -71,7 +71,7 @@ struct EnterpriseCompanyHeader: View {
             if !summary.offersNewWork {
                 Text(EnterpriseStatusLabels.title(summary.status))
                     .font(.labelLarge)
-                    .foregroundStyle(AbastevoTheme.errorRed)
+                    .enterpriseError()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,7 +97,21 @@ struct EnterpriseSyncLines: View {
     }
 }
 
-/// The records on this device cannot be shown now. A new check of the account and company is the only way on.
+private struct EnterpriseErrorColour: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(AbastevoTheme.error(scheme))
+    }
+}
+
+extension View {
+    /// The error colour of the theme, which is lighter on dark cards.
+    func enterpriseError() -> some View { modifier(EnterpriseErrorColour()) }
+}
+
+/// The records on this device cannot be shown now. A new check of the account and company, and of the records kept here,
+/// is the only way on.
 struct EnterpriseRetryCard: View {
     let message: String
     let retryTitle: String

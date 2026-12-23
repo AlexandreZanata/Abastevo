@@ -62,7 +62,7 @@ struct EnterpriseExpensesView: View {
                 }
             } else {
                 EnterpriseRetryCard(message: String(localized: "android.enterprise_expenses_unavailable"),
-                                    retryTitle: String(localized: "android.enterprise_expenses_retry")) { enterprise.revalidate() }
+                                    retryTitle: String(localized: "android.enterprise_expenses_retry")) { enterprise.reopen() }
             }
         }
         .pageTitle(String(localized: "android.enterprise_expenses_title"))
@@ -79,8 +79,12 @@ private struct EnterpriseExpenseNotices: View {
             if let mode = enterprise.active?.summary.dataMode {
                 EnterpriseModeNotice(mode: mode, synthetic: String(localized: "android.enterprise_expenses_synthetic_notice"))
             }
-            if enterprise.isOfflineProbe() { EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_offline")) }
-            if let saved { EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-expense-saved") }
+            if enterprise.isOffline { EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_offline")) }
+            if enterprise.report.delivery != nil {
+                EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_failed"))
+            } else if let saved {
+                EnterpriseLiveText(saved).accessibilityIdentifier("enterprise-expense-saved")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .id(EnterpriseStepTop.id)
@@ -92,6 +96,10 @@ private struct EnterpriseExpenseDraft {
     var payer: EnterpriseExpensePayer?
     var paid = ""
     var company = ""
+
+    var hasAmounts: Bool {
+        !paid.trimmingCharacters(in: .whitespaces).isEmpty && !company.trimmingCharacters(in: .whitespaces).isEmpty
+    }
 
     init(_ values: EnterpriseExpenseValues? = nil) {
         guard let values else { return }
@@ -222,10 +230,10 @@ private struct EnterpriseExpenseView: View {
                     enterprise.expenseSnapshot(company)?.locked == false
                 }
             }
-            if let notice { Text(notice).foregroundStyle(AbastevoTheme.errorRed) }
+            if let notice { Text(notice).enterpriseError() }
             Button(String(localized: "android.enterprise_expenses_save"), action: save)
                 .buttonStyle(.abastevoWideFilled)
-                .disabled(preparing || stale || draft.category == nil || draft.payer == nil)
+                .disabled(preparing || stale || draft.category == nil || draft.payer == nil || !draft.hasAmounts)
                 .accessibilityIdentifier("enterprise-expense-save")
             Button(String(localized: "android.enterprise_expenses_cancel")) { dismiss() }
                 .buttonStyle(.abastevoWideText)
@@ -295,7 +303,7 @@ private struct EnterpriseExpenseDetail: View {
                             correctionFields(current)
                         } else if !snapshot.locked, item.canSendExpense(attachments: snapshot.attachments) {
                             Button(String(localized: "android.enterprise_expenses_send_now")) { send(item) }
-                                .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
+                                .disabled(enterprise.isOffline || enterprise.isDelivering)
                                 .accessibilityIdentifier("enterprise-expense-send")
                         }
                     }
@@ -306,7 +314,8 @@ private struct EnterpriseExpenseDetail: View {
         }
         .privacySensitive()
         .onDisappear { clearReview() }
-        .onChange(of: phase) { _, value in if value != .active { clearReview() } }
+        // A call or Control Center only hides the decision; what the driver typed stays until the app is left.
+        .onChange(of: phase) { _, value in if value == .background { clearReview() } }
         .onChange(of: current) { _, value in if lookup != value { clearReview() } }
     }
 
@@ -337,7 +346,7 @@ private struct EnterpriseExpenseDetail: View {
         Text(String(localized: "android.enterprise_expenses_company_value", defaultValue: "Amount for the company: R$ \(share)"))
         Text(EnterpriseExpenseFields.title(values.payer))
         Text(String(localized: "android.enterprise_expenses_decided_by_company")).font(.bodySmall)
-        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+        if let error { Text(error).enterpriseError() }
     }
 
     @ViewBuilder
@@ -346,7 +355,7 @@ private struct EnterpriseExpenseDetail: View {
             if let current {
                 if request != nil { ProgressView() }
                 let refresh = Button(String(localized: "android.enterprise_trips_review_refresh")) { check(current, values: nil) }
-                    .disabled(enterprise.isOfflineProbe() || phase != .active || preparing || request != nil)
+                    .disabled(enterprise.isOffline || phase != .active || preparing || request != nil)
                     .accessibilityIdentifier("enterprise-expense-review-refresh")
                 // The correction is the main action while one is open.
                 if correcting { refresh.buttonStyle(.abastevoWideOutlined) } else { refresh.buttonStyle(.abastevoWideFilled) }
@@ -386,7 +395,7 @@ private struct EnterpriseExpenseDetail: View {
             check(current, values: values)
         }
         .buttonStyle(.abastevoWideFilled)
-        .disabled(enterprise.isOfflineProbe() || preparing || request != nil || correction.values == nil)
+        .disabled(enterprise.isOffline || preparing || request != nil || correction.values == nil)
         .accessibilityIdentifier("enterprise-expense-resubmit")
     }
 
@@ -427,7 +436,7 @@ private struct EnterpriseExpenseDetail: View {
     }
 
     private func check(_ binding: EnterpriseExpenseReviewBinding, values: EnterpriseExpenseValues?) {
-        guard request == nil, phase == .active, !enterprise.isOfflineProbe(), enterprise.expenseSnapshot(company) != nil,
+        guard request == nil, phase == .active, !enterprise.isOffline, enterprise.expenseSnapshot(company) != nil,
               binding.operationId == operationId, enterprise.expenseReviewBinding(operationId) == binding else { return }
         if lookup != binding { clearReview() }
         lookup = binding
@@ -445,7 +454,7 @@ private struct EnterpriseExpenseDetail: View {
             defer { if !Task.isCancelled { request = nil } }
             do {
                 let result = try await enterprise.checkExpenseReview(binding, previous: decision, correction: command)
-                guard !Task.isCancelled, phase == .active, lookup == binding,
+                guard !Task.isCancelled, phase != .background, lookup == binding,
                       enterprise.expenseReviewBinding(operationId) == binding else { return }
                 if result.decision != decision {
                     pending = nil

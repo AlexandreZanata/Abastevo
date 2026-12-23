@@ -56,7 +56,7 @@ struct EnterpriseTripsView: View {
         EnterpriseStepScroll(step: saved) {
             CardPage {
                 if let active = enterprise.active { EnterpriseCompanyHeader(summary: active.summary) }
-                EnterpriseTripPageNotices(isOffline: enterprise.isOfflineProbe(), saved: saved)
+                EnterpriseTripPageNotices(isOffline: enterprise.isOffline, sendFailed: enterprise.report.delivery != nil, saved: saved)
                 if let held = enterprise.heldSnapshot(partition, membershipId: membershipId), !held.locked {
                     EnterpriseMissionSections(enterprise: enterprise) { saved = .record }
                     if enterprise.offersNewWork {
@@ -82,7 +82,7 @@ struct EnterpriseTripsView: View {
 
     private var unavailable: some View {
         EnterpriseRetryCard(message: String(localized: "android.enterprise_trips_unavailable"),
-                            retryTitle: String(localized: "android.enterprise_trips_retry")) { enterprise.revalidate() }
+                            retryTitle: String(localized: "android.enterprise_trips_retry")) { enterprise.reopen() }
     }
 
     private func row(_ trip: EnterpriseTripRecord, in held: EnterprisePartitionSnapshot) -> some View {
@@ -127,7 +127,7 @@ struct EnterpriseTripDetailView: View {
     var body: some View {
         EnterpriseStepScroll(step: saved) {
             CardPage {
-                EnterpriseTripPageNotices(isOffline: enterprise.isOfflineProbe(), saved: saved)
+                EnterpriseTripPageNotices(isOffline: enterprise.isOffline, sendFailed: enterprise.report.delivery != nil, saved: saved)
                 if let held = enterprise.heldSnapshot(partition, membershipId: membershipId),
                    let trip = held.trips.first(where: { $0.id == tripId }) {
                     page(trip, in: held)
@@ -169,7 +169,7 @@ struct EnterpriseTripDetailView: View {
         Button(String(localized: "android.enterprise_trips_send_now")) {
             enterprise.sendRecordsNow(entries.map(\.id), partition: partition, membershipId: membershipId)
         }
-        .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
+        .disabled(enterprise.isOffline || enterprise.isDelivering)
         .accessibilityIdentifier("enterprise-trip-send")
     }
 
@@ -273,7 +273,7 @@ struct EnterpriseTripDetailView: View {
                 .accessibilityIdentifier("enterprise-trip-ready")
         }
         if let error {
-            Text(error).foregroundStyle(AbastevoTheme.errorRed)
+            Text(error).enterpriseError()
         }
     }
 
@@ -357,7 +357,7 @@ private struct EnterpriseTripPhotoSheet: View {
                     Button(String(localized: "android.enterprise_receipts_save"), action: save)
                         .buttonStyle(.abastevoWideFilled)
                         .disabled(bytes == nil || preparing)
-                    if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                    if let error { Text(error).enterpriseError() }
                     Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
                         .buttonStyle(.abastevoWideText)
                 }
@@ -474,7 +474,7 @@ private struct EnterpriseTripEventForm: View {
                 }
                 FormField(type.requiresText ? String(localized: "android.enterprise_trips_event_text_note")
                           : String(localized: "android.enterprise_trips_event_text_optional"), text: $text, axis: .vertical)
-                if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                if let error { Text(error).enterpriseError() }
                 Button(String(localized: "android.enterprise_trips_save_event"), action: save)
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(type.requiresText && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -534,7 +534,7 @@ private struct EnterpriseIncidentForm: View {
                 FormField(String(localized: "android.enterprise_incident_position"), text: $position)
                 TextCounter(text: position, limit: EnterpriseIncidentDraft.maxLocation)
                 answer
-                if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                if let error { Text(error).enterpriseError() }
                 Button(String(localized: "android.enterprise_incident_save"), action: save)
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(draft == nil)
@@ -571,6 +571,7 @@ private struct EnterpriseIncidentForm: View {
 struct EnterpriseEvidenceFields: View {
     let title: String
     let meters: [EnterpriseReferenceMeter]
+    /// The `choiceId` of the chosen meter; nil declares that there is no reading.
     @Binding var meterId: String?
     @Binding var valueText: String
     @Binding var reasonText: String
@@ -580,8 +581,8 @@ struct EnterpriseEvidenceFields: View {
         if meters.isEmpty {
             Text(String(localized: "android.enterprise_trips_no_meter"))
         }
-        ForEach(meters) { meter in
-            ChoiceRow(title: EnterpriseLabels.meter(meter.kind), selected: meterId == meter.id) { meterId = meter.id }
+        ForEach(meters, id: \.choiceId) { meter in
+            ChoiceRow(title: EnterpriseLabels.meter(meter.kind), selected: meterId == meter.choiceId) { meterId = meter.choiceId }
         }
         ChoiceRow(title: String(localized: "android.enterprise_trips_reading_absent"), selected: meterId == nil) { meterId = nil }
         if meterId == nil {
@@ -593,7 +594,7 @@ struct EnterpriseEvidenceFields: View {
 
     /// The evidence, or nil with the message to show.
     static func evidence(meters: [EnterpriseReferenceMeter], meterId: String?, valueText: String, reasonText: String) -> (EnterpriseMeterEvidence?, String?) {
-        if let meter = meters.first(where: { $0.id == meterId }) {
+        if let meter = meters.first(where: { $0.choiceId == meterId }) {
             let parsedValue = meter.kind == .odometer ? EnterpriseValues.parseKilometres(valueText) : EnterpriseValues.parseHours(valueText)
             guard let value = parsedValue else {
                 return (nil, meter.kind == .odometer
@@ -624,16 +625,9 @@ struct EnterpriseTripStartView: View {
     @State private var meterId: String?
     @State private var valueText = ""
     @State private var reasonText = ""
-    @State private var applicable: EnterpriseChecklistApplicable?
-    @State private var checklistMessage: String?
-    @State private var checklistConsulted = false
-    @State private var checklistFailed = false
-    @State private var skipChecklist = false
-    @State private var departureRunId: String?
-    @State private var outcome: EnterpriseChecklistOutcome?
     @State private var showChecklist = false
-    @State private var checklistStartedAt = ""
-    @State private var loading = false
+    /// The company answered that this vehicle needs no departure checklist.
+    @State private var needsNoChecklist = false
     @State private var error: String?
 
     init(enterprise: EnterpriseCoordinator, missionId: String? = nil, onSaved: @escaping () -> Void) {
@@ -646,13 +640,6 @@ struct EnterpriseTripStartView: View {
 
     private var asset: EnterpriseReferenceAsset? {
         assetId.flatMap { enterprise.findAsset($0) }
-    }
-
-    private var checklistReady: Bool {
-        if outcome == .blocking { return false }
-        if departureRunId != nil { return true }
-        if checklistConsulted && applicable?.required == false { return true }
-        return checklistFailed && skipChecklist
     }
 
     private var hasReading: Bool {
@@ -669,13 +656,21 @@ struct EnterpriseTripStartView: View {
         }
         .pageTitle(String(localized: "android.enterprise_trips_title"))
         .sheet(isPresented: $showChecklist) {
-            if let applicable {
-                NavigationStack {
-                    EnterpriseChecklistView(enterprise: enterprise, applicable: applicable, startedAt: checklistStartedAt) { runId, result in
-                        departureRunId = runId
-                        outcome = result
-                        showChecklist = false
-                    }
+            if let asset, let active = enterprise.active { checklist(asset, company: active) }
+        }
+    }
+
+    /// The same page as in Checklists: an unfinished one goes on, and closing it loses no answer.
+    private func checklist(_ asset: EnterpriseReferenceAsset, company: EnterpriseActiveCompany) -> some View {
+        NavigationStack {
+            EnterpriseChecklistRunView(
+                enterprise: enterprise, partition: company.partition, membershipId: company.summary.membershipId, assetId: asset.id,
+                vehicle: EnterpriseCoordinator.assetLabel(asset), context: "DEPARTURE", onRead: { needsNoChecklist = !$0.required }
+            )
+            .environment(\.isRootPage, true)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    PageBackButton { showChecklist = false }.accessibilityIdentifier("enterprise-trip-departure-close")
                 }
             }
         }
@@ -694,102 +689,68 @@ struct EnterpriseTripStartView: View {
         EnterpriseAssetPicker(
             enterprise: enterprise, accepts: { $0.kind != "IMPLEMENT" && (missionAssetId == nil || $0.id == missionAssetId) },
             onChoose: { id, accepted in
-                resetChecklist()
+                needsNoChecklist = false
+                error = nil
                 assetId = id
                 warningAccepted = accepted
-                meterId = enterprise.findAsset(id)?.meters.first?.id
+                meterId = enterprise.findAsset(id)?.meters.first?.choiceId
             }
         )
     }
 
     private func form(_ asset: EnterpriseReferenceAsset) -> some View {
-        FormCard(spacing: 8) {
+        let departure = enterprise.latestDeparture(assetId: asset.id)
+        return FormCard(spacing: 8) {
             Text(String(localized: "android.enterprise_trips_start_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
             EnterpriseChosenAsset(asset: asset, warningAccepted: warningAccepted) {
-                resetChecklist()
+                warningAccepted = false
+                error = nil
                 assetId = nil
             }
-            departureChecklist(asset)
+            departureChecklist(departure)
             EnterpriseEvidenceFields(title: String(localized: "android.enterprise_trips_departure_value"), meters: asset.meters,
                                      meterId: $meterId, valueText: $valueText, reasonText: $reasonText)
-            if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+            if let error { Text(error).enterpriseError() }
             Button(String(localized: "android.enterprise_trips_save_start"), action: start)
                 .buttonStyle(.abastevoWideFilled)
-                .disabled(!checklistReady || !hasReading)
+                .disabled(departure?.blocksStart == true || !hasReading)
                 .accessibilityIdentifier("enterprise-trip-save-start")
             Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
                 .buttonStyle(.abastevoWideText)
         }
     }
 
-    private func departureChecklist(_ asset: EnterpriseReferenceAsset) -> some View {
+    /// Only a blocking result stops the start. Any other state informs and leaves the decision to the driver.
+    private func departureChecklist(_ departure: EnterpriseChecklistRun?) -> some View {
         FormCard(spacing: 8) {
-            if loading {
-                ProgressView(String(localized: "enterprise.checklist.loading"))
-            } else if let outcome {
+            if let outcome = departure?.outcome {
                 let result = EnterpriseLabels.checklistOutcome(outcome)
                 Text(String(localized: "android.enterprise_checklists_trip_last", defaultValue: "Departure checklist: \(result)"))
                 EnterpriseOutcomeLine(outcome: outcome)
                 if outcome == .blocking {
                     EnterpriseLiveText(String(localized: "android.enterprise_checklists_trip_blocked"))
                 }
-            } else if checklistConsulted && applicable?.required == false {
+            } else if needsNoChecklist {
                 Text(String(localized: "android.enterprise_checklists_none_required"))
             } else {
                 Text(String(localized: "android.enterprise_checklists_trip_none"))
             }
-            if let checklistMessage { Text(checklistMessage).font(.bodySmall) }
-            if checklistFailed {
-                EnterpriseCheckRow(title: String(localized: "enterprise.checklist.skip"), isOn: skipChecklist) { skipChecklist = $0 }
-            }
-            Button(String(localized: "android.enterprise_checklists_departure_title")) { consultChecklist(asset.id) }
-                .disabled(loading)
-        }
-    }
-
-    private func resetChecklist() {
-        applicable = nil
-        checklistMessage = nil
-        checklistConsulted = false
-        checklistFailed = false
-        skipChecklist = false
-        departureRunId = nil
-        outcome = nil
-        warningAccepted = false
-        error = nil
-    }
-
-    private func consultChecklist(_ id: String) {
-        loading = true
-        checklistMessage = nil
-        Task {
-            let result = await enterprise.loadChecklist(assetId: id, context: "DEPARTURE")
-            guard assetId == id else { return }
-            loading = false
-            switch result {
-            case .success(let value):
-                applicable = value
-                checklistConsulted = true
-                checklistFailed = false
-                if value.required {
-                    checklistStartedAt = EnterpriseValues.formatInstant(epochMillis: EnterpriseLabels.nowMillis())
-                    showChecklist = true
-                }
-            case .failure(let failure):
-                checklistFailed = true
-                checklistMessage = failure.message
-            }
+            Button(String(localized: "android.enterprise_checklists_departure_title")) { showChecklist = true }
+                .accessibilityIdentifier("enterprise-trip-departure-open")
         }
     }
 
     private func start() {
         guard let asset else { return }
+        // Asked again now: the run may have been refused or have expired while the form was open.
+        let departure = enterprise.latestDeparture(assetId: asset.id)
+        if departure?.blocksStart == true { return }
         let parsed = EnterpriseEvidenceFields.evidence(meters: asset.meters, meterId: meterId, valueText: valueText, reasonText: reasonText)
         guard let evidence = parsed.0 else {
             error = parsed.1
             return
         }
-        switch enterprise.startTrip(assetId: asset.id, evidence: evidence, departureRunId: departureRunId, missionId: missionId,
+        switch enterprise.startTrip(assetId: asset.id, evidence: evidence, departureRunId: departure?.id, missionId: missionId,
                                     reviewWarningAccepted: warningAccepted) {
         case .success:
             onSaved()
@@ -816,7 +777,7 @@ struct EnterpriseTripFinishView: View {
     @State private var confirmUnlinked = false
 
     private var meters: [EnterpriseReferenceMeter] {
-        enterprise.findAsset(trip.assetId)?.meters ?? []
+        enterprise.snapshot?.finishMeters(trip) ?? []
     }
 
     private var waitsForReturn: Bool { !checkedReturn || (completedReturn != nil && !canLinkReturn) }
@@ -832,7 +793,7 @@ struct EnterpriseTripFinishView: View {
                          : String(localized: "android.enterprise_trips_warning_rate"))
                 }
                 returnChecklist
-                if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                if let error { Text(error).enterpriseError() }
                 Button(String(localized: "android.enterprise_trips_save_finish")) { finish(returnRunId: completedReturn?.runId) }
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(waitsForReturn)
@@ -849,7 +810,7 @@ struct EnterpriseTripFinishView: View {
         .onAppear {
             if binding == nil {
                 binding = enterprise.returnChecklistBinding(tripId: trip.id)
-                meterId = trip.startMeterId.flatMap { id in meters.contains { $0.id == id } ? id : nil } ?? meters.first?.id
+                meterId = meters.first?.choiceId
             }
         }
         .sheet(isPresented: $showReturn) {

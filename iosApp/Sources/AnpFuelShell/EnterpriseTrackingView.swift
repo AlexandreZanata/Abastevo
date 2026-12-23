@@ -23,7 +23,7 @@ struct EnterpriseTrackingView: View {
                         facts(policy)
                     }
                     if let failure {
-                        EnterpriseLiveText(EnterpriseCoordinator.accessMessage(failure)).foregroundStyle(AbastevoTheme.errorRed)
+                        EnterpriseLiveText(EnterpriseCoordinator.accessMessage(failure)).enterpriseError()
                     }
                     if request != nil { ProgressView() }
                     Button(String(localized: "android.enterprise_tracking_policy_refresh")) {
@@ -237,7 +237,7 @@ struct EnterpriseTrackingReceipts: View {
                 Text(EnterpriseLabels.delivery(item)).font(.bodySmall)
                     .accessibilityIdentifier("company.tracking.status." + item.operation.type)
                 if item.status == .rejected {
-                    Text(EnterpriseCoordinator.codeLabel(item.lastCode)).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(EnterpriseCoordinator.codeLabel(item.lastCode)).enterpriseError()
                 }
             }
         }

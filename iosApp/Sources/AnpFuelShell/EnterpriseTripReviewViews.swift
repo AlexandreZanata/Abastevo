@@ -66,12 +66,16 @@ enum EnterpriseStepTop {
 /// The first lines of every trip page: what the logbook is, the lost connection and the last saved step.
 struct EnterpriseTripPageNotices: View {
     let isOffline: Bool
+    /// "Send now" did not reach the company, or its session ended.
+    let sendFailed: Bool
     let saved: EnterpriseSavedNotice?
 
     var body: some View {
         Text(String(localized: "android.enterprise_trips_logbook_notice")).font(.bodySmall).id(EnterpriseStepTop.id)
         if isOffline { EnterpriseLiveText(String(localized: "android.enterprise_trips_send_offline")) }
-        if let saved {
+        if sendFailed {
+            EnterpriseLiveText(String(localized: "android.enterprise_trips_send_failed")).accessibilityIdentifier("enterprise-trip-feedback")
+        } else if let saved {
             EnterpriseLiveText(saved.text).id(saved.id).accessibilityIdentifier("enterprise-trip-saved")
         }
     }
@@ -174,7 +178,7 @@ struct EnterpriseTripReviewLines: View {
                 Button(String(localized: "android.enterprise_trips_review_refresh")) {
                     model.check(current, resubmit: false, enterprise: enterprise)
                 }
-                .disabled(model.isReading || enterprise.isOfflineProbe())
+                .disabled(model.isReading || enterprise.isOffline)
                 .accessibilityIdentifier("enterprise-trip-review-refresh")
             } else {
                 Text(EnterpriseTripReviewLabels.receipt(enterprise.snapshot?.latestTripSubmission(trip)))
@@ -219,7 +223,7 @@ struct EnterpriseTripReviewLines: View {
             model.check(current, resubmit: true, enterprise: enterprise)
         }
         .buttonStyle(.abastevoWideFilled)
-        .disabled(waits || model.isReading || revision >= 1_000_000 || enterprise.isOfflineProbe())
+        .disabled(waits || model.isReading || revision >= 1_000_000 || enterprise.isOffline)
         .accessibilityIdentifier("enterprise-trip-resubmit")
     }
 }
@@ -252,7 +256,7 @@ struct EnterpriseReturnedNoteForm: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "android.enterprise_review_trip_note_time"))
                     FormField(String(localized: "android.enterprise_trips_event_text_note"), text: $text, axis: .vertical)
-                    if let error { EnterpriseLiveText(error).foregroundStyle(AbastevoTheme.errorRed) }
+                    if let error { EnterpriseLiveText(error).enterpriseError() }
                     Button(String(localized: "android.enterprise_review_trip_note_save"), action: save)
                         .buttonStyle(.abastevoWideFilled)
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
