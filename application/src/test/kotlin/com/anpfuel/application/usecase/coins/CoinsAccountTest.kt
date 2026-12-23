@@ -186,6 +186,43 @@ class CoinsAccountTest {
         assertEquals(listOf("op-1", "op-1", "op-1"), operations)
     }
 
+    /** The wallet read after the lost answer already had its result, so the next tap asks for another exchange. */
+    @Test
+    fun `B-BR-COIN-16 a tap after the wallet showed the lost exchange exchanges again`() = runTest {
+        val week = NOW.plusSeconds(7 * 86_400)
+        val twoWeeks = NOW.plusSeconds(14 * 86_400)
+        val operations = mutableListOf<String>()
+        val answers = ArrayDeque(
+            listOf(
+                CoinsResult.Failed(CoinsFailure.OFFLINE), CoinsResult.Ok(CoinsRedemption(100, week)), CoinsResult.Ok(CoinsRedemption(0, twoWeeks)),
+                CoinsResult.Failed(CoinsFailure.INSUFFICIENT_BALANCE),
+            ),
+        )
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } answers { answers.removeFirst() }
+        coEvery { gateway.wallet("a") } returns CoinsResult.Ok(wallet(balance = 200))
+        account.wallet()
+        assertEquals(CoinsResult.Failed(CoinsFailure.OFFLINE), account.redeem("premium-7d"))
+        coEvery { gateway.wallet("a") } returns CoinsResult.Ok(wallet(balance = 100).copy(premiumUntil = week))
+        account.wallet()
+        assertEquals(CoinsResult.Ok(CoinsRedemption(0, twoWeeks)), account.redeem("premium-7d"))
+        assertEquals(CoinsResult.Failed(CoinsFailure.INSUFFICIENT_BALANCE), account.redeem("premium-7d"))
+        assertEquals(listOf("op-1", "op-1", "op-2", "op-3"), operations)
+    }
+
+    @Test
+    fun `B-BR-COIN-16 a repeated tap never exchanges twice while the wallet does not show the first`() = runTest {
+        val week = NOW.plusSeconds(7 * 86_400)
+        val operations = mutableListOf<String>()
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } returns CoinsResult.Failed(CoinsFailure.OFFLINE) andThen
+            CoinsResult.Ok(CoinsRedemption(100, week))
+        // The time of an earlier exchange ends before the one of this exchange.
+        coEvery { gateway.wallet("a") } returns CoinsResult.Ok(wallet(balance = 200).copy(premiumUntil = week.minusSeconds(1)))
+        account.redeem("premium-7d")
+        account.wallet()
+        assertEquals(CoinsResult.Ok(CoinsRedemption(100, week)), account.redeem("premium-7d"))
+        assertEquals(listOf("op-1", "op-1"), operations)
+    }
+
     @Test
     fun `an open exchange belongs to its account`() = runTest {
         val operations = mutableListOf<String>()

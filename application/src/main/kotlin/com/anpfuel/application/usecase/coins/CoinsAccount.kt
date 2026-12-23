@@ -76,21 +76,32 @@ class CoinsAccount(
 
     suspend fun showGuardian(show: Boolean): CoinsResult<CoinsMembership> = membership { gateway.showGuardian(it, show) }
 
-    /** B-BR-COIN-16. An exchange without a clear answer repeats the same operation on the next call. */
+    /**
+     * B-BR-COIN-16. An exchange without a clear answer repeats the same operation on the next call. When the wallet
+     * that was read since then already shows its Premium time, this call is for one more exchange and makes it.
+     */
     suspend fun redeem(offerId: String): CoinsResult<CoinsRedemption> = exchangeLock.withLock {
         asOwner { owner ->
-            val exchange = open?.takeIf { it.owner == owner && it.offerId == offerId } ?: Exchange(owner, offerId, newId())
-            open = exchange.copy(asked = true)
-            val answer = gateway.redeem(owner, offerId, exchange.operationId)
-            // A closed program refuses before it looks for an earlier exchange, so it says nothing about that one.
-            if (exchange.asked && answer == CoinsResult.Failed(CoinsFailure.OFF)) return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
-            if (answer !is CoinsResult.Failed || !answer.failure.uncertain) open = null
-            if (answer is CoinsResult.Ok && owner() == owner) {
-                read = null
-                snapshots.load(owner)?.let { snapshots.save(it.copy(balance = answer.value.balance, savedAt = clock())) }
-            }
-            answer
+            val unanswered = open?.takeIf { it.owner == owner && it.offerId == offerId }
+            val shown = read?.takeIf { it.owner == owner }?.wallet?.premiumUntil
+            val answer = exchange(unanswered ?: Exchange(owner, offerId, newId()))
+            val known = answer is CoinsResult.Ok && shown != null && answer.value.premiumUntil <= shown
+            if (unanswered != null && known && owner() == owner) exchange(Exchange(owner, offerId, newId())) else answer
         }
+    }
+
+    private suspend fun exchange(exchange: Exchange): CoinsResult<CoinsRedemption> {
+        val owner = exchange.owner
+        open = exchange.copy(asked = true)
+        val answer = gateway.redeem(owner, exchange.offerId, exchange.operationId)
+        // A closed program refuses before it looks for an earlier exchange, so it says nothing about that one.
+        if (exchange.asked && answer == CoinsResult.Failed(CoinsFailure.OFF)) return CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
+        if (answer !is CoinsResult.Failed || !answer.failure.uncertain) open = null
+        if (answer is CoinsResult.Ok && owner() == owner) {
+            read = null
+            snapshots.load(owner)?.let { snapshots.save(it.copy(balance = answer.value.balance, savedAt = clock())) }
+        }
+        return answer
     }
 
     /** Call it when the account leaves the phone. */
