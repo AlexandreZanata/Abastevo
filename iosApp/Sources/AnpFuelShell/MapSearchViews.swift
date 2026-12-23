@@ -137,7 +137,7 @@ struct MapSearchResults: View {
     private var retryButton: some View {
         Button(String(localized: "android.action_retry"), action: retry)
             .buttonStyle(.abastevoText)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 16)
     }
 
     private var loading: some View {

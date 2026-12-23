@@ -70,8 +70,11 @@ struct RouteEditorSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
+            .tint(AbastevoTheme.accent(scheme))
             .toolbar(.hidden, for: .navigationBar)
         }
+        // The arrow of the electric trip turned blue when a sheet over it closed.
+        .tint(.white)
         .presentationDetents([.fraction(0.85), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
