@@ -83,13 +83,19 @@ internal suspend fun <T> coinsResult(call: suspend () -> T): CoinsResult<T> = tr
 
 /**
  * The requests of Abastevo Coins without a device signature: no redirects, no
- * repetition, a bounded body and no cache. No error carries the address or the
+ * repetition of a POST, a bounded body and no cache. No error carries the address or the
  * body of a request, because they hold a position or the session proof.
  */
 internal class CoinsHttp(http: OkHttpClient, baseUrl: String) {
     private val origin = baseUrl.toHttpUrl()
     private val client = http.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).cache(null).callTimeout(20, TimeUnit.SECONDS).build()
+
+    /**
+     * A reading may be repeated: OkHttp notices only then that the server has
+     * closed a connection that it kept open, which ours does after a minute.
+     */
+    private val reader = client.newBuilder().retryOnConnectionFailure(true).build()
 
     /** [older] are the statuses, besides 404 and 405, of a server that takes the path for something else. */
     suspend fun get(path: String, query: Map<String, String> = emptyMap(), older: Set<Int> = emptySet()): JSONObject =
@@ -103,7 +109,7 @@ internal class CoinsHttp(http: OkHttpClient, baseUrl: String) {
         val request = Request.Builder().url(url.build()).header("Accept", "application/json").header("Cache-Control", "no-store")
         if (body != null) request.post(body.toString().toByteArray(Charsets.UTF_8).toRequestBody(JSON))
         return suspendCancellableCoroutine { continuation ->
-            val call = client.newCall(request.build())
+            val call = (if (body == null) reader else client).newCall(request.build())
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)

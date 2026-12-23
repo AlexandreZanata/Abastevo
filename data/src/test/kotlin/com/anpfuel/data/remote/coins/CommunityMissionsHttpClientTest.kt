@@ -16,6 +16,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.jupiter.api.AfterEach
@@ -69,6 +71,15 @@ class CommunityMissionsHttpClientTest {
             Locale.setDefault(before)
         }
         assertFalse("12.5" in near.toString())
+    }
+
+    /** The server ends a silent connection after a minute, and the phone learns it only from the next read. */
+    @Test
+    fun `a read over a connection that the server closed meanwhile still answers`() = runTest {
+        val answer = recorded("/v1/community/missions?state=MT&municipality_code=5107925")
+        phone.server.enqueue(MockResponse().setBody(answer.toString()).setSocketPolicy(SocketPolicy.DISCONNECT_AT_END))
+        phone.answer(answer)
+        repeat(2) { assertEquals(2, community.missions(MissionQuery.InCity(CITY)).valueOrNull()?.missions?.size) }
     }
 
     @Test
