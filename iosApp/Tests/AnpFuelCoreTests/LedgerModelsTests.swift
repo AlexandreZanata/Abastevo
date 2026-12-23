@@ -293,6 +293,19 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone, existing: nil).failureValue, .kindUnsupported)
     }
 
+    func testTollExpenseArrivesFilledInAndRefusesAnAmountOutOfRange() throws {
+        let form = try XCTUnwrap(LedgerEntryForm.tollExpense(centavos: 2_345, vehicleId: vehicleId, occurredAtMillis: instant))
+        XCTAssertEqual(form.kind, .expense)
+        XCTAssertEqual(form.category, .tolls)
+        XCTAssertEqual(form.totalText, "23,45")
+        guard case .success(let saved) = form.build(id: recordId, vehicles: [vehicle()], timezone: zone, existing: nil) else {
+            return XCTFail("toll expense should build")
+        }
+        XCTAssertEqual(saved.totalCentavos, 2_345)
+        XCTAssertNil(LedgerEntryForm.tollExpense(centavos: 0, vehicleId: vehicleId, occurredAtMillis: instant))
+        XCTAssertNil(LedgerEntryForm.tollExpense(centavos: 10_000_001, vehicleId: vehicleId, occurredAtMillis: instant))
+    }
+
     func testEditingKeepsIdentityStationAndCompletesReview() throws {
         let station = "d6c74c23-63db-4c24-a2e5-408cb23bad26"
         let migrated = LedgerEntryRecord(
