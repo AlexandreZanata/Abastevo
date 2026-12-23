@@ -1,4 +1,4 @@
-# 032 — Abastevo Coins: Premium days for useful price visits
+# 033 — Abastevo Coins: Premium days for useful price visits
 
 - **Status:** Accepted (owner decision, 2026-12-22)
 - **Related:** [012](012-licensing-and-hosted-business.md), [021](021-community-first-contribution.md), [023](023-admin-suite-granted-tiers-contributors.md), [Abastevo Coins](../product/community/coins.md)

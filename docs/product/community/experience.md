@@ -62,7 +62,7 @@ P19 defines a small reusable set of price card, source/time badge, state, statio
 
 ## Commercial community operations
 
-Start with a bounded geographic pilot after G09 certification. Recruit real voluntary contributors, explain audit expiry and moderation, provide report/support channels and define staff coverage before opening a city. Publish coverage honestly; sparse areas remain usable through clearly dated ANP reference. No scraper-generated fake community activity. [Abastevo Coins](coins.md) rewards useful price visits with Premium days ([decision 032](../../decisions/032-abastevo-coins.md)); no reward is tied to trust, and contributing never needs the program.
+Start with a bounded geographic pilot after G09 certification. Recruit real voluntary contributors, explain audit expiry and moderation, provide report/support channels and define staff coverage before opening a city. Publish coverage honestly; sparse areas remain usable through clearly dated ANP reference. No scraper-generated fake community activity. [Abastevo Coins](coins.md) rewards useful price visits with Premium days ([decision 033](../../decisions/033-abastevo-coins.md)); no reward is tied to trust, and contributing never needs the program.
 
 Measure aggregate fresh station coverage, observation age, confirmation delay, valid/rejected/disputed share, successful contribution completion, moderation backlog/response and opt-in return participation. Define purpose, denominator, observation window, minimum aggregation and deletion before instrumentation; do not introduce advertising IDs or precise location analytics. Proposed usability/speed targets are frozen after baseline measurements in P19/P24, not fabricated outcomes.
 
