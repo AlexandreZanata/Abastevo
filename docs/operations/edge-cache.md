@@ -45,7 +45,8 @@ image, so validate there again before the switch.
 | `GET /v1/prices/ranking` | `public, max-age=0, must-revalidate` | yes | Stored but always checked |
 | `GET /v1/premium/catalog`, `/v1/developer/terms` | `public, max-age=300` | n/a | |
 | `GET /v1/contributors` | outside every edge rule | n/a | The answer varies by `Origin` |
-| `GET /v1/stations/nearby?...` | `no-store` | n/a | Request position never cached, logged or echoed |
+| `GET /v1/stations/nearby?...`, `GET /v1/community/missions?...` | `no-store` | n/a | Request position never cached, logged or echoed |
+| `GET /v1/stations/{id}/guardian` | `private, no-store` | n/a | Turning the title off counts on the next read |
 | `GET /v1/road-costs/{catalog}` | `public, max-age=3600` | yes | Snapshot shipped with the server; carries no identity |
 | `GET /v1/road-costs/trip?...`, `/freight?...` | `public, max-age=3600` | n/a | Municipality codes only, never a position |
 | `GET /v1/road-costs/weather-alerts?...` | `public, max-age=300` | n/a | One municipality code |
@@ -167,8 +168,9 @@ stations and city lists stay cheap even when the edge does not cache.
   or takes an answer of at most 5 s. Any write that this process accepts ends
   those answers at once. Prices, promotions and charging reports stay out: a
   person who has just sent one must see it.
-- `/v1/community/feed`, `/v1/community/summary`, `/v1/community/drivers/ranking`
-  and `/v1/forum/categories` say `no-store` to every client and still live here
+- `/v1/community/feed`, `/v1/community/summary`, `/v1/community/goal`,
+  `/v1/community/drivers/ranking`, `/v1/community/drivers/monthly` and
+  `/v1/forum/categories` say `no-store` to every client and still live here
   for at most 5 s, because their answer depends on the query only. Any write
   that this process accepts drops them all before its own answer leaves, except
   a counted page view, a challenge and a renewed session (`unseenWrite`). So an
@@ -187,7 +189,7 @@ allowance, so none of them refuses the station screens:
 
 | Kind | Per second | At once |
 |---|---:|---:|
-| Station lists, nearby, price ranking, enforcement list, feed, drivers' ranking | the setting | six seconds of it |
+| Station lists, nearby, price ranking, enforcement list, feed, drivers' rankings, city goal, missions | the setting | six seconds of it |
 | Trip and freight calculation | 2 | 20 |
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |

@@ -124,7 +124,8 @@ moderation decision or a ranking. The program is off until
   A visit is credited only while no suspension lasts. Premium time already
   received stays. Nobody decides a visit of the app account linked to them.
   Every decision is audited in the same transaction and a closed visit never
-  reopens.
+  reopens. The audit names the visit, not its station or account, so that
+  B-BR-COIN-20 still holds.
 
 ## Balance and exchange
 
@@ -175,27 +176,32 @@ moderation decision or a ranking. The program is off until
 These reads work with the program on or off and never show a balance.
 
 - **B-BR-COIN-21 — City goal.** For one city: the active stations, how many got
-  a validated community price in the current coin week and the weekly goal,
-  which is a quarter of the active stations, rounded up, between 5 and all of
-  them.
+  a validated, visible community price in the current coin week, with or
+  without a photo, and the weekly goal, which is a quarter of the active
+  stations, rounded up, between 5 and all of them.
 - **B-BR-COIN-22 — Missions.** Active stations without a community price in the
   last 7 days, nearest first when the request has a position and by name in a
-  chosen city. The position follows the rules of the nearby read and is not
-  stored. Each station carries its pin, its distance when a position was sent
-  and the day of its last community price, or none. The answer says the amount
-  of the first line of the table only while the program is on.
+  chosen city; a request has one of the two. The position follows the rules of
+  the nearby read and is not stored. Each station carries its pin, its distance
+  when a position was sent and the day of its last community price, or none.
+  The answer says the amount of the first line of the table only while the
+  program is on.
 - **B-BR-COIN-23 — Monthly ranking.** Public drivers by number of visits in a
-  calendar month of `America/Sao_Paulo`, for Brazil, a state or a city. One
-  account, station and day is one visit, whatever the number of fuels, and the
-  driver does not need to have joined. Eligibility, public names, tie-breaking
-  and privacy follow [public drivers](public-drivers.md). The all-time ranking
-  does not change.
+  calendar month of `America/Sao_Paulo`, for Brazil, a state or a city: the
+  current month or one of the 11 before it. One account, station and day with a
+  validated, visible price is one visit, whatever the number of fuels and with
+  or without a photo, and the driver does not need to have joined. Eligibility,
+  public names, tie-breaking and privacy follow
+  [public drivers](public-drivers.md). The all-time ranking does not change.
 - **B-BR-COIN-24 — Station guardian.** The account with the most days with a
-  validated visit at a station in the last 30 days, at least 3. The title
-  connects a named driver to a place, so it is public only for a joined account
-  that turned it on, and turning it off takes effect on the next read. When the
-  leader did not turn it on, the station shows no guardian and nothing about the
-  reason. A representative is never the guardian of their own station.
+  visit at a station in the last 30 days, at least 3, counted as in
+  B-BR-COIN-23. Eligibility and ties are those of public drivers. The title
+  connects a named driver to a place, so it is public only for a joined account that
+  turned it on, and turning it off takes effect on the next read. When the
+  leader did not turn it on, the station shows no guardian and nothing about
+  the reason; the next driver does not take the place. A representative, active
+  or suspended, is never the guardian of their own station and does not count
+  as its leader.
 - **B-BR-COIN-25 — Own standing.** A signed account reads its own place for one
   city and the current month: visits, place in the city, the state and Brazil,
   how many visits the place above has, and the stations it is the guardian of

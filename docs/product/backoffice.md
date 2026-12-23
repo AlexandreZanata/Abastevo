@@ -22,6 +22,7 @@ these permissions that the owner creates and edits.
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
 | `claims.read`, `claims.documents`, `claims.decide`, `claims.authority` | Station requests; opening the PDFs; deciding; suspending or ending a representation |
 | `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |
+| `coins.review`, `coins.manage` | [Coin](community/coins.md) totals, review queue, photos and decisions; program state and suspension of one account |
 | `usage.read` | Usage funnel |
 | `audit.read` | Audit |
 
@@ -130,6 +131,24 @@ BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
 `companies.read`; the commands need `companies.manage`. A suspension sends no
 message: the company sees the notice in its own panel, so tell the owner.
 
+### Coin visits
+
+The rules are B-BR-COIN-10 to -13 of [Abastevo Coins](community/coins.md). The
+routes under `/v1/admin/coins` work with the program on or off, because visits
+already made still need a decision; the panel has no page for them yet.
+
+- **BO-40** The queue has only visits that can still be approved, the first
+  photo to expire first. The detail shows the prices sent, the flags and what
+  the team decided before about the driver, under the public alias. The account
+  ID needs `coins.manage`.
+- **BO-41** A photo opens like a station document (BO-31, BO-32): audited before
+  the first byte, checked against the stored SHA-256, `no-store`, sandboxed,
+  one key for one photo. It opens while the visit is pending and the photo has
+  not expired; after that it is `404`.
+- **BO-42** Nobody decides a visit, or changes the suspension, of the app
+  account linked to them. Fraud states the days of the suspension, or 0 for no
+  end.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
@@ -141,3 +160,4 @@ message: the company sees the notice in its own panel, so tell the owner.
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
 | BUC-BO-07 | Anyone in the team | Sees the pending work they may handle | counts of other areas are absent |
+| BUC-BO-08 | Reviewer | Opens a coin visit, compares the photo with the prices, decides | expired photo 404, own visit 403, already closed 409 |

@@ -408,6 +408,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second)
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
+	registerCommunityMissions(router, pool.Underlying(), cfg.CursorSecret, cfg.CoinsEnabled)
 	directory := directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}
 	if nearby != nil {
 		directory.Pages = nearby
@@ -1251,6 +1252,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		if cfg.R2 != nil {
 			screens.Documents = claimdocuments.Storage{Config: cfg.R2}
 		}
+		addCoinReviews(&screens, coins, pool.Underlying(), cfg.R2)
 		adminSurface.Pending = screens.Pending()
 		adminSurface.RegisterRoutes(router)
 		screens.RegisterRoutes(router)
