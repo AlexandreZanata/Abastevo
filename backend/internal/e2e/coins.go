@@ -160,8 +160,9 @@ func abastevoCoins(t T, target *Target) {
 	wallet().Is("visits.0.state", "PENDING", "visits.0.coins", 20, "visits.0.in_review", true, "balance", 80, "pending_coins", 20,
 		"limits.day_visits", 1, "limits.day_visits_left", 2, "limits.week_coins_left", 80)
 
-	// Nobody reviews in time and two days pass: a new member still gets paid.
-	target.Operator.coinsClock(t, m.ID, "review_deadline = now(), release_at = now()")
+	// Nobody reviews in the 22 hours of the photo and two days pass: a new member
+	// still gets paid.
+	target.Operator.coinsClock(t, m.ID, "received_at = now() - interval '22 hours', review_deadline = now(), release_at = now()")
 	target.Operator.holds(t, "the coins were not credited", "coin_accounts WHERE account_id = $1 AND balance = 100", m.ID)
 	wallet().Is("visits.0.state", "CREDITED", "visits.0.in_review", false, "pending_coins", 0, "first_exchange.ready", true,
 		"first_exchange.visits", 5, "offers.0.available", true, "offers.0.reason", "ok")

@@ -16,7 +16,14 @@ var (
 func price(key PriceKey, milli int64) Price { return Price{Key: key, AmountMilli: milli} }
 
 func report(reporter string, p Price, age time.Duration) Report {
-	return Report{Price: p, At: visitAt.Add(-age), Reporter: reporter, Account: reporter[0] != '~'}
+	return Report{Price: p, At: visitAt.Add(-age), Reporter: reporter, Account: reporter[0] != '~', Photo: true}
+}
+
+// typed is a report without a photo.
+func typed(reporter string, p Price, age time.Duration) Report {
+	r := report(reporter, p, age)
+	r.Photo = false
+	return r
 }
 
 // B-BR-COIN-08: every line of the table and each of its edges.
@@ -37,7 +44,14 @@ func TestAmountTakesTheHighestLine(t *testing.T) {
 		{"exactly 24 hours, same price", []Price{p}, []Report{report("bob", p, day)}, 5},
 		{"changed one minute ago", []Price{p}, []Report{report("bob", price(gasoline, 5980), time.Minute)}, 10},
 		{"changed, own earlier price", []Price{p}, []Report{report("me", price(gasoline, 5980), time.Hour)}, 10},
-		{"changed back", []Price{p}, []Report{report("bob", p, 3*time.Hour), report("eve", price(gasoline, 5980), time.Hour)}, 10},
+		{"changed, typed price of another person", []Price{p}, []Report{typed("bob", price(gasoline, 5980), time.Hour)}, 10},
+		{"changed, own typed price only", []Price{p}, []Report{typed("me", price(gasoline, 5980), time.Hour)}, 0},
+		{"own typed price before a price from last week", []Price{price(cash, 5890)}, []Report{report("bob", price(cash, 5890), 30*time.Hour), report("bob", p, time.Hour), typed("me", price(cash, 5790), time.Minute)}, 0},
+		{"own typed price does not hide a change", []Price{p}, []Report{report("bob", price(gasoline, 5980), 2*time.Hour), typed("me", p, 25*time.Hour)}, 10},
+		{"a typed price is a recent price of the station", []Price{price(ethanol, 3990)}, []Report{typed("me", p, time.Hour)}, 10},
+		{"back to a price of the same day, one person", []Price{p}, []Report{report("bob", p, 3*time.Hour), report("eve", price(gasoline, 5980), time.Hour)}, 5},
+		{"back to a price of the same day, two people", []Price{p}, []Report{report("bob", p, 3*time.Hour), report("ann", p, 2*time.Hour), typed("eve", price(gasoline, 5980), time.Hour)}, 0},
+		{"back to a price of the day before", []Price{p}, []Report{report("bob", p, day+time.Second), report("eve", price(gasoline, 5980), time.Hour)}, 10},
 		{"fuel without a recent price", []Price{price(ethanol, 3990)}, []Report{report("bob", p, time.Hour)}, 10},
 		{"first confirmation", []Price{p}, []Report{report("bob", p, time.Hour)}, 5},
 		{"one person twice is one person", []Price{p}, []Report{report("bob", p, time.Hour), report("bob", p, 2*time.Hour)}, 5},
@@ -148,18 +162,27 @@ func TestReleaseSteps(t *testing.T) {
 		{"flagged and approved", PendingFacts{Review: ReviewApproved, Flags: []Flag{FlagSimilarPhoto}, PricesLeft: 1}, due, Step{Credit: true}},
 		{"disputed", PendingFacts{Review: ReviewNone, PricesLeft: 1, Disputed: true, Confirmed: true}, due.Add(1000 * time.Hour), Step{}},
 		{"suspended", PendingFacts{Review: ReviewNone, PricesLeft: 1, Suspended: true}, due, Step{}},
+		{"new member who sent late", PendingFacts{Review: ReviewWaiting, Flags: []Flag{FlagNewMember}, PricesLeft: 1, Confirmed: true, ReceivedAt: deadline.Add(time.Second - PhotoReviewWindow)}, deadline, Step{ReviewEnded: true, Close: true, Reason: ReasonReviewExpired}},
+		{"sample sent just in time", PendingFacts{Review: ReviewWaiting, Flags: []Flag{FlagSample}, PricesLeft: 1, ReceivedAt: deadline.Add(-PhotoReviewWindow)}, deadline, Step{ReviewEnded: true}},
+		{"sent late and approved", PendingFacts{Review: ReviewApproved, Flags: []Flag{FlagNewMember}, PricesLeft: 1, ReceivedAt: deadline.Add(-time.Hour)}, due, Step{Credit: true}},
+		{"sent late, no review needed", PendingFacts{Review: ReviewNone, PricesLeft: 1, ReceivedAt: deadline.Add(-time.Hour)}, due, Step{Credit: true}},
+		{"blocked", PendingFacts{Review: ReviewNone, PricesLeft: 1, Blocked: true}, received, Step{Close: true, Reason: ReasonBlocked}},
+		{"blocked during a review", PendingFacts{Review: ReviewWaiting, PricesLeft: 1, Blocked: true, Confirmed: true}, received, Step{Close: true, Reason: ReasonBlocked}},
 		{"no price left", PendingFacts{Review: ReviewNone}, received, Step{Close: true, Reason: ReasonPriceRemoved}},
 		{"no price left during a review", PendingFacts{Review: ReviewWaiting, Confirmed: true}, received, Step{Close: true, Reason: ReasonPriceRemoved}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.f.ReleaseAt, tc.f.ReviewDeadline = due, deadline
+			if tc.f.ReceivedAt.IsZero() {
+				tc.f.ReceivedAt = received
+			}
 			if got := Release(tc.f, tc.at); got != tc.want {
 				t.Fatalf("got %+v want %+v", got, tc.want)
 			}
 		})
 	}
 	for _, flag := range []Flag{FlagNoStationPin, FlagExternalCamera, FlagSimilarPhoto, FlagUnusualPrice} {
-		f := PendingFacts{Review: ReviewWaiting, Flags: []Flag{flag}, PricesLeft: 1, ReleaseAt: due, ReviewDeadline: deadline}
+		f := PendingFacts{Review: ReviewWaiting, Flags: []Flag{flag}, PricesLeft: 1, ReceivedAt: received, ReleaseAt: due, ReviewDeadline: deadline}
 		if got := Release(f, deadline); !got.Close || got.Reason != ReasonReviewExpired {
 			t.Errorf("%s released without a person: %+v", flag, got)
 		}

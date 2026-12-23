@@ -92,6 +92,8 @@ type Report struct {
 	// account is bound. Account tells the two apart.
 	Reporter string
 	Account  bool
+	// Photo tells a photographed price from a typed one.
+	Photo bool
 }
 
 // Amount takes the highest line of the table that applies (B-BR-COIN-08).
@@ -105,6 +107,7 @@ func Amount(owner string, prices []Price, reports []Report, at time.Time) int {
 	var stationRecent bool
 	fuelRecent := map[fuel]bool{}
 	last := map[PriceKey]Report{}
+	seenToday := map[Price]bool{}
 	for _, r := range reports {
 		if !r.At.Before(at) {
 			continue
@@ -113,6 +116,11 @@ func Amount(owner string, prices []Price, reports []Report, at time.Time) int {
 		stationRecent = stationRecent || age < StationStaleAfter
 		if age <= FuelStaleAfter {
 			fuelRecent[fuel{r.Key.Product, r.Key.Unit}] = true
+			seenToday[r.Price] = true
+		}
+		// A driver cannot make a change by typing another price first.
+		if r.Reporter == owner && !r.Photo {
+			continue
 		}
 		if seen, ok := last[r.Key]; !ok || r.At.After(seen.At) {
 			last[r.Key] = r
@@ -127,7 +135,7 @@ func Amount(owner string, prices []Price, reports []Report, at time.Time) int {
 		switch {
 		// The age belongs to the fuel, so another payment condition of the
 		// same fuel does not turn a recent price into a new one.
-		case !fuelRecent[fuel{p.Key.Product, p.Key.Unit}], known && previous.AmountMilli != p.AmountMilli:
+		case !fuelRecent[fuel{p.Key.Product, p.Key.Unit}], known && previous.AmountMilli != p.AmountMilli && !seenToday[p]:
 			return CoinsNewPrice
 		case firstConfirmation(owner, p, reports, at):
 			best = CoinsConfirmation
@@ -248,6 +256,7 @@ func Settle(f VisitFacts) Settlement {
 type PendingFacts struct {
 	Review         ReviewState
 	Flags          []Flag
+	ReceivedAt     time.Time
 	ReviewDeadline time.Time
 	ReleaseAt      time.Time
 	// PricesLeft counts the prices that are still validated and visible.
@@ -255,7 +264,13 @@ type PendingFacts struct {
 	Disputed   bool
 	Confirmed  bool
 	Suspended  bool
+	// Blocked: community trust blocked the driver now (B-BR-COIN-07).
+	Blocked bool
 }
+
+// late reports that the driver sent the prices when the photo had little time
+// left. The team then had no fair chance to look (B-BR-COIN-11).
+func (f PendingFacts) late() bool { return f.ReviewDeadline.Sub(f.ReceivedAt) < PhotoReviewWindow }
 
 // Step is what happens to a pending visit now.
 type Step struct {
@@ -277,7 +292,15 @@ func Release(f PendingFacts, now time.Time) Step {
 		step.Close, step.Reason = true, ReasonPriceRemoved
 		return step
 	}
+	if f.Blocked {
+		step.Close, step.Reason = true, ReasonBlocked
+		return step
+	}
 	if step.ReviewEnded {
+		if f.late() {
+			step.Close, step.Reason = true, ReasonReviewExpired
+			return step
+		}
 		for _, flag := range f.Flags {
 			if flag.needsPerson() {
 				step.Close, step.Reason = true, ReasonReviewExpired

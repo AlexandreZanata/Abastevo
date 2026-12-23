@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accountBlocked = `-- name: AccountBlocked :one
+SELECT EXISTS (
+    SELECT 1 FROM trust_current t
+    JOIN identity_contributors i ON i.attribution_token = t.contributor_ref
+    JOIN account_contributor_bindings b ON b.contributor_id = i.id::text
+    WHERE t.tier = 'BLOCKED' AND b.account_id = $1::uuid)::boolean AS blocked
+`
+
+func (q *Queries) AccountBlocked(ctx context.Context, accountID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, accountBlocked, accountID)
+	var blocked bool
+	err := row.Scan(&blocked)
+	return blocked, err
+}
+
 const accountCreatedAt = `-- name: AccountCreatedAt :one
 SELECT created_at FROM accounts WHERE id = $1::uuid
 `
@@ -153,7 +168,8 @@ func (q *Queries) CreditVisit(ctx context.Context, arg CreditVisitParams) (int64
 
 const earlierReports = `-- name: EarlierReports :many
 SELECT o.fuel_product, o.unit, o.condition_kind, o.qualifier_key, o.amount_milli_brl, o.received_at,
-       COALESCE(b.account_id::text, o.contributor_ref)::text AS reporter, (b.account_id IS NOT NULL)::boolean AS has_account
+       COALESCE(b.account_id::text, o.contributor_ref)::text AS reporter, (b.account_id IS NOT NULL)::boolean AS has_account,
+       (o.photo_capture_id IS NOT NULL)::boolean AS has_photo
 FROM community_observations o
 LEFT JOIN identity_contributors i ON i.attribution_token = o.contributor_ref
 LEFT JOIN account_contributor_bindings b ON b.contributor_id = i.id::text
@@ -182,6 +198,7 @@ type EarlierReportsRow struct {
 	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
 	Reporter       string             `json:"reporter"`
 	HasAccount     bool               `json:"has_account"`
+	HasPhoto       bool               `json:"has_photo"`
 }
 
 // Prices that other receipts, or reports without a photo, sent for the
@@ -210,6 +227,7 @@ func (q *Queries) EarlierReports(ctx context.Context, arg EarlierReportsParams) 
 			&i.ReceivedAt,
 			&i.Reporter,
 			&i.HasAccount,
+			&i.HasPhoto,
 		); err != nil {
 			return nil, err
 		}
@@ -623,10 +641,16 @@ func (q *Queries) Member(ctx context.Context, accountID pgtype.UUID) (CoinAccoun
 }
 
 const pendingVisits = `-- name: PendingVisits :many
-WITH pending AS (
-    SELECT v.id, v.account_id, v.review_state, v.flags, v.review_deadline, v.release_at, v.coins,
-        (m.suspended_at <= $1::timestamptz
-            AND (m.suspended_until IS NULL OR m.suspended_until > $1::timestamptz)) IS TRUE AS suspended,
+WITH blocked_accounts AS MATERIALIZED (
+    SELECT DISTINCT b.account_id FROM trust_current t
+    JOIN identity_contributors i ON i.attribution_token = t.contributor_ref
+    JOIN account_contributor_bindings b ON b.contributor_id = i.id::text
+    WHERE t.tier = 'BLOCKED'
+), pending AS (
+    SELECT v.id, v.account_id, v.review_state, v.flags, v.received_at, v.review_deadline, v.release_at, v.coins,
+        (m.suspended_at IS NOT NULL
+            AND (m.suspended_until IS NULL OR m.suspended_until > $1::timestamptz)) AS suspended,
+        v.account_id IN (SELECT x.account_id FROM blocked_accounts x) AS blocked,
         (SELECT count(*) FROM community_observations o
          WHERE o.photo_capture_id = v.capture_id AND o.hidden_at IS NULL AND o.deleted_at IS NULL
            AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
@@ -652,6 +676,7 @@ WITH pending AS (
             WHERE w.station_id = v.station_id AND w.account_id <> v.account_id AND w.received_at > v.received_at
               AND w.presence = 'NEAR' AND w.state <> 'OPEN' AND w.review_state NOT IN ('REJECTED', 'FRAUD')
               AND (w.reason IS NULL OR w.reason NOT IN ('fraud', 'suspended', 'blocked'))
+              AND w.account_id NOT IN (SELECT x.account_id FROM blocked_accounts x)
               AND (w.review_state = 'APPROVED' OR NOT 'similar-photo' = ANY (w.flags))
               AND theirs.hidden_at IS NULL AND theirs.deleted_at IS NULL
               AND own.hidden_at IS NULL AND own.deleted_at IS NULL
@@ -665,10 +690,10 @@ WITH pending AS (
     WHERE v.state = 'PENDING'
       AND ($3::uuid IS NULL OR v.id = $3::uuid)
 )
-SELECT id, account_id, review_state, flags, review_deadline, release_at, coins, suspended::boolean AS suspended,
-       prices_left, disputed::boolean AS disputed, confirmed::boolean AS confirmed
+SELECT id, account_id, review_state, flags, received_at, review_deadline, release_at, coins, suspended::boolean AS suspended,
+       blocked::boolean AS blocked, prices_left, disputed::boolean AS disputed, confirmed::boolean AS confirmed
 FROM pending
-WHERE prices_left = 0
+WHERE prices_left = 0 OR blocked
    OR (review_state = 'WAITING' AND review_deadline <= $1::timestamptz)
    OR (review_state <> 'WAITING' AND NOT suspended AND NOT disputed
        AND (confirmed OR release_at <= $1::timestamptz))
@@ -686,10 +711,12 @@ type PendingVisitsRow struct {
 	AccountID      pgtype.UUID        `json:"account_id"`
 	ReviewState    string             `json:"review_state"`
 	Flags          []string           `json:"flags"`
+	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
 	ReviewDeadline pgtype.Timestamptz `json:"review_deadline"`
 	ReleaseAt      pgtype.Timestamptz `json:"release_at"`
 	Coins          int32              `json:"coins"`
 	Suspended      bool               `json:"suspended"`
+	Blocked        bool               `json:"blocked"`
 	PricesLeft     int32              `json:"prices_left"`
 	Disputed       bool               `json:"disputed"`
 	Confirmed      bool               `json:"confirmed"`
@@ -703,6 +730,8 @@ type PendingVisitsRow struct {
 //	price; a report without a case closed after it still holds the coins.
 //	confirmed: another joined account near the same station sent the same
 //	price later with a photo that nobody questioned.
+//	suspended: a stored suspension that has not ended, also when it was stored
+//	after the pass read its clock.
 func (q *Queries) PendingVisits(ctx context.Context, arg PendingVisitsParams) ([]PendingVisitsRow, error) {
 	rows, err := q.db.Query(ctx, pendingVisits, arg.Now, arg.RowLimit, arg.OnlyVisit)
 	if err != nil {
@@ -717,10 +746,12 @@ func (q *Queries) PendingVisits(ctx context.Context, arg PendingVisitsParams) ([
 			&i.AccountID,
 			&i.ReviewState,
 			&i.Flags,
+			&i.ReceivedAt,
 			&i.ReviewDeadline,
 			&i.ReleaseAt,
 			&i.Coins,
 			&i.Suspended,
+			&i.Blocked,
 			&i.PricesLeft,
 			&i.Disputed,
 			&i.Confirmed,
@@ -735,24 +766,49 @@ func (q *Queries) PendingVisits(ctx context.Context, arg PendingVisitsParams) ([
 	return items, nil
 }
 
+const photoStored = `-- name: PhotoStored :one
+SELECT EXISTS (
+    SELECT 1 FROM evidence_objects p JOIN evidence_final_outputs f ON f.final_key = p.final_key AND f.state = 'READY'
+    WHERE p.bound_capture_id = $1::uuid AND p.final_deleted_at IS NULL
+      AND f.deadline_at > $2::timestamptz)::boolean AS stored
+`
+
+type PhotoStoredParams struct {
+	CaptureID pgtype.UUID        `json:"capture_id"`
+	Now       pgtype.Timestamptz `json:"now"`
+}
+
+// An approval needs the photo that a person could compare (B-BR-COIN-11).
+func (q *Queries) PhotoStored(ctx context.Context, arg PhotoStoredParams) (bool, error) {
+	row := q.db.QueryRow(ctx, photoStored, arg.CaptureID, arg.Now)
+	var stored bool
+	err := row.Scan(&stored)
+	return stored, err
+}
+
 const receiptOfObservation = `-- name: ReceiptOfObservation :one
 SELECT o.photo_capture_id AS capture_id, o.station_id, m.account_id,
        COALESCE(c.presence_band, 'UNKNOWN')::text AS presence,
        (c.camera_expires_at = c.issued_at + interval '10 minutes')::boolean AS external_camera,
        (SELECT min(x.received_at) FROM community_observations x
         WHERE x.photo_capture_id = o.photo_capture_id)::timestamptz AS received_at,
-       LEAST(c.expires_at, (SELECT min(f.deadline_at) FROM evidence_final_outputs f
-                            JOIN evidence_objects e ON e.final_key = f.final_key
-                            WHERE e.id = o.evidence_id))::timestamptz AS review_deadline
+       (COALESCE((SELECT min(f.deadline_at) FROM evidence_final_outputs f
+                  JOIN evidence_objects e ON e.final_key = f.final_key
+                  WHERE e.id = o.evidence_id), c.expires_at) - $1::interval)::timestamptz AS review_deadline
 FROM community_observations o
 JOIN community_photo_captures c ON c.id = o.photo_capture_id AND c.contributor_ref = o.contributor_ref
 JOIN identity_contributors i ON i.attribution_token = o.contributor_ref
 JOIN account_contributor_bindings b ON b.contributor_id = i.id::text
 JOIN coin_accounts m ON m.account_id = b.account_id
-WHERE o.id = $1::uuid
+WHERE o.id = $2::uuid
   AND c.policy_version <> 'photo-capture-ui-test-v1'
-  AND c.issued_at >= m.joined_at AND (m.left_at IS NULL OR c.issued_at < m.left_at)
+  AND c.issued_at >= m.joined_at AND m.left_at IS NULL
 `
+
+type ReceiptOfObservationParams struct {
+	CleanupMargin pgtype.Interval `json:"cleanup_margin"`
+	ObservationID pgtype.UUID     `json:"observation_id"`
+}
 
 type ReceiptOfObservationRow struct {
 	CaptureID      pgtype.UUID        `json:"capture_id"`
@@ -765,11 +821,12 @@ type ReceiptOfObservationRow struct {
 }
 
 // The receipt behind one observation, only while the account that owns it had
-// joined when the receipt was issued (B-BR-COIN-01). The receipt of the
-// development preview is not an on-site capture. The photo leaves at the
-// earlier of the receipt's and the stored copy's deadline.
-func (q *Queries) ReceiptOfObservation(ctx context.Context, observationID pgtype.UUID) (ReceiptOfObservationRow, error) {
-	row := q.db.QueryRow(ctx, receiptOfObservation, observationID)
+// joined when the receipt was issued and did not leave since (B-BR-COIN-01).
+// The receipt of the development preview is not an on-site capture. A review
+// ends when the evidence cleanup starts to delete the photo, whose life begins
+// with the upload and not with the receipt (B-BR-COIN-11).
+func (q *Queries) ReceiptOfObservation(ctx context.Context, arg ReceiptOfObservationParams) (ReceiptOfObservationRow, error) {
+	row := q.db.QueryRow(ctx, receiptOfObservation, arg.CleanupMargin, arg.ObservationID)
 	var i ReceiptOfObservationRow
 	err := row.Scan(
 		&i.CaptureID,

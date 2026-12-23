@@ -46,7 +46,9 @@ type ExchangeFacts struct {
 	AccountCreatedAt time.Time
 	CreditedVisits   int
 	CreditedDays     int
-	Suspended        bool
+	// Suspended: the program suspended the account, or community trust blocked
+	// the driver.
+	Suspended bool
 	// OtherPremium: a store, the web or the team gives Premium now.
 	OtherPremium bool
 	// CoinUntil is the current coin-earned end; zero when there is none.

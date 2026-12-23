@@ -194,7 +194,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, d Decision) (DecisionRe
 }
 
 // SetSuspension suspends the earning and exchanging of an account, or lifts
-// it, in the caller's transaction. It replaces the current suspension.
+// it, in the caller's transaction. A new suspension replaces the one in force,
+// and a lifted one ends now.
 func (s *Service) SetSuspension(ctx context.Context, tx pgx.Tx, c SuspensionChange) error {
 	if !s.ready() || tx == nil {
 		return domain.ErrUnavailable

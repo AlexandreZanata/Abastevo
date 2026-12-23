@@ -78,10 +78,51 @@ func TestSuspensionPeriods(t *testing.T) {
 		"open end stays":         {week, forever, forever},
 		"open end replaces":      {forever, week, forever},
 		"ended one is ignored":   {day, Suspension{From: now.Add(-time.Hour), Until: now, Reason: SuspendedByTeam}, day},
+		"the start stays":        {week, Suspension{From: now.Add(-time.Hour), Until: now.Add(time.Hour), Reason: SuspendedByTeam}, Suspension{From: now.Add(-time.Hour), Until: week.Until, Reason: SuspendedForFraud}},
 	} {
 		if got := tc.next.Longest(tc.current, now); got != tc.want {
 			t.Errorf("%s: %+v", name, got)
 		}
+	}
+}
+
+// B-BR-COIN-07, -13: a stored suspension stops a command whose clock is
+// earlier, and the end of a suspension forgives nothing made during it.
+func TestSuspensionInForceLiftedAndReplaced(t *testing.T) {
+	now := utc("2026-12-22T12:00:00Z")
+	day := Suspension{From: now, Until: now.Add(24 * time.Hour), Reason: SuspendedByTeam}
+	if (Suspension{}).InForce(now) || !day.InForce(now.Add(-time.Second)) || !day.InForce(now) || day.InForce(day.Until) || !(Suspension{From: now}).InForce(now.Add(10000*time.Hour)) {
+		t.Fatal("suspension in force")
+	}
+	later := now.Add(time.Hour)
+	lifted := Suspension{From: now, Until: later, Reason: SuspendedByTeam}
+	for name, tc := range map[string]struct {
+		held Suspension
+		at   time.Time
+		want Suspension
+	}{
+		"in force":                   {day, later, lifted},
+		"without an end":             {Suspension{From: now, Reason: SuspendedByTeam}, later, lifted},
+		"microseconds of PostgreSQL": {day, later.Add(999), lifted},
+		"twice":                      {lifted, later.Add(time.Hour), lifted},
+		"after its end":              {day, day.Until.Add(time.Hour), day},
+		"in the same instant":        {day, now.Add(999), Suspension{}},
+		"before its start":           {day, now.Add(-time.Second), Suspension{}},
+		"none":                       {Suspension{}, now, Suspension{}},
+	} {
+		if got := tc.held.Lifted(tc.at); got != tc.want {
+			t.Errorf("lift, %s: %+v", name, got)
+		}
+	}
+	if !lifted.Covers(now.Add(time.Minute)) || lifted.Covers(later) || lifted.InForce(later) {
+		t.Error("a lifted suspension lost its interval")
+	}
+	next := Suspension{From: later, Until: later.Add(time.Hour), Reason: SuspendedByTeam}
+	if got := next.Replacing(day, later); got.From != now || got.Until != next.Until {
+		t.Errorf("replaced: %+v", got)
+	}
+	if got := next.Replacing(lifted, later); got != next {
+		t.Errorf("after an ended one: %+v", got)
 	}
 }
 

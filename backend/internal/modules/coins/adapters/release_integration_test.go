@@ -99,6 +99,8 @@ func TestIndependentPhotoReleasesEarly(t *testing.T) {
 		return visit
 	}
 	confirmed, self, other, far, copied := first(), first(), first(), first(), first()
+	rejected, cheated, paused, barred, later := first(), first(), first(), first(), first()
+	hidden, deleted, withdrawn, checked, swept := first(), first(), first(), first(), first()
 	w.settle()
 	w.at(noon.Add(2 * time.Hour))
 	owner := read[string](w, `SELECT account_id::text FROM coin_visits WHERE id=$1`, self)
@@ -111,20 +113,73 @@ func TestIndependentPhotoReleasesEarly(t *testing.T) {
 	w.visit(shot{who: w.trusted(), station: stationOf[other], prices: map[string]int64{"GASOLINE_REGULAR": 6990}})
 	w.visit(shot{who: w.trusted(), station: stationOf[far], presence: "FAR"})
 	w.visit(shot{who: w.trusted(), station: stationOf[copied], photo: photo ^ 1})
+	// confirming is one more photo of the same price at the station of a visit.
+	confirming := func(visit string, change func(*shot)) (app.Principal, sent, string) {
+		t.Helper()
+		s := shot{who: w.trusted(), station: stationOf[visit]}
+		if change != nil {
+			change(&s)
+		}
+		board := w.store(s)
+		if _, err := w.record(board.prices["GASOLINE_REGULAR"]); err != nil {
+			t.Fatal(err)
+		}
+		return s.who, board, read[string](w, `SELECT id::text FROM coin_visits WHERE capture_id=$1`, board.capture)
+	}
+	flagged := func(s *shot) { s.external = true }
+	_, _, refusal := confirming(rejected, flagged)
+	cheater, _, fraud := confirming(cheated, flagged)
+	confirming(swept, func(s *shot) { s.who = cheater }) // closed by the fraud of the other photo
+	held, _, _ := confirming(paused, nil)
+	stopped, _, _ := confirming(barred, nil)
+	afterwards, _, _ := confirming(later, nil)
+	_, unseen, _ := confirming(hidden, nil)
+	_, gone, _ := confirming(deleted, nil)
+	_, wrong, _ := confirming(withdrawn, nil)
+	w.store(shot{who: w.driver(), station: w.station(), photo: ^photo & (1<<62 - 1)})
+	_, _, alike := confirming(checked, func(s *shot) { s.photo = ^photo&(1<<62-1) ^ 1 })
+	if err := w.setSuspension(app.SuspensionChange{AccountID: held.AccountID, Days: 1}); err != nil {
+		t.Fatal(err)
+	}
+	w.block(stopped)
 	if result := w.release(); result != (app.ReleaseResult{}) {
 		t.Fatalf("an unsettled photo confirmed: %+v", result)
 	}
 	w.settle()
-	if result := w.release(); result != (app.ReleaseResult{Credited: 1}) {
+	w.block(afterwards)
+	// A block that ended still leaves the photo sent during it out.
+	w.exec(`UPDATE trust_current SET tier='NEW' WHERE contributor_ref=$1`, "token-"+stopped.ContributorID)
+	for visit, action := range map[string]app.Action{refusal: app.Reject, fraud: app.Fraud} {
+		if _, err := w.decide(app.Decision{VisitID: visit, Action: action}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.exec(`UPDATE community_observations SET hidden_at=now() WHERE id=$1`, unseen.prices["GASOLINE_REGULAR"])
+	w.exec(`UPDATE community_observations SET deleted_at=now() WHERE id=$1`, gone.prices["GASOLINE_REGULAR"])
+	w.decision(wrong.prices["GASOLINE_REGULAR"], "REJECTED", 2)
+	// The confirming visits without a price or of a blocked driver close too.
+	if result := w.release(); result != (app.ReleaseResult{Credited: 1, Closed: 4}) {
 		t.Fatalf("early confirmation: %+v", result)
 	}
 	w.expect(confirmed, "CREDITED 20 - NONE {}")
 	if !read[bool](w, `SELECT confirmed_at IS NOT NULL FROM coin_visits WHERE id=$1`, confirmed) {
 		t.Fatal("confirmation not recorded")
 	}
-	for _, visit := range []string{self, other, far, copied} {
-		w.expect(visit, "PENDING 20 - NONE {}")
+	for name, visit := range map[string]string{
+		"own photo": self, "another price": other, "far": far, "copied photo": copied, "rejected": rejected, "fraud": cheated,
+		"another photo of the same fraud": swept,
+		"suspended":                       paused, "blocked": barred, "blocked after the settlement": later, "hidden price": hidden, "deleted price": deleted,
+		"price no longer valid": withdrawn, "similar photo without an approval": checked,
+	} {
+		if state := read[string](w, `SELECT state FROM coin_visits WHERE id=$1`, visit); state != "PENDING" {
+			t.Errorf("%s released the coins: %s", name, state)
+		}
 	}
+	if _, err := w.decide(app.Decision{VisitID: alike, Action: app.Approve}); err != nil {
+		t.Fatal(err)
+	}
+	w.release()
+	w.expect(checked, "CREDITED 20 - NONE {}")
 	w.audit()
 }
 
@@ -178,7 +233,7 @@ func TestReviewDecisions(t *testing.T) {
 	}
 	w.expect(late, "PENDING 20 - WAITING {new-member}")
 
-	// The photo leaves after 23 hours in the fixture: the pinless visit
+	// The photo leaves 22 hours after the upload: the pinless visit
 	// closes, the newcomer's keeps waiting for its 48 hours.
 	w.at(noon.Add(24 * time.Hour))
 	if _, err := w.decide(app.Decision{VisitID: late, Action: app.Approve}); !errors.Is(err, domain.ErrReviewNotReady) {

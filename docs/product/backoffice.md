@@ -144,10 +144,13 @@ already made still need a decision; the panel has no page for them yet.
 - **BO-41** A photo opens like a station document (BO-31, BO-32): audited before
   the first byte, checked against the stored SHA-256, `no-store`, sandboxed,
   one key for one photo. It opens while the visit is pending and the photo has
-  not expired; after that it is `404`.
+  not expired; after that it is `404`. `photo_until` is when the evidence cleanup
+  may delete the photo, 22 hours after its upload began. Without the stored photo
+  a visit cannot be approved, only rejected or marked as fraud.
 - **BO-42** Nobody decides a visit, or changes the suspension, of the app
   account linked to them. Fraud states the days of the suspension, or 0 for no
-  end.
+  end. A lifted suspension stays in the answer with `active: false` and the time
+  it ended, because it still covers the visits made during it.
 
 ## 3. Use cases
 

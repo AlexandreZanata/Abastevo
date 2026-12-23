@@ -20,7 +20,9 @@ func (s *Store) RecordValidated(ctx context.Context, tx pgx.Tx, observationID, v
 	created := false
 	err := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
 		q := qcoins.New(tx)
-		receipt, err := q.ReceiptOfObservation(ctx, uid(observationID))
+		receipt, err := q.ReceiptOfObservation(ctx, qcoins.ReceiptOfObservationParams{
+			ObservationID: uid(observationID), CleanupMargin: pgtype.Interval{Microseconds: domain.PhotoCleanupMargin.Microseconds(), Valid: true},
+		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -178,7 +180,7 @@ func visitFacts(ctx context.Context, q *qcoins.Queries, v qcoins.CoinVisit, now 
 			Price: domain.Price{
 				Key: domain.PriceKey{Product: r.FuelProduct, Unit: r.Unit, Condition: r.ConditionKind, Qualifier: r.QualifierKey}, AmountMilli: r.AmountMilliBrl,
 			},
-			At: r.ReceivedAt.Time, Reporter: r.Reporter, Account: r.HasAccount,
+			At: r.ReceivedAt.Time, Reporter: r.Reporter, Account: r.HasAccount, Photo: r.HasPhoto,
 		})
 	}
 	standing, err := q.VisitStanding(ctx, qcoins.VisitStandingParams{
@@ -193,7 +195,7 @@ func visitFacts(ctx context.Context, q *qcoins.Queries, v qcoins.CoinVisit, now 
 		return facts, err
 	}
 	held := suspension(member)
-	facts.Suspended = held.Covers(now) || held.Covers(v.ReceivedAt.Time)
+	facts.Suspended = held.InForce(now) || held.Covers(v.ReceivedAt.Time)
 	usage, err := q.Usage(ctx, qcoins.UsageParams{CoinDay: v.CoinDay, StationID: v.StationID, AccountID: v.AccountID, CoinWeek: v.CoinWeek})
 	if err != nil {
 		return facts, err
@@ -247,8 +249,8 @@ func releaseOne(ctx context.Context, q *qcoins.Queries, v qcoins.CoinVisit, now 
 	}
 	row := rows[0]
 	facts := domain.PendingFacts{
-		Review: domain.ReviewState(row.ReviewState), ReviewDeadline: row.ReviewDeadline.Time, ReleaseAt: row.ReleaseAt.Time,
-		PricesLeft: int(row.PricesLeft), Disputed: row.Disputed, Confirmed: row.Confirmed, Suspended: row.Suspended,
+		Review: domain.ReviewState(row.ReviewState), ReviewDeadline: row.ReviewDeadline.Time, ReceivedAt: row.ReceivedAt.Time, ReleaseAt: row.ReleaseAt.Time,
+		PricesLeft: int(row.PricesLeft), Disputed: row.Disputed, Confirmed: row.Confirmed, Suspended: row.Suspended, Blocked: row.Blocked,
 	}
 	for _, flag := range row.Flags {
 		facts.Flags = append(facts.Flags, domain.Flag(flag))

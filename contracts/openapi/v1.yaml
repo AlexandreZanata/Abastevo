@@ -57154,8 +57154,8 @@ components:
         external_camera: {type: boolean}
         received_at: {type: string, format: date-time}
         decided_at: {type: [string, 'null'], format: date-time}
-        photo_until: {type: string, format: date-time}
-        photo_available: {type: boolean}
+        photo_until: {type: string, format: date-time, description: When the photo may be deleted and the review ends (B-BR-COIN-11).}
+        photo_available: {type: boolean, description: False also when the photo left earlier; the visit then cannot be approved.}
         prices:
           type: array
           items:
@@ -57201,6 +57201,7 @@ components:
         suspended: {type: boolean}
         suspended_until: {type: [string, 'null'], format: date-time}
     AdminCoinSuspension:
+      description: The last suspension. One that ended or was lifted has active false; null when there was none.
       type: [object, 'null']
       additionalProperties: false
       required: [active, reason, from, until]

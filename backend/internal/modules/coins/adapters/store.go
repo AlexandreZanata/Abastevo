@@ -176,7 +176,7 @@ func membership(m qcoins.CoinAccount, now time.Time) app.Membership {
 	if view.Joined {
 		view.JoinedAt = instant(m.JoinedAt)
 	}
-	if held := suspension(m); held.Covers(now) {
+	if held := suspension(m); held.InForce(now) {
 		view.Suspended, view.SuspendedTill = true, optional(held.Until)
 	}
 	return view

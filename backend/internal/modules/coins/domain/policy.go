@@ -40,6 +40,12 @@ const (
 	SettleDelay = 10 * time.Minute
 	// ReleaseDelay keeps the coins pending (B-BR-COIN-12).
 	ReleaseDelay = 48 * time.Hour
+	// PhotoCleanupMargin: the evidence module starts to delete a photo this
+	// long before its 24 hours end, and the review ends then (B-BR-COIN-11).
+	PhotoCleanupMargin = 2 * time.Hour
+	// PhotoReviewWindow is the photo time that a driver leaves to the team. A
+	// visit that arrives with less earns nothing without a decision.
+	PhotoReviewWindow = 12 * time.Hour
 	// Retention: later a visit forgets its station and receipt (B-BR-COIN-20).
 	Retention = 90 * 24 * time.Hour
 )
@@ -139,7 +145,8 @@ var termsVersion = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,63}$`)
 // ValidTermsVersion bounds the recorded terms version (B-BR-COIN-01).
 func ValidTermsVersion(version string) bool { return termsVersion.MatchString(version) }
 
-// Suspension is the current suspension of one account; the zero value is none.
+// Suspension is the last suspension of one account; the zero value is none. A
+// lifted one keeps its interval, because it still covers what was made in it.
 type Suspension struct {
 	From time.Time
 	// Until is zero for a suspension without an end.
@@ -153,20 +160,52 @@ const (
 	SuspendedByTeam   = "team"
 )
 
-// Covers reports whether the suspension is in force at the instant.
+// Covers reports whether something made at the instant was made during the
+// suspension.
 func (s Suspension) Covers(at time.Time) bool {
 	return !s.From.IsZero() && !at.Before(s.From) && (s.Until.IsZero() || at.Before(s.Until))
 }
 
-// Longest keeps the suspension that ends later, so that marking fraud never
-// shortens a suspension already in force.
+// InForce reports whether the suspension stops a command now. A suspension
+// never starts in the future: one that seems to was stored while the command
+// waited for the account, or by a host whose clock is ahead, and it counts.
+func (s Suspension) InForce(now time.Time) bool {
+	return !s.From.IsZero() && (s.Until.IsZero() || now.Before(s.Until))
+}
+
+// Replacing is the suspension that takes the place of the previous one. When
+// that one is still in force the start stays, so no moment is left out.
+func (s Suspension) Replacing(previous Suspension, now time.Time) Suspension {
+	if previous.InForce(now) && previous.From.Before(s.From) {
+		s.From = previous.From
+	}
+	return s
+}
+
+// Longest is Replacing, but keeps the suspension that ends later, so that
+// marking fraud never shortens a suspension already in force.
 func (s Suspension) Longest(other Suspension, now time.Time) Suspension {
 	switch {
-	case !other.Covers(now):
+	case !other.InForce(now):
 		return s
 	case other.Until.IsZero() && !s.Until.IsZero(), !s.Until.IsZero() && other.Until.After(s.Until):
 		return other
 	default:
+		return s.Replacing(other, now)
+	}
+}
+
+// Lifted ends the suspension now. One that already ended does not change, and
+// one that covered no moment leaves nothing.
+func (s Suspension) Lifted(now time.Time) Suspension {
+	now = now.Truncate(time.Microsecond) // what PostgreSQL keeps
+	switch {
+	case !s.InForce(now):
+		return s
+	case !now.After(s.From):
+		return Suspension{}
+	default:
+		s.Until = now
 		return s
 	}
 }

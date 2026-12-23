@@ -203,6 +203,9 @@ type shot struct {
 	policy   string
 	photo    int64
 	prices   map[string]int64
+	// The usual driver asks for the receipt, uploads and sends within a minute.
+	issued   time.Time // when the server gave the receipt
+	uploaded time.Time // when the upload began, so the life of the photo too
 }
 
 type sent struct {
@@ -229,7 +232,13 @@ func (w *world) store(s shot) sent {
 	if s.at.IsZero() {
 		s.at = w.now()
 	}
-	issued, window := s.at.Add(-time.Minute), 2*time.Minute
+	if s.issued.IsZero() {
+		s.issued = s.at.Add(-time.Minute)
+	}
+	if s.uploaded.IsZero() {
+		s.uploaded = s.at
+	}
+	issued, window := s.issued, 2*time.Minute
 	if s.external {
 		window = 10 * time.Minute
 	}
@@ -238,8 +247,8 @@ func (w *world) store(s shot) sent {
 	w.exec(`INSERT INTO evidence_sessions(id,contributor_ref,client_session_id,mime,declared_bytes,claimed_sha256,quarantine_key,status,expires_at,policy_version)
 		VALUES($1::uuid,$2,$1::text,'image/jpeg',1,'x','q/'||$1::text,'READY',$3,'v1')`, session, ref, issued.Add(day))
 	w.exec(`INSERT INTO evidence_objects(id,session_id,final_key,source_sha256,sanitized_sha256,width,height,dhash,bound_capture_id,created_at)
-		VALUES($1::uuid,$2,'f/'||$1::text,'x','x',1,1,$3,$4,$5)`, photo, session, s.photo, out.capture, s.at)
-	w.exec(`INSERT INTO evidence_final_outputs(final_key,session_id,sanitized_sha256,state,deadline_at) VALUES('f/'||$1::text,$2,'x','READY',$3)`, photo, session, issued.Add(day-time.Hour))
+		VALUES($1::uuid,$2,'f/'||$1::text,'x','x',1,1,$3,$4,$5)`, photo, session, s.photo, out.capture, s.uploaded)
+	w.exec(`INSERT INTO evidence_final_outputs(final_key,session_id,sanitized_sha256,state,deadline_at) VALUES('f/'||$1::text,$2,'x','READY',$3)`, photo, session, s.uploaded.Add(day))
 	w.exec(`INSERT INTO community_photo_captures(id,contributor_ref,key_id,client_capture_id,station_id,issued_at,camera_expires_at,expires_at,policy_version,presence_band)
 		VALUES($1::uuid,$2,$3,$1::text,$4,$5,$6,$7,$8,NULLIF($9,'-'))`, out.capture, ref, s.who.KeyID, s.station, issued, issued.Add(window), issued.Add(day), s.policy, s.presence)
 	for fuel, milli := range s.prices {
@@ -255,6 +264,17 @@ func (w *world) store(s shot) sent {
 
 func (w *world) decision(observation, state string, sequence int) {
 	w.exec(`INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version) VALUES($1,$2,$3,$4,'v1')`, newID(w), observation, sequence, state)
+}
+
+// purge deletes the stored photo of a receipt the way the evidence cleanup does.
+func (w *world) purge(capture string) {
+	w.exec(`UPDATE evidence_final_outputs f SET state='PURGED', purged_at=$2 FROM evidence_objects o WHERE o.final_key=f.final_key AND o.bound_capture_id=$1`, capture, w.now())
+	w.exec(`UPDATE evidence_objects SET final_deleted_at=$2 WHERE bound_capture_id=$1`, capture, w.now())
+}
+
+// block is the community decision of a moderator about a driver.
+func (w *world) block(p app.Principal) {
+	w.exec(`INSERT INTO trust_current(contributor_ref,tier) VALUES($1,'BLOCKED')`, "token-"+p.ContributorID)
 }
 
 // typed stores a validated price without a photo.

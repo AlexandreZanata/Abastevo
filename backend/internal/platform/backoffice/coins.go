@@ -191,7 +191,7 @@ func (s Suite) coinReview(ctx context.Context, session adminapp.Session, id stri
 		}
 	}
 	if account != own && row.State == string(coinsdomain.Pending) {
-		if open && row.ReviewState == string(coinsdomain.ReviewWaiting) {
+		if open && row.PhotoStored && row.ReviewState == string(coinsdomain.ReviewWaiting) {
 			out.Allowed = append(out.Allowed, decisionName(coinsapp.Approve))
 		}
 		out.Allowed = append(out.Allowed, decisionName(coinsapp.Reject), decisionName(coinsapp.Fraud))
@@ -407,7 +407,7 @@ func coinSuspension(row views.CoinAccountRow, now time.Time) *coinSuspensionView
 		return nil
 	}
 	held := coinsdomain.Suspension{From: row.SuspendedAt.Time, Until: row.SuspendedUntil.Time}
-	return &coinSuspensionView{Active: held.Covers(now), Reason: row.SuspensionReason, From: held.From.UTC(), Until: timeOrNil(row.SuspendedUntil)}
+	return &coinSuspensionView{Active: held.InForce(now), Reason: row.SuspensionReason, From: held.From.UTC(), Until: timeOrNil(row.SuspendedUntil)}
 }
 
 // writePrivateFile sends one private file that the browser may only show.

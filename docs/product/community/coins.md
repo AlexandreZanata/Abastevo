@@ -37,8 +37,10 @@ moderation decision or a ranking. The program is off until
   an account or a location. A signed account joins with one explicit command
   that records the terms version in force and the time, and may leave at any
   time. Another version is refused. Leaving stops earning and location checks at
-  once and keeps the balance. Joining again starts a new period: only a receipt
-  issued in the current period can become a visit.
+  once and keeps the balance: a price that is validated after leaving makes no
+  visit, also when its receipt is older, while a visit already recorded still
+  finishes. Joining again starts a new period: only a receipt issued in the
+  current period can become a visit.
 - **B-BR-COIN-02 — One account per installation.** Joining sends a random
   installation identifier that the app creates for this program and shares
   between the accounts of that phone. The server keeps only its SHA-256 digest.
@@ -74,18 +76,22 @@ moderation decision or a ranking. The program is off until
 - **B-BR-COIN-07 — Own station.** An account that holds a station
   representation, active or suspended, earns nothing at that station
   (`own-station`). A visit made or decided during a suspension of B-BR-COIN-13
-  earns nothing (`suspended`), and neither does one of an account whose
-  community trust is `BLOCKED` (`blocked`).
+  earns nothing (`suspended`), also when the team lifted the suspension in the
+  meantime. Neither does one of an account whose community trust is `BLOCKED`
+  (`blocked`); a block while the coins wait closes the visit too.
 - **B-BR-COIN-08 — Amount.** The server waits 10 minutes after the visit's first
   validated price, so the other fuels of the board arrive, and then decides
   once. It compares the visit with the validated, visible observations that
   other receipts sent before it and takes the highest line of the table that
   applies. The age belongs to the fuel, whatever the payment condition; a change
-  compares the exact price of the same fuel, unit and condition. A confirmation
-  counts only when exactly one person reported that price in the last 24 hours
-  and that person is another account; the driver's own report or one without an
-  account gives none. A visit without a line gives zero (`recent-price`). The
-  amount never changes afterwards, except to zero.
+  compares the exact price with the last one of the same fuel, unit and
+  condition. The driver's own reports without a photo are left out of that
+  comparison, and going back to a price that anybody reported in the last 24
+  hours is no change, so a driver gains nothing by typing a wrong price first. A
+  confirmation counts only when exactly one person reported that price in the
+  last 24 hours and that person is another account; the driver's own report or
+  one without an account gives none. A visit without a line gives zero
+  (`recent-price`). The amount never changes afterwards, except to zero.
 - **B-BR-COIN-09 — Limits.** An account is paid for at most 3 visits a day, one
   a day at the same station, 2 a week at the same station and 100 coins a week.
   Pending and credited visits count. The visit that crosses the weekly limit is
@@ -99,32 +105,38 @@ moderation decision or a ranking. The program is off until
   review while the account has fewer than 5 approved visits (`new-member`), when
   a rule above flags it, and in a 1-in-10 sample that the contributor cannot
   predict (`sample`).
-- **B-BR-COIN-11 — Photo window.** The photo exists for at most 24 hours, and
-  the program never extends that. The queue shows the first photos to expire
-  first. Opening a photo needs `coins.review`, is audited before the first byte,
-  is `no-store` and never shows a storage address. When the photo expires
-  without a decision, a visit flagged by B-BR-COIN-04, -05 or -06 closes with
-  zero coins (`review-expired`), and a visit that was only `new-member` or
-  `sample` continues to B-BR-COIN-12, because the team's delay is not the
-  driver's fault. It does not count as approved.
+- **B-BR-COIN-11 — Photo window.** The photo exists for at most 24 hours from
+  the start of its upload, and the program never extends that. The deletion
+  starts 2 hours earlier, so the review ends 22 hours after the upload began,
+  whatever the age of the receipt. An approval needs the stored photo. The queue
+  shows the first photos to expire first. Opening a photo needs `coins.review`,
+  is audited before the first byte, is `no-store` and never shows a storage
+  address. When the photo expires without a decision, a visit flagged by
+  B-BR-COIN-04, -05 or -06 closes with zero coins (`review-expired`), and a
+  visit that was only `new-member` or `sample` continues to B-BR-COIN-12,
+  because the team's delay is not the driver's fault. When the driver sent the
+  prices with less than 12 hours of the photo's review left, that delay is the
+  driver's: every visit that needed a review then closes with zero coins
+  (`review-expired`). A review without a decision does not count as approved.
 - **B-BR-COIN-12 — Release.** Coins stay pending for 48 hours from the receipt
   of the visit. They are released earlier when another joined account, near the
   same station and with its own photo, sends the same price for one of the same
   fuels, unless a review is still waiting. A confirming photo that was rejected,
-  marked as fraud, sent during a suspension or by a blocked driver, or found
-  similar without an approval, does not release. A dispute of the visit's prices
-  that is still open, for any reason except `PRICE_CHANGED`, holds the release
-  until the team closes the moderation case of that price. If every price of the
-  visit stops being `VALIDATED` and visible, the visit closes with zero coins
-  (`price-removed`).
+  marked as fraud, sent during a suspension or by a driver who was blocked then
+  or is now, or found similar without an approval, does not release. A dispute
+  of the visit's prices that is still open, for any reason except
+  `PRICE_CHANGED`, holds the release until the team closes the moderation case
+  of that price. If every price of the visit stops being `VALIDATED` and
+  visible, the visit closes with zero coins (`price-removed`).
 - **B-BR-COIN-13 — Decisions.** The team approves a visit, rejects it as an
   honest mistake (zero coins, no other effect) or marks fraud. Fraud closes
   every pending visit of the account, takes back the remaining balance and
   suspends earning and exchanging for a stated number of days or without an end.
-  A visit is credited only while no suspension lasts. Premium time already
-  received stays. Nobody decides a visit of the app account linked to them.
-  Every decision is audited in the same transaction and a closed visit never
-  reopens. The audit names the visit, not its station or account, so that
+  A visit is credited only while no suspension lasts. Lifting a suspension ends
+  it at that moment, and a new one that replaces it keeps its start. Premium
+  time already received stays. Nobody decides a visit of the app account linked
+  to them. Every decision is audited in the same transaction and a closed visit
+  never reopens. The audit names the visit, not its station or account, so that
   B-BR-COIN-20 still holds.
 
 ## Balance and exchange
@@ -136,8 +148,9 @@ moderation decision or a ranking. The program is off until
 - **B-BR-COIN-15 — First exchange.** The account must be at least 14 days old
   and have 5 credited visits on 3 different days (`first-exchange`). A balance
   below the price of the offer is refused (`insufficient-balance`), and so is an
-  exchange during a suspension (`suspended`). Leaving the program does not
-  prevent an exchange.
+  exchange during a suspension or while community trust is `BLOCKED`
+  (`suspended`). A block takes nothing from the balance, and the exchange is
+  possible again when it ends. Leaving the program does not prevent an exchange.
 - **B-BR-COIN-16 — Exchange.** A signed command with an operation ID exchanges
   100 coins for 7 days. Ledger entry and Premium time commit together, and a
   repeated operation returns the first result. Time is added to the later of now
@@ -145,8 +158,11 @@ moderation decision or a ranking. The program is off until
   While the account has Premium from a store, the web or the team, the exchange
   is refused (`premium-active`), so that coins are not spent on days the driver
   already has. Coin time is a source `coins` of the same PRO bundle in the
-  status read. It does not extend, replace or end another source, does not use
-  the free month and is not a purchase.
+  status read, and it unlocks the bundle also while no store is configured. A
+  purchase that gives no access, such as a refunded one, never sets the end of
+  the status read. Coin time does not extend, replace or end another source, does
+  not use the free month and is not a purchase: it does not close the offer to
+  subscribe.
 - **B-BR-COIN-17 — Not money.** Coins are never sold, transferred, exchanged for
   cash or drawn by lot, and no ranking gives a prize. They do not expire while
   `coins-v1` is in force. The team may end the program with notice.

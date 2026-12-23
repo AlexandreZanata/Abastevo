@@ -54,6 +54,11 @@ func decide(ctx context.Context, q *qcoins.Queries, d app.Decision, now time.Tim
 		if visit.ReviewState != string(domain.ReviewWaiting) || !now.Before(visit.ReviewDeadline.Time) {
 			return app.DecisionResult{}, domain.ErrReviewNotReady
 		}
+		if stored, err := q.PhotoStored(ctx, qcoins.PhotoStoredParams{CaptureID: visit.CaptureID, Now: stamp(now)}); err != nil {
+			return app.DecisionResult{}, err
+		} else if !stored {
+			return app.DecisionResult{}, domain.ErrReviewNotReady
+		}
 		return result, one(q.ApproveVisit(ctx, qcoins.ApproveVisitParams{ID: visit.ID, DecidedBy: d.Reviewer, Now: stamp(now)}))
 	}
 	reason, review := domain.ReasonRejected, domain.ReviewRejected
@@ -115,14 +120,18 @@ func (s *Store) SetSuspension(ctx context.Context, tx pgx.Tx, c app.SuspensionCh
 	} else if err != nil {
 		return known(err)
 	}
-	if _, found, err := member(ctx, q, c.AccountID); err != nil {
+	row, found, err := member(ctx, q, c.AccountID)
+	if err != nil {
 		return known(err)
-	} else if !found {
+	}
+	if !found {
 		return domain.ErrNotFound
 	}
-	var held domain.Suspension
-	if !c.Lift {
-		held = newSuspension(now, c.Days, domain.SuspendedByTeam)
+	held := suspension(row)
+	if c.Lift {
+		held = held.Lifted(now)
+	} else {
+		held = newSuspension(now, c.Days, domain.SuspendedByTeam).Replacing(held, now)
 	}
 	return known(saveSuspension(ctx, q, c.AccountID, held, now))
 }

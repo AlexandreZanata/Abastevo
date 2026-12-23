@@ -99,7 +99,11 @@ func (s *Store) exchangeFacts(ctx context.Context, tx pgx.Tx, q *qcoins.Queries,
 		AccountCreatedAt: created.Time.UTC(), CreditedVisits: int(totals.CreditedVisits), CreditedDays: int(totals.CreditedDays),
 	}
 	if found {
-		facts.Balance, facts.Suspended = int(row.Balance), suspension(row).Covers(now)
+		blocked, err := q.AccountBlocked(ctx, uid(accountID))
+		if err != nil {
+			return domain.ExchangeFacts{}, qcoins.VisitTotalsRow{}, none, err
+		}
+		facts.Balance, facts.Suspended = int(row.Balance), blocked || suspension(row).InForce(now)
 		none = membership(row, now)
 	}
 	if facts.OtherPremium, err = s.Premium.OtherPremiumActive(ctx, tx, accountID, now); err != nil {

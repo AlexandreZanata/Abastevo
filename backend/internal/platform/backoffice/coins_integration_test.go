@@ -179,6 +179,11 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 	if p.scan(opened) != "1" {
 		t.Fatal("a refused opening was recorded as opened")
 	}
+	// Without the photo nobody approves, although its time did not end.
+	if gone := p.call(reviewer, "GET", coinReviews+"/"+visitID(3), nil, 200); gone["photo_available"] != false || !slices.Equal(gone["allowed"].([]any), []any{"reject", "fraud"}) {
+		t.Fatalf("photo deleted early %v", gone)
+	}
+	p.refused(reviewer, "POST", coinReviews+"/"+visitID(3)+"/decide", because(map[string]any{"decision": "approve"}), 409, "coins.review-not-ready")
 
 	// Without the permission nothing is read, counted or said.
 	other, reads := p.employee("Outra área", "", "claims.read", "claims.documents", "accounts.read"), photos.reads
@@ -326,10 +331,14 @@ func TestCoinAccounts_COIN13_Suspension(t *testing.T) {
 	if held["until"] == nil {
 		t.Fatalf("seven days %v", held)
 	}
-	if got := p.call(who, "POST", path+"/suspension", because(map[string]any{"action": "lift"}), 200); got["suspension"] != nil {
-		t.Fatalf("lifted %v", got)
+	// A lifted suspension keeps its interval: it still covers what was made
+	// during it (B-BR-COIN-07).
+	lifted := p.call(who, "POST", path+"/suspension", because(map[string]any{"action": "lift"}), 200)
+	contract(t, "AdminCoinSuspensionChanged", lifted)
+	if was := lifted["suspension"].(map[string]any); was["active"] != false || was["from"] != held["from"] || was["until"] == nil || was["until"] == held["until"] {
+		t.Fatalf("lifted %v", lifted)
 	}
-	if got := p.scan(`SELECT string_agg(concat_ws(' ',COALESCE(before->'suspension'->>'active','none'),COALESCE(after->'suspension'->>'active','none')),', ' ORDER BY id) FROM admin_audit_events WHERE action='admin.coin-account.suspension'`); got != "none true, true true, true none" {
+	if got := p.scan(`SELECT string_agg(concat_ws(' ',COALESCE(before->'suspension'->>'active','none'),COALESCE(after->'suspension'->>'active','none')),', ' ORDER BY id) FROM admin_audit_events WHERE action='admin.coin-account.suspension'`); got != "none true, true true, true false" {
 		t.Fatalf("audit %q", got)
 	}
 	if got := p.scan(`SELECT balance::text FROM coin_accounts WHERE account_id=$1`, driver); got != "40" || p.visit(1) != "PENDING 20 - WAITING" {
