@@ -43,6 +43,10 @@
                 "value": "768MiB"
               },
               {
+                "name": "ANPFUEL_GITHUB_REPO",
+                "value": "AlexandreZanata/Abastevo"
+              },
+              {
                 "name": "ANPFUEL_PUBLIC_CACHE_MB",
                 "value": "32"
               },

@@ -265,6 +265,12 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(0<int(env["ANPFUEL_PUBLIC_CACHE_MB"])<=64)
         self.assertGreaterEqual(int(env["ANPFUEL_PUBLIC_READS_PER_SECOND"]),10)
 
+    def test_contributor_pages_know_their_repository(self):
+        # Without it every contributor list answers 503 (B-BR-CTB-01).
+        [api]=[c for c in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"] if c["name"]=="api"]
+        env={e["name"]:e.get("value") for e in api["env"]}
+        self.assertEqual(env.get("ANPFUEL_GITHUB_REPO"),"AlexandreZanata/Abastevo")
+
     def test_monitoring_cronjob_is_isolated_and_read_only(self):
         # The alert evaluator reads the database through its own read-only
         # login (infra/db/monitoring-role.sql) and a two-key secret; it never
