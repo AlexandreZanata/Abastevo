@@ -183,7 +183,18 @@ class PinProjection(visualScale: Double = 1.35) {
                 return null
             }
         }
-        val (sx, sy) = rotate(pin.longitude - center.x, mercatorY(pin.latitude) - center.y, -angle)
+        return toScreen(pin, center, origin)
+    }
+
+    /**
+     * Another place at the same moment as the last [project]. It never judges
+     * the projection by itself: null whenever [project] would not place a pin.
+     */
+    fun locate(place: MapCenter, view: MapLiveView, origin: MapPixel): MapPixel? =
+        if (isValid && zoom == null && view.epoch == epoch) toScreen(place, view.center.mercator(), origin) else null
+
+    private fun toScreen(place: MapCenter, center: Mercator, origin: MapPixel): MapPixel {
+        val (sx, sy) = rotate(place.longitude - center.x, mercatorY(place.latitude) - center.y, -angle)
         return MapPixel(origin.x + sx / unitsPerPixel, origin.y - sy / unitsPerPixel)
     }
 
@@ -448,6 +459,9 @@ class FocusPinTracker(visualScale: Double = 1.35) {
         projection.touch(touch, view, origin)
         quietFrames = 0
     }
+
+    /** Places next to the focused one, right after [frame] with the same [view]. */
+    fun locate(place: MapCenter, view: MapLiveView, origin: MapPixel): MapPixel? = projection.locate(place, view, origin)
 
     fun frame(pin: MapCenter, view: MapLiveView, origin: MapPixel, nowMillis: Long): MapPixel? {
         quietFrames = if (view.center == lastCenter) quietFrames + 1 else 0

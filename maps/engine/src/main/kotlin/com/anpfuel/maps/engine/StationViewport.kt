@@ -12,11 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -107,7 +107,28 @@ fun FocusedPriceLabel(
     camera: LiveMapCamera?,
     modifier: Modifier = Modifier,
 ) {
-    var at by remember(tracker) { mutableStateOf<MapPixel?>(null) }
+    val at by rememberPinPositions(pin, emptyList(), tracker, surface, camera)
+    val shown = at?.get(pin)
+    if (price != null && shown != null) {
+        StationPriceLabel(price, IntOffset(shown.x.roundToInt(), shown.y.roundToInt()), visible, modifier)
+    }
+}
+
+/**
+ * Where [focus] and each of [others] are on the surface now, frame by
+ * frame while the map moves. Null while the projection cannot know: nothing
+ * is ever drawn away from its place. [tracker] is told by the caller when the
+ * engine centres [focus].
+ */
+@Composable
+fun rememberPinPositions(
+    focus: MapCenter,
+    others: List<MapCenter>,
+    tracker: FocusPinTracker,
+    surface: IntSize,
+    camera: LiveMapCamera?,
+): State<Map<MapCenter, MapPixel>?> {
+    val at = remember(tracker) { mutableStateOf<Map<MapCenter, MapPixel>?>(null) }
     val origin by rememberUpdatedState(MapPixel(surface.width / 2.0, surface.height / 2.0))
     val wake = remember(tracker) { Channel<Unit>(Channel.CONFLATED) }
     DisposableEffect(tracker, camera) {
@@ -117,19 +138,23 @@ fun FocusedPriceLabel(
         }
         onDispose { camera?.setSurfaceTouchObserver(null) }
     }
-    LaunchedEffect(tracker, camera, pin) {
+    LaunchedEffect(tracker, camera, focus, others) {
         if (camera == null) return@LaunchedEffect
         while (true) {
             val view = camera.liveView()
-            at = view?.let { tracker.frame(pin, it, origin, SystemClock.uptimeMillis()) }
+            at.value = view?.let { live ->
+                tracker.frame(focus, live, origin, SystemClock.uptimeMillis())?.let { pinned ->
+                    buildMap {
+                        others.forEach { place -> tracker.locate(place, live, origin)?.let { put(place, it) } }
+                        put(focus, pinned)
+                    }
+                }
+            }
             // Frame by frame only while the camera may move; never spin without an engine.
             if (view != null && tracker.awake) withFrameNanos { } else withTimeoutOrNull(IDLE_POLL_MS) { wake.receive() }
         }
     }
-    val shown = at
-    if (price != null && shown != null) {
-        StationPriceLabel(price, IntOffset(shown.x.roundToInt(), shown.y.roundToInt()), visible, modifier)
-    }
+    return at
 }
 
 /**
