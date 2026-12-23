@@ -588,6 +588,8 @@
 		EB3757D3850DCD922545A414 /* PageStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2B0840C0A93654BB6AE8139 /* PageStack.swift */; };
 		A436FE3D4CB3558FD335D219 /* OpenPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36FB0E7BE41F0D7C5385DDB5 /* OpenPages.swift */; };
 		3242A177E74C3B447A1C6740 /* PageStackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4F1C4526FFB51A4B4EC525F /* PageStackTests.swift */; };
+		F15B043A6CB609A3ACFBAF5F /* PendingPublicName.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24750EEE1A84B7018DCF7399 /* PendingPublicName.swift */; };
+		24664077C48B00024B577771 /* PendingPublicNameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30839062B412E38EE00900BC /* PendingPublicNameTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1210,6 +1212,8 @@
 		D2B0840C0A93654BB6AE8139 /* PageStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageStack.swift; sourceTree = "<group>"; };
 		36FB0E7BE41F0D7C5385DDB5 /* OpenPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenPages.swift; sourceTree = "<group>"; };
 		A4F1C4526FFB51A4B4EC525F /* PageStackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageStackTests.swift; sourceTree = "<group>"; };
+		24750EEE1A84B7018DCF7399 /* PendingPublicName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingPublicName.swift; sourceTree = "<group>"; };
+		30839062B412E38EE00900BC /* PendingPublicNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingPublicNameTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */

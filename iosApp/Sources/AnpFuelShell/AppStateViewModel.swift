@@ -63,7 +63,11 @@ public final class AppStateViewModel: ObservableObject {
     // Auth & Identity
     @Published public var authFlowState: AuthFlowState = .loggedOut
     @Published public var signedInAlias: String?
+    /// What a sign-out or a deletion left to say on the account page.
     @Published public var authStatusMessage: String?
+    /// Grows with each finished sign-in, also when the same account signs in again.
+    @Published private(set) var signIns = 0
+    private var signOutLeftData = false
     @Published public private(set) var isAuthWorking = false
 
     // Location & Map
@@ -1008,13 +1012,13 @@ public final class AppStateViewModel: ObservableObject {
 
     public func loginWithAccountKey(_ rawKey: String) {
         let flow = authFlow
+        accountAccess.clearError()
         runAuth({ flow.loginWithKey(rawKey: rawKey) }) { viewModel, result in
             switch result {
             case .ok:
-                viewModel.authStatusMessage = String(localized: "auth.key.restored")
                 viewModel.completeSignIn()
             case .err(let verdict):
-                viewModel.authStatusMessage = Self.authErrorMessage(for: verdict)
+                viewModel.accountAccess.show(AccountAccessError(verdict: verdict))
             }
         }
     }
@@ -1038,23 +1042,24 @@ public final class AppStateViewModel: ObservableObject {
 
     public func completeAppleSignIn(identityToken: Data?, authorizationCode: Data?) {
         guard let rawNonce = pendingAppleNonce else {
-            authStatusMessage = String(localized: "auth.apple.startFailed")
+            accountAccess.show(.appleNotStarted)
             return
         }
         pendingAppleNonce = nil
         guard let tokenData = identityToken,
               let idToken = String(data: tokenData, encoding: .utf8),
               !idToken.isEmpty else {
-            authStatusMessage = String(localized: "auth.apple.tokenMissing")
+            accountAccess.show(.appleWithoutToken)
             return
         }
         guard !isOfflineSimulation else {
-            authStatusMessage = String(localized: "auth.apple.connect")
+            accountAccess.show(.offline)
             return
         }
         let code = authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
         let hasKeyAccount = authFlow.currentKey() != nil
         let flow = authFlow
+        accountAccess.clearError()
         runAuth({
             flow.loginWithProvider(
                 provider: PortableAuth.providerApple,
@@ -1064,32 +1069,34 @@ public final class AppStateViewModel: ObservableObject {
             )
         }) { viewModel, result in
             switch result {
-            case .ok(let outcome):
-                viewModel.authStatusMessage = outcome.created ? String(localized: "auth.apple.accountCreated") : String(localized: "auth.apple.signedIn")
+            case .ok:
                 viewModel.completeSignIn()
             case .err(let verdict):
-                if verdict == AuthFlow.clientInvalid && hasKeyAccount {
-                    viewModel.authStatusMessage = String(localized: "auth.apple.keyAccountActive")
-                } else {
-                    viewModel.authStatusMessage = Self.authErrorMessage(for: verdict)
-                }
+                viewModel.accountAccess.show(
+                    verdict == AuthFlow.clientInvalid && hasKeyAccount ? .keyAccountActive : AccountAccessError(verdict: verdict)
+                )
             }
         }
     }
 
     public func failAppleSignIn(cancelled: Bool) {
         pendingAppleNonce = nil
-        authStatusMessage = cancelled ? String(localized: "auth.apple.cancelled") : String(localized: "auth.apple.deviceUnavailable")
+        if cancelled { accountAccess.clearError() } else { accountAccess.show(.appleUnavailable) }
     }
 
-    /// Mirrors Android AuthViewModel; provider refusals share one public message.
-    private static func authErrorMessage(for verdict: String) -> String {
-        AccountAccessCopy.message(for: AccountAccessError(verdict: verdict))
+    /// The sign-in page opens without old messages. Private data that a sign-out could not erase is still said there,
+    /// because that sign-out closed the account page.
+    func beginSignIn() {
+        accountAccess.clearError()
+        if !signOutLeftData { authStatusMessage = nil }
     }
 
     /// After any login: refresh the visible state, then register and bind the device key for owner-signed writes.
     func completeSignIn() {
         rehydrateAuth()
+        authStatusMessage = nil
+        signOutLeftData = false
+        signIns += 1
         identity.afterSignIn()
         premiumStore.foregrounded()
     }
@@ -1138,6 +1145,7 @@ public final class AppStateViewModel: ObservableObject {
         let flow = authFlow
         runAuth({ flow.logout() }) { viewModel, _ in
             viewModel.rehydrateAuth()
+            viewModel.signOutLeftData = !(cleanup.savedMap && cleanup.estimates)
             viewModel.authStatusMessage = cleanup.savedMap && cleanup.estimates
                 ? String(localized: "auth.account.signedOutPurged")
                 : String(localized: "account.map_preferences.logout_cleanup_failed")
@@ -1145,6 +1153,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func deleteAccountAndPurge() {
+        authStatusMessage = nil
         guard !isOfflineSimulation, let ownerId = currentAccountIdOrNil else {
             authStatusMessage = String(localized: "auth.delete.connect")
             return

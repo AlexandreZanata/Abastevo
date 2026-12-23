@@ -4,6 +4,7 @@ import AnpFuelCore
 
 /// Signed-out access: Sign in with Apple, the account key, verified sign-up and key recovery.
 /// Passwordless e-mail login has retired; an e-mail code only proves the address in a journey.
+/// It closes itself after a sign-in, so the page that asked for it is back on the screen.
 public struct AuthSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
@@ -24,14 +25,17 @@ public struct AuthSheetView: View {
                         IssuedKeySection(access: access, issued: issued, isWorking: viewModel.isAuthWorking) {
                             access.continueAfterIssuedKey { dismiss() }
                         }
-                        AccountAccessErrorSection(error: access.error) { access.clearError() }
-                        AuthProgress(viewModel: viewModel)
+                        AuthProgress(viewModel: viewModel, access: access)
+                    }
+                } else if access.asksName(on: viewModel) {
+                    CardPage {
+                        PublicNameForm(viewModel: viewModel, access: access, initialName: access.suggestedName, onSaved: { dismiss() })
                     }
                 } else {
                     ScrollView {
                         FormCard {
                             AccountAccessHeading()
-                            if case .loggedOut = viewModel.authFlowState {
+                            if GoogleSignInControl.isConfigured, case .loggedOut = viewModel.authFlowState {
                                 GoogleSignInControl(viewModel: viewModel, access: access, mode: .login)
                             }
                             AppleSignInSection(viewModel: viewModel)
@@ -42,9 +46,11 @@ public struct AuthSheetView: View {
                             }
                             .buttonStyle(.abastevoWideFilled)
                             RowDivider().padding(.vertical, 4)
-                            Text(String(localized: "android.auth_google_existing_key_hint"))
-                                .font(.bodyMedium)
-                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                            if GoogleSignInControl.isConfigured {
+                                Text(String(localized: "android.auth_google_existing_key_hint"))
+                                    .font(.bodyMedium)
+                                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                            }
                             NavigationLink {
                                 AccountKeyLoginView(viewModel: viewModel, access: access)
                             } label: {
@@ -57,7 +63,7 @@ public struct AuthSheetView: View {
                                 IconLabel(title: String(localized: "android.auth_lost_key"), icon: "lock_reset")
                             }
                             .buttonStyle(.abastevoWideOutlined)
-                            AuthProgress(viewModel: viewModel)
+                            AuthProgress(viewModel: viewModel, access: access)
                         }
                         .frame(maxWidth: 520)
                         .frame(maxWidth: .infinity)
@@ -73,6 +79,11 @@ public struct AuthSheetView: View {
                         .disabled(viewModel.isAuthWorking)
                 }
             }
+        }
+        .onAppear { viewModel.beginSignIn() }
+        .onDisappear { access.clearError() }
+        .onChange(of: viewModel.signIns) { _, _ in
+            if access.shownKey(host: viewModel) == nil, !access.asksName(on: viewModel) { dismiss() }
         }
         // A new key stays on screen until Continue; a swipe must not hide its only display.
         .interactiveDismissDisabled(shownKey != nil || viewModel.isAuthWorking)
@@ -110,7 +121,7 @@ private struct AccountKeyLoginView: View {
                     IconLabel(title: String(localized: "android.auth_lost_key"), icon: "lock_reset")
                 }
                 .buttonStyle(.abastevoWideOutlined)
-                AuthProgress(viewModel: viewModel)
+                AuthProgress(viewModel: viewModel, access: access)
                 if !viewModel.isAuthWorking {
                     Button(String(localized: "android.action_back")) { dismiss() }.buttonStyle(.abastevoWideOutlined)
                 }
@@ -123,6 +134,9 @@ private struct AccountKeyLoginView: View {
         .scrollDismissesKeyboard(.interactively)
         .disabled(viewModel.isAuthWorking)
         .pageTitle(String(localized: "android.auth_title"))
+        .onChange(of: key) { _, _ in access.clearError() }
+        // A refused key is not said again on the first page.
+        .onDisappear { access.clearError() }
     }
 
     private func signIn() {
@@ -133,35 +147,54 @@ private struct AccountKeyLoginView: View {
 
 private struct AuthProgress: View {
     @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var access: AccountAccessModel
 
     var body: some View {
         if viewModel.isAuthWorking { DownloadBar(fraction: nil) }
-        if let message = viewModel.authStatusMessage { Text(message).font(.bodyMedium) }
+        AccountAccessErrorSection(error: access.error) { access.clearError() }
+        if let message = viewModel.authStatusMessage {
+            AccountAccessProblem(text: message) { viewModel.authStatusMessage = nil }
+        }
     }
 }
 
 public struct AccountManagementSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject private var access: AccountAccessModel
     @State private var confirmDelete = false
     @State private var asksSignOut = false
     @State private var keyBackup: AuthKeyBackup?
+
+    init(viewModel: AppStateViewModel) {
+        self.viewModel = viewModel
+        _access = ObservedObject(wrappedValue: viewModel.accountAccess)
+    }
+
+    /// A Google account names itself before anything else of the account shows, also on a later opening.
+    private var asksName: Bool { access.asksName(on: viewModel) }
 
     public var body: some View {
         NavigationStack {
             CardPage(spacing: 16) {
                 if viewModel.currentAccountIdOrNil == nil {
                     AccountGuestCard { viewModel.activeSheet = .auth }
+                } else if asksName {
+                    PublicNameForm(viewModel: viewModel, access: access, initialName: access.suggestedName, onSaved: {})
                 } else {
                     AccountEntries(viewModel: viewModel)
                     AccountProfileSection(viewModel: viewModel, access: viewModel.accountAccess)
                     if let keyBackup { AccountKeyCard(access: viewModel.accountAccess, backup: keyBackup) }
                 }
-                if let alias = viewModel.signedInAlias {
+                if let alias = viewModel.signedInAlias, !asksName {
                     AccountExportSection(viewModel: viewModel, alias: alias)
                 }
-                if let message = viewModel.authStatusMessage { PageNotice(text: message) }
-                if viewModel.currentAccountIdOrNil != nil {
+                if let message = viewModel.authStatusMessage {
+                    NoticeRow(text: message, actionLabel: String(localized: "android.action_dismiss")) {
+                        viewModel.authStatusMessage = nil
+                    }
+                }
+                if viewModel.currentAccountIdOrNil != nil, !asksName {
                     RowsCard {
                         SettingsRow(icon: "logout", title: String(localized: "android.auth_logout")) { asksSignOut = true }
                         RowDivider()

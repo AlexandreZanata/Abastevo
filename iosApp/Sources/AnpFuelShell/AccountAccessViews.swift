@@ -31,6 +31,10 @@ enum AccountAccessCopy {
         case .providerEmailInUse: return String(localized: "android.auth_error_provider_email_in_use")
         case .revendasRenewal: return String(localized: "android.auth_error_revendas_renewal")
         case .pautaRenewal: return String(localized: "android.auth_error_pauta_renewal")
+        case .appleNotStarted: return String(localized: "auth.apple.startFailed")
+        case .appleWithoutToken: return String(localized: "auth.apple.tokenMissing")
+        case .appleUnavailable: return String(localized: "auth.apple.deviceUnavailable")
+        case .keyAccountActive: return String(localized: "auth.apple.keyAccountActive")
         case .unknown: return String(localized: "android.auth_error_unknown")
         }
     }
@@ -38,21 +42,29 @@ enum AccountAccessCopy {
 
 /// Shows a refusal below a form, in the error color, with a way to put it away.
 struct AccountAccessErrorSection: View {
-    @Environment(\.colorScheme) private var scheme
     let error: AccountAccessError?
-    var dismiss: (() -> Void)?
+    let dismiss: () -> Void
 
     var body: some View {
-        if let error {
-            Text(AccountAccessCopy.message(for: error))
-                .font(.bodyMedium)
-                .foregroundStyle(AbastevoTheme.error(scheme))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.updatesFrequently)
-            if let dismiss {
-                Button(String(localized: "android.action_dismiss"), action: dismiss).buttonStyle(.abastevoWideOutlined)
-            }
-        }
+        if let error { AccountAccessProblem(text: AccountAccessCopy.message(for: error), dismiss: dismiss) }
+    }
+}
+
+/// VoiceOver goes to the text when it shows, as Android's live region reads it.
+struct AccountAccessProblem: View {
+    @Environment(\.colorScheme) private var scheme
+    @AccessibilityFocusState private var focused: Bool
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        Text(text)
+            .font(.bodyMedium)
+            .foregroundStyle(AbastevoTheme.error(scheme))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityFocused($focused)
+            .onAppear { focused = true }
+        Button(String(localized: "android.action_dismiss"), action: dismiss).buttonStyle(.abastevoWideOutlined)
     }
 }
 
@@ -156,6 +168,8 @@ struct AccountCodeJourneyView: View {
                 access.begin(journey)
             }
         }
+        // Google answered from this page and its name is confirmed on the first one.
+        .onChange(of: access.asksName(on: viewModel)) { _, asks in if asks { dismiss() } }
     }
 
     @ViewBuilder
@@ -163,9 +177,11 @@ struct AccountCodeJourneyView: View {
         switch journey {
         case .signUp:
             AccountAccessHeading(signUp: true)
-            GoogleSignInControl(viewModel: viewModel, access: access, mode: .registration)
-            RowDivider()
-            Text(String(localized: "android.auth_signup_with_email")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            if GoogleSignInControl.isConfigured {
+                GoogleSignInControl(viewModel: viewModel, access: access, mode: .registration)
+                RowDivider()
+                Text(String(localized: "android.auth_signup_with_email")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            }
             nameField
         case .recovery:
             heading(String(localized: "android.auth_lost_key"))
@@ -252,6 +268,8 @@ struct AccountReauthenticationSection: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var access: AccountAccessModel
 
+    private var providers: Set<String> { access.profile?.providers ?? [] }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "android.auth_reauthenticate_title"))
@@ -270,10 +288,14 @@ struct AccountReauthenticationSection: View {
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(viewModel.isAuthWorking || access.keyEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            if access.profile?.providers.contains(PortableAuth.providerGoogle) == true {
-                GoogleSignInControl(viewModel: viewModel, access: access, mode: .reauthenticate)
+            if providers.contains(PortableAuth.providerGoogle) {
+                if GoogleSignInControl.isConfigured {
+                    GoogleSignInControl(viewModel: viewModel, access: access, mode: .reauthenticate)
+                } else if access.profile?.hasAccountKey == false, !providers.contains(PortableAuth.providerApple) {
+                    Text(String(localized: "android.auth_google_proof_unavailable")).font(.bodyMedium).foregroundStyle(.secondary)
+                }
             }
-            if access.profile?.providers.contains(PortableAuth.providerApple) == true {
+            if providers.contains(PortableAuth.providerApple) {
                 AppleReauthenticationButton(viewModel: viewModel, access: access)
             }
         }
@@ -321,47 +343,58 @@ struct PublicNameEditView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var access: AccountAccessModel
+    let initialName: String
+
+    var body: some View {
+        CardPage {
+            PublicNameForm(viewModel: viewModel, access: access, initialName: initialName, leave: { dismiss() }, onSaved: { dismiss() })
+        }
+        .pageTitle(String(localized: "android.account_screen_title"))
+    }
+}
+
+/// The name of an account. Without a way to leave it confirms the name of a new Google account, as Android's last step.
+struct PublicNameForm: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var access: AccountAccessModel
+    let leave: (() -> Void)?
+    let onSaved: () -> Void
     @State private var name: String
 
-    /// A new account made with Google confirms its public name before anything shows it.
-    private var needsConfirmation: Bool {
-        guard let profile = access.profile else { return false }
-        return !profile.profileComplete && profile.providers.contains(PortableAuth.providerGoogle)
-    }
-
-    init(viewModel: AppStateViewModel, access: AccountAccessModel, initialName: String) {
+    init(
+        viewModel: AppStateViewModel, access: AccountAccessModel, initialName: String,
+        leave: (() -> Void)? = nil, onSaved: @escaping () -> Void
+    ) {
         self.viewModel = viewModel
         self.access = access
+        self.leave = leave
+        self.onSaved = onSaved
         _name = State(initialValue: initialName)
     }
 
     var body: some View {
-        CardPage {
-            FormCard {
-                Text(needsConfirmation ? String(localized: "android.auth_confirm_public_name") : String(localized: "android.auth_edit_name"))
-                    .font(.headlineSmall)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 4) {
-                    FormField(String(localized: "android.auth_public_name"), text: $name)
-                        .textContentType(.name)
-                        .autocorrectionDisabled()
-                    Text(String(localized: "android.auth_name_helper")).font(.bodySmall).foregroundStyle(.secondary)
-                }
-                Button(String(localized: "android.auth_save_name")) {
-                    access.saveName(name) { dismiss() }
-                }
+        FormCard {
+            Text(leave == nil ? String(localized: "android.auth_confirm_public_name") : String(localized: "android.auth_edit_name"))
+                .font(.headlineSmall)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 4) {
+                FormField(String(localized: "android.auth_public_name"), text: $name)
+                    .textContentType(.name)
+                    .autocorrectionDisabled()
+                Text(String(localized: "android.auth_name_helper")).font(.bodySmall).foregroundStyle(.secondary)
+            }
+            Button(String(localized: "android.auth_save_name")) { access.saveName(name, onSaved: onSaved) }
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(viewModel.isAuthWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                AccountAccessErrorSection(error: access.error) { access.clearError() }
-                if viewModel.isAuthWorking {
-                    DownloadBar(fraction: nil)
-                } else {
-                    Button(String(localized: "android.action_back")) { dismiss() }.buttonStyle(.abastevoWideOutlined)
-                }
+            AccountAccessErrorSection(error: access.error) { access.clearError() }
+            if viewModel.isAuthWorking {
+                DownloadBar(fraction: nil)
+            } else if let leave {
+                Button(String(localized: "android.action_back"), action: leave).buttonStyle(.abastevoWideOutlined)
             }
         }
-        .pageTitle(String(localized: "android.account_screen_title"))
         .onAppear { access.clearError() }
+        .onChange(of: name) { _, _ in access.clearError() }
     }
 }
 
@@ -474,15 +507,19 @@ struct GoogleSignInControl: View {
     let mode: GoogleLoginMode
     #if os(iOS) && canImport(AuthenticationServices) && canImport(UIKit)
     @StateObject private var browser = GoogleAuthenticationBrowser()
-    @AccessibilityFocusState private var messageFocused: Bool
 
-    private var configuration: GoogleClientConfiguration? {
+    private static let configuration: GoogleClientConfiguration? = {
         guard let ios = Bundle.main.object(forInfoDictionaryKey: "AbastevoGoogleIOSClientID") as? String,
               let server = Bundle.main.object(forInfoDictionaryKey: "AbastevoGoogleServerClientID") as? String else {
             return nil
         }
         return GoogleClientConfiguration(ios: ios, server: server)
-    }
+    }()
+
+    /// A build without its client IDs shows nothing of Google, as on Android.
+    static var isConfigured: Bool { configuration != nil }
+    #else
+    static let isConfigured = false
     #endif
 
     var body: some View {
@@ -490,7 +527,7 @@ struct GoogleSignInControl: View {
         let context = access.googleContext(for: mode)
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                guard let configuration, let context else { return }
+                guard let configuration = Self.configuration, let context else { return }
                 browser.start(configuration, context: context, access: access)
             } label: {
                 HStack(spacing: 10) {
@@ -508,29 +545,23 @@ struct GoogleSignInControl: View {
                 .foregroundStyle(Color(red: 0.12, green: 0.12, blue: 0.12))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(.white, in: RoundedRectangle(cornerRadius: 20))
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color(white: 0.45), lineWidth: 1))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0x747775), lineWidth: 1))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(configuration == nil || context == nil || browser.working)
+            .disabled(context == nil || browser.working)
             .background(GoogleWindowReference(browser: browser).allowsHitTesting(false))
             if browser.working {
                 ProgressView()
                 Button(String(localized: "android.action_cancel")) { browser.stop() }
                     .buttonStyle(.borderless)
             }
-            if configuration == nil {
-                Text(String(localized: "auth.google.unconfigured")).font(.bodySmall).foregroundStyle(.secondary)
-            } else if viewModel.isOfflineSimulation || viewModel.snapshot.apiEnvironment != .staging {
+            if viewModel.isOfflineSimulation || viewModel.snapshot.apiEnvironment != .staging {
                 Text(AccountAccessCopy.message(for: .offline)).font(.bodySmall).foregroundStyle(.secondary)
             } else if let message = browser.message {
-                Text(message).foregroundStyle(.red)
-                    .accessibilityFocused($messageFocused)
-                    .onAppear { messageFocused = true }
-                Button(String(localized: "android.feed_close")) { browser.message = nil }
-                    .buttonStyle(.borderless)
+                AccountAccessProblem(text: message) { browser.message = nil }
             } else if mode == .registration {
                 Text(String(localized: "android.auth_google_existing_key_hint")).font(.bodyMedium).foregroundStyle(.secondary)
             }

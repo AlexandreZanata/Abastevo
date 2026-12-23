@@ -43,7 +43,7 @@ public final class AccountAccessModel: ObservableObject {
     @Published public private(set) var isLoadingProfile = false
     @Published public private(set) var freshProofAccepted = false
     @Published private(set) var googleLinkNeedsProof = false
-    @Published private(set) var pendingGoogleName = ""
+    @Published private(set) var pendingName: PendingPublicName?
 
     /// Which key the device owner unlocked, as a digest. Memory only.
     private var unlockedKey: String?
@@ -95,8 +95,20 @@ public final class AccountAccessModel: ObservableObject {
     }
 
     public func clearError() {
-        error = nil
+        if error != nil { error = nil }
     }
+
+    /// A refusal of a sign-in that this model does not run itself: the key and Apple.
+    func show(_ refusal: AccountAccessError) {
+        error = refusal
+    }
+
+    /// Whether the signed-in Google account still has to confirm its public name.
+    func asksName(on host: AppStateViewModel) -> Bool {
+        PendingPublicName.isNeeded(accountId: host.currentAccountIdOrNil, profile: profile, pending: pendingName)
+    }
+
+    var suggestedName: String { profile?.name ?? pendingName?.suggestion ?? "" }
 
     // MARK: - E-mail code journeys
 
@@ -216,9 +228,9 @@ public final class AccountAccessModel: ObservableObject {
             guard let self else { return }
             switch result {
             case .ok:
+                // The sign-in page closes with this sign-in, as with any other.
                 self.issuedKey = nil
                 host.completeSignIn()
-                onDone()
             case .err(let verdict):
                 self.error = AccountAccessError(verdict: verdict)
                 host.rehydrateAuth()
@@ -313,19 +325,25 @@ public final class AccountAccessModel: ObservableObject {
     // MARK: - Owner profile
 
     public func loadProfile() {
-        guard let host, !host.isAuthWorking, host.currentAccountIdOrNil != nil else { return }
+        guard let host, !host.isAuthWorking, !isLoadingProfile, let accountId = host.currentAccountIdOrNil else { return }
         if host.isOfflineSimulation {
             profileError = .offline
             return
         }
         let flow = host.authFlow
+        let before = profile
         isLoadingProfile = true
         profileError = nil
-        host.runAuth({ () -> AuthApiResult<PortableAuth.Profile> in
-            flow.profile()
-        }) { [weak self] host, result in
-            guard let self else { return }
+        // Not through `runAuth`: the page and its key stay usable while the server answers.
+        Task { [weak self, weak host] in
+            let result = await AuthBlockingWork.run { flow.profile() }
+            guard let self, let host else { return }
             self.isLoadingProfile = false
+            guard host.currentAccountIdOrNil == accountId, self.profile == before else {
+                // Another account came in or an edit was saved meanwhile. Only a missing profile is read again.
+                if self.profile == nil { self.loadProfile() }
+                return
+            }
             switch result {
             case .ok(let profile):
                 self.apply(profile, host: host)
@@ -370,7 +388,7 @@ public final class AccountAccessModel: ObservableObject {
         guard accountId != owner else { return }
         owner = accountId
         googleLinkNeedsProof = false
-        pendingGoogleName = ""
+        if pendingName?.accountId != accountId { pendingName = nil }
         profile = nil
         profileError = nil
         freshProofAccepted = false
@@ -398,7 +416,7 @@ public final class AccountAccessModel: ObservableObject {
         host.rehydrateAuth()
         guard profile.accountId == host.currentAccountIdOrNil else { return }
         self.profile = profile
-        if profile.profileComplete { pendingGoogleName = "" }
+        if profile.profileComplete { pendingName = nil }
         profileError = nil
         host.signedInAlias = profile.publicName
     }
@@ -518,15 +536,10 @@ extension AccountAccessModel {
                 self.stopResend()
                 self.form = CodeForm()
                 self.error = nil
-                host.authStatusMessage = nil
+                // Set first: the sign-in page closes with the login unless there is a name to confirm.
+                self.pendingName = outcome.profileComplete
+                    ? nil : PendingPublicName(accountId: outcome.session.accountId, typed: name, idToken: idToken)
                 host.completeSignIn()
-                guard host.currentAccountIdOrNil == outcome.session.accountId else { return }
-                if !outcome.profileComplete {
-                    self.pendingGoogleName = name
-                    host.activeSheet = .accountManagement
-                } else if host.activeSheet == .auth {
-                    host.activeSheet = nil
-                }
             case .err(let verdict):
                 refusal(Self.googleMessage(verdict))
             }

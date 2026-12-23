@@ -93,7 +93,7 @@ struct AccountProfileSection: View {
         if let profile = access.profile {
             AccountProtectionCard(viewModel: viewModel, access: access, profile: profile)
             AccountFieldsCard(viewModel: viewModel, access: access, profile: profile, needsLinkProof: needsLinkProof)
-            if !profile.providers.contains(PortableAuth.providerGoogle), needsLinkProof {
+            if GoogleSignInControl.isConfigured, !profile.providers.contains(PortableAuth.providerGoogle), needsLinkProof {
                 FormCard {
                     AccountReauthenticationSection(viewModel: viewModel, access: access)
                     AccountAccessErrorSection(error: access.error) { access.clearError() }
@@ -134,7 +134,7 @@ private struct AccountProtectionCard: View {
                 Text(String(localized: "android.auth_protect_copy"))
                 if profile.name == nil {
                     NavigationLink(String(localized: "android.auth_edit_name")) {
-                        PublicNameEditView(viewModel: viewModel, access: access, initialName: access.pendingGoogleName)
+                        PublicNameEditView(viewModel: viewModel, access: access, initialName: "")
                     }
                 }
                 if profile.recoveryEmailHint == nil {
@@ -167,13 +167,10 @@ private struct AccountFieldsCard: View {
 
     @ViewBuilder
     private var name: some View {
-        if !profile.profileComplete && profile.providers.contains(PortableAuth.providerGoogle) {
-            Text(String(localized: "auth.google.confirm_name")).font(.titleMedium)
-        }
         title(String(localized: "android.auth_public_name"))
         Text(profile.publicName).privacySensitive()
         NavigationLink(String(localized: "android.auth_edit_name")) {
-            PublicNameEditView(viewModel: viewModel, access: access, initialName: profile.name ?? access.pendingGoogleName)
+            PublicNameEditView(viewModel: viewModel, access: access, initialName: profile.name ?? "")
         }
     }
 
@@ -202,7 +199,7 @@ private struct AccountFieldsCard: View {
         if profile.providers.contains(PortableAuth.providerGoogle) {
             RowDivider()
             Text(String(localized: "android.auth_google_linked"))
-        } else if !needsLinkProof {
+        } else if GoogleSignInControl.isConfigured, !needsLinkProof {
             RowDivider()
             GoogleSignInControl(viewModel: viewModel, access: access, mode: .link)
         }

@@ -30,6 +30,10 @@ public enum AccountAccessError: Equatable, Sendable {
     case providerEmailInUse
     /// A paid product of this account still renews, so the account stays until the person cancels it.
     case revendasRenewal, pautaRenewal
+    /// Apple's sheet did not start, answered without a token or does not exist on this device.
+    case appleNotStarted, appleWithoutToken, appleUnavailable
+    /// The key account on this device must sign out before Apple can sign in.
+    case keyAccountActive
     case unknown
 
     public init(verdict: String) {
