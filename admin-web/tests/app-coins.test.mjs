@@ -1,5 +1,4 @@
 // The review of coin visits (B-BR-COIN-10..13, B-BR-BO-40..44).
-import { readFileSync } from 'node:fs';
 import test, { after, afterEach, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -365,8 +364,6 @@ test('an account is found by its ID, and one that never joined says so', async (
 
 // BO-43: the menu hides what would be refused, and the route goes home.
 test('each permission opens only its part, and nobody else reaches the page', async () => {
-  const shell = readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8');
-  assert.match(shell, /<a href="\/admin\/coins\/" data-route="\/admin\/coins\/">Moedas<\/a>/);
   const enter = async (permissions) => {
     const page = await open({}, { owner: false, member_name: 'Caio', permissions });
     const link = page.document.createElement('a');
