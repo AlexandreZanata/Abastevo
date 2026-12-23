@@ -4,17 +4,19 @@ import AnpFuelCore
 @MainActor
 public struct SuggestStationSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @State private var isChargingSite: Bool
     @State private var displayName = ""
     @State private var cnpj = ""
     @State private var address = ""
     @State private var openingCityPicker = false
-    @State private var proposalQueued = false
+    /// The proposal now in the queue; the form stays readable but closed until a new one is started.
+    @State private var queuedProposal: String?
     @State private var formWarning: String?
+    @State private var needsAccount = false
     @State private var requestNotice: String?
     @State private var items: [StationIntakeReceipt] = []
-    @State private var selecting: StationIntakeReceipt?
     @State private var cancellation: StationIntakeReceipt?
     @State private var requestGeneration = UUID()
     @State private var isLoading = false
@@ -49,14 +51,9 @@ public struct SuggestStationSheetView: View {
     public var body: some View {
         NavigationStack {
             CardPage {
-                if scope.accountId == nil {
-                    EmptyStateCard(
-                        icon: "person_outlined", message: String(localized: "android.suggest_signin"),
-                        actionLabel: String(localized: "android.auth_title")
-                    ) { viewModel.activeSheet = .auth }
-                } else if formScope?.accountId == scope.accountId && formScope?.origin == scope.origin {
+                if formScope?.accountId == scope.accountId && formScope?.origin == scope.origin {
                     proposalForm
-                    requests
+                    if scope.accountId != nil { requests }
                 }
             }
             .rootPageTitle(isChargingSite ? String(localized: "android.charging_add_site") : String(localized: "android.suggest_title"))
@@ -66,15 +63,16 @@ public struct SuggestStationSheetView: View {
                 }
             }
             .task(id: scope) {
-                if formScope?.accountId != scope.accountId || formScope?.origin != scope.origin {
-                    resetForm()
+                if let before = formScope, before.accountId != scope.accountId || before.origin != scope.origin {
+                    // What a person typed before signing in is still theirs. Another account never sees it.
+                    if before.accountId != nil || before.origin != scope.origin { resetForm() }
                     cancelIntent = nil
                 }
                 formScope = scope
                 items = []
-                selecting = nil
                 cancellation = nil
                 formWarning = nil
+                needsAccount = false
                 requestNotice = nil
                 await refresh()
             }
@@ -93,83 +91,77 @@ public struct SuggestStationSheetView: View {
         }
     }
 
+    @ViewBuilder
     private var proposalForm: some View {
         Group {
-            if proposalQueued {
-                Button(String(localized: "android.suggest_new_form")) { resetForm() }
-            } else {
-                Toggle(String(localized: "station.suggestion.charging"), isOn: $isChargingSite)
-                FormField(
-                    isChargingSite ? String(localized: "android.charging_suggestion_name_optional") : String(localized: "android.suggest_display"),
-                    text: $displayName
-                )
-                Button { openingCityPicker = true } label: {
-                    SelectorCard(title: viewModel.municipalityLabel) { AbIcon("location_on_outlined") }
-                }
-                .buttonStyle(.plain)
-                if isChargingSite {
-                    FormField(String(localized: "android.charging_suggestion_address"), text: $address)
-                    Text(String(localized: "android.charging_suggestion_help"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
-                } else {
-                    FormField(String(localized: "android.suggest_cnpj"), text: $cnpj)
-                        #if os(iOS)
-                        .textInputAutocapitalization(.characters)
-                        #endif
-                        .autocorrectionDisabled()
-                }
-                if let duplicate {
-                    Text(String(localized: "android.suggest_duplicate_hint", defaultValue: "Already listed as \(duplicate.name) — review will link duplicates."))
-                        .font(.bodyMedium)
-                        .foregroundStyle(AbastevoTheme.errorRed)
-                }
-                if let formWarning {
-                    Text(formWarning).foregroundStyle(AbastevoTheme.errorRed)
-                }
-                Button(String(localized: "android.suggest_submit")) { enqueue() }
-                    .buttonStyle(.abastevoWideFilled)
-                    .disabled(viewModel.isAuthWorking)
+            FormField(
+                isChargingSite ? String(localized: "android.charging_suggestion_name_optional") : String(localized: "android.suggest_display"),
+                text: $displayName
+            )
+            // Choosing the city fills Android's two fields, its IBGE code and its state.
+            Button { openingCityPicker = true } label: {
+                SelectorCard(title: viewModel.municipalityLabel) { AbIcon("location_on_outlined") }
             }
+            .buttonStyle(.plain)
+            if isChargingSite {
+                FormField(String(localized: "android.charging_suggestion_address"), text: $address)
+                Text(String(localized: "android.charging_suggestion_help"))
+                    .font(.bodySmall)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+            } else {
+                FormField(String(localized: "android.suggest_cnpj"), text: $cnpj)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.characters)
+                    #endif
+                    .autocorrectionDisabled()
+            }
+            Toggle(String(localized: "station.suggestion.charging"), isOn: $isChargingSite)
+        }
+        .disabled(queuedProposal != nil)
+        outcome
+        Button(String(localized: "android.suggest_submit")) { enqueue() }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(viewModel.isAuthWorking || queuedProposal != nil)
+        Button(String(localized: "android.suggest_new_form")) { resetForm() }
+    }
+
+    /// Why the proposal cannot go, or that it arrived.
+    @ViewBuilder
+    private var outcome: some View {
+        if let duplicate {
+            warning(String(localized: "android.suggest_duplicate_hint", defaultValue: "Already listed as \(duplicate.name) — review will link duplicates."))
+        }
+        if let formWarning { warning(formWarning) }
+        if queued.contains(where: { $0.id == queuedProposal && $0.status == .accepted }) {
+            Text(String(localized: "android.suggest_sent")).font(.bodyMedium)
+        }
+        if needsAccount {
+            warning(String(localized: "android.suggest_signin"))
+            Button(String(localized: "android.auth_title")) { viewModel.activeSheet = .auth }
         }
     }
 
+    private func warning(_ text: String) -> some View {
+        Text(text).font(.bodyMedium).foregroundStyle(AbastevoTheme.error(scheme))
+    }
+
+    @ViewBuilder
     private var requests: some View {
-        Group {
-            GroupTitle(text: String(localized: "android.suggest_mine_title"))
-            if let requestNotice { PageNotice(text: requestNotice) }
-            if isLoading { ProgressView() }
-            if scope.offline {
-                Text(String(localized: "station.suggestion.status_offline"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            } else {
-                Button(String(localized: "android.suggest_refresh_status")) { Task { await refresh() } }
-                    .disabled(isLoading || isCancelling)
-            }
-            if let selecting { FormCard { statusRow(selecting, showsActions: true) } }
-            ForEach(items) { item in
-                if item.id != selecting?.id {
-                    Button { Task { await load(item.id) } } label: {
-                        FormCard { statusRow(item, showsActions: false) }
-                    }
-                    .buttonStyle(.plain)
-                        .disabled(isCancelling || scope.offline)
-                }
-            }
-            ForEach(queued.filter { item in
-                item.receiptId.map { receiptId in !items.contains { $0.id == receiptId } } ?? true
-            }) { item in
-                FormCard {
-                    CommunityOutboxRow(viewModel: viewModel, item: item)
-                    if item.status == .accepted {
-                        Text(String(localized: "android.suggest_sent")).font(.bodySmall).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            if items.isEmpty && queued.isEmpty && !isLoading && requestNotice == nil && !scope.offline {
-                EmptyStateCard(message: String(localized: "station.suggestion.empty"))
-            }
+        let waiting = queued.filter { item in
+            item.receiptId.map { receiptId in !items.contains { $0.id == receiptId } } ?? true
+        }
+        if !items.isEmpty || !waiting.isEmpty || isLoading || requestNotice != nil {
+            Text(String(localized: "android.suggest_mine_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+        }
+        if let requestNotice { PageNotice(text: requestNotice) }
+        if isLoading, items.isEmpty { ProgressView().frame(maxWidth: .infinity) }
+        ForEach(waiting) { item in
+            FormCard { CommunityOutboxRow(viewModel: viewModel, item: item) }
+        }
+        ForEach(items) { requestCard($0) }
+        if scope.offline {
+            Text(String(localized: "station.suggestion.status_offline")).font(.bodySmall).foregroundStyle(.secondary)
         }
     }
 
@@ -177,26 +169,26 @@ public struct SuggestStationSheetView: View {
         Binding(get: { cancellation != nil }, set: { if !$0 { cancellation = nil } })
     }
 
-    private func statusRow(_ item: StationIntakeReceipt, showsActions: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            let title = queued.first(where: { $0.receiptId == item.id })?.stationProposal?.label
-            Text(title ?? String(localized: "station.suggestion.reference", defaultValue: "Suggestion \(String(item.id.prefix(8)))"))
-                .font(.titleSmall)
-            HStack {
-                Text(stateLabel(item.state))
-                if let date = item.createdDate { Text(date.formatted(date: .abbreviated, time: .shortened)) }
+    private func requestCard(_ item: StationIntakeReceipt) -> some View {
+        let title = queued.first(where: { $0.receiptId == item.id })?.stationProposal?.label
+            ?? String(localized: "station.suggestion.reference", defaultValue: "Suggestion \(String(item.id.prefix(8)))")
+        return FormCard(spacing: 4) {
+            Text(title + " · " + stateLabel(item.state)).font(.bodyMedium)
+            if let date = item.createdDate {
+                Text(date.formatted(date: .abbreviated, time: .shortened)).font(.bodySmall).foregroundStyle(.secondary)
             }
-            .font(.bodySmall)
-            .foregroundStyle(.secondary)
-            if showsActions && item.state == .pending {
-                Button(String(localized: "android.suggest_cancel"), role: .destructive) { cancellation = item }
-                    .disabled(isCancelling || scope.offline)
+            Button(String(localized: "android.suggest_refresh_status")) { Task { await load(item.id) } }
+                .buttonStyle(.abastevoText)
+            if item.state == .pending {
+                Button(String(localized: "android.suggest_cancel")) { cancellation = item }.buttonStyle(.abastevoText)
             }
         }
+        .disabled(isLoading || isCancelling || scope.offline)
     }
 
     private func enqueue() {
-        guard !proposalQueued, let municipality = viewModel.selectedMunicipality else {
+        needsAccount = false
+        guard queuedProposal == nil, let municipality = viewModel.selectedMunicipality else {
             formWarning = String(localized: "android.feed_choose_city")
             return
         }
@@ -206,19 +198,20 @@ public struct SuggestStationSheetView: View {
                 cnpj: isChargingSite ? "" : cnpj, publicAddress: isChargingSite ? address : "",
                 chargingSite: isChargingSite
             )
-            guard viewModel.identity.enqueueStationSuggestion(proposal) != nil else {
-                formWarning = String(localized: "android.suggest_signin")
+            formWarning = nil
+            guard let item = viewModel.identity.enqueueStationSuggestion(proposal) else {
+                needsAccount = true
                 return
             }
-            proposalQueued = true
-            formWarning = nil
+            queuedProposal = item.id
         } catch {
             formWarning = String(localized: "android.suggest_invalid")
         }
     }
 
     private func resetForm() {
-        proposalQueued = false
+        queuedProposal = nil
+        needsAccount = false
         displayName = ""
         cnpj = ""
         address = ""
@@ -239,7 +232,6 @@ public struct SuggestStationSheetView: View {
             let rows = try await client.ownedStationSuggestions(expectedScope: owner)
             guard original == scope, requestGeneration == token, !Task.isCancelled else { return }
             items = rows
-            if let selected = selecting { selecting = rows.first { $0.id == selected.id } }
         } catch {
             guard original == scope, requestGeneration == token, !Task.isCancelled else { return }
             requestNotice = Self.describe(error)
@@ -259,10 +251,9 @@ public struct SuggestStationSheetView: View {
         do {
             let row = try await client.stationSuggestionStatus(id: id, expectedScope: owner)
             guard original == scope, requestGeneration == token, !Task.isCancelled else { return }
-            selecting = row
+            items = items.map { $0.id == row.id ? row : $0 }
         } catch {
             guard original == scope, requestGeneration == token, !Task.isCancelled else { return }
-            selecting = nil
             requestNotice = Self.describe(error)
         }
     }
@@ -281,7 +272,6 @@ public struct SuggestStationSheetView: View {
             try await client.cancelStationSuggestion(id: item.id, operationId: operation, expectedScope: owner)
             guard original == scope, !Task.isCancelled else { return }
             cancelIntent = nil
-            selecting = nil
             await refresh()
             guard original == scope, !Task.isCancelled else { return }
             requestNotice = String(localized: "station.suggestion.cancelled")
@@ -289,7 +279,6 @@ public struct SuggestStationSheetView: View {
             guard original == scope, !Task.isCancelled else { return }
             if let refusal = error as? SignedTransportError, case .refused(let status, _, _) = refusal,
                status == 404 || status == 409 {
-                selecting = nil
                 if status == 409,
                    let latest = try? await client.stationSuggestionStatus(id: item.id, expectedScope: owner),
                    latest.state == .cancelled, original == scope, !Task.isCancelled {
@@ -375,6 +364,7 @@ struct StationCorrectionEntry: View {
 @MainActor
 private struct StationCorrectionForm: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var app: AppStateViewModel
     let dossier: StationDossier
     let scope: AccountDataExportScope
@@ -423,7 +413,7 @@ private struct StationCorrectionForm: View {
                         Text(station.name).font(.titleMedium)
                         if !station.address.isEmpty { Text(station.address) }
                         if !online { Text(String(localized: "correction.offline")) }
-                        if let failure { Text(failure).foregroundStyle(AbastevoTheme.errorRed) }
+                        if let failure { Text(failure).foregroundStyle(AbastevoTheme.error(scheme)) }
                         if needsSignIn {
                             Button(String(localized: "android.notifications_sign_in_action")) {
                                 dismiss()
@@ -497,7 +487,7 @@ private struct StationCorrectionForm: View {
                 }))
                 Text(String(localized: "correction.privacy")).font(.bodySmall)
                 if !text.isEmpty && draft == nil {
-                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.error(scheme))
                 }
             }
             if sent { Text(String(localized: "android.station_correction_sent")) }
