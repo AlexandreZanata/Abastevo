@@ -5,6 +5,16 @@
 -- name: CountWaitingCoinReviews :one
 SELECT count(*) FROM coin_visits WHERE review_state = 'WAITING' AND review_deadline > now();
 
+-- Photos whose time ends before the given moment (B-BR-BO-45). The alert
+-- evaluator runs it too, with a login that reads only these two columns.
+-- name: CountDueCoinReviews :one
+SELECT count(*) FROM coin_visits
+WHERE review_state = 'WAITING' AND review_deadline > now() AND review_deadline <= @due_before::timestamptz;
+
+-- name: CoinReviewTimes :one
+SELECT min(review_deadline)::timestamptz AS first_photo_until, min(received_at)::timestamptz AS oldest_received_at
+FROM coin_visits WHERE review_state = 'WAITING' AND review_deadline > now();
+
 -- name: CoinTotals :one
 SELECT (SELECT COALESCE(sum(coins), 0) FROM coin_visits WHERE state = 'PENDING')::bigint AS pending,
     (SELECT COALESCE(sum(coins), 0) FROM coin_ledger WHERE kind = 'EARN')::bigint AS credited,

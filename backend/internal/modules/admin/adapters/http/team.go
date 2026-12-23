@@ -17,6 +17,8 @@ type PendingWork struct {
 	Area  string
 	Need  domain.Permission
 	Count func(context.Context) (int, error)
+	// Due counts what soon can no longer be decided; nil without a time limit.
+	Due func(context.Context) (int, error)
 }
 
 func (h Handler) registerTeam(r chi.Router) {
@@ -42,18 +44,24 @@ func (h Handler) overview(w http.ResponseWriter, r *http.Request) {
 	type item struct {
 		Area  string `json:"area"`
 		Count int    `json:"count"`
+		Due   *int   `json:"due,omitempty"`
 	}
 	items := make([]item, 0, len(h.Pending))
 	for _, work := range h.Pending {
 		if !session.Allows(work.Need) {
 			continue
 		}
-		count, err := work.Count(r.Context())
+		next := item{Area: work.Area}
+		var err error
+		if next.Count, err = work.Count(r.Context()); err == nil && work.Due != nil {
+			next.Due = new(int)
+			*next.Due, err = work.Due(r.Context())
+		}
 		if err != nil {
 			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
 			return
 		}
-		items = append(items, item{work.Area, count})
+		items = append(items, next)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }

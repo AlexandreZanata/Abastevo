@@ -96,6 +96,7 @@ jobs_dead
 | `jobs_dead` | critical | unacknowledged dead jobs > 0 (`dead=N`) | [Dead-job review](#dead-job-review): fix the cause, replay only a job that can now succeed, otherwise acknowledge it; never delete |
 | `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week, and a price history plan queues its weeks one minute apart: look for `jobs.finished` with `retry` and for waiting `anp-history-import` jobs first. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
 | `pilots_waiting` | warning | companies that asked for the pilot in the last 14 days and are not approved (`waiting=N`) | Open "Empresas" in the administration panel, confirm the company and approve it; `ops enterprise pending` prints the same list. Reminds once a day |
+| `coin_reviews_due` | warning | photos of [coin visits](../product/community/coins.md) that nobody decided and that expire within six hours (`due=N`) | Open "Moedas" in the administration panel and compare the first photos. A flagged visit without a decision closes with zero coins (B-BR-COIN-11) |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -143,13 +144,13 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, status, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, status, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
 
 Provisioning, once, as root on the host after the release with migration
-000332 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
+000383 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
 and database from the owner DSN as in
 [enterprise activation](enterprise-activation.md)):
 
@@ -205,8 +206,12 @@ Operate:
 - Rotate the topic: rebuild the Secret the same way with `kubectl replace -f -`
   (not `apply`, which would copy the data into an annotation) and give the
   owner the new topic.
-- After a schema change to `job_queue`, `job_dead_acknowledgements` or
-  `org_platform_index`, re-apply the role script before re-pinning the image;
+- `coin_reviews_due` came after the first provisioning: before the coin program
+  is turned on, re-apply the role script, which now also grants the two columns
+  of `coin_visits`, and then re-pin the image. In the other order the new rule
+  raises `eval_failed`; it is the last one, so the others keep working.
+- After a schema change to `job_queue`, `job_dead_acknowledgements`,
+  `org_platform_index` or `coin_visits`, re-apply the role script before re-pinning the image;
   `eval_failed` names a missing grant.
 
 ## Worker process

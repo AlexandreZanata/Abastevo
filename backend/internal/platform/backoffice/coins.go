@@ -31,6 +31,27 @@ type CoinPhotos interface {
 	CapturePhoto(ctx context.Context, captureID string) ([]byte, error)
 }
 
+// CoinReviewDue is the time left at which a photo that nobody compared becomes
+// urgent (B-BR-BO-45, -46): a quarter of the 22 hours, rounded up.
+const CoinReviewDue = 6 * time.Hour
+
+// dueCoinReviews counts the photos that expire within CoinReviewDue.
+func dueCoinReviews(q *views.Queries) func(context.Context) (int64, error) {
+	return func(ctx context.Context) (int64, error) {
+		return q.CountDueCoinReviews(ctx, pgtype.Timestamptz{Time: time.Now().Add(CoinReviewDue), Valid: true})
+	}
+}
+
+// unpaidWithoutDecision asks the release itself what happens when the photo
+// expires and nobody decided (B-BR-COIN-11).
+func unpaidWithoutDecision(flags []string, receivedAt, deadline time.Time) bool {
+	facts := coinsdomain.PendingFacts{Review: coinsdomain.ReviewWaiting, ReceivedAt: receivedAt, ReviewDeadline: deadline, ReleaseAt: deadline, PricesLeft: 1}
+	for _, flag := range flags {
+		facts.Flags = append(facts.Flags, coinsdomain.Flag(flag))
+	}
+	return coinsdomain.Release(facts, deadline).Close
+}
+
 type coinReviewItem struct {
 	ID         string      `json:"id"`
 	Station    stationView `json:"station"`
@@ -39,6 +60,7 @@ type coinReviewItem struct {
 	Presence   string      `json:"presence"`
 	ReceivedAt time.Time   `json:"received_at"`
 	PhotoUntil time.Time   `json:"photo_until"`
+	Unpaid     bool        `json:"unpaid_without_decision"`
 }
 
 type coinReviewView struct {
@@ -102,12 +124,15 @@ func (s Suite) registerCoins(r chi.Router) {
 func (s Suite) coinOverview(w http.ResponseWriter, r *http.Request) {
 	q := views.New(s.Pool)
 	waiting, err := q.CountWaitingCoinReviews(r.Context())
+	due, dueErr := dueCoinReviews(q)(r.Context())
+	times, timesErr := q.CoinReviewTimes(r.Context())
 	totals, totalsErr := q.CoinTotals(r.Context())
-	if err != nil || totalsErr != nil {
+	if errors.Join(err, dueErr, timesErr, totalsErr) != nil {
 		unavailable(w, r)
 		return
 	}
-	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{"enabled": s.Coins.Enabled, "waiting_reviews": waiting,
+	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{"enabled": s.Coins.Enabled, "waiting_reviews": waiting, "due_reviews": due,
+		"first_photo_until": timeOrNil(times.FirstPhotoUntil), "oldest_received_at": timeOrNil(times.OldestReceivedAt),
 		"pending_coins": totals.Pending, "credited_coins": totals.Credited, "exchanged_coins": totals.Exchanged})
 }
 
@@ -134,7 +159,8 @@ func (s Suite) listCoinReviews(w http.ResponseWriter, r *http.Request) {
 	items := make([]coinReviewItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, coinReviewItem{ID: idText(row.ID), Station: coinStation(row.StationID, row.DisplayName, row.Uf), Coins: row.Coins,
-			Flags: row.Flags, Presence: row.Presence, ReceivedAt: row.ReceivedAt.Time.UTC(), PhotoUntil: row.ReviewDeadline.Time.UTC()})
+			Flags: row.Flags, Presence: row.Presence, ReceivedAt: row.ReceivedAt.Time.UTC(), PhotoUntil: row.ReviewDeadline.Time.UTC(),
+			Unpaid: unpaidWithoutDecision(row.Flags, row.ReceivedAt.Time, row.ReviewDeadline.Time)})
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next})
 }

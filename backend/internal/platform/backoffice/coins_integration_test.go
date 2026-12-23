@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -118,7 +119,7 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 
 	got := p.call(reviewer, "GET", "/v1/admin/coins/overview", nil, 200)
 	contract(t, "AdminCoinsOverview", got)
-	if len(got) != 5 || got["enabled"] != false || got["waiting_reviews"] != 3.0 || got["pending_coins"] != 80.0 || got["credited_coins"] != 40.0 || got["exchanged_coins"] != 0.0 {
+	if len(got) != 8 || got["enabled"] != false || got["waiting_reviews"] != 3.0 || got["pending_coins"] != 80.0 || got["credited_coins"] != 40.0 || got["exchanged_coins"] != 0.0 {
 		t.Fatalf("overview %v", got)
 	}
 	p.suite.Coins.Enabled = true
@@ -210,6 +211,62 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 		if item.(map[string]any)["area"] == "coin-reviews" {
 			t.Fatal("the count reaches someone without the permission")
 		}
+	}
+}
+
+// B-BR-BO-45: the team sees how long the photos still last, before a visit
+// closes with zero coins because nobody looked.
+func TestCoinReviews_BO45_TimeLeft(t *testing.T) {
+	p, photos := newCoins(t)
+	reviewer := p.employee("Moedas", "", "coins.review")
+	overview := func() map[string]any {
+		got := p.call(reviewer, "GET", "/v1/admin/coins/overview", nil, 200)
+		contract(t, "AdminCoinsOverview", got)
+		return got
+	}
+	pending := func() map[string]any {
+		body := p.call(reviewer, "GET", "/v1/admin/overview", nil, 200)
+		contract(t, "AdminOverview", body)
+		return body["items"].([]any)[0].(map[string]any)
+	}
+	if got := overview(); got["waiting_reviews"] != 0.0 || got["due_reviews"] != 0.0 || got["first_photo_until"] != nil || got["oldest_received_at"] != nil {
+		t.Fatalf("an empty queue says %v", got)
+	}
+	if got := pending(); got["count"] != 0.0 || got["due"] != 0.0 {
+		t.Fatalf("an empty queue on the first screen says %v", got)
+	}
+	driver := p.collector(1, 0)
+	p.waiting(photos, 1, driver, 900, "sample")
+	p.waiting(photos, 2, driver, 1000, "similar-photo")
+	p.waiting(photos, 3, driver, 365, "sample")     // sent with less than 12 hours left
+	p.waiting(photos, 4, driver, 355, "new-member") // the same, and less than 6 hours from now
+	p.waiting(photos, 5, driver, -1, "similar-photo")
+	p.exec(`UPDATE coin_visits SET received_at=received_at-interval '3 hours' WHERE id=$1`, visitID(2))
+	items := p.call(reviewer, "GET", coinReviews, nil, 200)
+	contract(t, "AdminCoinReviewList", items)
+	unpaid := map[string]bool{}
+	for _, item := range items["items"].([]any) {
+		unpaid[item.(map[string]any)["id"].(string)] = item.(map[string]any)["unpaid_without_decision"].(bool)
+	}
+	if want := map[string]bool{visitID(1): false, visitID(2): true, visitID(3): true, visitID(4): true}; !maps.Equal(unpaid, want) {
+		t.Fatalf("closes without coins: %v, want %v", unpaid, want)
+	}
+	// The queue and the release agree: what the screen warns about is what
+	// happens to the visit.
+	first := items["items"].([]any)[0].(map[string]any)
+	oldest := p.scan(`SELECT to_char(received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI') FROM coin_visits WHERE id=$1`, visitID(2))
+	if got := overview(); got["waiting_reviews"] != 4.0 || got["due_reviews"] != 1.0 || got["first_photo_until"] != first["photo_until"] || !strings.HasPrefix(got["oldest_received_at"].(string), oldest) {
+		t.Fatalf("overview %v, first %v, oldest %s", got, first["photo_until"], oldest)
+	}
+	if got := pending(); got["area"] != "coin-reviews" || got["count"] != 4.0 || got["due"] != 1.0 {
+		t.Fatalf("pending work %v", got)
+	}
+	p.exec(`UPDATE coin_visits SET received_at=received_at-interval '17 hours', review_deadline=review_deadline-interval '17 hours' WHERE review_state='WAITING'`)
+	if _, err := p.suite.Coins.Release(t.Context(), 100); err != nil {
+		t.Fatal(err)
+	}
+	if p.visit(1) != "PENDING 20 - EXPIRED" || p.visit(2) != "CLOSED 0 review-expired EXPIRED" {
+		t.Fatalf("after the deadline: %q and %q", p.visit(1), p.visit(2))
 	}
 }
 

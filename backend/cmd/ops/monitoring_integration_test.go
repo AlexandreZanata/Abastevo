@@ -62,6 +62,8 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT reason FROM job_dead_acknowledgements LIMIT 1",
 		"SELECT count(*) FROM organizations",
 		"SELECT org_id FROM org_platform_index",
+		"SELECT account_id FROM coin_visits",
+		"SELECT station_id FROM coin_visits",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -153,6 +155,30 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if err := eval(); err != nil || count() != 4 || delivered[3].Name != "pilots_waiting" || delivered[3].State != alerts.StateResolved {
 		t.Fatalf("approved company: err %v, delivered %+v", err, delivered)
+	}
+	// A photo that nobody compared warns the team while there is still time
+	// (B-BR-BO-46). A photo with more time left stays quiet.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO accounts(id,alias,status) VALUES('7b0e2a54-0000-4000-8000-0000000000b1','synthetic-driver','active');
+		INSERT INTO coin_accounts(account_id,joined_at,terms_version,terms_accepted_at,updated_at) VALUES('7b0e2a54-0000-4000-8000-0000000000b1',now(),'t1',now(),now());
+		INSERT INTO directory_stations(id,display_name,municipality_code,state,status) VALUES('7b0e2a54-0000-4000-8000-0000000000b2','Synthetic','5103403','MT','ACTIVE');
+		INSERT INTO coin_visits(id,account_id,capture_id,station_id,received_at,coin_day,coin_week,presence,external_camera,state,coins,flags,review_state,review_deadline,settle_after,settled_at,release_at)
+		SELECT gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b2',t,t::date,t::date-(extract(isodow FROM t)::int-1),'NEAR',false,'PENDING',20,'{sample}','WAITING',t+interval '7 hours',t,t,t+interval '48 hours' FROM (SELECT now() t) x`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 4 {
+		t.Fatalf("a photo with seven hours left: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE coin_visits SET review_deadline=now()+interval '5 hours'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 5 || delivered[4].Name != "coin_reviews_due" || delivered[4].Detail != "due=1" || delivered[4].Severity != alerts.SeverityWarning {
+		t.Fatalf("photo about to expire: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE coin_visits SET review_state='APPROVED',decided_by='owner',decided_at=now()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 6 || delivered[5].Name != "coin_reviews_due" || delivered[5].State != alerts.StateResolved {
+		t.Fatalf("reviewed photo: err %v, delivered %+v", err, delivered)
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {
