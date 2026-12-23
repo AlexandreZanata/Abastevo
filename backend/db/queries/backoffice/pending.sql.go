@@ -9,6 +9,22 @@ import (
 	"context"
 )
 
+const countForumAgendaProblems = `-- name: CountForumAgendaProblems :one
+SELECT count(*) FROM forum_post_schedules s
+JOIN forum_posts p ON p.id = s.post_id
+WHERE s.state = 'FAILED' OR (s.state = 'SCHEDULED'
+    AND (s.approved_revision <> p.revision OR s.publish_at < now() - interval '5 minutes'))
+`
+
+// What the agenda asks a person to solve: a refused publication, a text that
+// changed after its approval, or a date the worker should have met already.
+func (q *Queries) CountForumAgendaProblems(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countForumAgendaProblems)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPendingContributors = `-- name: CountPendingContributors :one
 
 SELECT count(*) FROM contributor_claims WHERE state = 'PENDING' AND expires_at > now()

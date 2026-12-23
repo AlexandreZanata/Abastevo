@@ -43,6 +43,9 @@ func (h AdminHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/v1/admin/forum/posts/{id}/reject", h.rejectPost)
 	r.Post("/v1/admin/forum/posts/{id}/hide", h.hidePost)
 	r.Post("/v1/admin/forum/posts/{id}/unhide", h.unhidePost)
+	r.Get("/v1/admin/forum/schedules", h.listAgenda)
+	r.Post("/v1/admin/forum/posts/{id}/schedule", h.schedulePost)
+	r.Post("/v1/admin/forum/posts/{id}/unschedule", h.unschedulePost)
 	r.Get("/v1/admin/forum/comments", h.listPendingComments)
 	r.Post("/v1/admin/forum/comments/{id}/publish", h.publishComment)
 	r.Post("/v1/admin/forum/comments/{id}/reject", h.rejectComment)
@@ -480,6 +483,12 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusConflict, "forum.revision-conflict")
 	case errors.Is(err, domain.ErrMissingRights):
 		writeError(w, r, http.StatusBadRequest, "forum.missing-rights")
+	case errors.Is(err, domain.ErrInvalidSchedule):
+		writeError(w, r, http.StatusBadRequest, "forum.schedule-invalid")
+	case errors.Is(err, domain.ErrScheduleNotFound):
+		writeError(w, r, http.StatusConflict, "forum.not-scheduled")
+	case errors.Is(err, domain.ErrAgendaFull):
+		writeError(w, r, http.StatusConflict, "forum.agenda-full")
 	case errors.Is(err, domain.ErrBulletinImmutable):
 		writeError(w, r, http.StatusConflict, "forum.bulletin-immutable")
 	case errors.Is(err, domain.ErrForumDisabled):

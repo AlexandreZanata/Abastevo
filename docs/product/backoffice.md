@@ -18,7 +18,7 @@ these permissions that the owner creates and edits.
 | `accounts.benefits` | Granting and revoking tiers |
 | `accounts.badges` | Public staff badges |
 | `contributors.read`, `contributors.manage` | Contributor queue; decisions, links and hiding |
-| `forum.read`, `forum.publish`, `forum.comments` | Editorial list; writing and publishing; pending comments |
+| `forum.read`, `forum.publish`, `forum.comments` | Editorial list and [agenda](forum/contract.md) (B-BR-FOR-20); writing, scheduling and publishing; pending comments |
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
 | `claims.read`, `claims.documents`, `claims.decide`, `claims.authority` | Station requests; opening the PDFs; deciding; suspending or ending a representation |
 | `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |

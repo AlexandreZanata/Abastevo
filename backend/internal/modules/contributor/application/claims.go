@@ -454,11 +454,28 @@ func (s *Service) HideProfile(ctx context.Context, m adminapp.Mutation, accountI
 	return out, nil
 }
 
+const (
+	// partialRetry is the pause between two questions while GitHub still
+	// calculates its statistics and offers only the shorter list.
+	partialRetry = 5 * time.Minute
+	// fullListLifetime bounds how long the last full list stands in for the
+	// one that GitHub is calculating.
+	fullListLifetime = 24 * time.Hour
+)
+
 func snapshotTTL(snap domain.Snapshot) time.Duration {
 	if snap.StatsSource == domain.StatsSourceGitHubContributors {
-		return 5 * time.Minute
+		return partialRetry
 	}
 	return time.Hour
+}
+
+// keepsFullList reports whether the stored full list is better than the
+// shorter one that GitHub offers while it calculates (CTB-01).
+func keepsFullList(cached domain.Snapshot, source string, now time.Time) bool {
+	return source == domain.StatsSourceGitHubContributors &&
+		cached.StatsSource == domain.StatsSourceGitHubStats && len(cached.Stats) > 0 &&
+		now.Sub(cached.FetchedAt) < fullListLifetime
 }
 
 func (s *Service) snapshot(ctx context.Context, refresh bool) (domain.Snapshot, error) {
@@ -481,6 +498,13 @@ func (s *Service) fetchSnapshot(ctx context.Context, refresh, requireStats bool)
 	if freshEnough && (!refresh || !refreshAllowed) {
 		return cached, false, nil
 	}
+	pause := partialRetry
+	if refresh {
+		pause = time.Minute
+	}
+	if found && !missingStats && now.Sub(time.Unix(0, s.keptAt.Load())) < pause {
+		return cached, true, nil
+	}
 	if statsClient, ok := s.GitHub.(GitHubStats); ok {
 		stats, source, etag, fetchErr := statsClient.ContributorStats(ctx)
 		if fetchErr != nil {
@@ -489,6 +513,11 @@ func (s *Service) fetchSnapshot(ctx context.Context, refresh, requireStats bool)
 			}
 			return domain.Snapshot{}, false, domain.ErrUnavailable
 		}
+		if found && keepsFullList(cached, source, now) {
+			s.keptAt.Store(now.UnixNano())
+			return cached, true, nil
+		}
+		s.keptAt.Store(0)
 		computed, total := domain.ComputeContributorStats(stats)
 		logins := make([]string, 0, len(computed))
 		for _, item := range computed {
@@ -557,8 +586,8 @@ type GitHubStatsView struct {
 }
 
 // PublicGitHubStats returns cached repository contributor statistics for public
-// display in the app and web portal. GitHub failures fall back to the last
-// stored snapshot (stale=true).
+// display in the app and web portal. While GitHub fails or calculates, the last
+// stored snapshot answers (stale=true).
 func (s *Service) PublicGitHubStats(ctx context.Context) (GitHubStatsView, error) {
 	snap, stale, err := s.fetchSnapshot(ctx, false, true)
 	if err != nil {

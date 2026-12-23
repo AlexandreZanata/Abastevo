@@ -105,58 +105,58 @@ test('forum api client: list, detail, create, edit, publish, visibility', async 
     if (input.startsWith('/v1/admin/forum/posts')) {
       if (input.endsWith('/reject')) {
         return new Response(JSON.stringify({
-          id: '00000000-0000-0000-0000-000000000002',
-          kind: 'EDITORIAL',
-          category: 'FUELS',
-          title: 'Título de teste',
-          excerpt: 'Resumo de teste',
-          body_text: 'Corpo de teste completo',
-          publication_state: 'REJECTED',
-          visibility: 'VISIBLE',
-          revision: 2,
-          source_id: '00000000-0000-0000-0000-000000000001',
-          source_name: 'Abastevo Editorial',
-          created_at: '2026-11-05T12:00:00Z',
-          updated_at: '2026-11-05T12:30:00Z',
-          published_at: null,
+          ID: '00000000-0000-0000-0000-000000000002',
+          Kind: 'EDITORIAL',
+          Category: 'FUELS',
+          Title: 'Título de teste',
+          Excerpt: 'Resumo de teste',
+          BodyText: 'Corpo de teste completo',
+          PublicationState: 'REJECTED',
+          Visibility: 'VISIBLE',
+          Revision: 2,
+          SourceID: '00000000-0000-0000-0000-000000000001',
+          SourceAttribution: { Name: 'Abastevo Editorial' },
+          LocalCreatedAt: '2026-11-05T12:00:00Z',
+          LocalUpdatedAt: '2026-11-05T12:30:00Z',
+          FirstPublishedAt: null,
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (init.method === 'GET' && !input.includes('00000000-0000-0000-0000-000000000002')) {
         return new Response(JSON.stringify({
           items: [
             {
-              id: '00000000-0000-0000-0000-000000000002',
-              kind: 'EDITORIAL',
-              category: 'FUELS',
-              title: 'Título de teste',
-              excerpt: 'Resumo de teste',
-              publication_state: 'DRAFT',
-              visibility: 'VISIBLE',
-              revision: 1,
-              created_at: '2026-11-05T12:00:00Z',
-              updated_at: '2026-11-05T12:00:00Z',
-              published_at: null,
-              source_id: '00000000-0000-0000-0000-000000000001',
+              ID: '00000000-0000-0000-0000-000000000002',
+              Kind: 'EDITORIAL',
+              Category: 'FUELS',
+              Title: 'Título de teste',
+              Excerpt: 'Resumo de teste',
+              PublicationState: 'DRAFT',
+              Visibility: 'VISIBLE',
+              Revision: 1,
+              LocalCreatedAt: '2026-11-05T12:00:00Z',
+              LocalUpdatedAt: '2026-11-05T12:00:00Z',
+              FirstPublishedAt: null,
+              SourceID: '00000000-0000-0000-0000-000000000001',
             },
           ],
           next_cursor: '',
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       return new Response(JSON.stringify({
-        id: '00000000-0000-0000-0000-000000000002',
-        kind: 'EDITORIAL',
-        category: 'FUELS',
-        title: 'Título de teste',
-        excerpt: 'Resumo de teste',
-        body_text: 'Corpo de teste completo',
-        publication_state: 'PUBLISHED',
-        visibility: 'VISIBLE',
-        revision: 2,
-        source_id: '00000000-0000-0000-0000-000000000001',
-        source_name: 'Abastevo Editorial',
-        created_at: '2026-11-05T12:00:00Z',
-        updated_at: '2026-11-05T12:30:00Z',
-        published_at: '2026-11-05T12:30:00Z',
+        ID: '00000000-0000-0000-0000-000000000002',
+        Kind: 'EDITORIAL',
+        Category: 'FUELS',
+        Title: 'Título de teste',
+        Excerpt: 'Resumo de teste',
+        BodyText: 'Corpo de teste completo',
+        PublicationState: 'PUBLISHED',
+        Visibility: 'VISIBLE',
+        Revision: 2,
+        SourceID: '00000000-0000-0000-0000-000000000001',
+        SourceAttribution: { Name: 'Abastevo Editorial' },
+        LocalCreatedAt: '2026-11-05T12:00:00Z',
+        LocalUpdatedAt: '2026-11-05T12:30:00Z',
+        FirstPublishedAt: '2026-11-05T12:30:00Z',
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     return new Response(JSON.stringify({ error: { code: 'admin.not-found', message: 'not found' } }), {
@@ -182,6 +182,8 @@ test('forum api client: list, detail, create, edit, publish, visibility', async 
   // 2. Detail
   const detail = await client.getForumPost('00000000-0000-0000-0000-000000000002');
   assert.equal(detail.body_text, 'Corpo de teste completo');
+  assert.equal(detail.source_name, 'Abastevo Editorial');
+  assert.equal(list.items[0].title, 'Título de teste');
 
   // 3. Create
   await client.createForumPost({
@@ -198,22 +200,24 @@ test('forum api client: list, detail, create, edit, publish, visibility', async 
   assert.ok(createCall.headers['Idempotency-Key'] !== undefined);
   const createPayload = JSON.parse(createCall.body);
   assert.equal(createPayload.title, 'Novo Post');
+  // The server refuses a post without its kind.
+  assert.equal(createPayload.kind, 'EDITORIAL');
   assert.equal(createPayload.source_id, '00000000-0000-0000-0000-000000000001');
 
   // 4. Edit
-  await client.editForumPost('00000000-0000-0000-0000-000000000002', {
+  await client.editForumPost(detail, {
     category: 'ELECTRIC',
     title: 'Post Editado',
     excerpt: 'Resumo Editado',
     bodyText: 'Texto Editado',
-    expectedRevision: 1,
+    landingRoute: '',
     reason: 'Atualizando post editorial com correções',
   });
   const editCall = recordedCalls[recordedCalls.length - 1];
   assert.equal(editCall.method, 'POST');
   assert.equal(editCall.url, '/v1/admin/forum/posts/00000000-0000-0000-0000-000000000002/edit');
   const editPayload = JSON.parse(editCall.body);
-  assert.equal(editPayload.expected_revision, 1);
+  assert.equal(editPayload.expected_revision, 2);
   assert.equal(editPayload.category, 'ELECTRIC');
 
   // 5. Publish
@@ -367,21 +371,26 @@ test('forum validators and api client handle landing_route', async () => {
 
   const recorded = [];
   const samplePost = {
-    id: '22222222-2222-4222-8222-222222222222',
-    kind: 'EDITORIAL',
-    category: 'FUELS',
-    title: 'Rendimento do etanol no uso real',
-    excerpt: 'Resumo',
-    body_text: 'Texto',
-    publication_state: 'DRAFT',
-    visibility: 'VISIBLE',
-    revision: 1,
-    created_at: '2026-11-18T12:00:00Z',
-    updated_at: '2026-11-18T12:00:00Z',
-    published_at: null,
-    source_id: '11111111-1111-4111-8111-111111111111',
-    source_name: 'Redação Abastevo',
+    ID: '22222222-2222-4222-8222-222222222222',
+    Kind: 'EDITORIAL',
+    Category: 'FUELS',
+    Title: 'Rendimento do etanol no uso real',
+    Excerpt: 'Resumo',
+    BodyText: 'Texto',
+    PublicationState: 'DRAFT',
+    Visibility: 'VISIBLE',
+    Revision: 1,
+    LocalCreatedAt: '2026-11-18T12:00:00Z',
+    LocalUpdatedAt: '2026-11-18T12:00:00Z',
+    FirstPublishedAt: null,
+    SourceID: '11111111-1111-4111-8111-111111111111',
+    SourceAttribution: { Name: 'Redação Abastevo' },
     landing_route: '/guias/etanol-ou-gasolina/',
+    CommentsEnabled: false,
+    Correction: null,
+    FuelProduct: 'GASOLINE_REGULAR',
+    Region: { UF: 'SP', MunicipalityIBGE: null },
+    StationID: null,
   };
   const fakeFetch = async (input, init) => {
     recorded.push({ url: input, method: init.method, body: init.body });
@@ -410,15 +419,18 @@ test('forum validators and api client handle landing_route', async () => {
   const createBody = JSON.parse(recorded[recorded.length - 1].body);
   assert.equal(createBody.landing_route, '/guias/etanol-ou-gasolina/');
 
-  await client.editForumPost(samplePost.id, {
+  await client.editForumPost(await client.getForumPost(samplePost.ID), {
     category: 'FUELS',
     title: 'Rendimento do etanol no uso real',
     excerpt: 'Resumo',
     bodyText: 'Texto',
     landingRoute: '',
-    expectedRevision: 1,
     reason: 'removendo vínculo com guia da landing',
   });
   const editBody = JSON.parse(recorded[recorded.length - 1].body);
   assert.equal(editBody.landing_route, null);
+  // An edit replaces the post: what the panel does not show goes back as it came.
+  assert.equal(editBody.comments_enabled, false);
+  assert.equal(editBody.region_uf, 'SP');
+  assert.equal(editBody.fuel_product, 'GASOLINE_REGULAR');
 });

@@ -35,6 +35,8 @@ const NAMES: Record<string, string> = {
   'admin.forum.post.create': 'Rascunho criado no fórum',
   'admin.forum.post.edit': 'Publicação do fórum editada',
   'admin.forum.post.publish': 'Publicação do fórum no ar',
+  'admin.forum.post.schedule': 'Publicação do fórum agendada',
+  'admin.forum.post.unschedule': 'Publicação do fórum retirada da agenda',
   'admin.forum.post.reject': 'Publicação do fórum rejeitada',
   'admin.forum.post.hide': 'Publicação do fórum ocultada',
   'admin.forum.post.unhide': 'Publicação do fórum exibida',
