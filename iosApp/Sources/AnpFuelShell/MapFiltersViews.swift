@@ -6,6 +6,7 @@ struct MapFilters: Equatable {
     var source = MapStationSource.anp
     var services = MapServiceChoice()
     var communityOnly = false
+    var tolls = true
     /// Chargers on the map. The charging page has its own.
     var charging = ChargingFilter()
 }
@@ -51,7 +52,7 @@ struct MapFiltersSheet: View {
                     city
                     sources
                     services
-                    tollSection
+                    road
                     if draft.services.showsFuel {
                         section(String(localized: "android.map_filter_fuel_product")) {
                             FuelSelectorMenu(selected: fuel) { fuel = $0 }
@@ -109,8 +110,9 @@ struct MapFiltersSheet: View {
         }
     }
 
-    /// Android's "Road" section goes here: the toll layer adds its chip in this place.
-    @ViewBuilder private var tollSection: some View { EmptyView() }
+    private var road: some View {
+        section(String(localized: "android.road_filter_title")) { MapTollChip(isOn: $draft.tolls) }
+    }
 
     private var coverage: String {
         guard viewModel.evCatalog.snapshot != nil || viewModel.evCatalog.isLoading else {

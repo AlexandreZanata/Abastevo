@@ -25,6 +25,14 @@ private struct StationMapGroup: Identifiable {
             )
         }.sorted { $0.id < $1.id }
     }
+
+    /// Room for every station, about 1.5 km for a single one.
+    static func frame(_ groups: [Self]) -> MapCameraPosition? {
+        let points = groups.map { MKMapPoint($0.coordinate) }
+        guard let left = points.map(\.x).min(), let right = points.map(\.x).max(),
+              let top = points.map(\.y).min(), let bottom = points.map(\.y).max() else { return nil }
+        return .framing(MKMapRect(x: left, y: top, width: right - left, height: bottom - top), margin: 5_000)
+    }
 }
 
 /// A list to choose a station from: the answer of a search, a group on the map or everything in view.
@@ -48,12 +56,16 @@ public struct MapRootView: View {
         center: CLLocationCoordinate2D(latitude: -14.2, longitude: -52.0),
         span: MKCoordinateSpan(latitudeDelta: 42, longitudeDelta: 42)
     ))
+    @ObservedObject private var tolls: MapTollsModel
     @StateObject private var search = MapSearchSession()
     @State private var query = ""
     @State private var cameraPosition = Self.brazil
+    /// The camera keeps the stations in view until the person or a choice moves it. MapKit's automatic camera would also
+    /// make room for tolls, and each wider view brings more of them.
+    @State private var framesStations = true
     @State private var visibleCamera: MapCamera?
     @State private var visibleRegion: MKCoordinateRegion?
-    @State private var filters = MapFilters()
+    @State private var filters: MapFilters
     @State private var showFilters = false
     @State private var filterExit: MapFilterExit?
     /// Filters left open for a new city.
@@ -75,6 +87,13 @@ public struct MapRootView: View {
     @ScaledMetric(relativeTo: .body) private var controlsInset: CGFloat = 124
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
+
+    init(viewModel: AppStateViewModel) {
+        self.viewModel = viewModel
+        let tolls = viewModel.roadCosts.mapTolls
+        _tolls = ObservedObject(wrappedValue: tolls)
+        _filters = State(initialValue: MapFilters(tolls: tolls.state.isShown))
+    }
 
     private var source: MapStationSource { filters.source }
     private var hasPanel: Bool { comparison != nil || selectedEvPlace != nil }
@@ -102,8 +121,8 @@ public struct MapRootView: View {
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: groups.map(\.id), initial: true) { _, pins in
-                if !pins.isEmpty && cameraPosition == Self.brazil { cameraPosition = .automatic }
+            .onChange(of: groups.map(\.id), initial: true) { _, _ in
+                if framesStations, let all = StationMapGroup.frame(groups) { cameraPosition = all }
             }
             .modifier(MapResetTriggers(viewModel: viewModel, reset: resetMap))
             .sheet(isPresented: $showFilters, onDismiss: leaveFilters) {
@@ -281,6 +300,7 @@ public struct MapRootView: View {
         ) { chosen, fuel in
             if chosen.communityOnly != filters.communityOnly || chosen.services != filters.services { clearSelection() }
             filters = chosen
+            tolls.setShown(chosen.tolls)
             viewModel.selectFuel(fuel)
         }
         .abastevoDefaults()
@@ -311,12 +331,17 @@ public struct MapRootView: View {
 
     // MARK: Selection
 
+    private func look(at position: MapCameraPosition) {
+        framesStations = false
+        cameraPosition = position
+    }
+
     private func focus(_ place: MapSearchSelection) {
         guard let point = place.coordinate else { return }
-        cameraPosition = .region(MKCoordinateRegion(
+        look(at: .region(MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
             latitudinalMeters: 1000, longitudinalMeters: 1000
-        ))
+        )))
     }
 
     private func clearSelection() {
@@ -330,7 +355,9 @@ public struct MapRootView: View {
 
     private func resetMap() {
         clearSelection()
-        cameraPosition = viewModel.sortedStations.contains { MapStationRoute.pin(for: $0) != nil } ? .automatic : Self.brazil
+        tolls.clearSelection()
+        framesStations = true
+        cameraPosition = StationMapGroup.frame(StationMapGroup.group(visibleStations(viewModel.sortedStations))) ?? Self.brazil
         visibleCamera = nil
         visibleRegion = nil
         query = ""
@@ -354,10 +381,10 @@ public struct MapRootView: View {
         selectedPin = StationMapGroup.key(station)
         expanded = false
         if preserveScale, let camera = visibleCamera {
-            cameraPosition = .camera(MapCamera(
+            look(at: .camera(MapCamera(
                 centerCoordinate: CLLocationCoordinate2D(latitude: station.latitude, longitude: station.longitude),
                 distance: camera.distance, heading: camera.heading, pitch: camera.pitch
-            ))
+            )))
         }
     }
 
@@ -408,7 +435,10 @@ public struct MapRootView: View {
 
     private func mapSurface(groups: [StationMapGroup], chargers: [ChargingMapPoint]) -> some View {
         Map(position: $cameraPosition, selection: $selectedPin) {
-            // Toll points of the map: `MapTollMarkers` goes here, under the stations.
+            MapTollMarkers(tolls: tolls.state.pins, selected: tolls.state.selection?.id) { toll in
+                clearSelection()
+                tolls.select(toll)
+            }
             ForEach(groups) { group in
                 Annotation(group.title, coordinate: group.coordinate, anchor: .bottom) { stationMapPin(group) }
                     .tag(group.id)
@@ -423,14 +453,24 @@ public struct MapRootView: View {
             }
             .annotationTitles(.hidden)
         }
+        .tollLayer(tolls, isActive: isInFront)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onMapCameraChange(frequency: .onEnd) { context in
             visibleCamera = context.camera
             visibleRegion = context.region
+            tolls.show(context.region)
+        }
+        .onChange(of: cameraPosition.positionedByUser) { _, moved in
+            if moved { framesStations = false }
+        }
+        // The route moved the shared toll layer to its own view.
+        .onChange(of: isInFront) { _, front in
+            if front, let visibleRegion { tolls.show(visibleRegion) }
         }
         .onChange(of: selectedPin) { _, id in
             guard let id, let group = groups.first(where: { $0.id == id }) else {
-                if selectedEvPlace == nil, comparison.map({ MapStationRoute.pin(for: $0) != nil }) ?? true { clearSelection() }
+                let isListed = comparison.map { MapStationRoute.pin(for: $0) == nil } ?? false
+                if selectedEvPlace == nil, tolls.state.selection == nil, !isListed { clearSelection() }
                 return
             }
             selectedEvPlace = nil
@@ -442,6 +482,12 @@ public struct MapRootView: View {
                 picker = MapPickerList(title: group.title, rows: .places(group.stations.map(MapSearchSelection.station)))
             }
         }
+    }
+
+    /// A route draws the same tolls on its own map. Only one of the two may open their sheet.
+    private var isInFront: Bool {
+        route == nil && !planning && !hasPanel && viewModel.selectedStation == nil
+            && viewModel.navigationDestination == nil && viewModel.activeSheet == nil
     }
 
     private var visiblePrice: String? {
@@ -511,9 +557,9 @@ public struct MapRootView: View {
                 locationUnavailable = true
                 return
             }
-            cameraPosition = .region(MKCoordinateRegion(
+            look(at: .region(MKCoordinateRegion(
                 center: coord, span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.04)
-            ))
+            )))
         }
     }
 }
