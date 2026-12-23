@@ -141,7 +141,8 @@ estimates of what the pump charges today.
   covers the panel or the status bar.
 - The engine offers no screen projection. The app calibrates one when the
   engine centres the station, replays the engine's own gesture rules, and
-  checks each step against the engine's centre and draw scale.
+  checks each step against the engine's centre and draw scale. A measure that
+  does not fit the draw scale, or that a camera command interrupted, is not used.
 - When the app cannot know where the pin is (a one-finger zoom, a compass tap,
   a zoom limit, a camera command such as recentring), the price hides until
   the station is picked again. A price is never drawn anywhere but on its pin.
@@ -157,8 +158,18 @@ another engine. It exists only while the Abastevo Coins program answers.
   markers with the projection of B-BR-MAP-FOCUS-02: they pan and turn with the
   map, and hide while a zoom or the engine moves the camera. The engine leaves
   the marked stations out of its own pins.
+- Here a lost projection comes back by itself. Once no finger is down and the
+  camera rests for 30 frames, the app asks the engine to move the map 4 pixels
+  down, 4 up and back, and measures scale and rotation from the two answers. They
+  must be equal and opposite: the engine runs its commands in order, so this also
+  proves that no older command is pending. Otherwise the markers stay hidden, and
+  after three tries the app waits for the next touch or command.
+- The first position after a tap on the recenter button does not take the camera
+  from a mission chosen meanwhile. A centring that the engine dropped is asked
+  once more.
 - While the markers cannot be placed, the engine shows the selected mission as
   its focused pin and a button brings the markers back.
+- "Rota" opens the route above this screen, so Back returns to the same mission.
 - Selecting a mission centres it once in the free map. A city that finishes
   loading does not move the camera away from it.
 - The list in the sheet holds every mission; the markers add nothing to it for a

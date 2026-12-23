@@ -87,7 +87,14 @@ fun stationAnchor(marker: MapOverlayMarker, visible: IntRect, surface: IntSize):
 interface LiveMapCamera {
     fun liveView(): MapLiveView?
     fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?)
+
+    /** Puts [place] [shift] pixels below the middle of [surface], as [FocusPinTracker] asks. */
+    fun nudge(place: MapCenter?, shift: Int, surface: IntSize) = Unit
 }
+
+/** The visible part whose middle, where the engine centres, is [shift] pixels below the middle of [surface]. */
+internal fun nudgedRect(shift: Int, surface: IntSize) =
+    IntRect(0, maxOf(0, 2 * shift), surface.width, surface.height + minOf(0, 2 * shift))
 
 /** Polls for camera commands while nothing touches the map. */
 private const val IDLE_POLL_MS = 150L
@@ -118,7 +125,7 @@ fun FocusedPriceLabel(
  * Where [focus] and each of [others] are on the surface now, frame by
  * frame while the map moves. Null while the projection cannot know: nothing
  * is ever drawn away from its place. [tracker] is told by the caller when the
- * engine centres [focus].
+ * engine centres [focus]; [onMissed] tells that the engine did not.
  */
 @Composable
 fun rememberPinPositions(
@@ -127,9 +134,11 @@ fun rememberPinPositions(
     tracker: FocusPinTracker,
     surface: IntSize,
     camera: LiveMapCamera?,
+    onMissed: () -> Unit = {},
 ): State<Map<MapCenter, MapPixel>?> {
     val at = remember(tracker) { mutableStateOf<Map<MapCenter, MapPixel>?>(null) }
     val origin by rememberUpdatedState(MapPixel(surface.width / 2.0, surface.height / 2.0))
+    val missed by rememberUpdatedState(onMissed)
     val wake = remember(tracker) { Channel<Unit>(Channel.CONFLATED) }
     DisposableEffect(tracker, camera) {
         camera?.setSurfaceTouchObserver { touch ->
@@ -150,6 +159,7 @@ fun rememberPinPositions(
                     }
                 }
             }
+            if (tracker.takeMissed()) missed()
             // Frame by frame only while the camera may move; never spin without an engine.
             if (view != null && tracker.awake) withFrameNanos { } else withTimeoutOrNull(IDLE_POLL_MS) { wake.receive() }
         }

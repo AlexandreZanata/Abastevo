@@ -4,9 +4,11 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.sin
 
@@ -18,6 +20,11 @@ data class MapPixel(val x: Double, val y: Double)
  * count of camera commands that may change scale or rotation.
  */
 data class MapLiveView(val center: MapCenter, val drawScale: Int, val epoch: Long = 0)
+
+/** Mercator units in one pixel, and how far the map is turned. */
+internal data class MapMeasure(val unitsPerPixel: Double, val angle: Double) {
+    val northUp: Boolean get() = abs(Math.IEEEremainder(angle, 2 * PI)) <= NORTH_UP_TOLERANCE
+}
 
 /** One touch as the engine receives it: its first two pointers, in surface pixels. */
 data class MapSurfaceTouch(val action: Action, val points: List<MapPixel>, val timeMillis: Long) {
@@ -37,6 +44,9 @@ private const val ROTATION_THRESHOLD = 10.0 * PI / 180.0
 private const val ROTATION_SCALE_BAND = 1.2
 
 private const val MIN_CALIBRATION_PX = 32.0
+
+/** How far, in levels, a measured scale may be from the whole draw scale of the engine: half a level, and the rounding of its tile size. */
+private const val SCALE_TOLERANCE = 1.6
 
 /** Below half a degree the engine hides its compass. */
 private const val NORTH_UP_TOLERANCE = 0.5 * PI / 180.0
@@ -69,7 +79,7 @@ private const val TAP_ZOOM_FRAMES = 60
  * compass tap, an unseen zoom, a camera command) invalidates the projection:
  * the price hides rather than point at the wrong place.
  */
-class PinProjection(visualScale: Double = 1.35) {
+class PinProjection(private val visualScale: Double = 1.35) {
     private val dragThreshold = 10.0 * visualScale
     private val scaleStep = 2.0 * visualScale
 
@@ -127,7 +137,19 @@ class PinProjection(visualScale: Double = 1.35) {
 
     /** [anchor] is where the engine centred [pin]; [origin] is the middle of the surface. */
     fun calibrate(pin: MapCenter, view: MapLiveView, origin: MapPixel, anchor: MapPixel): Boolean {
-        invalidate()
+        val measured = measure(pin, view, origin, anchor)
+        if (measured == null) invalidate() else use(measured, view)
+        return measured != null
+    }
+
+    /** Scale and rotation that put [pin] at [anchor], or null when the engine cannot be showing that. */
+    internal fun measure(
+        pin: MapCenter,
+        view: MapLiveView,
+        origin: MapPixel,
+        anchor: MapPixel,
+        atLeast: Double = MIN_CALIBRATION_PX,
+    ): MapMeasure? {
         val dx = anchor.x - origin.x
         val dy = origin.y - anchor.y
         val pixels = hypot(dx, dy)
@@ -135,12 +157,19 @@ class PinProjection(visualScale: Double = 1.35) {
         val mx = pin.longitude - center.x
         val my = mercatorY(pin.latitude) - center.y
         val units = hypot(mx, my)
-        if (pixels < MIN_CALIBRATION_PX || units <= 0.0) return false
-        unitsPerPixel = units / pixels
-        angle = atan2(my, mx) - atan2(dy, dx)
+        if (pixels < atLeast || units <= 0.0) return null
+        // df::GetDrawTileScale, where the tile size cancels out.
+        val level = log2(360.0 / (units / pixels)) - 8 - ceil(log2(visualScale))
+        if (abs(level - view.drawScale) > SCALE_TOLERANCE) return null
+        return MapMeasure(units / pixels, atan2(my, mx) - atan2(dy, dx))
+    }
+
+    internal fun use(measured: MapMeasure, view: MapLiveView) {
+        invalidate()
+        unitsPerPixel = measured.unitsPerPixel
+        angle = measured.angle
         drawScale = view.drawScale
         epoch = view.epoch
-        return true
     }
 
     fun invalidate() {
@@ -422,6 +451,18 @@ private const val CENTERING_FRAMES = 20
 /** Frames a centring stays open for a late engine after it settled. */
 private const val CENTERING_OPEN_FRAMES = 90
 
+/** The small move that measures the camera, in pixels. */
+internal const val NUDGE_PX = 4
+
+/** Frames a nudge may take on a slow engine. */
+private const val NUDGE_FRAMES = 180
+
+/** Tries before the measuring waits for the next touch or camera command. */
+private const val NUDGE_TRIES = 3
+
+/** Largest difference, in pixels, between the two halves of a nudge. */
+private const val NUDGE_TOLERANCE_PX = 0.25
+
 /**
  * Feeds [PinProjection] for one focused station: calibrates once the engine
  * has centred it, and says when frames must be read.
@@ -430,33 +471,76 @@ private const val CENTERING_OPEN_FRAMES = 90
  * frames later. Until the first touch, every move the engine makes alone is
  * that centring, so each settled move recalibrates. A centring that moves
  * nothing keeps a projection that is already valid: a pan never breaks it.
+ *
+ * With [nudge] a lost projection comes back by itself. Once the camera rests,
+ * the engine is asked to put the place under the middle of the surface a few
+ * pixels below it, then as far above it, then back. The engine runs its
+ * commands in order, so two equal and opposite answers prove that nothing
+ * older is still pending, and measure scale and rotation. [nudge] receives
+ * that place and its shift down; without a place it only gives the visible
+ * part of the map back to the engine.
  */
-class FocusPinTracker(visualScale: Double = 1.35) {
+class FocusPinTracker(visualScale: Double = 1.35, private val nudge: ((place: MapCenter?, shift: Int) -> Unit)? = null) {
     private val projection = PinProjection(visualScale)
     private var request: Centering? = null
+    private var check: Nudge? = null
+    private var tries = 0
+    private var wanted: MapPixel? = null
+    private var missed = false
+    private var touching = false
     private var quietFrames = QUIET_FRAMES
     private var lastCenter: MapCenter? = null
+    private var lastEpoch: Long? = null
 
     private class Centering(val anchor: MapPixel, var last: MapCenter?) {
+        var epoch: Long? = null
         var frames = 0
         var stable = 0
         var moved = false
         var settled = false
     }
 
+    private class Nudge(val place: MapCenter, val drawScale: Int) {
+        var from = place
+        var below: MapCenter? = null
+        var last = place
+        var stable = 0
+        var frames = 0
+    }
+
     /** Read every frame while true; otherwise a slow poll catches camera commands. */
-    val awake: Boolean get() = request != null || projection.busy || quietFrames < QUIET_FRAMES
+    val awake: Boolean
+        get() = request != null || check != null || projection.busy || quietFrames < QUIET_FRAMES || mayMeasure
+
+    private val mayMeasure: Boolean get() = nudge != null && !projection.isValid && !touching && tries < NUDGE_TRIES
 
     /** The engine was asked to put the station at [anchor]; [before] is its centre at that moment. */
     fun centered(anchor: MapPixel, before: MapCenter?) {
+        abandonNudge()
         request = Centering(anchor, before)
+        wanted = anchor
+        missed = false
+        tries = 0
         quietFrames = 0
     }
 
+    /** True once when the camera rests and the last [centered] did not happen. */
+    fun takeMissed(): Boolean = missed.also { missed = false }
+
     fun touch(touch: MapSurfaceTouch, view: MapLiveView?, origin: MapPixel) {
         // From the first touch on, moves are the user's, not the centring's.
-        if (touch.action == MapSurfaceTouch.Action.DOWN) request = null
+        if (touch.action == MapSurfaceTouch.Action.DOWN) {
+            request = null
+            wanted = null
+            abandonNudge()
+        }
+        touching = when (touch.action) {
+            MapSurfaceTouch.Action.CANCEL -> false
+            MapSurfaceTouch.Action.UP -> touch.points.size > 1
+            else -> true
+        }
         projection.touch(touch, view, origin)
+        tries = 0
         quietFrames = 0
     }
 
@@ -466,30 +550,112 @@ class FocusPinTracker(visualScale: Double = 1.35) {
     fun frame(pin: MapCenter, view: MapLiveView, origin: MapPixel, nowMillis: Long): MapPixel? {
         quietFrames = if (view.center == lastCenter) quietFrames + 1 else 0
         lastCenter = view.center
-        request?.let { centering ->
-            if (view.center != centering.last) {
-                centering.moved = true
-                centering.settled = false
-                centering.stable = 0
-                centering.frames = 0
-            } else {
-                centering.stable++
-                centering.frames++
-            }
-            centering.last = view.center
-            when {
-                centering.settled -> if (centering.frames > CENTERING_OPEN_FRAMES) request = null
-                !projection.idle -> Unit
-                centering.moved && centering.stable >= 2 -> {
-                    projection.calibrate(pin, view, origin, centering.anchor)
-                    centering.settled = true
-                }
-                !centering.moved && centering.frames > CENTERING_FRAMES -> {
-                    if (!projection.isValid) projection.calibrate(pin, view, origin, centering.anchor)
-                    centering.settled = true
-                }
+        if (lastEpoch != null && lastEpoch != view.epoch) {
+            // Another command took the camera, and a centring of before it proves nothing now.
+            abandonNudge()
+            wanted = null
+            tries = 0
+            quietFrames = 0
+        }
+        lastEpoch = view.epoch
+        request?.let { follow(it, pin, view, origin) }
+        val wasValid = projection.isValid
+        val at = projection.project(pin, view, origin, nowMillis)
+        if (wasValid && !projection.isValid) {
+            tries = 0
+            quietFrames = 0
+        }
+        if (request == null) {
+            measure(view, origin)
+            // The place of [pin] is known and the camera rests: it must be where it was asked to be.
+            val anchor = wanted
+            if (anchor != null && at != null && !projection.busy && quietFrames >= QUIET_FRAMES) {
+                missed = hypot(anchor.x - at.x, anchor.y - at.y) > CENTER_TOLERANCE_PX
+                wanted = null
             }
         }
-        return projection.project(pin, view, origin, nowMillis)
+        return at
+    }
+
+    private fun follow(centering: Centering, pin: MapCenter, view: MapLiveView, origin: MapPixel) {
+        val epoch = centering.epoch ?: view.epoch.also { centering.epoch = it }
+        if (view.epoch != epoch) {
+            request = null
+            return
+        }
+        if (view.center != centering.last) {
+            centering.moved = true
+            centering.settled = false
+            centering.stable = 0
+            centering.frames = 0
+        } else {
+            centering.stable++
+            centering.frames++
+        }
+        centering.last = view.center
+        when {
+            centering.settled ->
+                // The camera went somewhere that the centring does not explain: only a nudge can tell where.
+                if (centering.frames > CENTERING_OPEN_FRAMES || nudge != null && centering.moved && !projection.isValid) request = null
+            !projection.idle -> Unit
+            centering.moved && centering.stable >= 2 -> {
+                measured(pin, view, origin, centering, turned = nudge == null)?.let { projection.use(it, view) }
+                centering.settled = true
+            }
+            !centering.moved && centering.frames > CENTERING_FRAMES -> {
+                // The station was there already, or the engine is late: only a map with north up tells which.
+                if (!projection.isValid) measured(pin, view, origin, centering, turned = false)?.let { projection.use(it, view) }
+                centering.settled = true
+            }
+        }
+    }
+
+    private fun measured(pin: MapCenter, view: MapLiveView, origin: MapPixel, centering: Centering, turned: Boolean) =
+        projection.measure(pin, view, origin, centering.anchor)?.takeIf { turned || it.northUp }
+
+    private fun measure(view: MapLiveView, origin: MapPixel) {
+        val ask = nudge ?: return
+        val running = check
+        if (running == null) {
+            if (mayMeasure && projection.idle && quietFrames >= QUIET_FRAMES) {
+                tries++
+                check = Nudge(view.center, view.drawScale)
+                ask(view.center, NUDGE_PX)
+            }
+            return
+        }
+        running.stable = if (view.center == running.last) running.stable + 1 else 0
+        running.last = view.center
+        if (++running.frames > NUDGE_FRAMES || view.drawScale != running.drawScale) return abandonNudge()
+        if (view.center == running.from || running.stable < 2) return
+        val below = running.below
+        if (below == null) {
+            running.below = view.center
+            running.from = view.center
+            running.stable = 0
+            running.frames = 0
+            ask(running.place, -NUDGE_PX)
+            return
+        }
+        val down = projection.measure(running.place, view.copy(center = below), origin, MapPixel(origin.x, origin.y + NUDGE_PX), 1.0)
+        val up = projection.measure(running.place, view, origin, MapPixel(origin.x, origin.y - NUDGE_PX), 1.0)
+        if (down != null && up != null && down.agreesWith(up)) {
+            check = null
+            projection.use(up, view)
+            ask(running.place, 0)
+        } else {
+            abandonNudge()
+        }
+    }
+
+    private fun MapMeasure.agreesWith(other: MapMeasure): Boolean =
+        abs(unitsPerPixel / other.unitsPerPixel - 1) * NUDGE_PX < NUDGE_TOLERANCE_PX &&
+            abs(Math.IEEEremainder(angle - other.angle, 2 * PI)) * NUDGE_PX < NUDGE_TOLERANCE_PX
+
+    private fun abandonNudge() {
+        if (check == null) return
+        check = null
+        quietFrames = 0
+        nudge?.invoke(null, 0)
     }
 }

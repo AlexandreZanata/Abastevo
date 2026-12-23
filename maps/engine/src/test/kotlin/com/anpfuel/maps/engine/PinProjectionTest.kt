@@ -287,6 +287,121 @@ class PinProjectionTest {
         assertAt(pinAt(camera, pin), tracker.locate(pin, camera.view(), origin))
     }
 
+    /** An engine that runs its commands in order, [late] frames after they were asked. */
+    private inner class Engine(val camera: Camera, var late: Int = 2) {
+        val waiting = ArrayDeque<Pair<Int, () -> Unit>>()
+        var frame = 0
+        var nudges = 0
+        val tracker = FocusPinTracker { place, shift ->
+            if (place != null) command { nudges++; camera.put(place, MapPixel(origin.x, origin.y + shift)) }
+        }
+
+        fun command(run: () -> Unit) = waiting.addLast(frame + late to run)
+
+        fun center(place: MapCenter, applied: Boolean = true) {
+            tracker.centered(anchor, camera.view().center)
+            if (applied) command { camera.put(place, anchor) }
+        }
+
+        /** Never a place away from the pin that the engine draws. */
+        fun frames(count: Int, focus: MapCenter = pin): MapPixel? {
+            var at: MapPixel? = null
+            repeat(count) {
+                frame++
+                while (waiting.firstOrNull()?.let { it.first <= frame } == true) waiting.removeFirst().second()
+                at = tracker.frame(focus, camera.view(), origin, frame * 16L)
+                at?.let { assertAt(pinAt(camera, focus), it) }
+            }
+            return at
+        }
+    }
+
+    @Test
+    fun `a centring that never happened does not calibrate, and is told once`() {
+        val engine = Engine(Camera(angle = 0.0))
+        engine.camera.put(pin, MapPixel(320.0, 1500.0))
+        engine.center(pin, applied = false)
+        assertAt(MapPixel(320.0, 1500.0), engine.frames(400))
+        assertTrue(engine.tracker.takeMissed())
+        assertFalse(engine.tracker.takeMissed())
+        engine.center(pin)
+        assertAt(anchor, engine.frames(200))
+        assertFalse(engine.tracker.takeMissed())
+    }
+
+    @Test
+    fun `a slow engine never makes the price rest away from its pin`() {
+        for (late in listOf(1, 12, 25, 60, 120)) {
+            val engine = Engine(Camera(angle = 0.0), late)
+            engine.camera.put(pin, MapPixel(200.0, 300.0))
+            engine.center(pin)
+            engine.frames(1_200)
+            // An engine that is later than the wait loses the centring; the caller asks again.
+            if (engine.tracker.takeMissed()) engine.center(pin)
+            assertAt(anchor, engine.frames(1_200), 0.5)
+        }
+    }
+
+    @Test
+    fun `a camera command during a centring is not taken for it, and the price comes back by itself`() {
+        val engine = Engine(Camera(angle = 0.0), late = 8)
+        engine.camera.put(pin, MapPixel(200.0, 300.0))
+        engine.center(pin)
+        engine.frames(3)
+        // The first position of the phone: the camera goes there with another scale.
+        engine.camera.epoch++
+        engine.command {
+            engine.camera.units = unit * 1.3
+            engine.camera.put(MapCenter(-25.4375, -49.2745), anchor)
+        }
+        val expected = engine.frames(400)
+        assertNotNull(expected)
+        assertFalse(engine.tracker.takeMissed(), "the person asked for that camera")
+    }
+
+    @Test
+    fun `after a gesture that cannot be followed the camera is measured, also turned`() {
+        val engine = Engine(Camera(angle = 0.0))
+        engine.center(pin)
+        engine.frames(120)
+        val finger = MapPixel(300.0, 900.0)
+        engine.tracker.touch(touch(DOWN, 5_000, finger), engine.camera.view(), origin)
+        engine.camera.zoomAbout(finger, 2.6, turn = 0.7)
+        engine.camera.drawScale = 17
+        val before = engine.nudges
+        assertNull(engine.frames(200), "a finger is down")
+        assertEquals(before, engine.nudges, "the camera belongs to the finger")
+        engine.tracker.touch(touch(UP, 9_000, finger), engine.camera.view(), origin)
+        val resting = engine.camera.view().center
+        assertNotNull(engine.frames(120))
+        assertEquals(resting.longitude, engine.camera.view().center.longitude, 1e-9)
+        assertEquals(resting.latitude, engine.camera.view().center.latitude, 1e-9)
+        // Known again, it rests: no more commands.
+        val settled = engine.nudges
+        engine.frames(300)
+        assertEquals(settled, engine.nudges)
+        assertFalse(engine.tracker.awake)
+    }
+
+    @Test
+    fun `an engine that does not answer is asked a few times only`() {
+        val engine = Engine(Camera(angle = 0.0), late = 1_000_000)
+        engine.camera.put(pin, MapPixel(200.0, 300.0))
+        engine.center(pin)
+        assertNull(engine.frames(3_000))
+        assertFalse(engine.tracker.awake)
+    }
+
+    @Test
+    fun `the nudged part of the map has its middle at the shift`() {
+        val surface = androidx.compose.ui.unit.IntSize(1080, 2400)
+        for (shift in listOf(NUDGE_PX, -NUDGE_PX, 0)) {
+            val rect = nudgedRect(shift, surface)
+            assertEquals(1200.0 + shift, (rect.top + rect.bottom) / 2.0)
+            assertTrue(rect.top >= 0 && rect.bottom <= surface.height)
+        }
+    }
+
     private fun pinAt(camera: Camera, place: MapCenter = pin): MapPixel {
         val dx = place.longitude - camera.centerX
         val dy = mercatorY(place.latitude) - camera.centerY

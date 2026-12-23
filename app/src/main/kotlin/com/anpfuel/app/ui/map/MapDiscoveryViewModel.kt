@@ -221,6 +221,8 @@ class MapDiscoveryViewModel @Inject constructor(
         engine.setSurfaceTouchObserver(observer)
     }
 
+    override fun nudge(place: com.anpfuel.maps.engine.MapCenter?, shift: Int, surface: IntSize) = engine.nudge(place, shift, surface)
+
     suspend fun stationDistance(context: android.content.Context, marker: MapOverlayMarker): Int? {
         if (!marker.canRouteByCoordinates) return null
         val origin = findCurrentRoutePoint(context, "", engine::lastMapLocation) ?: return null

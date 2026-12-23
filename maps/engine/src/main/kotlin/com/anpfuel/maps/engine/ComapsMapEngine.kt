@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import app.organicmaps.sdk.util.Config
@@ -95,6 +96,7 @@ class ComapsMapEngine(
     private var lastOverlayMarkers: List<MapOverlayMarker> = emptyList()
     private var highlightListener: DataChangedListener? = null
     private var firstFixListener: LocationListener? = null
+    private var firstFixCenters = false
     private val readyCallbacks = MapReadyCallbacks()
     private var searchGeneration = 0L
     @Volatile
@@ -232,8 +234,20 @@ class ComapsMapEngine(
         if (initialized && renderingReady) applyStationFrame(frame)
     }
 
+    override fun nudge(place: MapCenter?, shift: Int, surface: IntSize) {
+        if (guiding || !initialized || !renderingReady || surface.width < 100 || surface.height < 100) return
+        fun visible(rect: IntRect) = Framework.nativeSetVisibleRect(rect.left, rect.top, rect.right, rect.bottom)
+        if (place != null) {
+            visible(nudgedRect(shift, surface))
+            Framework.nativeZoomToPoint(place.latitude, place.longitude, KEEP_STATION_ZOOM, false)
+        }
+        if (shift == 0) visible(stationFrame?.bounds ?: IntRect(IntOffset.Zero, surface))
+    }
+
     private fun applyStationFrame(frame: StationViewport) {
         if (guiding) return
+        // A station chosen after the recenter tap keeps the camera; the late first fix only shows where the person is.
+        if (frame.center != null) firstFixCenters = false
         val rect = frame.bounds
         Framework.nativeSetVisibleRect(rect.left, rect.top, rect.right, rect.bottom)
         // CoMaps matches the requested point to the visible rectangle's
@@ -323,11 +337,12 @@ class ComapsMapEngine(
                     override fun onLocationUpdated(location: Location) {
                         helper.removeListener(this)
                         if (firstFixListener === this) firstFixListener = null
-                        setViewport(location.latitude, location.longitude, 15)
+                        if (firstFixCenters) setViewport(location.latitude, location.longitude, 15)
                         onFix(MapCenter(location.latitude, location.longitude))
                     }
                 }
                 firstFixListener = listener
+                firstFixCenters = true
                 helper.addListener(listener)
                 if (!helper.isActive) helper.start()
             } catch (_: SecurityException) {

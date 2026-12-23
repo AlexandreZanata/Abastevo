@@ -45,6 +45,9 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
 
     /** Sees every touch the map surface receives, before the engine handles it. */
     fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?) = Unit
+
+    /** [LiveMapCamera.nudge]; keeps the zoom, and gives the station viewport back afterwards. */
+    fun nudge(place: MapCenter?, shift: Int, surface: IntSize) = Unit
     fun currentCenter(): MapCenter?
     fun currentCamera(): MapCamera? = null
     fun recenter(): Boolean
