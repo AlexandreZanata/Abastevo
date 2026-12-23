@@ -28,3 +28,21 @@ Required cases: all seven fuel products; legacy PREMIUM/aditivada mapping; unkno
 P02 adds fixtures and Go consumers, records expected Android divergences using the imported tests/source, but changes no Android production or test source before G09. P10 adds the Kotlin fixture harness and resolves intentional incompatibilities one at a time. Full Android↔Go contract certification is therefore a P10 integration gate, not falsely claimed at G09. G09 requires frozen fixtures, Go verification and documented compatibility deltas.
 
 Parser/library selection is D06: compare bounded streaming implementation with a maintained Go XLSX library on representative input, memory, security and licensing. Go standard ZIP/XML APIs may suffice, but do not casually build a complete spreadsheet engine. Select/pin the minimum necessary dependency before P02-T04.
+
+## Weekly price history
+
+`ops prices history --weeks <1..120>` queues one plan. The plan reads the ANP listing and queues one import for each past week that the listing names, oldest first, one minute apart and outside 06:15 to 08:15 UTC, when the backup and the registry sync run. The weekly import goes on as before. `ops prices compare` queues only the comparison.
+
+- **B-BR-HIST-01.** The survey week comes from the title of the sheet (`PERÍODO: ... A ...`), Sunday to Saturday and already over. File names of older weeks are not a source of dates. ANP published a municipal summary under the file name of 2025-06-29 to 2025-07-05: that week stays a gap.
+- **B-BR-HIST-02.** A week that is already published keeps its prices. The import only adds the city averages when they are missing. Running a plan again writes nothing.
+- **B-BR-HIST-03.** A past sheet creates no station. Rows of sellers that are not in the directory count as `unlisted`, stay in the city averages and never count as quarantined.
+- **B-BR-HIST-04.** A city average counts each seller of the sheet once: its newest collection, then the first row. The city is the one written in the sheet, by its IBGE code. Averages belong to one revision and never change.
+- **B-BR-HIST-05.** A week counts for a station only when its city had at least five sellers with that fuel. The periods are 4, 12 and 52 weeks and need 2, 6 and 13 observed weeks. Below that the answer is `INSUFFICIENT_SAMPLE` and no figure.
+- **B-BR-HIST-06.** The deviation is the mean of the weekly differences between the station and its city. Below half a percent of the price it is `EQUAL`; the same limit makes a city trend `STEADY`.
+- **B-BR-HIST-07.** Every publication builds the comparison again from the stored weeks, in one transaction. A week that ANP did not publish stays a gap; ages count calendar weeks.
+- **B-BR-HIST-08.** The prices and their history stay public and free. The comparison is Premium: `POST /v1/prices/comparison` needs a live session, the signature of the body and the `professional.report` capability, checked on the server.
+- **B-BR-HIST-09.** No import stores a row collected on a day outside its week (`outside-window`). The newest row of a station therefore names its newest week, and a read of the current price visits no other week.
+
+A past week starts no notice, bulletin or export. The public pages read the last 12 weeks at most, and their periodic check builds them again when one of those weeks appears.
+
+Before a large run: verify the backup, look at the free disk and memory, and watch the queue (`anp-history-import`). To stop, set the waiting jobs of that kind to run later or stop the worker; a week that was interrupted continues from its stored rows. Measured cost: [capacity](../operations/capacity.md#price-history).

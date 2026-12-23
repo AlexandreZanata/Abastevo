@@ -72,6 +72,35 @@ request refused unless stated. The follower is the server of
 answered from an index in memory. Repeated reads come from the
 [in-process cache](edge-cache.md#in-process-shared-cache).
 
+## Price history
+
+Rehearsed on the second server with a restored daily copy, the production
+limits (database 1 CPU / 1 GiB, API 2 CPU / 1 GiB, importer half a CPU) and the
+real ANP files, on 2026-12-22. Rules: [ANP ingestion](../backend/anp-ingestion.md#weekly-price-history).
+
+| | With 10 weeks, production release | With 120 weeks, this version |
+|---|---|---|
+| Price rows | 221 970 | about 2.1 million |
+| Database | 1.34 GB | 2.12 GB |
+| Daily dump | 204 MB | 270 MB, 27 s |
+| 6 public price and station reads, 1 500 a second | slowest 5 % 25 ms, 0 refused | 2 ms, 0 refused |
+| Current price and history only, 3 000 a second | slowest 5 % 5.3 ms, slowest 1 % 13 ms | 4.8 ms and 13 ms, 0 refused |
+| Database processor in that last run | 0.60 | 0.56 |
+
+- **Import.** 120 weeks took 297 seconds, 2.5 seconds for the median week with
+  its download. Meanwhile 300 reads a second had no error and their slowest 1 %
+  took 7 ms.
+- **Migration.** 7 seconds with the start of its pod. The previous release also
+  serves the new schema, so an automatic rollback stays possible.
+- **Weekly comparison.** 36 829 rows from a year of prices in 4.5 seconds, once
+  after each publication. A request reads finished rows by key.
+- **Why current prices stayed cheap.** The read used to visit every week of a
+  station; with 104 weeks that cost four times more and 3 000 requests a second
+  were refused in part. It now starts at the newest row.
+- **Correctness.** A second program, without code in common, read 108 ANP sheets:
+  1 903 203 prices and 233 326 city averages were identical, and 36 827 of 36 829
+  comparisons; the other two differ by 0.001 BRL of rounding.
+
 ## When something fails
 
 Drills on the same copy, with 200 requests per second arriving:
