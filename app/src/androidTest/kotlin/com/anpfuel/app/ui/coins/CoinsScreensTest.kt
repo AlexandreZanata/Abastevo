@@ -289,11 +289,11 @@ class CoinsScreensTest {
 
     @Test fun moreDaysThanNeededReadAsDone() {
         val early = wallet(120).run {
-            copy(firstExchange = CoinsFirstExchange(false, now.plusSeconds(90_000), 7, 5, 4, 3), offers = offers.map { it.copy(available = false, reason = CoinsExchangeReason.FIRST_EXCHANGE) })
+            copy(firstExchange = CoinsFirstExchange(false, now.plusSeconds(90_000), 4, 5, 6, 3), offers = offers.map { it.copy(available = false, reason = CoinsExchangeReason.FIRST_EXCHANGE) })
         }
         show { CoinsWalletContentScreen(walletState(early), CoinsWalletActions()) }
         scrollTo(context.getString(R.string.coins_step_days, 3, 3))
-        compose.onNodeWithText(context.getString(R.string.coins_step_visits, 5, 5)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.coins_step_visits, 4, 5)).assertExists()
     }
 
     /** B-BR-COIN-20: who has a wallet reads that the deletion ends it. */
