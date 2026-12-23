@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -19,9 +20,10 @@ import (
 )
 
 // registerCommunityMissions serves the city goal, the missions, the monthly
-// ranking and the station guardian (B-BR-COIN-21..24). They work with the coin
-// program on or off; enabled only lets the missions state the amount. visits is
-// the count of the month that the own place of an account uses too.
+// ranking and the station guardian (B-BR-COIN-21..24). They answer with the coin
+// program on or off; enabled lets the missions state the amount and the
+// stations name a guardian. visits is the count of the month that the own place
+// of an account uses too.
 func registerCommunityMissions(r chi.Router, pool *pgxpool.Pool, cursorSecret []byte, enabled bool, visits *drivers.Tally) {
 	missions := communityhttp.MissionsHandler{Reads: communityread.NewReader(pool), Secrets: cursorSecret, Now: time.Now, Week: coinsdomain.WeekBounds}
 	if enabled {
@@ -29,8 +31,11 @@ func registerCommunityMissions(r chi.Router, pool *pgxpool.Pool, cursorSecret []
 		missions.Coins = &amount
 	}
 	missions.RegisterRoutes(r)
-	titles := coinsadapters.NewStore(pool, nil)
-	drivers.MonthlyHandler{Pool: pool, Now: time.Now, Count: visits.Month, ShowsGuardian: titles.ShowsGuardian}.RegisterRoutes(r)
+	shows := func(context.Context, string) (bool, error) { return false, nil }
+	if enabled {
+		shows = coinsadapters.NewStore(pool, nil).ShowsGuardian
+	}
+	drivers.MonthlyHandler{Pool: pool, Now: time.Now, Count: visits.Month, ShowsGuardian: shows}.RegisterRoutes(r)
 }
 
 // addCoinReviews connects the review of coin visits to the backoffice

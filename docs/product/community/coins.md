@@ -191,7 +191,7 @@ moderation decision or a ranking. The program is off until
 
 ## Community reads
 
-These reads work with the program on or off and never show a balance.
+These reads answer with the program on or off and never show a balance.
 
 - **B-BR-COIN-21 — City goal.** For one city: the active stations, how many got
   a validated, visible community price in the current coin week, with or
@@ -225,7 +225,11 @@ These reads work with the program on or off and never show a balance.
   leader did not turn it on, the station shows no guardian and nothing about
   the reason; the next driver does not take the place. A representative, active
   or suspended, is never the guardian of their own station and does not count
-  as its leader.
+  as its leader. While the program is off, no station shows a guardian. The app
+  reads the title once for each opened station page and shows the public name,
+  the photo and the days below the community price; a tap opens the public
+  profile. The page does not wait for that read, and without a guardian or an
+  answer it shows nothing about it.
 - **B-BR-COIN-25 — Own standing.** A signed account reads its own place for one
   city and the current month: visits, place in the city, the state and Brazil,
   how many visits the place above has, and the stations it is the guardian of

@@ -8464,8 +8464,8 @@ paths:
       summary: Public guardian of a station, or null (anonymous).
       description: >
         B-BR-COIN-24. The driver with the most days with a validated price at the station in the
-        last 30 days, at least 3, only while that driver keeps the title public. Null never says
-        why, also for an unknown station.
+        last 30 days, at least 3, only while that driver keeps the title public and the coin
+        program is on. Null never says why, also for an unknown station.
       operationId: getStationGuardian
       tags: [community]
       security: []

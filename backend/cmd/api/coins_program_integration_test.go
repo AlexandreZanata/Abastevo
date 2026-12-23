@@ -68,6 +68,22 @@ func (c coinsAPI) band(t *testing.T, capture string) (band string) {
 	return band
 }
 
+// threeDays stores a validated price of the account on each of the last three days.
+func (c coinsAPI) threeDays(t *testing.T, account, station string) {
+	t.Helper()
+	// An account gets the name of its prices with the first one.
+	c.exec(t, `UPDATE identity_contributors SET attribution_token = 'synthetic-' || id
+		WHERE attribution_token IS NULL AND id::text IN (SELECT contributor_id FROM account_contributor_bindings WHERE account_id = $1)`, account)
+	c.exec(t, `WITH o AS (
+			INSERT INTO community_observations (id, contributor_ref, client_submission_id, station_id, fuel_product, unit, amount_milli_brl,
+				condition_kind, qualifier_key, received_at, policy_version)
+			SELECT gen_random_uuid(), i.attribution_token, 'three-days-' || n, $2, 'GASOLINE', 'L', 5990, 'STANDARD', '', now() - n * interval '1 day', 'test'
+			FROM account_contributor_bindings b JOIN identity_contributors i ON i.id::text = b.contributor_id, generate_series(1, 3) n
+			WHERE b.account_id = $1 RETURNING id)
+		INSERT INTO community_observation_decisions (id, observation_id, sequence, to_state, policy_version)
+		SELECT gen_random_uuid(), id, 1, 'VALIDATED', 'test' FROM o`, account, station)
+}
+
 // resend repeats a prepared request byte by byte.
 func resend(m *e2e.Member, request *http.Request, body []byte) e2e.Answer {
 	again := m.Request(request.Method, request.URL.RequestURI(), body)
@@ -258,6 +274,12 @@ func TestCoinsRoutesThroughTheComposedAPI(t *testing.T) {
 		reader.Post("/v1/coins/wallet", m.Session()).Want(http.StatusOK).Is("enabled", false, "balance", 100)
 		reader.Post("/v1/coins/ledger", m.Session()).Want(http.StatusOK).Is("items.0.balance_after", 100)
 		reader.Post("/v1/community/drivers/standing", m.Session().With(e2e.Body{"state": "MT", "municipality_code": "5103403"})).Want(http.StatusOK).Is("city.visits", 0)
+		// B-BR-COIN-24: a title that is public shows only while the program is on.
+		m.Signed("/v1/coins/settings", e2e.Body{"show_guardian": true}).Want(http.StatusOK)
+		c.threeDays(t, m.ID, coinsStation(1))
+		title := "/v1/stations/" + coinsStation(1) + "/guardian"
+		e2e.NewClient(t, on).Get(title).Want(http.StatusOK).Is("guardian.days", 3)
+		reader.Get(title).Want(http.StatusOK).Is("guardian", nil)
 		signed(join, accept(e2e.NewID(t))).Refused(http.StatusServiceUnavailable, "coins.off")
 		signed(redeem, e2e.Body{"operation_id": e2e.NewID(t), "offer": "premium-7d"}).Refused(http.StatusServiceUnavailable, "coins.off")
 		signed("/v1/coins/leave", e2e.Body{}).Want(http.StatusOK).Is("joined", false)
