@@ -18,6 +18,7 @@ struct RouteEditorSheet: View {
     @State private var roads: NavigationRoadChoices
     @State private var problem: String?
     @State private var locating = false
+    @State private var searching = false
     @State private var savedMessage: String?
     @State private var isPlanSaved = false
 
@@ -54,7 +55,9 @@ struct RouteEditorSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     header
                     points
-                    RoutePointChooser(mapCenter: mapCenter, locating: locating, usePosition: usePosition) { point in
+                    RoutePointChooser(
+                        mapCenter: mapCenter, locating: locating, searching: $searching, usePosition: usePosition
+                    ) { point in
                         draft.put(point)
                         problem = nil
                     }
@@ -189,9 +192,20 @@ struct RouteEditorSheet: View {
                     .buttonStyle(.abastevoFilled)
                     .disabled(coordinator.phase == .planning)
                     .accessibilityIdentifier("map.route.preview")
-                Button(String(localized: "android.map_cancel")) { dismiss() }.buttonStyle(.abastevoOutlined)
+                Button(String(localized: "android.map_cancel"), action: cancel).buttonStyle(.abastevoOutlined)
             }
         }
+    }
+
+    /// Android's button stops the route and the address search and stays here. With nothing to stop it closes the editor.
+    private func cancel() {
+        let planning = coordinator.phase == .planning
+        guard planning || searching else {
+            dismiss()
+            return
+        }
+        searching = false
+        if planning { coordinator.end() }
     }
 
     private func preview() {
@@ -282,12 +296,14 @@ private struct RoutePointChooser: View {
     @Environment(\.colorScheme) private var scheme
     let mapCenter: CLLocationCoordinate2D?
     let locating: Bool
+    /// The editor sets it to false to stop the search.
+    @Binding var searching: Bool
     let usePosition: () -> Void
     let chose: (EvRoutePoint) -> Void
     @State private var query = ""
     @State private var results: [EvRoutePoint] = []
-    @State private var searching = false
     @State private var empty = false
+    @State private var failed = false
     @State private var latitude = ""
     @State private var longitude = ""
     @State private var search: Task<Void, Never>?
@@ -319,6 +335,14 @@ private struct RoutePointChooser: View {
                 .disabled(searching || term.count < 2)
             if searching { ProgressView().progressViewStyle(.linear) }
             if empty { Text(String(localized: "android.map_no_results")).font(.bodyLarge) }
+            if failed {
+                Text(String(localized: "map.search_apple_unavailable"))
+                    .font(.bodyLarge)
+                    .foregroundStyle(AbastevoTheme.error(scheme))
+                Button(String(localized: "android.action_retry"), action: find)
+                    .buttonStyle(.abastevoText)
+                    .disabled(term.count < 2)
+            }
             ForEach(Array(results.enumerated()), id: \.offset) { _, point in
                 Button { choose(point) } label: {
                     Text(point.label).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -335,6 +359,7 @@ private struct RoutePointChooser: View {
             .buttonStyle(.abastevoText)
             .disabled(typed == nil)
         }
+        .onChange(of: searching) { _, isOn in if !isOn { search?.cancel() } }
         .onDisappear { search?.cancel() }
     }
 
@@ -344,6 +369,7 @@ private struct RoutePointChooser: View {
         searching = false
         results = []
         empty = false
+        failed = false
         chose(point)
     }
 
@@ -353,21 +379,31 @@ private struct RoutePointChooser: View {
         search?.cancel()
         results = []
         empty = false
+        failed = false
         searching = true
         search = Task {
-            let found = await Self.places(wanted)
+            // Apple reports an address it does not know as an error. Any other error is a failed search.
+            var found: [EvRoutePoint]?
+            do {
+                found = try await Self.places(wanted)
+            } catch let error as MKError where error.code == .placemarkNotFound {
+                found = []
+            } catch {
+                found = nil
+            }
             guard !Task.isCancelled else { return }
+            results = found ?? []
+            empty = found?.isEmpty == true
+            failed = found == nil
             searching = false
-            results = found
-            empty = found.isEmpty
         }
     }
 
-    private static func places(_ query: String) async -> [EvRoutePoint] {
+    private static func places(_ query: String) async throws -> [EvRoutePoint] {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = String(query.prefix(160))
         request.resultTypes = [.address, .pointOfInterest]
-        guard let response = try? await MKLocalSearch(request: request).start() else { return [] }
+        let response = try await MKLocalSearch(request: request).start()
         return response.mapItems.prefix(20).compactMap { item in
             let coordinate = item.placemark.coordinate
             let name = item.name ?? ""
