@@ -656,6 +656,71 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// The closed calculator, then the calculator, the tolls of a route and one toll, all from invented roads.
+    @MainActor
+    func testRoadCostPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let calculator = ["android.driver_hub_title", "android.road_open_calculator"]
+        let closed = try launchInner()
+        page("trip-locked", tab: "explore", calculator, in: closed)
+        XCTAssertTrue(closed.buttons["trip-open-premium"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(closed.buttons["trip-calculate"].firstMatch.exists, "The calculator is part of Premium")
+
+        let app = try launchWithRecords(prefix: "estrada", extra: ["-AbastevoRoadCosts"])
+        page("trip", tab: "explore", calculator, in: app)
+        for (field, city) in [("trip-from", "Cidade Exemplo - MT"), ("trip-to", "Cidade Modelo - MT")] {
+            let open = app.buttons[field].firstMatch
+            reach(open, in: app)
+            open.tap()
+            let search = app.textFields["trip-city-search"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10))
+            search.tap()
+            search.typeText("cidade")
+            let found = app.buttons[city].firstMatch
+            XCTAssertTrue(found.waitForExistence(timeout: 10))
+            if field == "trip-from" { capture(app, "trip-city") }
+            found.tap()
+            XCTAssertTrue(search.waitForNonExistence(timeout: 10))
+        }
+        let source = app.staticTexts["trip-prefilled"].firstMatch
+        reach(source, in: app)
+        XCTAssertTrue(source.label.contains("Carro exemplo"), source.label)
+        capture(app, "trip-energy")
+        let calculate = app.buttons["trip-calculate"].firstMatch
+        reach(calculate, in: app)
+        capture(app, "trip-extras")
+        calculate.tap()
+        XCTAssertTrue(app.staticTexts["trip-total"].firstMatch.waitForExistence(timeout: 10))
+        captureWithScroll(app, "trip-result", parts: 2)
+
+        page("driver-road", tab: "explore", ["android.driver_hub_title"], in: app)
+        for (toll, name) in [("exemplo-norte", "toll-plaza"), ("exemplo-portico", "toll-free-flow"), ("exemplo-sul", "toll-unknown")] {
+            let open = app.buttons["sample-toll-" + toll].firstMatch
+            reach(open, in: app)
+            open.tap()
+            let close = app.buttons["toll-close"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["toll-status"].firstMatch.exists)
+            capture(app, name)
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        }
+        let tolls = app.buttons["map-route-tolls"].firstMatch
+        reach(tolls, in: app)
+        capture(app, "route-tolls-row")
+        tolls.tap()
+        XCTAssertTrue(app.staticTexts["route-tolls-total"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["route-fuel-and-tolls"].firstMatch.exists)
+        captureWithScroll(app, "route-tolls", parts: 2)
+        let expense = app.buttons["route-add-expense"].firstMatch
+        reach(expense, in: app)
+        expense.tap()
+        XCTAssertTrue(expense.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "toll-expense")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
     @MainActor
     private func verifyCompanyInvitation(in app: XCUIApplication, hub: String) {

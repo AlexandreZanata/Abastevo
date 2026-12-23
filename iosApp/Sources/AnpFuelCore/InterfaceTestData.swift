@@ -33,6 +33,7 @@ public enum InterfaceTestData {
                               tankCapacityMilliLiters: 0, batteryCapacityWh: 55_000, chargeConnector: .type2)
             ]
         }
+        if arguments.contains(roadCostsArgument) { snapshot.vehicles = [roadCostVehicle] }
         store.save(snapshot)
         installWeeks(now: now)
         installPlaces(now: now)
