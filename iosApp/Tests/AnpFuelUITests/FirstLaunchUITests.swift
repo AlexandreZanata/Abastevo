@@ -697,6 +697,14 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text("android.weather_instructions")].waitForExistence(timeout: 10))
         capture(app, "notice-weather")
         app.buttons[text("android.feed_close")].firstMatch.tap()
+        let survey = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text("android.notifications_new_week_title"))).firstMatch
+        reach(survey, in: app)
+        survey.tap()
+        let note = app.staticTexts["Aviso de exemplo: nem todas as cidades foram pesquisadas."].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "The notice of a week ends with what ANP warned about it")
+        reach(note, in: app)
+        capture(app, "notice-week")
+        app.buttons[text("android.feed_close")].firstMatch.tap()
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
         page("questions-answer", tab: "explore", ["android.nav_stations", "android.master_explore_open", "questions.high"], in: app, parts: 2)

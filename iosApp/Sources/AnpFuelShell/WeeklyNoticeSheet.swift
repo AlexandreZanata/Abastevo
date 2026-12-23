@@ -84,6 +84,9 @@ struct WeeklyNoticeSheet: View {
             } else {
                 prices(averages, id: \.product) { row($0.product, price: $0.averageMilli, decrease: nil) }
             }
+            if let note = host.anpSurvey.manifests.first(where: { $0.week == week })?.operationalNote, !note.isEmpty {
+                Text(note).font(.bodyMedium)
+            }
         }
     }
 

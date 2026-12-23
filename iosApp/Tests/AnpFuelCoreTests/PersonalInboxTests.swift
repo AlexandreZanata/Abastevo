@@ -119,6 +119,16 @@ final class PersonalInboxTests: XCTestCase {
         XCTAssertEqual(drops.map(\.difference), [400, 100])
     }
 
+    /// Android `MAX_FUELS_IN_BODY`: the same short text in the list and in the system notification.
+    func testACityNoticeNamesAtMostThreeFuels() {
+        let drops = PersonalInboxState.drops(
+            current: [.ethanol: 3500, .gasolineRegular: 5000, .dieselS10: 6000, .cng: 3400],
+            previous: [.ethanol: 3600, .gasolineRegular: 5400, .dieselS10: 6300, .cng: 3600]
+        )
+        XCTAssertEqual(PersonalNotice.shortList(drops) { "\($0.price)" }, "5000, 6000, 3400")
+        XCTAssertEqual(PersonalNotice.shortList(Array(drops.prefix(1))) { "\($0.price)" }, "5000")
+    }
+
     func testProtectedCacheNeverCrossesOwnerFamilyOriginOrGuest() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

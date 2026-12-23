@@ -309,7 +309,7 @@ extension PersonalInboxModel {
         case .city(let city, let drops):
             guard city == host.selectedMunicipality else { return }
             title = String(localized: "android.notifications_city_drop_title", defaultValue: "Fuel got cheaper in \(city.name), \(city.state.rawValue)")
-            message = drops.map { $0.fuel.localizedName }.joined(separator: " · ")
+            message = PersonalNoticeText.cityDrops(drops)
         case .weather(let alert, let city):
             guard host.weatherAlerts.reserveRing(alert) else { return }
             title = WeatherAlertText.title(alert)
