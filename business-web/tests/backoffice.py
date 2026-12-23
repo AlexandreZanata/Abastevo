@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The backoffice in a real browser: the owner gives an employee limited access,
-who moderates a report and decides a station request with its document. In a
-second run, with Abastevo Empresas on, the owner suspends a company and
+who moderates a report and decides a station request with its document. A
+reviewer of Abastevo Coins compares the photos of visits with their prices. In
+a second run, with Abastevo Empresas on, the owner suspends a company and
 reactivates it.
 
 Uses the real API, a disposable PostGIS and a disposable loopback S3 (the
@@ -11,6 +12,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import tempfile
@@ -32,13 +34,13 @@ def fixture_id(n):
 ACCOUNT, STATION, CLAIM, PROOF, COMMENT, CASE, COMPANY = map(fixture_id, range(1, 8))
 
 
-def store(key):
+def store(key, content=PDF, kind="application/pdf"):
     """One PUT; the credentials never reach the command line."""
     with tempfile.TemporaryDirectory() as directory:
         body, config = Path(directory, "body"), Path(directory, "curl")
-        body.write_bytes(PDF)
+        body.write_bytes(content)
         config.write_text('user = "%s:%s"\n' % (STORAGE["ACCESS_KEY_ID"], STORAGE["SECRET_ACCESS_KEY"]))
-        subprocess.run(["curl", "-sSf", "-K", config, "--aws-sigv4", "aws:amz:" + STORAGE["REGION"] + ":s3", "-H", "Content-Type: application/pdf",
+        subprocess.run(["curl", "-sSf", "-K", config, "--aws-sigv4", "aws:amz:" + STORAGE["REGION"] + ":s3", "-H", "Content-Type: " + kind,
                         "-T", body, STORAGE["ENDPOINT"] + "/" + STORAGE["BUCKET"] + "/" + key], check=True)
 
 
@@ -181,6 +183,211 @@ def exercise(origin, dsn, key):
         browser.close()
 
 
+# A price board as a driver would photograph it, drawn here: nobody took it.
+BOARD = """<body style="margin:0;background:#8fa9bd"><div style="width:560px;margin:70px auto;padding:36px;background:#0c2f1c;color:#fff;font:700 52px sans-serif">
+<p style="margin:0 0 28px;font-size:44px">POSTO FICTÍCIO %s</p>%s</div></body>"""
+PRICES = {"ETHANOL": ("ETANOL", 3990), "GASOLINE_REGULAR": ("GASOLINA", 6190), "DIESEL_S10": ("DIESEL S10", 5890)}
+VISITS = "/v1/admin/coins/reviews/"
+
+
+def board(browser, name):
+    page = browser.new_page(viewport={"width": 900, "height": 700})
+    lines = "".join('<p style="display:flex;justify-content:space-between;margin:14px 0">%s<span>%s</span></p>' % (text, ("%.3f" % (milli / 1000)).replace(".", ",")) for text, milli in PRICES.values())
+    page.set_content(BOARD % (name, lines))
+    picture = page.screenshot(type="jpeg", quality=85)
+    page.close()
+    return picture
+
+
+def collector(db, n, alias, credited=0):
+    """A driver in the program; each credited visit paid 20 coins ten days ago."""
+    db.execute("INSERT INTO accounts(id,alias,status,created_at) VALUES (%s,%s,'active',now()-interval '40 days')", (fixture_id(n), "conta-%d" % n))
+    db.execute("INSERT INTO community_driver_aliases(account_id,alias) VALUES (%s,%s)", (fixture_id(n), alias))
+    db.execute("INSERT INTO coin_accounts(account_id,joined_at,terms_version,terms_accepted_at,balance,updated_at) VALUES (%s,now()-interval '20 days','coins-terms-v1',now(),%s,now())", (fixture_id(n), 20 * credited))
+    for at in range(credited):
+        db.execute("""WITH v AS (INSERT INTO coin_visits(id,account_id,received_at,coin_day,coin_week,presence,external_camera,state,coins,flags,review_state,review_deadline,decided_by,decided_at,settle_after,settled_at,release_at,closed_at)
+            SELECT gen_random_uuid(),%s,t,t::date,t::date-(extract(isodow FROM t)::int-1),'NEAR',false,'CREDITED',20,'{new-member}','APPROVED',t,'owner',t,t,t,t+interval '48 hours',t
+            FROM (SELECT now()-interval '10 days' t) x RETURNING id,account_id,received_at)
+            INSERT INTO coin_ledger(account_id,sequence,kind,coins,balance_after,visit_id,created_at) SELECT account_id,%s,'EARN',20,%s,id,received_at FROM v""", (fixture_id(n), at + 1, 20 * (at + 1)))
+
+
+def waiting_visit(db, picture, n, driver, minutes, flags, presence="NEAR", unusual=False):
+    """One photographed visit whose review ends in the given minutes."""
+    visit, capture, station, digest = fixture_id(n), fixture_id(n + 100), fixture_id(n + 200), hashlib.sha256(picture).hexdigest()
+    key = "f/" + secrets.token_hex(16) + ".jpg"
+    store(key, picture, "image/jpeg")
+    db.execute("INSERT INTO directory_stations(id,display_name,municipality_code,state,status) VALUES (%s,%s,'5103403','MT','ACTIVE')", (station, "Posto Fictício %d" % n))
+    db.execute("""INSERT INTO evidence_sessions(id,contributor_ref,client_session_id,mime,declared_bytes,claimed_sha256,quarantine_key,status,expires_at,policy_version)
+        VALUES (%s,'ref',%s,'image/jpeg',1,'x',%s,'READY',now()+interval '1 day','v1')""", (capture, capture, "q/" + capture))
+    db.execute("INSERT INTO evidence_objects(id,session_id,final_key,source_sha256,sanitized_sha256,width,height,dhash,bound_capture_id) VALUES (%s,%s,%s,'x',%s,900,700,%s,%s)", (capture, capture, key, digest, n, capture))
+    db.execute("INSERT INTO evidence_final_outputs(final_key,session_id,sanitized_sha256,state,deadline_at) VALUES (%s,%s,%s,'READY',now()+make_interval(mins=>%s))", (key, capture, digest, minutes))
+    db.execute("""INSERT INTO community_photo_captures(id,contributor_ref,key_id,client_capture_id,station_id,issued_at,camera_expires_at,expires_at,policy_version,presence_band)
+        VALUES (%s,'ref',%s,%s,%s,now(),now()+interval '2 minutes',now()+interval '1 day','photo-capture-community-v2',%s)""", (capture, capture, capture, station, presence))
+    for product, (_, milli) in PRICES.items():
+        observation = db.execute("""INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,condition_kind,qualifier_key,evidence_id,received_at,claimed_captured_at,policy_version,photo_capture_id)
+            VALUES (gen_random_uuid(),'ref',%s,%s,%s,'L',%s,'STANDARD','STANDARD',%s,now(),now(),'v1',%s) RETURNING id""", (capture + product, station, product, milli + (1500 if unusual and product == "DIESEL_S10" else 0), capture, capture)).fetchone()[0]
+        db.execute("INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version) VALUES (gen_random_uuid(),%s,1,'VALIDATED','v1')", (observation,))
+        db.execute("INSERT INTO community_observation_signals(observation_id,proximity_band,recency_band,capture_flag,photo_signal,regional_band,policy_version) VALUES (%s,'X','X','X','X',%s,'v1')",
+                   (observation, "DEVIANT" if unusual and product == "DIESEL_S10" else "TYPICAL"))
+    db.execute("""INSERT INTO coin_visits(id,account_id,capture_id,station_id,received_at,coin_day,coin_week,presence,external_camera,state,coins,flags,review_state,review_deadline,settle_after,settled_at,release_at)
+        SELECT %s,%s,%s,%s,t,t::date,t::date-(extract(isodow FROM t)::int-1),%s,%s,'PENDING',20,%s,'WAITING',now()+make_interval(mins=>%s),t,t,t+interval '48 hours'
+        FROM (SELECT now()-interval '1 hour' t) x""", (visit, fixture_id(driver), capture, station, presence, "external-camera" in flags, flags, minutes))
+
+
+def hire(owner, page, admin, role, name, permissions, account=""):
+    """The owner creates a role and invites one person, who logs in."""
+    menu(owner, "Equipe")
+    owner.get_by_role("button", name="Criar cargo").click()
+    owner.locator("#team-name").fill(role)
+    for label in permissions:
+        owner.get_by_label(label, exact=True).check()
+    owner.locator("#team-reason").fill("Cargo do programa de moedas")
+    owner.get_by_role("button", name="Salvar cargo").click()
+    expect(owner.locator("#team-roles")).to_contain_text(role)
+    owner.get_by_role("button", name="Convidar pessoa").click()
+    owner.locator("#team-name").fill(name)
+    owner.get_by_label(role, exact=True).check()
+    owner.locator("#team-account").fill(account)
+    owner.locator("#team-reason").fill("Contratada para analisar visitas")
+    owner.get_by_role("button", name="Criar convite").click()
+    expect(owner.locator("#team-invited")).to_be_visible()
+    page.goto(admin + "/admin/login/")
+    page.get_by_text("Recebi um convite para a equipe").click()
+    page.locator("#invitation").fill(owner.locator("#team-invitation").input_value())
+    page.get_by_role("button", name="Criar a minha chave").click()
+    expect(page.locator("#personal-key-name")).to_have_text(name)
+    page.locator("#personal-key-use").click()
+    page.locator("#login-form button[type=submit]").click()
+    expect(page.locator("#session-fingerprint")).to_have_text(name)
+
+
+def coins(origin, dsn, key):
+    admin = origin.replace("//localhost", "//admin.localhost")
+    errors, questions, photos = [], [], []
+    with sync_playwright() as p, psycopg.connect(dsn, autocommit=True) as db:
+        browser = p.chromium.launch(headless=True)
+        collector(db, 21, "azul-2021-0001", 2)
+        collector(db, 22, "mato-2022-0002", 3)
+        collector(db, 23, "rita-2023-0003")
+        waiting_visit(db, board(browser, "31"), 31, 21, 55, ["new-member"])
+        waiting_visit(db, board(browser, "32"), 32, 21, 400, ["unusual-price", "external-camera"], unusual=True)
+        waiting_visit(db, board(browser, "33"), 33, 22, 700, ["similar-photo"], "NO_PIN")
+        waiting_visit(db, board(browser, "34"), 34, 22, 900, ["sample"])
+        waiting_visit(db, board(browser, "35"), 35, 23, 1200, ["new-member"])
+        state = lambda n: db.execute("SELECT state,review_state FROM coin_visits WHERE id=%s", (fixture_id(n),)).fetchone()
+
+        owner, rita = [browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+                                           timezone_id="America/Cuiaba").new_page() for _ in range(2)]
+        for page in (owner, rita):
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("console", lambda message: errors.append(message.text) if "Content Security Policy" in message.text else None)
+            page.on("dialog", lambda dialog: (questions.append(dialog.message), dialog.accept()))
+            page.on("response", lambda response: photos.append(response) if response.url.endswith("/photo") else None)
+        login(owner, admin, key)
+        expect(owner.locator("#overview-list")).to_contain_text("Visitas com moedas para analisar: 5")
+        hire(owner, rita, admin, "Análise de moedas", "Rita Revisora", ["Moedas: analisar visitas e abrir fotos"], fixture_id(23))
+        assert rita.locator("#main-nav a:visible").all_inner_texts() == ["Início", "Postos", "Moedas"], rita.locator("#main-nav a:visible").all_inner_texts()
+        assert rita.evaluate("id => fetch('/v1/admin/coins/accounts/' + id).then(r => r.status)", fixture_id(21)) == 403
+
+        menu(rita, "Moedas")
+        rows = rita.locator("#coins-queue-list > li")
+        expect(rows).to_have_count(5)
+        assert [row.split("\n")[0] for row in rows.all_inner_texts()] == ["Posto Fictício %d · MT" % n for n in (31, 32, 33, 34, 35)], "the first photo to expire comes first"
+        expect(rows.first).to_contain_text(re.compile("Faltam 5[45] min"))
+        expect(rita.locator("#coins-enabled")).to_have_text("desligado")
+        expect(rita.locator("#coins-pending")).to_have_text("100")
+        expect(rita.locator("#coins-account-section")).to_be_hidden()
+        viewports(rita, "coins-queue")
+
+        opened = lambda: db.execute("SELECT count(*) FROM admin_audit_events WHERE action='admin.coin-review.photo'").fetchone()[0]
+        rows.nth(1).get_by_role("button").click()
+        case = rita.locator("#coins-case")
+        prices = rita.locator(".coins-prices > div")
+        expect(prices).to_have_count(3)
+        for row, noted in zip(prices.all_inner_texts(), (True, False, False)):
+            assert ("7,390 por litro" in row) == ("fora do normal da região" in row.lower()) == noted, row
+        rita.get_by_role("button", name="Aprovar visita").click()
+        expect(rita.locator("#coins-detail-error")).to_contain_text("Abra a foto")
+        assert opened() == 0 and not photos
+        rita.get_by_role("button", name="Abrir foto").click()
+        canvas = case.locator("canvas")
+        expect(canvas).to_be_visible()
+        assert opened() == 1 and len(photos) == 1 and photos[0].headers["cache-control"] == "no-store"
+        assert canvas.evaluate("""c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let light = 0;
+            for (let i = 0; i < d.length; i += 4) light += d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200; return [c.width, c.height, light > 2000]; }""") == [900, 700, True]
+        assert "blob:" not in rita.content() and "data:image" not in rita.content(), "the photo has no address"
+        viewports(rita, "coins-visit")
+        rita.get_by_role("button", name="Ver no tamanho real").click()
+        assert canvas.evaluate("c => c.getBoundingClientRect().width") == 900
+        assert rita.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        rita.get_by_role("button", name="Aprovar visita").click()
+        expect(rita.locator("#coins-queue-status")).to_have_text("Visita aprovada.")
+        expect(rows).to_have_count(4)
+        assert state(32) == ("PENDING", "APPROVED")
+        print("PASS: the reviewer opens an audited photo without an address, compares it with the prices and approves")
+
+        # The photo leaves while the visit is open.
+        rows.first.get_by_role("button").click()
+        expect(case).to_contain_text("Posto Fictício 31")
+        db.execute("UPDATE coin_visits SET review_deadline=now() WHERE id=%s", (fixture_id(31),))
+        rita.get_by_role("button", name="Abrir foto").click()
+        expect(case).to_contain_text("A foto venceu ou foi apagada")
+        expect(rita.get_by_role("button", name="Aprovar visita")).to_have_count(0)
+        viewports(rita, "coins-expired")
+        rita.locator("#coins-reason").fill("Ninguém comparou a placa a tempo")
+        rita.get_by_role("button", name="Recusar visita").click()
+        expect(rita.locator("#coins-queue-status")).to_contain_text("Visita recusada")
+        assert state(31) == ("CLOSED", "REJECTED") and db.execute("SELECT balance FROM coin_accounts WHERE account_id=%s", (fixture_id(21),)).fetchone()[0] == 40
+        # Nobody decides the own visit.
+        rows.filter(has_text="Posto Fictício 35").get_by_role("button").click()
+        expect(case).to_contain_text("conta ligada a você")
+        expect(rita.get_by_role("button", name="Recusar visita")).to_have_count(0)
+        viewports(rita, "coins-own")
+        # Rita keeps a visit open while the owner marks fraud on another one.
+        rows.filter(has_text="Posto Fictício 34").get_by_role("button").click()
+        expect(case).to_contain_text("Posto Fictício 34")
+
+        menu(owner, "Moedas")
+        owner.locator("#coins-queue-list > li").filter(has_text="Posto Fictício 33").get_by_role("button").click()
+        owner.get_by_role("button", name="Ver conta no programa").click()
+        expect(owner.locator("#coins-account")).to_contain_text("60 moedas")
+        viewports(owner, "coins-account")
+        owner.get_by_role("button", name="Marcar fraude").click()
+        owner.locator("#coins-reason").fill("Mesma placa enviada por dois postos")
+        owner.get_by_role("button", name="Confirmar fraude").click()
+        expect(owner.locator("#coins-detail-error")).to_contain_text("1 a 3.650 dias")
+        owner.locator("#coins-fraud-days").fill("90")
+        viewports(owner, "coins-fraud")
+        owner.get_by_role("button", name="Confirmar fraude").click()
+        expect(owner.locator("#coins-queue-status")).to_contain_text("Fraude registrada: 2 visitas encerradas, 60 moedas retiradas e conta suspensa até")
+        assert state(33) == ("CLOSED", "FRAUD") and state(34) == ("CLOSED", "EXPIRED"), (state(33), state(34))
+
+        rita.locator("#coins-reason").fill("A placa mostra outro preço")
+        rita.get_by_role("button", name="Recusar visita").click()
+        expect(rita.locator("#coins-detail-error")).to_contain_text("já foi decidida ou encerrada")
+        expect(case).to_contain_text("não muda mais")
+        expect(rows).to_have_count(1)
+        viewports(rita, "coins-closed")
+        print("PASS: an expired photo, the own visit and a visit closed by somebody else say so")
+
+        owner.locator("#coins-account-id").fill(fixture_id(22))
+        owner.get_by_role("button", name="Consultar conta").click()
+        account = owner.locator("#coins-account")
+        expect(account).to_contain_text("Suspensa por fraude desde")
+        expect(account).to_contain_text("0 moedas")
+        owner.locator("#coins-suspension-reason").fill("Caso explicado pelo motorista")
+        owner.get_by_role("button", name="Encerrar a suspensão").click()
+        expect(owner.locator("#coins-account-status")).to_have_text("Suspensão encerrada.")
+        expect(account).to_contain_text("Encerrada em")
+        viewports(owner, "coins-lifted")
+        menu(owner, "Auditoria")
+        expect(owner.locator("#audit-list")).to_contain_text("admin.coin-account.suspension")
+        print("PASS: the owner marks fraud, reads the account and lifts its suspension")
+        assert len(questions) == 5 and questions[2].count("90 dias") == 1, questions
+        assert not errors, errors
+        browser.close()
+
+
 def companies(origin, dsn, key):
     admin = origin.replace("//localhost", "//admin.localhost")
     with psycopg.connect(dsn, autocommit=True) as db:
@@ -242,7 +449,7 @@ if __name__ == "__main__":
         SCREENSHOTS.mkdir(parents=True, exist_ok=True)
     admin_key = "abv_admin_" + secrets.token_urlsafe(32)
     with disposable_database() as test_dsn:
-        run(test_dsn, lambda origin, dsn: exercise(origin, dsn, admin_key), hashlib.sha256(admin_key.encode()).hexdigest(),
+        run(test_dsn, lambda origin, dsn: (exercise(origin, dsn, admin_key), coins(origin, dsn, admin_key)), hashlib.sha256(admin_key.encode()).hexdigest(),
             {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_STATION_CLAIMS_ENABLED": "true",
              **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}})
     # Export storage is HTTPS only, so this run has no storage.
