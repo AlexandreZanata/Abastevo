@@ -118,8 +118,12 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 
 	got := p.call(reviewer, "GET", "/v1/admin/coins/overview", nil, 200)
 	contract(t, "AdminCoinsOverview", got)
-	if len(got) != 4 || got["waiting_reviews"] != 3.0 || got["pending_coins"] != 80.0 || got["credited_coins"] != 40.0 || got["exchanged_coins"] != 0.0 {
+	if len(got) != 5 || got["enabled"] != false || got["waiting_reviews"] != 3.0 || got["pending_coins"] != 80.0 || got["credited_coins"] != 40.0 || got["exchanged_coins"] != 0.0 {
 		t.Fatalf("overview %v", got)
+	}
+	p.suite.Coins.Enabled = true
+	if got := p.call(reviewer, "GET", "/v1/admin/coins/overview", nil, 200); got["enabled"] != true {
+		t.Fatalf("overview with the program on %v", got)
 	}
 	pending := p.call(reviewer, "GET", "/v1/admin/overview", nil, 200)["items"].([]any)
 	if len(pending) != 1 || pending[0].(map[string]any)["area"] != "coin-reviews" || pending[0].(map[string]any)["count"] != 3.0 {

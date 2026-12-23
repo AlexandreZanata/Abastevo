@@ -97,7 +97,8 @@ func (s Suite) registerCoins(r chi.Router) {
 	r.Post("/v1/admin/coins/accounts/{id}/suspension", s.changeCoinSuspension)
 }
 
-// coinOverview counts and names nobody.
+// coinOverview counts and names nobody. The switch is information only: it
+// belongs to the settings of the server (B-BR-COIN-19).
 func (s Suite) coinOverview(w http.ResponseWriter, r *http.Request) {
 	q := views.New(s.Pool)
 	waiting, err := q.CountWaitingCoinReviews(r.Context())
@@ -106,7 +107,7 @@ func (s Suite) coinOverview(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, r)
 		return
 	}
-	adminhttp.WriteJSON(w, http.StatusOK, map[string]int64{"waiting_reviews": waiting,
+	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{"enabled": s.Coins.Enabled, "waiting_reviews": waiting,
 		"pending_coins": totals.Pending, "credited_coins": totals.Credited, "exchanged_coins": totals.Exchanged})
 }
 
