@@ -55,10 +55,12 @@ struct CheckedField: View {
     let label: String
     @Binding var text: String
     var error: String?
+    var prefix: String?
+    var suffix: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            FormField(label, text: $text)
+            FormField(label, text: $text, prefix: prefix, suffix: suffix)
             if let error {
                 Text(error)
                     .font(.bodySmall)

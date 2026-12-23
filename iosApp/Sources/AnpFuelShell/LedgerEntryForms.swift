@@ -99,7 +99,8 @@ struct RefuelQuantityFields: View {
     let errors: LedgerFieldErrors
 
     var body: some View {
-        CheckedField(label: label, text: $form.quantityText, error: errors.text(.quantityInvalid)).decimalKeyboard()
+        CheckedField(label: label, text: $form.quantityText, error: errors.text(.quantityInvalid), suffix: unit.shortLabel)
+            .decimalKeyboard()
         FlowRow {
             ForEach(LedgerFill.allCases, id: \.self) { fill in
                 PillButton(title: fill.localizedLabel, selected: form.fill == fill) { form.fill = fill }
@@ -175,8 +176,9 @@ struct LedgerCommonFields: View {
     let errors: LedgerFieldErrors
 
     var body: some View {
-        CheckedField(label: String(localized: "android.ledger_entry_total"), text: $form.totalText, error: errors.text(.totalInvalid))
-            .decimalKeyboard()
+        CheckedField(
+            label: String(localized: "android.ledger_entry_total"), text: $form.totalText, error: errors.text(.totalInvalid), prefix: "R$"
+        ).decimalKeyboard()
         if form.kind == .refuel {
             CheckedField(
                 label: String(localized: "android.ledger_entry_unit_price"), text: $form.unitPriceText, error: errors.text(.unitPriceInvalid)
