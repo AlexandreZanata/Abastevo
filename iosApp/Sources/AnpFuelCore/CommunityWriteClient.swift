@@ -55,6 +55,8 @@ public struct PhotoCaptureGrant: Codable, Equatable, Sendable {
     public let issuedAtMillis: Int64
     public let cameraExpiresAtMillis: Int64
     public let expiresAtMillis: Int64
+    /// The server accepted location evidence with this receipt (B-BR-COIN-03); it is not the band that it derived.
+    public var locationSent: Bool?
 
     public init(captureId: String, stationId: String, issuedAtMillis: Int64, cameraExpiresAtMillis: Int64, expiresAtMillis: Int64) {
         self.captureId = captureId
@@ -214,12 +216,11 @@ public enum CommunityWire {
 
     // MARK: Photo capture and media
 
-    public static func photoCaptureBody(clientCaptureId: String, stationId: String) -> Data? {
+    public static func photoCaptureBody(clientCaptureId: String, stationId: String, fix: PresenceFix? = nil) -> Data? {
         guard isUuid(clientCaptureId), isUuid(stationId) else { return nil }
-        return DeviceIdentityWire.encode([
-            "client_capture_id": clientCaptureId,
-            "station_id": stationId.lowercased(),
-        ])
+        var body: [String: Any] = ["client_capture_id": clientCaptureId, "station_id": stationId.lowercased()]
+        if let fix { body["location"] = fix.evidence }
+        return DeviceIdentityWire.encode(body)
     }
 
     public static func decodePhotoCaptureGrant(_ data: Data, stationId: String, nowMillis: Int64) -> PhotoCaptureGrant? {
@@ -567,10 +568,28 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
 
     // MARK: Price observations and evidence
 
+    /// `fix` goes only with the receipt of a member of Abastevo Coins (B-BR-COIN-03).
     public func authorizePhotoCapture(
-        stationId: String, clientCaptureId: String, expectedOwnerScope: String
+        stationId: String, clientCaptureId: String, expectedOwnerScope: String, fix: PresenceFix? = nil
     ) async throws -> PhotoCaptureGrant {
-        guard let body = CommunityWire.photoCaptureBody(clientCaptureId: clientCaptureId, stationId: stationId) else {
+        guard let fix else {
+            return try await photoCaptureGrant(stationId, clientCaptureId, expectedOwnerScope, nil)
+        }
+        do {
+            var grant = try await photoCaptureGrant(stationId, clientCaptureId, expectedOwnerScope, fix)
+            grant.locationSent = true
+            return grant
+        } catch SignedTransportError.refused(status: 400, code: let code, _)
+            where code == "community.capture-invalid" || code == "community.location-forged" {
+            // A position never costs the photo. The server refused the field before it reserved the key.
+            return try await photoCaptureGrant(stationId, clientCaptureId, expectedOwnerScope, nil)
+        }
+    }
+
+    private func photoCaptureGrant(
+        _ stationId: String, _ clientCaptureId: String, _ expectedOwnerScope: String, _ fix: PresenceFix?
+    ) async throws -> PhotoCaptureGrant {
+        guard let body = CommunityWire.photoCaptureBody(clientCaptureId: clientCaptureId, stationId: stationId, fix: fix) else {
             throw CommunityWriteError.invalid("photo.capture-invalid")
         }
         let response = try await transport.signedRequest(
