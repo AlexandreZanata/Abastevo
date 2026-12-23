@@ -209,6 +209,8 @@ struct EvPlannerContent: View {
             let ids = electricVehicles.map(\.id)
             if !ids.contains(vehicleId) { vehicleId = ids.first ?? "" }
         }
+        // The planner needs the catalog as much as the charging page does.
+        .task(id: ev.isLoading) { ev.refreshIfMissing() }
         .onChange(of: electricVehicles.map(\.id)) { _, ids in
             if !ids.contains(vehicleId) { vehicleId = ids.first ?? "" }
         }
@@ -315,10 +317,23 @@ struct EvPlannerContent: View {
         if requestID != nil {
             ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "ev.trip.calculating"))
         }
-        if ev.snapshot == nil { Text(String(localized: "ev.trip.download_catalog")).font(.bodySmall) }
+        if ev.snapshot == nil { missingCatalog }
         if let message { Text(message).foregroundStyle(AbastevoTheme.error(scheme)) }
         if plan != nil, lastInput?.failures.isEmpty == false {
             Text(String(localized: "android.ev_replanned")).font(.bodySmall)
+        }
+    }
+
+    /// Android's button opens the offline maps, which hold no charging catalog. This one downloads the catalog.
+    @ViewBuilder private var missingCatalog: some View {
+        Text(String(localized: "ev.trip.download_catalog")).font(.bodySmall)
+        if ev.isLoading || ev.isRefreshing {
+            ProgressView().progressViewStyle(.linear)
+        } else {
+            if let failure = ev.errorMessage { Text(failure).foregroundStyle(AbastevoTheme.error(scheme)) }
+            Button(String(localized: "android.map_download")) { ev.refresh() }
+                .buttonStyle(.abastevoOutlined)
+                .accessibilityIdentifier("ev.downloadCatalog")
         }
     }
 

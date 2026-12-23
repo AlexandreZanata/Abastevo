@@ -214,7 +214,7 @@ struct LedgerHomeView: View {
                 VehicleCard(
                     viewModel: viewModel, vehicle: vehicle,
                     edit: { page = .edit(vehicle.id) }, openRecords: { page = .records(vehicle.id) },
-                    openCharging: { viewModel.activeSheet = .evExplore }, delete: { askDeletion(of: vehicle) }
+                    openCharging: { openCharging(for: vehicle) }, delete: { askDeletion(of: vehicle) }
                 )
             }
             if !hasRoom {
@@ -229,6 +229,12 @@ struct LedgerHomeView: View {
                 icon: "receipt_long", title: String(localized: "ledger.cloud_export"), subtitle: syncSubtitle
             ) { page = .allRecords }
         }
+    }
+
+    /// The page starts with the chargers this vehicle can use, not with the filter of an earlier visit.
+    private func openCharging(for vehicle: VehicleRecord) {
+        viewModel.evCatalog.filter = ChargingFilter(connector: vehicle.chargeConnector == .unknown ? nil : vehicle.chargeConnector)
+        viewModel.activeSheet = .evExplore
     }
 
     private func askDeletion(of vehicle: VehicleRecord) {
