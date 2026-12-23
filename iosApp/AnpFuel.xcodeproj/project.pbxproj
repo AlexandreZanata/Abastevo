@@ -601,6 +601,12 @@
 		D3ECD058ECB8BBF14A7DC608 /* AppNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 975C8F1AA2843347577D3E0A /* AppNotice.swift */; };
 		E526087E3099D51EC44436AD /* DriverHubAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AD8FCDF15D66074F8C178ED /* DriverHubAccessTests.swift */; };
 		E93EE029AA6A9D606EAF1DC4 /* LedgerEntryWriteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A710A43D966516AE017A4DF /* LedgerEntryWriteTests.swift */; };
+		33DC6BAAB10EBCAF07CE98C0 /* MapAreaSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A44CE3ECFA2021A80235D186 /* MapAreaSearch.swift */; };
+		39BBBF03C938A8143598DFBA /* MapStationLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC9A34AFE5332AC99590DCF4 /* MapStationLayer.swift */; };
+		6523F5F737A8EAFC9420D342 /* MapStationLayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB53B76CA8FFA61962F7C34 /* MapStationLayerTests.swift */; };
+		412D047402C2DAEDBB6C8B36 /* MapPlaceGroups.swift in Sources */ = {isa = PBXBuildFile; fileRef = 594A3C2FF8456926FE24E419 /* MapPlaceGroups.swift */; };
+		93E9DCD211C6E9AA522E68CC /* MapPositionPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7671507F3D3B660809C59BE3 /* MapPositionPill.swift */; };
+		D2F25D5E92D4271198B07CA6 /* MapSessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F721E419A55350B367A29766 /* MapSessionModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1236,6 +1242,12 @@
 		975C8F1AA2843347577D3E0A /* AppNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNotice.swift; sourceTree = "<group>"; };
 		5AD8FCDF15D66074F8C178ED /* DriverHubAccessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverHubAccessTests.swift; sourceTree = "<group>"; };
 		5A710A43D966516AE017A4DF /* LedgerEntryWriteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerEntryWriteTests.swift; sourceTree = "<group>"; };
+		A44CE3ECFA2021A80235D186 /* MapAreaSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapAreaSearch.swift; sourceTree = "<group>"; };
+		FC9A34AFE5332AC99590DCF4 /* MapStationLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapStationLayer.swift; sourceTree = "<group>"; };
+		7AB53B76CA8FFA61962F7C34 /* MapStationLayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapStationLayerTests.swift; sourceTree = "<group>"; };
+		594A3C2FF8456926FE24E419 /* MapPlaceGroups.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPlaceGroups.swift; sourceTree = "<group>"; };
+		7671507F3D3B660809C59BE3 /* MapPositionPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPositionPill.swift; sourceTree = "<group>"; };
+		F721E419A55350B367A29766 /* MapSessionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSessionModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1478,6 +1490,8 @@
 			A8CD058347E38523A735CADF,
 			47553FF015278DD56507E590,
 			9FD58D43607F92DADAD113C7,
+			A44CE3ECFA2021A80235D186,
+			FC9A34AFE5332AC99590DCF4,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1649,6 +1663,9 @@
 			5F62D5DA9B3E7200E1DE674C,
 			36FB0E7BE41F0D7C5385DDB5,
 			975C8F1AA2843347577D3E0A,
+			594A3C2FF8456926FE24E419,
+			7671507F3D3B660809C59BE3,
+			F721E419A55350B367A29766,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1872,6 +1889,7 @@
 			1F81C03B83C6239193B92A70,
 			5AD8FCDF15D66074F8C178ED,
 			5A710A43D966516AE017A4DF,
+			7AB53B76CA8FFA61962F7C34,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -2278,6 +2296,8 @@
 			AD3CE58CC880479AF86B9FDE,
 			6A8E3D7F480D647AAA3773FC,
 			286CD082EB751FFF7EC2F778,
+			33DC6BAAB10EBCAF07CE98C0,
+			39BBBF03C938A8143598DFBA,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -2448,6 +2468,9 @@
 			4EA5BCBE310932D09C798B69,
 			A436FE3D4CB3558FD335D219,
 			D3ECD058ECB8BBF14A7DC608,
+			412D047402C2DAEDBB6C8B36,
+			93E9DCD211C6E9AA522E68CC,
+			D2F25D5E92D4271198B07CA6,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
@@ -2583,6 +2606,7 @@
 			CCDB9D42DC90249BF88AD144,
 			E526087E3099D51EC44436AD,
 			E93EE029AA6A9D606EAF1DC4,
+			6523F5F737A8EAFC9420D342,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,

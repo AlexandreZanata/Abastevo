@@ -41,7 +41,7 @@ final class MapSearchSession: ObservableObject {
         await places
         guard !Task.isCancelled, scope == request else { return nil }
         isSearching = false
-        if services.showsCharging, let city {
+        if services.showsCharging {
             chargers = MapSearchPolicy.chargingMatches(
                 host.evCatalog.places, query: request.query, municipality: city, filter: charging
             )
@@ -76,7 +76,8 @@ struct MapSearchResults: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showStations { stationRows }
+            // Stations are searched inside of a city.
+            if showStations, scope.municipalityCode != nil { stationRows }
             if let chargers {
                 ForEach(chargers) { place in
                     MapPlaceRow(choice: MapPlaceChoice(charger: place)) { onSelect(.charging(place)) }
@@ -183,7 +184,10 @@ struct MapPlaceChoice: Identifiable {
         address = place.addressLine.flatMap { StationText.address($0)?.street }
         let position = place.coordinate == nil
             ? String(localized: "android.map_location_unknown") : String(localized: "android.map_location_charging_source")
-        detail = String(localized: "android.map_filter_charging") + " - " + position
+        let kind = place.confirmedByTwoSources
+            ? String(localized: "android.map_filter_charging") + " · " + String(localized: "android.charging_place_two_sources")
+            : String(localized: "android.map_filter_charging")
+        detail = kind + " - " + position
     }
 
     init(place: ApplePlaceMatch) {

@@ -74,7 +74,9 @@ struct ActiveNavigationSheetView: View {
 
     private var preview: some View {
         RoutePreviewMap(
-            coordinator: coordinator, tolls: viewModel.roadCosts.mapTolls, destination: target, camera: $camera, center: $mapCenter
+            coordinator: coordinator, tolls: viewModel.roadCosts.mapTolls, destination: target,
+            showsPosition: viewModel.mapSession.showsPosition && viewModel.isRouteLocationAuthorized,
+            camera: $camera, center: $mapCenter
         )
             .safeAreaInset(edge: .top, spacing: 0) {
                 RoutePreviewHeader(coordinator: coordinator, destination: target, origin: manualOrigin, close: close)
@@ -128,11 +130,14 @@ private struct RoutePreviewMap: View {
     @ObservedObject var coordinator: NavigationCoordinator
     @ObservedObject var tolls: MapTollsModel
     let destination: NavigationDestination?
+    /// The marker of the map stays while its route is planned.
+    let showsPosition: Bool
     @Binding var camera: MapCameraPosition
     @Binding var center: CLLocationCoordinate2D?
 
     var body: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
+            if showsPosition { UserAnnotation() }
             RouteLineContent(
                 lines: coordinator.driveLines, stops: coordinator.stops, destination: destination,
                 origin: coordinator.legs.isEmpty ? nil : coordinator.origin

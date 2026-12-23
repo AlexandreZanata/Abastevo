@@ -104,6 +104,7 @@ public final class AppStateViewModel: ObservableObject {
     let publicReadCache: PublicReadCache
     /// Optional offline copy of the selected city's station directory.
     let publicCatalog: PublicCatalogModel
+    let mapSession = MapSessionModel()
     @Published public private(set) var directoryCachedAt: Date?
     /// The first page changed while later pages are on screen. The list stays where the person is reading.
     @Published private(set) var hasNewCommunityPrices = false
@@ -871,6 +872,30 @@ public final class AppStateViewModel: ObservableObject {
         let currentIds = Set(stations.map(\.id))
         stations.append(contentsOf: page.stations.filter { !currentIds.contains($0.id) })
         nextStationCursor = cursor == page.nextCursor ? nil : page.nextCursor
+    }
+
+    /// The map draws the whole city, so while it is open it asks for the pages the list reads one by one.
+    func loadWholeCity() async {
+        let generation = cityReadGeneration
+        await directoryRead?.value
+        var pages = MapCityPages()
+        var gained = false
+        while !Task.isCancelled, generation == cityReadGeneration, !isOfflineSimulation {
+            // The list may be reading a page of its own.
+            if isLoadingMoreStations {
+                try? await Task.sleep(for: .milliseconds(200))
+                continue
+            }
+            guard let cursor = pages.next(nextStationCursor) else { break }
+            await loadMoreStations()
+            guard !stationPageUnavailable, nextStationCursor != cursor else { return }
+            gained = true
+        }
+        guard gained, !Task.isCancelled, generation == cityReadGeneration, nextStationCursor == nil,
+              let city = selectedMunicipality else { return }
+        publicReadCache.saveDirectory(
+            origin: snapshot.apiEnvironment.origin, municipalityCode: city.ibgeCode, stations: stations
+        )
     }
 
     public func loadMoreCommunity() async {
@@ -1664,6 +1689,8 @@ public final class AppStateViewModel: ObservableObject {
 
     var isRouteLocationAuthorized: Bool { locationManager.currentAuthorizationStatus() }
 
+    var mapLocationAccess: MapPositionNotice.Access { mapLocationManager.access }
+
     var mapLocationRequest: MapStationRoute.LocationRequest? {
         guard hasAcceptedTerms else { return nil }
         return MapStationRoute.LocationRequest(scope: currentSavedMapScope, generation: mapGeneration)
@@ -1734,14 +1761,26 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func toggleSavedStation(_ station: StationRecord) {
+        let subtitle = [station.brand, station.neighborhood].filter { !$0.isEmpty }.joined(separator: " · ")
+        toggleSaved(
+            id: station.id, name: station.name, at: EvCoordinate(latitude: station.latitude, longitude: station.longitude),
+            source: .anp, note: subtitle.isEmpty ? nil : subtitle
+        )
+    }
+
+    /// ANP does not know chargers, so Android keeps them with the community as their source.
+    func toggleSavedCharger(_ place: ChargingPlace) {
+        guard let point = place.coordinate else { return }
+        toggleSaved(id: place.id, name: place.displayName, at: point, source: .community, note: place.addressLine)
+    }
+
+    private func toggleSaved(id: String, name: String, at place: EvCoordinate, source: SavedMapSource, note: String?) {
         guard let scope = currentSavedMapScope else { return }
         do {
-            let point = try SavedGeoPoint(latitude: station.latitude, longitude: station.longitude)
-            let name = station.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let subtitle = [station.brand, station.neighborhood].filter { !$0.isEmpty }.joined(separator: " · ")
+            let point = try SavedGeoPoint(latitude: place.latitude, longitude: place.longitude)
             let now = Int64(Date().timeIntervalSince1970 * 1_000)
             let saved = try savedMapStore.toggleStation(
-                id: station.id, name: name, point: point, source: .anp, note: subtitle.isEmpty ? nil : subtitle,
+                id: id, name: name.trimmingCharacters(in: .whitespacesAndNewlines), point: point, source: source, note: note,
                 nowMillis: now, in: scope
             )
             setSavedMap(saved, scope: scope)

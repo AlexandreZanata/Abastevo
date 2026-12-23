@@ -31,15 +31,18 @@ public enum MapSearchPolicy {
         return EvCoordinate(latitude: latitude, longitude: longitude)
     }
 
+    /// Android searches the whole catalog of the device. The chosen city only comes first.
     public static func chargingMatches(
-        _ places: [ChargingPlace], query: String, municipality: Municipality, filter: ChargingFilter
+        _ places: [ChargingPlace], query: String, municipality: Municipality?, filter: ChargingFilter
     ) -> [ChargingPlace] {
         let clean = StationDossierCodec.normalizedSearch(query)
         guard !clean.isEmpty else { return [] }
         var activeFilters = filter
         activeFilters.query = clean
-        return Array(places.lazy.filter {
-            ChargingRules.isInCity($0, city: municipality) && ChargingRules.matches($0, filter: activeFilters)
-        }.prefix(directoryPageSize))
+        let matches = places.filter { ChargingRules.matches($0, filter: activeFilters) }
+        guard let municipality else { return Array(matches.prefix(directoryPageSize)) }
+        let local = matches.filter { ChargingRules.isInCity($0, city: municipality) }
+        let others = matches.lazy.filter { !ChargingRules.isInCity($0, city: municipality) }
+        return Array((local + others.prefix(max(0, directoryPageSize - local.count))).prefix(directoryPageSize))
     }
 }

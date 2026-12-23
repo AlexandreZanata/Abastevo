@@ -125,7 +125,11 @@ struct MapFiltersSheet: View {
     private var pages: some View {
         FlowRow(spacing: 8, lineSpacing: 4) {
             PillButton(title: String(localized: "map.saved"), icon: "bookmark_border") { leave(.page(.savedPlaces)) }
-            PillButton(title: String(localized: "ev.catalog.title"), icon: "ev_station") { leave(.page(.evExplore)) }
+            PillButton(title: String(localized: "ev.catalog.title"), icon: "ev_station") {
+                // The filter of a vehicle or a question does not belong to this visit.
+                viewModel.evCatalog.filter = ChargingFilter()
+                leave(.page(.evExplore))
+            }
             PillButton(title: String(localized: "map.ev_route"), icon: "route_outlined") { leave(.page(.evTripPlanner)) }
         }
     }

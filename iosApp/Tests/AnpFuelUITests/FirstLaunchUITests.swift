@@ -282,16 +282,22 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(voice.label, text("android.map_guidance_unmute"))
         voice.tap()
         XCTAssertEqual(voice.label, text("android.map_guidance_mute"))
-        stop.tap()
-        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        stopDrive(in: app)
         XCTAssertFalse(center.exists)
+        try reviewPlannedRoute()
+    }
+
+    @MainActor
+    private func reviewPlannedRoute() throws {
+        let app = try launchPlannedRoute(prefix: "guiar")
         let edit = app.buttons["map.route.edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 10))
         XCTAssertEqual(edit.label, text("android.map_route_edit"))
         XCTAssertTrue(app.buttons["map.route.start"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["guidance.stop"].firstMatch.exists)
         capture(app, "previa")
         // The turns open over the route and leave it as it was.
         app.buttons["map.route.steps"].firstMatch.tap()
+        let close = app.buttons["guidance.closeSteps"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10))
         capture(app, "previa-manobras")
         close.tap()
@@ -319,22 +325,35 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(stop.frame.height, 44)
         XCTAssertLessThanOrEqual(stop.frame.maxY, app.frame.maxY)
         capture(app, "sinal")
+        stopDrive(in: app)
+    }
+
+    /// Android closes the route with the guidance, so the page below it is back.
+    @MainActor
+    private func stopDrive(in app: XCUIApplication) {
+        let stop = app.buttons["guidance.stop"].firstMatch
         stop.tap()
         XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["map.route.edit"].firstMatch.exists)
+    }
+
+    /// The route of the drive tests before its guidance starts.
+    @MainActor
+    private func launchPlannedRoute(prefix: String, extra: [String] = []) throws -> XCUIApplication {
+        let app = try launch(
+            language: "pt-BR", prefix: prefix, textSize: "UICTContentSizeCategoryL",
+            extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoDrivePreview"] + extra
+        )
+        XCTAssertTrue(app.buttons["map.route.edit"].firstMatch.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        return app
     }
 
     @MainActor
     func testElectricEstimateUsesThePersonalPreviewAndClearsAfterEditing() throws {
-        let app = try launch(language: "pt-BR", prefix: "eletrica", textSize: "UICTContentSizeCategoryL",
-                             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoElectricDrive"])
-        let stop = app.buttons["guidance.stop"].firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 30))
-        dismissSystemAlert()
-        stop.tap()
-        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
-        let edit = app.buttons["map.route.edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 10))
-        edit.tap()
+        let app = try launchPlannedRoute(prefix: "eletrica", extra: ["-AbastevoElectricDrive"])
+        app.buttons["map.route.edit"].firstMatch.tap()
         let electric = app.buttons["ev.fromRoute"].firstMatch
         reach(electric, in: app)
         electric.tap()
@@ -471,6 +490,7 @@ final class FirstLaunchUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[place].firstMatch.waitForExistence(timeout: 10))
             XCTAssertTrue(app.buttons["map.recenter"].firstMatch.isHittable)
             capture(app, kind)
+            if kind == "charger" { keepsItsCharger(in: app) }
             expand.tap()
             let collapse = app.buttons[text("android.station_collapse")].firstMatch
             XCTAssertTrue(collapse.waitForExistence(timeout: 10))
@@ -492,6 +512,23 @@ final class FirstLaunchUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// A charger has a bookmark like a station, and its open panel survives a visit to another tab.
+    @MainActor
+    private func keepsItsCharger(in app: XCUIApplication) {
+        let add = app.buttons[text("android.map25_favorite_add")].firstMatch
+        let remove = app.buttons[text("android.map25_favorite_remove")].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        tabButton("explore", in: app).tap()
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].firstMatch.waitForExistence(timeout: 10))
+        tabButton("map", in: app).tap()
+        XCTAssertTrue(app.staticTexts["Eletroposto Exemplo Centro"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        remove.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
     }
 
     /// Pins, sheet and filter of the invented tolls on the map, then the same tolls on the route card and in its editor.
@@ -530,15 +567,16 @@ final class FirstLaunchUITests: XCTestCase {
             XCTAssertTrue(filter.waitForNonExistence(timeout: 10))
         }
 
-        let route = try launch(
+        let drive = try launch(
             language: "pt-BR", prefix: "pedagio", textSize: "UICTContentSizeCategoryL",
             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoRoadCosts"]
         )
-        let stop = route.buttons["guidance.stop"].firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        XCTAssertTrue(drive.buttons["guidance.stop"].firstMatch.waitForExistence(timeout: 30))
         dismissSystemAlert()
-        XCTAssertFalse(route.buttons["map-route-tolls"].firstMatch.exists, "Nothing about tolls opens while driving")
-        stop.tap()
+        XCTAssertFalse(drive.buttons["map-route-tolls"].firstMatch.exists, "Nothing about tolls opens while driving")
+        stopDrive(in: drive)
+
+        let route = try launchPlannedRoute(prefix: "pedagio", extra: ["-AbastevoRoadCosts"])
         let tolls = route.buttons["map-route-tolls"].firstMatch
         XCTAssertTrue(tolls.waitForExistence(timeout: 15))
         capture(route, "route-card")

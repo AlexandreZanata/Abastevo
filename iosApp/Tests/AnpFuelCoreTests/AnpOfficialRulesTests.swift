@@ -57,6 +57,9 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([-1])))
         XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([15001])))
         XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page(Array(1...11))))
+        // The map asks for up to 100 rows, and more than it asked for is still refused.
+        XCTAssertEqual(try AbastevoHttpClient.decodeNearby(page(Array(1...100)), limit: 100).count, 100)
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page(Array(1...101)), limit: 100))
         let matches = try AbastevoHttpClient.decodeNearby(page([600, 100]))
         XCTAssertEqual(matches.map(\.distanceMeters), [100, 600])
         XCTAssertEqual(matches.first?.municipalityCode, city.ibgeCode)

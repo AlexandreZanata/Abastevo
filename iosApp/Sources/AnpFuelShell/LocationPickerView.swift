@@ -31,6 +31,8 @@ private struct LocationPicker: View {
     @State private var state: BrazilianState?
     @State private var resolving = false
     @State private var failure: String?
+    /// The city that could not be saved, for another try.
+    @State private var unsaved: Municipality?
     @State private var lookup: Task<Void, Never>?
     /// B-BR-FIRST-01: chosen before its survey was ready. It is saved without another tap.
     @State private var awaiting: Municipality?
@@ -77,6 +79,7 @@ private struct LocationPicker: View {
                             : String(localized: "android.location_search_municipality_hint"),
                         text: $query
                     )
+                    if let failure { failed(failure) }
                     if state != nil || !states.isEmpty {
                         Text(state.map { String(format: String(localized: "android.location_municipality_label"), $0.fullName) }
                              ?? String(localized: "android.location_state_label"))
@@ -99,6 +102,21 @@ private struct LocationPicker: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: state) { _, _ in clearFailure() }
+        .onChange(of: query) { _, _ in clearFailure() }
+    }
+
+    @ViewBuilder
+    private func failed(_ message: String) -> some View {
+        Text(message).font(.bodySmall).foregroundStyle(AbastevoTheme.error(scheme))
+        if let unsaved {
+            Button(String(localized: "android.action_retry")) { choose(unsaved) }.buttonStyle(.abastevoText)
+        }
+    }
+
+    private func clearFailure() {
+        failure = nil
+        unsaved = nil
     }
 
     @ViewBuilder
@@ -111,9 +129,6 @@ private struct LocationPicker: View {
         }
         .buttonStyle(.abastevoWideOutlined)
         .disabled(resolving)
-        if let failure {
-            Text(failure).font(.bodySmall).foregroundStyle(AbastevoTheme.error(scheme))
-        }
     }
 
     // MARK: Rows
@@ -205,7 +220,7 @@ private struct LocationPicker: View {
     private func choose(_ city: Municipality) {
         lookup?.cancel()
         resolving = false
-        failure = nil
+        clearFailure()
         if let form {
             form.choose(city)
             close()
@@ -218,6 +233,7 @@ private struct LocationPicker: View {
             showWeeks = true
         } else {
             failure = String(localized: "anp.error.save")
+            unsaved = city
         }
     }
 
@@ -243,7 +259,7 @@ private struct LocationPicker: View {
 
     private func useDeviceCity() {
         guard !resolving else { return }
-        failure = nil
+        clearFailure()
         resolving = true
         lookup = Task {
             let city = await viewModel.deviceCity()

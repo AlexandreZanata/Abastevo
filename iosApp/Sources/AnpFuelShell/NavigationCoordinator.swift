@@ -211,7 +211,8 @@ final class NavigationCoordinator: ObservableObject {
     /// No provider, location manager, recovery file, speech or network request for this UI journey.
     private var interfaceLine: MKPolyline?
 
-    func startInterfaceDrive(weakSignal: Bool) -> NavigationDestination? {
+    /// `driving` is false for the preview of the same route.
+    func startInterfaceDrive(weakSignal: Bool, driving: Bool = true) -> NavigationDestination? {
         guard InterfaceTestData.isActive, !hasSession else { return nil }
         let start = EvRoutePoint(latitude: -15.60, longitude: -56.10)
         let bend = EvRoutePoint(latitude: -15.60, longitude: -56.096)
@@ -240,6 +241,10 @@ final class NavigationCoordinator: ObservableObject {
         }
         install(route, legs: [])
         turns = [nil, .left, .arrive]
+        guard driving else {
+            phase = .preview
+            return end
+        }
         guidance = run
         hasSession = true
         consume(update)

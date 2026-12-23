@@ -170,7 +170,7 @@ public struct AbastevoRootView: View {
             let flags = ProcessInfo.processInfo.arguments
             if InterfaceTestData.isActive, flags.contains("-AbastevoDriveControls") {
                 viewModel.navigationDestination = viewModel.navigation.startInterfaceDrive(
-                    weakSignal: flags.contains("-AbastevoDriveSignalLoss")
+                    weakSignal: flags.contains("-AbastevoDriveSignalLoss"), driving: !flags.contains("-AbastevoDrivePreview")
                 )
             }
             #endif
