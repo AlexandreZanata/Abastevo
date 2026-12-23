@@ -301,21 +301,21 @@ struct ActionCardButton: View {
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Button(action: action) {
             HStack(spacing: 16) {
                 AbIcon(icon)
                 Text(title).font(.titleMedium).frame(maxWidth: .infinity, alignment: .leading)
                 AbIcon("chevron_right")
             }
-            .foregroundStyle(kind == .destructive ? AbastevoTheme.errorRed : AbastevoTheme.primary(scheme))
+            .foregroundStyle(kind == .destructive ? AbastevoTheme.error(scheme) : AbastevoTheme.primary(scheme))
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .frame(minHeight: 52)
             .background(kind == .primary ? AbastevoTheme.cardBackground(scheme) : .clear, in: shape)
             .overlay {
                 if kind != .primary {
-                    shape.strokeBorder(kind == .destructive ? AbastevoTheme.errorRed : AbastevoTheme.outline(scheme), lineWidth: 1)
+                    shape.strokeBorder(kind == .destructive ? AbastevoTheme.error(scheme) : AbastevoTheme.outline(scheme), lineWidth: 1)
                 }
             }
             .contentShape(shape)

@@ -419,9 +419,12 @@ public final class IdentityCoordinator: ObservableObject {
     }
 
     private func replace(_ item: CommunityOutboxItem) {
+        var next = item
         // A command cancelled while its request was on the way only changes when the server really took it.
-        if item.status != .accepted, outboxItems.first(where: { $0.id == item.id })?.status == .cancelled { return }
-        outboxItems = CommunityOutbox.replacing(item, in: outboxItems)
+        if item.status != .accepted, outboxItems.first(where: { $0.id == item.id })?.status == .cancelled {
+            next.status = .cancelled
+        }
+        outboxItems = CommunityOutbox.replacing(next, in: outboxItems)
         persist()
     }
 

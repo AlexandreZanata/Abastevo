@@ -201,22 +201,40 @@ public struct WeekPickerSheetView: View {
 
 /// The shown week on a black page bar; it opens the picker.
 struct PageWeekChip: View {
+    @Environment(\.horizontalSizeClass) private var width
     @ObservedObject var anp: AnpSurveyModel
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                AbIcon("calendar_month_outlined", size: 16)
-                Text(anp.weekLabel).font(.titleSmall).lineLimit(1)
+            HStack(spacing: 8) {
+                AbIcon("calendar_month_outlined", size: 18)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(anp.weekLabel).font(.labelLarge)
+                    if let suffix { Text(suffix).font(.labelSmall) }
+                }
+                .lineLimit(1)
             }
             .foregroundStyle(AbastevoTheme.ink)
-            .padding(.horizontal, 10)
+            .padding(.leading, 8)
+            .padding(.trailing, 12)
             .frame(minHeight: 32)
             .background(AbastevoTheme.mist, in: Capsule())
+            .fixedSize()
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityLabel(anp.weekAccessibilityLabel)
+    }
+
+    /// "· Atual" on the newest week. The longer note about an old one would push the page title out of a phone's bar;
+    /// VoiceOver always reads it.
+    private var suffix: String? {
+        guard anp.isDisplayingLatest else { return nil }
+        guard anp.isStale || anp.latestIsStale else { return String(localized: "android.survey_week_chip_latest_suffix") }
+        return width == .regular ? String(localized: "android.survey_week_chip_stale_suffix") : nil
     }
 }
 
