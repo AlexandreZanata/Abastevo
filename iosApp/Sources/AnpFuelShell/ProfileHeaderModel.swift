@@ -57,6 +57,14 @@ final class ProfileHeaderModel: ObservableObject {
         show(snapshot)
     }
 
+    /// The person changed the public name: the copy still shows the photo, but its name is old.
+    func expire() {
+        guard let scope, let saved else { return }
+        let old = saved.expired
+        store.save(old, for: scope)
+        self.saved = old
+    }
+
     /// Bytes already on the device for this driver, so the owner's page does not lose them when it only reads the name.
     func knownPhoto(of driver: CommunityDriver) -> Data? {
         saved?.driver.alias == driver.alias ? saved?.photo : nil

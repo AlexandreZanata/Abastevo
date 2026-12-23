@@ -40,6 +40,13 @@ final class OwnerDriverStoreTests: XCTestCase {
         XCTAssertEqual(OwnerDriverSnapshot.missing(saved, now: now - 1), .profile)
     }
 
+    func testAChangedNameAsksAgainAndKeepsThePhoto() throws {
+        let saved = OwnerDriverSnapshot(driver: try driver(photo: true), photo: Data([1, 2]), readAt: now)
+        XCTAssertEqual(OwnerDriverSnapshot.missing(saved.expired, now: now), .profile)
+        XCTAssertEqual(saved.expired.photo, saved.photo)
+        XCTAssertEqual(saved.expired.driver, saved.driver)
+    }
+
     func testOnlyAMissingPhotoIsReadWhileTheProfileIsFresh() throws {
         let without = OwnerDriverSnapshot(driver: try driver(photo: true), photo: nil, readAt: now)
         XCTAssertEqual(OwnerDriverSnapshot.missing(without, now: now), .photo)

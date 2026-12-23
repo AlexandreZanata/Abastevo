@@ -4,6 +4,7 @@ import AnpFuelCore
 /// Profile tab, block by block as Android's `ProfileScreen`: person, Premium, activity, preferences, expert tools and
 /// the people behind the project.
 public struct ProfileRootView: View {
+    @Environment(\.scenePhase) private var phase
     @ObservedObject var viewModel: AppStateViewModel
     private static let end = "profile.end"
 
@@ -15,12 +16,15 @@ public struct ProfileRootView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         if signedIn {
-                            ProfilePersonCard(host: viewModel, header: viewModel.profileHeader, premium: viewModel.premiumStore)
+                            ProfilePersonCard(
+                                host: viewModel, header: viewModel.profileHeader, premium: viewModel.premiumStore,
+                                access: viewModel.accountAccess
+                            )
                         } else {
                             ProfileGuestCard { viewModel.activeSheet = .auth }
                         }
                         ProfilePremiumEntry(premium: viewModel.premiumStore, signedIn: signedIn) { viewModel.activeSheet = .premium }
-                        ProfileActivity(host: viewModel, signedIn: signedIn)
+                        ProfileActivity(host: viewModel)
                         ProfilePreferences(host: viewModel) {
                             withAnimation { page.scrollTo(Self.end, anchor: .bottom) }
                         }
@@ -34,6 +38,9 @@ public struct ProfileRootView: View {
             .abastevoScreen()
         }
         .task(id: viewModel.currentAccountIdOrNil) { await refresh() }
+        .onChange(of: phase) { _, value in
+            if value == .active { Task { await refresh() } }
+        }
         .onChange(of: viewModel.activeSheet == nil) { _, closed in
             if closed { Task { await refresh() } }
         }
@@ -42,6 +49,9 @@ public struct ProfileRootView: View {
     private func refresh() async {
         await viewModel.profileHeader.open(on: viewModel)
         await viewModel.premiumStore.refreshIfStale()
+        // Somebody without a public name still has the name of the account, which only the account profile tells.
+        let access = viewModel.accountAccess
+        if access.profile == nil, (viewModel.profileHeader.publicName ?? "").isEmpty { access.loadProfile() }
     }
 }
 
@@ -76,9 +86,10 @@ private struct ProfilePersonCard: View {
     @ObservedObject var host: AppStateViewModel
     @ObservedObject var header: ProfileHeaderModel
     @ObservedObject var premium: PremiumStoreModel
+    @ObservedObject var access: AccountAccessModel
 
     private var name: String {
-        for candidate in [header.publicName, host.signedInAlias] {
+        for candidate in [access.profile?.publicName, header.publicName, host.signedInAlias, access.profile?.name] {
             if let candidate, !candidate.isEmpty { return candidate }
         }
         return String(localized: "android.profile_default_driver_name")
@@ -136,7 +147,7 @@ private struct ProfilePhoto: View {
     }
 
     private var camera: some View {
-        AbIcon("photo_camera", size: 15)
+        AbIcon("photo_camera_outlined", size: 15)
             .foregroundStyle(.white)
             .frame(width: 28, height: 28)
             .background(Color(hex: 0x0C0F0E), in: Circle())
@@ -167,12 +178,13 @@ private struct ProfileNameLine: View {
 
 private struct ProfileStatusLine: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let isPremium: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(Color(hex: 0x22C55E)).frame(width: 8, height: 8).accessibilityHidden(true)
-            line.font(.bodySmall)
+            line.font(.bodySmall).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .accessibilityElement(children: .combine)
     }
@@ -200,15 +212,18 @@ private struct ProfileAccountLink: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 Text(String(localized: "android.profile_action_manage_account")).font(.text(15, bold: true))
                 AbIcon("chevron_right", size: 18)
             }
             .foregroundStyle(AbastevoTheme.primary(scheme))
+            .padding(.top, 2)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The line takes Android's 32 points and its touch area keeps 44.
+        .padding(.vertical, -6)
     }
 }
 
@@ -234,7 +249,6 @@ private struct ProfilePremiumEntry: View {
 
 private struct ProfileActivity: View {
     let host: AppStateViewModel
-    let signedIn: Bool
 
     var body: some View {
         MenuGroup(title: String(localized: "android.profile_activity_section")) {
@@ -242,9 +256,8 @@ private struct ProfileActivity: View {
                 host.activeSheet = .driverHub
             }
             RowDivider()
-            // Without an account the page explains how to send a report.
             MenuRow(icon: "lock_outlined", title: String(localized: "android.quality_reports_own")) {
-                host.activeSheet = signedIn ? .qualityReportHistory : .qualityReports
+                host.activeSheet = .qualityReportHistory
             }
         }
     }

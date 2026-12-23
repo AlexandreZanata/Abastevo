@@ -355,6 +355,7 @@ public final class AccountAccessModel: ObservableObject {
             switch result {
             case .ok(let profile):
                 self.apply(profile, host: host)
+                host.profileHeader.expire()
                 onSaved()
             case .err(let verdict):
                 self.error = AccountAccessError(verdict: verdict)

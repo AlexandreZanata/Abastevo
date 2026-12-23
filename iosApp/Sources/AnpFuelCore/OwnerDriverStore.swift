@@ -16,6 +16,9 @@ public struct OwnerDriverSnapshot: Codable, Equatable, Sendable {
         self.readAt = readAt
     }
 
+    /// The same copy, read again at the next opening.
+    public var expired: OwnerDriverSnapshot { OwnerDriverSnapshot(driver: driver, photo: photo, readAt: 0) }
+
     /// What still has to be read, or nil when the device already holds a recent profile and its photo.
     public static func missing(_ saved: OwnerDriverSnapshot?, now: Int64) -> Missing? {
         guard let saved, (0...lifetime).contains(now - saved.readAt) else { return .profile }
