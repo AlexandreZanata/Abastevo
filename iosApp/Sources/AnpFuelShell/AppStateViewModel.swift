@@ -180,7 +180,14 @@ public final class AppStateViewModel: ObservableObject {
     let chargingReports = ChargingReportQueue()
 
     var qualityReportScope: QualityReportScope? {
-        guard !isAuthWorking, let session = authFlow.currentSession(), session.accountId == currentAccountIdOrNil,
+        guard !isAuthWorking else { return nil }
+        // An access token that ran out in the background is renewed by the next read; the reader is still the same.
+        let session: PortableAuth.Session
+        switch authFlow.rehydrate() {
+        case .active(let owner), .needsRefresh(let owner): session = owner
+        case .loggedOut, .pendingKeyAccount: return nil
+        }
+        guard session.accountId == currentAccountIdOrNil,
               let scope = communityGateway.transport.ownerScope(), scope.hasPrefix("account:\(session.accountId):") else {
             return nil
         }
