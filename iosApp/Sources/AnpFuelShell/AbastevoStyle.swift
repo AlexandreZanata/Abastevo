@@ -105,10 +105,6 @@ enum AbastevoAppearance {
         bar.titleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 18, .headline)]
         bar.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 26, .title1)]
         let proxy = UINavigationBar.appearance()
-        // Android's arrow in place of the chevron. The button and the back swipe stay the system's.
-        if let arrow = UIImage(named: "ic_arrow_back")?.withRenderingMode(.alwaysTemplate) {
-            bar.setBackIndicatorImage(arrow, transitionMaskImage: arrow)
-        }
         proxy.standardAppearance = bar
         proxy.compactAppearance = bar
         proxy.scrollEdgeAppearance = bar
@@ -176,7 +172,9 @@ private struct PageTitle: ViewModifier {
             // The editor role shows the arrow of a pushed page alone, as on Android. A page that covers others would get a
             // second arrow next to its own.
             .toolbarRole(isRootPage ? .automatic : .editor)
-            // No color here: SwiftUI would then draw a bar of its own, with the system's chevron in place of the arrow.
+            // Without a color of its own SwiftUI draws a translucent bar here, and the page shows through it as gray.
+            // With one it keeps the system's chevron on pushed pages, in place of Android's arrow.
+            .toolbarBackground(AbastevoTheme.ink, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .principal) { PageBarTitle(text: title) } }

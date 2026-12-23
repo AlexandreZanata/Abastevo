@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Opens the real app and walks the first-run journey and the four tabs. It needs no network or account.
@@ -72,15 +73,24 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(station.waitForExistence(timeout: 15))
         reach(station, in: app)
         listingImage("02-stations")
+        expectBlackBar("stations", in: app)
         station.tap()
         let title = app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 20))
         capture(app, "station-offline")
+        expectBlackBar("station-offline", in: app)
+        // This page is pushed over the station, so its bar holds the system's back button.
+        open("android.quality_entry", showing: "android.quality_reports_entry", name: "quality", in: app)
+        capture(app, "quality")
+        expectBlackBar("quality", in: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
         back(in: app)
         XCTAssertTrue(station.waitForExistence(timeout: 10))
         back(in: app)
         visit("android.nav_history", name: "chart", in: app) {
             listingImage("03-history")
+            expectBlackBar("history", in: app)
         }
         if app.frame.width >= 760 {
             defer { XCUIDevice.shared.orientation = .portrait }
@@ -1626,6 +1636,30 @@ final class FirstLaunchUITests: XCTestCase {
         }
         XCTAssertEqual(ways.count, 1, "\(name) must show one way back")
         captureWithScroll(app, name, parts: parts)
+        expectBlackBar(name, in: app)
+    }
+
+    /// Page bars are solid black. One without a color of its own lets the page through as gray (86 of 255 over a light
+    /// page), so both edges of its picture are read, below the round corners of a sheet and beside its buttons. The
+    /// contributors have a dark green bar, with 16 as its brightest channel.
+    @MainActor
+    private func expectBlackBar(_ name: String, in app: XCUIApplication) {
+        let bar = app.navigationBars.firstMatch
+        guard bar.waitForExistence(timeout: 10), let picture = bar.screenshot().image.cgImage else {
+            return XCTFail("\(name) has no page bar")
+        }
+        for x in [5, picture.width - 6] {
+            let place = CGRect(x: x, y: picture.height * 9 / 10, width: 1, height: 1)
+            var color = [UInt8](repeating: 255, count: 4)
+            color.withUnsafeMutableBytes { bytes in
+                guard let pixel = picture.cropping(to: place) else { return }
+                CGContext(
+                    data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                )?.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            XCTAssertLessThanOrEqual(color.prefix(3).max() ?? 255, 20, "The bar of \(name) must be black, not \(color)")
+        }
     }
 
     @MainActor
