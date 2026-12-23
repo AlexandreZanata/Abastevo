@@ -189,15 +189,15 @@ public struct VehicleReferences: Sendable {
         func file(_ name: String) -> URL { VehicleReferenceRules.file(name, origin: environment.origin, directory: directory) }
         fuelEconomy = VehicleReferenceClient(
             url: environment.join("/v1/road-costs/vehicles"), file: file("vehicles"), budget: 4 * 1_024 * 1_024,
-            parse: VehicleReferenceJson.vehicles, bundled: shippedFuelEconomy, edition: { $0.edition }, fetch: fetch
+            parse: { try VehicleReferenceJson.vehicles($0) }, bundled: shippedFuelEconomy, edition: { $0.edition }, fetch: fetch
         )
         homeEnergy = VehicleReferenceClient(
             url: environment.join("/v1/road-costs/energy"), file: file("energy"), budget: 512 * 1_024,
-            parse: VehicleReferenceJson.energy, fetch: fetch
+            parse: { try VehicleReferenceJson.energy($0) }, fetch: fetch
         )
         motorOils = VehicleReferenceClient(
             url: environment.join("/v1/road-costs/motor-oils"), file: file("motor-oils"), budget: 2 * 1_024 * 1_024,
-            parse: VehicleReferenceJson.motorOils, fetch: fetch
+            parse: { try VehicleReferenceJson.motorOils($0) }, fetch: fetch
         )
     }
 
