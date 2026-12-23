@@ -80,7 +80,7 @@ class Access(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = Access(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="roles")
     expect(page.locator("#roles-panel")).to_be_visible()
     assert not any("/roles/" in path or "/memberships/" in path for path in api.calls)
     page.locator("#roles-load").press("Enter")

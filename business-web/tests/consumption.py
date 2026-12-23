@@ -61,7 +61,7 @@ class Consumed(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = Consumed(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="consumption")
     page.locator("#consumption-load").press("Enter")
     rows = page.locator("#consumption-list > li")
     expect(rows).to_have_count(3)

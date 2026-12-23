@@ -10,6 +10,7 @@ ANPFUEL_TEST_STORAGE_* values). Build business-web and admin-web first.
 import argparse
 import hashlib
 import os
+import re
 from pathlib import Path
 import secrets
 import subprocess
@@ -76,7 +77,12 @@ def viewports(page, name):
 
 
 def menu(page, name):
-    page.locator("#main-nav").get_by_role("link", name=name, exact=True).click()
+    # A counter of waiting work may follow the name of the area.
+    page.locator("#main-nav a:visible", has=page.locator("span", has_text=re.compile("^" + name + "$"))).click()
+
+
+def tab(page, name):
+    page.get_by_role("tab", name=name, exact=True).click()
 
 
 def login(page, admin, value):
@@ -99,8 +105,8 @@ def exercise(origin, dsn, key):
             page.on("dialog", lambda dialog: dialog.accept())
 
         login(owner, admin, key)
-        expect(owner.locator("#overview-list")).to_contain_text("Denúncias para analisar: 1")
-        expect(owner.locator("#overview-list")).to_contain_text("Pedidos de posto com documento: 1")
+        expect(owner.locator("#overview-list")).to_contain_text("1Denúncias para analisar")
+        expect(owner.locator("#overview-list")).to_contain_text("1Pedidos de posto com documento")
         viewports(owner, "overview")
         menu(owner, "Equipe")
         expect(owner.locator("#team-members")).to_contain_text("Ninguém além de você")
@@ -131,7 +137,7 @@ def exercise(origin, dsn, key):
         ana.locator("#personal-key-use").click()
         ana.locator("#login-form button[type=submit]").click()
         expect(ana.locator("#session-fingerprint")).to_have_text("Ana Revisora")
-        assert ana.locator("#main-nav a:visible").all_inner_texts() == ["Início", "Moderação", "Postos"]
+        assert [name.split("\n")[0] for name in ana.locator("#main-nav a:visible").all_inner_texts()] == ["Início", "Moderação", "Postos"]
         # The menu is only a courtesy: the server refuses the other areas.
         assert ana.evaluate("fetch('/v1/admin/audit').then(r => r.status)") == 403
         print("PASS: the employee creates a personal key and sees only the allowed areas")
@@ -162,6 +168,7 @@ def exercise(origin, dsn, key):
             box.check()
         ana.get_by_role("button", name="Aprovar", exact=True).click()
         expect(ana.locator("#claims-queue-status")).to_contain_text("Pedido aprovado")
+        tab(ana, "Quem representa")
         expect(ana.locator("#representations-list")).to_contain_text("Posto Sintético")
         assert ana.locator("#representations-list button").count() == 0, "ending a representation needs its own permission"
         assert ana.evaluate("id => fetch('/v1/stations/' + id + '/profile').then(r => r.json())", STATION)["has_badge"] is True
@@ -202,6 +209,7 @@ def companies(origin, dsn, key):
         login(owner, admin, key)
         menu(owner, "Empresas")
         expect(owner.locator("#pilots-list")).to_contain_text("Agro Sul")
+        tab(owner, "Todas as empresas")
         rows = owner.locator("#companies-list > li")
         expect(rows).to_have_count(3)
         expect(rows.filter(has_text="Frota do Norte")).to_contain_text("Suspensa (Cobrança)")

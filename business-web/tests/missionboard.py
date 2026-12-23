@@ -18,6 +18,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
+from panels import offered
+
 DIST = Path(__file__).resolve().parents[1] / "dist"
 SHOTS = os.environ.get("EMP_PANEL_SCREENSHOTS", "")
 if not (DIST / "index.html").is_file():
@@ -142,19 +144,18 @@ def main():
             page.locator("#organization-select").select_option(ORG)
             page.locator("#organization-open").click()
             board = page.locator("#mission-board")
-            expect(board).to_be_visible()
-            pick = page.get_by_role("combobox", name="Ir para uma seção", exact=True)
-            expect(pick).to_be_visible(timeout=2500)
-            expect(page.locator("#workspace-go")).to_be_disabled()
-            expect(pick.locator("option[value=missions-title]")).to_have_count(1)
+            expect(page.locator("#overview-quick")).to_be_visible()
+            expect(board).to_be_hidden()
             # A denied panel must never be an available destination.
-            expect(pick.locator("option[value=budgets-title]")).to_have_count(0)
-            pick.select_option("missions-title")
-            pick.press("Tab")
-            expect(page.locator("#workspace-go")).to_be_focused()
+            assert offered(page, "missions") and not offered(page, "budgets")
+            group = page.locator("#workspace-nav summary", has_text="Operação")
+            group.focus()
+            page.keyboard.press("Enter")
+            page.get_by_role("link", name="Planejamento e atribuição de missões").focus()
             page.keyboard.press("Enter")
             expect(page.locator("#missions-title")).to_be_focused()
-            assert page.locator("#missions-title").bounding_box()["y"] >= page.locator("#selected-company").bounding_box()["height"]
+            expect(page.locator("#workspace-nav a[aria-current=page]")).to_have_text("Planejamento e atribuição de missões")
+            assert page.locator("#missions-title").bounding_box()["y"] >= page.locator(".portal-bar").bounding_box()["height"]
             assert not any("/missions/" in c for c in api.calls), "the board read missions before the member asked"
             page.locator("#missions-load").focus()
             page.keyboard.press("Enter")

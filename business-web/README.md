@@ -28,10 +28,13 @@ photos, sensitive data, GPS and tracking. Legacy demonstration workspaces
 retain their synthetic terms. Validate every explicit data mode against
 the two allowed values. Never infer approval from the mode alone.
 
-The section finder filters only the headings of available panels in this
-workspace. It does not search records, save queries or trigger a network
-request. The sticky company header returns keyboard users to the section picker.
-A sign-out, switch or permission change removes the selection, search text,
+The panel uses the shared frame of the
+[portal design system](../docs/product/portal-design-system.md).
+`scripts/portal.mjs` holds the groups of the menu and the company picker;
+`src/sections.ts` puts each section in its group, shows one at a time and keeps
+it in the address after `#`. A new section appears in the menu by itself, in
+"Outras seções" until it has a group. The search covers functions, not
+records, and triggers no network request. A sign-out, switch or permission change removes the selection, search text,
 private suggestions, pending view work and any displayed invitation code.
 
 The optional operations summary reads one page each of invitations,

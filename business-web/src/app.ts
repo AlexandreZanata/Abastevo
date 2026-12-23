@@ -3,6 +3,7 @@ import { CompanyController, unavailableMemberships, type MembershipSource, type 
 import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model.js';
 import { accountKey, keyProblem } from './forms.js';
 import { mountOverview } from './overview.js';
+import { mountSections } from './sections.js';
 import { CurrentMemberships, orgNotice, reachNotice, suspendedNotice } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
 import { mountEmployeeAccess } from './panel.js';
@@ -70,11 +71,6 @@ const COPY: Partial<Record<Phase, [string, string]>> = {
   'not-found': ['Página não encontrada', 'Use o início do painel para continuar.'],
   setup: ['Cadastro e configurações', 'Consulte os dados salvos e conclua a preparação da empresa.'],
 };
-// The workspace eyebrow names the current view; the setup panel has its own.
-const EYEBROW: Partial<Record<Phase, string>> = {
-  loading: 'VISÃO GERAL', choose: 'VISÃO GERAL', empty: 'VISÃO GERAL', ready: 'VISÃO GERAL', denied: 'ACESSO À EMPRESA',
-  unavailable: 'SUAS EMPRESAS', 'signing-out': 'SESSÃO', 'not-found': 'ERRO 404',
-};
 const WARNING_PHASES: Phase[] = ['denied', 'unavailable', 'not-found'];
 export function mountCompany(doc: Document, browser: Window, session: SessionPort = new CompanyApi((path, init) => browser.fetch(path, init)), source?: MembershipSource): CompanyController {
   const el = <T extends HTMLElement>(id: string): T => {
@@ -90,110 +86,23 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el('login-error').textContent = message;
     if (wrongKey) key.setAttribute('aria-invalid', 'true'); else key.removeAttribute('aria-invalid');
   }
-  function visit(title:HTMLElement) {
-    if (title.closest('[hidden]')) return;
-    title.tabIndex = -1;
-    title.focus({preventScroll:true});
-    title.scrollIntoView({block:'start'});
-  }
-  function sections(ready:boolean) {
-    const jumps = el('workspace-jumps');
-    const picker = el<HTMLSelectElement>('workspace-destination');
-    const go = el<HTMLButtonElement>('workspace-go');
-    const back = el<HTMLButtonElement>('workspace-sections');
-    const directory = el('section-directory'), results = el('section-results'), feedback = el('section-feedback');
-    const search = el<HTMLInputElement>('section-search');
-    search.value = ''; results.replaceChildren(); feedback.textContent = '';
-    const placeholder = doc.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = 'Selecione uma seção';
-    picker.replaceChildren(placeholder);
-    go.disabled = true;
-    const targets = new Map<string,HTMLElement>();
-    const groups: Record<string,string[]> = {
-      'Pessoas e frota': ['employees','people','roles','delegations','structure','fleet','vehicles','suppliers','imports','templates'],
-      'Operação': ['approvals','missions','running','triplist','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','gps','maintenance'],
-      'Gestão e finanças': ['intel','consumption','history','findinglimits','approvallimits','categories','reimbursements','advances','payables','budgets','periods','exports','audit'],
-      'Empresa': ['legal','ownership','notices','connections','support','subscription','data','pricewatches','agreements'],
-    };
-    if (ready) {
-      for (const panel of doc.querySelectorAll<HTMLElement>('#workspace > section[aria-labelledby]:not([hidden])')) {
-        const title = doc.getElementById(panel.getAttribute('aria-labelledby')!);
-        if (title?.textContent && panel.contains(title)) targets.set(title.id,title);
-      }
-    }
-    const pending = new Set(targets.keys());
-    const addGroup = (label:string, ids:string[]) => {
-      const group = doc.createElement('optgroup');
-      group.label = label;
-      for (const id of ids) {
-        const title = targets.get(id);
-        if (!title || !pending.delete(id)) continue;
-        const option = doc.createElement('option');
-        option.value = id;
-        option.textContent = title.textContent;
-        group.append(option);
-      }
-      if (group.children.length) picker.append(group);
-    };
-    for (const [label, keys] of Object.entries(groups)) addGroup(label,keys.map(key=>key+'-title'));
-    addGroup('Outras seções',[...pending]);
-    directory.hidden = jumps.hidden = back.hidden = targets.size === 0;
-    picker.onchange = () => { go.disabled = !targets.has(picker.value); };
-    function jump(id:string) {
-      const title = targets.get(id);
-      if (!title || title.closest('[hidden]')) return;
-      picker.value = id; go.disabled = false;
-      visit(title);
-    }
-    go.onclick = () => jump(picker.value);
-    const normalize = (value:string) => value.trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-    function filter() {
-      const needle = normalize(search.value);
-      results.replaceChildren();
-      let count = 0;
-      for (const group of picker.querySelectorAll('optgroup')) {
-        const heading = doc.createElement('p');
-        heading.textContent = group.label;
-        for (const option of group.querySelectorAll('option')) {
-          if (!normalize(option.text).includes(needle) || targets.get(option.value)?.closest('[hidden]')) continue;
-          if (!heading.parentNode) results.append(heading);
-          const item = doc.createElement('button');
-          item.type = 'button'; item.textContent = option.text;
-          item.setAttribute('aria-controls', option.value);
-          item.onclick = () => jump(option.value);
-          results.append(item); count++;
-        }
-      }
-      feedback.textContent = !needle ? '' : count === 0 ? 'Nenhuma seção encontrada.' : count === 1 ? 'Uma seção encontrada.' : count+' seções encontradas.';
-    }
-    search.oninput = filter;
-    search.onkeydown = event => {
-      if (event.isComposing) return;
-      if (event.key === 'Escape') { event.preventDefault(); search.value = ''; filter(); }
-      if (event.key === 'Enter') { event.preventDefault(); results.querySelector('button')?.click(); }
-    };
-    if (ready) filter();
-    back.onclick = () => { picker.focus({preventScroll:true}); jumps.scrollIntoView({block:'center'}); };
-  }
-
   const select = el<HTMLSelectElement>('organization-select');
   const picker = el<HTMLFormElement>('organization-form');
   let target = route(browser.location.pathname, browser.location.search);
   let lastPhase: Phase | null = null;
   let expiryTimer = 0;
   const api = session instanceof CompanyApi ? session : null;
-  const overview = api ? mountOverview(doc, api, message => controller.reset(message), id => { void missions?.inspect(id); }) : null;
+  const overview = api ? mountOverview(doc, api, message => controller.reset(message), id => { sections.open('missions-title'); void missions?.inspect(id); }, id => sections.open(id)) : null;
   const panel = api ? mountEmployeeAccess(doc, browser, new EmployeeAccessApi(api), message => controller.reset(message)) : null;
   const roles = api ? mountRolePanel(doc, browser, api, message => controller.reset(message)) : null;
   const delegations = api ? mountDelegations(doc, browser, api, message => controller.reset(message)) : null;
-  const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { void missions?.planFor(id); }) : null;
+  const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { sections.open('missions-title'); void missions?.planFor(id); }) : null;
   const missions = api ? mountMissionBoard(doc, browser, new MissionBoardApi(api), message => controller.reset(message)) : null;
-  const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { void ops?.showTrack(trip); }) : null;
+  const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { sections.open('ops-title'); void ops?.showTrack(trip); }) : null;
   const running = api ? mountOpenTrips(doc, browser, api, message => controller.reset(message)) : null;
   const heldTrips = api ? mountHeldTrips(doc, browser, api, message => controller.reset(message)) : null;
   const openCost = (kind: 'FUELING' | 'EXPENSE', id: string): void => {
-    visit(el(kind === 'FUELING' ? 'fuels-title' : 'expenses-title'));
+    sections.open(kind === 'FUELING' ? 'fuels-title' : 'expenses-title');
     if (kind === 'FUELING') void fuels?.open(id); else void expenses?.review(id);
   };
   const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message), openCost) : null;
@@ -231,8 +140,8 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const watches = api ? mountPriceWatches(doc, browser, api, message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
   const triplist = api ? mountTripList(doc, api, message => controller.reset(message), {
-    trip: id => { void trips?.open(id); }, fuel: id => { void fuels?.open(id); }, expense: id => { void expenses?.review(id); },
-    held: () => { visit(el('heldtrips-title')); void heldTrips?.list(); },
+    trip: id => { sections.open('trips-title'); void trips?.open(id); }, fuel: id => openCost('FUELING', id), expense: id => openCost('EXPENSE', id),
+    held: () => { sections.open('heldtrips-title'); void heldTrips?.list(); },
   }) : null;
   // The inbox opens the queue in its own section, where the decision is made.
   const approvals = api ? mountApprovals(doc, api, message => controller.reset(message), (key, state) => {
@@ -242,7 +151,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
       heldreadings: () => fleet?.held.list(state || undefined),
     };
     const section = { trips: 'trips', fuels: 'fuels', expenses: 'expenses', quotes: 'maintenance', heldtrips: 'heldtrips', heldfuels: 'heldcosts', heldexpenses: 'heldcosts', heldreadings: 'held' }[key];
-    visit(el(section + '-title'));
+    sections.open(section + '-title');
     void open[key]();
   }) : null;
   const panels = [approvals, triplist, panel, people, roles, delegations, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, consumption, pastFuels, limits, levels, categories, inbox, maintenance, periods, budgets, reimbursed, advances, payables, support, reports, connectors, agreements, billing, data, watches];
@@ -252,6 +161,9 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     if (browser.location.pathname !== path) browser.history.replaceState({}, '', path);
     target = { kind: 'setup', id };
   }, id => navigate(organizationPath(id))) : null;
+  // Every panel is on the page from here on.
+  const sections = mountSections(doc, browser);
+  doc.dispatchEvent(new Event('portal:ready'));
   const controller = new CompanyController(session, source ?? (api ? new CurrentMemberships(api) : unavailableMemberships), render);
   function scheduleExpiry(): void {
     browser.clearTimeout(expiryTimer);
@@ -291,7 +203,11 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
       ? 'Entre com sua conta para solicitar a aprovação da empresa. Se ainda não tem conta, crie uma no aplicativo Abastevo.'
       : 'Entre com sua conta Abastevo para gerenciar sua empresa.';
     el('workspace').hidden = guest;
+    // Guests get the home header; the portal frame comes with the session.
     el('workspace-nav').hidden = !session.authenticated;
+    doc.querySelector<HTMLElement>('.portal-bar')!.hidden = !session.authenticated;
+    doc.querySelector<HTMLElement>('.company-chrome')!.hidden = session.authenticated;
+    doc.querySelector<HTMLElement>('.company-footer')!.hidden = session.authenticated;
     el('logout-button').hidden = !session.authenticated;
     el<HTMLButtonElement>('logout-button').disabled = state.phase === 'signing-out';
     form.setAttribute('aria-busy', String(busy));
@@ -309,7 +225,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     }
     el('workspace').setAttribute('aria-busy', String(busy));
     el('live-status').textContent = guest ? '' : el('page-title').textContent;
-    el('selected-company').textContent = state.selected?.name ?? 'Seu ambiente empresarial';
+    el('selected-company').textContent = el('selected-company').title = state.selected?.name ?? '';
     el('selected-company').hidden = state.selected === null;
     select.replaceChildren();
     const placeholder = doc.createElement('option');
@@ -336,7 +252,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
         choices.append(open);
       }
       if (state.organizations.length > 6) {
-        const hint = doc.createElement('p'); hint.textContent = 'Use o seletor para ver todas as empresas.';
+        const hint = doc.createElement('p'); hint.textContent = 'As outras empresas estão no seletor do menu.';
         choices.append(hint);
       }
     }
@@ -354,6 +270,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     for (const prefix of ['checks', 'expenses', 'fuels']) {
       for (const suffix of ['attachments-title', 'attachments', 'content-help']) el(prefix+'-'+suffix).hidden = mode === 'PILOT';
     }
+    el('session-mode').textContent = !state.selected ? 'Sua conta' : mode === 'PILOT' ? 'Piloto gratuito' : mode === 'SYNTHETIC' ? 'Demonstração' : 'Empresa aberta';
     const guidance = mode === 'PILOT' ? 'Piloto gratuito. Use apenas identificadores internos para a equipe e a frota. Não envie documentos pessoais, dados sensíveis, fotos ou localização.' :
       mode === 'SYNTHETIC' ? 'Demonstração. Use apenas dados fictícios.' : '';
     const notice = state.selected ? [orgNotice(state.selected),reachNotice(state.authority),guidance].filter(Boolean).join(' ') : '';
@@ -362,20 +279,17 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el('workspace-state-card').classList.toggle('active-overview',state.phase === 'ready');
     if (operational) overview?.select(state.authority);
     else overview?.clear();
-    sections(operational);
+    sections.render(operational, state.authority);
     el('workspace-state-card').hidden = state.phase === 'setup';
     const settingsLink = el<HTMLAnchorElement>('company-settings-link');
     settingsLink.hidden = state.selected === null;
     settingsLink.href = state.selected ? setupPath(state.selected.id) : HOME;
-    el('overview-link').setAttribute('aria-current', target.kind === 'overview' || target.kind === 'organization' ? 'page' : 'false');
+    el('overview-link').setAttribute('aria-current', !operational && (target.kind === 'overview' || target.kind === 'organization') ? 'page' : 'false');
     el('create-company-link').setAttribute('aria-current', target.kind === 'create' || target.kind === 'setup' ? 'page' : 'false');
     const marker = el('state-marker');
     marker.textContent = state.phase === 'ready' ? 'Empresa selecionada' : busy ? 'Aguarde' : WARNING_PHASES.includes(state.phase) ? 'Atenção' : 'Seu acesso';
     marker.classList.toggle('state-marker-warning', WARNING_PHASES.includes(state.phase));
     marker.classList.toggle('state-marker-neutral', state.phase !== 'ready' && !WARNING_PHASES.includes(state.phase));
-    const eyebrow = el('workspace-eyebrow');
-    eyebrow.textContent = EYEBROW[state.phase] ?? '';
-    eyebrow.hidden = eyebrow.textContent === '';
     if (!guest && !busy && lastPhase !== state.phase) el(state.phase === 'setup' ? 'setup-title' : 'page-title').focus({ preventScroll: true });
     // A refused sign-in returns focus to the field it disabled while busy.
     if (guest && lastPhase === 'loading' && state.message !== '') key.focus({ preventScroll: true });
@@ -421,7 +335,11 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el(id).addEventListener('click', event => { event.preventDefault(); navigate(HOME); });
   }
   browser.addEventListener('popstate', () => {
-    target = route(browser.location.pathname, browser.location.search);
+    const next = route(browser.location.pathname, browser.location.search);
+    // The same company with another section keeps what is on the screen. With
+    // no company open the list is asked again.
+    if (JSON.stringify(next) === JSON.stringify(target) && sections.follow()) return;
+    target = next;
     void controller.navigate(target);
   });
   browser.addEventListener('pagehide', () => { key.value = ''; controller.reset(); });

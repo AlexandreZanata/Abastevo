@@ -82,7 +82,7 @@ def silent(at, field):
 
 def advances(browser, origin, screenshots, device):
     api, errors = Advances(), []
-    context, page = session(browser, origin, api, errors, NIGHT, timezone_id=device)
+    context, page = session(browser, origin, api, errors, NIGHT, section="advances", timezone_id=device)
     at = lambda name: page.locator("#advances-" + name)
     at("start").click()
     expect(at("given-day")).to_have_value("2026-12-22")
@@ -137,7 +137,7 @@ def advances(browser, origin, screenshots, device):
 
 def payment(browser, origin, api, panel, first, early, screenshots):
     errors = []
-    context, page = session(browser, origin, api, errors, NIGHT, timezone_id="America/Sao_Paulo")
+    context, page = session(browser, origin, api, errors, NIGHT, section=panel, timezone_id="America/Sao_Paulo")
     at = lambda name: page.locator(f"#{panel}-{name}")
     at("load").click()
     at("list").get_by_role("button").first.click()
@@ -169,7 +169,7 @@ def older_server(browser, origin):
     """Without the zone the panel offers the day of the device, as before."""
     api, errors = Advances(), []
     api.zone = None
-    context, page = session(browser, origin, api, errors, NIGHT, timezone_id="America/Sao_Paulo")
+    context, page = session(browser, origin, api, errors, NIGHT, section="advances", timezone_id="America/Sao_Paulo")
     page.locator("#advances-start").click()
     expect(page.locator("#advances-given-day")).to_have_value("2026-12-23")
     assert not errors, errors
