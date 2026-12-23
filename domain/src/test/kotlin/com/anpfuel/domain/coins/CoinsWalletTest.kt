@@ -96,6 +96,17 @@ class CoinsWalletTest {
     }
 
     @Test
+    fun `stations of today include the ones still settling and stop at the limit`() {
+        val open = visit(CoinVisitState.OPEN)
+        val yesterday = visit(CoinVisitState.OPEN, at = NOW.minus(Duration.ofDays(1)))
+        listOf(
+            wallet() to 1,
+            wallet(dayVisits = 0, visits = listOf(open, yesterday, visit())) to 1,
+            wallet(dayVisits = 2, visits = listOf(open, open)) to 3,
+        ).forEach { (wallet, expected) -> assertEquals(expected, wallet.stationsToday(NOW)) }
+    }
+
+    @Test
     fun `exchange card lists everything that is missing`() {
         val readyAt = NOW.plus(Duration.ofDays(3)).plusSeconds(1)
         val waiting = CoinsFirstExchange(false, readyAt, 2, 5, 1, 3)

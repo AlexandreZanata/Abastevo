@@ -52,13 +52,16 @@ sealed interface SentCoins {
             val coins = facts.missionsBefore?.coins ?: return Checking
             val mission = facts.missionsBefore.missions.firstOrNull { it.stationId == facts.stationId } ?: return Checking
             // Visits that the server still settles do not count in the limits yet.
-            val settling = wallet.visits.count { it.state == CoinVisitState.OPEN && coinDay(it.receivedAt) == coinDay(facts.now) }
+            val settling = wallet.settlingVisits(facts.now)
             val certain = mission.hasPin && !facts.externalCamera &&
                 wallet.limits.dayVisitsLeft > settling && wallet.limits.weekCoinsLeft >= coins * (settling + 1)
             return if (certain) Pending(coins) else Checking
         }
     }
 }
+
+/** A station that just got a price from this phone: what the missions map still says about it. */
+data class SentStation(val stationId: String, val coins: SentCoins, val mission: CommunityMission?)
 
 /** The sentence about the city goal; the ring needs a goal read after the send. */
 sealed interface SentGoal {
