@@ -383,11 +383,45 @@ public enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Bottom bar on every screen. It steps aside while the keyboard is open.
+#if os(iOS) && canImport(UIKit)
+/// Finds the screen that holds a view, to tell its own keyboard from the one of a sheet above it.
+@MainActor
+private final class HostScreen {
+    weak var view: UIView?
+
+    var isCovered: Bool {
+        var responder: UIResponder? = view
+        while let current = responder {
+            if let screen = current as? UIViewController { return screen.presentedViewController != nil }
+            responder = current.next
+        }
+        return false
+    }
+}
+
+private struct HostScreenReader: UIViewRepresentable {
+    let host: HostScreen
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        host.view = view
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) { host.view = uiView }
+}
+#endif
+
+/// Bottom bar on every screen. It steps aside for the keyboard of its own page only: a sheet's keyboard must not
+/// resize the page below, which would still be moving when the sheet has left.
 public struct AbastevoBottomTabBar: View {
     let selectedTab: AppTab?
     let onSelectTab: (AppTab) -> Void
     @State private var typing = false
+    #if os(iOS) && canImport(UIKit)
+    @State private var host = HostScreen()
+    #endif
 
     public var body: some View {
         Group {
@@ -403,7 +437,8 @@ public struct AbastevoBottomTabBar: View {
         .frame(maxWidth: .infinity)
         .background(AbastevoTheme.ink.ignoresSafeArea(edges: .bottom))
         #if os(iOS) && canImport(UIKit)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .background { HostScreenReader(host: host).accessibilityHidden(true) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = !host.isCovered }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         #endif
     }

@@ -230,6 +230,8 @@ public struct AbastevoRootView: View {
                 onSelectTab: { viewModel.selectTab($0) }
             )
         }
+        // Explore has no field of its own, so a keyboard there belongs to a sheet above it and must not move the page.
+        .ignoresSafeArea(viewModel.selectedTab == .explore ? .keyboard : [], edges: .bottom)
         .environment(\.tabOpener, TabOpener(closesPages: false, open: { openTab($0) }))
     }
 
