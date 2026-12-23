@@ -85,7 +85,7 @@ class CommunityMissions(
     private fun owner(): String? = sessions.load()?.accountId?.takeIf { it.isNotBlank() }
 
     companion object {
-        val MISSIONS_VALID: Duration = Duration.ofMinutes(10)
+        val MISSIONS_VALID: Duration = MissionList.VALID
         val SENT_VALID: Duration = Duration.ofHours(1)
     }
 }

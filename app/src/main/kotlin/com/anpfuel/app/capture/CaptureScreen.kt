@@ -241,6 +241,7 @@ fun CaptureScreen(
     }
     val celebration = priceSent?.state?.collectAsStateWithLifecycle()?.value
     if (priceSent != null) {
+        LaunchedEffect(priceSent) { priceSent.onCaptureOpened() }
         val reviewedStation = (target?.stationId ?: pickedStation).takeIf { reviewing }
         val sendStarted = submit is CaptureOcrViewModel.SubmitState.Submitting || submit is CaptureOcrViewModel.SubmitState.Queued ||
             submit is CaptureOcrViewModel.SubmitState.Sent
@@ -254,7 +255,10 @@ fun CaptureScreen(
                 when (val now = submit) {
                     is CaptureOcrViewModel.SubmitState.Queued -> PriceSending.Queued(now.retrying)
                     is CaptureOcrViewModel.SubmitState.Sent -> if (reviewedStation == null) PriceSending.Other else
-                        PriceSending.Sent(reviewedStation, selectedStation?.displayName, viewModel.photoCarriesLocation, viewModel.photoFromSystemCamera)
+                        PriceSending.Sent(
+                            reviewedStation, selectedStation?.displayName, viewModel.photoCarriesLocation, viewModel.photoFromSystemCamera,
+                            stillValidating = now.pendingValidation,
+                        )
                     else -> PriceSending.Other
                 },
             )

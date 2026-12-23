@@ -2,6 +2,7 @@ package com.anpfuel.domain.coins
 
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.FeedCity
+import java.time.Duration
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -42,6 +43,9 @@ data class CommunityMission(
 
     val hasPin: Boolean get() = latitude != null
 
+    /** The visit would be too far to pay (B-BR-COIN-03); false when the distance is not known. */
+    val surelyTooFar: Boolean get() = distanceMeters != null && distanceMeters > CoinsPolicyV1.NEAR_METERS_AT_MOST
+
     /** Whole days since the last price, or null when there never was one. */
     fun daysWithoutPrice(today: LocalDate): Int? =
         lastPriceOn?.let { ChronoUnit.DAYS.between(it, today).coerceIn(0, Int.MAX_VALUE.toLong()).toInt() }
@@ -51,6 +55,11 @@ data class CommunityMission(
 data class MissionList(val coins: Int?, val missions: List<CommunityMission>) {
     init {
         require(coins == null || coins > 0)
+    }
+
+    companion object {
+        /** After this another driver may have been at a station of the list. */
+        val VALID: Duration = Duration.ofMinutes(10)
     }
 }
 

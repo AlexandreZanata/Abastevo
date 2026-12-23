@@ -81,7 +81,9 @@ authorizes a price photo (`POST /v1/photo-captures`) may therefore carry the
 existing location object, for the in-app camera and for the system camera.
 
 - It happens only for a signed-in account that joined the program on this
-  phone's last wallet read, with location permission already granted. The photo
+  phone's last wallet read, with location permission already granted. When the
+  phone has no such read yet, as after a new sign-in, opening the camera starts
+  one in the background; the camera does not wait for it. The photo
   flow does not ask for the permission for this purpose. For everyone else the
   app reads no position here and the request stays byte for byte the same.
 - The app sends one real position: of the last 5 seconds, else a new one within

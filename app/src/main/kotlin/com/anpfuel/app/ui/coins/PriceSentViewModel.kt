@@ -8,6 +8,7 @@ import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.domain.coins.CityGoal
 import com.anpfuel.domain.coins.CoinsProgram
 import com.anpfuel.domain.coins.CoinsResult
+import com.anpfuel.domain.coins.CoinsWalletView
 import com.anpfuel.domain.coins.MissionList
 import com.anpfuel.domain.coins.OwnStanding
 import com.anpfuel.domain.coins.PriceSentFacts
@@ -42,7 +43,14 @@ data class PriceSentUiState(
 sealed interface PriceSending {
     /** On the phone's queue; [retrying] after a first failure. */
     data class Queued(val retrying: Boolean) : PriceSending
-    data class Sent(val stationId: String, val stationName: String?, val locationSent: Boolean, val externalCamera: Boolean) : PriceSending
+    data class Sent(
+        val stationId: String,
+        val stationName: String?,
+        val locationSent: Boolean,
+        val externalCamera: Boolean,
+        /** The server has the price and still validates it. */
+        val stillValidating: Boolean = false,
+    ) : PriceSending
     data object Other : PriceSending
 }
 
@@ -58,7 +66,14 @@ class PriceSentViewModel @Inject constructor(
     private val community: CommunityMissions,
     private val location: LocationPermissionHandler,
 ) : ViewModel() {
-    private data class Before(val program: CoinsProgram, val missions: MissionList?, val goal: CityGoal?)
+    private data class Before(
+        val program: CoinsProgram,
+        val missions: MissionList?,
+        val goal: CityGoal?,
+        val at: Instant,
+        /** The server answered; without it a price only waits on the phone. */
+        val online: Boolean,
+    )
     private data class Key(val stationId: String, val cityCode: String?)
 
     private val mutable = MutableStateFlow(PriceSentUiState())
@@ -70,6 +85,15 @@ class PriceSentViewModel @Inject constructor(
     private var before: Deferred<Before>? = null
     private var step: Job? = null
     private var last: PriceSending = PriceSending.Other
+
+    /**
+     * The person is about to take a photo. A member whose wallet this phone
+     * never read, as after a new sign-in, would send it without the location
+     * that the visit needs (B-BR-COIN-03). The camera does not wait for this.
+     */
+    fun onCaptureOpened() {
+        if (account.signedIn && account.lastKnown() == null) viewModelScope.launch { account.wallet() }
+    }
 
     /**
      * The review of a photo is open. [city] is the one of the station, or null
@@ -91,7 +115,7 @@ class PriceSentViewModel @Inject constructor(
         step?.cancel()
         when (sending) {
             is PriceSending.Queued -> if (sending.retrying) mutable.value = PriceSentUiState() else step = viewModelScope.launch {
-                if (knownBefore()?.program.available) {
+                if (knownBefore()?.let { it.online && it.program.available } == true) {
                     mutable.value = PriceSentUiState(waiting = true)
                     delay(ANSWER_WAIT_MILLIS)
                     mutable.value = PriceSentUiState()
@@ -105,13 +129,24 @@ class PriceSentViewModel @Inject constructor(
     private suspend fun read(city: FeedCity?, late: Boolean): Before {
         val wallet = account.wallet()
         val signedIn = account.signedIn
-        if (signedIn && CoinsProgram.of(true, wallet, null) is CoinsProgram.Unavailable) return Before(CoinsProgram.Unavailable, null, null)
+        val closed = Before(CoinsProgram.Unavailable, null, null, now(), online = false)
+        if (signedIn && CoinsProgram.of(true, wallet, null) is CoinsProgram.Unavailable) return closed
+        // Without a wallet only the missions of the city can tell that the program is on; no position is read for this.
+        val open = if (signedIn) null else community.missions(position = null, city)
+        val recent = community.recentMissions()?.let { CoinsResult.Ok(it) }
+        if (!signedIn && CoinsProgram.of(false, null, open as? CoinsResult.Ok ?: recent) is CoinsProgram.Unavailable) return closed
         // Read again: another driver may have been at the station since the list was drawn.
-        val answer = community.missions(position(), city).takeIf { it is CoinsResult.Ok }
-            ?: community.recentMissions()?.let { CoinsResult.Ok(it) }
+        val position = position()
+        val fresh = (if (position != null || open == null) community.missions(position, city) else open) as? CoinsResult.Ok
+        val answer = fresh ?: open as? CoinsResult.Ok ?: recent
         val program = CoinsProgram.of(signedIn, wallet, answer)
-        if (program is CoinsProgram.Unavailable) return Before(program, null, null)
-        return Before(program, answer?.valueOrNull().takeIf { !late }, city?.takeIf { !late }?.let { community.goal(it).valueOrNull() })
+        return Before(
+            program = program,
+            missions = answer?.valueOrNull().takeIf { !late },
+            goal = city?.takeIf { !late }?.let { community.goal(it).valueOrNull() },
+            at = now(),
+            online = if (signedIn) wallet is CoinsWalletView.Current else fresh != null,
+        )
     }
 
     /** Only with a permission given before; a position never leaves this request. */
@@ -153,6 +188,8 @@ class PriceSentViewModel @Inject constructor(
                 goalAfter = goal,
                 standingAfter = standing,
                 now = now(),
+                readAt = known.at,
+                stillValidating = sent.stillValidating,
             ),
             community.sent(),
         )
@@ -170,7 +207,7 @@ class PriceSentViewModel @Inject constructor(
         }
     }
 
-    private val CoinsProgram?.available: Boolean get() = this != null && this !is CoinsProgram.Unavailable
+    private val CoinsProgram.available: Boolean get() = this !is CoinsProgram.Unavailable
 
     private companion object {
         const val POSITION_WAIT_MILLIS = 2_500L

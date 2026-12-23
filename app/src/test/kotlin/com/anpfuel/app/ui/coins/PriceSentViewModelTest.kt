@@ -1,14 +1,20 @@
 package com.anpfuel.app.ui.coins
 
 import com.anpfuel.domain.coins.CoinsFailure
+import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsMembership
+import com.anpfuel.domain.coins.CoinsResult
+import com.anpfuel.domain.coins.CoinsWallet
 import com.anpfuel.domain.coins.CommunityMissionsGateway
+import com.anpfuel.domain.coins.MissionQuery
 import com.anpfuel.domain.coins.NoCoinsYet
 import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentGoal
+import com.anpfuel.domain.coins.joined
 import com.anpfuel.domain.community.FeedCity
 import com.anpfuel.application.usecase.coins.CommunityMissions
 import io.mockk.coVerify
+import java.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -34,6 +40,8 @@ class PriceSentViewModelTest {
     private val phone = CoinsFixture().also {
         it.server.visits = emptyList()
         it.server.stationsWithPrice = 5
+        // The person stands at the station that the price is for.
+        it.server.missions = it.server.missions.mapIndexed { index, mission -> if (index == 0) mission.copy(distanceMeters = 40.0) else mission }
     }
     private val station = phone.server.missions.first().stationId
     private val city = checkNotNull(phone.city)
@@ -88,6 +96,85 @@ class PriceSentViewModelTest {
                 assertNull(phone.missions.lastSent(station))
             }
         }
+        // The app of today reads no position at a review, and a program that is off changes nothing.
+        coVerify(exactly = 0) { phone.location.getCurrentLocation(any()) }
+    }
+
+    @Test fun `without an account a position is read only after the program answered`() = runTest(dispatcher) {
+        phone.allowLocation()
+        phone.accountId = null
+        val asked = mutableListOf<MissionQuery>()
+        val watched = object : CommunityMissionsGateway by phone.server {
+            override suspend fun missions(query: MissionQuery) = phone.server.missions(query).also { asked += query }
+        }
+        model(CommunityMissions(watched, phone.sessions, { phone.now })).prepare(station, city, sendStarted = false)
+        runCurrent()
+        assertEquals(listOf(true, false), asked.map { it is MissionQuery.InCity })
+    }
+
+    @Test fun `a member of a phone that never read the wallet sends the first photo with its place`() = runTest(dispatcher) {
+        assertFalse(phone.snapshots.joined("a"))
+        model().onCaptureOpened()
+        runCurrent()
+        assertTrue(phone.snapshots.joined("a"))
+        // Known already, or nobody signed in: opening the camera asks the server nothing.
+        val account = phone.account(object : CoinsGateway by phone.server {
+            override suspend fun wallet(owner: String): CoinsResult<CoinsWallet> = error("not asked")
+        })
+        listOf("a", null).forEach {
+            phone.accountId = it
+            PriceSentViewModel(account, phone.missions, phone.location).onCaptureOpened()
+            runCurrent()
+        }
+        coVerify(exactly = 0) { phone.location.getCurrentLocation(any()) }
+    }
+
+    @Test fun `a price that the server still validates is not promised an amount`() = runTest(dispatcher) {
+        phone.allowLocation()
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent.copy(stillValidating = true))
+        runCurrent()
+        assertEquals(SentCoins.Checking, vm.state.value.sent?.summary?.coins)
+    }
+
+    @Test fun `a person far from the station is not promised an amount`() = runTest(dispatcher) {
+        phone.allowLocation()
+        phone.server.missions = phone.server.missions.map { it.copy(distanceMeters = 5_000.0) }
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent)
+        runCurrent()
+        assertEquals(SentCoins.Checking, vm.state.value.sent?.summary?.coins)
+    }
+
+    @Test fun `a review left open for hours promises nothing and still knows the next mission`() = runTest(dispatcher) {
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        phone.now = phone.now.plus(Duration.ofHours(6))
+        phone.server.stationsWithPrice = 6
+        vm.onSending(sent)
+        runCurrent()
+        val summary = checkNotNull(vm.state.value.sent).summary
+        assertEquals(SentCoins.Checking, summary.coins)
+        assertTrue(summary.goal is SentGoal.Progress)
+        assertNull(summary.mission)
+        assertNotNull(summary.next)
+    }
+
+    @Test fun `a phone that is known to be offline says at once that the price is saved`() = runTest(dispatcher) {
+        phone.account().wallet()
+        runCurrent()
+        phone.server.failure = CoinsFailure.OFFLINE
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(PriceSending.Queued(retrying = false))
+        runCurrent()
+        assertEquals(PriceSentUiState(), vm.state.value)
     }
 
     @Test fun `a slow or failed upload gives today's feedback back`() = runTest(dispatcher) {

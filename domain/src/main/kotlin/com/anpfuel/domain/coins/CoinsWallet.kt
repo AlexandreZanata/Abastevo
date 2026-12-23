@@ -21,6 +21,9 @@ object CoinsPolicyV1 {
     const val WEEK_COINS = 100
     const val EXCHANGE_COINS = 100
     const val EXCHANGE_DAYS = 7
+
+    /** B-BR-COIN-03: 150 m from the station plus the reported accuracy, which is at most 100 m. */
+    const val NEAR_METERS_AT_MOST = 250.0
 }
 
 /** The life of a visit. CREDITED and CLOSED are final. */
