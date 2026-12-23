@@ -28,7 +28,7 @@ public enum AbastevoTheme {
     }
 
     public static func cardBorder(_ colorScheme: ColorScheme) -> Color {
-        return colorScheme == .dark ? Color(white: 0.31) : Color(red: 0.718, green: 0.718, blue: 0.702)
+        return colorScheme == .dark ? Color(hex: 0x4B4C4F) : Color(hex: 0xB7B7B5)
     }
 
     public static func accent(_ colorScheme: ColorScheme) -> Color {
@@ -117,7 +117,7 @@ public struct EnergiaCard<Content: View>: View {
 /// Android's three action buttons: solid, black outline, and a light outline around an accent label.
 /// None uses a gray fill, and all share the 12 pt radius and the 48 pt target.
 struct AbastevoButtonStyle: ButtonStyle {
-    enum Kind { case filled, outlined, text, onHero, outlinedOnHero }
+    enum Kind { case filled, outlined, text, onHero, outlinedOnHero, accentOnHero }
     let kind: Kind
     /// Takes the whole row, as most of Android's page buttons do.
     var wide = false
@@ -134,13 +134,14 @@ struct AbastevoButtonStyle: ButtonStyle {
         let wide: Bool
 
         private var label: Color {
-            if configuration.role == .destructive, kind != .filled { return scheme == .dark ? .red : AbastevoTheme.errorRed }
+            if configuration.role == .destructive, kind != .filled { return AbastevoTheme.error(scheme) }
             switch kind {
             case .filled: return isEnabled ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme).opacity(0.45)
             case .outlined: return AbastevoTheme.primary(scheme)
             case .text: return AbastevoTheme.accent(scheme)
             case .onHero: return AbastevoTheme.ink
             case .outlinedOnHero: return AbastevoTheme.paper
+            case .accentOnHero: return HeroText.onAccent
             }
         }
 
@@ -148,7 +149,9 @@ struct AbastevoButtonStyle: ButtonStyle {
             switch kind {
             case .filled: return AbastevoTheme.primary(scheme).opacity(isEnabled ? 1 : 0.12)
             case .onHero: return AbastevoTheme.mist
-            case .outlined, .text, .outlinedOnHero: return .clear
+            case .outlinedOnHero: return Color(hex: 0x151C1A)
+            case .accentOnHero: return HeroLook.savings.accent
+            case .outlined, .text: return .clear
             }
         }
 
@@ -156,8 +159,8 @@ struct AbastevoButtonStyle: ButtonStyle {
             switch kind {
             case .outlined: return (configuration.role == .destructive ? label : AbastevoTheme.primary(scheme), 1.5)
             case .text: return (AbastevoTheme.outline(scheme), 1)
-            case .outlinedOnHero: return (AbastevoTheme.chromeMuted, 1)
-            case .filled, .onHero: return (.clear, 0)
+            case .outlinedOnHero: return (Color.white.opacity(0.26), 1)
+            case .filled, .onHero, .accentOnHero: return (.clear, 0)
             }
         }
 
@@ -167,7 +170,7 @@ struct AbastevoButtonStyle: ButtonStyle {
                 .font(.labelLarge)
                 .foregroundStyle(label)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, kind == .outlinedOnHero ? 8 : 16)
+                .padding(.horizontal, kind == .outlinedOnHero || kind == .accentOnHero ? 8 : 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
                 .background(fill, in: shape)
@@ -187,6 +190,8 @@ extension ButtonStyle where Self == AbastevoButtonStyle {
     static var abastevoWideText: AbastevoButtonStyle { AbastevoButtonStyle(kind: .text, wide: true) }
     /// Light action on a black card.
     static var abastevoOnHero: AbastevoButtonStyle { AbastevoButtonStyle(kind: .onHero) }
+    /// Bright green action next to a dark outlined one on an emerald card. Alone on a card, use `.heroAction`.
+    static var abastevoAccentOnHero: AbastevoButtonStyle { AbastevoButtonStyle(kind: .accentOnHero, wide: true) }
     static var abastevoOutlinedOnHero: AbastevoButtonStyle {
         AbastevoButtonStyle(kind: .outlinedOnHero, wide: true)
     }
@@ -205,26 +210,22 @@ extension View {
     func abastevoScreen() -> some View { modifier(AbastevoScreen()) }
 }
 
-/// Keep the main viewport usable when enlarged controls would stack over the content.
-private struct ChromeRow<Content: View>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let spacing: CGFloat
-    let selection: AppTab?
-    @ViewBuilder let content: () -> Content
+/// Cells of one width, so the longest name decides whether a size fits.
+private struct EqualCells: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let needed = (sizes.map(\.width).max() ?? 0) * CGFloat(subviews.count)
+        let width = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? needed
+        return CGSize(width: width, height: sizes.map(\.height).max() ?? 0)
+    }
 
-    var body: some View {
-        if typeSize.isAccessibilitySize {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    HStack(spacing: spacing, content: content)
-                        .onChange(of: selection, initial: true) { _, tab in
-                            if let tab { proxy.scrollTo(tab, anchor: .center) }
-                        }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        } else {
-            HStack(spacing: spacing, content: content)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cell = bounds.width / CGFloat(max(subviews.count, 1))
+        for (index, view) in subviews.enumerated() {
+            view.place(
+                at: CGPoint(x: bounds.minX + cell * (CGFloat(index) + 0.5), y: bounds.midY), anchor: .center,
+                proposal: ProposedViewSize(width: cell, height: bounds.height)
+            )
         }
     }
 }
@@ -236,6 +237,9 @@ public struct AbastevoTopChromeBar: View {
     let isOffline: Bool
     let signedInAlias: String?
     let showsCity: Bool
+    /// Android hides the week while community prices are shown, because they belong to no survey week.
+    var showsWeek = true
+    var showsProfile = true
     let onLocationTap: UnitAction
     let onWeekTap: UnitAction
     let onNotificationsTap: UnitAction
@@ -259,21 +263,29 @@ public struct AbastevoTopChromeBar: View {
                 Spacer(minLength: 0)
                 roundButton("notifications_outlined", action: onNotificationsTap)
                     .accessibilityLabel(String(localized: "android.notifications_screen_title"))
-                roundButton("person_outlined", action: onProfileTap)
-                    .accessibilityLabel(String(localized: "android.nav_profile"))
-                    .accessibilityValue(Text(signedInAlias ?? ""))
+                if showsProfile {
+                    roundButton("person_outlined", action: onProfileTap)
+                        .accessibilityLabel(String(localized: "android.nav_profile"))
+                        .accessibilityValue(Text(signedInAlias ?? ""))
+                }
             }
-            .padding(.trailing, -4)
+            .padding(.trailing, -8)
 
             if showsCity {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
+                Group {
+                    if showsWeek {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 0) {
+                                cityButton
+                                weekButton(showDate: true)
+                            }
+                            HStack(spacing: 0) {
+                                cityButton
+                                weekButton(showDate: false)
+                            }
+                        }
+                    } else {
                         cityButton
-                        weekButton(showDate: true)
-                    }
-                    HStack(spacing: 0) {
-                        cityButton
-                        weekButton(showDate: false)
                     }
                 }
                 .background(AbastevoTheme.chromeControl, in: Capsule())
@@ -426,8 +438,13 @@ public struct AbastevoBottomTabBar: View {
     public var body: some View {
         Group {
             if !typing {
-                ChromeRow(spacing: 0, selection: selectedTab) {
-                    ForEach(AppTab.allCases) { tab in item(tab) }
+                // On a narrow phone the pill gives up its side padding first, then all four names get smaller.
+                ViewThatFits(in: .horizontal) {
+                    row(text: 12, padding: 10)
+                    row(text: 12, padding: 4)
+                    row(text: 11, padding: 4)
+                    row(text: 10, padding: 3)
+                    row(text: 9, padding: 2)
                 }
                 .padding(.horizontal, 4)
                 // As the native bar: four names always fit, and a long press shows one large.
@@ -443,7 +460,13 @@ public struct AbastevoBottomTabBar: View {
         #endif
     }
 
-    private func item(_ tab: AppTab) -> some View {
+    private func row(text: CGFloat, padding: CGFloat) -> some View {
+        EqualCells {
+            ForEach(AppTab.allCases) { tab in item(tab, text: text, padding: padding) }
+        }
+    }
+
+    private func item(_ tab: AppTab, text: CGFloat, padding: CGFloat) -> some View {
         let isSelected = tab == selectedTab
         return Button {
             IosHaptics.lightTap()
@@ -452,12 +475,12 @@ public struct AbastevoBottomTabBar: View {
             VStack(spacing: 2) {
                 AbIcon(isSelected ? tab.selectedIcon : tab.icon)
                 Text(tab.title)
-                    .font(isSelected ? .labelMediumBold : .labelMedium)
+                    .font(.display(text, isSelected ? .bold : .medium))
                     .lineLimit(1)
                     .fixedSize()
             }
             .foregroundStyle(isSelected ? AbastevoTheme.ink : AbastevoTheme.chromeMuted)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, padding)
             .padding(.vertical, 6)
             .background(isSelected ? AbastevoTheme.mist : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
@@ -471,7 +494,6 @@ public struct AbastevoBottomTabBar: View {
             AbIcon(tab.selectedIcon)
             Text(tab.title)
         }
-        .id(tab)
     }
 }
 

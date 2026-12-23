@@ -204,6 +204,7 @@ public struct AbastevoRootView: View {
                     isOffline: viewModel.isOfflineSimulation,
                     signedInAlias: viewModel.signedInAlias,
                     showsCity: viewModel.selectedTab != .profile,
+                    showsProfile: viewModel.selectedTab != .profile,
                     onLocationTap: { viewModel.activeSheet = .locationPicker },
                     onWeekTap: { showsWeeks = true },
                     onNotificationsTap: { viewModel.activeSheet = .personalInbox },
