@@ -104,6 +104,10 @@ func (im *Importer) RefreshComparisons(ctx context.Context) (ComparisonRefresh, 
 		return ComparisonRefresh{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// A year of prices took 3.6 seconds on one processor (docs/operations/capacity.md).
+	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '60s'"); err != nil {
+		return ComparisonRefresh{}, err
+	}
 	q := official.New(tx)
 	if err := q.LockPriceComparisons(ctx); err != nil {
 		return ComparisonRefresh{}, err

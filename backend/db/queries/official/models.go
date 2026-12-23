@@ -66,6 +66,7 @@ type OfficialCityWeekSource struct {
 	RevisionID      pgtype.UUID        `json:"revision_id"`
 	SourceChecksum  string             `json:"source_checksum"`
 	UnknownCityRows int32              `json:"unknown_city_rows"`
+	StationCount    int32              `json:"station_count"`
 	ComputedAt      pgtype.Timestamptz `json:"computed_at"`
 }
 

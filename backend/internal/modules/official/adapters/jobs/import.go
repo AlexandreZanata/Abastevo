@@ -81,6 +81,7 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	week.keepWindow(surveyStart, surveyEnd)
 	begun, err := im.Import.BeginRun(ctx, odomain.ImportKey{
 		SourceURL: payload.SourceURL, SourceChecksum: res.SHA256, ParserVersion: ParserVersion,
 	}, surveyStart, surveyEnd)

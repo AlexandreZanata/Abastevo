@@ -168,9 +168,9 @@ func TestHistoryPublishesAWeekWithoutNewStations(t *testing.T) {
 		"SELECT count(*) FROM directory_stations":                                                                                                         2,
 		"SELECT count(*) FROM job_queue":                                                                                                                  0,
 		"SELECT unknown_city_rows FROM official_city_week_sources":                                                                                        1,
-		"SELECT (error_summary->'reasons'->>'conflicting-duplicate')::int FROM official_import_runs":                                                    1,
-		"SELECT (error_summary->'reasons'->>'outside-window')::int FROM official_import_runs":                                                           1,
-		"SELECT (error_summary->'unlisted'->>'ETHANOL')::int FROM official_import_runs":                                                                205,
+		"SELECT (error_summary->'reasons'->>'conflicting-duplicate')::int FROM official_import_runs":                                                      1,
+		"SELECT (error_summary->'reasons'->>'outside-window')::int FROM official_import_runs":                                                             1,
+		"SELECT (error_summary->'unlisted'->>'ETHANOL')::int FROM official_import_runs":                                                                   205,
 		"SELECT station_count FROM official_city_weeks WHERE municipality_code = '5103403' AND fuel_product = 'ETHANOL'":                                  6,
 		"SELECT sum_milli_brl::int FROM official_city_weeks WHERE municipality_code = '5103403'":                                                          25200,
 		"SELECT count(*) FROM official_station_cities WHERE municipality_code = '5103403'":                                                                2,
@@ -287,6 +287,35 @@ func TestHistoryAndWeeklyImportMeetOnOneRevision(t *testing.T) {
 	for query, want := range map[string]int{
 		"SELECT count(*) FROM official_current_revisions": 1, "SELECT count(*) FROM official_revisions WHERE status = 'published'": 1,
 		"SELECT count(*) FROM official_station_prices": 6, "SELECT count(*) FROM official_city_weeks": 1,
+	} {
+		if got := count(t, pool, query); got != want {
+			t.Errorf("%s = %d, want %d", query, got, want)
+		}
+	}
+}
+
+// The newest row of a station names its newest week, so no import may store a row
+// collected on a day of another week.
+func TestWeeklyImportLeavesOutRowsOfAnotherWeek(t *testing.T) {
+	pool := freshPool(t)
+	rows := cuiabaWeek(pastWeek)
+	for seller := range 200 {
+		rows = append(rows, sheetRow{100 + seller, "SINOP", "MATO GROSSO", "4,000", pastWeek})
+	}
+	rows = append(rows, sheetRow{1, "CUIABÁ", "MATO GROSSO", "9,990", pastWeek.AddDate(1, 0, 0)}, sheetRow{2, "CUIABÁ", "MATO GROSSO", "9,990", pastWeek.AddDate(0, 0, -1)})
+	name := "revendas_lpc_2025-11-16_2025-11-22"
+	srv := fixtureServer(t, name, weekWorkbook(t, pastWeek, rows))
+	raw, _ := json.Marshal(ImportPayload{Version: 1, SourceURL: srv.URL + "/arquivos-lpc/2025/" + name + ".xlsx", SurveyStart: "2025-11-16", SurveyEnd: "2025-11-22"})
+	if err := importHandler(t, pool, loopbackEntries(t, srv.URL)).Handle(t.Context(), jobs.Job{Payload: raw}); err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string]int{
+		"SELECT count(*) FROM official_current_revisions":                                        1,
+		"SELECT count(*) FROM official_station_prices":                                           206,
+		"SELECT count(*) FROM official_station_prices WHERE amount_milli_brl = 9990":             0,
+		"SELECT (error_summary->'reasons'->>'outside-window')::int FROM official_import_runs":    2,
+		"SELECT station_count FROM official_city_week_sources":                                   206,
+		"SELECT max(station_count) FROM official_city_weeks WHERE municipality_code = '5103403'": 6,
 	} {
 		if got := count(t, pool, query); got != want {
 			t.Errorf("%s = %d, want %d", query, got, want)

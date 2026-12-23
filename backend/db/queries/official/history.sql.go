@@ -12,8 +12,9 @@ import (
 )
 
 const createCityWeekSource = `-- name: CreateCityWeekSource :execrows
-INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows)
-VALUES ($1, $2, $3)
+INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows, station_count)
+VALUES ($1, $2, $3,
+    (SELECT count(DISTINCT station_id) FROM official_station_prices WHERE revision_id = $1))
 ON CONFLICT (revision_id) DO NOTHING
 `
 
@@ -139,15 +140,19 @@ WITH weeks AS MATERIALIZED (
     JOIN official_city_weeks AS m ON m.revision_id = w.revision_id
     WHERE w.age <= 52 AND m.station_count >= $1::integer
 ), latest AS (
-    SELECT DISTINCT ON (p.revision_id, p.fuel_product, p.unit, p.station_id)
-        p.station_id, p.fuel_product, p.unit, p.amount_milli_brl, w.age, w.survey_start
+    SELECT p.station_id, p.fuel_product, p.unit, p.amount_milli_brl, w.age, w.survey_start
     FROM weeks AS w
-    JOIN official_station_prices AS p ON p.revision_id = w.revision_id
+    CROSS JOIN LATERAL ( -- The ranking index already has each week in this order.
+        SELECT DISTINCT ON (o.fuel_product, o.unit, o.station_id)
+            o.fuel_product, o.unit, o.station_id, o.amount_milli_brl
+        FROM official_station_prices AS o
+        WHERE o.revision_id = w.revision_id
+        ORDER BY o.fuel_product, o.unit, o.station_id, o.collected_on DESC, o.id
+    ) AS p
     WHERE w.age < 52
-    ORDER BY p.revision_id, p.fuel_product, p.unit, p.station_id, p.collected_on DESC, p.id
 ), station AS (
     SELECT l.station_id, l.fuel_product, l.unit, s.municipality_code,
-        (array_agg(l.amount_milli_brl ORDER BY l.age))[1] AS last_amount,
+        (min(ARRAY[l.age, l.amount_milli_brl]))[2] AS last_amount, -- Of the lowest age.
         max(l.survey_start) AS last_start,
         count(c.mean) FILTER (WHERE l.age < 4) AS weeks_4,
         count(c.mean) FILTER (WHERE l.age < 12) AS weeks_12,

@@ -40,6 +40,14 @@ func testDSN(t *testing.T) string {
 
 func freshReader(t *testing.T) (*Reader, string) {
 	t.Helper()
+	r, station, _ := freshWeeks(t)
+	return r, station
+}
+
+// freshWeeks also returns how to publish another week of the same station, or to
+// leave it waiting for a review.
+func freshWeeks(t *testing.T) (*Reader, string, func(start time.Time, milli int64, review bool)) {
+	t.Helper()
 	adminDSN := testDSN(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -114,7 +122,41 @@ func freshReader(t *testing.T) (*Reader, string) {
 	}
 	publish("sha256:old", []domain.PriceRow{mkrow(8, 5999, "2025-01-08")})
 	publish("sha256:new", []domain.PriceRow{mkrow(8, 6099, "2025-01-08")})
-	return NewReader(pool), st.ID
+	other := func(start time.Time, milli int64, review bool) {
+		t.Helper()
+		ctx := t.Context()
+		run, err := im.BeginRun(ctx, domain.ImportKey{
+			SourceURL: "https://www.gov.br/anp/other.xlsx", SourceChecksum: fmt.Sprint(start, milli), ParserVersion: "read-test",
+		}, start, start.AddDate(0, 0, 6))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var tally domain.QuarantineTally
+		if review {
+			tally.Add("over-precision", "x")
+		}
+		row := mkrow(1, milli, start.AddDate(0, 0, 1).Format("2006-01-02"))
+		if _, err := im.StageBatch(ctx, run.RevisionID, []domain.PriceRow{row}, &tally); err != nil {
+			t.Fatal(err)
+		}
+		if fin, err := im.FinishRun(ctx, run.RunID, run.RevisionID, &tally); err != nil || fin.Published == review {
+			t.Fatalf("finish = %+v, %v", fin, err)
+		}
+	}
+	return NewReader(pool), st.ID, other
+}
+
+func TestGroupsNameTheNewestPublishedWeek(t *testing.T) {
+	r, station, publish := freshWeeks(t)
+	newest := time.Date(2025, 3, 9, 0, 0, 0, 0, time.UTC)
+	publish(newest, 6500, false)
+	publish(newest.AddDate(0, 0, 7), 1, true)       // Waits for a review.
+	publish(newest.AddDate(0, 0, -21), 5000, false) // An older week that arrives last.
+	groups, err := r.Groups(t.Context(), station, "")
+	if err != nil || len(groups) != 1 || groups[0].Official == nil ||
+		groups[0].Official.AmountMilli != 6500 || groups[0].Official.SurveyStart != "2025-03-09" {
+		t.Fatalf("groups = %+v, %v", groups, err)
+	}
 }
 
 func TestGroupsCurrentOnly(t *testing.T) {

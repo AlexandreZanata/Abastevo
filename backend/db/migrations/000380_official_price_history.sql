@@ -7,16 +7,16 @@
 -- each week. The older index on (revision_id, station_id, ...) only repeated
 -- what the ranking index already answers.
 CREATE INDEX official_station_prices_station_idx
-    ON official_station_prices (station_id, collected_on DESC)
-    INCLUDE (revision_id);
+    ON official_station_prices (station_id, collected_on DESC);
 DROP INDEX official_station_prices_natural_idx;
 
--- One row says that the averages of this revision are complete, and from which
--- bytes of the source they were counted.
+-- One row says that the averages of this revision are complete, from which bytes
+-- of the source they were counted, and how many directory stations have a price.
 CREATE TABLE official_city_week_sources (
     revision_id UUID PRIMARY KEY REFERENCES official_revisions (id) ON DELETE RESTRICT,
     source_checksum TEXT NOT NULL,
     unknown_city_rows INTEGER NOT NULL CHECK (unknown_city_rows >= 0),
+    station_count INTEGER NOT NULL CHECK (station_count >= 0),
     computed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

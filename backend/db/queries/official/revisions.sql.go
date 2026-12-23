@@ -601,30 +601,25 @@ func (q *Queries) SetRevisionStatus(ctx context.Context, arg SetRevisionStatusPa
 }
 
 const stationCurrentPrices = `-- name: StationCurrentPrices :many
-WITH latest_station_window AS (
+WITH latest AS (
     SELECT r.survey_start, r.survey_end
-    FROM official_revisions AS r
-    JOIN official_station_prices AS p ON p.revision_id = r.id
-    WHERE p.station_id = $1
-        AND r.status = 'published'
-    GROUP BY r.survey_start, r.survey_end
-    ORDER BY r.survey_start DESC, r.survey_end DESC
+    FROM official_station_prices AS p
+    JOIN official_revisions AS r ON r.id = p.revision_id
+    WHERE p.station_id = $1 AND r.status = 'published'
+    ORDER BY p.collected_on DESC
     LIMIT 1
 )
 SELECT p.id, p.revision_id, p.station_id, p.fuel_product, p.unit,
     p.amount_milli_brl, p.raw_price_text, p.collected_on, p.source_row,
     r.survey_start, r.survey_end, run.source_url, run.source_checksum
-FROM official_station_prices AS p
-JOIN official_revisions AS r ON r.id = p.revision_id
+FROM latest
 JOIN official_current_revisions AS c
-    ON c.revision_id = r.id
-    AND c.survey_start = r.survey_start
-    AND c.survey_end = r.survey_end
+    ON c.survey_start = latest.survey_start AND c.survey_end = latest.survey_end
+JOIN official_revisions AS r ON r.id = c.revision_id AND r.status = 'published'
 JOIN official_import_runs AS run ON run.id = r.import_run_id
+JOIN official_station_prices AS p ON p.revision_id = r.id
 WHERE p.station_id = $1
-    AND r.status = 'published'
-    AND r.survey_start = (SELECT survey_start FROM latest_station_window)
-    AND r.survey_end = (SELECT survey_end FROM latest_station_window)
+    AND p.collected_on BETWEEN latest.survey_start AND latest.survey_end
     AND ($2::text = '' OR p.fuel_product = $2)
 ORDER BY p.fuel_product ASC, p.unit ASC, p.collected_on DESC, p.id ASC
 `
@@ -652,7 +647,9 @@ type StationCurrentPricesRow struct {
 
 // The latest survey week that contains the station, resolved through that
 // week's current pointer. An older correction must not become "current" just
-// because it was published after the newest week.
+// because it was published after the newest week. Every row was collected inside
+// its week (B-BR-HIST-09), so the newest row names the week and no other week of
+// the station is read.
 func (q *Queries) StationCurrentPrices(ctx context.Context, arg StationCurrentPricesParams) ([]StationCurrentPricesRow, error) {
 	rows, err := q.db.Query(ctx, stationCurrentPrices, arg.StationID, arg.Fuel)
 	if err != nil {
@@ -699,8 +696,8 @@ WHERE p.station_id = $1
     AND ($2::text = '' OR p.fuel_product = $2)
     AND ($3::boolean = TRUE OR p.revision_id = $4)
     AND ($5::boolean = FALSE OR
-        (p.collected_on, p.id::text) < ($6::date, $7::text))
-ORDER BY p.collected_on DESC, p.id::text DESC
+        (p.collected_on, p.id) < ($6::date, $7::uuid))
+ORDER BY p.collected_on DESC, p.id DESC
 LIMIT $8::int
 `
 
@@ -711,7 +708,7 @@ type StationPriceHistoryParams struct {
 	RevisionID   pgtype.UUID `json:"revision_id"`
 	HasCursor    bool        `json:"has_cursor"`
 	AfterDate    pgtype.Date `json:"after_date"`
-	AfterID      string      `json:"after_id"`
+	AfterID      pgtype.UUID `json:"after_id"`
 	LimitPlusOne int32       `json:"limit_plus_one"`
 }
 

@@ -286,10 +286,12 @@ func (r *DataReader) Revisions(ctx context.Context, limit int, after string) ([]
 	rows, err := r.Pool.Query(ctx, `
 		SELECT r.id, r.survey_start, r.survey_end, r.published_at,
 		       run.source_url, run.source_checksum, run.parser_version,
-		       (SELECT count(DISTINCT p.station_id)::bigint FROM official_station_prices p WHERE p.revision_id = r.id) AS station_count
+		       coalesce(w.station_count, (SELECT count(DISTINCT p.station_id)
+		           FROM official_station_prices p WHERE p.revision_id = r.id))::bigint AS station_count
 		FROM official_current_revisions c
 		JOIN official_revisions r ON r.id = c.revision_id
 		JOIN official_import_runs run ON run.id = r.import_run_id
+		LEFT JOIN official_city_week_sources w ON w.revision_id = r.id
 		WHERE r.status = 'published'
 		  AND ($1 = '' OR (r.survey_end, r.survey_start, r.id) <
 		       (NULLIF($1, '')::date, NULLIF($2, '')::date, NULLIF($3, '')::uuid))
@@ -609,27 +611,25 @@ func (r *DataReader) StationPrices(ctx context.Context, stationID, fuel string) 
 		return nil, ErrNotFound
 	}
 	rows, err := r.Pool.Query(ctx, `
-		WITH latest_window AS (
+		WITH latest AS (
 			SELECT rv.survey_start, rv.survey_end
-			FROM official_revisions rv
-			JOIN official_station_prices p ON p.revision_id = rv.id
+			FROM official_station_prices p
+			JOIN official_revisions rv ON rv.id = p.revision_id
 			WHERE p.station_id = $1 AND rv.status = 'published'
-			GROUP BY rv.survey_start, rv.survey_end
-			ORDER BY rv.survey_start DESC, rv.survey_end DESC
+			ORDER BY p.collected_on DESC
 			LIMIT 1
 		)
 		SELECT p.fuel_product, p.unit, p.amount_milli_brl, p.collected_on,
 		       rv.survey_start, rv.survey_end, p.revision_id,
 		       run.source_url, run.source_checksum, p.raw_price_text
-		FROM official_station_prices p
-		JOIN official_revisions rv ON rv.id = p.revision_id
+		FROM latest
 		JOIN official_current_revisions c
-		  ON c.revision_id = rv.id AND c.survey_start = rv.survey_start AND c.survey_end = rv.survey_end
+		  ON c.survey_start = latest.survey_start AND c.survey_end = latest.survey_end
+		JOIN official_revisions rv ON rv.id = c.revision_id AND rv.status = 'published'
 		JOIN official_import_runs run ON run.id = rv.import_run_id
+		JOIN official_station_prices p ON p.revision_id = rv.id
 		WHERE p.station_id = $1
-		  AND rv.status = 'published'
-		  AND rv.survey_start = (SELECT survey_start FROM latest_window)
-		  AND rv.survey_end = (SELECT survey_end FROM latest_window)
+		  AND p.collected_on BETWEEN latest.survey_start AND latest.survey_end
 		  AND ($2 = '' OR p.fuel_product = $2)
 		ORDER BY p.fuel_product ASC, p.unit ASC, p.collected_on DESC, p.id ASC
 	`, sid, fuel)
