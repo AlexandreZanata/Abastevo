@@ -32,7 +32,9 @@ class CoinsAccount(
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
     private data class Read(val owner: String, val wallet: CoinsWallet)
-    private data class Exchange(val owner: String, val offerId: String, val operationId: String)
+
+    /** [asked] is set once a request left without a clear answer yet: the server may have done it. */
+    private data class Exchange(val owner: String, val offerId: String, val operationId: String, val asked: Boolean = false)
 
     private val exchangeLock = Mutex()
     @Volatile private var read: Read? = null
@@ -78,8 +80,10 @@ class CoinsAccount(
     suspend fun redeem(offerId: String): CoinsResult<CoinsRedemption> = exchangeLock.withLock {
         asOwner { owner ->
             val exchange = open?.takeIf { it.owner == owner && it.offerId == offerId } ?: Exchange(owner, offerId, newId())
-            open = exchange
+            open = exchange.copy(asked = true)
             val answer = gateway.redeem(owner, offerId, exchange.operationId)
+            // A closed program refuses before it looks for an earlier exchange, so it says nothing about that one.
+            if (exchange.asked && answer == CoinsResult.Failed(CoinsFailure.OFF)) return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
             if (answer !is CoinsResult.Failed || !answer.failure.uncertain) open = null
             if (answer is CoinsResult.Ok && owner() == owner) {
                 read = null

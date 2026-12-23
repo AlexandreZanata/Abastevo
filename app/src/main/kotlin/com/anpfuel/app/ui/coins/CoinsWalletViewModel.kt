@@ -135,8 +135,13 @@ class CoinsWalletViewModel @Inject constructor(
                     premium.clear()
                     CoinsWalletMessage.Exchanged(answer.value.premiumUntil)
                 }
-                is CoinsResult.Failed ->
-                    if (answer.failure.transient) CoinsWalletMessage.ExchangeUncertain else CoinsWalletMessage.Failed(answer.failure)
+                is CoinsResult.Failed -> if (answer.failure.transient) {
+                    // The exchange may be done, and then Premium is already on.
+                    premium.clear()
+                    CoinsWalletMessage.ExchangeUncertain
+                } else {
+                    CoinsWalletMessage.Failed(answer.failure)
+                }
             }
         }
     }

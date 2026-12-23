@@ -22,6 +22,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 internal val NOW: Instant = Instant.parse("2026-12-22T15:00:00Z")
 
@@ -150,6 +152,38 @@ class CoinsAccountTest {
         repeat(5) { account.redeem("premium-7d") }
         assertEquals(listOf("op-1", "op-1", "op-1", "op-2", "op-3"), operations)
         assertEquals(0, snapshots.kept?.balance)
+    }
+
+    @Test
+    fun `B-BR-COIN-16 a program that closed says nothing about an exchange without an answer`() = runTest {
+        val operations = mutableListOf<String>()
+        val answers = ArrayDeque(
+            listOf(
+                CoinsResult.Failed(CoinsFailure.OFF), CoinsResult.Failed(CoinsFailure.OFFLINE), CoinsResult.Failed(CoinsFailure.OFF),
+                CoinsResult.Ok(CoinsRedemption(0, NOW)), CoinsResult.Failed(CoinsFailure.OFF),
+            ),
+        )
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } answers { answers.removeFirst() }
+        val told = List(5) { account.redeem("premium-7d") }
+        assertEquals(listOf("op-1", "op-2", "op-2", "op-2", "op-3"), operations)
+        assertEquals(
+            listOf(
+                CoinsResult.Failed(CoinsFailure.OFF), CoinsResult.Failed(CoinsFailure.OFFLINE), CoinsResult.Failed(CoinsFailure.UNAVAILABLE),
+                CoinsResult.Ok(CoinsRedemption(0, NOW)), CoinsResult.Failed(CoinsFailure.OFF),
+            ),
+            told,
+        )
+    }
+
+    @Test
+    fun `B-BR-COIN-16 an exchange that was cancelled on its way repeats its operation`() = runTest {
+        val operations = mutableListOf<String>()
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } throws CancellationException("screen closed") andThen
+            CoinsResult.Failed(CoinsFailure.OFF) andThen CoinsResult.Ok(CoinsRedemption(0, NOW))
+        assertThrows<CancellationException> { account.redeem("premium-7d") }
+        assertEquals(CoinsResult.Failed(CoinsFailure.UNAVAILABLE), account.redeem("premium-7d"))
+        assertEquals(CoinsResult.Ok(CoinsRedemption(0, NOW)), account.redeem("premium-7d"))
+        assertEquals(listOf("op-1", "op-1", "op-1"), operations)
     }
 
     @Test

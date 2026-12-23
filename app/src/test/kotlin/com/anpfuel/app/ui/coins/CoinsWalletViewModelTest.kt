@@ -136,6 +136,7 @@ class CoinsWalletViewModelTest {
         vm.exchange()
         runCurrent()
         assertEquals(CoinsWalletMessage.ExchangeUncertain, vm.state.value.message)
+        verify(exactly = 1) { premium.clear() }
         vm.exchange()
         runCurrent()
         assertEquals(1, operations.toSet().size)
