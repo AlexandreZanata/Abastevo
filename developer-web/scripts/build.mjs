@@ -7,6 +7,7 @@ import {
   attributionNote, CALL_COST, DOCS_EXPLANATION, DOCS_HOW_TO, DOCS_REFERENCE, explanationSection, freightPanel, howToSections,
   LLMS_ROADS, parsePlans, priceTable, productSection, referenceSections,
 } from './road-costs.mjs';
+import { PORTAL_FILES, portalBar, portalFile, portalNav } from '../../landing/scripts/portal/shell.mjs';
 import { BRAND_FILES, brandFile, fontHints, PORTAL_URL, SITE_ORIGIN, siteFonts, siteHeader, siteStyles } from '../../landing/scripts/site-chrome.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,12 +46,15 @@ const PAGES = [
   ['/developers/status/', 'Status', 'status'],
 ];
 
-function layout({ title, description, active, body, noindex = false, scripts = [] }) {
+function layout({ title, description, active, body, noindex = false, scripts = [], styles = [], frame = '' }) {
   const robots = noindex
     ? '<meta name="robots" content="noindex, nofollow" />'
     : '<meta name="robots" content="index, follow" />';
   const link = ([href, label, id]) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`;
-  const scriptTags = scripts.map((s) => `<script src="${asset(s)}" defer></script>`).join('\n  ');
+  const scriptTags = [
+    ...styles.map((s) => `<link rel="stylesheet" href="${asset(s)}" />`),
+    ...scripts.map((s) => `<script src="${asset(s)}" ${s === 'portal.js' ? 'type="module"' : 'defer'}></script>`),
+  ].join('\n  ');
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -64,21 +68,20 @@ function layout({ title, description, active, body, noindex = false, scripts = [
   <link rel="icon" type="image/svg+xml" sizes="any" href="/developers/assets/brand/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
   ${fontHints('/developers/assets/fonts').join('\n  ')}
   <link rel="stylesheet" href="${asset('site.css')}" />
-  <link rel="stylesheet" href="${asset('developers.css')}" />
-  ${scriptTags}
+  ${styles.length > 0 ? '' : `<link rel="stylesheet" href="${asset('developers.css')}" />\n  `}${scriptTags}
 </head>
 <body class="landing-home">
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
   ${SITE_HEADER}
-  <div class="portal-bar">
-    <div class="shell portal-bar-inner">
-      <nav class="portal-nav" aria-label="Navegação Developers">
+  <div class="docs-bar">
+    <div class="shell docs-bar-inner">
+      <nav class="docs-nav" aria-label="Navegação Developers">
         ${PAGES.map(link).join('\n        ')}
       </nav>
       <a class="btn btn-primary btn-sm" href="/developers/console/">Console / Chaves</a>
     </div>
   </div>
-  <main id="conteudo" class="shell">
+${frame}  <main id="conteudo" class="shell">
 ${body}
   </main>
   <footer class="footer">
@@ -124,6 +127,7 @@ for (const file of fs.readdirSync(path.join(ROOT, 'static', 'assets'))) {
   writeAsset(file, fs.readFileSync(path.join(ROOT, 'static', 'assets', file)));
 }
 writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page'] }));
+for (const name of PORTAL_FILES) writeAsset(name, portalFile(name));
 for (const { file, bytes } of siteFonts()) write(path.join('assets', 'fonts', file), bytes);
 for (const name of BRAND_FILES) write(path.join('assets', 'brand', name), brandFile(name));
 
@@ -647,7 +651,31 @@ write(
   }),
 );
 
-// 9. Console (/developers/console/) — private, noindex
+// 9. Console (/developers/console/) — private, noindex. Before sign-in it is a
+// page of the site; after it, one of the portals (docs/product/portal-design-system.md).
+const page = (id, label, icon, find) => ({ href: `#${id}`, label, icon, view: id, hidden: true, find, data: { 'data-page': id } });
+const CONSOLE_FRAME = `${portalBar({
+  brand: '/developers/assets/brand', home: '/developers/console/', menu: 'console-nav', hidden: true,
+  session: '<p><strong id="ws-name"></strong><span id="ws-plan-line" hidden>Plano <span id="ws-plan"></span></span></p><button id="btn-logout" type="button" aria-label="Sair da conta">Sair</button>',
+})}
+${portalNav({
+  id: 'console-nav', label: 'Navegação do console',
+  groups: [
+    { links: [
+      page('consumo', 'Consumo', 'chart', 'uso cota limite chamadas gráfico'),
+      page('chaves', 'Chaves de API', 'key', 'api key token credencial emitir revogar'),
+      page('plano', 'Plano e cobrança', 'card', 'assinatura upgrade pagamento fatura starter business scale'),
+      page('frete', 'Frete e pedágio', 'truck', 'antt piso mínimo rota calcular'),
+    ] },
+    { label: 'Documentação', links: [
+      { href: '/developers/docs/', label: 'Documentação', icon: 'book', find: 'guia como usar' },
+      { href: '/developers/reference/', label: 'Referência da API', icon: 'list', find: 'endpoints openapi contrato' },
+      { href: '/developers/playground/', label: 'Playground', icon: 'play', find: 'testar exemplo' },
+      { href: '/developers/status/', label: 'Status', icon: 'pulse', find: 'disponibilidade saúde' },
+    ] },
+  ],
+})}
+`;
 write(
   'console/index.html',
   layout({
@@ -655,11 +683,13 @@ write(
     description: 'Gerencie seu workspace, chaves de API, cotas e assinatura da Abastevo API.',
     active: '',
     noindex: true,
-    scripts: ['console.js', 'freight-panel.js'],
+    styles: ['portal.css', 'developers.css'],
+    scripts: ['portal.js', 'console.js', 'freight-panel.js'],
+    frame: CONSOLE_FRAME,
     body: `
     <section>
-      <h1>Console do Desenvolvedor</h1>
-      <div id="console-banner" class="notice" hidden></div>
+      <h1 id="console-title">Console do Desenvolvedor</h1>
+      <div id="console-banner" class="notice" role="status" hidden></div>
 
       <div id="panel-auth" class="grid grid-2">
         <div class="card">
@@ -689,8 +719,8 @@ write(
         </div>
       </div>
 
-      <div id="panel-onboarding" class="card" hidden>
-        <h2>Criar Workspace Desenvolvedor (1.000/mês grátis)</h2>
+      <div id="panel-onboarding" hidden>
+        <h2 tabindex="-1" aria-level="1">Criar Workspace Desenvolvedor (1.000/mês grátis)</h2>
         <p class="muted">Termos: <code id="terms-version-label">-</code> · SHA-256: <code id="terms-sha-label">-</code></p>
         <pre><code id="terms-preview-text"></code></pre>
         <form id="form-workspace" class="form-grid">
@@ -714,38 +744,32 @@ write(
       </div>
 
       <div id="panel-workspace" hidden>
-        <div class="card">
-          <div class="toolbar toolbar-split">
-            <div>
-              <h2 id="ws-name">-</h2>
-              <p class="muted">ID: <code id="ws-id">-</code> · Plano: <span id="ws-plan" class="pill pill-ok">-</span> · Estado: <span id="ws-state" class="pill">-</span></p>
-            </div>
-            <button id="btn-logout" type="button" class="btn btn-sm">Sair</button>
-          </div>
-        </div>
-
-        <section class="grid grid-2">
-          <div class="card">
-            <h3>Consumo no ciclo</h3>
-            <p id="usage-summary"><strong>-</strong></p>
-            <p id="usage-rate" class="muted">-</p>
-            <div id="usage-chart" class="chart-box"></div>
-          </div>
-          <div class="card">
-            <h3>Plano &amp; Cobrança</h3>
-            <p id="billing-state">-</p>
-            <p id="billing-note" class="muted">-</p>
-            <div class="toolbar">
-              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="starter">Starter (R$ 99,90)</button>
-              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="business">Business (R$ 299,90)</button>
-              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="scale">Scale (R$ 999,90)</button>
-              <button id="btn-portal" type="button" class="btn btn-sm" hidden>Gerenciar assinatura</button>
-            </div>
-          </div>
+        <section id="consumo" class="console-page" hidden>
+          <h2 tabindex="-1" aria-level="1">Consumo</h2>
+          <p class="muted">Quantas consultas o workspace já fez neste ciclo e quanto ainda pode fazer.</p>
+          <h3>Consumo no ciclo</h3>
+          <p id="usage-summary"><strong>-</strong></p>
+          <p id="usage-rate" class="muted">-</p>
+          <h3>Chamadas por dia</h3>
+          <div id="usage-chart" class="chart-box"></div>
         </section>
 
-        <section class="card">
+        <section id="chaves" class="console-page" hidden>
+          <h2 tabindex="-1" aria-level="1">Chaves de API</h2>
+          <p class="muted">Cada sistema usa a sua chave. Revogar uma chave vale na hora.</p>
+          <h3>Chaves do workspace</h3>
+          <div class="table-scroll" tabindex="0"><table>
+            <thead><tr><th>Label</th><th>Estado</th><th>Escopos</th><th>Expira em</th><th>Ações</th></tr></thead>
+            <tbody id="keys-tbody"></tbody>
+          </table></div>
           <h3>Emitir nova API Key</h3>
+          <div id="issued-key-box" class="notice notice-warn" hidden>
+            <strong>Copie agora (esta chave nunca mais será exibida):</strong>
+            <div class="toolbar">
+              <input id="issued-key-secret" type="text" readonly />
+              <button id="btn-copy-secret" type="button" class="btn btn-sm">Copiar</button>
+            </div>
+          </div>
           <form id="form-issue-key" class="form-grid">
             <div><label for="key-label">Identificação (ex.: erp-prod)</label><input id="key-label" type="text" maxlength="100" required /></div>
             <div>
@@ -762,21 +786,24 @@ write(
             <div><label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label><input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" /></div>
             <button type="submit" class="btn btn-primary">Emitir chave</button>
           </form>
-          <div id="issued-key-box" class="notice notice-warn" hidden>
-            <strong>Copie agora (esta chave nunca mais será exibida):</strong>
-            <div class="toolbar">
-              <input id="issued-key-secret" type="text" readonly />
-              <button id="btn-copy-secret" type="button" class="btn btn-sm">Copiar</button>
-            </div>
-          </div>
         </section>
 
-        <section>
-          <h3>Chaves do workspace</h3>
-          <table>
-            <thead><tr><th>Label</th><th>Estado</th><th>Escopos</th><th>Expira em</th><th>Ações</th></tr></thead>
-            <tbody id="keys-tbody"></tbody>
-          </table>
+        <section id="plano" class="console-page" hidden>
+          <h2 tabindex="-1" aria-level="1">Plano e cobrança</h2>
+          <p class="muted">O plano atual, a troca de plano e os dados do workspace.</p>
+          <p id="billing-state">-</p>
+          <p id="billing-note" class="muted">-</p>
+          <div class="toolbar">
+            <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="starter">Starter (R$ 99,90)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="business">Business (R$ 299,90)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="scale">Scale (R$ 999,90)</button>
+            <button id="btn-portal" type="button" class="btn btn-sm" hidden>Gerenciar assinatura</button>
+          </div>
+          <h3>Dados do workspace</h3>
+          <dl class="console-facts">
+            <div><dt>Identificação</dt><dd><code id="ws-id">-</code></dd></div>
+            <div><dt>Estado</dt><dd id="ws-state">-</dd></div>
+          </dl>
         </section>
 
         ${freightPanel()}
