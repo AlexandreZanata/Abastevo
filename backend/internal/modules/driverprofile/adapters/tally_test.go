@@ -17,14 +17,19 @@ import (
 type counter struct {
 	calls, together, most atomic.Int64
 	fail                  atomic.Bool
+	quick                 bool // ten milliseconds instead
 }
 
 func (c *counter) count(ctx context.Context, _ domain.Month) (*domain.MonthBoard, error) {
 	n := c.calls.Add(1)
 	c.most.Store(max(c.most.Load(), c.together.Add(1)))
 	defer c.together.Add(-1)
+	took := time.Second
+	if c.quick {
+		took = 10 * time.Millisecond
+	}
 	select {
-	case <-time.After(time.Second):
+	case <-time.After(took):
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -102,6 +107,25 @@ func TestCountServesUntilTheNextIsReady_COIN25(t *testing.T) {
 		read(t, tally, current)
 		if len(tally.kept) != 1 {
 			t.Errorf("%d months kept", len(tally.kept))
+		}
+	})
+}
+
+func TestCheapCountIsRenewedSoon_COIN23(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := &counter{quick: true}
+		tally := NewTally(c.count, time.Now)
+		month, _ := months(t)
+		for range 100 {
+			read(t, tally, month)
+			time.Sleep(time.Millisecond)
+		}
+		if c.calls.Load() != 1 {
+			t.Errorf("%d counts in a tenth of a second", c.calls.Load())
+		}
+		time.Sleep(1200 * time.Millisecond)
+		if got := read(t, tally, month); got != 2 {
+			t.Errorf("a count of more than a second ago: %d", got)
 		}
 	})
 }
