@@ -27,19 +27,24 @@ func (o Operator) PublishWeek(ctx context.Context) (start, end string, err error
 	})
 }
 
-// weekNotices runs the notice job and waits until the worker has done it.
-func (o Operator) weekNotices(t T) {
+// finishJob runs one job and waits until the worker has done it.
+func (o Operator) finishJob(t T, kind string) {
 	t.Helper()
-	if err := o.RunJob(t.Context(), "anp-week-notice"); err != nil {
-		t.Fatalf("queue the notice job: %v", err)
+	if err := o.RunJob(t.Context(), kind); err != nil {
+		t.Fatalf("queue %s: %v", kind, err)
 	}
-	Eventually(t, 30*time.Second, "the worker did not finish the notice job", func() bool {
+	Eventually(t, 30*time.Second, "the worker did not finish "+kind, func() bool {
 		var waiting int
-		if err := o.Pool.QueryRow(t.Context(), "SELECT count(*) FROM job_queue WHERE kind = 'anp-week-notice' AND status <> 'done'").Scan(&waiting); err != nil {
-			t.Fatalf("notice job: %v", err)
+		if err := o.Pool.QueryRow(t.Context(), "SELECT count(*) FROM job_queue WHERE kind = $1 AND status <> 'done'", kind).Scan(&waiting); err != nil {
+			t.Fatalf("%s: %v", kind, err)
 		}
 		return waiting == 0
 	})
+}
+
+func (o Operator) weekNotices(t T) {
+	t.Helper()
+	o.finishJob(t, "anp-week-notice")
 }
 
 // notices follows what reaches a person: the verdict on a price that they

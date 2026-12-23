@@ -56,6 +56,10 @@ func DefaultAllowlist() []Entry {
 			Kind: KindStationDetail, FileGlob: "revendas_lpc_*.xlsx"},
 		{ID: "anp-lpc-summary", Host: ANPHost, PathPrefix: lpc + "arquivos-lpc/",
 			Kind: KindWeeklySummary, FileGlob: "resumo_semanal_lpc_*.xlsx"},
+		// Older weeks carry other names (B-BR-HIST-01): revendas_lpc-4.xlsx,
+		// Revendas_LPC_2024.12.22_2024.12.28.xlsx, revendas-lpc-14-20082022.xlsx.
+		{ID: "anp-lpc-history", Host: ANPHost, PathPrefix: lpc + "arquivos-lpc/",
+			Kind: KindStationDetail, FileGlob: `[Rr]evendas[_\-][Ll][Pp][Cc]*.xlsx`},
 		{ID: "anp-history-page", Host: "www.gov.br",
 			PathPrefix: "/anp/pt-br/centrais-de-conteudo/dados-abertos/",
 			Kind:       KindHistoricalCSV},

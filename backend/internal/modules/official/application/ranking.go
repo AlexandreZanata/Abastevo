@@ -108,6 +108,9 @@ type RankingRevision struct {
 	PublishedAt     string
 	SourceURL       string
 	SourceChecksum  string
+	// Unlisted says that the week has sellers out of the directory: its rows are a
+	// part of the sheet, its averages are not.
+	Unlisted bool
 }
 
 // MunicipalityAggregate is one latest observation per station, summed for a

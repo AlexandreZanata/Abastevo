@@ -381,7 +381,7 @@
     <!-- UC-007 Stations -->
     <string name="stations_title">АЗС</string>
     <string name="stations_sort_by_price">Сортировка по цене (сначала самые низкие)</string>
-    <string name="stations_tap_to_navigate_hint">Нажмите на АЗС, чтобы открыть её в Google Maps.</string>
+    <string name="stations_tap_to_navigate_hint">Нажмите на АЗС: сведения, цены и маршруты.</string>
     <string name="stations_download_prompt">Цены по АЗС ещё не загружены на это устройство. Загрузите файл АЗС ANP за эту неделю, чтобы сравнить цены по станциям.</string>
     <string name="stations_download_action">Загрузить цены по АЗС</string>
     <string name="stations_empty">Ни одна АЗС не сообщила об этом топливе в выбранном городе за эту неделю.</string>

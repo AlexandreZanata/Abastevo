@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -304,6 +305,67 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 		t.Fatalf("expected AVAILABLE stations=5 obs=6 mean=6000, got %+v err=%v", bmOK, err)
 	}
 
+	// A past week keeps rows only of today's directory. Its benchmark comes from
+	// the averages of the whole sheet, for the city and for the state.
+	for _, statement := range []string{
+		`UPDATE official_import_runs SET error_summary = '{"unlisted": {"GASOLINE_REGULAR": 3}}' WHERE id = $1`,
+		`INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows, station_count)
+		 SELECT id, 'sha256:abc', 0, 5 FROM official_revisions WHERE import_run_id = $1`,
+		`INSERT INTO official_city_weeks (revision_id, municipality_code, fuel_product, unit, station_count, observation_count, sum_milli_brl, min_milli_brl, max_milli_brl)
+		 SELECT r.id, w.* FROM official_revisions r, (VALUES
+		     ('3550308', 'GASOLINE_REGULAR', 'L', 8, 9, 47200, 5500, 6300),
+		     ('3509502', 'GASOLINE_REGULAR', 'L', 2, 2, 12800, 6300, 6500),
+		     ('3304557', 'GASOLINE_REGULAR', 'L', 9, 9, 90000, 9000, 11000)) w
+		 WHERE r.import_run_id = $1`,
+	} {
+		if _, err := pool.Exec(ctx, statement, runID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		level, code, revision                string
+		stations, observations, mean, lo, hi int64
+	}{
+		{"municipality", "3550308", revID, 8, 9, 5900, 5500, 6300},
+		{"state", "SP", "", 10, 11, 6000, 5500, 6500},
+	} {
+		got, err := reader.Benchmark(ctx, tc.level, tc.code, "GASOLINE_REGULAR", tc.revision)
+		if err != nil || len(got.Items) != 1 {
+			t.Fatalf("%s: %+v, %v", tc.code, got, err)
+		}
+		if it := got.Items[0]; it.StationCount != tc.stations || it.ObservationCount != tc.observations ||
+			*it.MeanMilliBRL != tc.mean || *it.MinMilliBRL != tc.lo || *it.MaxMilliBRL != tc.hi {
+			t.Errorf("%s = %+v", tc.code, it)
+		}
+	}
+	if small, err := reader.Benchmark(ctx, "municipality", "3509502", "", revID); err != nil || len(small.Items) != 1 || small.Items[0].Readiness != "INSUFFICIENT_SAMPLE" {
+		t.Errorf("a city of two sellers = %+v, %v", small, err)
+	}
+
+	// Twelve survey weeks later the price of the station is history (B-BR-HIST-10).
+	for _, tc := range []struct {
+		start string
+		shown int
+	}{{"2027-02-21", 1}, {"2027-02-28", 0}} {
+		laterRun, _ := newUUIDv4()
+		laterRev, _ := newUUIDv4()
+		if _, err := pool.Exec(ctx, `INSERT INTO official_import_runs (id, source_url, source_checksum, parser_version, status)
+			VALUES ($1, 'https://www.gov.br/anp/later', $2, 'v1', 'completed')`, laterRun, tc.start); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO official_revisions (id, import_run_id, survey_start, survey_end, status, published_at)
+			VALUES ($1, $2, $3::text::date, $3::text::date + 6, 'published', $4)`, laterRev, laterRun, tc.start, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO official_current_revisions (survey_start, survey_end, revision_id)
+			VALUES ($1::text::date, $1::text::date + 6, $2)`, tc.start, laterRev); err != nil {
+			t.Fatal(err)
+		}
+		if prices, err := reader.StationPrices(ctx, stationIDs[0], ""); err != nil || len(prices) != tc.shown {
+			t.Errorf("newest week %s: %d prices, %v, want %d", tc.start, len(prices), err, tc.shown)
+		}
+	}
+
 	// WITHDRAWN review blocks serving immediately (BR-API-013).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO enterprise_data_source_reviews (source_code, source_digest, revision, status, decision_ref)
@@ -401,4 +463,62 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 		t.Fatalf("expected idempotent empty alert rerun, got %+v err=%v", alerts2, err)
 	}
 	_ = stationIDs
+}
+
+// The API answers one week: the newest one of the station among the current
+// sheets. A corrected sheet that leaves the station out gives the week before.
+func TestStationPricesAreOfOneCurrentWeek(t *testing.T) {
+	pool := openTestDB(t)
+	ctx := t.Context()
+	now := time.Now().UTC()
+	reader := &DataReader{Pool: pool, Cache: NewResponseCache(64, 4<<20, time.Minute, func() time.Time { return now }), Now: func() time.Time { return now }}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newID := func() string {
+		id, err := newUUIDv4()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	station := newID()
+	exec(`INSERT INTO directory_stations (id, display_name, municipality_code, state, status) VALUES ($1, 'Posto', '3550308', 'SP', 'active')`, station)
+	sheet := func(start string, prices map[string]int) {
+		t.Helper()
+		run, revision := newID(), newID()
+		exec(`INSERT INTO official_import_runs (id, source_url, source_checksum, parser_version, status) VALUES ($1, 'https://example.test/week.xlsx', $2, 'v1', 'completed')`, run, run)
+		exec(`INSERT INTO official_revisions (id, import_run_id, survey_start, survey_end, status, published_at) VALUES ($1, $2, $3::text::date, $3::text::date + 6, 'published', now())`, revision, run, start)
+		exec(`INSERT INTO official_current_revisions (survey_start, survey_end, revision_id) VALUES ($1::text::date, $1::text::date + 6, $2)
+			ON CONFLICT (survey_start, survey_end) DO UPDATE SET revision_id = EXCLUDED.revision_id`, start, revision)
+		row := 0
+		for fuel, amount := range prices {
+			row++
+			exec(`INSERT INTO official_station_prices (id, revision_id, station_id, fuel_product, unit, amount_milli_brl, raw_price_text, collected_on, source_row)
+				VALUES ($1, $2, $3, $4, 'L', $5, 'x', $6::text::date + 2, $7)`, newID(), revision, station, fuel, amount, start, row)
+		}
+	}
+	check := func(fuel string, want ...int64) {
+		t.Helper()
+		prices, err := reader.StationPrices(ctx, station, fuel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make([]int64, 0, len(prices))
+		for _, price := range prices {
+			got = append(got, price.Official.AmountMilliBRL)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("prices of %q = %v, want %v", fuel, got, want)
+		}
+	}
+	sheet("2026-12-06", map[string]int{"DIESEL_S10": 6100, "GASOLINE_REGULAR": 5900})
+	sheet("2026-12-13", map[string]int{"GASOLINE_REGULAR": 5950})
+	check("", 5950)
+	check("DIESEL_S10") // Not surveyed in the newest week of the station.
+	sheet("2026-12-13", nil)
+	check("", 6100, 5900)
 }

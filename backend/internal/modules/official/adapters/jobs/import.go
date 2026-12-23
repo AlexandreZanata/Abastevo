@@ -17,6 +17,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
 	odomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
 // ParserVersion versions the parse-normalize pipeline: same bytes under a
@@ -29,14 +30,21 @@ const ParserVersion = "anp-v2"
 // complete the job (review state is data, not failure); empty or broken
 // sources fail toward DEAD with cause.
 type Import struct {
-	Fetch   *source.Fetcher
-	Parser  anp.Parser
-	Import  *adapters.Importer
+	Fetch  *source.Fetcher
+	Parser anp.Parser
+	Import *adapters.Importer
+	// Known finds the stations of many CNPJs at once. Resolve is asked only for
+	// the others, and creates them. Without Known every CNPJ goes to Resolve.
+	Known   func(ctx context.Context, cnpjs []string) (map[string]string, error)
 	Resolve func(ctx context.Context, cnpjNormalized, displayName string, address map[string]string) (string, error)
 	// AfterPublish is the optional durable export intent. It runs after the
 	// publication commit; a failure is visible to the job and recovered by the
 	// periodic export reconciliation, never by rolling back published data.
 	AfterPublish func(ctx context.Context, revisionID string) error
+	// Compare asks for the comparisons of a published week. A retry that finds the
+	// week already imported asks again, because nothing else would (B-BR-HIST-07),
+	// so it must accept the same revision twice.
+	Compare func(ctx context.Context, revisionID string) error
 }
 
 // Kind implements jobs.Handler.
@@ -73,10 +81,11 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	rows, err := parseRows(im.Parser, raw)
+	week, err := readSheet(im.Parser, raw)
 	if err != nil {
 		return err
 	}
+	week.keepWindow(surveyStart, surveyEnd)
 	begun, err := im.Import.BeginRun(ctx, odomain.ImportKey{
 		SourceURL: payload.SourceURL, SourceChecksum: res.SHA256, ParserVersion: ParserVersion,
 	}, surveyStart, surveyEnd)
@@ -84,55 +93,65 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 		return err
 	}
 	if begun.NoOp {
-		return nil
+		return im.compareCurrent(ctx, surveyStart, surveyEnd)
 	}
-	var tally odomain.QuarantineTally
-	var staged int64
-	batch := make([]odomain.PriceRow, 0, 500)
-	flush := func() error {
-		if len(batch) == 0 {
-			return nil
+	known := map[string]string{}
+	if im.Known != nil {
+		if known, err = im.Known(ctx, week.cnpjs()); err != nil {
+			return err
 		}
-		n, err := im.Import.StageBatch(ctx, begun.RevisionID, batch, &tally)
-		staged += n
-		batch = batch[:0]
-		return err
 	}
-	for _, row := range rows {
-		prow, ok := normalizeRow(row, &tally)
-		if !ok {
-			continue
+	unresolved := map[string]bool{}
+	prices := week.place(known, func(row normalizedRow) string {
+		if unresolved[row.CNPJ] {
+			week.tally.Add("unresolved-station", row.CNPJ)
+			return ""
 		}
-		stationID, err := im.Resolve(ctx, prow.CNPJ, prow.Display, prow.Address)
+		station, err := im.Resolve(ctx, row.CNPJ, row.Display, row.Address)
 		if err != nil {
-			tally.Add("unresolved-station", prow.CNPJ)
-			continue
+			unresolved[row.CNPJ] = true
+			week.tally.Add("unresolved-station", row.CNPJ)
+			return ""
 		}
-		prow.Row.StationID = stationID
-		batch = append(batch, prow.Row)
-		if len(batch) >= 500 {
-			if err := flush(); err != nil {
-				return err
-			}
-		}
-	}
-	if err := flush(); err != nil {
+		return station
+	})
+	if _, err := im.Import.StageBatch(ctx, begun.RevisionID, prices, &week.tally); err != nil {
 		return err
 	}
-	_ = staged
-	fin, err := im.Import.FinishRun(ctx, begun.RunID, begun.RevisionID, &tally)
+	cities := week.cities(res.SHA256, known)
+	fin, err := im.Import.FinishWeek(ctx, begun.RunID, begun.RevisionID, &week.tally, &cities)
 	if err != nil {
 		return err
 	}
 	if !fin.Published && fin.Verdict.Reason == "empty" {
 		return fmt.Errorf("import: empty source")
 	}
-	if fin.Published && im.AfterPublish != nil {
-		if err := im.AfterPublish(ctx, fin.RevisionID); err != nil {
+	if !fin.Published {
+		return nil
+	}
+	if im.Compare != nil {
+		if err := im.Compare(ctx, fin.RevisionID); err != nil {
 			return err
 		}
 	}
+	if im.AfterPublish != nil {
+		return im.AfterPublish(ctx, fin.RevisionID)
+	}
 	return nil
+}
+
+func (im Import) compareCurrent(ctx context.Context, surveyStart, surveyEnd time.Time) error {
+	if im.Compare == nil {
+		return nil
+	}
+	current, err := im.Import.CurrentRevision(ctx, surveyStart, surveyEnd)
+	if errors.Is(err, odomain.ErrUnknownRevision) {
+		return nil // The week waits for a person.
+	}
+	if err != nil {
+		return err
+	}
+	return im.Compare(ctx, current)
 }
 
 type normalizedRow struct {
@@ -140,6 +159,7 @@ type normalizedRow struct {
 	CNPJ    string
 	Display string
 	Address map[string]string
+	City    string // IBGE code, empty when the sheet names no known city
 }
 
 // normalizeRow maps one parsed row through kernel values. Anything unproven
@@ -195,6 +215,7 @@ func normalizeRow(row anp.Row, tally *odomain.QuarantineTally) (normalizedRow, b
 		Display: display,
 		Address: map[string]string{},
 	}
+	out.City, _ = municipalities.Code(row.Cells["ESTADO"], row.Cells["MUNICIPIO"])
 	return out, true
 }
 
@@ -297,16 +318,4 @@ func parseCollected(text string, tally *odomain.QuarantineTally) (t time.Time, o
 		tally.Add("invalid-date", text)
 		return time.Time{}, false
 	}
-}
-
-func parseRows(p anp.Parser, raw []byte) ([]anp.Row, error) {
-	var rows []anp.Row
-	_, _, err := p.Parse(raw, "", func(r anp.Row) error {
-		rows = append(rows, r)
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return rows, nil
 }

@@ -21,6 +21,13 @@ FROM directory_identifiers AS i
 JOIN directory_stations AS s ON s.id = i.station_id
 WHERE i.kind = @kind AND i.normalized_value = @value AND i.valid_to IS NULL;
 
+-- name: StationsByActiveIdentifiers :many
+-- Finds many stations at once; an unknown value has no row.
+SELECT i.normalized_value, i.station_id
+FROM directory_identifiers AS i
+WHERE i.kind = @kind AND i.valid_to IS NULL
+    AND i.normalized_value = ANY (@identifier_values::text[]);
+
 -- name: CreateIdentifier :one
 INSERT INTO directory_identifiers (id, station_id, kind, normalized_value, source_revision_id)
 VALUES (@id, @station_id, @kind, @value, @source_revision_id)
