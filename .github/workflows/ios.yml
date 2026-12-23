@@ -12,6 +12,7 @@ on:
       - 'contracts/testdata/**'
       - 'data/samples/**'
       - 'data/src/main/assets/ibge_municipalities.json'
+      - 'data/src/main/assets/road-costs/**'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
       - 'scripts/ios_legal_copy.py'
@@ -38,6 +39,7 @@ on:
       - 'contracts/testdata/**'
       - 'data/samples/**'
       - 'data/src/main/assets/ibge_municipalities.json'
+      - 'data/src/main/assets/road-costs/**'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
       - 'scripts/ios_legal_copy.py'
@@ -116,8 +118,12 @@ jobs:
             done
             xcrun simctl bootstatus "$device" -b | while read -r line; do echo "$(date -u +%T) $line"; done
             # Its first map can block an app for a minute: let Apple's own app take that wait. The company
-            # walks open their first map long after the start, so they do not wait.
-            [ "$LEG" = company ] || xcrun simctl launch "$device" com.apple.Maps
+            # walks open their first map long after the start, so they do not wait. Without the permission its
+            # question about the location covers the first pictures.
+            if [ "$LEG" != company ]; then
+              xcrun simctl privacy "$device" grant location com.apple.Maps || true
+              xcrun simctl launch "$device" com.apple.Maps
+            fi
             echo "$(date -u +%T) ready"
           ) > "$RUNNER_TEMP/simulator.log" 2>&1 &
           xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
@@ -127,6 +133,7 @@ jobs:
       - name: Run XCTest
         working-directory: iosApp
         run: |
+          bash Tests/sample-busy-app.sh > "$RUNNER_TEMP/busy-app.log" 2>&1 &
           # The longest walk takes 9 minutes on a slow runner. A test that hangs ends alone, not with the whole job.
           # shellcheck disable=SC2046 # one flag per test, none with spaces
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
@@ -139,6 +146,7 @@ jobs:
         run: |
           # When the simulator was ready, to see what a slow run waited for.
           cat "$RUNNER_TEMP/simulator.log" || true
+          head -n 400 "$RUNNER_TEMP/busy-app.log" || true
           test -d "$RUNNER_TEMP/ios.xcresult" || exit 0
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ios.xcresult" --output-path "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -170,6 +178,7 @@ jobs:
           test -x "$app/AnpFuel"
           test -e "$app/Assets.car"
           test -e "$app/ibge_municipalities.json"
+          test -e "$app/tolls.seed" && test -e "$app/operators.seed"
           test -e "$app/Frameworks/AnpFuelCore.framework/AnpFuelCore"
           cmp Sources/AnpFuelCore/Resources/PublishedDocuments.json "$app/Frameworks/AnpFuelCore.framework/PublishedDocuments.json"
           if /usr/libexec/PlistBuddy -c 'Print :GADApplicationIdentifier' "$app/Info.plist" >/dev/null 2>&1; then
@@ -270,6 +279,13 @@ jobs:
           )
           # Two running simulators do not fit in the memory of the runner.
           xcrun simctl shutdown "$IPAD" || true
+          xcrun simctl bootstatus "$device" -b
+          # The drive test opens the first map of this phone. That blocked the app for 26 seconds twice, and both times
+          # the first tap after it had no effect. Apple's own app takes that wait, as on the other phones.
+          xcrun simctl privacy "$device" grant location com.apple.Maps || true
+          xcrun simctl launch "$device" com.apple.Maps
+          sleep 45
+          bash Tests/sample-busy-app.sh > "$RUNNER_TEMP/busy-app.log" 2>&1 &
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination "platform=iOS Simulator,id=$device" \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testSavingsWithAccessibilityType \
@@ -278,6 +294,7 @@ jobs:
       - name: Export the compact screenshots
         if: always()
         run: |
+          head -n 400 "$RUNNER_TEMP/busy-app.log" || true
           test -d "$RUNNER_TEMP/compact.xcresult" || exit 0
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/compact.xcresult" --output-path "$RUNNER_TEMP/compact-screens"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 struct EnterpriseMissionSections: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
+    /// A trip that started from a mission also counts as a step of the list behind it.
+    let onSaved: () -> Void
 
     var body: some View {
         FormCard(spacing: 8) {
@@ -17,18 +19,18 @@ struct EnterpriseMissionSections: View {
             } else {
                 Text(String(localized: "android.enterprise_missions_never"))
             }
+            if enterprise.missionsRefreshed { EnterpriseLiveText(String(localized: "android.enterprise_missions_refreshed")) }
             if let error = enterprise.missionAccessError {
-                Text(EnterpriseCoordinator.accessMessage(error)).foregroundStyle(AbastevoTheme.errorRed)
-                if enterprise.missionsLoaded {
-                    Text(String(localized: "android.enterprise_missions_refresh_failed"))
-                }
+                // Without an earlier copy there is no list to keep, so the page says why instead.
+                EnterpriseLiveText(enterprise.missionsLoaded ? String(localized: "android.enterprise_missions_refresh_failed")
+                                   : EnterpriseCoordinator.accessMessage(error))
             }
             if enterprise.isRefreshingMissions {
                 ProgressView().accessibilityLabel(String(localized: "android.enterprise_missions_refresh"))
             }
             Button(String(localized: "android.enterprise_missions_refresh")) { enterprise.refreshMissions() }
                 .disabled(!enterprise.canRefreshMissions)
-            if enterprise.isOfflineProbe() {
+            if enterprise.isOffline {
                 Text(String(localized: "android.enterprise_missions_refresh_offline"))
             }
         }
@@ -40,7 +42,7 @@ struct EnterpriseMissionSections: View {
                 FormCard(spacing: 8) {
                     EnterpriseMissionSummary(row: row)
                     NavigationLink(String(localized: "android.enterprise_missions_open")) {
-                        EnterpriseMissionDetailView(enterprise: enterprise, id: row.id)
+                        EnterpriseMissionDetailView(enterprise: enterprise, id: row.id, onSaved: onSaved)
                     }
                 }
             }
@@ -66,7 +68,8 @@ struct EnterpriseMissionSections: View {
     }
 
     private func elapsed(_ millis: Int64) -> String {
-        if millis >= 86_400_000 {
+        // Android counts hours up to two days.
+        if millis >= 2 * 86_400_000 {
             let days = millis / 86_400_000
             return String(localized: "android.enterprise_missions_age_days", defaultValue: "\(days) d")
         }
@@ -108,33 +111,48 @@ private struct EnterpriseMissionSummary: View {
 private struct EnterpriseMissionDetailView: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
     let id: String
+    let onSaved: () -> Void
 
-    @State private var decline = false
-    @State private var reason = ""
+    @State private var declines = false
+    @State private var saved: EnterpriseSavedNotice?
     @State private var refusal: String?
 
     private var row: EnterpriseMissionRow? { enterprise.missionRows.first { $0.id == id } }
 
     var body: some View {
-        CardPage {
-            if let row {
-                FormCard(spacing: 8) {
-                    EnterpriseMissionSummary(row: row)
-                    if let item = row.item {
-                        Text(assetName(item.assetId))
-                        if let plan = item.plan {
-                            planDetails(plan)
-                        } else {
-                            Text(String(localized: "android.enterprise_missions_no_plan"))
-                        }
-                    }
-                    actions(row)
+        EnterpriseStepScroll(step: saved) {
+            CardPage {
+                EnterpriseTripPageNotices(isOffline: enterprise.isOffline, sendFailed: enterprise.report.delivery != nil, saved: saved)
+                if let refusal { EnterpriseLiveText(refusal) }
+                if let row {
+                    detail(row)
+                } else {
+                    Text(String(localized: "android.enterprise_missions_refusal_unknown"))
                 }
-            } else {
-                Text(String(localized: "android.enterprise_missions_refusal_unknown"))
             }
         }
         .pageTitle(String(localized: "android.enterprise_trips_title"))
+        .sheet(isPresented: $declines) {
+            EnterpriseMissionDeclineForm(enterprise: enterprise, id: id) { saved = .record }
+        }
+    }
+
+    private func detail(_ row: EnterpriseMissionRow) -> some View {
+        FormCard(spacing: 8) {
+            EnterpriseMissionSummary(row: row)
+            if let item = row.item {
+                Text(assetName(item.assetId))
+                if let plan = item.plan {
+                    planDetails(plan)
+                } else {
+                    Text(String(localized: "android.enterprise_missions_no_plan"))
+                }
+            }
+            if let blocked = row.startBlocked {
+                EnterpriseLiveText(EnterpriseCoordinator.missionValidation(blocked).message)
+            }
+            actions(row)
+        }
     }
 
     @ViewBuilder
@@ -161,25 +179,25 @@ private struct EnterpriseMissionDetailView: View {
 
     @ViewBuilder
     private func actions(_ row: EnterpriseMissionRow) -> some View {
-        if row.state == .assigned, row.response == .saved, row.queuedResponse == .accept {
-            Text(String(localized: "android.enterprise_missions_start_not_confirmed"))
-        }
         if row.canAnswer && enterprise.offersNewWork {
-            Button(String(localized: "android.enterprise_missions_accept")) { respond(.accept) }
+            Button(String(localized: "android.enterprise_missions_accept"), action: accept)
                 .buttonStyle(.abastevoWideFilled)
-            Button(String(localized: "android.enterprise_missions_decline")) { decline.toggle() }
-            if decline {
-                FormField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
-                Button(String(localized: "android.enterprise_missions_save_decline")) { respond(.decline) }
-                    .buttonStyle(.abastevoWideFilled)
-                    .disabled(!EnterpriseValues.isValidText(reason, maxScalars: EnterpriseValues.maxReasonScalars))
+                .accessibilityIdentifier("enterprise-mission-accept")
+            Button(String(localized: "android.enterprise_missions_decline")) {
+                refusal = nil
+                declines = true
             }
+            .accessibilityIdentifier("enterprise-mission-decline")
         }
         if row.canStartTrip && enterprise.offersNewWork {
             NavigationLink(String(localized: "android.enterprise_missions_start")) {
-                EnterpriseTripStartView(enterprise: enterprise, missionId: id)
+                EnterpriseTripStartView(enterprise: enterprise, missionId: id) {
+                    saved = .record
+                    onSaved()
+                }
             }
             .buttonStyle(.abastevoWideFilled)
+            .accessibilityIdentifier("enterprise-mission-start")
         }
         if let tripId = row.tripId, let active = enterprise.active {
             NavigationLink(String(localized: "android.enterprise_missions_open_trip")) {
@@ -188,7 +206,6 @@ private struct EnterpriseMissionDetailView: View {
             }
         }
         EnterpriseTripDestinationAction(destination: .mission(id, in: enterprise.missionRows))
-        if let refusal { Text(refusal).foregroundStyle(AbastevoTheme.errorRed) }
     }
 
     private func assetName(_ id: String?) -> String {
@@ -198,14 +215,56 @@ private struct EnterpriseMissionDetailView: View {
         return String(localized: "android.enterprise_missions_vehicle", defaultValue: "Vehicle: \(label)")
     }
 
-    private func respond(_ value: EnterpriseMissionResponse) {
-        switch enterprise.respondToMission(id, response: value, reason: value == .decline ? reason : nil) {
+    private func accept() {
+        refusal = nil
+        switch enterprise.respondToMission(id, response: .accept, reason: nil) {
+        case .success: saved = .record
+        case .failure(let failure): refusal = failure.message
+        }
+    }
+}
+
+/// A decline needs a reason, on a page of its own (Android `ReasonForm`).
+@MainActor
+private struct EnterpriseMissionDeclineForm: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var enterprise: EnterpriseCoordinator
+    let id: String
+    let onSaved: () -> Void
+    @State private var reason = ""
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            CardPage {
+                FormCard(spacing: 8) {
+                    Text(String(localized: "android.enterprise_missions_decline")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+                    FormField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
+                    if let error { EnterpriseLiveText(error).enterpriseError() }
+                    Button(String(localized: "android.enterprise_missions_save_decline"), action: save)
+                        .buttonStyle(.abastevoWideFilled)
+                        .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("enterprise-mission-save-decline")
+                    Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
+                }
+            }
+            .rootPageTitle(String(localized: "android.enterprise_trips_title"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    PageBackButton { dismiss() }
+                }
+            }
+        }
+        .abastevoDefaults()
+    }
+
+    private func save() {
+        switch enterprise.respondToMission(id, response: .decline, reason: reason.trimmingCharacters(in: .whitespacesAndNewlines)) {
         case .success:
-            reason = ""
-            decline = false
-            refusal = nil
-        case .failure(let error):
-            refusal = error.localizedDescription
+            onSaved()
+            dismiss()
+        case .failure(let failure):
+            error = failure.message
         }
     }
 }

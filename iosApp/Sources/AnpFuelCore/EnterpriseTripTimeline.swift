@@ -73,6 +73,17 @@ public extension EnterpriseQueueItem {
 }
 
 public extension EnterprisePartitionSnapshot {
+    /// The meters a finish can name: the one read at departure first, then the vehicle's current ones, once each. The vehicle
+    /// may leave the driver's list during the trip, and the departure's own meter stays.
+    func finishMeters(_ trip: EnterpriseTripRecord) -> [EnterpriseReferenceMeter] {
+        let listed = reference?.assets.first { $0.id == trip.assetId }?.meters ?? []
+        guard case .reading(let id, let segment, let kind, _, _, let modulus)? =
+                queue.first(where: { $0.id == trip.startOperationId })?.tripEvidence else { return listed }
+        let departure = listed.first { $0.id == id && $0.segmentId == segment }
+            ?? EnterpriseReferenceMeter(id: id, kind: kind, modulus: modulus, segmentId: segment, installedAt: "")
+        return [departure] + listed.filter { $0.choiceId != departure.choiceId }
+    }
+
     /// The start first, then logbook events, pauses and problems by time, then the finish and the latest submission.
     func timeline(of trip: EnterpriseTripRecord) -> [EnterpriseTripTimelineEntry] {
         func held(_ id: String?) -> EnterpriseQueueItem? {

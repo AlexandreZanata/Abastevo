@@ -17,6 +17,9 @@ public struct StationBusinessProfile: Equatable, Sendable {
     public var verifiedRepresentation: Bool {
         hasBadge && operatorSource.map { ["registry", "dou", "review"].contains($0) } == true
     }
+
+    /// Android's `ProfileBadgeRule`: an earlier answer never stands for a current representation.
+    public func showsVerifiedBadge(isOld: Bool) -> Bool { verifiedRepresentation && !isOld }
 }
 
 public enum StationClaimRole: String, CaseIterable, Hashable, Identifiable, Sendable {
@@ -63,6 +66,8 @@ public struct StationRepresentationClaim: Equatable, Sendable, Identifiable {
     public let declarationId: String
     public let declaration: String
     public let expiresAt: Date
+    /// What the reviewer asked for or why the request was denied.
+    public let reviewMessage: String?
 
     public var canSupplyProof: Bool {
         guard declarationState == "active" else { return false }
@@ -194,6 +199,7 @@ enum StationRepresentationWire {
         let declarationId: String
         let declaration: String
         let expiresAt: Date
+        let reviewMessage: String?
     }
 
     struct List: Decodable {
@@ -236,10 +242,11 @@ enum StationRepresentationWire {
               row.declaration.utf16.count <= 8_192 else {
             throw StationRepresentationError.invalidResponse
         }
+        let answer = (row.reviewMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)
         return StationRepresentationClaim(id: row.id, stationId: row.stationId, role: role,
             scopes: row.scopes, state: StationClaimState(rawValue: row.state), version: row.version,
             declarationState: row.declarationState, declarationId: row.declarationId,
-            declaration: row.declaration, expiresAt: row.expiresAt)
+            declaration: row.declaration, expiresAt: row.expiresAt, reviewMessage: answer.isEmpty ? nil : String(answer))
     }
 }
 
@@ -364,11 +371,12 @@ extension CommunityWriteClient {
         return receipt.commentId
     }
 
+    /// The device signs the exact body: a session alone neither opens a request nor sends or reads a document.
     private func stationOwnerPost(
         _ path: String, scope: String, fields: [String: Any] = [:], operationId: String? = nil, accepting statuses: Set<Int> = [200]
     ) async throws -> SignedHttpResponse {
         do {
-            let reply = try await ownerPost(path: path, expectedScope: scope, requiresDeviceProof: false, idempotencyKey: operationId) { session in
+            let reply = try await ownerPost(path: path, expectedScope: scope, requiresDeviceProof: true, idempotencyKey: operationId) { session in
                 var body = fields
                 body["family_id"] = session.familyId
                 body["access_token"] = session.accessToken

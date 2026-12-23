@@ -29,7 +29,7 @@ struct AccountKeyCard: View {
     @State private var notice: String?
 
     var body: some View {
-        FormCard {
+        FormCard(padding: 20) {
             HStack(spacing: 12) {
                 AbIcon("lock")
                 Text(String(localized: "android.profile_backup_title"))
@@ -105,7 +105,7 @@ struct AccountKeyCard: View {
             Button {
                 if isRevealed { isRevealed = false } else { authorize(.reveal) }
             } label: {
-                Image(systemName: isRevealed ? "eye.slash" : "eye").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                AbIcon(isRevealed ? "visibility_off" : "visibility").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isRevealed ? String(localized: "android.profile_backup_hide") : String(localized: "android.profile_backup_show"))

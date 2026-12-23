@@ -15,6 +15,8 @@ public enum InterfaceTestData {
         let fills = arguments.contains(argument)
         guard fills || arguments.contains(firstRunArgument) else { return }
         try? FileManager.default.removeItem(at: IosLocalStore.defaultDirectory())
+        // Small choices of the pages, such as a dismissed offer, would otherwise stay from the test before.
+        if let domain = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: domain) }
         guard fills else { return }
         let store = IosLocalStore()
         _ = store.acceptTerms(ticked: true, nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
@@ -27,16 +29,19 @@ public enum InterfaceTestData {
         snapshot.vehicles = [
             VehicleRecord(name: "Carro exemplo", propulsion: .flex, primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 50_000)
         ]
+        if arguments.contains(vehicleRecordsArgument) { addVehicleRecords(to: &snapshot, now: now) }
         if arguments.contains("-AbastevoElectricDrive") {
             snapshot.vehicles = [
                 VehicleRecord(name: "Elétrico exemplo", propulsion: .electric, primaryFuel: .gasolineRegular,
                               tankCapacityMilliLiters: 0, batteryCapacityWh: 55_000, chargeConnector: .type2)
             ]
         }
+        if arguments.contains(roadCostsArgument) { snapshot.vehicles = [roadCostVehicle] }
         store.save(snapshot)
         installWeeks(now: now)
         installPlaces(now: now)
         installChargers(now: now)
+        installVehicleReferences(now: now)
         installNotices(nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
         let map = SavedMapStore(directory: store.savedMapDirectory)
         installTrips(in: map, nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
@@ -66,6 +71,14 @@ public enum InterfaceTestData {
         var state = PersonalInboxState()
         state.recordWeek(weeks[1], now: nowMillis)
         state.recordWeek(weeks[0], now: nowMillis - 3_600_000)
+        let storm = WeatherAlert(
+            id: "example-1", event: "Tempestade de exemplo", severity: .danger,
+            startsAt: nowMillis - 3_600_000, endsAt: nowMillis + 20 * 3_600_000,
+            risks: ["Risco inventado para conferir a tela: chuva forte e ventos."],
+            instructions: ["Instrução inventada: evite abrigo debaixo de árvores."], sourceUrl: URL(string: "https://alertas2.inmet.gov.br/")
+        )
+        state.recordWeather([storm].compactMap { $0 }, city: sorriso, now: nowMillis - 60_000)
+        // Oldest first: a record drops what is newer than its own time.
         state.recordCity(sorriso, current: rows(weeks[0], 0), previous: rows(weeks[1], 120), now: nowMillis)
         try? PersonalInboxStore().save(state, origin: ApiEnvironment.preview.origin, scope: nil, now: nowMillis)
     }
@@ -82,7 +95,7 @@ public enum InterfaceTestData {
         _ = try? store.addRoutePlan(name: "Rota exemplo", points: points, avoid: ["TOLL"], nowMillis: nowMillis, in: guest)
     }
 
-    private struct Place {
+    struct StationPlace {
         let number: Int
         let name: String
         let brand: String
@@ -93,15 +106,19 @@ public enum InterfaceTestData {
         let ethanolMilli: Int64
 
         var id: String { "00000000-0000-4000-8000-00000000000\(number)" }
-        var cnpj: String { "0000000000010\(number)" }
+        /// Invented, with valid check digits: the station page looks up a survey station by them.
+        var cnpj: String { ["11222333000181", "11222333000262", "11222333000343"][number - 1] }
     }
 
+    static func place(_ id: String) -> StationPlace? { places.first { $0.id == id } }
+    static func place(cnpj: String) -> StationPlace? { places.first { $0.cnpj == cnpj } }
+
     private static let places = [
-        Place(number: 1, name: "POSTO EXEMPLO CENTRO", brand: "BRANCA", address: "AVENIDA MODELO, 100",
+        StationPlace(number: 1, name: "POSTO EXEMPLO CENTRO", brand: "BRANCA", address: "AVENIDA MODELO, 100",
               latitude: -12.5440, longitude: -55.7130, gasolineMilli: 6_190, ethanolMilli: 4_090),
-        Place(number: 2, name: "POSTO EXEMPLO NORTE", brand: "BRANCA", address: "AVENIDA MODELO, 2200",
+        StationPlace(number: 2, name: "POSTO EXEMPLO NORTE", brand: "BRANCA", address: "AVENIDA MODELO, 2200",
               latitude: -12.5290, longitude: -55.7220, gasolineMilli: 6_290, ethanolMilli: 4_190),
-        Place(number: 3, name: "POSTO EXEMPLO SUL", brand: "BRANCA", address: "RUA FICTÍCIA, 45",
+        StationPlace(number: 3, name: "POSTO EXEMPLO SUL", brand: "BRANCA", address: "RUA FICTÍCIA, 45",
               latitude: -12.5580, longitude: -55.7060, gasolineMilli: 6_490, ethanolMilli: 4_290),
     ]
 
@@ -133,7 +150,10 @@ public enum InterfaceTestData {
             }
             let digest = AnpSourceFileDigest(url: AnpEndpoints.listingPageUrl, sha256: String(repeating: "0", count: 64), bytes: 1_024)
             _ = try? store.save(
-                entry: AnpSurveyCatalogEntry(week: week, summaryUrl: "", stationUrl: "", publishedOnIso: week.endIso),
+                entry: AnpSurveyCatalogEntry(
+                    week: week, summaryUrl: "", stationUrl: "", publishedOnIso: week.endIso,
+                    operationalNote: age == 0 ? "Aviso de exemplo: nem todas as cidades foram pesquisadas." : nil
+                ),
                 summary: AnpSummaryImport(week: week, averages: averages, quarantinedRows: 0), summarySource: digest,
                 stations: AnpStationImport(stations: rows, quarantinedRows: 0), stationSource: digest, scope: .MT, now: now
             )
@@ -198,7 +218,11 @@ public enum InterfaceTestData {
                     municipalityCode: city, product: .gasolineRegular, amountMilli: place.gasolineMilli - 100,
                     condition: .standard, confirmations: 2 - index, disputes: 0, helpfulCount: 0, notHelpfulCount: 0,
                     observedAtLabel: ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(observed))),
-                    observedEpochSeconds: observed, hasPhotoEvidence: false, ratingsAverage: index == 0 ? 4.5 : nil,
+                    observedEpochSeconds: observed, hasPhotoEvidence: false,
+                    contribution: CommunityContributionReference(
+                        observationId: "00000000-0000-4000-8000-00000000010\(index)", decisionSequence: 1
+                    ),
+                    ratingsAverage: index == 0 ? 4.5 : nil,
                     ratingsCount: index == 0 ? 8 : nil, stationLegalName: index == 0 ? "COMÉRCIO EXEMPLO LTDA" : nil
                 ),
                 expiresAtEpochSeconds: seconds + 82_800
@@ -215,6 +239,9 @@ public enum InterfaceTestData {
 
     public static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(argument) }
 
+    /// Invented price of the Premium card, which otherwise needs the App Store.
+    public static let premiumPrice = "R$ 12,34"
+
     /// The invented answer to a public read; every other route stays unavailable.
     static func reply(to url: URL) throws -> Data {
         let path = url.path
@@ -228,6 +255,8 @@ public enum InterfaceTestData {
             body = ["items": posts(), "snapshot": "example", "fetched_at": time(0)]
         } else if path.contains("/v1/forum/posts/"), path.hasSuffix("/comments") {
             body = ["items": comments()]
+        } else if let credits = credits(path: path) {
+            body = credits
         } else if path.hasSuffix("/v1/charging/observations/history") {
             body = ["items": chargingReports()]
         } else if let post = posts().first(where: { path.hasSuffix($0["id"] as? String ?? "-") }) {
@@ -243,6 +272,8 @@ public enum InterfaceTestData {
                 """,
                 "like_count": 12, "dislike_count": 1,
             ]) { old, _ in old }]
+        } else if let station = stationReply(to: url) {
+            body = station
         } else {
             throw HttpClientError.unavailable
         }
@@ -320,7 +351,7 @@ public enum InterfaceTestData {
         ]
     }
 
-    private static func time(_ hoursAgo: Int) -> String {
+    static func time(_ hoursAgo: Int) -> String {
         ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: Double(-3_600 * hoursAgo)))
     }
 }

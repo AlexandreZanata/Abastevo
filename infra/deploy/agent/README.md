@@ -59,7 +59,8 @@ server whose database is a standby of the other one.
 - A follower installs the commit in `ABASTEVO_PRIMARY_STATE`, a copy of the
   `current.json` of the primary that its user can read, and never the moving
   tag. It verifies the signature and `main` itself, makes no backup and runs no
-  migration; rollout, smoke, landing and rollback are the same.
+  migration; rollout, landing and rollback are the same. Its smoke leaves out
+  the search page and index: only the primary holds generated pages.
 - It starts only when its database received every migration of the release and
   its last transaction is under five minutes old. Until then, and while the
   database is away, it logs `waiting for the standby`, rejects nothing and

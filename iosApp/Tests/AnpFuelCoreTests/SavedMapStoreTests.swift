@@ -32,6 +32,24 @@ final class SavedMapStoreTests: XCTestCase {
         }
     }
 
+    func testAChargerIsKeptWithTheCommunityAsItsSourceAndASecondTapRemovesIt() throws {
+        try withDirectory { directory in
+            let guest = try scope(SavedMapScope.guest)
+            let storage = SavedMapStore(directory: directory)
+            let point = try SavedGeoPoint(latitudeMicro: 10, longitudeMicro: 20)
+            func toggle(_ id: String) throws -> SavedMapInventory {
+                try storage.toggleStation(
+                    id: id, name: "Example charger", point: point, source: .community, note: nil, nowMillis: 1, in: guest
+                )
+            }
+            let saved = try toggle(stationId)
+            XCTAssertEqual(saved.places.first?.source, .community)
+            XCTAssertTrue(saved.hasStation(stationId))
+            XCTAssertThrowsError(try toggle("ocm-12345"), "The catalog may hold an id that cannot be saved.")
+            XCTAssertFalse(try toggle(stationId).hasStation(stationId))
+        }
+    }
+
     func testPurgingAGuestOriginKeepsOtherOwnedPartitions() throws {
         try withDirectory { directory in
             let old = try scope(SavedMapScope.guest)

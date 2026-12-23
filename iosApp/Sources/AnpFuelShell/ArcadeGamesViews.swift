@@ -31,6 +31,13 @@ private extension ArcadeGame {
     }
 }
 
+private extension ButtonStyle where Self == AbastevoButtonStyle {
+    /// The games' buttons are a little rounder than those of the pages.
+    static func arcade(_ kind: AbastevoButtonStyle.Kind, minHeight: CGFloat = 48) -> AbastevoButtonStyle {
+        AbastevoButtonStyle(kind: kind, wide: true, radius: 14, minHeight: minHeight)
+    }
+}
+
 private func localBest(_ score: Int) -> String {
     String(format: String(localized: "android.games_local_best"), locale: Locale.current, score)
 }
@@ -92,7 +99,7 @@ private struct ArcadeGameList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ArcadeBadge(icon: "sports_esports", size: 28, corner: 16)
             }
-            Text(String(localized: "android.games_no_rank")).font(.labelMedium)
+            Text(String(localized: "android.games_no_rank")).font(.labelMedium).foregroundStyle(AbastevoTheme.primary(scheme))
             let columns = width == .regular
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
                 : AnyLayout(VStackLayout(spacing: 16))
@@ -129,7 +136,7 @@ private struct ArcadeGameList: View {
                         title: String(format: String(localized: "android.games_choose"), locale: Locale.current, game.title)
                     )
                 }
-                .buttonStyle(.abastevoWideFilled)
+                .buttonStyle(.arcade(.filled))
                 .accessibilityIdentifier("games_choose_" + game.rawValue)
             }
             .padding(16)
@@ -147,7 +154,7 @@ private struct ArcadeGameList: View {
                 viewModel.saveGames(games)
             }
         ))
-        .frame(minHeight: 52)
+        .frame(minHeight: 56)
         .padding(.horizontal, 8)
     }
 }
@@ -162,7 +169,7 @@ private struct ArcadeBadge: View {
         AbIcon(icon, size: size)
             .foregroundStyle(AbastevoTheme.primary(scheme))
             .padding(corner - 4)
-            .background(AbastevoTheme.cardBackground(scheme), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .background(AbastevoTheme.primaryContainer(scheme), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -174,7 +181,7 @@ private struct ArcadeButtonLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             AbIcon(icon, size: 20)
-            Text(title)
+            Text(title).multilineTextAlignment(.center)
         }
     }
 }
@@ -282,7 +289,7 @@ private struct ArcadePlayPage: View {
                 Button(action: play.start) {
                     ArcadeButtonLabel(icon: "play_arrow", title: String(localized: "android.games_start"))
                 }
-                .buttonStyle(.abastevoWideFilled)
+                .buttonStyle(.arcade(.filled, minHeight: 52))
                 .accessibilityIdentifier("games_start")
             case .paused:
                 heading("pause", String(localized: "android.games_paused"))
@@ -290,12 +297,12 @@ private struct ArcadePlayPage: View {
                 Button(action: play.resume) {
                     ArcadeButtonLabel(icon: "play_arrow", title: String(localized: "android.games_continue"))
                 }
-                .buttonStyle(.abastevoWideFilled)
+                .buttonStyle(.arcade(.filled, minHeight: 52))
                 .accessibilityIdentifier("games_resume")
                 Button(action: restart) {
                     ArcadeButtonLabel(icon: "refresh", title: String(localized: "android.games_restart"))
                 }
-                .buttonStyle(.abastevoWideOutlined)
+                .buttonStyle(.arcade(.outlined))
             case .finished:
                 heading("emoji_events", String(localized: "android.games_finish"))
                 finished
@@ -326,12 +333,12 @@ private struct ArcadePlayPage: View {
         Text(localBest(viewModel.games.best(game))).font(.titleMedium)
         if saveFailed {
             Text(String(localized: "android.games_save_failed")).font(.bodyLarge)
-            Button(String(localized: "android.games_retry_save"), action: save).buttonStyle(.abastevoWideOutlined)
+            Button(String(localized: "android.games_retry_save"), action: save).buttonStyle(.arcade(.outlined))
         }
         Button(action: restart) {
             ArcadeButtonLabel(icon: "refresh", title: String(localized: "android.games_restart"))
         }
-        .buttonStyle(.abastevoWideFilled)
+        .buttonStyle(.arcade(.filled, minHeight: 52))
         .accessibilityIdentifier("games_restart")
     }
 
@@ -367,7 +374,7 @@ private struct ArcadePlayPage: View {
             Button(action: play.pause) {
                 ArcadeButtonLabel(icon: "pause", title: String(localized: "android.games_pause"))
             }
-            .buttonStyle(.abastevoWideOutlined)
+            .buttonStyle(.arcade(.outlined))
             .accessibilityIdentifier("games_pause")
         }
     }
@@ -382,7 +389,7 @@ private struct ArcadePlayPage: View {
             .foregroundStyle(AbastevoTheme.primary(scheme))
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(AbastevoTheme.cardBackground(scheme), in: shape)
+            .background(AbastevoTheme.primaryContainer(scheme), in: shape)
             .contentShape(shape)
         }
         .buttonStyle(.plain)

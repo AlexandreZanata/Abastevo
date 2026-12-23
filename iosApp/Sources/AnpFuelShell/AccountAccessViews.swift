@@ -26,19 +26,77 @@ enum AccountAccessCopy {
         case .reauthenticationRequired: return String(localized: "android.auth_error_fresh_login")
         case .emailLoginRetired: return String(localized: "auth.error.email_login_retired")
         case .throttled: return String(localized: "auth.error.throttled")
+        case .mailDelivery: return String(localized: "android.auth_error_mail_delivery")
+        case .codeCooldown: return String(localized: "android.auth_error_code_cooldown")
+        case .providerEmailInUse: return String(localized: "android.auth_error_provider_email_in_use")
+        case .revendasRenewal: return String(localized: "android.auth_error_revendas_renewal")
+        case .pautaRenewal: return String(localized: "android.auth_error_pauta_renewal")
+        case .appleNotStarted: return String(localized: "auth.apple.startFailed")
+        case .appleWithoutToken: return String(localized: "auth.apple.tokenMissing")
+        case .appleUnavailable: return String(localized: "auth.apple.deviceUnavailable")
+        case .keyAccountActive: return String(localized: "auth.apple.keyAccountActive")
         case .unknown: return String(localized: "android.auth_error_unknown")
         }
     }
 }
 
-/// Shows a refusal below a form, in the error color.
+/// Shows a refusal below a form, in the error color, with a way to put it away.
 struct AccountAccessErrorSection: View {
     let error: AccountAccessError?
+    let dismiss: () -> Void
 
     var body: some View {
-        if let error {
-            PageNotice(text: AccountAccessCopy.message(for: error), isError: true)
+        if let error { AccountAccessProblem(text: AccountAccessCopy.message(for: error), dismiss: dismiss) }
+    }
+}
+
+/// VoiceOver goes to the text when it shows, as Android's live region reads it.
+struct AccountAccessProblem: View {
+    @Environment(\.colorScheme) private var scheme
+    @AccessibilityFocusState private var focused: Bool
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        Text(text)
+            .font(.bodyMedium)
+            .foregroundStyle(AbastevoTheme.error(scheme))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityFocused($focused)
+            .onAppear { focused = true }
+        Button(String(localized: "android.action_dismiss"), action: dismiss).buttonStyle(.abastevoWideOutlined)
+    }
+}
+
+/// Mark and wordmark over the sign-in choices.
+struct AccountAccessHeading: View {
+    @Environment(\.colorScheme) private var scheme
+    var signUp = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                AbastevoMark(size: 40)
+                Image("abastevo_wordmark")
+                    .renderingMode(scheme == .dark ? .template : .original)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.white)
+                    .frame(width: 148)
+                    .accessibilityLabel(String(localized: "android.auth_brand_wordmark"))
+            }
+            Text(signUp ? String(localized: "android.auth_create_account") : String(localized: "android.auth_signup_heading"))
+                .font(.headlineSmall)
+                .accessibilityAddTraits(.isHeader)
+            if !signUp {
+                Text(String(localized: "android.auth_entry_benefits"))
+                    .font(.bodyMedium)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+            }
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
     }
 }
 
@@ -50,12 +108,11 @@ struct IssuedKeySection: View {
     let onContinue: () -> Void
 
     var body: some View {
-        FormCard(spacing: 8) {
-            Text(issued.recovered ? String(localized: "android.auth_new_key_title") : String(localized: "android.auth_key_issued_title"))
-                .font(.titleMedium)
-                .accessibilityAddTraits(.isHeader)
-            Text(warning).font(.bodyMedium)
-        }
+        AccountStatusCard(
+            title: issued.recovered
+                ? String(localized: "android.auth_new_key_title") : String(localized: "android.auth_key_issued_title"),
+            subtitle: warning
+        )
         AccountKeyCard(access: access, backup: issued.backup)
         Button(String(localized: "android.auth_saved_enter"), action: onContinue)
             .buttonStyle(.abastevoWideFilled)
@@ -85,25 +142,25 @@ struct AccountCodeJourneyView: View {
             FormCard {
                 if journey == .recoveryEmail && !access.freshProofAccepted {
                     AccountReauthenticationSection(viewModel: viewModel, access: access)
+                } else if access.codeSent {
+                    codeSection
                 } else {
-                    if journey == .signUp && !access.codeSent {
-                        GoogleSignInControl(viewModel: viewModel, access: access, mode: .registration)
-                        RowDivider()
-                    }
                     addressSection
-                    if access.codeSent {
-                        RowDivider()
-                        codeSection
-                    }
                 }
-                AccountAccessErrorSection(error: access.error)
-                if viewModel.isAuthWorking { ProgressView().frame(maxWidth: .infinity) }
+                AccountAccessErrorSection(error: access.error) { access.clearError() }
+                if viewModel.isAuthWorking {
+                    DownloadBar(fraction: nil)
+                } else {
+                    Button(String(localized: "android.action_back")) { dismiss() }.buttonStyle(.abastevoWideOutlined)
+                }
             }
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
-        .pageTitle(title)
+        .scrollDismissesKeyboard(.interactively)
+        .pageTitle(String(localized: "android.auth_title"))
         .onAppear {
             // Only the first appearance starts the journey; returning from the Apple sheet keeps it.
             if !started {
@@ -111,71 +168,83 @@ struct AccountCodeJourneyView: View {
                 access.begin(journey)
             }
         }
+        // Google answered from this page and its name is confirmed on the first one.
+        .onChange(of: access.asksName(on: viewModel)) { _, asks in if asks { dismiss() } }
     }
 
-    private var title: String {
+    @ViewBuilder
+    private var addressSection: some View {
         switch journey {
-        case .signUp: return String(localized: "android.auth_create_account")
-        case .recovery: return String(localized: "android.auth_lost_key")
-        case .recoveryEmail: return String(localized: "android.auth_recovery_email_title")
+        case .signUp:
+            AccountAccessHeading(signUp: true)
+            if GoogleSignInControl.isConfigured {
+                GoogleSignInControl(viewModel: viewModel, access: access, mode: .registration)
+                RowDivider()
+                Text(String(localized: "android.auth_signup_with_email")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            }
+            nameField
+        case .recovery:
+            heading(String(localized: "android.auth_lost_key"))
+            hint(String(localized: "android.auth_recovery_address_hint"))
+        case .recoveryEmail:
+            heading(String(localized: "android.auth_recovery_email_title"))
+        }
+        emailField
+        Button(String(localized: "auth.send_code")) { access.requestCode(for: journey) }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(viewModel.isAuthWorking || !access.canRequestCode(for: journey))
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            FormField(String(localized: "android.auth_public_name"), text: $access.form.name)
+                .textContentType(.name)
+                .autocorrectionDisabled()
+                .submitLabel(.next)
+            Text(String(localized: "android.auth_name_helper")).font(.bodySmall).foregroundStyle(.secondary)
         }
     }
 
-    private var addressSection: some View {
-        Group {
-            if journey == .recovery {
-                Text(String(localized: "android.auth_recovery_address_hint")).font(.bodyMedium).foregroundStyle(.secondary)
-            }
-            if journey == .signUp {
-                FormField(String(localized: "android.auth_public_name"), text: $access.form.name)
-                    .textContentType(.name)
-                    .autocorrectionDisabled()
-                Text(String(localized: "android.auth_name_helper"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            }
+    private var emailField: some View {
+        VStack(alignment: .leading, spacing: 4) {
             FormField(String(localized: "android.auth_email_label"), text: $access.form.email)
                 .keyboardType(.emailAddress)
                 .textContentType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.send)
+                .onSubmit { access.requestCode(for: journey) }
             if journey != .recovery {
-                Text(String(localized: "android.auth_email_helper"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            }
-            if !access.codeSent {
-                Button { access.requestCode(for: journey) } label: {
-                    Text(String(localized: "auth.send_code")).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.abastevoFilled)
-                .disabled(viewModel.isAuthWorking || !access.canRequestCode(for: journey))
+                Text(String(localized: "android.auth_email_helper")).font(.bodySmall).foregroundStyle(.secondary)
             }
         }
     }
 
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.headlineSmall).accessibilityAddTraits(.isHeader)
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text).font(.bodyMedium).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
     private var codeSection: some View {
-        Group {
-            Text(String(localized: "android.auth_email_verification_title"))
-                .font(.headlineSmall)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.auth_email_check_inbox"))
-                .font(.bodyMedium)
-            if journey == .recovery {
-                Text(String(localized: "android.auth_recovery_warning")).font(.bodyMedium).foregroundStyle(.secondary)
-            }
-            FormField(String(localized: "android.auth_code_label"), text: codeBinding)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
-            Button { access.verifyCode(for: journey) { dismiss() } } label: {
-                Text(String(localized: "android.auth_verify_code")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.abastevoFilled)
+        heading(String(localized: "android.auth_email_verification_title"))
+        hint(String(localized: "android.auth_email_check_inbox"))
+        if journey == .recovery { hint(String(localized: "android.auth_recovery_warning")) }
+        FormField(String(localized: "android.auth_code_label"), text: codeBinding)
+            .keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+        Button(String(localized: "android.auth_verify_code")) { access.verifyCode(for: journey) { dismiss() } }
+            .buttonStyle(.abastevoWideFilled)
             .disabled(viewModel.isAuthWorking || !access.canVerifyCode)
-            Button { access.requestCode(for: journey) } label: { Text(resendLabel).frame(maxWidth: .infinity) }
-                .buttonStyle(.abastevoOutlined)
-                .disabled(viewModel.isAuthWorking || access.form.resendSeconds > 0)
-        }
+        Button(resendLabel) { access.requestCode(for: journey) }
+            .buttonStyle(.abastevoWideOutlined)
+            .disabled(viewModel.isAuthWorking || access.form.resendSeconds > 0)
+        Button(String(localized: "android.auth_change_email")) { access.changeCodeAddress() }
+            .buttonStyle(.abastevoWideOutlined)
+            .disabled(viewModel.isAuthWorking)
     }
 
     private var resendLabel: String {
@@ -199,14 +268,13 @@ struct AccountReauthenticationSection: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var access: AccountAccessModel
 
+    private var providers: Set<String> { access.profile?.providers ?? [] }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "android.auth_reauthenticate_title"))
-                .font(.titleMedium)
+                .font(.headlineSmall)
                 .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.auth_error_fresh_login"))
-                .font(.bodyMedium)
-                .foregroundStyle(.secondary)
             if access.profile?.hasAccountKey != false {
                 FormField(String(localized: "android.auth_key_label"), text: $access.keyEntry, isSecure: true)
                     .textInputAutocapitalization(.never)
@@ -217,10 +285,14 @@ struct AccountReauthenticationSection: View {
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(viewModel.isAuthWorking || access.keyEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            if access.profile?.providers.contains(PortableAuth.providerGoogle) == true {
-                GoogleSignInControl(viewModel: viewModel, access: access, mode: .reauthenticate)
+            if providers.contains(PortableAuth.providerGoogle) {
+                if GoogleSignInControl.isConfigured {
+                    GoogleSignInControl(viewModel: viewModel, access: access, mode: .reauthenticate)
+                } else if access.profile?.hasAccountKey == false, !providers.contains(PortableAuth.providerApple) {
+                    Text(String(localized: "android.auth_google_proof_unavailable")).font(.bodyMedium).foregroundStyle(.secondary)
+                }
             }
-            if access.profile?.providers.contains(PortableAuth.providerApple) == true {
+            if providers.contains(PortableAuth.providerApple) {
                 AppleReauthenticationButton(viewModel: viewModel, access: access)
             }
         }
@@ -263,104 +335,63 @@ struct AppleReauthenticationButton: View {
     }
 }
 
-/// Public name and recovery e-mail of the signed-in account.
-struct AccountProfileSection: View {
-    @ObservedObject var viewModel: AppStateViewModel
-    @ObservedObject var access: AccountAccessModel
-
-    var body: some View {
-        PageSection {
-            if let profile = access.profile {
-                if !profile.profileComplete && profile.providers.contains(PortableAuth.providerGoogle) {
-                    Text(String(localized: "auth.google.confirm_name")).font(.titleMedium)
-                }
-                Text(String(localized: "android.auth_public_name")).font(.titleMedium)
-                Text(profile.publicName)
-                NavigationLink {
-                    PublicNameEditView(viewModel: viewModel, access: access, initialName: profile.name ?? access.pendingGoogleName)
-                } label: {
-                    Text(String(localized: "android.auth_edit_name"))
-                }
-                .buttonStyle(.abastevoText)
-                RowDivider()
-                Text(String(localized: "android.auth_recovery_email_title")).font(.titleMedium)
-                if let hint = profile.recoveryEmailHint { Text(hint) }
-                NavigationLink {
-                    AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recoveryEmail)
-                } label: {
-                    Text(profile.recoveryEmailHint == nil
-                         ? String(localized: "android.auth_add_recovery_email")
-                         : String(localized: "android.auth_change_email"))
-                }
-                .buttonStyle(.abastevoText)
-                if profile.providers.contains(PortableAuth.providerGoogle) {
-                    RowDivider()
-                    Text(String(localized: "android.auth_google_linked"))
-                } else if !needsLinkProof {
-                    RowDivider()
-                    GoogleSignInControl(viewModel: viewModel, access: access, mode: .link)
-                }
-            } else if access.isLoadingProfile {
-                ProgressView()
-            } else if let error = access.profileError {
-                Text(AccountAccessCopy.message(for: error))
-                    .foregroundStyle(.secondary)
-                Button(String(localized: "android.action_retry")) {
-                    access.loadProfile()
-                }
-                .disabled(viewModel.isAuthWorking)
-            }
-        } header: {
-            Text(String(localized: "android.profile_account_section"))
-        } footer: {
-            if let profile = access.profile, profile.hasAccountKey,
-               profile.name == nil || profile.recoveryEmailHint == nil {
-                Text(String(localized: "android.auth_protect_copy"))
-            }
-        }
-        if let profile = access.profile, !profile.providers.contains(PortableAuth.providerGoogle), needsLinkProof {
-            FormCard { AccountReauthenticationSection(viewModel: viewModel, access: access) }
-            AccountAccessErrorSection(error: access.error)
-        }
-    }
-
-    private var needsLinkProof: Bool {
-        if case .needsRefresh = viewModel.authFlowState { return true }
-        return access.googleLinkNeedsProof
-    }
-}
-
 /// Edits the public name shown on comments and as the default forum author name.
 struct PublicNameEditView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var access: AccountAccessModel
+    let initialName: String
+
+    var body: some View {
+        CardPage {
+            PublicNameForm(viewModel: viewModel, access: access, initialName: initialName, leave: { dismiss() }, onSaved: { dismiss() })
+        }
+        .pageTitle(String(localized: "android.account_screen_title"))
+    }
+}
+
+/// The name of an account. Without a way to leave it confirms the name of a new Google account, as Android's last step.
+struct PublicNameForm: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var access: AccountAccessModel
+    let leave: (() -> Void)?
+    let onSaved: () -> Void
     @State private var name: String
 
-    init(viewModel: AppStateViewModel, access: AccountAccessModel, initialName: String) {
+    init(
+        viewModel: AppStateViewModel, access: AccountAccessModel, initialName: String,
+        leave: (() -> Void)? = nil, onSaved: @escaping () -> Void
+    ) {
         self.viewModel = viewModel
         self.access = access
+        self.leave = leave
+        self.onSaved = onSaved
         _name = State(initialValue: initialName)
     }
 
     var body: some View {
-        CardPage {
-            PageSection {
+        FormCard {
+            Text(leave == nil ? String(localized: "android.auth_confirm_public_name") : String(localized: "android.auth_edit_name"))
+                .font(.headlineSmall)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 4) {
                 FormField(String(localized: "android.auth_public_name"), text: $name)
                     .textContentType(.name)
                     .autocorrectionDisabled()
-            } footer: {
-                Text(String(localized: "android.auth_name_helper"))
+                Text(String(localized: "android.auth_name_helper")).font(.bodySmall).foregroundStyle(.secondary)
             }
-            Button(String(localized: "android.auth_save_name")) {
-                access.saveName(name) { dismiss() }
+            Button(String(localized: "android.auth_save_name")) { access.saveName(name, onSaved: onSaved) }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(viewModel.isAuthWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            AccountAccessErrorSection(error: access.error) { access.clearError() }
+            if viewModel.isAuthWorking {
+                DownloadBar(fraction: nil)
+            } else if let leave {
+                Button(String(localized: "android.action_back"), action: leave).buttonStyle(.abastevoWideOutlined)
             }
-            .buttonStyle(.abastevoWideFilled)
-            .disabled(viewModel.isAuthWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            AccountAccessErrorSection(error: access.error)
         }
-        .pageTitle(String(localized: "android.auth_edit_name"))
         .onAppear { access.clearError() }
+        .onChange(of: name) { _, _ in access.clearError() }
     }
 }
 
@@ -473,15 +504,19 @@ struct GoogleSignInControl: View {
     let mode: GoogleLoginMode
     #if os(iOS) && canImport(AuthenticationServices) && canImport(UIKit)
     @StateObject private var browser = GoogleAuthenticationBrowser()
-    @AccessibilityFocusState private var messageFocused: Bool
 
-    private var configuration: GoogleClientConfiguration? {
+    private static let configuration: GoogleClientConfiguration? = {
         guard let ios = Bundle.main.object(forInfoDictionaryKey: "AbastevoGoogleIOSClientID") as? String,
               let server = Bundle.main.object(forInfoDictionaryKey: "AbastevoGoogleServerClientID") as? String else {
             return nil
         }
         return GoogleClientConfiguration(ios: ios, server: server)
-    }
+    }()
+
+    /// A build without its client IDs shows nothing of Google, as on Android.
+    static var isConfigured: Bool { configuration != nil }
+    #else
+    static let isConfigured = false
     #endif
 
     var body: some View {
@@ -489,7 +524,7 @@ struct GoogleSignInControl: View {
         let context = access.googleContext(for: mode)
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                guard let configuration, let context else { return }
+                guard let configuration = Self.configuration, let context else { return }
                 browser.start(configuration, context: context, access: access)
             } label: {
                 HStack(spacing: 10) {
@@ -507,31 +542,25 @@ struct GoogleSignInControl: View {
                 .foregroundStyle(Color(red: 0.12, green: 0.12, blue: 0.12))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(.white, in: RoundedRectangle(cornerRadius: 20))
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color(white: 0.45), lineWidth: 1))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0x747775), lineWidth: 1))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(configuration == nil || context == nil || browser.working)
+            .disabled(context == nil || browser.working)
             .background(GoogleWindowReference(browser: browser).allowsHitTesting(false))
             if browser.working {
                 ProgressView()
                 Button(String(localized: "android.action_cancel")) { browser.stop() }
                     .buttonStyle(.borderless)
             }
-            if configuration == nil {
-                Text(String(localized: "auth.google.unconfigured")).font(.bodySmall).foregroundStyle(.secondary)
-            } else if viewModel.isOfflineSimulation || viewModel.snapshot.apiEnvironment != .staging {
+            if viewModel.isOfflineSimulation || viewModel.snapshot.apiEnvironment != .staging {
                 Text(AccountAccessCopy.message(for: .offline)).font(.bodySmall).foregroundStyle(.secondary)
             } else if let message = browser.message {
-                Text(message).foregroundStyle(.red)
-                    .accessibilityFocused($messageFocused)
-                    .onAppear { messageFocused = true }
-                Button(String(localized: "android.feed_close")) { browser.message = nil }
-                    .buttonStyle(.borderless)
-            } else if mode == .login || mode == .registration {
-                Text(String(localized: "auth.google.existing_key")).font(.bodySmall).foregroundStyle(.secondary)
+                AccountAccessProblem(text: message) { browser.message = nil }
+            } else if mode == .registration {
+                Text(String(localized: "android.auth_google_existing_key_hint")).font(.bodyMedium).foregroundStyle(.secondary)
             }
         }
         .onDisappear { browser.stop() }

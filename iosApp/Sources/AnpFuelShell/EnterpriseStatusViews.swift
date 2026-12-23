@@ -71,7 +71,7 @@ struct EnterpriseCompanyHeader: View {
             if !summary.offersNewWork {
                 Text(EnterpriseStatusLabels.title(summary.status))
                     .font(.labelLarge)
-                    .foregroundStyle(AbastevoTheme.errorRed)
+                    .enterpriseError()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -94,6 +94,60 @@ struct EnterpriseSyncLines: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct EnterpriseErrorColour: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(AbastevoTheme.error(scheme))
+    }
+}
+
+extension View {
+    /// The error colour of the theme, which is lighter on dark cards.
+    func enterpriseError() -> some View { modifier(EnterpriseErrorColour()) }
+}
+
+/// The records on this device cannot be shown now. A new check of the account and company, and of the records kept here,
+/// is the only way on.
+struct EnterpriseRetryCard: View {
+    let message: String
+    let retryTitle: String
+    let retry: () -> Void
+
+    var body: some View {
+        FormCard(spacing: 8) {
+            Text(message)
+            Button(retryTitle, action: retry).buttonStyle(.abastevoWideFilled)
+        }
+    }
+}
+
+/// The photos of one record, each with its own state (Android `AttachmentRows`).
+struct EnterprisePhotoRows: View {
+    let photos: [EnterpriseAttachmentItem]
+    var orphan = false
+
+    var body: some View {
+        if !photos.isEmpty {
+            Text(String(localized: "android.enterprise_receipts_photos")).font(.labelLarge)
+            ForEach(photos) { photo in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(String(format: String(localized: "android.enterprise_receipts_photo_status"), locale: Locale.current,
+                                Int64(number(photo)), EnterpriseCoordinator.attachmentLabel(photo, orphan: orphan)))
+                    if let reason = EnterpriseCoordinator.attachmentReason(photo) {
+                        Text(String(localized: "android.enterprise_receipts_reason", defaultValue: "Reason: \(reason)"))
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func number(_ photo: EnterpriseAttachmentItem) -> Int {
+        (photos.firstIndex { $0.id == photo.id } ?? 0) + 1
     }
 }
 

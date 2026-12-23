@@ -259,6 +259,9 @@ public extension CommunityWriteClient {
     func ownerHelpfulness(
         for reference: CommunityContributionReference, ownerScope: String
     ) async throws -> CommunityHelpfulnessTally {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return InterfaceTestData.tally(for: reference) }
+#endif
         guard reference.isValid, ownerScope.hasPrefix("account:"), transport.ownerScope() == ownerScope else {
             throw CommunityWriteError.signInRequired
         }

@@ -13,25 +13,10 @@ extension AppStateViewModel {
     }
 }
 
-@MainActor
-struct StationQualityCard: View {
-    @ObservedObject var viewModel: AppStateViewModel
-    let station: StationRecord
-    let fuel: FuelProduct
-
-    var body: some View {
-        EnergiaCard {
-            Text(String(localized: "station.quality.title")).font(.titleMedium)
-            NavigationLink(String(localized: "android.quality_entry")) {
-                StationQualityView(viewModel: viewModel, station: station, fuel: fuel)
-            }
-            .buttonStyle(.abastevoWideOutlined)
-        }
-    }
-}
-
+/// The ANP quality programme for one station and fuel, block by block as Android's `QualityScreen`.
 @MainActor
 struct StationQualityView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let station: StationRecord
     @State private var fuel: FuelProduct
@@ -49,6 +34,7 @@ struct StationQualityView: View {
     @State private var catalogLoading = false
     @State private var catalogFailed = false
     @State private var detail: Detail?
+    @State private var showPeriods = false
 
     private struct Input: Equatable {
         let scope: QualityReadScope
@@ -79,73 +65,32 @@ struct StationQualityView: View {
               selection: QualitySelection(stationId: station.id, fuel: fuel, revisionId: revision))
     }
 
+    /// Nothing of another station, fuel or period shows while a new one is read.
+    private var current: QualitySummary? { loadedInput == input ? summary : nil }
+
     var body: some View {
-        CardPage {
-            Text(station.name).font(.titleMedium)
-            NavigationLink(String(localized: "android.quality_reports_entry")) {
-                QualityReportScreen(viewModel: viewModel, target: QualityReportTarget(stationId: station.id, fuel: fuel))
-            }
-            ChipPicker(
-                title: String(localized: "android.vehicle_fuel_product_label"), values: FuelProduct.allCases, selection: $fuel
-            ) { $0.localizedName }
-            PageSection {
-                Text(String(localized: "android.quality_score_unavailable")).foregroundStyle(.secondary)
-                if let summary, loadedInput == input {
-                    summaryDetails(summary)
-                }
-                if loading {
-                    ProgressView()
-                }
-                if failure {
-                    Text(String(localized: "android.quality_unavailable")).foregroundStyle(.secondary)
-                    Button(String(localized: "android.action_retry")) { Task { await load() } }
+        CardPage(spacing: 16) {
+            header
+            FlowRow {
+                ForEach(FuelProduct.allCases) { product in
+                    PillButton(title: product.localizedName, selected: product == fuel) { fuel = product }
                 }
             }
-            PageSection(String(localized: "android.quality_periods")) {
-                CardPicker(String(localized: "android.quality_periods"), selection: $revision) {
-                    Text(String(localized: "android.quality_current")).tag(nil as String?)
-                    ForEach(revisions.filter(\.isSelectable)) { item in
-                        Text(item.edition).tag(Optional(item.id))
-                    }
-                }
-                .disabled(catalogLoading)
-                if catalogFailed {
-                    Text(String(localized: "android.quality_revisions_unavailable")).foregroundStyle(.secondary)
-                    Button(String(localized: "android.action_retry")) { Task { await loadRevisions() } }
-                }
-                if revisionCursor != nil {
-                    Button(String(localized: "android.quality_more_periods")) { Task { await loadRevisions(next: true) } }
-                        .disabled(catalogLoading)
-                }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(String(localized: "android.vehicle_fuel_product_label"))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(String(localized: "android.quality_score_unavailable")).font(.bodyMedium)
+                if let current { summaryDetails(current) }
+                Text(String(localized: "android.quality_aspect_note")).font(.bodySmall)
             }
-            if let page = assayPage, loadedInput == input {
-                Group {
-                    Text(String(localized: "android.quality_aspect_note")).font(.bodySmall).foregroundStyle(.secondary)
-                    if page.items.isEmpty {
-                        EmptyStateCard(message: String(localized: "android.quality_empty"))
-                    }
-                    ForEach(page.items) { assay in
-                        if let revision = page.lease?.revisionId {
-                            Button {
-                                detail = .sample(assay, revision: revision, fuel: fuel)
-                            } label: {
-                                FormCard { QualityAssayRow(assay: assay) }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    if let cursor = page.nextCursor {
-                        Button(String(localized: "android.quality_more_assays")) { Task { await load(cursor: cursor) } }
-                            .disabled(loading)
-                    }
-                }
-            }
+            periods
+            if let page = assayPage, current?.lease.available == true { assays(page) }
         }
         .pageTitle(String(localized: "android.quality_title"))
         .task(id: input) { await load() }
         .task(id: viewModel.officialQualityScope) { await loadRevisions() }
         .refreshable { await load() }
-        .pageCover(item: $detail) { item in
+        .sheet(item: $detail) { item in
             NavigationStack {
                 switch item {
                 case .sample(let assay, let revision, let selectedFuel):
@@ -155,30 +100,100 @@ struct StationQualityView: View {
                     QualitySourceView(viewModel: viewModel, revision: revision)
                 }
             }
+            .presentationDetents([.medium, .large])
+            .abastevoDefaults()
         }
     }
 
-    @ViewBuilder private func summaryDetails(_ result: QualitySummary) -> some View {
-        if stale || result.stale {
-            Text(String(localized: "android.quality_stale")).foregroundStyle(.secondary)
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(String(localized: "android.quality_note")).font(.bodyMedium)
+            NavigationLink(String(localized: "android.quality_reports_entry")) {
+                QualityReportScreen(viewModel: viewModel, target: QualityReportTarget(stationId: station.id, fuel: fuel))
+            }
+            .buttonStyle(.abastevoOutlined)
+            if loading {
+                ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.a11y_loading"))
+            }
+            if failure {
+                Text(String(localized: "android.quality_unavailable"))
+                Button(String(localized: "android.action_retry")) { Task { await load() } }
+                    .buttonStyle(.abastevoOutlined)
+                    .disabled(loading)
+            }
+            if let current, stale || current.stale {
+                Text(String(localized: "android.quality_stale")).foregroundStyle(AbastevoTheme.error(scheme))
+            }
         }
+    }
+
+    @ViewBuilder
+    private var periods: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(String(localized: "android.quality_periods")) { showPeriods.toggle() }
+            if showPeriods {
+                Button(String(localized: "android.quality_current")) { choose(nil) }.buttonStyle(.abastevoText).disabled(loading)
+                if catalogFailed {
+                    Text(String(localized: "android.quality_revisions_unavailable"))
+                    Button(String(localized: "android.action_retry")) { Task { await loadRevisions() } }.buttonStyle(.abastevoText)
+                }
+                if catalogLoading { ProgressView().progressViewStyle(.linear) }
+                ForEach(revisions) { item in
+                    Button(item.edition + (item.isCurrentStream ? " • " + String(localized: "android.quality_current") : "")) { choose(item.id) }
+                        .accessibilityAddTraits(item.id == revision ? .isSelected : [])
+                        .disabled(!item.isSelectable || loading)
+                }
+                if revisionCursor != nil {
+                    Button(String(localized: "android.quality_more_periods")) { Task { await loadRevisions(next: true) } }
+                        .buttonStyle(.abastevoText)
+                        .disabled(catalogLoading)
+                }
+            }
+        }
+    }
+
+    private func choose(_ id: String?) {
+        revision = id
+        showPeriods = false
+    }
+
+    @ViewBuilder
+    private func assays(_ page: QualityPage<QualityAssay>) -> some View {
+        if page.items.isEmpty { Text(String(localized: "android.quality_empty")) }
+        ForEach(page.items) { assay in
+            if let revision = page.lease?.revisionId {
+                Button {
+                    detail = .sample(assay, revision: revision, fuel: fuel)
+                } label: {
+                    QualityAssayRow(assay: assay)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(AbastevoTheme.cardBackground(scheme))
+                        .abastevoCardOutline(AbastevoTheme.outline(scheme))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        VStack(spacing: 0) {
+            if let cursor = page.nextCursor {
+                Button(String(localized: "android.quality_more_assays")) { Task { await load(cursor: cursor) } }
+                    .buttonStyle(.abastevoWideFilled)
+            }
+            Button(String(localized: "android.quality_first_page")) { Task { await load() } }
+        }
+        .disabled(loading)
+    }
+
+    @ViewBuilder private func summaryDetails(_ result: QualitySummary) -> some View {
         if !result.lease.available {
             Text(String(localized: "android.quality_no_source"))
         } else {
             let edition = result.lease.edition
             let published = QualityDisplay.date(result.lease.publishedAt)
             Text(String(localized: "android.quality_edition", defaultValue: "Edition \(edition) · published \(published)"))
-            if result.lease.isCurrentStream == false {
-                Text(String(localized: "android.quality_historical")).foregroundStyle(.secondary)
-            }
+            if result.lease.isCurrentStream == false { Text(String(localized: "android.quality_historical")) }
             if let dimensions = result.sampleDimensions {
-                ForEach(dimensions, id: \.fuelProduct) { item in
-                    Text(String(localized: "android.quality_samples", defaultValue: "\(item.samples) samples · \(item.visits) visits"))
-                    Text(String(localized: "android.quality_verdicts", defaultValue: "\(item.conforming) conforming · \(item.nonconforming) nonconforming · \(item.unresolved) unresolved"))
-                    let first = QualityDisplay.date(item.oldestObservedOn)
-                    let last = QualityDisplay.date(item.newestObservedOn)
-                    Text(String(localized: "android.quality_sample_range", defaultValue: "From \(first) to \(last)"))
-                }
+                ForEach(dimensions, id: \.fuelProduct) { item in dimension(item) }
             } else {
                 Text(String(localized: "android.quality_pending_dimensions"))
             }
@@ -188,9 +203,17 @@ struct StationQualityView: View {
                 Text(String(localized: "android.quality_assay_count", defaultValue: "\(cell.count) assays · last on \(last)"))
             }
             if let edition = result.lease.revisionId {
-                Button(String(localized: "android.quality_source")) { detail = .provenance(edition) }
+                Button(String(localized: "android.quality_source")) { detail = .provenance(edition) }.buttonStyle(.abastevoText)
             }
         }
+    }
+
+    @ViewBuilder private func dimension(_ item: QualityDimensions) -> some View {
+        Text(String(localized: "android.quality_samples", defaultValue: "\(item.samples) samples · \(item.visits) visits")).font(.titleMedium)
+        Text(String(localized: "android.quality_verdicts", defaultValue: "\(item.conforming) conforming · \(item.nonconforming) nonconforming · \(item.unresolved) unresolved"))
+        let first = QualityDisplay.date(item.oldestObservedOn)
+        let last = QualityDisplay.date(item.newestObservedOn)
+        Text(String(localized: "android.quality_sample_range", defaultValue: "From \(first) to \(last)"))
     }
 
     private func load(cursor: String? = nil) async {
@@ -265,17 +288,19 @@ struct StationQualityView: View {
 }
 
 enum QualityDisplay {
+    /// A day, a time of the source without a zone, or an instant. What the source wrote otherwise shows as it is.
     static func date(_ text: String?) -> String {
-        guard let text else { return String(localized: "android.quality_unknown") }
+        guard let text, !text.isEmpty else { return String(localized: "android.quality_unknown") }
         if let day = AnpCalendar.parseIsoDay(text) {
             var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
             style.timeZone = .gmt
             return day.formatted(style)
         }
-        if let instant = ISO8601DateFormatter().date(from: text) {
-            return instant.formatted(date: .abbreviated, time: .omitted)
-        }
-        return String(localized: "android.quality_unknown")
+        let source = DateFormatter()
+        source.locale = Locale(identifier: "en_US_POSIX")
+        source.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        guard let instant = source.date(from: text) ?? ISO8601DateFormatter().date(from: text) else { return text }
+        return instant.formatted(date: .abbreviated, time: .shortened)
     }
 
     static func verdict(_ value: String) -> String {
@@ -291,8 +316,8 @@ private struct QualityAssayRow: View {
     let assay: QualityAssay
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(assay.assayRef).font(.titleMedium)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(assay.assayRef).font(.titleSmall).accessibilityAddTraits(.isHeader)
             let observed = QualityDisplay.date(assay.sourceObservedAt ?? assay.observedOn)
             Text(String(localized: "android.quality_observed", defaultValue: "Observed \(observed)"))
             let value = [assay.resultText, assay.unit].filter { !$0.isEmpty }.joined(separator: " ")
@@ -315,13 +340,10 @@ private struct QualitySampleView: View {
     @State private var failed = false
 
     var body: some View {
-        CardPage {
+        CardPage(spacing: 16) {
             if let sample {
-                if sample.stale {
-                    Text(String(localized: "android.quality_stale"))
-                }
+                if sample.stale { Text(String(localized: "android.quality_stale")) }
                 Text(String(localized: "android.quality_aspect_note"))
-                ForEach(sample.assays) { assay in FormCard { QualityAssayRow(assay: assay) } }
                 NavigationLink {
                     QualityReportScreen(
                         viewModel: viewModel,
@@ -330,16 +352,18 @@ private struct QualitySampleView: View {
                 } label: {
                     Text(String(localized: "android.quality_reports_link"))
                 }
+                .buttonStyle(.abastevoText)
+                ForEach(sample.assays) { assay in QualityAssayRow(assay: assay) }
             } else if failed {
-                EmptyStateCard(message: String(localized: "android.quality_unavailable"))
+                Text(String(localized: "android.quality_source_unavailable"))
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
         .rootPageTitle(String(localized: "android.quality_sample_title"))
         .toolbar {
-                ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
-            }
+            ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+        }
         .task(id: viewModel.officialQualityScope) {
             sample = nil
             failed = false
@@ -361,27 +385,30 @@ private struct QualitySourceView: View {
     @State private var failed = false
 
     var body: some View {
-        CardPage {
+        CardPage(spacing: 16) {
             if let source {
                 if source.stale { Text(String(localized: "android.quality_stale")) }
                 ForEach(source.resources) { resource in
-                    FormCard {
-                        if let member = resource.memberName, !member.isEmpty { Text(member).font(.titleMedium) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let member = resource.memberName, !member.isEmpty {
+                            Text(String(format: String(localized: "android.quality_provenance"), member))
+                        }
                         Text(String(localized: "android.quality_hash", defaultValue: "SHA-256: \(resource.sha256)"))
                             .font(.bodySmall)
-                        Link(String(localized: "android.quality_source"), destination: resource.url)
+                            .textSelection(.enabled)
+                        Link(String(localized: "android.quality_source"), destination: resource.url).buttonStyle(.abastevoText)
                     }
                 }
             } else if failed {
-                EmptyStateCard(message: String(localized: "android.quality_unavailable"))
+                Text(String(localized: "android.quality_source_unavailable"))
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
         .rootPageTitle(String(localized: "android.quality_source"))
         .toolbar {
-                ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
-            }
+            ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+        }
         .task(id: viewModel.officialQualityScope) {
             source = nil
             failed = false

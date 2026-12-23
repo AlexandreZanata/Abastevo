@@ -54,6 +54,27 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("PublishedDocuments.json in Resources", pbx)
         self.assertIn("Resources/PublishedDocuments.json", (IOS_ROOT / "project.yml").read_text(encoding="utf-8"))
 
+    def test_road_costs_ship_the_android_seeds_and_pictograms(self):
+        project = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        manifest = (IOS_ROOT / "project.yml").read_text(encoding="utf-8")
+        for name in ("tolls", "operators"):
+            asset = ROOT / f"data/src/main/assets/road-costs/{name}.seed"
+            self.assertTrue(json.loads(asset.read_text(encoding="utf-8"))[name])
+            self.assertFalse(any(IOS_ROOT.rglob(asset.name)))
+            source_path = "../" + asset.relative_to(ROOT).as_posix()
+            self.assertIn(f'path = "{source_path}"; sourceTree = SOURCE_ROOT;', project)
+            # The app and its core tests, which read every shipped row.
+            self.assertEqual(manifest.count(f"path: {source_path}"), 2)
+            self.assertEqual(len(re.findall(rf"^\s*[A-F0-9]{{24}} /\* {name}\.seed in Resources \*/,", project, re.M)), 2)
+        artwork = IOS_ROOT / "Assets.xcassets/Artwork"
+        for kind in ("plaza", "free_flow"):
+            symbol = f"abastevo-toll-{kind.replace('_', '-')}"
+            for name, source in (
+                (f"ic_map_toll_{kind}", ROOT / f"docs/assets/map-icons/ic_map_toll_{kind}.svg"),
+                (f"ic_map_toll_{kind}_selected", ROOT / f"maps/style/symbols/{symbol}-selected.svg"),
+            ):
+                self.assertEqual((artwork / f"{name}.imageset/{name}.svg").read_bytes(), source.read_bytes())
+
     def test_city_picker_and_onboarding_share_the_android_ibge_asset(self):
         asset = ROOT / "data/src/main/assets/ibge_municipalities.json"
         rows = json.loads(asset.read_text(encoding="utf-8"))
@@ -70,23 +91,27 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^\s*[A-F0-9]{24} /\* ibge_municipalities\.json in Resources \*/,", project, re.M)), 2)
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")
-        onboarding = (shell / "OnboardingAndTermsViews.swift").read_text(encoding="utf-8")
+        picker = (shell / "LocationPickerView.swift").read_text(encoding="utf-8")
+        onboarding = (shell / "OnboardingViews.swift").read_text(encoding="utf-8")
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
         root = (shell / "AnpFuelApp.swift").read_text(encoding="utf-8")
         # First run and Explore share a single manual picker, including the state filter.
-        self.assertIn("finish(openPicker: true)", onboarding)
+        self.assertIn("viewModel.chooseSetupCity()", onboarding)
+        setup = state[state.index("func chooseSetupCity()"):state.index("func finishSetup(")]
+        self.assertIn("finishSetup(openPicker: true)", setup)
+        self.assertIn("activeSheet = .locationPicker", setup)
         self.assertIn("if openPicker { activeSheet = .locationPicker }", state)
         self.assertIn("case .locationPicker:", root)
         self.assertIn("LocationPickerSheetView(viewModel: viewModel, linkedCity: linkedCity)", root)
         self.assertIn("viewModel.municipalityCatalog.linkedCity(state: state, slug: slug)", root)
-        self.assertIn("query = linkedCity.name", explore)
-        self.assertIn("viewModel.selectMunicipality(city)", explore)
+        self.assertIn("query = linkedCity.name", picker)
+        self.assertIn("viewModel.selectMunicipality(city)", picker)
         link_handler = root[root.index("private func openPublicLink"):root.index("public init(viewModel:")]
         self.assertNotIn("selectMunicipality(", link_handler)
         self.assertIn("viewModel.hasAcceptedTerms", root[root.index("private var readyLink"):root.index("private func openPublicLink")])
-        self.assertIn("viewModel.municipalityCatalog.search(query: query, state: selectedState)", explore)
+        self.assertIn("viewModel.municipalityCatalog.search(query: query, state: state)", picker)
         self.assertIn("municipalityCatalog.municipality(code: code)", state)
-        for source in (explore, onboarding, state):
+        for source in (explore, picker, onboarding, state):
             self.assertNotIn("SeedCatalog.municipalities", source)
 
     def test_public_explore_uses_real_sources_and_never_sample_prices(self):
@@ -150,7 +175,9 @@ class IosAppIntegrityTests(unittest.TestCase):
             "AnpFuelApp.swift",
             "AppStateViewModel.swift",
             "CommunityPublishingViews.swift",
-            "CommunityTabViews.swift",
+            "CommunityFeedViews.swift",
+            "ContributionFlowModel.swift",
+            "ContributionFlowViews.swift",
             "DesignSystem.swift",
             "EnterpriseCoordinator.swift",
             "EnterpriseHubViews.swift",
@@ -160,7 +187,9 @@ class IosAppIntegrityTests(unittest.TestCase):
             "LedgerCoordinator.swift",
             "LedgerViews.swift",
             "MapTabViews.swift",
+            "MyContributionsViews.swift", "StationPageViews.swift",
             "OnboardingAndTermsViews.swift",
+            "ProfileHomeView.swift",
             "ProfileTabViews.swift",
         ]
         for fname in expected_shell:
@@ -377,16 +406,25 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("enterprise.purgeOwnedData()", environment)
 
         # The hub is the real flow, wired to the coordinator; the placeholder is gone.
-        profile = (shell / "ProfileTabViews.swift").read_text(encoding="utf-8")
+        profile = "".join(
+            (shell / name).read_text(encoding="utf-8") for name in ("ProfileHomeView.swift", "ProfileTabViews.swift")
+        )
         self.assertNotIn("struct EnterpriseHubSheetView", profile)
         # As on Android: an invitation is always reachable; company mode stays closed without a company.
         self.assertRegex(
             profile,
             r'tool\("business", String\(localized: "android\.enterprise_invitation_entry"\), [^\n]*, \.enterpriseHub\)',
         )
-        self.assertIn(
-            "let linked = signedIn && (enterprise.active != nil || !enterprise.contexts.isEmpty)", profile
-        )
+        self.assertIn("let linked = signedIn && enterprise.entry.isOpen", profile)
+        # The remembered link never outlives the company data, and a whole list from the server replaces it.
+        entry = (core / "EnterpriseEntry.swift").read_text(encoding="utf-8")
+        self.assertIn("guard signedIn else { return false }", entry)
+        self.assertIn("return hasSelection || (linkToRecord ?? (remembered == true))", entry)
+        coordinator = (shell / "EnterpriseCoordinator.swift").read_text(encoding="utf-8")
+        self.assertIn("signedIn: accountId != nil, hasSelection: active != nil", coordinator)
+        self.assertIn("listedCompanies: contextsLoaded ? contexts.count + suspendedCompanies.count : nil", coordinator)
+        purge = coordinator.split("public func purgeOwnedData()", 1)[1].split("// MARK: - Contexts", 1)[0]
+        self.assertIn("entryHints.forget()", purge)
         self.assertRegex(profile, r'"android\.enterprise_context_entry_locked"\),\s*locked: !linked, action: open')
         self.assertIn("public struct EnterpriseHubSheetView: View", views)
         self.assertIn("enterprise: viewModel.enterprise", views)
@@ -462,7 +500,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(project.count("SWIFT_ACTIVE_COMPILATION_CONDITIONS"), 1)
         self.assertIn("name = Debug;", project.split(flag, 1)[1].split("};", 2)[1])
         guard = "#if DEBUG && targetEnvironment(simulator)\n"
-        for name in ("InterfaceTestData", "InterfaceTestCompany"):
+        for name in ("InterfaceTestData", "InterfaceTestCompany", "InterfaceTestAccount"):
             data = (IOS_ROOT / f"Sources/AnpFuelCore/{name}.swift").read_text(encoding="utf-8")
             self.assertTrue(data.startswith(guard), name)
             self.assertTrue(data.rstrip().endswith("#endif"), name)
@@ -483,6 +521,25 @@ class IosAppIntegrityTests(unittest.TestCase):
                     depth = 0
                 if "InterfaceTest" in text:
                     self.assertTrue(depth, f"{path.name}:{number}")
+
+    def test_developer_controls_are_absent_from_released_builds(self):
+        # Another server also deletes the private data of this device, and Android offers neither control.
+        controls = dict.fromkeys(("settings.network_server", "setApiEnvironment(", "$viewModel.isOfflineSimulation"), 0)
+        for path in (IOS_ROOT / "Sources/AnpFuelShell").rglob("*.swift"):
+            debug = []
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                text = line.strip()
+                if text.startswith("#if"):
+                    debug.append(text == "#if DEBUG")
+                elif text.startswith("#else") and debug:
+                    debug[-1] = False
+                elif text.startswith("#endif"):
+                    debug.pop()
+                for name in controls:
+                    if name in text and "func " not in text:
+                        controls[name] += 1
+                        self.assertTrue(any(debug), f"{path.name}:{number}")
+        self.assertTrue(all(controls.values()), controls)
 
     def test_ledger_uses_a_selected_vehicle_exact_rules_and_real_sync_routes(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
@@ -506,7 +563,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         hub = profile.split("public struct DriverHubSheetView: View {", 1)[1].split("private struct DriverAccessCard", 1)[0]
         self.assertIn("vehicles.count == 1 ? vehicles.first : vehicles.first { $0.id == chosenVehicleId }", hub)
         self.assertEqual(hub.count("existing: nil, vehicleId: vehicle.id"), 2)
-        self.assertIn(".disabled(ledgerVehicleId == nil)", editor)
+        self.assertIn("EntryFormActions(isDisabled: ledgerVehicleId == nil, save: save, cancel: { dismiss() })", editor)
         self.assertNotIn('?? "default"', views)
         # Indicators come only from the exact Core port of Android MonthlyIndicators; the former
         # "unavailable" placeholder is gone and every unknown result keeps its reason.
@@ -516,6 +573,11 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("LedgerCoordinator.reasonLabel(reason)", views)
         coordinator = (shell / "LedgerCoordinator.swift").read_text(encoding="utf-8")
         self.assertIn("try LedgerIndicators.monthly(", coordinator)
+        # An entry is saved, changed or deleted only by a write that reports its failure.
+        entries = coordinator.split("// MARK: - Entries", 1)[1]
+        self.assertNotIn("host.persist()", entries)
+        self.assertNotIn("host.snapshot.ledgerEntries =", entries)
+        self.assertIn("if let existing, !ledger.delete(existing) {", editor)
         form = (core / "LedgerEntryForm.swift").read_text(encoding="utf-8")
         self.assertIn("guard let vehicleId, let vehicle = vehicles.first(where: { $0.id == vehicleId }) else {", form)
         self.assertNotIn("Double(", form)
@@ -629,10 +691,21 @@ class IosAppIntegrityTests(unittest.TestCase):
         driver = profile.split("public struct DriverHubSheetView: View {", 1)[1].split(
             "public struct SettingsSheetView", 1
         )[0]
-        self.assertIn("selection: $driverVehicleId", driver)
-        self.assertIn("PortableMoney.parseBrlCentavos", driver)
-        self.assertNotIn('"driver-vehicle"', driver)
-        self.assertNotIn("Double(cleaned)", driver)
+        # The hub hands the chosen vehicle to the shift page, which never makes one up.
+        self.assertIn("DriverWorkView(viewModel: viewModel, vehicleId: vehicle.id)", driver)
+        work = "".join(
+            (shell / name).read_text(encoding="utf-8")
+            for name in ("DriverWorkViews.swift", "DriverWorkCards.swift", "DriverWorkModel.swift")
+        )
+        self.assertIn("model.start(vehicleId: vehicleId, odometer: startKm)", work)
+        self.assertIn("host.startDriverShift(vehicleId: vehicleId, startOdometerKm: km)", work)
+        log = (IOS_ROOT / "Sources/AnpFuelCore/DriverWorkLog.swift").read_text(encoding="utf-8")
+        self.assertIn("LedgerUnits.parseScaled(", log)
+        # Worked minutes come from the shift clock; lost time only counts after the driver's review.
+        self.assertIn("minutes: closed.activeMinutes", work)
+        for text in (driver, work, log):
+            self.assertNotIn('"driver-vehicle"', text)
+            self.assertNotIn("Double(", text)
 
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
         self.assertIn("startedAtLabel: Date().ISO8601Format()", state)
@@ -730,7 +803,8 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_map_uses_native_shared_selection_and_source_bound_pin(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        surface = (shell / "MapTabViews.swift").read_text()
+        # The panels of the map live in their own file.
+        surface = "\n".join((shell / name).read_text() for name in ["MapTabViews.swift", "MapStationPanels.swift"])
         self.assertIn("Map(position: $cameraPosition, selection: $selectedPin)", surface)
         self.assertNotIn(".sheet(item: $selectedEvPlace)", surface)
         self.assertIn("ChargingMapPanel(", surface)
@@ -896,7 +970,7 @@ class IosAppIntegrityTests(unittest.TestCase):
     def test_savings_actions_fill_their_visible_touch_targets(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         view = (shell / "HomeSavingsCard.swift").read_text(encoding="utf-8")
-        action = view.split("Button { simulating = true }", 1)[1].split(".foregroundStyle(.white)", 1)[0]
+        action = view.split("Button { detour = DetourOpening() }", 1)[1].split(".foregroundStyle(.white)", 1)[0]
         self.assertIn(".buttonStyle(.abastevoOutlinedOnHero)", action)
         design = (shell / "DesignSystem.swift").read_text(encoding="utf-8")
         self.assertIn("AbastevoButtonStyle(kind: .outlinedOnHero, wide: true)", design)
@@ -923,10 +997,12 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_ev_planner_keeps_the_private_preview_and_native_road_constraints(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        route = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")
+        route = (shell / "RouteEditorViews.swift").read_text(encoding="utf-8")
         views = (shell / "EvCatalogViews.swift").read_text(encoding="utf-8")
         router = (shell / "EvCatalogModel.swift").read_text(encoding="utf-8")
-        self.assertIn("!shownDestination.staysInApp, coordinator.phase == .preview", route)
+        self.assertIn("if hasRoute { result }", route)
+        self.assertIn("return coordinator.phase == .preview && ", route)
+        self.assertIn("!target.staysInApp, let start = coordinator.origin", route)
         self.assertIn("waypoints: coordinator.stops", route)
         self.assertIn("roads: coordinator.roads", route)
         self.assertIn("selectedVehicle.chargeConnector", views)
@@ -944,10 +1020,23 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_map_routes_and_download_state_have_no_sample_data(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")
+        page = (shell / "StationPageViews.swift").read_text(encoding="utf-8")
         maps = (shell / "MapTabViews.swift").read_text(encoding="utf-8")
-        self.assertIn("NativeRouteSheetView(viewModel: viewModel, station: station)", explore)
-        self.assertIn("station.pinTier.allowsMapPin", maps)
+        dossier = (IOS_ROOT / "Sources/AnpFuelCore/StationDossier.swift").read_text(encoding="utf-8")
+        rules = (IOS_ROOT / "Sources/AnpFuelCore/StationScreenRules.swift").read_text(encoding="utf-8")
+        # Only a verified position routes at once. An address goes through the place search, where the driver confirms the
+        # match, and the coordinates of an unverified record are never read.
+        self.assertIn("if pin(for: station) != nil { return .pin }", rules)
+        self.assertNotIn("station.latitude", rules)
+        self.assertIn("MapStationRoute.target(for: shown,", page)
+        self.assertIn(".disabled(!hasRoute)", page)
+        self.assertNotIn("shown.latitude", page)
+        cover = page.split("private struct StationRouteCover", 1)[1].split("// MARK:", 1)[0]
+        self.assertIn("case .pin:\n            NativeRouteSheetView(viewModel: viewModel, station: station)", cover)
+        self.assertIn("guard let point = result.coordinate else { return }", cover)
+        self.assertNotIn("station.latitude", cover)
+        self.assertIn("MapStationRoute.pin(for: station)", maps)
+        self.assertIn("station.pinTier.allowsMapPin", dossier)
         view = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")
         guidance = (shell / "NavigationCoordinator.swift").read_text(encoding="utf-8")
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
@@ -971,6 +1060,16 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertNotIn("FileManager", offline)
         store = (IOS_ROOT / "Sources/AnpFuelCore/IosLocalStore.swift").read_text(encoding="utf-8")
         self.assertNotIn("downloadedMapRegions", store)
+
+    def test_garage_report_is_shared_from_memory_at_the_first_tap(self):
+        source = (IOS_ROOT / "Sources/AnpFuelShell/LedgerMonthlyExportViews.swift").read_text(encoding="utf-8")
+        garage = source.split("struct GarageMonthlyExport", 1)[1]
+        self.assertIn(".sheet(item: $attachment)", garage)
+        self.assertRegex(garage, r"guard valid\(result, at: Date\(\)\) else \{ return \}\s+attachment = result")
+        self.assertIn("UIActivityItemsConfiguration(itemProviders:", garage)
+        self.assertNotIn("ShareLink", garage)
+        for disk in ("temporaryDirectory", "FileManager", ".write(to:"):
+            self.assertNotIn(disk, source)
 
     def test_pages_over_other_pages_show_one_back_arrow(self):
         # The editor toolbar role adds an arrow to a covering page, which already brings its own.

@@ -463,3 +463,111 @@ final class EnterpriseTransportTests: XCTestCase {
         XCTAssertEqual(exchange.requests.count, 1)
     }
 }
+
+/// B-BR-EMP-780, 844: own balances and own notices travel on the company account channel of the exact member.
+extension EnterpriseTransportTests {
+    private func companyChannel(_ answer: @escaping @Sendable (URLRequest) -> ScriptedExchange.Reply) -> ScriptedExchange {
+        let account = "a0000000-0000-4000-8000-000000000001"
+        let csrf = "abv_company_csrf_" + String(repeating: "e", count: 64)
+        let cookie = "__Host-empresas-session=abv_company_" + String(repeating: "d", count: 64)
+        return ScriptedExchange { request in
+            guard request.url?.path == EnterpriseCompanyWire.loginPath else {
+                guard request.value(forHTTPHeaderField: "X-CSRF") == csrf, request.value(forHTTPHeaderField: "Cookie") == cookie,
+                      request.value(forHTTPHeaderField: "Authorization") == nil, request.value(forHTTPHeaderField: "Signature") == nil else {
+                    return ScriptedExchange.Reply(400, "{}")
+                }
+                return answer(request)
+            }
+            let reply = #"{"account_id":"\#(account)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#
+            return ScriptedExchange.Reply(200, reply, headers: ["Set-Cookie": cookie + "; Path=/; HttpOnly; Secure; SameSite=Strict"])
+        }
+    }
+
+    private var member: PortableAuth.Session {
+        PortableAuth.Session(familyId: "f0000000-0000-4000-8000-000000000001", accountId: "a0000000-0000-4000-8000-000000000001",
+                             accessToken: "access-token", refreshToken: "refresh-token", accessExpiresAt: 2_000_000_000, absoluteExpiresAt: 2_100_000_000)
+    }
+
+    private func home(account: String? = nil) throws -> EnterprisePartition {
+        try XCTUnwrap(EnterprisePartition(accountId: account ?? member.accountId, origin: "https://abastevo.com.br",
+                                          organizationId: "7b0e2a54-0000-4000-8000-000000000101"))
+    }
+
+    private func refusal(_ work: () async throws -> Void) async -> EnterpriseAccessError? {
+        do { try await work() } catch { return error as? EnterpriseAccessError }
+        return nil
+    }
+
+    func testOwnReimbursementsAskTheMembersOwnRouteWithTheCompanySession() async throws {
+        let employee = "7b0e2a54-0000-4000-8000-000000000005"
+        let exchange = companyChannel { _ in
+            ScriptedExchange.Reply(200, #"{"items":[],"open_records":0,"open_centavos":"0","next_cursor":"","data_mode":"PILOT"}"#)
+        }
+        let client = EnterpriseCompanyClient(origin: "https://abastevo.com.br", exchange: exchange, sessions: StaticSessions(session: member))
+        let page = try await client.ownReimbursements(partition: home(), employeeId: employee, familyId: member.familyId, history: false, cursor: nil)
+        XCTAssertTrue(page.items.isEmpty)
+        var sent = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(sent.url?.path, "/v1/orgs/7b0e2a54-0000-4000-8000-000000000101/reimbursements/mine/list")
+        XCTAssertEqual(Set(FakeIdentityBackend.json(sent).keys), ["limit"])
+        _ = try await client.ownReimbursements(partition: home(), employeeId: employee, familyId: member.familyId, history: true, cursor: "next-page")
+        sent = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(FakeIdentityBackend.json(sent)["history"] as? Bool, true)
+        XCTAssertEqual(FakeIdentityBackend.json(sent)["cursor"] as? String, "next-page")
+
+        let asked = exchange.requests.count
+        let foreign = try home(account: "a0000000-0000-4000-8000-000000000009")
+        let denied = await refusal {
+            _ = try await client.ownReimbursements(partition: foreign, employeeId: employee, familyId: member.familyId, history: false, cursor: nil)
+        }
+        XCTAssertEqual(denied, .accessDenied)
+        XCTAssertEqual(exchange.requests.count, asked, "Nothing is asked with another account")
+    }
+
+    func testOwnNoticesUseTheMembershipRouteAndKeepTheOperationOfAReadMark() async throws {
+        let membership = "7b0e2a54-0000-4000-8000-000000000003"
+        let notice = "7b0e2a54-0000-4000-8000-000000000040"
+        let operation = "7b0e2a54-0000-4000-8000-000000000090"
+        let exchange = companyChannel { request in
+            guard request.url?.path.hasSuffix("/read") == true else {
+                return ScriptedExchange.Reply(200, #"{"notices":[],"next_cursor":"","data_mode":"PILOT"}"#)
+            }
+            return ScriptedExchange.Reply(200, #"{"notice":{"id":"\#(notice)","kind":"exp.reimbursement.changed","template":"exp.reimbursement.changed","params":{"change":"PAYMENT"},"link_path":null,"created_at":"2026-12-20T12:00:00Z","read_at":"2026-12-20T13:00:00Z"},"operation_id":"\#(operation)","replayed":false,"data_mode":"PILOT"}"#)
+        }
+        let client = EnterpriseCompanyClient(origin: "https://abastevo.com.br", exchange: exchange, sessions: StaticSessions(session: member))
+        _ = try await client.ownNotices(partition: home(), membershipId: membership, familyId: member.familyId, unreadOnly: true, cursor: nil)
+        let prefix = "/v1/orgs/7b0e2a54-0000-4000-8000-000000000101/memberships/\(membership)/notifications/self/"
+        var sent = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(sent.url?.path, prefix + "list")
+        XCTAssertEqual(Set(FakeIdentityBackend.json(sent).keys), ["limit", "unread_only"])
+        let read = try await client.markNoticeRead(partition: home(), membershipId: membership, familyId: member.familyId,
+                                                   noticeId: notice, operationId: operation)
+        XCTAssertFalse(read.isUnread)
+        sent = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(sent.url?.path, prefix + notice + "/read")
+        XCTAssertEqual(Set(FakeIdentityBackend.json(sent).keys), ["schema_version", "operation_id"])
+    }
+
+    func testAnOwnListIsWithdrawnOnAnyDenialAndWhenTheSessionChangedOnTheWay() async throws {
+        let session = member
+        let employee = "7b0e2a54-0000-4000-8000-000000000005"
+        let next = PortableAuth.Session(familyId: "f0000000-0000-4000-8000-000000000002", accountId: session.accountId, accessToken: "",
+                                        refreshToken: "", accessExpiresAt: 0, absoluteExpiresAt: 0)
+        let cases: [(status: Int, changes: Bool, expected: EnterpriseAccessError)] = [
+            (403, false, .accessDenied), (404, false, .accessDenied), (503, false, .unavailable), (200, true, .stale),
+        ]
+        for value in cases {
+            let source = StaticSessions(session: session)
+            let exchange = companyChannel { _ in
+                if value.changes { source.set(next) }
+                return ScriptedExchange.Reply(value.status, value.status == 200
+                    ? #"{"items":[],"open_records":0,"open_centavos":"0","next_cursor":"","data_mode":"PILOT"}"#
+                    : #"{"error":{"code":"ENTITLEMENT_REQUIRED"}}"#)
+            }
+            let client = EnterpriseCompanyClient(origin: "https://abastevo.com.br", exchange: exchange, sessions: source)
+            let error = await refusal {
+                _ = try await client.ownReimbursements(partition: home(), employeeId: employee, familyId: session.familyId, history: false, cursor: nil)
+            }
+            XCTAssertEqual(error, value.expected)
+        }
+    }
+}

@@ -440,6 +440,9 @@ extension AbastevoHttpClient {
     }
 
     private func premiumPost(path: String, body: Data, environment: ApiEnvironment) async throws -> Data {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return try InterfaceTestData.premiumReply(path: path) }
+#endif
         guard let url = environment.join(path) else { throw PremiumApiError.invalid }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"

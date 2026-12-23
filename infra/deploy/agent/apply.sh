@@ -450,8 +450,10 @@ apply_smoke() {
     local page="$workdir/smoke-consultar.html" index="$workdir/smoke-indice.json" data_release
     smoke_get /health/ready || return 1
     smoke_get / || return 1
-    smoke_get /consultar/ "$page" || return 1
     smoke_get "/v1/stations?limit=1" || return 1
+    # A follower holds no generated pages; its visitors get them from the primary.
+    [[ "$ABASTEVO_ROLE" == "primary" ]] || return 0
+    smoke_get /consultar/ "$page" || return 1
     data_release="$(grep -oE 'data-release="[0-9a-f]{64}"' "$page" | head -n 1 | cut -d'"' -f2)" || return 1
     [[ -n "$data_release" ]] || return 1
     smoke_get "/dados/busca/$data_release/indice.json" "$index" || return 1
