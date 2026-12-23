@@ -55,10 +55,9 @@ struct AnpWeekPickerContent: View {
     @ObservedObject var anp: AnpSurveyModel
     /// The person chose a week and the app shows it now.
     let chosen: () -> Void
-    @State private var pending: AnpSurveyCatalogEntry?
-    @State private var downloadOnly = false
     /// Chosen while it still has to be downloaded.
     @State private var awaited: String?
+    @State private var asked = SurveyWeekRequest()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -90,12 +89,9 @@ struct AnpWeekPickerContent: View {
         }
         .onChange(of: anp.isSyncing) { _, running in
             guard !running else { return }
+            asked.finished(failed: anp.syncError != nil)
             if let awaited, anp.displayWeek?.id == awaited { chosen() }
             awaited = nil
-        }
-        .historicalWeekConfirmation($pending) { entry in
-            guard anp.catalog.contains(entry), !anp.isLoadingCatalog else { return }
-            if downloadOnly { anp.download(entry) } else { select(entry) }
         }
     }
 
@@ -112,7 +108,7 @@ struct AnpWeekPickerContent: View {
         if let error = anp.catalogError, !anp.isLoadingCatalog {
             ErrorStateView(message: error) { anp.loadCatalog() }
         } else if let error = anp.syncError, !anp.isSyncing {
-            ErrorStateView(message: error) { Task { await anp.manualSync() } }
+            ErrorStateView(message: error, retry: retry)
         } else if anp.newWeekInTransfer == nil {
             AnpSyncStatusView(anp: anp, showVerification: true)
         }
@@ -165,19 +161,27 @@ struct AnpWeekPickerContent: View {
         .disabled(anp.isSyncing)
     }
 
+    /// Starts at once, also for an older week. Only the first setup asks before it.
     private func request(_ entry: AnpSurveyCatalogEntry, onlyDownload: Bool) {
-        guard !anp.isLoadingCatalog, !anp.isSyncing, pending == nil else { return }
-        if anp.manifest(for: entry) == nil, entry != anp.catalog.first {
-            downloadOnly = onlyDownload
-            pending = entry
-        } else if onlyDownload {
+        guard !anp.isLoadingCatalog, !anp.isSyncing else { return }
+        if onlyDownload {
+            asked.ask(entry, downloadOnly: true)
             anp.download(entry)
         } else {
             select(entry)
         }
     }
 
+    private func retry() {
+        switch asked.retry(in: anp.catalog) {
+        case .download(let entry): request(entry, onlyDownload: true)
+        case .select(let entry): request(entry, onlyDownload: false)
+        case .checkLatest: Task { await anp.manualSync() }
+        }
+    }
+
     private func select(_ entry: AnpSurveyCatalogEntry) {
+        asked.ask(entry, downloadOnly: false)
         awaited = entry.week.id
         anp.select(entry)
         closeIfShown(entry.week)
@@ -185,6 +189,7 @@ struct AnpWeekPickerContent: View {
 
     private func use(_ row: WeekRow) {
         if let manifest = row.manifest {
+            asked.ask(row.entry, downloadOnly: false)
             anp.useStoredWeek(manifest.week)
             closeIfShown(manifest.week)
         } else if let entry = row.entry, !app.isOfflineSimulation {

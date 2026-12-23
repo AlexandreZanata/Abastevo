@@ -110,6 +110,13 @@ public final class FirstSurveyDownload {
         if let entry = state.catalog.first(where: { $0.week == state.week }) { download(entry) } else { start() }
     }
 
+    /// A week chosen in the list of weeks is in use now. It replaces a finished first download of another week and
+    /// any failed one, also of this same week: the wait would hold the chosen city although the prices are here.
+    public func weekChosen(_ id: String) {
+        guard !state.isRunning, state.phase != .idle, state.phase == .failed || state.week?.id != id else { return }
+        cancel()
+    }
+
     /// Skipping, or choosing a week elsewhere, ends the first download.
     public func cancel() {
         ticket += 1
