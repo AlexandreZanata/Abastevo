@@ -62,6 +62,7 @@ private struct EnterpriseAssetFacts: View {
             let state = EnterpriseAssetLabels.state(asset)
             Text(String(localized: "android.enterprise_assets_unavailable_state", defaultValue: "Not available: \(state)"))
         }
+        EnterpriseEndedAssignment(asset: asset)
         if !confirmed {
             Text(String(localized: "android.enterprise_assets_row_not_confirmed"))
         }
@@ -91,10 +92,19 @@ private struct EnterpriseAssetAssignment: View {
         if let validTo = asset.assignmentValidTo, let end = EnterpriseValues.parseInstantMillis(validTo) {
             let time = EnterpriseLabels.dateTime(millis: end)
             Text(String(localized: "android.enterprise_assets_assignment_until", defaultValue: "Until \(time)"))
-            if asset.assignmentEnded(nowMillis: EnterpriseLabels.nowMillis()) {
-                Text(String(localized: "android.enterprise_assets_assignment_ended",
-                            defaultValue: "The assigned period ended on \(time); the company confirms it when your records arrive."))
-            }
+        }
+    }
+}
+
+private struct EnterpriseEndedAssignment: View {
+    let asset: EnterpriseReferenceAsset
+
+    var body: some View {
+        if asset.assignmentEnded(nowMillis: EnterpriseLabels.nowMillis()), let validTo = asset.assignmentValidTo,
+           let end = EnterpriseValues.parseInstantMillis(validTo) {
+            let time = EnterpriseLabels.dateTime(millis: end)
+            Text(String(localized: "android.enterprise_assets_assignment_ended",
+                        defaultValue: "The assigned period ended on \(time); the company confirms it when your records arrive."))
         }
     }
 }
@@ -104,7 +114,7 @@ private struct EnterpriseAssetListStatus: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
 
     var body: some View {
-        let offline = enterprise.isOfflineProbe()
+        let offline = enterprise.isOffline
         if let reference = enterprise.snapshot?.reference {
             if let confirmed = EnterpriseValues.parseInstantMillis(reference.confirmedAt) {
                 let time = EnterpriseLabels.dateTime(millis: confirmed)
@@ -112,6 +122,9 @@ private struct EnterpriseAssetListStatus: View {
             }
             if !enterprise.assetsConfirmed {
                 Text(String(localized: "android.enterprise_assets_not_confirmed"))
+            }
+            if enterprise.assetsRefreshFailed {
+                EnterpriseLiveText(String(localized: "android.enterprise_assets_refresh_failed"))
             }
             if offline {
                 Text(String(localized: "android.enterprise_assets_offline"))
@@ -226,7 +239,7 @@ struct EnterpriseAssetsView: View {
                 EnterpriseAssetListStatus(enterprise: enterprise)
                 Button(String(localized: "android.enterprise_assets_refresh")) { enterprise.refreshAssets() }
                     .buttonStyle(.abastevoWideFilled)
-                    .disabled(enterprise.isRefreshingAssets || enterprise.isOfflineProbe())
+                    .disabled(enterprise.isRefreshingAssets || enterprise.isOffline)
                 if let reference = held.reference {
                     EnterpriseAssetListNotice(reference: reference, isEmpty: enterprise.assets.isEmpty)
                 }
@@ -239,7 +252,8 @@ struct EnterpriseAssetsView: View {
                     .buttonStyle(.plain)
                 }
             } else {
-                Text(String(localized: "android.enterprise_assets_unavailable"))
+                EnterpriseRetryCard(message: String(localized: "android.enterprise_assets_unavailable"),
+                                    retryTitle: String(localized: "android.enterprise_assets_retry")) { enterprise.reopen() }
             }
         }
         .pageTitle(String(localized: "android.enterprise_assets_title"))
@@ -265,6 +279,7 @@ private struct EnterpriseAssetDetailView: View {
                     Text(String(localized: "android.enterprise_assets_state", defaultValue: "Situation: \(state)"))
                     Text(EnterpriseAssetLabels.usage(asset))
                     EnterpriseAssetAssignment(asset: asset)
+                    EnterpriseEndedAssignment(asset: asset)
                     if !enterprise.assetsConfirmed {
                         Text(String(localized: "android.enterprise_assets_row_not_confirmed"))
                     }
@@ -338,7 +353,10 @@ private struct EnterpriseReadingCard: View {
                         Button(String(localized: "android.enterprise_expenses_send_now")) {
                             enterprise.sendRecordsNow(waiting, partition: partition, membershipId: membershipId)
                         }
-                        .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
+                        .disabled(enterprise.isOffline || enterprise.isDelivering)
+                    }
+                    if enterprise.report.delivery != nil {
+                        EnterpriseLiveText(String(localized: "android.enterprise_expenses_send_failed"))
                     }
                 }
             }
@@ -356,6 +374,10 @@ private struct EnterpriseReadingCard: View {
         FormField(EnterpriseLabels.meter(meter.kind), text: $raw)
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("enterprise-reading-value")
+            // A refusal stays while it is corrected; "saved" does not speak for the next value.
+            .onChange(of: raw) { _, text in
+                if !text.isEmpty, message == String(localized: "android.enterprise_readings_saved") { message = nil }
+            }
         if isBelow {
             Text(String(localized: "android.enterprise_readings_below"))
         }

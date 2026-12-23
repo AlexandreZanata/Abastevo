@@ -2,91 +2,87 @@ import SwiftUI
 import UniformTypeIdentifiers
 import AnpFuelCore
 
+/// What the business says about itself on the station page. Android shows the card only when something is there.
 struct StationBusinessProfileCard: View {
+    let business: [StationBusinessField: String]
+
+    var body: some View {
+        StationSectionCard(title: String(localized: "android.station_profile_title")) {
+            StationBusinessFields(business: business, titleFont: .labelLarge)
+        }
+    }
+}
+
+#if DEBUG && targetEnvironment(simulator)
+/// As on Android, no button of the app leads to the pages of the representation yet. The interface tests open them here.
+@MainActor
+struct InterfaceRepresentationDoor: View {
     @ObservedObject var viewModel: AppStateViewModel
-    let canonicalStationId: String?
+    let stationId: String
     let fuel: FuelProduct
+    @ObservedObject var model: StationBusinessProfileModel
+    @State private var showProfile = false
 
-    @State private var loadedKey: ReadKey?
-    @State private var profile: StationBusinessProfile?
-    @State private var pending = true
-    @State private var stale = false
-    @State private var showOwner = false
+    var body: some View {
+        if InterfaceTestData.isActive, ProcessInfo.processInfo.arguments.contains("-AbastevoStationRepresentation") {
+            Button(String(localized: "android.station_profile_claim")) { showProfile = true }
+                .buttonStyle(.abastevoWideOutlined)
+                .accessibilityIdentifier("station-representation")
+                .pageCover(isPresented: $showProfile) {
+                    StationProfilePage(viewModel: viewModel, stationId: stationId, fuel: fuel, model: model)
+                }
+        }
+    }
+}
+#endif
 
-    private struct ReadKey: Equatable {
+private struct StationBusinessFields: View {
+    let business: [StationBusinessField: String]
+    let titleFont: Font
+
+    var body: some View {
+        ForEach(StationBusinessField.allCases) { field in
+            if let value = business[field], !value.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(field.title).font(titleFont).accessibilityAddTraits(.isHeader)
+                    Text(field == .services ? StationServiceText.list(value) : value).font(.bodyLarge).textSelection(.enabled)
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+final class StationBusinessProfileModel: ObservableObject {
+    struct Key: Equatable {
         let stationId: String
         let origin: String
         let offline: Bool
 
-        func sameStation(as other: ReadKey?) -> Bool {
-            stationId == other?.stationId && origin == other?.origin
+        @MainActor
+        init(_ stationId: String, on host: AppStateViewModel) {
+            self.stationId = stationId
+            origin = host.snapshot.apiEnvironment.origin
+            offline = host.isOfflineSimulation
         }
+
+        func sameStation(as other: Key?) -> Bool { stationId == other?.stationId && origin == other?.origin }
     }
 
-    private var key: ReadKey? {
-        canonicalStationId.map {
-            ReadKey(stationId: $0, origin: viewModel.snapshot.apiEnvironment.origin, offline: viewModel.isOfflineSimulation)
-        }
-    }
+    @Published private var profile: StationBusinessProfile?
+    @Published private(set) var pending = true
+    @Published private(set) var stale = false
+    private var key: Key?
 
-    var body: some View {
-        if let key {
-            EnergiaCard {
-                Text(String(localized: "android.station_profile_title"))
-                    .font(.titleMedium)
-                    .accessibilityAddTraits(.isHeader)
-                if pending { ProgressView() }
-                if let profile, key.sameStation(as: loadedKey) {
-                    let currentBadge = profile.verifiedRepresentation && !stale && !pending && !key.offline
-                    Text(stale || key.offline
-                         ? String(localized: "android.station_profile_stale")
-                         : currentBadge
-                            ? String(localized: "android.station_profile_verified")
-                            : String(localized: "android.station_profile_unclaimed"))
-                        .font(.titleSmall)
-                    if currentBadge, let source = profile.operatorSource {
-                        Text(sourceLabel(source)).font(.bodySmall).foregroundStyle(.secondary)
-                    }
-                    Text(String(localized: "android.station_profile_representation_note"))
-                        .font(.bodySmall).foregroundStyle(.secondary)
-                    if profile.business.isEmpty {
-                        Text(String(localized: "android.station_profile_empty"))
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(StationBusinessField.allCases) { field in
-                        if let value = profile.business[field], !value.isEmpty {
-                            LabeledContent(field.title, value: value)
-                        }
-                    }
-                    Button(String(localized: "android.station_profile_claim")) { showOwner = true }
-                        .buttonStyle(.abastevoWideOutlined)
-                        .disabled(pending || stale || key.offline)
-                } else if !pending {
-                    Text(String(localized: "android.station_profile_unavailable"))
-                        .foregroundStyle(.secondary)
-                }
-                if stale || key.offline || (!pending && profile == nil) {
-                    Button(String(localized: "android.action_retry")) { Task { await load(key) } }
-                        .buttonStyle(.abastevoOutlined)
-                        .disabled(pending || key.offline)
-                }
-            }
-            .task(id: key) { await load(key) }
-            .onChange(of: key) { old, next in
-                if !next.sameStation(as: old) || next.offline { showOwner = false }
-            }
-            .pageCover(isPresented: $showOwner) {
-                StationRepresentationSheet(viewModel: viewModel, stationId: key.stationId, fuel: fuel)
-            }
-        }
-    }
+    func profile(for request: Key) -> StationBusinessProfile? { request.sameStation(as: key) ? profile : nil }
 
-    private func load(_ request: ReadKey) async {
-        if !request.sameStation(as: loadedKey) { profile = nil }
-        loadedKey = request
+    /// The profile read before stays, marked as old, when a new read is refused.
+    func load(_ request: Key, on host: AppStateViewModel) async {
+        if !request.sameStation(as: key) { profile = nil }
+        key = request
         pending = true
         do {
-            let result = try await viewModel.socialReadClient().fetchStationBusinessProfile(stationId: request.stationId)
+            let result = try await host.socialReadClient().fetchStationBusinessProfile(stationId: request.stationId)
             guard !Task.isCancelled, key == request else { return }
             profile = result
             stale = false
@@ -95,6 +91,76 @@ struct StationBusinessProfileCard: View {
             stale = profile != nil
         }
         pending = false
+    }
+}
+
+/// Android's `StationProfileScreen`: the profile of the business, its badge and the way to claim it.
+@MainActor
+private struct StationProfilePage: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    let stationId: String
+    let fuel: FuelProduct
+    @ObservedObject var model: StationBusinessProfileModel
+
+    private var key: StationBusinessProfileModel.Key { StationBusinessProfileModel.Key(stationId, on: viewModel) }
+
+    var body: some View {
+        NavigationStack {
+            CardPage {
+                if let profile = model.profile(for: key) {
+                    content(profile)
+                } else if model.pending {
+                    SkeletonGroup {
+                        SkeletonBlock(width: 240, height: 28)
+                        SkeletonBlock()
+                        SkeletonBlock()
+                        SkeletonBlock(width: 180)
+                    }
+                } else {
+                    Text(String(localized: "android.station_profile_unavailable"))
+                    retry
+                }
+            }
+            .rootPageTitle(String(localized: "android.station_profile_title"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    PageBackButton { dismiss() }
+                }
+            }
+        }
+    }
+
+    private var retry: some View {
+        Button(String(localized: "android.action_retry")) { Task { await model.load(key, on: viewModel) } }
+            .buttonStyle(.abastevoOutlined)
+            .disabled(model.pending || key.offline)
+    }
+
+    @ViewBuilder
+    private func content(_ profile: StationBusinessProfile) -> some View {
+        let isOld = model.stale || key.offline
+        StationBrandBanner()
+        Text(profile.displayName).font(.headlineSmall).accessibilityAddTraits(.isHeader)
+        Text(isOld ? String(localized: "android.station_profile_stale")
+             : profile.verifiedRepresentation ? String(localized: "android.station_profile_verified")
+             : String(localized: "android.station_profile_unclaimed"))
+        if !isOld, profile.verifiedRepresentation, let source = profile.operatorSource {
+            Text(sourceLabel(source)).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+        Text(String(localized: "android.station_profile_representation_note"))
+        if profile.business.isEmpty { Text(String(localized: "android.station_profile_empty")) }
+        StationBusinessFields(business: profile.business, titleFont: .titleSmall)
+        if isOld { retry }
+        NavigationLink {
+            StationClaimView(viewModel: viewModel, stationId: stationId, fuel: fuel)
+        } label: {
+            Text(String(localized: "android.station_profile_claim"))
+        }
+        .buttonStyle(.abastevoWideOutlined)
+        .disabled(isOld || model.pending)
+        .accessibilityIdentifier("station-claim")
     }
 
     private func sourceLabel(_ source: String) -> String {
@@ -218,6 +284,8 @@ private final class StationRepresentationModel: ObservableObject {
     }
 
     func openClaim() async {
+        // The list that failed is read again first; its answer says why nothing can be requested.
+        if !ready { await refresh() }
         guard ready else { return }
         await perform { request in
             let record = try await request.client.openStationClaim(
@@ -334,7 +402,7 @@ private final class StationRepresentationModel: ObservableObject {
 
     func refreshManagement() async {
         refreshRequired = false
-        await perform { request in
+        await perform(invalid: managementInvalid()) { request in
             let owned = try await request.client.stationClaims(stationId: stationId, expectedScope: request.scope)
             let profile = try await viewModel.socialReadClient().fetchStationBusinessProfile(stationId: stationId)
             try check(request)
@@ -350,7 +418,7 @@ private final class StationRepresentationModel: ObservableObject {
         let previous = editAttempt
         let id = previous?.revision == revision && previous?.fields == updates ? previous?.id ?? Self.newId() : Self.newId()
         editAttempt = (revision, updates, id)
-        await perform { request in
+        await perform(invalid: managementInvalid()) { request in
             _ = try await request.client.editStationBusinessProfile(
                 stationId: stationId, revision: revision, fields: updates, operationId: id, expectedScope: request.scope
             )
@@ -373,7 +441,7 @@ private final class StationRepresentationModel: ObservableObject {
         let previous = replyAttempt
         let id = previous?.fuel == fuel && previous?.text == draft ? previous?.id ?? Self.newId() : Self.newId()
         replyAttempt = (fuel, draft, id)
-        await perform { request in
+        await perform(invalid: managementInvalid()) { request in
             do {
                 _ = try await request.client.replyAsStation(
                     stationId: stationId, product: fuel, text: draft, operationId: id, expectedScope: request.scope
@@ -393,6 +461,8 @@ private final class StationRepresentationModel: ObservableObject {
             notice = String(localized: "android.station_management_reply_sent")
         }
     }
+
+    private func managementInvalid() -> String { String(localized: "android.station_management_invalid") }
 
     private func updateBusinessProfile(_ profile: StationBusinessProfile) {
         fields = profile.business
@@ -424,7 +494,9 @@ private final class StationRepresentationModel: ObservableObject {
         return record
     }
 
-    private func perform(_ action: (Request) async throws -> Void) async {
+    private func perform(
+        invalid: String = String(localized: "android.station_claim_invalid"), _ action: (Request) async throws -> Void
+    ) async {
         guard !busy else { return }
         let client = viewModel.communityGateway
         guard viewModel.currentAccountIdOrNil != nil, let scope = client.transport.ownerScope() else {
@@ -475,7 +547,7 @@ private final class StationRepresentationModel: ObservableObject {
             case .invalidInput, .refused(status: 400, code: _, retryAfterSeconds: _),
                  .refused(status: 409, code: _, retryAfterSeconds: _):
                 clearProof()
-                notice = String(localized: "android.station_claim_invalid")
+                notice = invalid
             default:
                 managementScopes = []
                 notice = String(localized: "android.station_management_unavailable")
@@ -492,17 +564,18 @@ private final class StationRepresentationModel: ObservableObject {
     }
 }
 
-private struct StationRepresentationSheet: View {
-    @Environment(\.dismiss) private var dismiss
+/// Android's `StationClaimScreen`: ask to represent the station, prove it with a signed PDF and follow the review.
+private struct StationClaimView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var viewModel: AppStateViewModel
     @StateObject private var model: StationRepresentationModel
-    @State private var showSignIn = false
     @State private var showManagement = false
     @State private var importing = false
     @State private var exporting = false
     @State private var importClaim: StationRepresentationClaim?
     @State private var exportFile: StationDeclarationFile?
     @State private var confirmCancel = false
+    @State private var leftApp = false
 
     init(viewModel: AppStateViewModel, stationId: String, fuel: FuelProduct) {
         self.viewModel = viewModel
@@ -510,59 +583,25 @@ private struct StationRepresentationSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            CardPage {
-                PageSection {
-                    Text(String(localized: "android.station_claim_explanation"))
-                    if model.busy { ProgressView() }
-                    if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
-                    if model.signInRequired {
-                        Button(String(localized: "android.station_claim_login")) { showSignIn = true }
-                    } else {
-                        Button(String(localized: "android.station_claim_refresh")) { Task { await model.refresh() } }
-                            .disabled(model.busy)
-                    }
-                }
-                if model.ready {
-                    PageSection {
-                        ChipPicker(
-                            title: String(localized: "android.station_claim_role"), values: StationClaimRole.allCases, selection: $model.role
-                        ) { $0.title }
-                        Text(String(localized: "android.station_claim_scopes")).font(.bodySmall)
-                        Button(String(localized: "android.station_claim_open")) { Task { await model.openClaim() } }
-                            .buttonStyle(.abastevoWideFilled)
-                    }
+        CardPage {
+            Text(String(localized: "android.station_claim_explanation"))
+            Text(String(localized: "android.station_claim_privacy"))
+            StationRepresentationStatus(model: model) { viewModel.activeSheet = .auth }
+            if !model.signInRequired { request }
+            Button(String(localized: "android.station_claim_refresh")) { Task { await model.refresh() } }
+                .disabled(model.busy)
+            ForEach(model.claims) { claim in
+                Button(claim.state.title) { model.select(claim) }
+                    .accessibilityAddTraits(model.selected?.id == claim.id ? .isSelected : [])
                     .disabled(model.busy)
-
-                    if !model.claims.isEmpty {
-                        PageSection(String(localized: "station.owner.my_claims")) {
-                            ForEach(model.claims) { claim in
-                                Button {
-                                    model.select(claim)
-                                } label: {
-                                    if model.selected?.id == claim.id {
-                                        Label(claim.state.title, systemImage: "checkmark.circle")
-                                    } else {
-                                        Text(claim.state.title)
-                                    }
-                                }
-                            }
-                        }
-                        .disabled(model.busy)
-                    }
-                    if let claim = model.selected {
-                        claimDetails(claim)
-                    }
-                }
             }
-            .rootPageTitle(String(localized: "android.station_claim_title"))
-            .navigationDestination(isPresented: $showManagement) { StationManagementView(model: model) }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
+            if let claim = model.selected {
+                StationClaimDetails(claim: claim, model: model, exportDeclaration: exportDeclaration, pickProof: pickProof,
+                                    manage: { showManagement = true }, cancel: { confirmCancel = true })
             }
         }
+        .pageTitle(String(localized: "android.station_claim_title"))
+        .navigationDestination(isPresented: $showManagement) { StationManagementView(viewModel: viewModel, model: model) }
         .task(id: model.identityKey) {
             model.clearPrivateState()
             importClaim = nil
@@ -572,8 +611,7 @@ private struct StationRepresentationSheet: View {
             showManagement = false
             await model.refresh()
         }
-        .onDisappear { model.clearPrivateState() }
-        .pageCover(isPresented: $showSignIn) { AuthSheetView(viewModel: viewModel) }
+        .onChange(of: scenePhase) { _, phase in returned(phase) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
             guard let target = importClaim else { return }
             importClaim = nil
@@ -589,106 +627,156 @@ private struct StationRepresentationSheet: View {
         }
     }
 
-    private func claimDetails(_ claim: StationRepresentationClaim) -> some View {
-        PageSection(claim.state.title) {
-            if claim.canSupplyProof(at: Date()) && !model.proofUnavailable {
-                Text(String(localized: "android.station_claim_privacy"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-                Text(String(localized: "android.station_claim_export_help"))
-                Text(verbatim: claim.declaration)
-                    .font(.footnote.monospaced())
-                    .textSelection(.enabled)
-                Button(String(localized: "android.station_claim_export")) {
-                    Task {
-                        exportFile = await model.declarationFile()
-                        exporting = exportFile != nil
-                    }
-                }
-                Button(String(localized: "android.station_claim_pick")) {
-                    Task {
-                        importClaim = await model.importTarget()
-                        importing = importClaim != nil
-                    }
-                }
-                if let bytes = model.preparedBytes {
-                    Text(String(localized: "android.station_claim_ready_bytes", defaultValue: "Selected PDF: \(bytes) bytes. Confirm before sending."))
-                        .foregroundStyle(.secondary)
-                    Button(String(localized: "android.station_claim_send")) { Task { await model.submitProof() } }
-                        .buttonStyle(.abastevoWideFilled)
-                }
+    @ViewBuilder
+    private var request: some View {
+        Text(String(localized: "android.station_claim_role")).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach([StationClaimRole.manager, .administrator]) { role in
+                PillButton(title: role.title, selected: model.role == role) { model.role = role }
             }
+        }
+        .disabled(model.busy)
+        Text(String(localized: "android.station_claim_scopes"))
+        Button(String(localized: "android.station_claim_open")) { Task { await model.openClaim() } }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(model.busy)
+    }
+
+    private func exportDeclaration() {
+        Task {
+            exportFile = await model.declarationFile()
+            exporting = exportFile != nil
+        }
+    }
+
+    private func pickProof() {
+        Task {
+            importClaim = await model.importTarget()
+            importing = importClaim != nil
+        }
+    }
+
+    /// The review can answer while the reader signs the file in another app.
+    private func returned(_ phase: ScenePhase) {
+        if phase == .background { leftApp = true }
+        guard phase == .active, leftApp else { return }
+        leftApp = false
+        if !importing, !exporting, !showManagement { Task { await model.refresh() } }
+    }
+}
+
+/// Progress, the last answer and the way to sign in, shared by the claim and the management page.
+private struct StationRepresentationStatus: View {
+    @ObservedObject var model: StationRepresentationModel
+    let signIn: () -> Void
+
+    var body: some View {
+        if model.busy { ProgressView() }
+        if let notice = model.notice { Text(notice) }
+        if model.signInRequired {
+            if model.notice == nil { Text(String(localized: "android.station_claim_sign_in")) }
+            Button(String(localized: "android.station_claim_login"), action: signIn).buttonStyle(.abastevoFilled)
+        }
+    }
+}
+
+private struct StationClaimDetails: View {
+    let claim: StationRepresentationClaim
+    @ObservedObject var model: StationRepresentationModel
+    let exportDeclaration: () -> Void
+    let pickProof: () -> Void
+    let manage: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(claim.state.title).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            if let answer = claim.reviewMessage { Text(answer).textSelection(.enabled) }
+            if claim.canSupplyProof(at: Date()) && !model.proofUnavailable { proof }
             if claim.canSupplyProof {
                 Button(String(localized: "android.station_claim_reissue")) { Task { await model.reissue() } }
             }
             if claim.state == .approved {
-                Button(String(localized: "android.station_profile_claim")) { showManagement = true }
+                Button(String(localized: "android.station_profile_claim"), action: manage)
             }
             if claim.state?.mayCancel == true {
-                Button(String(localized: "android.station_claim_cancel"), role: .destructive) { confirmCancel = true }
+                Button(String(localized: "android.station_claim_cancel"), action: cancel).buttonStyle(.abastevoOutlined)
             }
         }
         .disabled(model.busy)
     }
+
+    @ViewBuilder
+    private var proof: some View {
+        Text(String(localized: "android.station_claim_export_help"))
+        Text(claim.declaration).font(.bodySmall).textSelection(.enabled)
+        Button(String(localized: "android.station_claim_export"), action: exportDeclaration)
+        Button(String(localized: "android.station_claim_pick"), action: pickProof)
+        if let bytes = model.preparedBytes {
+            Text(String(localized: "android.station_claim_ready_bytes", defaultValue: "Selected PDF: \(bytes) bytes. Confirm before sending."))
+            Button(String(localized: "android.station_claim_send")) { Task { await model.submitProof() } }
+                .buttonStyle(.abastevoWideFilled)
+        }
+    }
 }
 
+/// Android's `StationManagementScreen`: the approved representative edits the profile and answers in public.
 private struct StationManagementView: View {
+    @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var model: StationRepresentationModel
+
+    private static let written: [StationBusinessField] = [.openingHours, .phone, .website, .description]
 
     var body: some View {
         CardPage {
-            PageSection {
-                Text(String(localized: "android.station_management_server"))
-                Text(String(localized: "android.station_management_canonical")).font(.bodySmall)
-                if model.busy { ProgressView() }
-                if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
-                if !model.busy && model.managementScopes.isEmpty {
-                    Text(String(localized: "android.station_management_no_scope")).foregroundStyle(.secondary)
-                }
-                Button(String(localized: "android.action_retry")) { Task { await model.refreshManagement() } }
-                    .disabled(model.busy)
-            }
-            if model.managementScopes.contains("profile.edit") {
-                PageSection(String(localized: "android.station_profile_title")) {
-                    ForEach(StationBusinessField.allCases) { field in
-                        if field == .services {
-                            StationServiceChips(codes: fieldBinding(.services))
-                        } else {
-                            FormField(field.title, text: fieldBinding(field), axis: .vertical)
-                                .lineLimit(1...5)
-                        }
-                    }
-                    if !model.changed.isEmpty && !StationRepresentationRules.validateBusinessFields(model.changed) {
-                        Text(String(localized: "android.station_management_invalid")).font(.bodySmall).foregroundStyle(.secondary)
-                    }
-                    Button(String(localized: "android.station_management_save")) { Task { await model.save() } }
-                        .buttonStyle(.abastevoWideFilled)
-                        .disabled(!StationRepresentationRules.validateBusinessFields(model.changed))
-                }
-                .disabled(!model.canEdit)
-            }
-            if model.managementScopes.contains("reply.official") {
-                PageSection(String(localized: "android.station_management_reply")) {
-                    CardPicker(String(localized: "android.map_filter_fuel"), selection: $model.fuel) {
-                        ForEach(FuelProduct.allCases) { fuel in Text(fuel.localizedName).tag(fuel) }
-                    }
-                    FormField(String(localized: "android.station_management_reply_text"), text: $model.reply, axis: .vertical)
-                        .lineLimit(2...5)
-                    let count = PortableText.countScalars(PortableText.normalize(model.reply))
-                    Text(String(localized: "android.station_management_reply_count", defaultValue: "\(count) / 280 characters"))
-                        .font(.bodySmall).foregroundStyle(.secondary)
-                    Button(String(localized: "android.station_management_publish")) { Task { await model.sendReply() } }
-                        .buttonStyle(.abastevoWideFilled)
-                        .disabled(!PortableText.isValidComment(model.reply))
-                }
-                .disabled(!model.canReply)
-            }
-            PageSection(String(localized: "android.station_management_other")) {
-                Text(String(localized: "android.station_management_other_unavailable"))
-            }
+            Text(String(localized: "android.station_management_server"))
+            Text(String(localized: "android.station_management_canonical"))
+            StationRepresentationStatus(model: model) { viewModel.activeSheet = .auth }
+            Button(String(localized: "android.station_claim_refresh")) { Task { await model.refreshManagement() } }
+                .buttonStyle(.abastevoOutlined)
+                .disabled(model.busy)
+            if !model.busy && model.managementScopes.isEmpty { Text(String(localized: "android.station_management_no_scope")) }
+            if model.managementScopes.contains("profile.edit") { profile }
+            if model.managementScopes.contains("reply.official") { reply }
+            Text(String(localized: "android.station_management_other")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.station_management_other_unavailable"))
         }
         .pageTitle(String(localized: "android.station_management_title"))
         .task { await model.refreshManagement() }
+    }
+
+    private var profile: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Self.written) { field in
+                FormField(field.title, text: fieldBinding(field), axis: .vertical).lineLimit(1...5)
+            }
+            StationServiceChips(codes: fieldBinding(.services))
+            if !model.changed.isEmpty && !StationRepresentationRules.validateBusinessFields(model.changed) {
+                Text(String(localized: "android.station_management_invalid")).font(.bodySmall)
+            }
+            Button(String(localized: "android.station_management_save")) { Task { await model.save() } }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(!StationRepresentationRules.validateBusinessFields(model.changed))
+        }
+        .disabled(!model.canEdit)
+    }
+
+    private var reply: some View {
+        let count = PortableText.countScalars(PortableText.normalize(model.reply))
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "android.station_management_reply")).accessibilityAddTraits(.isHeader)
+            FlowRow {
+                ForEach(FuelProduct.allCases) { fuel in
+                    PillButton(title: fuel.localizedName, selected: model.fuel == fuel) { model.fuel = fuel }
+                }
+            }
+            FormField(String(localized: "android.station_management_reply_text"), text: $model.reply, axis: .vertical).lineLimit(1...5)
+            Text(String(localized: "android.station_management_reply_count", defaultValue: "\(count) / 280 characters"))
+            Button(String(localized: "android.station_management_publish")) { Task { await model.sendReply() } }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(!PortableText.isValidComment(model.reply))
+        }
+        .disabled(!model.canReply)
     }
 
     private func fieldBinding(_ field: StationBusinessField) -> Binding<String> {
@@ -710,11 +798,10 @@ private struct StationServiceChips: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(String(localized: "android.station_profile_services"))
-                .font(.titleSmall)
                 .accessibilityAddTraits(.isHeader)
             FlowRow {
-                ForEach(StationRepresentationRules.services.sorted(), id: \.self) { service in
-                    PillButton(title: Self.label(service), selected: chosen.contains(service)) {
+                ForEach(StationServiceText.order, id: \.self) { service in
+                    PillButton(title: StationServiceText.label(service), selected: chosen.contains(service)) {
                         codes = chosen.symmetricDifference([service]).sorted().joined(separator: ",")
                     }
                 }
@@ -722,8 +809,22 @@ private struct StationServiceChips: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    private static func label(_ service: String) -> String {
+private enum StationServiceText {
+    /// The order of Android's chips.
+    static let order = [
+        "fuel", "convenience", "carwash", "tire-service", "oil-change", "restaurant", "atm", "restroom", "wifi", "parking",
+    ]
+
+    /// The server keeps codes; the reader sees names.
+    static func list(_ codes: String) -> String {
+        codes.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { order.contains($0) ? label($0) : $0 }
+            .joined(separator: ", ")
+    }
+
+    static func label(_ service: String) -> String {
         switch service {
         case "fuel": return String(localized: "android.station_service_fuel")
         case "convenience": return String(localized: "android.station_service_convenience")

@@ -46,6 +46,51 @@ final class AnpSurveyCatalogTests: XCTestCase {
         XCTAssertNil(AnpPriceTableUrl.safeFileName(root))
     }
 
+    /// The same words as Android `FormatStyle.MEDIUM` and `SurveyWeekFormatter.formatRange`.
+    func testDatesAreWrittenInTheMediumFormatOfTheLanguage() {
+        let pt = Locale(identifier: "pt_BR"), en = Locale(identifier: "en_US")
+        XCTAssertEqual(AnpCalendar.mediumDay("2026-11-08", locale: pt), "8 de nov. de 2026")
+        XCTAssertEqual(AnpCalendar.mediumDay("2026-11-08", locale: en), "Nov 8, 2026")
+        XCTAssertEqual(AnpCalendar.mediumDay("2026-11-08", locale: Locale(identifier: "de_DE")), "08.11.2026")
+        XCTAssertNil(AnpCalendar.mediumDay("2026-02-31", locale: pt))
+        func range(_ start: String, _ end: String, _ locale: Locale) -> String? {
+            AnpCalendar.mediumRange(startIso: start, endIso: end, locale: locale)
+        }
+        XCTAssertEqual(range("2026-11-08", "2026-11-14", pt), "8 de nov. de 2026 a 14 de nov. de 2026")
+        XCTAssertEqual(range("2026-12-27", "2027-01-02", en), "Dec 27, 2026 – Jan 2, 2027")
+        XCTAssertEqual(range("2026-11-08", "2026-11-08", pt), "8 de nov. de 2026")
+        XCTAssertNil(range("2026-11-14", "2026-11-08", pt))
+        XCTAssertNil(range("2026-11-08", "", pt))
+    }
+
+    /// Android `retrySync`: the week that failed again, and in the same way, never the newest one instead.
+    func testARetryRepeatsTheWeekThatWasAskedFor() throws {
+        func entry(_ start: String, _ end: String, _ url: String = "") throws -> AnpSurveyCatalogEntry {
+            AnpSurveyCatalogEntry(week: try XCTUnwrap(AnpSurveyWeekRef(startIso: start, endIso: end)), summaryUrl: url, stationUrl: "")
+        }
+        let newest = try entry("2026-06-07", "2026-06-13"), older = try entry("2026-05-31", "2026-06-06")
+        let list = [newest, older]
+        var asked = SurveyWeekRequest()
+        XCTAssertEqual(asked.retry(in: list), .checkLatest, "Nothing was asked for in this list")
+
+        asked.ask(older, downloadOnly: true)
+        asked.finished(failed: true)
+        XCTAssertEqual(asked.retry(in: list), .download(older))
+        asked.ask(older, downloadOnly: false)
+        XCTAssertEqual(asked.retry(in: list), .select(older))
+
+        // The list may have been read again meanwhile: its own entry is the one to download.
+        let moved = try entry("2026-05-31", "2026-06-06", "corrected")
+        XCTAssertEqual(asked.retry(in: [newest, moved]), .select(moved))
+        XCTAssertEqual(asked.retry(in: [newest]), .checkLatest)
+
+        asked.finished(failed: false)
+        XCTAssertEqual(asked.retry(in: list), .checkLatest)
+        asked.ask(older, downloadOnly: true)
+        asked.ask(nil, downloadOnly: false)
+        XCTAssertEqual(asked.retry(in: list), .checkLatest, "A kept week that ANP no longer lists cannot be downloaded")
+    }
+
     func testListingGroupsCompleteWeekBlocksNewestFirst() throws {
         let html = """
         <html><body><h3>Levantamento</h3>

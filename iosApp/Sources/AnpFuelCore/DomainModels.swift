@@ -96,14 +96,23 @@ public enum Propulsion: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public var localizedLabel: String {
         switch self {
-        case .combustion: return String(localized: "android.vehicle_propulsion_ice", bundle: CoreLocalization.bundle)
-        case .flex: return String(localized: "vehicle.propulsion.flex", bundle: CoreLocalization.bundle)
+        case .combustion, .flex: return String(localized: "android.vehicle_propulsion_ice", bundle: CoreLocalization.bundle)
         case .hybrid: return String(localized: "android.vehicle_propulsion_hev", bundle: CoreLocalization.bundle)
         case .mildHybrid: return String(localized: "android.vehicle_propulsion_mhev", bundle: CoreLocalization.bundle)
         case .plugInHybrid: return String(localized: "android.vehicle_propulsion_phev", bundle: CoreLocalization.bundle)
         case .electric: return String(localized: "android.vehicle_propulsion_bev", bundle: CoreLocalization.bundle)
         }
     }
+
+    /// The five choices of the form, in Android's order. A flex engine is a combustion engine there; the stored
+    /// value stays, because it also says that the same tank takes ethanol and gasoline.
+    public static let formChoices: [Propulsion] = [.flex, .electric, .plugInHybrid, .hybrid, .mildHybrid]
+
+    public func isSameChoice(as other: Propulsion) -> Bool {
+        self == other || (isCombustionOnly && other.isCombustionOnly)
+    }
+
+    private var isCombustionOnly: Bool { self == .combustion || self == .flex }
 
     public var supportsFuel: Bool { self != .electric }
     public var supportsElectric: Bool { self == .electric || self == .plugInHybrid }
@@ -236,7 +245,7 @@ public struct MunicipalityCatalog: Sendable {
 
     public func municipality(code: String) -> Municipality? { byCode[code] }
 
-    private static func normalizeSearch(_ text: String) -> String {
+    static func normalizeSearch(_ text: String) -> String {
         return text
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
             .replacingOccurrences(of: "'", with: "")
@@ -486,6 +495,10 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
     public let qualitySummary: StationQualitySummary
     public let isClaimedOwner: Bool
     public let ownerPromotionText: String?
+    public let legalName: String?
+
+    /// The registered name, only when it says something the shown name does not.
+    public var secondaryLegalName: String? { StationDossier.secondaryLegalName(legalName, displayName: name) }
 
     public init(
         id: String,
@@ -505,7 +518,8 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
         paymentMethods: [String] = [],
         qualitySummary: StationQualitySummary = StationQualitySummary(samplesTested: 0, nonConformingCount: 0, enforcementNotices: 0, lastAuditLabel: ""),
         isClaimedOwner: Bool = false,
-        ownerPromotionText: String? = nil
+        ownerPromotionText: String? = nil,
+        legalName: String? = nil
     ) {
         self.id = id
         self.cnpj = cnpj
@@ -525,6 +539,7 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
         self.qualitySummary = qualitySummary
         self.isClaimedOwner = isClaimedOwner
         self.ownerPromotionText = ownerPromotionText
+        self.legalName = legalName
     }
 
     public func officialPrice(for product: FuelProduct) -> Int64? {
@@ -550,24 +565,6 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
             + cos(fromLat * .pi / 180.0) * cos(latitude * .pi / 180.0) * sin(dLon / 2) * sin(dLon / 2)
         let c = 2 * atan2(sqrt(a), sqrt(max(0.0, 1.0 - a)))
         return earthRadiusKm * c
-    }
-}
-
-public enum StationSortOrder: String, CaseIterable, Codable, Identifiable, Sendable {
-    case lowestPrice = "LOWEST_PRICE"
-    case mostRecent = "MOST_RECENT"
-    case distance = "DISTANCE"
-    case name = "NAME"
-
-    public var id: String { rawValue }
-
-    public var localizedLabel: String {
-        switch self {
-        case .lowestPrice: return String(localized: "station.order.lowest", bundle: CoreLocalization.bundle)
-        case .mostRecent: return String(localized: "android.forum_sort_recent", bundle: CoreLocalization.bundle)
-        case .distance: return String(localized: "station.order.closest", bundle: CoreLocalization.bundle)
-        case .name: return String(localized: "station.order.name", bundle: CoreLocalization.bundle)
-        }
     }
 }
 
@@ -912,6 +909,9 @@ public struct VehicleRecord: Codable, Equatable, Identifiable, Sendable {
     public let ethanolKmPerLiter: Double
     public let whPerKm: Int64
     public let chargeConnector: ChargingConnector?
+    /// B-BR-ROAD-07 typed or Inmetro consumption. It stays on the device. Nil on records saved by older versions:
+    /// `gasolineKmPerLiter`, `ethanolKmPerLiter` and `whPerKm` are their fixed defaults, never a value of the car.
+    public let consumption: VehicleConsumption?
 
     public init(
         id: String = UUID().uuidString.lowercased(),
@@ -923,7 +923,8 @@ public struct VehicleRecord: Codable, Equatable, Identifiable, Sendable {
         gasolineKmPerLiter: Double = 11.5,
         ethanolKmPerLiter: Double = 8.0,
         whPerKm: Int64 = 160,
-        chargeConnector: ChargingConnector? = nil
+        chargeConnector: ChargingConnector? = nil,
+        consumption: VehicleConsumption? = nil
     ) {
         self.id = id
         self.name = name
@@ -935,6 +936,24 @@ public struct VehicleRecord: Codable, Equatable, Identifiable, Sendable {
         self.ethanolKmPerLiter = ethanolKmPerLiter
         self.whPerKm = whPerKm
         self.chargeConnector = chargeConnector
+        self.consumption = consumption?.forPropulsion(propulsion)
+    }
+
+    /// An unreadable consumption is dropped instead of losing the vehicle and everything saved with it.
+    public init(from decoder: Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try row.decode(String.self, forKey: .id), name: try row.decode(String.self, forKey: .name),
+            propulsion: try row.decode(Propulsion.self, forKey: .propulsion),
+            primaryFuel: try row.decode(FuelProduct.self, forKey: .primaryFuel),
+            tankCapacityMilliLiters: try row.decode(Int64.self, forKey: .tankCapacityMilliLiters),
+            batteryCapacityWh: try row.decode(Int64.self, forKey: .batteryCapacityWh),
+            gasolineKmPerLiter: try row.decode(Double.self, forKey: .gasolineKmPerLiter),
+            ethanolKmPerLiter: try row.decode(Double.self, forKey: .ethanolKmPerLiter),
+            whPerKm: try row.decode(Int64.self, forKey: .whPerKm),
+            chargeConnector: try row.decodeIfPresent(ChargingConnector.self, forKey: .chargeConnector),
+            consumption: (try? row.decodeIfPresent(VehicleConsumption.self, forKey: .consumption)) ?? nil
+        )
     }
 
     public func ethanolBreakEvenRatio() -> Double {

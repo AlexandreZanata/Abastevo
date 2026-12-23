@@ -176,6 +176,12 @@ public struct LedgerParticipation: Codable, Equatable, Sendable {
         return datasets.filter { state.consentedDatasets.contains($0) }
     }
 
+    /// Turning a dataset on asks the server only while the account takes part. Before that, and without an
+    /// account, the choice is just kept on this device.
+    public static func needsConsent(enabling: Bool, state: LedgerSyncState?) -> Bool {
+        enabling && state?.enabled == true
+    }
+
     func permits(_ command: LedgerQueuedCommand, in state: LedgerSyncState) -> Bool {
         guard state.enabled, deviceEnabled, datasets.contains(command.dataset), command.status == .pending else {
             return false
@@ -968,6 +974,13 @@ public enum LedgerSyncEngine {
             next.commands[index].nextAttemptAtMillis = 0
         }
         return next
+    }
+
+    /// The owner asks for an upload now. A record saved while its dataset was paused has no command yet and gets one.
+    public static func syncNow(
+        _ state: LedgerSyncState, records: [LedgerEntryRecord], participation: LedgerParticipation, nowMillis: Int64
+    ) -> LedgerSyncState {
+        reconcile(retryNow(state, participation: participation), records: records, nowMillis: nowMillis)
     }
 
     /// Owner cancellation of queued uploads (B-BR-PR04); local records are untouched.

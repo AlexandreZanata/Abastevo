@@ -147,13 +147,16 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
     public internal(set) var events: [EnterpriseTripEventFact]?
     /// Optional so pre-submission logbooks still decode. Review reasons never enter the snapshot.
     public let authorMembershipId: String?
+    /// The driver took a vehicle that the company did not assign now, and knew that the company reviews the choice.
+    public let reviewWarningAccepted: Bool?
     var trackingJournal: EnterpriseTrackingJournal?
     public internal(set) var submissionOperationIds: [String]?
 
     public var isOpen: Bool { localState == .running || localState == .paused }
 
     public init(id: String, assetId: String, assetLabel: String, startOperationId: String, startedAtMillis: Int64, startMeterId: String?,
-                missionId: String? = nil, departureRunId: String? = nil, authorMembershipId: String? = nil) {
+                missionId: String? = nil, departureRunId: String? = nil, authorMembershipId: String? = nil,
+                reviewWarningAccepted: Bool? = nil) {
         self.id = id
         self.assetId = assetId
         self.assetLabel = assetLabel
@@ -167,6 +170,7 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
         self.finishedAtMillis = nil
         self.events = nil
         self.authorMembershipId = authorMembershipId
+        self.reviewWarningAccepted = reviewWarningAccepted
         self.submissionOperationIds = nil
     }
 }
@@ -189,6 +193,8 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
     public var trackingPolicy: EnterpriseTrackingPolicy?
     public var missionInbox: EnterpriseMissionInbox?
     public var returnChecklists: EnterpriseReturnChecklistBook?
+    /// Departure, return and spot checklists filled outside the end of a trip, unfinished ones included.
+    public var checklistRuns: EnterpriseChecklistRunBook?
 
     public init(partition: EnterprisePartition, membershipId: String) {
         self.schemaVersion = Self.currentVersion
@@ -203,10 +209,17 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
         self.missionInbox = nil
     }
 
-    /// The trip in progress; a trip whose start the server refused is not in progress.
-    public var openTrip: EnterpriseTripRecord? {
-        return trips.last { trip in
-            trip.isOpen && queue.first(where: { $0.id == trip.startOperationId })?.status != .rejected
+    /// The latest trip in progress; a trip whose start the server refused is not in progress.
+    public var openTrip: EnterpriseTripRecord? { inProgress { _ in true } }
+
+    /// Android's rule: every vehicle has at most one trip in progress, and several vehicles can each have one.
+    public func openTrip(id: String) -> EnterpriseTripRecord? { inProgress { $0.id == id } }
+
+    public func openTrip(assetId: String) -> EnterpriseTripRecord? { inProgress { $0.assetId == assetId } }
+
+    private func inProgress(_ matches: (EnterpriseTripRecord) -> Bool) -> EnterpriseTripRecord? {
+        trips.last { trip in
+            matches(trip) && trip.isOpen && queue.first(where: { $0.id == trip.startOperationId })?.status != .rejected
         }
     }
 
@@ -274,6 +287,8 @@ public enum EnterpriseQueueError: Error, Equatable, Sendable {
     case tripUnavailable
     /// The record no longer admits this command; nothing was saved.
     case recordUnavailable
+    /// A returned trip goes back only after every logbook entry has its final receipt (B-BR-EMP-782).
+    case entryNotReceived
 }
 
 /// Pure queue transitions: creation order, bounded retries with backoff and `Retry-After`,
@@ -552,8 +567,9 @@ public enum EnterpriseQueue {
                 isOwnRecord = false
             }
             if snapshot.missionInbox?.releaseDismissedAnswer(id) == false { return }
+            let isChecklistRun = snapshot.checklistRuns?.holds(operationId: id) == true
             // A refusal only leaves the pending list: the record and its receipt stay in the local history (B-BR-EMP-167).
-            if tripRecord || isOwnRecord || snapshot.queue[index].isRefused || snapshot.queue[index].hasAcceptedExpenseReceipt {
+            if tripRecord || isOwnRecord || isChecklistRun || snapshot.queue[index].isRefused || snapshot.queue[index].hasAcceptedExpenseReceipt {
                 snapshot.queue[index].dismissedFromQueue = true
             } else {
                 snapshot.queue.remove(at: index)
@@ -574,8 +590,8 @@ public enum EnterpriseQueue {
         }) { return false }
         if item.status != .accepted, item.kind == .tripStart,
            snapshot.trips.contains(where: { $0.startOperationId == item.id }) { return false }
-        if let completion = snapshot.returnChecklists?.draft?.completion, completion.operationId == item.id,
-           snapshot.openTrip?.id == completion.tripId { return false }
+        if let completion = snapshot.returnChecklists?.completion(operationId: item.id),
+           snapshot.openTrip(id: completion.tripId) != nil { return false }
         if item.kind == .missionResponse, let inbox = snapshot.missionInbox, !inbox.canReleaseDismissedAnswer(item.id) {
             return false
         }
@@ -679,6 +695,28 @@ public final class EnterprisePartitionStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return loadLocked(partition)
+    }
+
+    /// Every company this account holds on this device, in a stable order. Files of another account or server are not its own.
+    /// Nil when the directory itself cannot be read.
+    public func heldPartitions(accountId: String, origin: String) -> (snapshots: [EnterprisePartitionSnapshot], unchecked: Bool)? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard FileManager.default.fileExists(atPath: directory.path) else { return ([], false) }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return nil }
+        var held: [EnterprisePartitionSnapshot] = []
+        var unchecked = false
+        for name in names.sorted() where name.hasSuffix(".json") {
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
+                  let snapshot = try? JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: data),
+                  snapshot.schemaVersion == EnterprisePartitionSnapshot.currentVersion,
+                  name == snapshot.partition.storageKey + ".json" else {
+                unchecked = true
+                continue
+            }
+            if snapshot.partition.accountId == accountId && snapshot.partition.origin == origin { held.append(snapshot) }
+        }
+        return (held, unchecked)
     }
 
     private func loadLocked(_ partition: EnterprisePartition) -> EnterprisePartitionSnapshot? {

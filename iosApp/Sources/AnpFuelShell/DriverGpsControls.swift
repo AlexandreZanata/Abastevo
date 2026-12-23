@@ -4,31 +4,22 @@ import SwiftUI
 struct DriverGpsControls: View {
     @ObservedObject var viewModel: AppStateViewModel
     let shiftId: String
+    let isShiftRunning: Bool
 
     var body: some View {
         let gps = viewModel.driverGPS
-        Group {
-            if gps.shiftId == shiftId {
-                status(gps.phase)
-            }
-            if gps.isRunning && gps.shiftId == shiftId {
-                Button {
-                    gps.stop()
-                } label: {
-                    Label(String(localized: "driver.gps_stop"), systemImage: "stop.circle")
-                }
-            } else {
-                Button {
-                    viewModel.startDriverGps(shiftId: shiftId)
-                } label: {
-                    Label(String(localized: "driver.gps_start"), systemImage: "location.circle")
-                }
-                .disabled(!viewModel.isDriverGpsAvailable(shiftId: shiftId))
-                Text(String(localized: "driver.gps_optional"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            }
+        let isRecording = gps.isRunning && gps.shiftId == shiftId
+        WorkHeading(text: String(localized: "driver.work.gps"))
+        Text(String(localized: "driver.work.gps_hint")).font(.bodyMedium)
+        if gps.shiftId == shiftId {
+            status(gps.phase)
         }
+        Button(String(localized: "driver.gps_start")) { viewModel.startDriverGps(shiftId: shiftId) }
+            .buttonStyle(.abastevoWideOutlined)
+            .disabled(!isShiftRunning || isRecording || !viewModel.isDriverGpsAvailable(shiftId: shiftId))
+        Button(String(localized: "driver.gps_stop")) { gps.stop() }
+            .buttonStyle(.abastevoWideOutlined)
+            .disabled(!isRecording)
     }
 
     @ViewBuilder

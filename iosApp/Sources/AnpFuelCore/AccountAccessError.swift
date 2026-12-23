@@ -25,6 +25,15 @@ public enum AccountAccessError: Equatable, Sendable {
     case reauthenticationRequired
     case emailLoginRetired
     case throttled
+    case mailDelivery
+    case codeCooldown
+    case providerEmailInUse
+    /// A paid product of this account still renews, so the account stays until the person cancels it.
+    case revendasRenewal, pautaRenewal
+    /// Apple's sheet did not start, answered without a token or does not exist on this device.
+    case appleNotStarted, appleWithoutToken, appleUnavailable
+    /// The key account on this device must sign out before Apple can sign in.
+    case keyAccountActive
     case unknown
 
     public init(verdict: String) {
@@ -60,6 +69,16 @@ public enum AccountAccessError: Equatable, Sendable {
             self = .emailLoginRetired
         case PortableAuth.Verdict.admissionExhausted, PortableAuth.Verdict.sessionBudgetExhausted:
             self = .throttled
+        case "mail-delivery-unavailable":
+            self = .mailDelivery
+        case "code-resend-cooldown":
+            self = .codeCooldown
+        case PortableAuth.Verdict.providerEmailInUse:
+            self = .providerEmailInUse
+        case "revendas_renewal":
+            self = .revendasRenewal
+        case "pauta_renewal":
+            self = .pautaRenewal
         case PortableAuth.Verdict.providerUnavailable, "oidc-unavailable":
             self = .providerUnavailable
         case PortableAuth.unavailable:

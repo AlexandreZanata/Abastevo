@@ -5,7 +5,7 @@ public enum CommunityDriverArea: CaseIterable, Hashable, Sendable {
     case city, state, brazil
 }
 
-public struct CommunityDriver: Decodable, Equatable, Identifiable, Sendable {
+public struct CommunityDriver: Codable, Equatable, Identifiable, Sendable {
     public let alias: String
     public let contributions: Int64
     public let hasPhoto: Bool
@@ -104,6 +104,9 @@ public struct CommunityDriverDirectory: Sendable {
     }()
 
     private func get(_ endpoint: DriverDirectoryRequest) async throws -> Data {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return try InterfaceTestData.drivers(endpoint) }
+#endif
         let request = try endpoint.request(environment: environment)
         let budget = endpoint.image ? CommunityAvatar.maxBytes : 64 * 1024
         let (bytes, response) = try await Self.session.bytes(for: request, delegate: RedirectRefusal())
@@ -235,6 +238,9 @@ extension CommunityWriteClient {
         scope: AccountDataExportScope, expected: String?, change: DriverPhotoChange?
     ) async throws -> OwnedCommunityDriver {
         guard scope.origin == transport.origin else { throw CommunityWriteError.signInRequired }
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return OwnedCommunityDriver(driver: try InterfaceTestData.ownDriver(), scope: scope) }
+#endif
         let session = try await ownerSession(expectedScope: scope.ownerScope, expectedFamilyId: scope.sessionFamilyId)
         var fields: [String: Any] = ["family_id": session.familyId, "access_token": session.accessToken]
         let suffix: String

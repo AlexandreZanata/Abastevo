@@ -11,7 +11,10 @@ struct CardPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: spacing, content: content)
+            // Built at once. A lazy column guesses the height of what is out of sight, and at the end of a short page
+            // of unequal blocks it can guess for ever and freeze the app. Long lists use `LongRows` for their rows.
+            VStack(alignment: .leading, spacing: spacing, content: content)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .buttonStyle(.abastevoWideOutlined)
@@ -21,6 +24,15 @@ struct CardPage<Content: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
     }
+}
+
+/// Rows of one kind that are built when they come into sight, for lists without a small limit.
+/// Only the rows go in here: what stands above and below them belongs to the page's own column.
+struct LongRows<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { LazyVStack(alignment: .leading, spacing: spacing, content: content) }
 }
 
 /// Optional title above a white card, and an optional note below it.
@@ -149,7 +161,7 @@ struct SettingsLink<Destination: View>: View {
                 AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DisabledAsAndroidStyle())
     }
 }
 
@@ -294,33 +306,31 @@ struct LinkCard<Destination: View, Label: View>: View {
 struct ActionCardButton: View {
     enum Kind { case primary, outlined, destructive }
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var isEnabled
     let title: String
     let icon: String
     var kind = Kind.outlined
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Button(action: action) {
             HStack(spacing: 16) {
                 AbIcon(icon)
                 Text(title).font(.titleMedium).frame(maxWidth: .infinity, alignment: .leading)
                 AbIcon("chevron_right")
             }
-            .foregroundStyle(kind == .destructive ? AbastevoTheme.errorRed : AbastevoTheme.primary(scheme))
+            .foregroundStyle(kind == .destructive ? AbastevoTheme.error(scheme) : AbastevoTheme.primary(scheme))
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .frame(minHeight: 52)
             .background(kind == .primary ? AbastevoTheme.cardBackground(scheme) : .clear, in: shape)
             .overlay {
                 if kind != .primary {
-                    shape.strokeBorder(kind == .destructive ? AbastevoTheme.errorRed : AbastevoTheme.outline(scheme), lineWidth: 1)
+                    shape.strokeBorder(kind == .destructive ? AbastevoTheme.error(scheme) : AbastevoTheme.outline(scheme), lineWidth: 1)
                 }
             }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.38)
+        .buttonStyle(DisabledAsAndroidStyle())
     }
 }

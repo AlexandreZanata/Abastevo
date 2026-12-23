@@ -235,11 +235,30 @@ public struct StationCorrection: Equatable, Identifiable, Sendable {
             state != nil && municipalityCode.utf8.count == 7 && municipalityCode.utf8.allSatisfy { (48...57).contains($0) }
         }
 
+        /// What a guest writes is checked before the account is asked for.
+        public static func isComplete(
+            stationId: String, field: Field, input: String, municipalityCode: String, state: BrazilianState?
+        ) -> Bool {
+            CommunityWire.isUuid(stationId)
+                && value(field: field, input: input, municipalityCode: municipalityCode, state: state) != nil
+        }
+
         public init?(
             stationId: String, field: Field, input: String, municipalityCode: String, state: BrazilianState?,
             operationId: String, scope: AccountDataExportScope
         ) {
-            guard CommunityWire.isUuid(stationId), CommunityWire.isUuid(operationId) else { return nil }
+            guard CommunityWire.isUuid(stationId), CommunityWire.isUuid(operationId),
+                  let value = Self.value(field: field, input: input, municipalityCode: municipalityCode, state: state) else { return nil }
+            self.stationId = stationId.lowercased()
+            self.operationId = operationId
+            self.field = field
+            self.value = value
+            self.scope = scope
+        }
+
+        private static func value(
+            field: Field, input: String, municipalityCode: String, state: BrazilianState?
+        ) -> [String: String]? {
             let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
             if field != .operatingStatus {
                 guard (1...160).contains(text.unicodeScalars.count),
@@ -249,19 +268,15 @@ public struct StationCorrection: Equatable, Identifiable, Sendable {
             }
             switch field {
             case .displayName:
-                value = ["value": text]
+                return ["value": text]
             case .address:
-                guard Self.allowsAddress(municipalityCode, state), let state else { return nil }
-                value = ["street": text, "municipality_code": municipalityCode, "state": state.rawValue]
+                guard allowsAddress(municipalityCode, state), let state else { return nil }
+                return ["street": text, "municipality_code": municipalityCode, "state": state.rawValue]
             case .operatingStatus:
-                value = ["status": "permanently_closed"]
+                return ["status": "permanently_closed"]
             case .location, .brand:
                 return nil
             }
-            self.stationId = stationId.lowercased()
-            self.operationId = operationId
-            self.field = field
-            self.scope = scope
         }
     }
 

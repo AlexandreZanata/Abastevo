@@ -30,6 +30,12 @@ struct WeeklyNoticeSheet: View {
                     case .week(let week):
                         heading("calendar_month_outlined", String(localized: "android.notice_city_heading"))
                         surveyPrices(week)
+                    case .weather(let alert, let city):
+                        heading(
+                            WeatherAlertText.icon(alert.severity), String(localized: "android.weather_heading"),
+                            tint: AbastevoTheme.primary(scheme)
+                        )
+                        WeatherAlertDetail(alert: alert, city: city)
                     case .reply, .decision, .vehicle:
                         EmptyView()
                     }
@@ -41,7 +47,7 @@ struct WeeklyNoticeSheet: View {
                 .buttonStyle(.abastevoWideOutlined)
         }
         .padding([.horizontal, .bottom], 20)
-        .abastevoScreen()
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .task { await load() }
@@ -78,12 +84,15 @@ struct WeeklyNoticeSheet: View {
             } else {
                 prices(averages, id: \.product) { row($0.product, price: $0.averageMilli, decrease: nil) }
             }
+            if let note = host.anpSurvey.manifests.first(where: { $0.week == week })?.operationalNote, !note.isEmpty {
+                Text(note).font(.bodyMedium)
+            }
         }
     }
 
-    private func heading(_ icon: String, _ title: String) -> some View {
+    private func heading(_ icon: String, _ title: String, tint: Color? = nil) -> some View {
         HStack(spacing: 8) {
-            AbIcon(icon, size: 22).foregroundStyle(AbastevoTheme.accent(scheme))
+            AbIcon(icon, size: 22).foregroundStyle(tint ?? AbastevoTheme.accent(scheme))
             Text(title).font(.titleSmall).accessibilityAddTraits(.isHeader)
         }
     }

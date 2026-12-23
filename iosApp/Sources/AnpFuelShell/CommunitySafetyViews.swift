@@ -7,6 +7,7 @@ public struct CommunitySafetyActions: View {
     let onSignIn: () -> Void
 
     @State private var report: CommunityReportTarget?
+    @State private var asksSignIn = false
     @State private var confirmBlock = false
     @State private var blocking = false
     @State private var blockOperationId = UUID().uuidString.lowercased()
@@ -33,15 +34,16 @@ public struct CommunitySafetyActions: View {
                 confirmBlock = true
             }
         } label: {
-            Label(String(localized: "android.safety_more_actions"), systemImage: "ellipsis")
-                .labelStyle(.iconOnly)
+            AbIcon("more_vert")
                 .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
+        .accessibilityLabel(String(localized: "android.safety_more_actions"))
         .disabled(blocking || !reference.isWellFormed)
-        .sheet(item: $report) { target in
-            CommunityReportSheet(model: model, reference: reference, target: target, onSignIn: onSignIn)
+        .sheet(item: $report, onDismiss: signIn) { target in
+            CommunityReportSheet(model: model, reference: reference, target: target, onSignIn: { asksSignIn = true })
         }
-        .confirmationDialog(String(localized: "android.safety_block_title"), isPresented: $confirmBlock, titleVisibility: .visible) {
+        .alert(String(localized: "android.safety_block_title"), isPresented: $confirmBlock) {
             Button(String(localized: "android.safety_block_confirm"), role: .destructive, action: block)
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
         } message: {
@@ -58,6 +60,13 @@ public struct CommunitySafetyActions: View {
             failure = nil
             blockOperationId = UUID().uuidString.lowercased()
         }
+    }
+
+    /// The page opens once the sheet is gone.
+    private func signIn() {
+        guard asksSignIn else { return }
+        asksSignIn = false
+        onSignIn()
     }
 
     private var contentReportLabel: String {
@@ -131,60 +140,65 @@ private struct CommunityReportSheet: View {
 
     var body: some View {
         NavigationStack {
-            CardPage {
-                switch target {
-                case .user:
-                    Text(String(localized: "android.safety_report_user_prompt"))
-                    CardPicker(String(localized: "android.forum_report_dialog_reason_prompt"), selection: $userReason) {
-                        ForEach(CommunityUserReportReason.allCases, id: \.self) { reason in
-                            Text(reason.label).tag(reason)
-                        }
-                    }
-                    FormField(String(localized: "android.safety_report_detail_hint"), text: $detail, axis: .vertical)
-                        .lineLimit(2...5)
-                    let used = CommunitySafetyWire.normalizedUserDetail(detail)?.unicodeScalars.count ?? 0
-                    let maximum = CommunitySafetyWire.maxUserDetailScalars
-                    Text(String(localized: "android.safety_report_detail_counter", defaultValue: "\(used) / \(maximum)"))
-                        .font(.bodySmall)
-                        .foregroundStyle(detailFits ? Color.secondary : AbastevoTheme.errorRed)
-                case .forum:
-                    CardPicker(String(localized: "android.forum_report_dialog_reason_prompt"), selection: $forumReason) {
-                        ForEach(CommunityForumReportReason.allCases, id: \.self) { reason in
-                            Text(reason.label).tag(reason)
-                        }
-                    }
-                    TextField(
-                        String(localized: "android.forum_report_detail_hint"), text: $detail,
-                        prompt: Text(String(localized: "android.forum_report_detail_hint")).foregroundStyle(AbastevoTheme.muted(scheme)), axis: .vertical
-                    )
-                    .lineLimit(2...5)
-                case .station:
-                    Text(String(localized: "android.station_page_report_copy"))
-                    CardPicker(String(localized: "android.forum_report_dialog_reason_prompt"), selection: $stationReason) {
-                        ForEach(CommunityStationReportReason.allCases, id: \.self) { reason in
-                            Text(reason.label).tag(reason)
-                        }
-                    }
-                }
+            CardPage(spacing: 4) {
+                fields
                 if let failure {
-                    Text(failure).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(failure).font(.bodySmall).foregroundStyle(AbastevoTheme.error(scheme)).padding(.top, 8)
                 }
-                if submitting { ProgressView() }
+                VStack(spacing: 4) {
+                    Button(action: submit) {
+                        if submitting { ProgressView() } else { Text(sendLabel) }
+                    }
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(submitting || !detailFits)
+                    Button(String(localized: "android.action_cancel")) { dismiss() }
+                        .buttonStyle(.abastevoWideText)
+                }
+                .padding(.top, 12)
             }
             .disabled(submitting)
             .rootPageTitle(target.title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.action_cancel")) { dismiss() }
-                        .disabled(submitting)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "android.safety_report_send"), action: submit)
-                        .disabled(submitting || !detailFits)
-                }
-            }
         }
         .interactiveDismissDisabled(submitting)
+    }
+
+    private var sendLabel: String {
+        target == .forum ? String(localized: "android.forum_report_submit") : String(localized: "android.safety_report_send")
+    }
+
+    @ViewBuilder
+    private var fields: some View {
+        switch target {
+        case .user:
+            Text(String(localized: "android.safety_report_user_prompt")).font(.bodyMedium)
+            ForEach(CommunityUserReportReason.allCases, id: \.self) { reason in
+                ChoiceRow(title: reason.label, selected: userReason == reason) { userReason = reason }
+            }
+            FormField(String(localized: "android.safety_report_detail_hint"), text: $detail, axis: .vertical)
+                .lineLimit(1...4)
+            userDetailCounter
+        case .forum:
+            Text(String(localized: "android.forum_report_dialog_reason_prompt")).font(.labelMedium)
+            ForEach(CommunityForumReportReason.allCases, id: \.self) { reason in
+                ChoiceRow(title: reason.label, selected: forumReason == reason) { forumReason = reason }
+            }
+            FormField(String(localized: "android.forum_report_detail_hint"), text: $detail, axis: .vertical)
+                .lineLimit(1...4)
+        case .station:
+            Text(String(localized: "android.station_page_report_copy")).font(.bodyMedium)
+            ForEach(CommunityStationReportReason.allCases, id: \.self) { reason in
+                ChoiceRow(title: reason.label, selected: stationReason == reason) { stationReason = reason }
+            }
+        }
+    }
+
+    private var userDetailCounter: some View {
+        let used = CommunitySafetyWire.normalizedUserDetail(detail)?.unicodeScalars.count ?? 0
+        let maximum = CommunitySafetyWire.maxUserDetailScalars
+        return Text(String(localized: "android.safety_report_detail_counter", defaultValue: "\(used) / \(maximum)"))
+            .font(.bodySmall)
+            .foregroundStyle(detailFits ? AbastevoTheme.muted(scheme) : AbastevoTheme.error(scheme))
+            .padding(.leading, 16)
     }
 
     private var detailFits: Bool {
@@ -228,8 +242,8 @@ private struct CommunityReportSheet: View {
                 guard model.ownerGeneration == owner else { return }
                 let refusal = CommunitySafetyError.from(error)
                 if refusal.needsSignIn {
-                    dismiss()
                     onSignIn()
+                    dismiss()
                 } else {
                     failure = refusal.localizedMessage
                 }
@@ -269,24 +283,23 @@ struct CommunityBlockedUsersView: View {
         CardPage(spacing: 16) {
             Text(String(localized: "android.blocked_users_intro"))
                 .font(.bodyMedium)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
             if case .unblocked? = model.notice { Text(String(localized: "android.blocked_users_unblocked")) }
-            if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+            if let error { Text(error).foregroundStyle(AbastevoTheme.error(scheme)) }
             switch model.blockList {
-            case .signedOut:
-                EmptyStateCard(
-                    icon: "person_outlined", message: String(localized: "android.blocked_users_sign_in"),
-                    actionLabel: String(localized: "android.profile_action_sign_in"), action: onSignIn
-                )
+            case .signedOut: signInCard
             case .idle, .loading:
-                ProgressView().frame(maxWidth: .infinity)
-            case .failed(let failure):
+                SkeletonGroup {
+                    SkeletonCard(height: 72)
+                    SkeletonCard(height: 72)
+                }
+            // The server refused the session, so another try would fail as well.
+            case .failed(let failure) where failure.needsSignIn: signInCard
+            case .failed:
                 EmptyStateCard(
                     message: String(localized: "android.blocked_users_load_error"),
                     actionLabel: String(localized: "android.action_retry")
-                ) {
-                    if failure.needsSignIn { onSignIn() } else { Task { await model.refreshBlockedUsers() } }
-                }
+                ) { Task { await model.refreshBlockedUsers() } }
             case .loaded(let users):
                 if users.isEmpty {
                     EmptyStateCard(
@@ -304,8 +317,9 @@ struct CommunityBlockedUsersView: View {
             }
         }
         .pageTitle(String(localized: "android.blocked_users_title"))
+        .onFirstAppear { model.dismissNotice() }
         .task(id: model.ownerGeneration) { await model.refreshBlockedUsers() }
-        .confirmationDialog(unblockTitle, isPresented: showsUnblock, titleVisibility: .visible, presenting: pending) { user in
+        .alert(unblockTitle, isPresented: showsUnblock, presenting: pending) { user in
             Button(String(localized: "android.blocked_users_unblock"), action: { unblock(user) })
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
         } message: { _ in
@@ -318,21 +332,26 @@ struct CommunityBlockedUsersView: View {
         }
     }
 
+    private var signInCard: some View {
+        EmptyStateCard(
+            icon: "person_off_outlined", message: String(localized: "android.blocked_users_sign_in"),
+            actionLabel: String(localized: "android.profile_action_sign_in"), action: onSignIn
+        )
+    }
+
     private func row(_ user: CommunityBlockedUser) -> some View {
         HStack(spacing: 12) {
-            AbIcon("person_outlined").foregroundStyle(AbastevoTheme.muted(scheme))
+            AbIcon("person_off_outlined").foregroundStyle(AbastevoTheme.muted(scheme))
             VStack(alignment: .leading, spacing: 2) {
-                Text(user.displayLabel).font(.titleSmall)
-                if let date = ISO8601DateFormatter().date(from: user.createdAt) {
-                    let day = date.formatted(date: .abbreviated, time: .omitted)
-                    Text(String(localized: "android.blocked_users_since", defaultValue: "Blocked on \(day)"))
-                        .font(.bodySmall)
-                        .foregroundStyle(AbastevoTheme.muted(scheme))
-                }
+                Text(user.displayLabel).font(.titleSmall).accessibilityAddTraits(.isHeader)
+                Text(String(localized: "android.blocked_users_since", defaultValue: "Blocked on \(day(user.createdAt))"))
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(String(localized: "android.blocked_users_unblock")) {
                 error = nil
+                model.dismissNotice()
                 pending = user
             }
             .buttonStyle(.abastevoOutlined)
@@ -341,6 +360,14 @@ struct CommunityBlockedUsersView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(minHeight: 64)
+    }
+
+    /// Medium date, or the date part as it came when it cannot be read.
+    private func day(_ raw: String) -> String {
+        let precise = ISO8601DateFormatter()
+        precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = precise.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) else { return String(raw.prefix(10)) }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 
     private var unblockTitle: String {
@@ -382,7 +409,7 @@ private extension CommunityBlockedUser {
     }
 }
 
-private extension CommunitySafetyViewModel.Notice {
+extension CommunitySafetyViewModel.Notice {
     var label: String {
         switch self {
         case .forumReport: return String(localized: "android.forum_report_success")

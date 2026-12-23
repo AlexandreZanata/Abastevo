@@ -152,6 +152,28 @@ final class EnterpriseTripLifecycleTests: XCTestCase {
         return snapshot
     }
 
+    /// Kotlin `TripBook.withStart`: a vehicle has one unfinished trip here, and another vehicle can have its own.
+    func testEveryVehicleHasItsOwnOpenTrip() throws {
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: EnterpriseValues.newId(), origin: "https://company.example.invalid",
+                                                          organizationId: EnterpriseValues.newId()))
+        let otherAsset = EnterpriseValues.newId()
+        var held = EnterprisePartitionSnapshot(partition: partition, membershipId: EnterpriseValues.newId())
+        held.trips = [(tripId, asset), (EnterpriseValues.newId(), otherAsset)].map { id, vehicle in
+            EnterpriseTripRecord(id: id, assetId: vehicle, assetLabel: "Synthetic asset", startOperationId: EnterpriseValues.newId(),
+                                 startedAtMillis: 1_800_000_000_000, startMeterId: nil)
+        }
+        XCTAssertEqual(held.openTrip(id: tripId)?.assetId, asset)
+        XCTAssertEqual(held.openTrip(assetId: asset)?.id, tripId)
+        XCTAssertEqual(held.openTrip(assetId: otherAsset)?.id, held.trips[1].id)
+        XCTAssertNil(held.openTrip(assetId: operation))
+
+        try held.trips[0].recordTransition(.pause, operationId: operation, declaredAtMillis: 1_800_000_000_001)
+        XCTAssertNotNil(held.openTrip(assetId: asset), "a paused trip still holds its vehicle")
+        try held.trips[0].recordTransition(.cancel, operationId: start, declaredAtMillis: 1_800_000_000_002)
+        XCTAssertNil(held.openTrip(assetId: asset))
+        XCTAssertEqual(held.openTrip?.id, held.trips[1].id)
+    }
+
     func testTripChainWaitsOnlyWhileItsPredecessorIsHeldOnThisDevice() throws {
         var snapshot = try pausedAndResumed()
         snapshot.queue[1].nextAttemptAtMillis = 9000
@@ -422,5 +444,133 @@ extension EnterpriseTripLifecycleTests {
         XCTAssertThrowsError(try snapshot.enqueueTripSubmission(envelope: env, tripId: tripId, returning: nil,
                                                                  summary: "Fixture", nowMillis: 4_000))
         XCTAssertEqual(snapshot.queue.count, 2)
+    }
+}
+
+/// B-BR-EMP-781, 782: the Kotlin cases of `ReviewNextStepTest`, `EnterpriseTripLocalTest` and `EnterpriseTripFlowTest`.
+extension EnterpriseTripLifecycleTests {
+    func testEachDecisionNamesExactlyOneNextActor() {
+        let shared: [(String, EnterpriseReviewNextStep)] = [
+            ("SUBMITTED", .company), ("IN_REVIEW", .company), ("APPROVED", .approved), ("REJECTED", .closed), ("RETURNED", .blocked),
+        ]
+        for (name, step) in shared {
+            XCTAssertEqual(EnterpriseTripAuthorReview.State(rawValue: name).flatMap { .of($0, canCorrect: false) }, step, name)
+            XCTAssertEqual(EnterpriseExpenseAuthorReview.State(rawValue: name).flatMap { .of($0, canCorrect: false) }, step, name)
+            XCTAssertEqual(EnterpriseFuelingAuthorReview.State(rawValue: name).flatMap { .of($0, canCorrect: false) }, step, name)
+        }
+        XCTAssertEqual(EnterpriseReviewNextStep.of(EnterpriseTripAuthorReview.State.returned, canCorrect: true), .tripAuthor)
+        XCTAssertEqual(EnterpriseReviewNextStep.of(EnterpriseExpenseAuthorReview.State.returned, canCorrect: true), .author)
+        XCTAssertEqual(EnterpriseReviewNextStep.of(EnterpriseFuelingAuthorReview.State.returned, canCorrect: true), .author)
+        // A correction right changes nothing after an approval or a refusal.
+        XCTAssertEqual(EnterpriseReviewNextStep.of(EnterpriseExpenseAuthorReview.State.approved, canCorrect: true), .approved)
+        XCTAssertEqual(EnterpriseReviewNextStep.of(EnterpriseTripAuthorReview.State.rejected, canCorrect: true), .closed)
+        XCTAssertNil(EnterpriseReviewNextStep.of(EnterpriseFuelingAuthorReview.State.cancelled, canCorrect: false))
+    }
+
+    /// A finished trip that this device recorded with real operations, submitted and accepted at its first revision.
+    private func submittedTrip() throws -> EnterprisePartitionSnapshot {
+        let env = try submitEnvelope()
+        func envelope(_ id: String, _ occurredAt: String) -> EnterpriseEnvelope {
+            EnterpriseEnvelope(partition: env.partition, membershipId: env.membershipId, enrollmentId: env.enrollmentId, operationId: id,
+                               declared: EnterpriseTimeDeclaration(occurredAt: occurredAt, entryZone: "America/Sao_Paulo", deviceOffsetSeconds: -10_800))
+        }
+        let begin = "2026-11-15T12:00:00Z"
+        let end = "2026-11-15T15:00:00Z"
+        let finishId = EnterpriseValues.newId()
+        let started = try EnterpriseOperationBuilder.startTrip(
+            envelope: envelope(start, begin), tripId: tripId, assetId: asset, driverEmployeeId: EnterpriseValues.newId(),
+            evidence: .missing(reason: "Panel off"), departureRunId: nil
+        )
+        let finished = try EnterpriseOperationBuilder.finishTrip(
+            envelope: envelope(finishId, end), tripId: tripId, evidence: .missing(reason: "Panel off"), startOperationId: start, returnRunId: nil
+        )
+        var snapshot = EnterprisePartitionSnapshot(partition: env.partition, membershipId: env.membershipId)
+        snapshot.enrollment = EnterpriseEnrollment(membershipId: env.membershipId, enrollmentId: env.enrollmentId, revision: 1)
+        var trip = EnterpriseTripRecord(id: tripId, assetId: asset, assetLabel: "Fixture", startOperationId: start,
+                                        startedAtMillis: try XCTUnwrap(EnterpriseValues.parseInstantMillis(begin)), startMeterId: nil,
+                                        authorMembershipId: env.membershipId)
+        trip.finishOperationId = finishId
+        trip.finishedAtMillis = try XCTUnwrap(EnterpriseValues.parseInstantMillis(end))
+        snapshot.trips = [trip]
+        snapshot.queue = [
+            EnterpriseQueueItem(operation: started, kind: .tripStart, summary: "Start", createdAtMillis: 1),
+            EnterpriseQueueItem(operation: finished, kind: .tripFinish, summary: "Finish", createdAtMillis: 2),
+        ]
+        try snapshot.enqueueTripSubmission(envelope: env, tripId: tripId, returning: nil, summary: "Submit", nowMillis: 3)
+        for index in snapshot.queue.indices {
+            snapshot.queue[index].status = .accepted
+            snapshot.queue[index].entityRevision = 1
+            snapshot.queue[index].receivedAt = "2026-11-15T15:30:00Z"
+        }
+        return snapshot
+    }
+
+    private func write(_ text: String, _ review: EnterpriseTripAuthorReview, in snapshot: inout EnterprisePartitionSnapshot,
+                       operationId: String = EnterpriseValues.newId()) throws {
+        try snapshot.enqueueReturnedNote(operationId: operationId, eventId: EnterpriseValues.newId(), returning: review, text: text,
+                                         summary: "Note", nowMillis: 9_000)
+    }
+
+    func testAReturnedTripTakesANoteAtItsFinishAndGoesBackOnlyAfterTheNoteWasReceived() throws {
+        var snapshot = try submittedTrip()
+        let review = try returnedReview()
+        XCTAssertThrowsError(try write("   ", review, in: &snapshot))
+        XCTAssertThrowsError(try write(String(repeating: "x", count: 281), review, in: &snapshot))
+        XCTAssertThrowsError(try write("Late", review, in: &snapshot, operationId: start), "A repeated operation is another record")
+        XCTAssertEqual(snapshot.queue.count, 3)
+        try write(" Queue at the dock ", review, in: &snapshot)
+        let note = try XCTUnwrap(snapshot.queue.last)
+        XCTAssertEqual(note.kind, .tripEvent)
+        XCTAssertEqual(note.status, .pending)
+        let body = try EnterpriseCanonicalJson.parse(note.operation.canonical)
+        let finish = try EnterpriseCanonicalJson.parse(snapshot.queue[1].operation.canonical)
+        for key in ["occurred_at", "entry_zone", "device_offset_seconds"] {
+            XCTAssertEqual(body[key], finish[key], "Declared at the finish, not at the time of writing")
+        }
+        XCTAssertEqual(body["payload"]?["type"]?.textValue, "NOTE")
+        XCTAssertEqual(body["payload"]?["text"]?.textValue, "Queue at the dock")
+        XCTAssertEqual(snapshot.trips.first?.events?.count, 1)
+        XCTAssertEqual(snapshot.trips.first?.localState, .finished)
+
+        let env = try submitEnvelope()
+        let next = EnterpriseEnvelope(partition: env.partition, membershipId: env.membershipId, enrollmentId: env.enrollmentId,
+                                      operationId: EnterpriseValues.newId(), declared: env.declared)
+        for status in [EnterpriseQueueStatus.pending, .exhausted] {
+            snapshot.queue[3].status = status
+            XCTAssertThrowsError(try snapshot.enqueueTripSubmission(envelope: next, tripId: tripId, returning: review, summary: "Again", nowMillis: 9_500)) {
+                XCTAssertEqual($0 as? EnterpriseQueueError, .entryNotReceived, "The trip does not overtake its note")
+            }
+        }
+        XCTAssertEqual(snapshot.queue.count, 4)
+        // A held entry has its final receipt.
+        snapshot.queue[3].status = .inReview
+        XCTAssertFalse(snapshot.hasUnconfirmedEntries(try XCTUnwrap(snapshot.trips.first)))
+        try snapshot.enqueueTripSubmission(envelope: next, tripId: tripId, returning: review, summary: "Again", nowMillis: 9_500)
+        XCTAssertThrowsError(try write("Too late", review, in: &snapshot), "The trip went back: the earlier return admits no more notes")
+        let restored = try JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(restored, snapshot)
+    }
+
+    func testOnlyTheCompanysReturnOfASubmittedTripAdmitsANote() throws {
+        let review = try returnedReview()
+        var snapshot = try submittedTrip()
+        let opened = try EnterpriseTripAuthorReview.read([
+            "trip_id": tripId, "review_state": "IN_REVIEW", "revision": 1, "sequence": 2, "reason": "",
+            "recorded_at": "2026-11-15T16:00:00Z", "data_mode": "SYNTHETIC",
+        ], tripId: tripId)
+        XCTAssertThrowsError(try write("Under review", opened, in: &snapshot))
+        var locked = snapshot
+        locked.locked = true
+        XCTAssertThrowsError(try write("Ended access", review, in: &locked))
+        var other = snapshot
+        other.membershipId = EnterpriseValues.newId()
+        XCTAssertThrowsError(try write("Another member", review, in: &other))
+        var unsent = snapshot
+        unsent.trips[0].submissionOperationIds = nil
+        XCTAssertThrowsError(try write("Not submitted", review, in: &unsent))
+        let note = EnterpriseTripEventFact(operationId: EnterpriseValues.newId(), eventId: EnterpriseValues.newId(), type: .note, text: "Dock",
+                                           declaredAtMillis: try XCTUnwrap(snapshot.trips[0].finishedAtMillis) + 1)
+        XCTAssertThrowsError(try snapshot.trips[0].recordReturnedNote(note), "Only exactly at the finish")
+        XCTAssertThrowsError(try snapshot.trips[0].recordEvent(note))
     }
 }

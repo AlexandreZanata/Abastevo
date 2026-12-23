@@ -57,6 +57,9 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([-1])))
         XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([15001])))
         XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page(Array(1...11))))
+        // The map asks for up to 100 rows, and more than it asked for is still refused.
+        XCTAssertEqual(try AbastevoHttpClient.decodeNearby(page(Array(1...100)), limit: 100).count, 100)
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page(Array(1...101)), limit: 100))
         let matches = try AbastevoHttpClient.decodeNearby(page([600, 100]))
         XCTAssertEqual(matches.map(\.distanceMeters), [100, 600])
         XCTAssertEqual(matches.first?.municipalityCode, city.ibgeCode)
@@ -83,6 +86,11 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertNil(suggestion([try station(id, 2, state: "SP")], 1))
         XCTAssertNil(suggestion([try station(id, 2, quality: "city-centroid")], 1))
         for invalid in [Double.nan, .infinity, 0, -1, 51] { XCTAssertNil(suggestion([branch], invalid)) }
+        // A station across the city border is offered, never chosen; a far one only gives its distance.
+        let far = try station("33333333-3333-4333-8333-333333333333", 900)
+        let choices = PhotoStationChoices(matches: [far, other, branch], accuracy: 50, city: city)
+        XCTAssertEqual(choices.candidates.map(\.stationId), [branch.stationId, other.stationId])
+        XCTAssertEqual(choices.around.map(\.stationId), [branch.stationId, other.stationId, far.stationId])
     }
 
     private func average(_ product: FuelProduct, avg: Int64?, min: Int64? = nil, municipality: String = "SORRISO") -> AnpMunicipalityAverage {
@@ -255,5 +263,19 @@ extension AnpOfficialRulesTests {
         snapshot.anpPreferences = settings
         let saved = try JSONEncoder().encode(snapshot)
         XCTAssertEqual(try JSONDecoder().decode(PersistedAppSnapshot.self, from: saved).surveyPreferences, settings)
+    }
+
+    func testTheLegalNameIsShownOnlyWhenItSaysSomethingElse() {
+        func legal(_ trade: String?, _ name: String?) -> String? {
+            AnpStationWeekPrice(
+                cnpj: "04218406000104", tradeName: trade, legalName: name, brand: nil, address: "", municipality: "SORRISO",
+                state: .MT, product: .ethanol, priceMilli: 4_190, collectedOnIso: nil
+            ).secondaryLegalName
+        }
+        XCTAssertEqual(legal("Posto Exemplo", " COMERCIO EXEMPLO LTDA "), "COMERCIO EXEMPLO LTDA")
+        XCTAssertNil(legal("Posto  Exemplo", "POSTO EXEMPLO"))
+        XCTAssertNil(legal(nil, "COMERCIO EXEMPLO LTDA"), "it is already the shown name")
+        XCTAssertNil(legal("Posto Exemplo", "  "))
+        XCTAssertNil(legal("Posto Exemplo", nil))
     }
 }

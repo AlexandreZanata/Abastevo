@@ -165,6 +165,15 @@ public enum ApiEnvironment: String, CaseIterable, Codable, Sendable {
 
     public var origin: String { rawValue }
 
+    /// Only a debug build offers the other servers. A released app always talks to the official one.
+    public static var canBeChosen: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+
     public var localizedLabel: String {
         switch self {
         case .staging: return String(localized: "origin.official", bundle: CoreLocalization.bundle)
@@ -219,18 +228,22 @@ public struct NearbyStationMatch: Sendable {
 /// B-BR-LOC-01. Count plausible branches across municipal borders before
 /// filtering by city. Same-name stations with distinct identifiers stay distinct.
 public struct PhotoStationChoices: Sendable {
+    /// Every station with a pin around the driver, nearest first: they lead the list and carry the distances.
+    public let around: [NearbyStationMatch]
+    /// Close enough to be the station of the photo, on either side of a city border. The driver chooses.
     public let candidates: [NearbyStationMatch]
     public let suggestion: NearbyStationMatch?
 
     public init(matches: [NearbyStationMatch], accuracy: Double, city: Municipality?) {
         let margin = accuracy.isFinite && accuracy > 0 ? accuracy : 0
         var seen: Set<String> = []
-        let pinned = matches.filter { $0.hasMapPin && (0...(250 + margin)).contains($0.distanceMeters) }
+        around = matches.filter { $0.hasMapPin && $0.distanceMeters.isFinite && $0.distanceMeters >= 0 }
             .sorted { $0.distanceMeters < $1.distanceMeters }
             .filter { seen.insert($0.stationId.lowercased()).inserted }
+        let pinned = around.filter { $0.distanceMeters <= 250 + margin }
         let plausible = pinned.filter { $0.distanceMeters <= 100 + margin }
         let local = pinned.filter { city != nil && $0.state == city?.state && $0.municipalityCode == city?.ibgeCode }
-        candidates = local
+        candidates = pinned
         if margin > 0, margin <= 50, plausible.count == 1, let nearest = plausible.first,
            nearest.distanceMeters + margin <= 100, local.first?.stationId == nearest.stationId {
             suggestion = nearest
@@ -487,8 +500,11 @@ public final class AbastevoHttpClient: AuthAccountApi {
     // MARK: - Public Reads & Community / Signed Writes (async)
 
     /// B-BR-LOC-02/04. No authentication, URL cache, redirect or error containing the fix.
-    public func nearbyStations(latitude: Double, longitude: Double) async throws -> [NearbyStationMatch] {
+    public func nearbyStations(
+        latitude: Double, longitude: Double, radiusMeters: Int = 15_000, limit: Int = 10
+    ) async throws -> [NearbyStationMatch] {
         guard (-90...90).contains(latitude), (-180...180).contains(longitude),
+              (100...15_000).contains(radiusMeters), (1...100).contains(limit),
               let origin = environment.join("/v1/stations/nearby"),
               var components = URLComponents(url: origin, resolvingAgainstBaseURL: false) else {
             throw HttpClientError.invalidRequest
@@ -496,8 +512,8 @@ public final class AbastevoHttpClient: AuthAccountApi {
         components.queryItems = [
             URLQueryItem(name: "lat", value: String(latitude)),
             URLQueryItem(name: "lon", value: String(longitude)),
-            URLQueryItem(name: "radius_m", value: "15000"),
-            URLQueryItem(name: "limit", value: "10"),
+            URLQueryItem(name: "radius_m", value: String(radiusMeters)),
+            URLQueryItem(name: "limit", value: String(limit)),
         ]
         guard let url = components.url else { throw HttpClientError.invalidRequest }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
@@ -511,15 +527,15 @@ public final class AbastevoHttpClient: AuthAccountApi {
                 guard data.count < Self.maxResponseBytes else { throw HttpClientError.oversizedResponse }
                 data.append(byte)
             }
-            return try Self.decodeNearby(data)
+            return try Self.decodeNearby(data, limit: limit)
         } catch {
             throw HttpClientError.unavailable
         }
     }
 
-    static func decodeNearby(_ data: Data) throws -> [NearbyStationMatch] {
+    static func decodeNearby(_ data: Data, limit: Int = 10) throws -> [NearbyStationMatch] {
         let page = try publicDecoder().decode(StationPageWire.self, from: data)
-        guard page.items.count <= 10 else { throw HttpClientError.invalidJson }
+        guard page.items.count <= limit else { throw HttpClientError.invalidJson }
         return try page.items.map { row -> NearbyStationMatch in
             guard UUID(uuidString: row.stationId) != nil, !row.displayName.isEmpty,
                   let distance = row.distanceM, (0...15000).contains(distance) else {
@@ -533,11 +549,12 @@ public final class AbastevoHttpClient: AuthAccountApi {
         }.sorted { $0.distanceMeters < $1.distanceMeters }
     }
 
+    /// Pages of 100, the size of Android and the most the server gives. A cursor counts only for the size it came with.
     public func fetchStations(in municipality: Municipality, after cursor: String? = nil) async throws -> StationDirectoryPage {
         var query = [
             URLQueryItem(name: "state", value: municipality.state.rawValue),
             URLQueryItem(name: "municipality_code", value: municipality.ibgeCode),
-            URLQueryItem(name: "limit", value: "50"),
+            URLQueryItem(name: "limit", value: "100"),
         ]
         if let cursor {
             query.append(URLQueryItem(name: "cursor", value: cursor))
@@ -664,7 +681,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await readTwice(request)
         if data.count > maxBytes { throw HttpClientError.oversizedResponse }
         guard let http = response as? HTTPURLResponse else { throw HttpClientError.unavailable }
         guard (200..<300).contains(http.statusCode) else {
@@ -672,6 +689,26 @@ public final class AbastevoHttpClient: AuthAccountApi {
             throw HttpClientError.unavailable
         }
         return data
+    }
+
+    private func readTwice(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let wait: Int
+        do {
+            let answer = try await session.data(for: request)
+            guard let http = answer.1 as? HTTPURLResponse,
+                  let asked = PublicReadRepetition.wait(
+                    status: http.statusCode,
+                    retryAfterSeconds: SignedRequestProfile.retryAfterSeconds(
+                        http.value(forHTTPHeaderField: "Retry-After"), nowEpochSeconds: Int64(Date().timeIntervalSince1970)
+                    )
+                  ) else { return answer }
+            wait = asked
+        } catch {
+            guard let asked = PublicReadRepetition.wait(after: error) else { throw error }
+            wait = asked
+        }
+        try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000)
+        return try await session.data(for: request)
     }
 
     private enum AuthHttpResult {
@@ -707,11 +744,19 @@ public final class AbastevoHttpClient: AuthAccountApi {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let received: AuthHttpReply?
+        var received: AuthHttpReply?
         if let exchange = authExchange {
             received = exchange.send(request)
         } else {
+#if DEBUG && targetEnvironment(simulator)
+            if InterfaceTestData.isActive {
+                received = InterfaceTestData.accountReply(path: path)
+            } else {
+                received = sendOverSession(request)
+            }
+#else
             received = sendOverSession(request)
+#endif
         }
         guard let reply = received, reply.body.count <= Self.maxResponseBytes else {
             return .err(PortableAuth.unavailable)
@@ -719,7 +764,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
         if reply.status < 200 || reply.status >= 300 {
             let code = parseErrorCode(reply.body) ?? ""
             let verdict = code.hasPrefix("account.") ? String(code.dropFirst("account.".count)) : PortableAuth.unavailable
-            if verdict == "revendas_renewal", path != "/v1/accounts/deletion" || reply.status != 409 {
+            if ["revendas_renewal", "pauta_renewal"].contains(verdict), path != "/v1/accounts/deletion" || reply.status != 409 {
                 return .err(PortableAuth.unavailable)
             }
             return .err(verdict)
@@ -911,7 +956,8 @@ extension AbastevoHttpClient {
             pinTier: pin == nil ? .cityCentroid : tier ?? .cityCentroid,
             officialPricesMilli: [:],
             officialDateLabel: "",
-            communityObservations: []
+            communityObservations: [],
+            legalName: row.legalName?.trimmingCharacters(in: .whitespacesAndNewlines)
         )
     }
 
@@ -992,6 +1038,7 @@ private struct StationWire: Decodable {
 
     let stationId: String
     let displayName: String
+    let legalName: String?
     let cnpjNormalized: String?
     let municipalityCode: String?
     let state: String?

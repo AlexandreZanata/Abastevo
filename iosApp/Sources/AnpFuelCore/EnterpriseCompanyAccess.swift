@@ -178,7 +178,8 @@ public enum EnterpriseCompanyWire {
 
     /// Android `CompanyAccessClient.error`; context reads deny generically on any 403/404.
     public static func error(status: Int, code: String?, path: String) -> EnterpriseAccessError {
-        if path == contextsListPath || path == contextsReadPath, status == 403 || status == 404 {
+        // Own balances and own notices are withdrawn even on a denial that names no reason.
+        if path == contextsListPath || path == contextsReadPath || isOwnList(path), status == 403 || status == 404 {
             return .accessDenied
         }
         switch (status, code ?? "") {
@@ -196,6 +197,10 @@ public enum EnterpriseCompanyWire {
         case (429, _): return .rateLimited
         default: return .unavailable
         }
+    }
+
+    static func isOwnList(_ path: String) -> Bool {
+        path.hasSuffix("/" + EnterpriseReimbursementWire.route) || path.contains("/notifications/self/")
     }
 
     static func errorCode(_ json: [String: Any]?) -> String? {
@@ -386,7 +391,7 @@ public enum EnterpriseCompanyWire {
                                              evaluatedAtMillis: ticks, validitySeconds: validity)
     }
 
-    public static func checklistRun(_ json: [String: Any], assetId: String, runId: String,
+    public static func checklistRun(_ json: [String: Any], assetId: String, runId: String, context expected: String = "RETURN",
                                     mode: EnterpriseDataMode = .synthetic) -> EnterpriseChecklistRunResult? {
         let keys: Set<String> = ["run_id", "asset_id", "template_id", "context", "template_version", "policy_revision",
                                  "server_policy_revision", "revision", "started_at", "completed_at", "received_at",
@@ -395,7 +400,7 @@ public enum EnterpriseCompanyWire {
         guard EnterpriseValues.isId(assetId), EnterpriseValues.isId(runId),
               Set(json.keys) == keys || Set(json.keys) == keys.union(["released_at"]),
               json["run_id"] as? String == runId, json["asset_id"] as? String == assetId,
-              json["data_mode"] as? String == mode.rawValue, let context = json["context"] as? String, context == "RETURN",
+              json["data_mode"] as? String == mode.rawValue, let context = json["context"] as? String, context == expected,
               let template = json["template_id"] as? String, EnterpriseValues.isId(template),
               let version = checklistCounter(json["template_version"]), let policy = checklistCounter(json["policy_revision"]),
               let currentPolicy = checklistCounter(json["server_policy_revision"]), let revision = integer(json["revision"]),
@@ -556,12 +561,13 @@ public actor EnterpriseCompanyClient {
         return applicable
     }
 
-    public func returnChecklistRun(organizationId: String, assetId: String, runId: String,
-                                   mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseChecklistRunResult {
+    /// The company's own result of a delivered run.
+    public func checklistRun(organizationId: String, assetId: String, runId: String, context: String,
+                             mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseChecklistRunResult {
         guard [organizationId, assetId, runId].allSatisfy(EnterpriseValues.isId) else { throw EnterpriseAccessError.unavailable }
         let path = "/v1/orgs/\(organizationId)/checklists/assets/\(assetId)/runs/\(runId)/read"
         let (json, _) = try await post(path, body: [:])
-        guard let run = EnterpriseCompanyWire.checklistRun(json, assetId: assetId, runId: runId, mode: mode) else {
+        guard let run = EnterpriseCompanyWire.checklistRun(json, assetId: assetId, runId: runId, context: context, mode: mode) else {
             throw EnterpriseAccessError.unavailable
         }
         return run
@@ -647,6 +653,22 @@ public actor EnterpriseCompanyClient {
         guard owner == partition.accountId, let live = await sessions.liveSession(),
               live.accountId == owner, live.familyId == familyId else { throw EnterpriseAccessError.stale }
         return result
+    }
+
+    /// The member's own data of one company. Nothing is asked with another account or server, and an answer that arrives
+    /// after the session changed belongs to nobody here.
+    func postForMember(
+        _ partition: EnterprisePartition, familyId: String, route: String, body: [String: Any]
+    ) async throws -> [String: Any] {
+        guard partition.origin == origin, let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        try Task.checkCancellation()
+        let path = "/v1/orgs/\(partition.organizationId)/\(route)"
+        let (json, owner) = try await post(path, body: body, expectedSession: session)
+        try Task.checkCancellation()
+        guard owner == partition.accountId, let live = await sessions.liveSession(),
+              live.accountId == owner, live.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return json
     }
 
     /// EMP-GPS-002: the member's own policy read has an empty payload and no location or trip input.
@@ -738,7 +760,7 @@ public actor EnterpriseCompanyClient {
 
     private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> Data {
         // Login or a single channel reopen can suspend. Revalidate before a private policy read or an author resubmission.
-        if path.hasSuffix("/mine/resubmit") || path.hasSuffix("/tracking/policy/mine") {
+        if path.hasSuffix("/mine/resubmit") || path.hasSuffix("/tracking/policy/mine") || EnterpriseCompanyWire.isOwnList(path) {
             guard let live = await sessions.liveSession(), live.accountId == current.accountId,
                   live.familyId == current.familyId else { throw EnterpriseAccessError.stale }
             try Task.checkCancellation()

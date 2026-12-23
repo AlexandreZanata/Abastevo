@@ -109,6 +109,8 @@ public struct PublicReadCacheState: Codable, Equatable, Sendable {
 
 public final class PublicReadCache: @unchecked Sendable {
     public static let maxDirectories = 6
+    /// The map reads whole cities, and every other public read opens this same file.
+    public static let maxStations = 600
     public static let maxCommunityFeeds = 24
     public static let maxStationPrices = 300
 
@@ -129,7 +131,7 @@ public final class PublicReadCache: @unchecked Sendable {
             state.directories.removeAll { $0.origin == origin && $0.municipalityCode == municipalityCode }
             state.directories.insert(CachedDirectory(
                 origin: origin, municipalityCode: municipalityCode,
-                savedAtEpochSeconds: Int64(now.timeIntervalSince1970), stations: stations
+                savedAtEpochSeconds: Int64(now.timeIntervalSince1970), stations: Array(stations.prefix(Self.maxStations))
             ), at: 0)
             state.directories = Array(state.directories.prefix(Self.maxDirectories))
         }
@@ -272,6 +274,12 @@ public struct CommunityFeedRefresh: Equatable, Sendable {
         failures += 1
     }
 
+    /// Saved prices are on the screen. They are as old as their last good read.
+    public mutating func showedSaved(from date: Date) { lastRead = date }
+
+    /// Earlier failures no longer hold the next read.
+    public mutating func resume() { failures = 0 }
+
     public func isDue(at now: Date) -> Bool {
         guard failures < Self.maxFailures else { return false }
         if failures > 0, let lastAttempt {
@@ -286,6 +294,11 @@ public struct CommunityFeedRefresh: Equatable, Sendable {
 public struct CommunityFeedPage: Equatable, Sendable {
     public let items: [CachedCommunityItem]
     public let nextCursor: String?
+
+    /// The one price that the page carries for a station. A feed page never repeats a station.
+    public func price(of stationId: String) -> CachedCommunityItem? {
+        items.first { $0.observation.stationId.caseInsensitiveCompare(stationId) == .orderedSame }
+    }
 }
 
 public extension AbastevoHttpClient {

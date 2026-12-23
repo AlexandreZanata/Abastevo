@@ -41,4 +41,24 @@ final class DriverPhotoCropTests: XCTestCase {
         frame.adjust(horizontal: 2, vertical: -2)
         XCTAssertEqual(frame.pixels, CGRect(x: 768, y: 0, width: 256, height: 256))
     }
+
+    func testBackFromThePreviewReturnsToTheSameCropAndAFailureStaysThere() throws {
+        var frame = try XCTUnwrap(DriverPhotoCrop(width: 1024, height: 2048))
+        var edit = DriverPhotoEdit<String, String>(source: "picked", frame: frame)
+        frame.zoomTo(2)
+        edit.use("turned", frame)
+        edit.show("ready")
+        XCTAssertEqual(edit.picture, "ready")
+        XCTAssertTrue(edit.back())
+        XCTAssertNil(edit.picture)
+        XCTAssertEqual(edit.source, "turned")
+        XCTAssertEqual(edit.frame, frame)
+        XCTAssertFalse(edit.failed)
+        edit.fail()
+        XCTAssertTrue(edit.failed)
+        XCTAssertEqual(edit.frame, frame)
+        edit.use("turned", frame)
+        XCTAssertFalse(edit.failed, "the next try starts without the message")
+        XCTAssertFalse(edit.back(), "the crop itself leads back to the profile")
+    }
 }
