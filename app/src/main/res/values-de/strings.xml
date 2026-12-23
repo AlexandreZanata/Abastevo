@@ -381,7 +381,7 @@
     <!-- UC-007 Stations -->
     <string name="stations_title">Tankstellen</string>
     <string name="stations_sort_by_price">Nach Preis sortiert (niedrigster zuerst)</string>
-    <string name="stations_tap_to_navigate_hint">Tippen Sie auf eine Tankstelle, um sie in Google Maps zu öffnen.</string>
+    <string name="stations_tap_to_navigate_hint">Tankstelle antippen: Details, Preise und Routen.</string>
     <string name="stations_download_prompt">Tankstellenpreise sind auf diesem Gerät noch nicht vorhanden. Laden Sie die ANP-Tankstellendatei für diese Woche herunter, um Preise nach Tankstelle zu vergleichen.</string>
     <string name="stations_download_action">Tankstellenpreise herunterladen</string>
     <string name="stations_empty">Keine Tankstelle hat diesen Kraftstoff in der ausgewählten Stadt für diese Woche gemeldet.</string>

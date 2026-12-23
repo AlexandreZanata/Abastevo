@@ -615,7 +615,7 @@
     <string name="settings_show_price_history">Exibir histórico de preços</string>
     <string name="settings_retention_weeks">Retenção de dados de postos</string>
     <string name="settings_retention_weeks_option">%1$d semanas</string>
-    <string name="settings_nearest_station_radius">Distância de busca do "Mais barato perto de mim"</string>
+    <string name="settings_nearest_station_radius">Distância de busca do \"Mais barato perto de mim\"</string>
     <string name="settings_nearest_station_radius_option">%1$d km</string>
     <string name="settings_storage_usage">Uso de armazenamento</string>
     <string name="settings_storage_summary_rows">Resumos de preços</string>
