@@ -203,7 +203,10 @@ public struct AbastevoRootView: View {
                     anp: viewModel.anpSurvey,
                     isOffline: viewModel.isOfflineSimulation,
                     signedInAlias: viewModel.signedInAlias,
-                    showsCity: viewModel.selectedTab != .profile,
+                    // Without a city Explore asks for one in the page; Community asks in this field.
+                    showsCity: viewModel.selectedTab == .community
+                        || (viewModel.selectedTab == .explore && viewModel.selectedMunicipality != nil),
+                    showsWeek: viewModel.selectedTab != .explore || !viewModel.exploreShowsCommunity,
                     showsProfile: viewModel.selectedTab != .profile,
                     onLocationTap: { viewModel.activeSheet = .locationPicker },
                     onWeekTap: { showsWeeks = true },

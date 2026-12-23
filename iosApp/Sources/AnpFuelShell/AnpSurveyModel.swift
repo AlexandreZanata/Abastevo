@@ -58,6 +58,12 @@ public final class AnpSurveyModel: ObservableObject {
 
     public var isSyncing: Bool { syncingWeekId != nil || isCheckingLatest }
 
+    /// The week being downloaded for the first time. Checking a kept week, or adding its stations, needs no dialog.
+    var newWeekInTransfer: AnpSurveyWeekRef? {
+        guard let syncingWeekId, !manifests.contains(where: { $0.week.id == syncingWeekId }) else { return nil }
+        return catalog.first { $0.week.id == syncingWeekId }?.week
+    }
+
     public var latestDownloadedWeek: AnpSurveyWeekRef? { AnpOfficialRules.latestWeek(manifests) }
 
     public var readiness: AnpDataReadiness {
@@ -323,6 +329,13 @@ public final class AnpSurveyModel: ObservableObject {
 
     public func cancelSync() {
         syncTask?.cancel()
+    }
+
+    /// A page showed the notice, so it does not come back.
+    func noticeShown(_ shown: Notice) {
+        guard notice == shown else { return }
+        noticeExpiry?.cancel()
+        notice = nil
     }
 
     public func clearMessages() {

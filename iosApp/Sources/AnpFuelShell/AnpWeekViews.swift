@@ -2,21 +2,40 @@ import SwiftUI
 import AnpFuelCore
 
 extension AnpSurveyModel {
-    /// Only news: progress, a notice, an error or data that still has to be checked.
+    /// Only news: progress, an error, or data that is incomplete or still has to be checked.
     var hasHomeStatus: Bool {
-        if progress != nil || isCheckingLatest || notice != nil || syncError != nil { return true }
-        return displayWeek != nil && !isStaleVerified && isDisplayingLatest && (isStale || latestIsStale)
+        if progress != nil || isCheckingLatest || syncError != nil || readiness == .partial { return true }
+        return needsManualCheck
+    }
+
+    /// The newest week on the device may be old and nobody confirmed yet that ANP has nothing newer.
+    var needsManualCheck: Bool {
+        displayWeek != nil && !isStaleVerified && isDisplayingLatest && (isStale || latestIsStale)
     }
 
     var availabilityText: String {
         switch cityAvailability {
-        case .noDataThisWeek:
-            return String(localized: "android.prices_empty_no_data_this_week")
-        case .neverInAnp:
-            return String(localized: "anp.week.city_missing")
-        default:
-            return String(localized: "anp.week.average_unavailable")
+        case .noDataThisWeek: return String(localized: "android.prices_empty_no_data_this_week")
+        case .neverInAnp: return String(localized: "android.prices_empty_never_in_anp")
+        default: return String(localized: "android.prices_empty_municipality")
         }
+    }
+
+    func noticeText(_ notice: Notice) -> String {
+        switch notice {
+        case .updated(let week): return String(localized: "anp.week.downloaded", defaultValue: "Week \(week) downloaded and verified.")
+        case .partial(let week): return String(localized: "anp.week.partial_retry", defaultValue: "Week \(week) downloaded without station prices. Try again later.")
+        case .completed: return String(localized: "android.sync_completed")
+        case .verifiedNoNewWeek(let week, let epoch):
+            if displayWeek == week && isLatestAvailable { return checkedLabel(week, epoch: epoch) }
+            return String(localized: "anp.week.verified_latest", defaultValue: "Confirmed: \(AnpWeekText.compact(week)) is the latest ANP week.")
+        case .alreadyDownloaded(let week): return String(localized: "anp.week.already_local", defaultValue: "Week \(week) is already on this device.")
+        }
+    }
+
+    func checkedLabel(_ week: AnpSurveyWeekRef, epoch: Int64) -> String {
+        let local = Date(timeIntervalSince1970: TimeInterval(epoch)).formatted(date: .abbreviated, time: .shortened)
+        return String(format: String(localized: "android.home_stale_verified"), local, AnpWeekText.range(week))
     }
 }
 
@@ -47,79 +66,81 @@ struct AnpReferencePriceCard: View {
     }
 }
 
-/// Download progress, readiness, verification and messages shared by Explore and the pickers.
+/// Download progress, readiness, verification and errors shared by the price pages.
 struct AnpSyncStatusView: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var anp: AnpSurveyModel
+    /// Settings also say when the week was last confirmed, what was downloaded and whether an older week is shown.
     var showVerification = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let progress = anp.progress {
-                HStack {
-                    if let fraction = progress.fraction {
-                        ProgressView(value: fraction)
-                    } else {
-                        ProgressView()
-                    }
-                    Button(String(localized: "android.map_cancel")) { anp.cancelSync() }
-                        .buttonStyle(.abastevoText)
-                }
-                Text(progressText(progress))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            } else if anp.isCheckingLatest {
-                HStack {
-                    ProgressView()
-                    Text(String(localized: "anp.week.checking")).font(.bodySmall)
+        VStack(alignment: .leading, spacing: 8) {
+            if anp.progress != nil || anp.isCheckingLatest {
+                running
+            } else {
+                readiness
+                if let error = anp.syncError { failure(error) }
+                if anp.needsManualCheck, anp.syncError == nil {
+                    Button(String(localized: "android.onboarding_action_sync_now"), action: check).buttonStyle(.abastevoWideText)
                 }
             }
-            if let week = anp.displayWeek {
-                if anp.isStaleVerified, let verification = anp.verification {
-                    if showVerification && anp.notice == nil && anp.syncError == nil && !anp.isSyncing {
-                        Text(checkedLabel(week, epoch: verification.verifiedAtEpochSeconds))
-                            .font(.bodySmall)
-                            .foregroundStyle(.secondary)
-                        Button(String(localized: "android.action_verify_again")) {
-                            Task { await anp.manualSync() }
-                        }
-                        .buttonStyle(.abastevoOutlined)
-                        .disabled(anp.isLoadingCatalog)
-                    }
-                } else if anp.isDisplayingLatest && (anp.isStale || anp.latestIsStale) && anp.syncError == nil && !anp.isSyncing {
-                    Text(String(localized: "anp.week.stale", defaultValue: "Data for \(AnpWeekText.range(week)) is out of date. Pull to refresh."))
-                        .font(.bodySmall)
-                        .foregroundStyle(.orange)
-                    Button(String(localized: "android.onboarding_action_sync_now")) { Task { await anp.manualSync() } }
-                        .buttonStyle(.abastevoOutlined)
-                        .disabled(anp.isLoadingCatalog)
-                }
-                if anp.readiness == .partial {
-                    Text(String(localized: "anp.week.partial_state"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
-                }
-                if !anp.isDisplayingLatest {
-                    Text(String(localized: "anp.week.older_selected"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
+            if showVerification { verification }
+        }
+    }
+
+    private func check() { Task { await anp.manualSync() } }
+
+    private var running: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            StatusBanner(text: anp.progress.map(progressText) ?? String(localized: "android.banner_syncing"))
+            HStack(spacing: 12) {
+                DownloadBar(fraction: anp.progress?.fraction)
+                if anp.progress != nil {
+                    Button(String(localized: "android.map_cancel")) { anp.cancelSync() }.buttonStyle(.abastevoText)
                 }
             }
-            if let notice = anp.notice {
-                Text(noticeText(notice))
-                    .font(.bodySmall)
-                    .foregroundStyle(AbastevoTheme.accent(scheme))
-            }
-            if let error = anp.syncError, !anp.isSyncing {
-                Text(error)
-                    .font(.bodySmall)
-                    .foregroundStyle(.orange)
-                if anp.manualSyncNeedsRetry && anp.displayWeek != nil {
-                    Button(String(localized: "android.action_retry")) { Task { await anp.manualSync() } }
-                        .buttonStyle(.abastevoOutlined)
-                        .disabled(anp.isLoadingCatalog)
-                }
-            }
+        }
+    }
+
+    @ViewBuilder
+    private var readiness: some View {
+        if anp.syncError != nil, anp.displayWeek != nil {
+            StatusBanner(text: String(localized: "android.banner_sync_error"), tone: .error)
+        } else if anp.needsManualCheck {
+            StatusBanner(text: String(localized: "android.banner_stale_data"), tone: .warning)
+        } else if anp.readiness == .partial {
+            StatusBanner(text: String(localized: "android.banner_partial_data"))
+        }
+    }
+
+    @ViewBuilder
+    private func failure(_ error: String) -> some View {
+        Text(error)
+            .font(.bodySmall)
+            .foregroundStyle(AbastevoTheme.error(scheme))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+        if anp.manualSyncNeedsRetry && anp.displayWeek != nil {
+            Button(String(localized: "android.onboarding_action_sync_now"), action: check)
+                .buttonStyle(.abastevoWideText)
+                .disabled(anp.isLoadingCatalog)
+        }
+    }
+
+    @ViewBuilder
+    private var verification: some View {
+        if let notice = anp.notice {
+            Text(anp.noticeText(notice)).font(.bodySmall).foregroundStyle(AbastevoTheme.accent(scheme))
+        } else if let week = anp.displayWeek, anp.isStaleVerified, let checked = anp.verification, !anp.isSyncing, anp.syncError == nil {
+            Text(anp.checkedLabel(week, epoch: checked.verifiedAtEpochSeconds))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+            Button(String(localized: "android.action_verify_again"), action: check)
+                .buttonStyle(.abastevoOutlined)
+                .disabled(anp.isLoadingCatalog)
+        }
+        if anp.displayWeek != nil, !anp.isDisplayingLatest {
+            Text(String(localized: "anp.week.older_selected")).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
         }
     }
 
@@ -133,23 +154,6 @@ struct AnpSyncStatusView: View {
         case .stations: return String(localized: "anp.week.downloading_prices", defaultValue: "Downloading station prices: \(transfer)")
         case .importing: return String(localized: "android.sync_progress_importing")
         case .saving: return String(localized: "anp.week.saving")
-        }
-    }
-
-    private func checkedLabel(_ week: AnpSurveyWeekRef, epoch: Int64) -> String {
-        let local = Date(timeIntervalSince1970: TimeInterval(epoch)).formatted(date: .abbreviated, time: .shortened)
-        return String(format: String(localized: "android.home_stale_verified"), local, AnpWeekText.range(week))
-    }
-
-    private func noticeText(_ notice: AnpSurveyModel.Notice) -> String {
-        switch notice {
-        case .updated(let week): return String(localized: "anp.week.downloaded", defaultValue: "Week \(week) downloaded and verified.")
-        case .partial(let week): return String(localized: "anp.week.partial_retry", defaultValue: "Week \(week) downloaded without station prices. Try again later.")
-        case .completed: return String(localized: "android.sync_completed")
-        case .verifiedNoNewWeek(let week, let epoch):
-            if anp.displayWeek == week && anp.isLatestAvailable { return checkedLabel(week, epoch: epoch) }
-            return String(localized: "anp.week.verified_latest", defaultValue: "Confirmed: \(AnpWeekText.compact(week)) is the latest ANP week.")
-        case .alreadyDownloaded(let week): return String(localized: "anp.week.already_local", defaultValue: "Week \(week) is already on this device.")
         }
     }
 }

@@ -7,22 +7,24 @@ public struct ExploreRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
 
     public var body: some View {
-        ExploreHome(viewModel: viewModel, anp: viewModel.anpSurvey)
+        ExploreHome(viewModel: viewModel, anp: viewModel.anpSurvey, engagement: viewModel.engagement)
     }
 }
 
-/// Same order as Android's Explorar: tank or city difference, hero, benefits, price source, one card per fuel, map, shortcuts.
+/// Same order as Android's Explorar: tank, city difference, contribute, one offer, price source, one card per fuel, map, shortcuts.
 @MainActor
 private struct ExploreHome: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var anp: AnpSurveyModel
-    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var engagement: DriverEngagementModel
     @AppStorage("home.benefits.dismissed") private var benefitsDismissed = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @StateObject private var connection = ConnectionWatch()
     @State private var twoColumnsFit = false
-    @State private var communitySelected = false
     @State private var metric: ExplorePriceMetric = .average
     @State private var retrySummary = 0
+
+    private var communitySelected: Bool { viewModel.exploreShowsCommunity }
 
     private var needsSetup: Bool {
         !communitySelected && (anp.manifests.isEmpty || viewModel.selectedMunicipality == nil)
@@ -36,34 +38,15 @@ private struct ExploreHome: View {
         NavigationStack(path: $viewModel.explorePath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let city = viewModel.followedCity {
-                        EnergiaCard {
-                            Text(String(localized: "android.home_city_followed", defaultValue: "Showing \(city.name), \(city.state.rawValue), where you are now"))
-                            Button(String(localized: "android.home_city_followed_undo")) { viewModel.undoCityFollow() }
-                                .buttonStyle(.abastevoText)
-                        }
+                    if !communitySelected, anp.hasHomeStatus { AnpSyncStatusView(anp: anp) }
+                    if !connection.isOnline, communitySelected || !anp.manifests.isEmpty {
+                        StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
                     }
-                    if !communitySelected, anp.hasHomeStatus {
-                        AnpSyncStatusView(anp: anp)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if hasVehicle || !needsSetup { highlights }
+                        sourceSwitch
                     }
-                    if hasVehicle || !needsSetup { highlights }
-                    SegmentedChoice(
-                        label: String(localized: "android.map_sheet_price_source"),
-                        options: [
-                            (value: false, title: String(localized: "android.home_source_anp")),
-                            (value: true, title: String(localized: "android.home_source_community")),
-                        ],
-                        selection: $communitySelected
-                    )
-                    if communitySelected {
-                        Text(String(localized: "android.home_community_prices_title"))
-                            .font(.titleLarge)
-                            .accessibilityAddTraits(.isHeader)
-                        metricFilter
-                        MunicipalPriceCard(app: viewModel, metric: metric, retry: $retrySummary)
-                    } else {
-                        officialPrices
-                    }
+                    if communitySelected { communityPrices } else { officialPrices }
                     if needsSetup {
                         if !hasVehicle {
                             CommunityHeroCard { viewModel.activeSheet = .capturePrice }
@@ -77,6 +60,7 @@ private struct ExploreHome: View {
                 .padding(.vertical, 12)
             }
             .abastevoScreen()
+            .passingMessage(message)
             .onGeometryChange(for: Bool.self) { $0.size.width >= 760 } action: { twoColumnsFit = $0 }
             .task { await viewModel.followCityIfDue() }
             .refreshable {
@@ -84,7 +68,50 @@ private struct ExploreHome: View {
                 if communitySelected { retrySummary &+= 1 }
                 else { await anp.manualSync() }
             }
+            .onAppear { connection.start() }
+            .onDisappear { connection.stop() }
         }
+    }
+
+    /// What just happened, one at a time: the city that was followed, alerts turned on, the result of a check.
+    private var message: PassingMessage? {
+        if let city = viewModel.followedCity {
+            return PassingMessage(
+                id: "city-" + city.ibgeCode,
+                text: String(localized: "android.home_city_followed", defaultValue: "Showing \(city.name), \(city.state.rawValue), where you are now"),
+                actionLabel: String(localized: "android.home_city_followed_undo"),
+                action: { viewModel.undoCityFollow() }, shown: { viewModel.cityFollowShown() }
+            )
+        }
+        if engagement.alertsJustEnabled {
+            return PassingMessage(id: "alerts", text: String(localized: "android.weekly_alert_ready"), shown: {
+                engagement.alertsJustEnabled = false
+            })
+        }
+        guard !communitySelected, let notice = anp.notice else { return nil }
+        let text = anp.noticeText(notice)
+        return PassingMessage(id: "week-" + text, text: text, shown: { anp.noticeShown(notice) })
+    }
+
+    private var sourceSwitch: some View {
+        SegmentedChoice(
+            label: String(localized: "android.map_sheet_price_source"),
+            options: [
+                (value: false, title: String(localized: "android.home_source_anp")),
+                (value: true, title: String(localized: "android.home_source_community")),
+            ],
+            selection: $viewModel.exploreShowsCommunity
+        )
+    }
+
+    @ViewBuilder
+    private var communityPrices: some View {
+        Text(String(localized: "android.home_community_prices_title"))
+            .font(.titleLarge)
+            .accessibilityAddTraits(.isHeader)
+        metricFilter
+        MunicipalPriceCard(app: viewModel, metric: metric, retry: $retrySummary)
+        if viewModel.selectedMunicipality == nil { shortcuts }
     }
 
     private var wide: Bool { twoColumnsFit && !typeSize.isAccessibilitySize }
@@ -94,31 +121,42 @@ private struct ExploreHome: View {
         let sideBySide = wide && hasVehicle && !needsSetup && saving != nil && anp.displayWeek != nil
         let layout = sideBySide
             ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
         return layout {
             if hasVehicle {
                 VehicleTankCarousel(app: viewModel, survey: anp)
                     .frame(maxWidth: .infinity)
+                    .padding(.bottom, 12)
             }
-            VStack(alignment: .leading, spacing: 12) {
-                if let week = anp.displayWeek, let city = viewModel.selectedMunicipality, let saving {
-                    HomeSavingsCard(
-                        saving: saving, parity: CitySavingsRule.ethanolParity(anp.cityAverages),
-                        week: AnpWeekText.compact(week), city: city, vehicles: viewModel.snapshot.vehicles
-                    ) {
-                        viewModel.selectFuel(saving.product)
-                        viewModel.activeSheet = .stations
+            VStack(alignment: .leading, spacing: 0) {
+                if let saving { savingsCard(saving) }
+                if !needsSetup {
+                    if !hasVehicle {
+                        CommunityHeroCard { viewModel.activeSheet = .capturePrice }.padding(.bottom, 12)
                     }
-                }
-                if !needsSetup { ExploreDriverPrompt(host: viewModel, engagement: viewModel.engagement) }
-                if !hasVehicle, !needsSetup {
-                    CommunityHeroCard { viewModel.activeSheet = .capturePrice }
-                }
-                if !benefitsDismissed, !needsSetup {
-                    BenefitsCard { benefitsDismissed = true }
+                    ExploreDriverPrompt(
+                        host: viewModel, engagement: engagement,
+                        showsPrices: !communitySelected && !anp.cityAverages.isEmpty
+                    ) {
+                        if !benefitsDismissed { BenefitsCard { benefitsDismissed = true }.padding(.bottom, 12) }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func savingsCard(_ saving: CitySaving) -> some View {
+        if let week = anp.displayWeek, let city = viewModel.selectedMunicipality {
+            HomeSavingsCard(
+                saving: saving, averages: anp.cityAverages, week: AnpWeekText.compact(week), city: city,
+                garage: viewModel.snapshot.vehicles
+            ) {
+                viewModel.selectFuel(saving.product)
+                viewModel.activeSheet = .stations
+            }
+            .padding(.bottom, 12)
         }
     }
 
@@ -135,12 +173,7 @@ private struct ExploreHome: View {
     @ViewBuilder
     private var officialPrices: some View {
         if anp.manifests.isEmpty {
-            EmptyStateCard(
-                icon: "calendar_month_outlined",
-                message: String(localized: "android.home_empty_message"),
-                hint: String(localized: "android.home_empty_hint"),
-                actionLabel: String(localized: "android.home_choose_survey_week")
-            ) { viewModel.activeSheet = .weekPicker }
+            FirstSurveyCard(anp: anp) { viewModel.activeSheet = .weekPicker }
         } else if viewModel.selectedMunicipality == nil {
             EmptyStateCard(
                 icon: "location_on_outlined",
@@ -150,7 +183,7 @@ private struct ExploreHome: View {
             ) { viewModel.activeSheet = .locationPicker }
             shortcuts
         } else if anp.cityAverages.isEmpty {
-            EmptyStateCard(message: anp.availabilityText)
+            MissingCityPrices(anp: anp)
             shortcuts
         } else {
             Text(String(localized: "android.home_reference_prices_title"))
@@ -163,11 +196,6 @@ private struct ExploreHome: View {
                 }
             } else {
                 priceCards
-            }
-            if let note = anp.displayManifest?.operationalNote {
-                Text(String(localized: "android.week_picker_operational_note", defaultValue: "Note: \(note)"))
-                    .font(.bodySmall)
-                    .foregroundStyle(AbastevoTheme.muted(scheme))
             }
             Button { viewModel.selectTab(.map) } label: {
                 HStack(spacing: 8) {
@@ -183,6 +211,28 @@ private struct ExploreHome: View {
     }
 
     private var metricFilter: some View {
+        MetricFilter(metric: $metric)
+    }
+
+    private var shortcuts: some View {
+        FlowRow {
+            PillButton(title: String(localized: "android.nav_location"), icon: "location_on_outlined") { viewModel.activeSheet = .locationPicker }
+            if viewModel.snapshot.surveyPreferences.showHistory {
+                PillButton(title: String(localized: "android.nav_history"), icon: "history") { viewModel.activeSheet = .priceHistory }
+            }
+            PillButton(title: String(localized: "android.nav_stations"), icon: "local_gas_station_outlined") { viewModel.activeSheet = .stations }
+            PillButton(title: String(localized: "android.nav_vehicles"), icon: "directions_car_outlined") { viewModel.activeSheet = .vehiclesLedger }
+            PillButton(title: String(localized: "android.nav_settings"), icon: "settings_outlined") { viewModel.activeSheet = .settings }
+        }
+    }
+}
+
+/// Which statistic of the source the cards show. The native menu stands for Android's dialog.
+private struct MetricFilter: View {
+    @Environment(\.colorScheme) private var scheme
+    @Binding var metric: ExplorePriceMetric
+
+    var body: some View {
         Menu {
             Picker(String(localized: "android.home_filter_title"), selection: $metric) {
                 ForEach(ExplorePriceMetric.allCases, id: \.self) { choice in
@@ -198,17 +248,53 @@ private struct ExploreHome: View {
         .accessibilityLabel(String(localized: "android.home_filter_button"))
         .accessibilityValue(metric.title)
     }
+}
 
-    private var shortcuts: some View {
-        FlowRow {
-            PillButton(title: String(localized: "android.nav_location"), icon: "location_on_outlined") { viewModel.activeSheet = .locationPicker }
-            if viewModel.snapshot.surveyPreferences.showHistory {
-                PillButton(title: String(localized: "android.nav_history"), icon: "history") { viewModel.activeSheet = .priceHistory }
-            }
-            PillButton(title: String(localized: "android.nav_stations"), icon: "local_gas_station_outlined") { viewModel.activeSheet = .stations }
-            PillButton(title: String(localized: "android.nav_vehicles"), icon: "directions_car_outlined") { viewModel.activeSheet = .vehiclesLedger }
-            PillButton(title: String(localized: "android.nav_settings"), icon: "settings_outlined") { viewModel.activeSheet = .settings }
+/// Nothing downloaded yet: the first week on its way, what went wrong with it, or how to start.
+private struct FirstSurveyCard: View {
+    @ObservedObject var anp: AnpSurveyModel
+    let chooseWeek: () -> Void
+
+    var body: some View {
+        if let week = anp.newWeekInTransfer {
+            LoadingStateView(message: String(format: String(localized: "android.onboarding_setup_import"), AnpWeekText.compact(week)))
+        } else if anp.isCheckingLatest {
+            LoadingStateView(message: String(localized: "android.onboarding_survey_finding"))
+        } else if let error = anp.syncError {
+            ErrorStateView(message: error) { Task { await anp.manualSync() } }
+            Button(String(localized: "android.onboarding_survey_change"), action: chooseWeek)
+                .buttonStyle(.abastevoOutlined)
+                .frame(maxWidth: .infinity)
+        } else {
+            EmptyStateCard(
+                icon: "calendar_month_outlined",
+                message: String(localized: "android.home_empty_message"),
+                hint: String(localized: "android.home_empty_hint"),
+                actionLabel: String(localized: "android.home_choose_survey_week"), action: chooseWeek
+            )
         }
+    }
+}
+
+/// The week has no price for this city; ANP's own note may say why.
+private struct MissingCityPrices: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var anp: AnpSurveyModel
+
+    var body: some View {
+        VStack(spacing: 12) {
+            AbIcon(anp.cityAvailability == .neverInAnp ? "location_off_outlined" : "event_busy_outlined", size: 48)
+            Text(String(localized: "android.state_empty_title"))
+                .font(.titleMedium)
+                .foregroundStyle(AbastevoTheme.primary(scheme))
+                .accessibilityAddTraits(.isHeader)
+            Text(anp.availabilityText).font(.bodyLarge)
+            if let note = anp.displayManifest?.operationalNote { Text(note).font(.bodyMedium) }
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(AbastevoTheme.muted(scheme))
+        .frame(maxWidth: .infinity)
+        .padding(24)
     }
 }
 
@@ -227,7 +313,8 @@ private struct CommunityHeroCard: View {
                     .padding(.top, 4)
             }
             .foregroundStyle(.white)
-            .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in width * 0.68 }
+            // 78% of the card, which has 16 pt of page and 16 pt of its own at each side.
+            .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in max(0, width - 64) * 0.78 }
             .accessibilityElement(children: .combine)
             Button(action: contribute) {
                 HStack(spacing: 8) {
@@ -822,8 +909,7 @@ private struct VehicleTankCarousel: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollIndicators(.hidden)
             } else {
-                ProgressView(String(localized: "android.home_tank_fill_cost_title"))
-                    .frame(maxWidth: .infinity, minHeight: 202)
+                TankSkeleton()
             }
         }
         .task(id: request) {
@@ -846,52 +932,55 @@ private struct VehicleTankCarousel: View {
     private func card(_ row: VehicleTankRow, city: Municipality?, week: AnpSurveyWeekRef?) -> some View {
         let total = row.estimate.map { LedgerFormat.money($0.totalCentavos) }
             ?? String(localized: "android.home_tank_fill_cost_unavailable")
-        let volume = LedgerUnits.formatScaled(row.vehicle.tankCapacityMilliLiters, fractionDigits: 3, locale: locale)
-        return VStack(alignment: .leading, spacing: 8) {
-            Button { app.activeSheet = .vehiclesLedger } label: {
-                let layout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                    : AnyLayout(HStackLayout(spacing: 12))
-                layout {
-                    thumbnail(row).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(String(localized: "android.home_tank_fill_cost_title"))
-                            .font(.labelMedium).foregroundStyle(AbastevoTheme.chromeMuted)
-                        Text(total).font(.displaySmall).minimumScaleFactor(0.6)
-                        Text(String(
-                            format: String(localized: "android.home_tank_fill_cost_vehicle_format"),
-                            row.vehicle.name, volume
-                        ))
-                        .font(.titleMedium)
-                        Text(row.vehicle.primaryFuel.localizedName).font(.bodyMedium)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(String(localized: "android.profile_tool_vehicles_title"))
-            if let week {
-                Text(String(localized: "android.home_source_anp") + " · " + AnpWeekText.compact(week))
-                    .font(.bodySmall)
-            }
+        return VStack(alignment: .leading, spacing: 6) {
+            Button { app.activeSheet = .vehiclesLedger } label: { summary(row, total: total) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(format: String(localized: "android.a11y_tank_fill_cost_card"), row.vehicle.name, total))
+                .accessibilityHint(String(localized: "android.profile_tool_vehicles_title"))
             priceDetails(row, city: city, week: week)
-            NavigationLink {
-                VehicleEditorView(viewModel: app, existing: row.vehicle)
-            } label: {
-                Label(String(localized: "android.vehicle_edit"), systemImage: "pencil").frame(minHeight: 44)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(AbastevoTheme.accentDark)
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 202, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
         .foregroundStyle(AbastevoTheme.paper)
         .background(AbastevoTheme.hero(scheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        // Android edits from the garage; the pencil keeps the shorter way iOS already had.
+        .overlay(alignment: .topTrailing) { editLink(row.vehicle) }
         .privacySensitive()
+    }
+
+    private func summary(_ row: VehicleTankRow, total: String) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        let volume = LedgerUnits.formatScaled(row.vehicle.tankCapacityMilliLiters, fractionDigits: 3, locale: locale)
+        return layout {
+            thumbnail(row).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(String(localized: "android.home_tank_fill_cost_title"))
+                    .font(.labelMedium)
+                    .foregroundStyle(AbastevoTheme.chromeMuted)
+                    .padding(.trailing, 28)
+                Text(total).font(.displaySmall).minimumScaleFactor(0.6)
+                Text(String(format: String(localized: "android.home_tank_fill_cost_vehicle_format"), row.vehicle.name, volume))
+                    .font(.titleMedium)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func editLink(_ vehicle: VehicleRecord) -> some View {
+        NavigationLink {
+            VehicleEditorView(viewModel: app, existing: vehicle)
+        } label: {
+            AbIcon("edit_outlined", size: 18)
+                .foregroundStyle(AbastevoTheme.chromeMuted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "android.vehicle_edit"))
     }
 
     @ViewBuilder
@@ -907,6 +996,7 @@ private struct VehicleTankCarousel: View {
         }
     }
 
+    /// The station the price comes from, or why there is no price.
     @ViewBuilder
     private func priceDetails(_ row: VehicleTankRow, city: Municipality?, week: AnpSurveyWeekRef?) -> some View {
         if row.details == nil {
@@ -914,28 +1004,27 @@ private struct VehicleTankCarousel: View {
         } else if row.vehicle.primaryFuel.unitWire != "L" {
             Text(String(localized: "tank.vehicle.incompatible_unit")).font(.bodySmall)
         } else if city == nil {
-            Button(String(localized: "android.feed_choose_city")) { app.activeSheet = .locationPicker }
+            Button { app.activeSheet = .locationPicker } label: { wideLabel(String(localized: "android.feed_choose_city")) }
                 .buttonStyle(.abastevoOnHero)
         } else if week == nil {
-            Button(String(localized: "anp.survey")) { app.activeSheet = .weekPicker }
+            Button { app.activeSheet = .weekPicker } label: { wideLabel(String(localized: "android.home_choose_survey_week")) }
                 .buttonStyle(.abastevoOnHero)
         } else if let estimate = row.estimate, let city {
             if row.details?.preference.stationCNPJ != nil, estimate.source != .specific {
                 Text(String(localized: "tank.vehicle.preferred_missing")).font(.bodySmall)
             }
-            Text(sourceLabel(estimate.source) + " · " + String(
-                format: String(localized: "tank.vehicle.unit_price"), AbastevoTheme.formatBrlMilli(estimate.unitMilli)
-            ))
-                .font(.bodySmall)
             if let station = estimate.station {
                 Text(String(format: String(localized: "android.home_tank_fill_cost_station_name"), station.displayName))
                     .font(.bodyMedium)
+                    .foregroundStyle(AbastevoTheme.chromeMuted)
                 routeControl(row, estimate: estimate, city: city)
             }
         } else {
             Text(String(localized: "tank.vehicle.no_observation")).font(.bodySmall)
         }
     }
+
+    private func wideLabel(_ title: String) -> some View { Text(title).frame(maxWidth: .infinity) }
 
     @ViewBuilder
     private func routeControl(_ row: VehicleTankRow, estimate: VehicleTankEstimate, city: Municipality) -> some View {
@@ -950,11 +1039,11 @@ private struct VehicleTankCarousel: View {
                     pendingRouteID = row.id
                 }
             } label: {
-                HStack {
-                    if pendingRouteID == row.id { ProgressView() }
-                    Label(String(localized: "android.home_tank_fill_cost_go_to_station"), systemImage: "location.fill")
+                HStack(spacing: 8) {
+                    if pendingRouteID == row.id { ProgressView().tint(AbastevoTheme.ink) }
+                    Text(String(localized: "android.home_tank_fill_cost_go_to_station"))
                 }
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.abastevoOnHero)
             .disabled(pendingRouteID != nil)
@@ -987,12 +1076,34 @@ private struct VehicleTankCarousel: View {
         }
         routeTarget = target
     }
+}
 
-    private func sourceLabel(_ source: VehicleTankEstimate.Source) -> String {
-        switch source {
-        case .specific: return String(localized: "android.vehicle_price_source_specific")
-        case .cheapest: return String(localized: "android.vehicle_price_source_cheapest")
-        case .minimum: return String(localized: "tank.vehicle.minimum")
+/// Stands where the tank card will be, so the contribute card never flashes first.
+private struct TankSkeleton: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        SkeletonGroup {
+            SkeletonBlock(width: 150, height: 14)
+            SkeletonBlock(width: 190, height: 32)
+            SkeletonBlock(width: 170, height: 20)
+            SkeletonBlock(height: 44)
+        }
+        .padding(16)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+    }
+}
+
+/// Placeholders of the price cards while a source is read for the first time.
+struct PriceListSkeleton: View {
+    var body: some View {
+        SkeletonGroup {
+            SkeletonBlock(width: 200, height: 24)
+            SkeletonBlock(width: 260)
+            SkeletonCard(height: 104)
+            SkeletonCard(height: 104)
+            SkeletonBlock(height: 48, radius: 12)
         }
     }
 }
@@ -1059,7 +1170,9 @@ private struct MunicipalPriceCard: View {
                     actionLabel: String(localized: "android.onboarding_setup_manual")
                 ) { app.activeSheet = .locationPicker }
             } else if displayed == scope {
-                if loading { ProgressView().frame(maxWidth: .infinity) }
+                if loading {
+                    if summary == nil { PriceListSkeleton() } else { DownloadBar(fraction: nil) }
+                }
                 if let summary {
                     let dates = summary.items.map(\.expiresAt) + [summary.generatedAt.addingTimeInterval(60), Date()]
                     TimelineView(.explicit(dates.sorted())) { _ in
@@ -1072,7 +1185,7 @@ private struct MunicipalPriceCard: View {
                     unavailable
                 }
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                PriceListSkeleton()
             }
         }
         .task(id: request) { await reload(request) }
@@ -1089,9 +1202,8 @@ private struct MunicipalPriceCard: View {
         if let updated = live.map(\.updatedAt).max() {
             Text(String(localized: "android.home_community_updated", defaultValue: "Community · updated \(updated.formatted(date: .abbreviated, time: .shortened))"))
                 .font(.bodySmall)
-                .foregroundStyle(.secondary)
             if cached || failed || now.timeIntervalSince(page.generatedAt) >= 60 {
-                Text(String(localized: "android.feed_cached_hint")).font(.bodySmall)
+                Text(String(localized: "android.feed_cached_hint")).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(colors))
             }
             ForEach(live, id: \.product) { row in
                 ReferencePriceCard(
@@ -1116,11 +1228,7 @@ private struct MunicipalPriceCard: View {
     }
 
     private var unavailable: some View {
-        EmptyStateCard(
-            icon: "cloud_off_outlined",
-            message: String(localized: "android.home_community_unavailable"),
-            actionLabel: String(localized: "android.feed_retry")
-        ) { retry &+= 1 }
+        ErrorStateView(message: String(localized: "android.home_community_unavailable")) { retry &+= 1 }
     }
 
     private func watchNetwork(_ visible: Bool) {
