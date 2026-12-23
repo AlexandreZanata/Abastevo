@@ -381,7 +381,7 @@
     <!-- UC-007 Stations -->
     <string name="stations_title">加油站</string>
     <string name="stations_sort_by_price">按价格排序（从低到高）</string>
-    <string name="stations_tap_to_navigate_hint">点击加油站即可在 Google 地图中打开。</string>
+    <string name="stations_tap_to_navigate_hint">点击加油站查看详情、价格和路线。</string>
     <string name="stations_download_prompt">此设备上尚无加油站级别价格。下载本周 ANP 加油站文件以按站点比较价格。</string>
     <string name="stations_download_action">下载加油站价格</string>
     <string name="stations_empty">所选城市本周没有加油站报告此燃油价格。</string>

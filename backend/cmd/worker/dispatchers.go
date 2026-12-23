@@ -7,6 +7,7 @@ import (
 	"time"
 
 	enterprisejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/adapters/jobs"
+	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -53,7 +54,8 @@ func validNativeKind(kind string) bool {
 		"quality-sanctions-import", "quality-sanctions-discovery",
 		"quality-enforcement-import", "quality-enforcement-discovery",
 		"enterprise-export-build", "enterprise-portal-refresh",
-		"org-export-build", "org-export-cleanup", "org-document-safety":
+		"org-export-build", "org-export-cleanup", "org-document-safety",
+		officialjobs.HistoryImportKind:
 		return true
 	}
 	return false

@@ -615,7 +615,7 @@
     <string name="settings_show_price_history">Show price history</string>
     <string name="settings_retention_weeks">Station data retention</string>
     <string name="settings_retention_weeks_option">%1$d weeks</string>
-    <string name="settings_nearest_station_radius">Search radius for "Cheapest near me"</string>
+    <string name="settings_nearest_station_radius">Search radius for \"Cheapest near me\"</string>
     <string name="settings_nearest_station_radius_option">%1$d km</string>
     <string name="settings_storage_usage">Storage usage</string>
     <string name="settings_storage_summary_rows">Price summaries</string>

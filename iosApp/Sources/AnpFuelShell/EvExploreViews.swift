@@ -310,6 +310,7 @@ struct EvPlaceDetailView: View {
             }
         }
         .pageTitle(String(localized: "ev.site.title"))
+        .lightsTab(app.selectedTab == .map ? .map : nil)
     }
 
     @ViewBuilder private var facts: some View {

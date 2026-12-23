@@ -335,7 +335,7 @@ func TestDisallowedURLNeverDials(t *testing.T) {
 			t.Errorf("dialed %q", raw)
 		}
 	}
-	if got := fmt.Sprint(len(DefaultAllowlist())); got != "4" {
+	if got := fmt.Sprint(len(DefaultAllowlist())); got != "5" {
 		t.Errorf("allowlist changed size = %s", got)
 	}
 }

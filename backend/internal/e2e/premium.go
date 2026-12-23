@@ -134,8 +134,12 @@ func playPremium(t T, target *Target) {
 	thief.premium().Is("state", "NONE", "capabilities", []any{})
 	m.Post(verify, m.Session().With(buy)).Refused(http.StatusUnauthorized, "subscription.auth-required")
 
+	compare := Body{"station_ids": []string{stationID(1), stationID(8)}}
+	m.Signed(comparison, compare).Refused(http.StatusForbidden, "official.capability-required")
+
 	buy["operation_id"] = NewID(t)
 	m.Signed(verify, buy).Want(http.StatusOK).Is("operation_id", buy["operation_id"], "replayed", false, "status.state", "ACTIVE")
+	usualPrice(t, target, m, compare)
 	m.Signed(verify, buy).Want(http.StatusOK).Is("replayed", true, "status.state", "ACTIVE")
 	m.premium().Is("state", "ACTIVE", "reason", "verified", "valid_until", expires.Format(time.RFC3339), "capabilities.0", "cloud.sync", "tiers.0.source", "play")
 	Eventually(t, 30*time.Second, "the worker acknowledged no purchase", func() bool { return provider.Acknowledged(token) > 0 })
@@ -156,4 +160,21 @@ func playPremium(t T, target *Target) {
 		return m.premium().Value("state") != "ACTIVE"
 	})
 	m.premium().Is("capabilities", []any{}, "retained_data_access", true)
+	m.Signed(comparison, compare).Refused(http.StatusForbidden, "official.capability-required")
+}
+
+const comparison = "/v1/prices/comparison"
+
+// usualPrice reads what Premium adds to the public prices: how the station
+// usually stands beside its city. Two weeks are enough for the last four and
+// not for the last twelve.
+func usualPrice(t T, target *Target, m *Member, compare Body) {
+	t.Helper()
+	target.Operator.finishJob(t, "official-comparison-refresh")
+	m.Post(comparison, m.Session().With(compare)).Refused(http.StatusUnauthorized, "official.auth-required")
+	m.Signed(comparison, compare).Want(http.StatusOK).Is(
+		"stations.0.station_id", stationID(1), "stations.0.fuels.1.fuel_product", "GASOLINE_REGULAR", "stations.0.fuels.1.city.municipality_code", "5103403",
+		"stations.0.fuels.1.windows.0.observed_weeks", 2, "stations.0.fuels.1.windows.0.deviation_milli_brl", -275, "stations.0.fuels.1.windows.0.position", "BELOW",
+		"stations.0.fuels.1.windows.1.sample", "INSUFFICIENT_SAMPLE", "stations.0.fuels.1.windows.1.deviation_milli_brl", nil,
+		"stations.1.station_id", stationID(8), "stations.1.fuels", []any{})
 }

@@ -105032,37 +105032,37 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque una estación para abrirla en Google Maps."
+            "value": "Toque una estación: detalles, precios y rutas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippen Sie auf eine Tankstelle, um sie in Google Maps zu öffnen."
+            "value": "Tankstelle antippen: Details, Preise und Routen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuyez sur une station pour l'ouvrir dans Google Maps."
+            "value": "Touchez une station : détails, prix et itinéraires."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スタンドをタップして Google マップで開きます。"
+            "value": "スタンドをタップすると、詳細・価格・ルートを確認できます。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите на АЗС, чтобы открыть её в Google Maps."
+            "value": "Нажмите на АЗС: сведения, цены и маршруты."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击加油站即可在 Google 地图中打开。"
+            "value": "点击加油站查看详情、价格和路线。"
           }
         }
       }

@@ -913,6 +913,44 @@ func (q *Queries) StationPairDistanceM(ctx context.Context, arg StationPairDista
 	return distance_m, err
 }
 
+const stationsByActiveIdentifiers = `-- name: StationsByActiveIdentifiers :many
+SELECT i.normalized_value, i.station_id
+FROM directory_identifiers AS i
+WHERE i.kind = $1 AND i.valid_to IS NULL
+    AND i.normalized_value = ANY ($2::text[])
+`
+
+type StationsByActiveIdentifiersParams struct {
+	Kind             string   `json:"kind"`
+	IdentifierValues []string `json:"identifier_values"`
+}
+
+type StationsByActiveIdentifiersRow struct {
+	NormalizedValue string      `json:"normalized_value"`
+	StationID       pgtype.UUID `json:"station_id"`
+}
+
+// Finds many stations at once; an unknown value has no row.
+func (q *Queries) StationsByActiveIdentifiers(ctx context.Context, arg StationsByActiveIdentifiersParams) ([]StationsByActiveIdentifiersRow, error) {
+	rows, err := q.db.Query(ctx, stationsByActiveIdentifiers, arg.Kind, arg.IdentifierValues)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StationsByActiveIdentifiersRow
+	for rows.Next() {
+		var i StationsByActiveIdentifiersRow
+		if err := rows.Scan(&i.NormalizedValue, &i.StationID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const stationsMissingProjection = `-- name: StationsMissingProjection :many
 SELECT s.id, s.display_name, s.address, s.municipality_code, s.state
 FROM directory_stations AS s

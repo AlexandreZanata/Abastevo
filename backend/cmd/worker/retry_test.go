@@ -7,6 +7,7 @@ import (
 
 	evidencejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/jobs"
 	evidenceapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
+	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -47,6 +48,9 @@ func TestRetryPlansFitTheirDeadlines(t *testing.T) {
 	}
 	if span := total(photoWaits); span < 45*time.Minute || span > (evidenceapp.SessionHardCap-evidenceapp.CleanupMargin)/4 {
 		t.Errorf("photo retries take %s: too short for an outage or too close to the expiry", span)
+	}
+	if officialjobs.HistoryTries != officialImportAttempts {
+		t.Errorf("a past week has %d attempts and the waits of %d", officialjobs.HistoryTries, officialImportAttempts)
 	}
 	if len(officialImportWaits) != officialImportAttempts-1 {
 		t.Fatalf("%d waits for %d attempts", len(officialImportWaits), officialImportAttempts)

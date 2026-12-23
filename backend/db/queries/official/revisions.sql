@@ -106,33 +106,6 @@ WHERE status = 'published'
 ORDER BY survey_end DESC, survey_start DESC, published_at DESC, id DESC
 LIMIT 1;
 
--- name: StageStationPrice :one
-INSERT INTO official_station_prices
-    (id, revision_id, station_id, fuel_product, unit, amount_milli_brl,
-     raw_price_text, collected_on, source_row)
-VALUES (@id, @revision_id, @station_id, @fuel_product, @unit,
-    @amount_milli_brl, @raw_price_text, @collected_on, @source_row)
-ON CONFLICT (revision_id, source_row) DO NOTHING
-RETURNING id;
-
--- name: FindConflictingStationPrice :many
-SELECT id, source_row, amount_milli_brl
-FROM official_station_prices
-WHERE revision_id = @revision_id
-    AND station_id = @station_id
-    AND fuel_product = @fuel_product
-    AND unit = @unit
-    AND collected_on = @collected_on
-    AND source_row <> @source_row
-    AND amount_milli_brl <> @amount_milli_brl;
-
--- name: GetRevisionRowBySourceRow :one
-SELECT id, revision_id, station_id, fuel_product, unit, amount_milli_brl,
-    raw_price_text, collected_on, source_row
-FROM official_station_prices
-WHERE revision_id = @revision_id
-    AND source_row = @source_row;
-
 -- name: CountRevisionRows :one
 SELECT count(*) FROM official_station_prices WHERE revision_id = @revision_id;
 
@@ -153,33 +126,30 @@ SELECT revision_id FROM official_current_revisions
 WHERE survey_start = @survey_start AND survey_end = @survey_end;
 
 -- name: StationCurrentPrices :many
--- The latest survey week that contains the station, resolved through that
--- week's current pointer. An older correction must not become "current" just
--- because it was published after the newest week.
-WITH latest_station_window AS (
-    SELECT r.survey_start, r.survey_end
-    FROM official_revisions AS r
-    JOIN official_station_prices AS p ON p.revision_id = r.id
+-- The latest survey week whose current sheet contains the station. An older
+-- correction must not become "current" just because it was published after the
+-- newest week, and a replaced sheet counts for nothing. Every row was collected inside
+-- its week (B-BR-HIST-09), so the newest row names the week and no other week of
+-- the station is read. A price that is older than the last twelve survey weeks is
+-- history, not the current price (B-BR-HIST-10).
+WITH latest AS (
+    SELECT c.revision_id
+    FROM official_station_prices AS p
+    JOIN official_current_revisions AS c ON c.revision_id = p.revision_id
     WHERE p.station_id = @station_id
-        AND r.status = 'published'
-    GROUP BY r.survey_start, r.survey_end
-    ORDER BY r.survey_start DESC, r.survey_end DESC
+        AND p.collected_on >= (SELECT max(survey_start) - 77 FROM official_current_revisions)
+    ORDER BY p.collected_on DESC
     LIMIT 1
 )
 SELECT p.id, p.revision_id, p.station_id, p.fuel_product, p.unit,
     p.amount_milli_brl, p.raw_price_text, p.collected_on, p.source_row,
     r.survey_start, r.survey_end, run.source_url, run.source_checksum
-FROM official_station_prices AS p
-JOIN official_revisions AS r ON r.id = p.revision_id
-JOIN official_current_revisions AS c
-    ON c.revision_id = r.id
-    AND c.survey_start = r.survey_start
-    AND c.survey_end = r.survey_end
+FROM latest
+JOIN official_revisions AS r ON r.id = latest.revision_id AND r.status = 'published'
 JOIN official_import_runs AS run ON run.id = r.import_run_id
+JOIN official_station_prices AS p ON p.revision_id = r.id
 WHERE p.station_id = @station_id
-    AND r.status = 'published'
-    AND r.survey_start = (SELECT survey_start FROM latest_station_window)
-    AND r.survey_end = (SELECT survey_end FROM latest_station_window)
+    AND p.collected_on BETWEEN r.survey_start AND r.survey_end
     AND (@fuel::text = '' OR p.fuel_product = @fuel)
 ORDER BY p.fuel_product ASC, p.unit ASC, p.collected_on DESC, p.id ASC;
 
@@ -195,8 +165,8 @@ WHERE p.station_id = @station_id
     AND (@fuel::text = '' OR p.fuel_product = @fuel)
     AND (@revision_null::boolean = TRUE OR p.revision_id = @revision_id)
     AND (@has_cursor::boolean = FALSE OR
-        (p.collected_on, p.id::text) < (@after_date::date, @after_id::text))
-ORDER BY p.collected_on DESC, p.id::text DESC
+        (p.collected_on, p.id) < (@after_date::date, @after_id::uuid))
+ORDER BY p.collected_on DESC, p.id DESC
 LIMIT @limit_plus_one::int;
 
 -- name: ExportPublishedRevisions :many

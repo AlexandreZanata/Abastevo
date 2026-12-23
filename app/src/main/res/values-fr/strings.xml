@@ -381,7 +381,7 @@
     <!-- UC-007 Stations -->
     <string name="stations_title">Stations</string>
     <string name="stations_sort_by_price">Trié par prix (du plus bas au plus haut)</string>
-    <string name="stations_tap_to_navigate_hint">Appuyez sur une station pour l\'ouvrir dans Google Maps.</string>
+    <string name="stations_tap_to_navigate_hint">Touchez une station : détails, prix et itinéraires.</string>
     <string name="stations_download_prompt">Les prix par station ne sont pas encore sur cet appareil. Téléchargez le fichier des stations ANP de cette semaine pour comparer les prix par station.</string>
     <string name="stations_download_action">Télécharger les prix par station</string>
     <string name="stations_empty">Aucune station n\'a signalé ce carburant dans la ville sélectionnée cette semaine.</string>
