@@ -35,10 +35,10 @@
     <string name="coins_room_suspended">Начисление монет приостановлено.</string>
     <string name="coins_room_join">Вступите, чтобы получать монеты за эти визиты.</string>
     <plurals name="coins_balance">
-        <item quantity="one">%d монета</item>
-        <item quantity="few">%d монеты</item>
-        <item quantity="many">%d монет</item>
-        <item quantity="other">%d монеты</item>
+        <item quantity="one">%,d монета</item>
+        <item quantity="few">%,d монеты</item>
+        <item quantity="many">%,d монет</item>
+        <item quantity="other">%,d монеты</item>
     </plurals>
     <string name="coins_premium_with">Premium за %1$d</string>
     <string name="coins_can_exchange">Можно обменять</string>
@@ -64,7 +64,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">Ваш баланс</string>
-    <string name="coins_pending">%1$s поступят в течение 48 ч</string>
+    <string name="coins_pending">%1$s поступят в течение 48 ч, если их одобрят</string>
     <plurals name="coins_premium_days">
         <item quantity="one">%d день Premium</item>
         <item quantity="few">%d дня Premium</item>
@@ -82,8 +82,8 @@
     <string name="coins_exchange">Обменять %1$d монет</string>
     <string name="coins_inform_price">Сообщить цену</string>
     <string name="coins_step_account">Первый обмен — с %1$s</string>
-    <string name="coins_step_visits">Оплаченных визитов: %1$d из %2$d</string>
-    <string name="coins_step_days">Разных дней: %1$d из %2$d</string>
+    <string name="coins_step_visits">Визитов с монетами: %1$d из %2$d</string>
+    <string name="coins_step_days">Разных дней с визитами: %1$d из %2$d</string>
     <string name="coins_step_premium_active">У вас уже есть Premium. Обменяйте, когда он закончится.</string>
     <string name="coins_step_bank_full">Накоплено максимальное число дней.</string>
     <string name="coins_step_suspended">Начисление и обмен приостановлены.</string>
@@ -111,16 +111,16 @@
         <item quantity="other">%d монеты ожидают</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="one">получена %d монета</item>
-        <item quantity="few">получено %d монеты</item>
-        <item quantity="many">получено %d монет</item>
-        <item quantity="other">получено %d монеты</item>
+        <item quantity="one">получена %,d монета</item>
+        <item quantity="few">получено %,d монеты</item>
+        <item quantity="many">получено %,d монет</item>
+        <item quantity="other">получено %,d монеты</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="one">минус %d монета</item>
-        <item quantity="few">минус %d монеты</item>
-        <item quantity="many">минус %d монет</item>
-        <item quantity="other">минус %d монеты</item>
+        <item quantity="one">минус %,d монета</item>
+        <item quantity="few">минус %,d монеты</item>
+        <item quantity="many">минус %,d монет</item>
+        <item quantity="other">минус %,d монеты</item>
     </plurals>
     <string name="coins_reason_checking">цены проверяются</string>
     <string name="coins_reason_in_review">фото проверяет команда</string>
@@ -145,7 +145,7 @@
     <string name="coins_reason_unknown">без монет за этот визит</string>
     <string name="coins_reason_open_unknown">обновите приложение, чтобы увидеть детали</string>
     <string name="coins_guardian_switch">Показывать меня хранителем</string>
-    <string name="coins_guardian_switch_hint">Если вы чаще всех бываете на АЗС, там видно ваше публичное имя.</string>
+    <string name="coins_guardian_switch_hint">Разрешает показывать ваше публичное имя как хранителя АЗС, где вы бываете чаще всего.</string>
     <string name="coins_location_needed">Без точной геолокации визиты не приносят монет.</string>
     <string name="coins_location_allow">Разрешить геолокацию</string>
     <string name="coins_left_title">Вы вышли из программы</string>
@@ -159,10 +159,10 @@
     <string name="coins_leave_confirm">Выйти</string>
     <string name="coins_exchange_title">Обменять %1$d монет?</string>
     <plurals name="coins_exchange_body">
-        <item quantity="one">Вы получите %1$d день Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
-        <item quantity="few">Вы получите %1$d дня Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
-        <item quantity="many">Вы получите %1$d дней Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
-        <item quantity="other">Вы получите %1$d дня Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
+        <item quantity="one">Вы получите %1$d день Premium. Баланс станет %2$,d. Отменить обмен нельзя.</item>
+        <item quantity="few">Вы получите %1$d дня Premium. Баланс станет %2$,d. Отменить обмен нельзя.</item>
+        <item quantity="many">Вы получите %1$d дней Premium. Баланс станет %2$,d. Отменить обмен нельзя.</item>
+        <item quantity="other">Вы получите %1$d дня Premium. Баланс станет %2$,d. Отменить обмен нельзя.</item>
     </plurals>
     <string name="coins_exchange_confirm">Обменять</string>
     <string name="coins_exchange_done">Готово! Premium до %1$s.</string>
@@ -211,7 +211,7 @@
     <string name="coins_rules_review_title">Проверка и зачисление</string>
     <string name="coins_rules_review">Команда проверяет первые 5 визитов и некоторые другие. Монеты зачисляются в течение 48 часов или раньше, если цену подтвердит другой водитель. Оспоренная цена ждёт решения.</string>
     <string name="coins_rules_exchange_title">Обмен</string>
-    <string name="coins_rules_exchange">100 монет — это 7 дней Premium. Для первого обмена аккаунту нужно 14 дней и 5 оплаченных визитов в 3 разных дня. Если Premium уже есть, обменяйте после его окончания.</string>
+    <string name="coins_rules_exchange">100 монет — это 7 дней Premium. Для первого обмена аккаунту нужно 14 дней и 5 визитов с монетами в 3 разных дня. Если Premium уже есть, обменяйте после его окончания.</string>
     <string name="coins_rules_money_title">Монеты — не деньги</string>
     <string name="coins_rules_money">Их нельзя продать, передать или обменять на деньги. Они не влияют на доверие, цены и рейтинг, а рейтинг не даёт призов. По этим правилам они не сгорают. Команда может закрыть программу, предупредив заранее.</string>
     <string name="coins_rules_account_title">Ваш аккаунт</string>
@@ -233,6 +233,7 @@
     <string name="coins_map_title">Миссии рядом с вами</string>
     <string name="coins_route">Маршрут</string>
     <string name="coins_map_empty">Здесь сейчас ни одной АЗС не нужна цена.</string>
+    <string name="coins_no_point">АЗС без точки на карте</string>
     <string name="coins_sent_marker">Отправлено</string>
     <string name="coins_next_mission">Следующая миссия</string>
     <string name="coins_next_go">К следующей</string>
@@ -250,6 +251,12 @@
         <item quantity="many">из %d АЗС</item>
         <item quantity="other">из %d АЗС</item>
     </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="one">АЗС, цель %d достигнута</item>
+        <item quantity="few">АЗС, цель %d достигнута</item>
+        <item quantity="many">АЗС, цель %d достигнута</item>
+        <item quantity="other">АЗС, цель %d достигнута</item>
+    </plurals>
     <plurals name="coins_sent_was_stale">
         <item quantity="one">%1$s: цены не было %2$d день.</item>
         <item quantity="few">%1$s: цены не было %2$d дня.</item>
@@ -257,11 +264,12 @@
         <item quantity="other">%1$s: цены не было %2$d дня.</item>
     </plurals>
     <string name="coins_sent_was_new">%1$s: цен ещё не было.</string>
-    <string name="coins_sent_release">В течение 48 ч или раньше, если подтвердит другой водитель</string>
-    <string name="coins_sent_release_long">Они поступят на баланс в течение 48 ч или раньше, если подтвердит другой водитель.</string>
+    <string name="coins_sent_release">В течение 48 ч, если визит одобрят. Раньше, если подтвердит другой водитель.</string>
+    <string name="coins_sent_release_long">Они поступят на баланс в течение 48 ч, если визит одобрят. Раньше, если подтвердит другой водитель.</string>
     <string name="coins_sent_checking">Ваш визит проверяется</string>
     <string name="coins_sent_checking_hint">Результат появится в разделе монет.</string>
     <string name="coins_sent_none">За этот визит монет не будет</string>
+    <string name="coins_sent_no_location">Фото отправлено без точной геолокации. Монеты приносит только визит с ней.</string>
     <plurals name="coins_sent_missing">
         <item quantity="one">Ещё %1$d до места %2$d</item>
         <item quantity="few">Ещё %1$d до места %2$d</item>

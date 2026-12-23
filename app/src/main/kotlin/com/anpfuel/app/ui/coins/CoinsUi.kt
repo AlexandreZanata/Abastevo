@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.coins
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +72,16 @@ internal const val LARGE_TEXT = 1.3f
 internal val isLargeText: Boolean
     @Composable get() = LocalDensity.current.fontScale > LARGE_TEXT
 
+/** Grows with the text of the phone only up to [max] times, for letters inside a drawing or a narrow column. */
+@Composable
+internal fun TextStyle.growingUpTo(max: Float): TextStyle {
+    val scale = (max / LocalDensity.current.fontScale).coerceAtMost(1f)
+    return if (scale == 1f) this else copy(fontSize = fontSize * scale, lineHeight = lineHeight * scale)
+}
+
+/** A station name at the largest text: big, and still not a word per line. */
+internal const val HEADING_TEXT = 1.5f
+
 private val DETAILED_COIN_FROM = 40.dp
 
 /** The drawing with fine relief needs room; below 40 dp the simpler one stays sharp. */
@@ -132,6 +143,19 @@ internal fun CoinsCard(
 
 @Composable
 internal fun CoinsDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+/** Main actions that stay under a scrolling text; a line says that there is more above them. */
+@Composable
+internal fun PinnedActions(scroll: ScrollState, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier) {
+        HorizontalDivider(color = if (scroll.canScrollForward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent)
+        Column(
+            Modifier.padding(top = AbastevoSpacing.md, bottom = AbastevoSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+    }
+}
 
 @Composable
 internal fun RowChevron(muted: Boolean = false) = Icon(

@@ -32,9 +32,9 @@
     <string name="coins_room_suspended">Seus ganhos estão suspensos.</string>
     <string name="coins_room_join">Participe para ganhar moedas nessas visitas.</string>
     <plurals name="coins_balance">
-        <item quantity="one">%d moeda</item>
-        <item quantity="many">%d moedas</item>
-        <item quantity="other">%d moedas</item>
+        <item quantity="one">%,d moeda</item>
+        <item quantity="many">%,d moedas</item>
+        <item quantity="other">%,d moedas</item>
     </plurals>
     <string name="coins_premium_with">Premium com %1$d</string>
     <string name="coins_can_exchange">Já dá para trocar</string>
@@ -58,7 +58,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">Seu saldo</string>
-    <string name="coins_pending">%1$s a liberar em até 48 h</string>
+    <string name="coins_pending">%1$s a liberar em até 48 h, se aprovadas</string>
     <plurals name="coins_premium_days">
         <item quantity="one">%d dia de Premium</item>
         <item quantity="many">%d dias de Premium</item>
@@ -74,8 +74,8 @@
     <string name="coins_exchange">Trocar %1$d moedas</string>
     <string name="coins_inform_price">Informar um preço</string>
     <string name="coins_step_account">Primeira troca a partir de %1$s</string>
-    <string name="coins_step_visits">%1$d de %2$d visitas pagas</string>
-    <string name="coins_step_days">%1$d de %2$d dias diferentes</string>
+    <string name="coins_step_visits">%1$d de %2$d visitas que valeram moedas</string>
+    <string name="coins_step_days">Visitas em %1$d de %2$d dias diferentes</string>
     <string name="coins_step_premium_active">Você já tem Premium. Troque quando ele terminar.</string>
     <string name="coins_step_bank_full">Você já guardou o máximo de dias.</string>
     <string name="coins_step_suspended">Ganhos e trocas estão suspensos.</string>
@@ -102,14 +102,14 @@
         <item quantity="other">%d moedas a liberar</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="one">%d moeda recebida</item>
-        <item quantity="many">%d moedas recebidas</item>
-        <item quantity="other">%d moedas recebidas</item>
+        <item quantity="one">%,d moeda recebida</item>
+        <item quantity="many">%,d moedas recebidas</item>
+        <item quantity="other">%,d moedas recebidas</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="one">menos %d moeda</item>
-        <item quantity="many">menos %d moedas</item>
-        <item quantity="other">menos %d moedas</item>
+        <item quantity="one">menos %,d moeda</item>
+        <item quantity="many">menos %,d moedas</item>
+        <item quantity="other">menos %,d moedas</item>
     </plurals>
     <string name="coins_reason_checking">conferindo os preços</string>
     <string name="coins_reason_in_review">foto em conferência pela equipe</string>
@@ -134,7 +134,7 @@
     <string name="coins_reason_unknown">esta visita não valeu moedas</string>
     <string name="coins_reason_open_unknown">atualize o app para ver os detalhes</string>
     <string name="coins_guardian_switch">Aparecer como guardião</string>
-    <string name="coins_guardian_switch_hint">Se você for quem mais visita um posto, seu nome público aparece nele.</string>
+    <string name="coins_guardian_switch_hint">Permite mostrar seu nome público como guardião do posto que você mais visita.</string>
     <string name="coins_location_needed">Sem a localização precisa, suas visitas não ganham moedas.</string>
     <string name="coins_location_allow">Permitir localização</string>
     <string name="coins_left_title">Você saiu do programa</string>
@@ -148,9 +148,9 @@
     <string name="coins_leave_confirm">Sair</string>
     <string name="coins_exchange_title">Trocar %1$d moedas?</string>
     <plurals name="coins_exchange_body">
-        <item quantity="one">Você recebe %1$d dia de Premium. Seu saldo fica em %2$d. A troca não pode ser desfeita.</item>
-        <item quantity="many">Você recebe %1$d dias de Premium. Seu saldo fica em %2$d. A troca não pode ser desfeita.</item>
-        <item quantity="other">Você recebe %1$d dias de Premium. Seu saldo fica em %2$d. A troca não pode ser desfeita.</item>
+        <item quantity="one">Você recebe %1$d dia de Premium. Seu saldo fica em %2$,d. A troca não pode ser desfeita.</item>
+        <item quantity="many">Você recebe %1$d dias de Premium. Seu saldo fica em %2$,d. A troca não pode ser desfeita.</item>
+        <item quantity="other">Você recebe %1$d dias de Premium. Seu saldo fica em %2$,d. A troca não pode ser desfeita.</item>
     </plurals>
     <string name="coins_exchange_confirm">Trocar</string>
     <string name="coins_exchange_done">Pronto! Premium até %1$s.</string>
@@ -198,7 +198,7 @@
     <string name="coins_rules_review_title">Conferência e liberação</string>
     <string name="coins_rules_review">A equipe confere suas 5 primeiras visitas e algumas outras. As moedas entram no saldo em até 48 horas, ou antes se outro motorista confirmar. Preço contestado espera a resposta.</string>
     <string name="coins_rules_exchange_title">Troca</string>
-    <string name="coins_rules_exchange">100 moedas valem 7 dias de Premium. A primeira troca pede conta de 14 dias e 5 visitas pagas em 3 dias diferentes. Se você já tem Premium, troque quando ele terminar.</string>
+    <string name="coins_rules_exchange">100 moedas valem 7 dias de Premium. A primeira troca pede conta de 14 dias e 5 visitas que valeram moedas, em 3 dias diferentes. Se você já tem Premium, troque quando ele terminar.</string>
     <string name="coins_rules_money_title">Moeda não é dinheiro</string>
     <string name="coins_rules_money">Não são vendidas, transferidas nem trocadas por dinheiro. Não mudam a confiança, os preços nem o ranking, e o ranking não dá prêmio. Não vencem enquanto estas regras valerem. A equipe pode encerrar o programa com aviso.</string>
     <string name="coins_rules_account_title">Sua conta</string>
@@ -219,6 +219,7 @@
     <string name="coins_map_title">Missões perto de você</string>
     <string name="coins_route">Rota</string>
     <string name="coins_map_empty">Nenhum posto daqui precisa de preço agora.</string>
+    <string name="coins_no_point">Posto sem ponto no mapa</string>
     <string name="coins_sent_marker">Enviado</string>
     <string name="coins_next_mission">Próxima missão</string>
     <string name="coins_next_go">Ir para a próxima</string>
@@ -235,17 +236,23 @@
         <item quantity="many">de %d postos</item>
         <item quantity="other">de %d postos</item>
     </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="one">posto, meta de %d alcançada</item>
+        <item quantity="many">postos, meta de %d alcançada</item>
+        <item quantity="other">postos, meta de %d alcançada</item>
+    </plurals>
     <plurals name="coins_sent_was_stale">
         <item quantity="one">O %1$s estava sem preço há %2$d dia.</item>
         <item quantity="many">O %1$s estava sem preço há %2$d dias.</item>
         <item quantity="other">O %1$s estava sem preço há %2$d dias.</item>
     </plurals>
     <string name="coins_sent_was_new">O %1$s nunca tinha recebido um preço.</string>
-    <string name="coins_sent_release">Em até 48 h, ou antes se outro motorista confirmar</string>
-    <string name="coins_sent_release_long">Entram no saldo em até 48 h, ou antes se outro motorista confirmar.</string>
+    <string name="coins_sent_release">Em até 48 h, se a visita for aprovada. Antes, se outro motorista confirmar.</string>
+    <string name="coins_sent_release_long">Entram no saldo em até 48 h, se a visita for aprovada. Antes, se outro motorista confirmar.</string>
     <string name="coins_sent_checking">Sua visita está em conferência</string>
     <string name="coins_sent_checking_hint">O resultado aparece nas suas moedas.</string>
     <string name="coins_sent_none">Esta visita não vale moedas</string>
+    <string name="coins_sent_no_location">Esta foto foi sem a localização precisa. Só com ela a visita ganha moedas.</string>
     <plurals name="coins_sent_missing">
         <item quantity="one">Falta %1$d para alcançar o %2$dº lugar</item>
         <item quantity="many">Faltam %1$d para alcançar o %2$dº lugar</item>

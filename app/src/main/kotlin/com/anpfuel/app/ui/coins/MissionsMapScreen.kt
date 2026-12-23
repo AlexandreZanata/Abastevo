@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.coins
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +72,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
@@ -92,6 +96,8 @@ import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.CoinsColors
 import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CommunityMission
+import com.anpfuel.domain.coins.NoCoinsYet
+import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentStation
 import com.anpfuel.maps.engine.FocusPinTracker
 import com.anpfuel.maps.engine.MapCenter
@@ -112,6 +118,8 @@ internal class MissionsMapActions(
     val onShowMarkers: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onDone: () -> Unit = {},
+    /** The invitation, from a price that would have earned coins. */
+    val onJoin: () -> Unit = {},
 )
 
 /** What the layers button turns on and off; the filters of the Mapa tab share them. */
@@ -215,6 +223,7 @@ internal fun MissionsMapScreen(
             onShowMarkers = { attempt++ },
             onRetry = viewModel::load,
             onDone = onDone,
+            onJoin = { onNavigate(Routes.COINS_JOIN) },
         ),
         layers = MissionsMapLayers(map.showFuel, map.showCharging, map.showTolls, discovery::onServiceFilter, discovery::onTollFilter),
         onVisibleMap = { rect, size ->
@@ -278,6 +287,7 @@ internal fun MissionsMapContent(
                     .heightIn(max = maxHeight * if (sent != null) SENT_SHEET_SHARE else SHEET_SHARE)
                     .padding(horizontal = AbastevoSpacing.screenGutter),
             ) {
+                Handle()
                 when {
                     sent != null -> SentSheet(sent, state, actions)
                     state.selected != null -> MissionSheet(state.selected, state, actions)
@@ -308,7 +318,6 @@ internal fun MissionsMapContent(
 /** Attribution, layers and the way back to the markers, on the edge of the free map. */
 @Composable
 private fun MapEdge(layers: MissionsMapLayers, markersLost: Boolean, onShowMarkers: () -> Unit, top: Dp, bottom: Dp) {
-    val density = LocalDensity.current
     Box(Modifier.fillMaxSize().padding(top = top, bottom = bottom)) {
         if (markersLost) {
             Button(
@@ -317,7 +326,7 @@ private fun MapEdge(layers: MissionsMapLayers, markersLost: Boolean, onShowMarke
             ) {
                 Icon(Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(AbastevoSpacing.sm))
-                ButtonLabel(stringResource(R.string.coins_missions_map))
+                Text(stringResource(R.string.coins_missions_map))
             }
         }
         Surface(
@@ -325,14 +334,13 @@ private fun MapEdge(layers: MissionsMapLayers, markersLost: Boolean, onShowMarke
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
         ) {
-            val style = MaterialTheme.typography.labelSmall
             // At a large text it would cover the little map that is left.
-            val scale = (LARGE_TEXT / density.fontScale).coerceAtMost(1f)
-            Text(
+            WholeText(
                 stringResource(R.string.map_attribution),
-                style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = AbastevoSpacing.xs),
+                MaterialTheme.typography.labelSmall.growingUpTo(LARGE_TEXT),
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.padding(horizontal = 10.dp, vertical = AbastevoSpacing.xs),
+                smallestSize = 8.dp,
             )
         }
         // The recenter control of the host sits one gap above the sheet, and this one above it.
@@ -375,39 +383,40 @@ private fun Handle() = Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom =
 
 /** The chosen mission with its two actions, then the other missions; the list is the way without the markers. */
 @Composable
-private fun MissionSheet(mission: CommunityMission, state: MissionsMapUiState, actions: MissionsMapActions) {
+private fun ColumnScope.MissionSheet(mission: CommunityMission, state: MissionsMapUiState, actions: MissionsMapActions) {
     val coins = state.board.coins
+    val worth = coins?.let { pluralStringResource(R.plurals.coins_worth, it, it) }
+    val large = isLargeText
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
+        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
     ) {
-        Column {
-            Handle()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md)) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stationDisplayText(mission.stationName),
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(missionLine(mission, state), style = CoinsType.support, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!mission.hasPin) {
-                        Text(stringResource(R.string.map_location_unknown), style = CoinsType.support, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stationDisplayText(mission.stationName),
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold).growingUpTo(HEADING_TEXT),
+                    maxLines = NAME_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(missionLine(mission, state), style = CoinsType.support, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!mission.hasPin) {
+                    Text(stringResource(R.string.coins_no_point), style = CoinsType.support, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (coins != null) {
-                    val worth = pluralStringResource(R.plurals.coins_worth, coins, coins)
-                    Row(
-                        Modifier.clearAndSetSemantics { contentDescription = worth },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
-                    ) {
-                        Coin(44.dp)
-                        Text("+$coins", style = CoinsType.number.copy(fontSize = 24.sp, lineHeight = 32.sp), maxLines = 1, softWrap = false)
-                    }
+            }
+            if (worth != null && !large) {
+                Row(
+                    Modifier.clearAndSetSemantics { contentDescription = worth },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
+                ) {
+                    Coin(44.dp)
+                    Text("+$coins", style = CoinsType.number.copy(fontSize = 24.sp, lineHeight = 32.sp), maxLines = 1, softWrap = false)
                 }
             }
         }
+        if (coins != null && worth != null && large) WorthBelow(coins, worth)
         MissionActions(mission, actions)
         val rows = state.next
         if (rows.isNotEmpty() && coins != null) MissionList(rows, coins, state, actions.onSelect)
@@ -427,7 +436,7 @@ private fun MissionActions(mission: CommunityMission, actions: MissionsMapAction
         OutlinedButton(onClick = { actions.onRoute(mission) }, modifier = modifier, contentPadding = PaddingValues(horizontal = AbastevoSpacing.md)) {
             Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(AbastevoSpacing.sm))
-            ButtonLabel(stringResource(R.string.coins_route))
+            Text(stringResource(R.string.coins_route))
         }
     }
     if (isLargeText || !mission.hasPin) {
@@ -439,7 +448,7 @@ private fun MissionActions(mission: CommunityMission, actions: MissionsMapAction
     } else {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             inform(Modifier.weight(1f).fillMaxHeight())
-            route(Modifier.width(IntrinsicSize.Max).fillMaxHeight())
+            route(Modifier.widthIn(min = 112.dp).width(IntrinsicSize.Max).fillMaxHeight())
         }
     }
 }
@@ -458,22 +467,26 @@ private fun MissionList(missions: List<CommunityMission>, coins: Int, state: Mis
 @Composable
 private fun ColumnScope.SentSheet(sent: SentStation, state: MissionsMapUiState, actions: MissionsMapActions) {
     val next = state.selected
+    val scroll = rememberScrollState()
     Column(
-        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 13.dp),
+        Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(bottom = AbastevoSpacing.xs),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Column {
-            Handle()
-            val (title, detail) = sentCoinsText(sent.coins, long = true)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Coin(if (isLargeText) 56.dp else 84.dp)
-                RowTexts(
-                    title,
-                    detail,
-                    Modifier.weight(1f),
-                    titleStyle = MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold),
-                )
-            }
+        val (title, detail) = sentCoinsText(sent.coins, long = true)
+        val join = (sent.coins as? SentCoins.None)?.why == NoCoinsYet.NOT_JOINED
+        Row(
+            Modifier.then(if (join) Modifier.clickable(role = Role.Button, onClick = actions.onJoin) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SentCoinsBadge(sent.coins, if (isLargeText) 56.dp else 84.dp)
+            RowTexts(
+                title,
+                detail,
+                Modifier.weight(1f),
+                titleStyle = MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold).growingUpTo(HEADING_TEXT),
+            )
+            if (join) RowChevron()
         }
         state.day?.let { DayCard(it) }
         val coins = state.board.coins
@@ -482,7 +495,7 @@ private fun ColumnScope.SentSheet(sent: SentStation, state: MissionsMapUiState, 
             MissionList(listOf(next), coins, state, actions.onSelect, BorderStroke(2.dp, MaterialTheme.colorScheme.primary))
         }
     }
-    Column(Modifier.navigationBarsPadding().padding(bottom = AbastevoSpacing.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    PinnedActions(scroll, Modifier.navigationBarsPadding()) {
         if (next?.hasPin == true) {
             IconButtonLabel(Icons.Default.Navigation, stringResource(R.string.coins_next_go), { actions.onRoute(next) })
         }
@@ -514,13 +527,12 @@ private fun DayCard(day: DayUse) {
 }
 
 @Composable
-private fun EmptySheet(state: MissionsMapUiState, actions: MissionsMapActions) {
+private fun ColumnScope.EmptySheet(state: MissionsMapUiState, actions: MissionsMapActions) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
+        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Handle()
         if (state.loading) {
             CircularProgressIndicator(Modifier.padding(AbastevoSpacing.lg))
             return@Column

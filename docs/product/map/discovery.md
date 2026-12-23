@@ -162,7 +162,8 @@ another engine. It exists only while the Abastevo Coins program answers.
 - Selecting a mission centres it once in the free map. A city that finishes
   loading does not move the camera away from it.
 - The list in the sheet holds every mission; the markers add nothing to it for a
-  screen reader. A mission without a point has no marker and no route.
+  screen reader. A mission without a point says so and has no marker, no
+  distance and no route.
 - Opening it never asks for the location. Without a permission the missions are
   those of the chosen city, without a distance.
 - Leaving it gives the map back with all pins and nothing selected. The camera

@@ -24,9 +24,9 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +46,7 @@ import com.anpfuel.app.ui.map.stationDisplayText
 import com.anpfuel.app.ui.theme.AbastevoAccent
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
+import com.anpfuel.app.ui.theme.LocalAnpDarkTheme
 import com.anpfuel.domain.coins.CommunityMission
 import com.anpfuel.maps.engine.MapCenter
 import com.anpfuel.maps.engine.MapPixel
@@ -110,10 +111,8 @@ internal fun MissionMarker(mission: CommunityMission, coins: Int, selected: Bool
     val name = stationDisplayText(mission.stationName)
     val label = if (sent) stringResource(R.string.coins_sent_marker) else "+$coins"
     val description = "$name, " + if (sent) label else pluralStringResource(R.plurals.coins_worth, coins, coins)
-    val style = MaterialTheme.typography.titleSmall
-    val size = if (selected) 17.sp else 14.sp
-    // A marker is part of the drawing of the map: it grows with the text only a little.
-    val scale = (LARGE_TEXT / LocalDensity.current.fontScale).coerceAtMost(1f)
+    // On the dark map the black point needs the white line of the pill around it.
+    val outlined = LocalAnpDarkTheme.current
     Box(
         Modifier
             .heightIn(min = AbastevoSpacing.controlMinHeight)
@@ -129,12 +128,13 @@ internal fun MissionMarker(mission: CommunityMission, coins: Int, selected: Bool
         Row(
             Modifier
                 .drawWithContent {
-                    drawContent()
-                    val side = 10.dp.toPx()
                     val center = Offset(this.size.width / 2, this.size.height - TIP.toPx() - 1.dp.toPx())
-                    rotate(45f, center) {
-                        drawRect(chrome.container, Offset(center.x - side / 2, center.y - side / 2), Size(side, side))
+                    fun point(color: Color, side: Float) = rotate(45f, center) {
+                        drawRect(color, Offset(center.x - side / 2, center.y - side / 2), Size(side, side))
                     }
+                    if (outlined) point(MARKER_BORDER, 14.dp.toPx())
+                    drawContent()
+                    point(chrome.container, 10.dp.toPx())
                 }
                 .padding(bottom = TIP)
                 .shadow(4.dp, CircleShape)
@@ -149,7 +149,9 @@ internal fun MissionMarker(mission: CommunityMission, coins: Int, selected: Bool
             else Coin(if (selected) 32.dp else 26.dp)
             Text(
                 label,
-                style = style.copy(fontSize = size * scale, lineHeight = 20.sp * scale, fontWeight = FontWeight.Bold),
+                // A marker is part of the drawing of the map: it grows with the text only a little.
+                style = MaterialTheme.typography.titleSmall
+                    .copy(fontSize = if (selected) 17.sp else 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold).growingUpTo(LARGE_TEXT),
                 color = chrome.content,
                 maxLines = 1,
                 softWrap = false,
@@ -159,4 +161,4 @@ internal fun MissionMarker(mission: CommunityMission, coins: Int, selected: Bool
 }
 
 /** White on the light and on the dark map, as the pins of the engine. */
-private val MARKER_BORDER = androidx.compose.ui.graphics.Color.White
+private val MARKER_BORDER = Color.White

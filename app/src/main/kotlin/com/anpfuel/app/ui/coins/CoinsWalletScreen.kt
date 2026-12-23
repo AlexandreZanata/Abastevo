@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -212,9 +210,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
         item(key = "left") {
             CoinsCard(contentPadding = PaddingValues(14.dp)) {
                 RowTexts(stringResource(R.string.coins_left_title), stringResource(R.string.coins_left_hint))
-                OutlinedButton(onClick = actions.join, modifier = Modifier.fillMaxWidth().padding(top = AbastevoSpacing.md)) {
-                    ButtonLabel(stringResource(R.string.coins_join_action))
-                }
+                val join: @Composable () -> Unit = { ButtonLabel(stringResource(R.string.coins_join_action)) }
+                val place = Modifier.fillMaxWidth().padding(top = AbastevoSpacing.md)
+                // One main action: the exchange while it is possible, otherwise the way back.
+                if (wallet.canExchange) OutlinedButton(onClick = actions.join, modifier = place) { join() }
+                else Button(onClick = actions.join, modifier = place) { join() }
             }
         }
     } else if (!state.preciseLocation) {
@@ -226,7 +226,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
     }
     wallet.exchange?.let { exchange ->
         item(key = "exchange") {
-            ExchangeSection(exchange, wallet.canExchange, state.busy, wallet.details?.premiumUntil, actions)
+            ExchangeSection(exchange, wallet.canExchange, wallet.joined, state.busy, wallet.details?.premiumUntil, actions)
         }
     }
     if (wallet.joined) wallet.details?.let { details -> item(key = "limits") { LimitsCard(details.limits) } }
@@ -283,7 +283,7 @@ private fun BalanceCard(balance: Int, pendingCoins: Int) {
     BlackCoinCard(
         below = if (pendingCoins == 0) null else {
             {
-                val amount = "+$pendingCoins"
+                val amount = "+${coinsNumber(pendingCoins)}"
                 val text = stringResource(R.string.coins_pending, amount)
                 Row(
                     Modifier.padding(top = AbastevoSpacing.sm),
@@ -305,13 +305,20 @@ private fun BalanceCard(balance: Int, pendingCoins: Int) {
     ) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(R.string.coins_balance_label), style = CoinsType.support, color = chrome.contentMuted)
-            Text(balance.toString(), style = MaterialTheme.typography.displayLarge, maxLines = 1, softWrap = false)
+            Text(coinsNumber(balance), style = MaterialTheme.typography.displayLarge, maxLines = 1, softWrap = false)
         }
     }
 }
 
 @Composable
-private fun ExchangeSection(exchange: ExchangeCard, possible: Boolean, busy: Boolean, premiumUntil: Instant?, actions: CoinsWalletActions) {
+private fun ExchangeSection(
+    exchange: ExchangeCard,
+    possible: Boolean,
+    joined: Boolean,
+    busy: Boolean,
+    premiumUntil: Instant?,
+    actions: CoinsWalletActions,
+) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     val offer = exchange.offer
     if (confirming && possible) {
@@ -357,12 +364,8 @@ private fun ExchangeSection(exchange: ExchangeCard, possible: Boolean, busy: Boo
                         ButtonLabel(stringResource(R.string.coins_exchange, offer.coins))
                     }
                 }
-            } else {
-                Button(onClick = actions.contribute, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(AbastevoSpacing.sm))
-                    Text(stringResource(R.string.coins_inform_price))
-                }
+            } else if (joined) {
+                IconButtonLabel(Icons.Default.PhotoCamera, stringResource(R.string.coins_inform_price), actions.contribute)
             }
         }
     }
@@ -479,7 +482,7 @@ private fun SignedAmount(coins: Int) {
     val gained = coins >= 0
     CoinAmount(
         // U+2212: the minus sign has the width of the plus.
-        if (gained) "+$amount" else "\u2212$amount",
+        (if (gained) "+" else "\u2212") + coinsNumber(amount),
         pluralStringResource(if (gained) R.plurals.coins_a11y_gained else R.plurals.coins_a11y_spent, amount, amount),
         icon = { Coin(20.dp) },
     )

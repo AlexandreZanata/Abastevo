@@ -26,7 +26,7 @@
     <string name="coins_room_suspended">您的金币收入已暂停。</string>
     <string name="coins_room_join">参加后，这些到访可赚金币。</string>
     <plurals name="coins_balance">
-        <item quantity="other">%d 金币</item>
+        <item quantity="other">%,d 金币</item>
     </plurals>
     <string name="coins_premium_with">%1$d 金币换 Premium</string>
     <string name="coins_can_exchange">可以兑换</string>
@@ -46,7 +46,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">您的余额</string>
-    <string name="coins_pending">%1$s 将在 48 小时内到账</string>
+    <string name="coins_pending">%1$s 若通过审核，将在 48 小时内到账</string>
     <plurals name="coins_premium_days">
         <item quantity="other">%d 天 Premium</item>
     </plurals>
@@ -58,8 +58,8 @@
     <string name="coins_exchange">兑换 %1$d 金币</string>
     <string name="coins_inform_price">上报价格</string>
     <string name="coins_step_account">首次兑换：%1$s起</string>
-    <string name="coins_step_visits">已付金币的到访 %1$d / %2$d</string>
-    <string name="coins_step_days">不同日期 %1$d / %2$d</string>
+    <string name="coins_step_visits">获得金币的到访 %1$d / %2$d</string>
+    <string name="coins_step_days">到访的不同日期 %1$d / %2$d</string>
     <string name="coins_step_premium_active">您已有 Premium，到期后再兑换。</string>
     <string name="coins_step_bank_full">已达到可累积的最多天数。</string>
     <string name="coins_step_suspended">赚取和兑换已暂停。</string>
@@ -84,10 +84,10 @@
         <item quantity="other">%d 金币待到账</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="other">已获得 %d 金币</item>
+        <item quantity="other">已获得 %,d 金币</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="other">减少 %d 金币</item>
+        <item quantity="other">减少 %,d 金币</item>
     </plurals>
     <string name="coins_reason_checking">正在核对价格</string>
     <string name="coins_reason_in_review">团队正在核对照片</string>
@@ -112,7 +112,7 @@
     <string name="coins_reason_unknown">此次到访没有金币</string>
     <string name="coins_reason_open_unknown">更新应用以查看详情</string>
     <string name="coins_guardian_switch">显示为守护者</string>
-    <string name="coins_guardian_switch_hint">如果您是某加油站到访最多的人，那里会显示您的公开名称。</string>
+    <string name="coins_guardian_switch_hint">允许以守护者身份在您最常去的加油站显示您的公开名称。</string>
     <string name="coins_location_needed">没有精确位置，到访不会获得金币。</string>
     <string name="coins_location_allow">允许位置权限</string>
     <string name="coins_left_title">您已退出计划</string>
@@ -126,7 +126,7 @@
     <string name="coins_leave_confirm">退出</string>
     <string name="coins_exchange_title">兑换 %1$d 金币？</string>
     <plurals name="coins_exchange_body">
-        <item quantity="other">您将获得 %1$d 天 Premium，余额变为 %2$d。兑换后无法撤销。</item>
+        <item quantity="other">您将获得 %1$d 天 Premium，余额变为 %2$,d。兑换后无法撤销。</item>
     </plurals>
     <string name="coins_exchange_confirm">兑换</string>
     <string name="coins_exchange_done">完成！Premium 有效期至 %1$s。</string>
@@ -172,7 +172,7 @@
     <string name="coins_rules_review_title">核对与到账</string>
     <string name="coins_rules_review">团队会核对您的前 5 次到访和部分其他到访。金币在 48 小时内到账，若其他司机确认则更早。有争议的价格需等待处理。</string>
     <string name="coins_rules_exchange_title">兑换</string>
-    <string name="coins_rules_exchange">100 金币可换 7 天 Premium。首次兑换需账户满 14 天，并在 3 个不同日期有 5 次已付金币的到访。若已有 Premium，到期后再兑换。</string>
+    <string name="coins_rules_exchange">100 金币可换 7 天 Premium。首次兑换需账户满 14 天，并在 3 个不同日期有 5 次获得金币的到访。若已有 Premium，到期后再兑换。</string>
     <string name="coins_rules_money_title">金币不是钱</string>
     <string name="coins_rules_money">不出售、不转让、不兑换现金。不影响信任度、价格或排名，排名也没有奖品。在本规则有效期内不会过期。团队可在通知后结束计划。</string>
     <string name="coins_rules_account_title">您的账户</string>
@@ -191,6 +191,7 @@
     <string name="coins_map_title">附近的任务</string>
     <string name="coins_route">路线</string>
     <string name="coins_map_empty">这里目前没有需要价格的加油站。</string>
+    <string name="coins_no_point">加油站在地图上没有位置</string>
     <string name="coins_sent_marker">已发送</string>
     <string name="coins_next_mission">下一个任务</string>
     <string name="coins_next_go">前往下一个</string>
@@ -205,15 +206,19 @@
     <plurals name="coins_ring_of">
         <item quantity="other">/ %d 个加油站</item>
     </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="other">个加油站，已达成目标 %d</item>
+    </plurals>
     <plurals name="coins_sent_was_stale">
         <item quantity="other">%1$s已有 %2$d 天没有价格。</item>
     </plurals>
     <string name="coins_sent_was_new">%1$s此前从未有过价格。</string>
-    <string name="coins_sent_release">48 小时内，若有其他司机确认则更早</string>
-    <string name="coins_sent_release_long">48 小时内计入余额，若有其他司机确认则更早。</string>
+    <string name="coins_sent_release">若到访通过审核，48 小时内到账；若有其他司机确认则更早</string>
+    <string name="coins_sent_release_long">若到访通过审核，48 小时内计入余额；若有其他司机确认则更早。</string>
     <string name="coins_sent_checking">正在核对您的到访</string>
     <string name="coins_sent_checking_hint">结果会显示在您的金币页面。</string>
     <string name="coins_sent_none">此次到访不获得金币</string>
+    <string name="coins_sent_no_location">这张照片发送时没有精确位置，到访需要它才能获得金币。</string>
     <plurals name="coins_sent_missing">
         <item quantity="other">再 %1$d 次即可达到第 %2$d 名</item>
     </plurals>

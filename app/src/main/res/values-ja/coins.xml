@@ -26,7 +26,7 @@
     <string name="coins_room_suspended">コインの獲得は停止中です。</string>
     <string name="coins_room_join">参加すると、これらの訪問でコインがもらえます。</string>
     <plurals name="coins_balance">
-        <item quantity="other">%dコイン</item>
+        <item quantity="other">%,dコイン</item>
     </plurals>
     <string name="coins_premium_with">%1$dコインでPremium</string>
     <string name="coins_can_exchange">交換できます</string>
@@ -46,7 +46,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">残高</string>
-    <string name="coins_pending">%1$sは48時間以内に反映</string>
+    <string name="coins_pending">%1$sは承認されれば48時間以内に反映</string>
     <plurals name="coins_premium_days">
         <item quantity="other">Premium %d日間</item>
     </plurals>
@@ -58,8 +58,8 @@
     <string name="coins_exchange">%1$dコインを交換</string>
     <string name="coins_inform_price">価格を報告</string>
     <string name="coins_step_account">初回の交換は%1$sから</string>
-    <string name="coins_step_visits">支払い済みの訪問 %1$d / %2$d</string>
-    <string name="coins_step_days">異なる日 %1$d / %2$d</string>
+    <string name="coins_step_visits">コインを獲得した訪問 %1$d / %2$d</string>
+    <string name="coins_step_days">訪問した異なる日 %1$d / %2$d</string>
     <string name="coins_step_premium_active">すでにPremiumです。終了後に交換できます。</string>
     <string name="coins_step_bank_full">貯められる日数の上限です。</string>
     <string name="coins_step_suspended">獲得と交換は停止中です。</string>
@@ -84,10 +84,10 @@
         <item quantity="other">反映待ち%dコイン</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="other">%dコイン獲得</item>
+        <item quantity="other">%,dコイン獲得</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="other">%dコイン減</item>
+        <item quantity="other">%,dコイン減</item>
     </plurals>
     <string name="coins_reason_checking">価格を確認中</string>
     <string name="coins_reason_in_review">チームが写真を確認中</string>
@@ -112,7 +112,7 @@
     <string name="coins_reason_unknown">この訪問はコイン対象外</string>
     <string name="coins_reason_open_unknown">詳細を見るにはアプリを更新</string>
     <string name="coins_guardian_switch">守り手として表示</string>
-    <string name="coins_guardian_switch_hint">いちばん多く訪れたスタンドに、あなたの公開名が表示されます。</string>
+    <string name="coins_guardian_switch_hint">いちばん多く訪れたスタンドの守り手として、公開名の表示を許可します。</string>
     <string name="coins_location_needed">正確な位置情報がないと、訪問してもコインはもらえません。</string>
     <string name="coins_location_allow">位置情報を許可</string>
     <string name="coins_left_title">プログラムを退会しました</string>
@@ -126,7 +126,7 @@
     <string name="coins_leave_confirm">退会</string>
     <string name="coins_exchange_title">%1$dコインを交換しますか？</string>
     <plurals name="coins_exchange_body">
-        <item quantity="other">Premium %1$d日間を受け取ります。残高は%2$dになります。取り消しはできません。</item>
+        <item quantity="other">Premium %1$d日間を受け取ります。残高は%2$,dになります。取り消しはできません。</item>
     </plurals>
     <string name="coins_exchange_confirm">交換</string>
     <string name="coins_exchange_done">完了しました！Premiumは%1$sまでです。</string>
@@ -172,7 +172,7 @@
     <string name="coins_rules_review_title">確認と反映</string>
     <string name="coins_rules_review">チームは最初の5回と一部の訪問を確認します。コインは48時間以内、他のドライバーが確認すればより早く反映されます。異議のある価格は回答を待ちます。</string>
     <string name="coins_rules_exchange_title">交換</string>
-    <string name="coins_rules_exchange">100コインでPremium 7日間。初回の交換には、作成から14日以上のアカウントと、異なる3日間で5回の支払い済み訪問が必要です。すでにPremiumの場合は終了後に交換できます。</string>
+    <string name="coins_rules_exchange">100コインでPremium 7日間。初回の交換には、作成から14日以上のアカウントと、異なる3日間でコインを獲得した5回の訪問が必要です。すでにPremiumの場合は終了後に交換できます。</string>
     <string name="coins_rules_money_title">コインはお金ではありません</string>
     <string name="coins_rules_money">販売、譲渡、換金はできません。信頼度、価格、ランキングには影響せず、ランキングに賞品はありません。このルールの間は失効しません。チームは予告のうえ終了することがあります。</string>
     <string name="coins_rules_account_title">アカウント</string>
@@ -191,6 +191,7 @@
     <string name="coins_map_title">近くのミッション</string>
     <string name="coins_route">ルート</string>
     <string name="coins_map_empty">今、価格が必要なスタンドはありません。</string>
+    <string name="coins_no_point">地図上に位置がないスタンド</string>
     <string name="coins_sent_marker">送信済み</string>
     <string name="coins_next_mission">次のミッション</string>
     <string name="coins_next_go">次へ向かう</string>
@@ -205,15 +206,19 @@
     <plurals name="coins_ring_of">
         <item quantity="other">/ %dか所</item>
     </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="other">か所、目標の%dを達成</item>
+    </plurals>
     <plurals name="coins_sent_was_stale">
         <item quantity="other">%1$sは%2$d日間価格がありませんでした。</item>
     </plurals>
     <string name="coins_sent_was_new">%1$sには価格がありませんでした。</string>
-    <string name="coins_sent_release">48時間以内。別のドライバーが確認すればもっと早く</string>
-    <string name="coins_sent_release_long">48時間以内に残高に入ります。別のドライバーが確認すればもっと早く入ります。</string>
+    <string name="coins_sent_release">承認されれば48時間以内。別のドライバーが確認すればもっと早く</string>
+    <string name="coins_sent_release_long">訪問が承認されれば48時間以内に残高に入ります。別のドライバーが確認すればもっと早く入ります。</string>
     <string name="coins_sent_checking">訪問を確認しています</string>
     <string name="coins_sent_checking_hint">結果はコインの画面に表示されます。</string>
     <string name="coins_sent_none">この訪問ではコインはもらえません</string>
+    <string name="coins_sent_no_location">この写真は正確な位置情報なしで送信されました。コインには位置情報が必要です。</string>
     <plurals name="coins_sent_missing">
         <item quantity="other">あと%1$d回で%2$d位</item>
     </plurals>

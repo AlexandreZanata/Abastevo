@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,7 +34,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -74,13 +75,18 @@ internal fun PriceSentScreen(sent: PriceSent, onNextMission: () -> Unit, onDone:
             )
         },
     ) { padding ->
+        val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = AbastevoSpacing.screenGutter)) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 22.dp, bottom = AbastevoSpacing.md),
+                Modifier.weight(1f).verticalScroll(scroll).padding(top = 22.dp, bottom = AbastevoSpacing.md),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val goal = summary.goal
-                if (goal != null) GoalRing(goal.goal) else Coin(132.dp)
+                when {
+                    goal != null -> GoalRing(goal.goal)
+                    summary.coins is SentCoins.None -> RoundBadge(Icons.Default.Check, size = 132.dp)
+                    else -> Coin(132.dp)
+                }
                 Text(
                     sentHeading(goal),
                     style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold),
@@ -100,7 +106,7 @@ internal fun PriceSentScreen(sent: PriceSent, onNextMission: () -> Unit, onDone:
                     summary.coins?.let { coins ->
                         val (title, detail) = sentCoinsText(coins)
                         val join = (coins as? SentCoins.None)?.why == NoCoinsYet.NOT_JOINED
-                        SentRow(title, detail, if (join) onJoin else null) { Coin(SENT_BADGE) }
+                        SentRow(title, detail, if (join) onJoin else null) { SentCoinsBadge(coins, SENT_BADGE) }
                     }
                     summary.visits?.let { visits ->
                         CoinsDivider()
@@ -108,9 +114,10 @@ internal fun PriceSentScreen(sent: PriceSent, onNextMission: () -> Unit, onDone:
                     }
                 }
             }
-            Column(Modifier.padding(top = AbastevoSpacing.sm, bottom = AbastevoSpacing.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PinnedActions(scroll) {
                 if (summary.next != null) {
-                    IconButtonLabel(Icons.Default.Navigation, stringResource(R.string.coins_next_mission_go), onNextMission)
+                    val go = if (isLargeText) R.string.coins_next_go else R.string.coins_next_mission_go
+                    IconButtonLabel(Icons.Default.Navigation, stringResource(go), onNextMission)
                     OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { ButtonLabel(stringResource(R.string.coins_done)) }
                 } else {
                     Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { ButtonLabel(stringResource(R.string.coins_done)) }
@@ -122,13 +129,18 @@ internal fun PriceSentScreen(sent: PriceSent, onNextMission: () -> Unit, onDone:
 
 private val SENT_BADGE = 46.dp
 
-/** The black main action with a leading icon. */
+/** The coin only where coins may still come. */
+@Composable
+internal fun SentCoinsBadge(coins: SentCoins, size: Dp) =
+    if (coins is SentCoins.None) RoundBadge(Icons.Default.LocalGasStation, size = size) else Coin(size)
+
+/** The black main action with a leading icon; a second line starts beside the icon too. */
 @Composable
 internal fun IconButtonLabel(icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) {
     Button(onClick = onClick, modifier = modifier) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(AbastevoSpacing.sm))
-        ButtonLabel(text)
+        Text(text)
     }
 }
 
@@ -180,7 +192,7 @@ internal fun sentCoinsText(coins: SentCoins, long: Boolean = false): Pair<String
     is SentCoins.None -> stringResource(R.string.coins_sent_none) to stringResource(
         when (coins.why) {
             NoCoinsYet.NOT_JOINED -> R.string.coins_room_join
-            NoCoinsYet.NO_LOCATION -> R.string.coins_location_needed
+            NoCoinsYet.NO_LOCATION -> R.string.coins_sent_no_location
             NoCoinsYet.DAY_FULL -> R.string.coins_room_day_full
             NoCoinsYet.WEEK_FULL -> R.string.coins_room_week_full
             NoCoinsYet.SUSPENDED -> R.string.coins_room_suspended
@@ -202,8 +214,6 @@ private fun visitsDetail(visits: SentVisits): String? {
 @Composable
 private fun GoalRing(goal: CityGoal, size: Dp = 186.dp, thickness: Dp = 17.dp) {
     val colors = MaterialTheme.colorScheme
-    // The letters live inside a fixed drawing, so they stop growing with it.
-    val scale = (LARGE_TEXT / LocalDensity.current.fontScale).coerceAtMost(1f)
     Box(Modifier.size(size).semantics(mergeDescendants = true) {}, contentAlignment = Alignment.Center) {
         val track = colors.outlineVariant
         val fill = colors.secondary
@@ -216,13 +226,18 @@ private fun GoalRing(goal: CityGoal, size: Dp = 186.dp, thickness: Dp = 17.dp) {
             if (sweep > 0f) drawArc(fill, -90f, sweep, useCenter = false, topLeft = Offset(width / 2, width / 2), size = box, style = stroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // The letters live inside a fixed drawing, so they stop growing with it.
             Text(
                 goal.stationsWithPrice.toString(),
-                style = MaterialTheme.typography.displayMedium.copy(fontSize = 58.sp * scale, lineHeight = 62.sp * scale, fontWeight = FontWeight.ExtraBold),
+                style = MaterialTheme.typography.displayMedium.copy(fontSize = 58.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold).growingUpTo(LARGE_TEXT),
             )
             Text(
-                pluralStringResource(R.plurals.coins_ring_of, goal.goal, goal.goal),
-                style = CoinsType.support.copy(fontSize = 16.sp * scale, lineHeight = 20.sp * scale),
+                if (goal.stationsWithPrice > goal.goal) {
+                    pluralStringResource(R.plurals.coins_ring_over, goal.stationsWithPrice, goal.goal)
+                } else {
+                    pluralStringResource(R.plurals.coins_ring_of, goal.goal, goal.goal)
+                },
+                style = CoinsType.support.copy(fontSize = 16.sp, lineHeight = 20.sp).growingUpTo(LARGE_TEXT),
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 34.dp),

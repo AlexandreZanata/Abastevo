@@ -32,9 +32,9 @@
     <string name="coins_room_suspended">Vos gains sont suspendus.</string>
     <string name="coins_room_join">Participez pour gagner des pièces lors de ces visites.</string>
     <plurals name="coins_balance">
-        <item quantity="one">%d pièce</item>
-        <item quantity="many">%d pièces</item>
-        <item quantity="other">%d pièces</item>
+        <item quantity="one">%,d pièce</item>
+        <item quantity="many">%,d pièces</item>
+        <item quantity="other">%,d pièces</item>
     </plurals>
     <string name="coins_premium_with">Premium dès %1$d</string>
     <string name="coins_can_exchange">Échange possible</string>
@@ -58,7 +58,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">Votre solde</string>
-    <string name="coins_pending">%1$s à débloquer sous 48 h</string>
+    <string name="coins_pending">%1$s à débloquer sous 48 h, si approuvées</string>
     <plurals name="coins_premium_days">
         <item quantity="one">%d jour de Premium</item>
         <item quantity="many">%d jours de Premium</item>
@@ -74,8 +74,8 @@
     <string name="coins_exchange">Échanger %1$d pièces</string>
     <string name="coins_inform_price">Signaler un prix</string>
     <string name="coins_step_account">Premier échange à partir du %1$s</string>
-    <string name="coins_step_visits">Visites payées : %1$d sur %2$d</string>
-    <string name="coins_step_days">Jours différents : %1$d sur %2$d</string>
+    <string name="coins_step_visits">Visites ayant rapporté des pièces : %1$d sur %2$d</string>
+    <string name="coins_step_days">Jours différents avec visite : %1$d sur %2$d</string>
     <string name="coins_step_premium_active">Vous avez déjà Premium. Échangez à la fin.</string>
     <string name="coins_step_bank_full">Vous avez déjà le maximum de jours.</string>
     <string name="coins_step_suspended">Gains et échanges sont suspendus.</string>
@@ -102,14 +102,14 @@
         <item quantity="other">%d pièces à débloquer</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="one">%d pièce reçue</item>
-        <item quantity="many">%d pièces reçues</item>
-        <item quantity="other">%d pièces reçues</item>
+        <item quantity="one">%,d pièce reçue</item>
+        <item quantity="many">%,d pièces reçues</item>
+        <item quantity="other">%,d pièces reçues</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="one">%d pièce en moins</item>
-        <item quantity="many">%d pièces en moins</item>
-        <item quantity="other">%d pièces en moins</item>
+        <item quantity="one">%,d pièce en moins</item>
+        <item quantity="many">%,d pièces en moins</item>
+        <item quantity="other">%,d pièces en moins</item>
     </plurals>
     <string name="coins_reason_checking">vérification des prix</string>
     <string name="coins_reason_in_review">photo en cours de vérification</string>
@@ -134,7 +134,7 @@
     <string name="coins_reason_unknown">pas de pièces pour cette visite</string>
     <string name="coins_reason_open_unknown">mettez l’app à jour pour voir le détail</string>
     <string name="coins_guardian_switch">Apparaître comme gardien</string>
-    <string name="coins_guardian_switch_hint">Si vous êtes le plus assidu dans une station, votre nom public y apparaît.</string>
+    <string name="coins_guardian_switch_hint">Permet d’afficher votre nom public comme gardien de la station que vous visitez le plus.</string>
     <string name="coins_location_needed">Sans position précise, vos visites ne rapportent pas de pièces.</string>
     <string name="coins_location_allow">Autoriser la localisation</string>
     <string name="coins_left_title">Vous avez quitté le programme</string>
@@ -148,9 +148,9 @@
     <string name="coins_leave_confirm">Quitter</string>
     <string name="coins_exchange_title">Échanger %1$d pièces ?</string>
     <plurals name="coins_exchange_body">
-        <item quantity="one">Vous recevez %1$d jour de Premium. Votre solde passe à %2$d. L’échange est définitif.</item>
-        <item quantity="many">Vous recevez %1$d jours de Premium. Votre solde passe à %2$d. L’échange est définitif.</item>
-        <item quantity="other">Vous recevez %1$d jours de Premium. Votre solde passe à %2$d. L’échange est définitif.</item>
+        <item quantity="one">Vous recevez %1$d jour de Premium. Votre solde passe à %2$,d. L’échange est définitif.</item>
+        <item quantity="many">Vous recevez %1$d jours de Premium. Votre solde passe à %2$,d. L’échange est définitif.</item>
+        <item quantity="other">Vous recevez %1$d jours de Premium. Votre solde passe à %2$,d. L’échange est définitif.</item>
     </plurals>
     <string name="coins_exchange_confirm">Échanger</string>
     <string name="coins_exchange_done">C’est fait ! Premium jusqu’au %1$s.</string>
@@ -198,7 +198,7 @@
     <string name="coins_rules_review_title">Vérification et déblocage</string>
     <string name="coins_rules_review">L’équipe vérifie vos 5 premières visites et quelques autres. Les pièces arrivent sous 48 heures, ou avant si un autre conducteur confirme. Un prix contesté attend la réponse.</string>
     <string name="coins_rules_exchange_title">Échange</string>
-    <string name="coins_rules_exchange">100 pièces valent 7 jours de Premium. Le premier échange demande un compte de 14 jours et 5 visites payées sur 3 jours différents. Si vous avez déjà Premium, échangez à la fin.</string>
+    <string name="coins_rules_exchange">100 pièces valent 7 jours de Premium. Le premier échange demande un compte de 14 jours et 5 visites ayant rapporté des pièces, sur 3 jours différents. Si vous avez déjà Premium, échangez à la fin.</string>
     <string name="coins_rules_money_title">Les pièces ne sont pas de l’argent</string>
     <string name="coins_rules_money">Elles ne sont ni vendues, ni transférées, ni échangées contre de l’argent. Elles ne changent ni la confiance, ni les prix, ni le classement, qui ne donne aucun prix. Elles n’expirent pas avec ces règles. L’équipe peut arrêter le programme avec un préavis.</string>
     <string name="coins_rules_account_title">Votre compte</string>
@@ -219,6 +219,7 @@
     <string name="coins_map_title">Missions près de vous</string>
     <string name="coins_route">Itinéraire</string>
     <string name="coins_map_empty">Aucune station ici n’a besoin d’un prix pour le moment.</string>
+    <string name="coins_no_point">Station sans point sur la carte</string>
     <string name="coins_sent_marker">Envoyé</string>
     <string name="coins_next_mission">Prochaine mission</string>
     <string name="coins_next_go">Aller à la prochaine</string>
@@ -235,17 +236,23 @@
         <item quantity="many">sur %d stations</item>
         <item quantity="other">sur %d stations</item>
     </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="one">station, objectif de %d atteint</item>
+        <item quantity="many">stations, objectif de %d atteint</item>
+        <item quantity="other">stations, objectif de %d atteint</item>
+    </plurals>
     <plurals name="coins_sent_was_stale">
         <item quantity="one">%1$s était sans prix depuis %2$d jour.</item>
         <item quantity="many">%1$s était sans prix depuis %2$d jours.</item>
         <item quantity="other">%1$s était sans prix depuis %2$d jours.</item>
     </plurals>
     <string name="coins_sent_was_new">%1$s n’avait jamais eu de prix.</string>
-    <string name="coins_sent_release">Sous 48 h, ou plus tôt si un autre conducteur confirme</string>
-    <string name="coins_sent_release_long">Elles arrivent sur votre solde sous 48 h, ou plus tôt si un autre conducteur confirme.</string>
+    <string name="coins_sent_release">Sous 48 h, si la visite est approuvée. Plus tôt si un autre conducteur confirme.</string>
+    <string name="coins_sent_release_long">Elles arrivent sur votre solde sous 48 h, si la visite est approuvée. Plus tôt si un autre conducteur confirme.</string>
     <string name="coins_sent_checking">Votre visite est en cours de vérification</string>
     <string name="coins_sent_checking_hint">Le résultat apparaîtra dans vos pièces.</string>
     <string name="coins_sent_none">Cette visite ne rapporte pas de pièces</string>
+    <string name="coins_sent_no_location">Cette photo est partie sans position précise. Il la faut pour gagner des pièces.</string>
     <plurals name="coins_sent_missing">
         <item quantity="one">Encore %1$d pour atteindre le n° %2$d</item>
         <item quantity="many">Encore %1$d pour atteindre le n° %2$d</item>

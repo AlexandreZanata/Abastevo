@@ -32,9 +32,9 @@
     <string name="coins_room_suspended">Tus ganancias están suspendidas.</string>
     <string name="coins_room_join">Participa para ganar monedas en estas visitas.</string>
     <plurals name="coins_balance">
-        <item quantity="one">%d moneda</item>
-        <item quantity="many">%d monedas</item>
-        <item quantity="other">%d monedas</item>
+        <item quantity="one">%,d moneda</item>
+        <item quantity="many">%,d monedas</item>
+        <item quantity="other">%,d monedas</item>
     </plurals>
     <string name="coins_premium_with">Premium con %1$d</string>
     <string name="coins_can_exchange">Ya puedes canjear</string>
@@ -58,7 +58,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">Tu saldo</string>
-    <string name="coins_pending">%1$s por liberar en hasta 48 h</string>
+    <string name="coins_pending">%1$s por liberar en hasta 48 h, si se aprueban</string>
     <plurals name="coins_premium_days">
         <item quantity="one">%d día de Premium</item>
         <item quantity="many">%d días de Premium</item>
@@ -74,8 +74,8 @@
     <string name="coins_exchange">Canjear %1$d monedas</string>
     <string name="coins_inform_price">Informar un precio</string>
     <string name="coins_step_account">Primer canje a partir del %1$s</string>
-    <string name="coins_step_visits">%1$d de %2$d visitas pagadas</string>
-    <string name="coins_step_days">%1$d de %2$d días distintos</string>
+    <string name="coins_step_visits">%1$d de %2$d visitas que ganaron monedas</string>
+    <string name="coins_step_days">Visitas en %1$d de %2$d días distintos</string>
     <string name="coins_step_premium_active">Ya tienes Premium. Canjea cuando termine.</string>
     <string name="coins_step_bank_full">Ya guardaste el máximo de días.</string>
     <string name="coins_step_suspended">Las ganancias y los canjes están suspendidos.</string>
@@ -102,14 +102,14 @@
         <item quantity="other">%d monedas por liberar</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="one">%d moneda recibida</item>
-        <item quantity="many">%d monedas recibidas</item>
-        <item quantity="other">%d monedas recibidas</item>
+        <item quantity="one">%,d moneda recibida</item>
+        <item quantity="many">%,d monedas recibidas</item>
+        <item quantity="other">%,d monedas recibidas</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="one">%d moneda menos</item>
-        <item quantity="many">%d monedas menos</item>
-        <item quantity="other">%d monedas menos</item>
+        <item quantity="one">%,d moneda menos</item>
+        <item quantity="many">%,d monedas menos</item>
+        <item quantity="other">%,d monedas menos</item>
     </plurals>
     <string name="coins_reason_checking">revisando los precios</string>
     <string name="coins_reason_in_review">foto en revisión por el equipo</string>
@@ -134,7 +134,7 @@
     <string name="coins_reason_unknown">esta visita no dio monedas</string>
     <string name="coins_reason_open_unknown">actualiza la app para ver los detalles</string>
     <string name="coins_guardian_switch">Aparecer como guardián</string>
-    <string name="coins_guardian_switch_hint">Si eres quien más visita una estación, tu nombre público aparece en ella.</string>
+    <string name="coins_guardian_switch_hint">Permite mostrar tu nombre público como guardián de la estación que más visitas.</string>
     <string name="coins_location_needed">Sin la ubicación precisa, tus visitas no ganan monedas.</string>
     <string name="coins_location_allow">Permitir ubicación</string>
     <string name="coins_left_title">Saliste del programa</string>
@@ -148,9 +148,9 @@
     <string name="coins_leave_confirm">Salir</string>
     <string name="coins_exchange_title">¿Canjear %1$d monedas?</string>
     <plurals name="coins_exchange_body">
-        <item quantity="one">Recibes %1$d día de Premium. Tu saldo queda en %2$d. El canje no se puede deshacer.</item>
-        <item quantity="many">Recibes %1$d días de Premium. Tu saldo queda en %2$d. El canje no se puede deshacer.</item>
-        <item quantity="other">Recibes %1$d días de Premium. Tu saldo queda en %2$d. El canje no se puede deshacer.</item>
+        <item quantity="one">Recibes %1$d día de Premium. Tu saldo queda en %2$,d. El canje no se puede deshacer.</item>
+        <item quantity="many">Recibes %1$d días de Premium. Tu saldo queda en %2$,d. El canje no se puede deshacer.</item>
+        <item quantity="other">Recibes %1$d días de Premium. Tu saldo queda en %2$,d. El canje no se puede deshacer.</item>
     </plurals>
     <string name="coins_exchange_confirm">Canjear</string>
     <string name="coins_exchange_done">¡Listo! Premium hasta el %1$s.</string>
@@ -198,7 +198,7 @@
     <string name="coins_rules_review_title">Revisión y liberación</string>
     <string name="coins_rules_review">El equipo revisa tus 5 primeras visitas y algunas más. Las monedas entran al saldo en hasta 48 horas, o antes si otro conductor confirma. Un precio en disputa espera la respuesta.</string>
     <string name="coins_rules_exchange_title">Canje</string>
-    <string name="coins_rules_exchange">100 monedas valen 7 días de Premium. El primer canje pide una cuenta de 14 días y 5 visitas pagadas en 3 días distintos. Si ya tienes Premium, canjea cuando termine.</string>
+    <string name="coins_rules_exchange">100 monedas valen 7 días de Premium. El primer canje pide una cuenta de 14 días y 5 visitas que ganaron monedas, en 3 días distintos. Si ya tienes Premium, canjea cuando termine.</string>
     <string name="coins_rules_money_title">Las monedas no son dinero</string>
     <string name="coins_rules_money">No se venden, transfieren ni cambian por dinero. No cambian la confianza, los precios ni el ranking, y el ranking no da premios. No vencen mientras valgan estas reglas. El equipo puede terminar el programa con aviso.</string>
     <string name="coins_rules_account_title">Tu cuenta</string>
@@ -219,6 +219,7 @@
     <string name="coins_map_title">Misiones cerca de ti</string>
     <string name="coins_route">Ruta</string>
     <string name="coins_map_empty">Ninguna estación de aquí necesita un precio ahora.</string>
+    <string name="coins_no_point">Estación sin punto en el mapa</string>
     <string name="coins_sent_marker">Enviado</string>
     <string name="coins_next_mission">Próxima misión</string>
     <string name="coins_next_go">Ir a la próxima</string>
@@ -235,17 +236,23 @@
         <item quantity="many">de %d estaciones</item>
         <item quantity="other">de %d estaciones</item>
     </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="one">estación, meta de %d alcanzada</item>
+        <item quantity="many">estaciones, meta de %d alcanzada</item>
+        <item quantity="other">estaciones, meta de %d alcanzada</item>
+    </plurals>
     <plurals name="coins_sent_was_stale">
         <item quantity="one">%1$s llevaba %2$d día sin precio.</item>
         <item quantity="many">%1$s llevaba %2$d días sin precio.</item>
         <item quantity="other">%1$s llevaba %2$d días sin precio.</item>
     </plurals>
     <string name="coins_sent_was_new">%1$s nunca había tenido un precio.</string>
-    <string name="coins_sent_release">En hasta 48 h, o antes si otro conductor lo confirma</string>
-    <string name="coins_sent_release_long">Entran en tu saldo en hasta 48 h, o antes si otro conductor lo confirma.</string>
+    <string name="coins_sent_release">En hasta 48 h, si la visita se aprueba. Antes, si otro conductor lo confirma.</string>
+    <string name="coins_sent_release_long">Entran en tu saldo en hasta 48 h, si la visita se aprueba. Antes, si otro conductor lo confirma.</string>
     <string name="coins_sent_checking">Tu visita está en revisión</string>
     <string name="coins_sent_checking_hint">El resultado aparece en tus monedas.</string>
     <string name="coins_sent_none">Esta visita no da monedas</string>
+    <string name="coins_sent_no_location">Esta foto se envió sin la ubicación precisa. Solo con ella la visita gana monedas.</string>
     <plurals name="coins_sent_missing">
         <item quantity="one">Falta %1$d para alcanzar el puesto %2$d</item>
         <item quantity="many">Faltan %1$d para alcanzar el puesto %2$d</item>

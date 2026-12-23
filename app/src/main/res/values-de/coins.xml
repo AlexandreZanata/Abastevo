@@ -29,8 +29,8 @@
     <string name="coins_room_suspended">Dein Verdienst ist gesperrt.</string>
     <string name="coins_room_join">Mach mit und verdiene Münzen für diese Besuche.</string>
     <plurals name="coins_balance">
-        <item quantity="one">%d Münze</item>
-        <item quantity="other">%d Münzen</item>
+        <item quantity="one">%,d Münze</item>
+        <item quantity="other">%,d Münzen</item>
     </plurals>
     <string name="coins_premium_with">Premium ab %1$d</string>
     <string name="coins_can_exchange">Einlösbar</string>
@@ -52,7 +52,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">Dein Guthaben</string>
-    <string name="coins_pending">%1$s werden in bis zu 48 Std. frei</string>
+    <string name="coins_pending">%1$s werden in bis zu 48 Std. frei, wenn anerkannt</string>
     <plurals name="coins_premium_days">
         <item quantity="one">%d Tag Premium</item>
         <item quantity="other">%d Tage Premium</item>
@@ -66,8 +66,8 @@
     <string name="coins_exchange">%1$d Münzen einlösen</string>
     <string name="coins_inform_price">Preis melden</string>
     <string name="coins_step_account">Erste Einlösung ab %1$s</string>
-    <string name="coins_step_visits">%1$d von %2$d vergüteten Besuchen</string>
-    <string name="coins_step_days">%1$d von %2$d verschiedenen Tagen</string>
+    <string name="coins_step_visits">%1$d von %2$d Besuchen mit Münzen</string>
+    <string name="coins_step_days">Besuche an %1$d von %2$d verschiedenen Tagen</string>
     <string name="coins_step_premium_active">Du hast schon Premium. Löse ein, wenn es endet.</string>
     <string name="coins_step_bank_full">Du hast schon die Höchstzahl an Tagen gesammelt.</string>
     <string name="coins_step_suspended">Verdienen und Einlösen sind gesperrt.</string>
@@ -93,12 +93,12 @@
         <item quantity="other">%d Münzen noch nicht frei</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="one">%d Münze erhalten</item>
-        <item quantity="other">%d Münzen erhalten</item>
+        <item quantity="one">%,d Münze erhalten</item>
+        <item quantity="other">%,d Münzen erhalten</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="one">%d Münze weniger</item>
-        <item quantity="other">%d Münzen weniger</item>
+        <item quantity="one">%,d Münze weniger</item>
+        <item quantity="other">%,d Münzen weniger</item>
     </plurals>
     <string name="coins_reason_checking">Preise werden geprüft</string>
     <string name="coins_reason_in_review">Foto wird vom Team geprüft</string>
@@ -123,7 +123,7 @@
     <string name="coins_reason_unknown">keine Münzen für diesen Besuch</string>
     <string name="coins_reason_open_unknown">App aktualisieren, um Details zu sehen</string>
     <string name="coins_guardian_switch">Als Wächter erscheinen</string>
-    <string name="coins_guardian_switch_hint">Wenn du eine Tankstelle am häufigsten besuchst, steht dort dein öffentlicher Name.</string>
+    <string name="coins_guardian_switch_hint">Erlaubt, deinen öffentlichen Namen als Wächter der Tankstelle zu zeigen, die du am häufigsten besuchst.</string>
     <string name="coins_location_needed">Ohne genauen Standort bringen deine Besuche keine Münzen.</string>
     <string name="coins_location_allow">Standort erlauben</string>
     <string name="coins_left_title">Du hast das Programm verlassen</string>
@@ -137,8 +137,8 @@
     <string name="coins_leave_confirm">Verlassen</string>
     <string name="coins_exchange_title">%1$d Münzen einlösen?</string>
     <plurals name="coins_exchange_body">
-        <item quantity="one">Du bekommst %1$d Tag Premium. Dein Guthaben ist dann %2$d. Das lässt sich nicht rückgängig machen.</item>
-        <item quantity="other">Du bekommst %1$d Tage Premium. Dein Guthaben ist dann %2$d. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="one">Du bekommst %1$d Tag Premium. Dein Guthaben ist dann %2$,d. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">Du bekommst %1$d Tage Premium. Dein Guthaben ist dann %2$,d. Das lässt sich nicht rückgängig machen.</item>
     </plurals>
     <string name="coins_exchange_confirm">Einlösen</string>
     <string name="coins_exchange_done">Fertig! Premium bis %1$s.</string>
@@ -185,7 +185,7 @@
     <string name="coins_rules_review_title">Prüfung und Freigabe</string>
     <string name="coins_rules_review">Das Team prüft deine ersten 5 Besuche und einige weitere. Münzen kommen innerhalb von 48 Stunden aufs Guthaben, früher bei Bestätigung durch andere. Ein strittiger Preis wartet auf die Klärung.</string>
     <string name="coins_rules_exchange_title">Einlösen</string>
-    <string name="coins_rules_exchange">100 Münzen sind 7 Tage Premium wert. Für die erste Einlösung brauchst du ein 14 Tage altes Konto und 5 vergütete Besuche an 3 Tagen. Mit Premium löst du ein, wenn es endet.</string>
+    <string name="coins_rules_exchange">100 Münzen sind 7 Tage Premium wert. Für die erste Einlösung brauchst du ein 14 Tage altes Konto und 5 Besuche mit Münzen an 3 verschiedenen Tagen. Mit Premium löst du ein, wenn es endet.</string>
     <string name="coins_rules_money_title">Münzen sind kein Geld</string>
     <string name="coins_rules_money">Sie werden nie verkauft, übertragen oder ausgezahlt. Sie ändern weder Vertrauen noch Preise oder Rangliste, und die Rangliste gibt keinen Preis. Unter diesen Regeln verfallen sie nicht. Das Team kann das Programm mit Ankündigung beenden.</string>
     <string name="coins_rules_account_title">Dein Konto</string>
@@ -205,6 +205,7 @@
     <string name="coins_map_title">Missionen in deiner Nähe</string>
     <string name="coins_route">Route</string>
     <string name="coins_map_empty">Hier braucht gerade keine Tankstelle einen Preis.</string>
+    <string name="coins_no_point">Tankstelle ohne Punkt auf der Karte</string>
     <string name="coins_sent_marker">Gesendet</string>
     <string name="coins_next_mission">Nächste Mission</string>
     <string name="coins_next_go">Zur nächsten</string>
@@ -220,16 +221,21 @@
         <item quantity="one">von %d Tankstelle</item>
         <item quantity="other">von %d Tankstellen</item>
     </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="one">Tankstelle, Ziel von %d erreicht</item>
+        <item quantity="other">Tankstellen, Ziel von %d erreicht</item>
+    </plurals>
     <plurals name="coins_sent_was_stale">
         <item quantity="one">%1$s hatte seit %2$d Tag keinen Preis.</item>
         <item quantity="other">%1$s hatte seit %2$d Tagen keinen Preis.</item>
     </plurals>
     <string name="coins_sent_was_new">%1$s hatte noch nie einen Preis.</string>
-    <string name="coins_sent_release">In bis zu 48 Std. oder früher, wenn ein anderer Fahrer bestätigt</string>
-    <string name="coins_sent_release_long">Sie kommen in bis zu 48 Std. aufs Guthaben oder früher, wenn ein anderer Fahrer bestätigt.</string>
+    <string name="coins_sent_release">In bis zu 48 Std., wenn der Besuch anerkannt wird. Früher, wenn ein anderer Fahrer bestätigt.</string>
+    <string name="coins_sent_release_long">Sie kommen in bis zu 48 Std. aufs Guthaben, wenn der Besuch anerkannt wird. Früher, wenn ein anderer Fahrer bestätigt.</string>
     <string name="coins_sent_checking">Dein Besuch wird geprüft</string>
     <string name="coins_sent_checking_hint">Das Ergebnis siehst du bei deinen Münzen.</string>
     <string name="coins_sent_none">Dieser Besuch bringt keine Münzen</string>
+    <string name="coins_sent_no_location">Dieses Foto ging ohne genauen Standort raus. Nur mit ihm bringt ein Besuch Münzen.</string>
     <plurals name="coins_sent_missing">
         <item quantity="one">Noch %1$d bis Platz %2$d</item>
         <item quantity="other">Noch %1$d bis Platz %2$d</item>
