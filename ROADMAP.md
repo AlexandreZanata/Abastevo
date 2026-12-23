@@ -153,7 +153,7 @@ The organic growth and multilingual items follow
 
 - **Account access live acceptance.** Enable SMTP and Google's OAuth clients using the [account sign-in runbook](docs/operations/account-sign-in.md). On a real Android device verify email delivery, key replacement and session revocation, Google first sign-in and relink, and legacy recovery email setup.
 - **Mail budget (owner).** Sign-up and recovery by e-mail stop at 200 codes an hour in the whole country ([sign-in runbook](docs/operations/account-sign-in.md)). Before a campaign, raise `ANPFUEL_MAIL_MAX_CODES_PER_HOUR` within the hourly and daily quota of the mail provider.
-- **Contributor totals and test station (owner).** `ANPFUEL_GITHUB_REPO` is not set, so `/v1/contributors/stats` answers 503 at every visit: set it, or answer 404 while it is not configured. Remove the test station that the public directory still shows.
+- **Test station (owner).** Remove the test station that the public directory still shows.
 - **Google sign-in on Abastevo Empresas web.** Integrate Google sign-in and update the business-web CSP for Google's identity resources.
 - **Public name moderation.** Add an audited moderator action for public name review and reset.
 - **Play submission (verdict NOT READY).** Owner-signed AAB through Play App Signing with the new upload key (automate signed `bundleRelease` and run artifact checks on AAB-derived APKs); Console declarations (Data safety, including collected name and email, foreground-service location videos, content rating, target audience, news/government/financial, ads, app access); developer verification and a public contact email.
