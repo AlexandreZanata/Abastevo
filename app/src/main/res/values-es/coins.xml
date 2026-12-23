@@ -147,6 +147,7 @@
     <string name="coins_leave_title">¿Salir de Abastevo Coins?</string>
     <string name="coins_leave_body">Dejas de ganar monedas al momento. Tu saldo se guarda y puedes volver.</string>
     <string name="coins_leave_confirm">Salir</string>
+    <string name="coins_delete_note">También se borran tus monedas y el Premium canjeado con ellas.</string>
     <string name="coins_exchange_title">¿Canjear %1$d monedas?</string>
     <plurals name="coins_exchange_body">
         <item quantity="one">Recibes %1$d día de Premium. Tu saldo queda en %2$,d. El canje no se puede deshacer.</item>

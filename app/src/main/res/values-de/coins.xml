@@ -136,6 +136,7 @@
     <string name="coins_leave_title">Abastevo Coins verlassen?</string>
     <string name="coins_leave_body">Du verdienst sofort keine Münzen mehr. Dein Guthaben bleibt, und du kannst zurückkommen.</string>
     <string name="coins_leave_confirm">Verlassen</string>
+    <string name="coins_delete_note">Auch Ihre Münzen und das damit eingetauschte Premium werden gelöscht.</string>
     <string name="coins_exchange_title">%1$d Münzen einlösen?</string>
     <plurals name="coins_exchange_body">
         <item quantity="one">Du bekommst %1$d Tag Premium. Dein Guthaben ist dann %2$,d. Das lässt sich nicht rückgängig machen.</item>

@@ -158,6 +158,7 @@
     <string name="coins_leave_title">Выйти из Abastevo Coins?</string>
     <string name="coins_leave_body">Начисление сразу прекратится. Баланс сохранится, и можно вернуться.</string>
     <string name="coins_leave_confirm">Выйти</string>
+    <string name="coins_delete_note">Монеты и полученный за них Premium тоже удаляются.</string>
     <string name="coins_exchange_title">Обменять %1$d монет?</string>
     <plurals name="coins_exchange_body">
         <item quantity="one">Вы получите %1$d день Premium. Баланс станет %2$,d. Отменить обмен нельзя.</item>

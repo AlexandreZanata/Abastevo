@@ -137,6 +137,7 @@
     <string name="coins_leave_title">Leave Abastevo Coins?</string>
     <string name="coins_leave_body">You stop earning coins right away. Your balance is kept and you can join again.</string>
     <string name="coins_leave_confirm">Leave</string>
+    <string name="coins_delete_note">Your coins and the Premium from them are erased too.</string>
     <string name="coins_exchange_title">Exchange %1$d coins?</string>
     <plurals name="coins_exchange_body">
         <item quantity="one">You get %1$d day of Premium. Your balance becomes %2$,d. This cannot be undone.</item>

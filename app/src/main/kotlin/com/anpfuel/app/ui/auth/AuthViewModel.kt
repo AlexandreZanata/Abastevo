@@ -9,9 +9,12 @@ import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.GoogleSignInGateway
 import com.anpfuel.application.portable.GoogleSignInResult
+import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.data.repository.OwnerLocalErasure
 import com.anpfuel.domain.account.GoogleNonce
 import com.anpfuel.domain.account.PublicName
+import com.anpfuel.domain.coins.CoinsProgram
+import com.anpfuel.domain.coins.CoinsWalletView
 import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.portable.PortableAuth.CodePurpose
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -106,6 +109,7 @@ class AuthViewModel @Inject constructor(
     private val protectionPrompt: AuthProtectionPrompt? = null,
     private val deviceWork: EnterpriseDeviceWorkGateway? = null,
     private val network: NetworkConnectivityGateway? = null,
+    private val coins: CoinsAccount? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -596,6 +600,17 @@ class AuthViewModel @Inject constructor(
                 onIo { retainedState(result.verdict) }
             } else AuthUiState(step = AuthStep.ENTRY)
         }
+    }
+
+    private val _coinsToErase = MutableStateFlow(false)
+    /** The deletion also ends an Abastevo Coins wallet, and says so before the person confirms. */
+    val coinsToErase = _coinsToErase.asStateFlow()
+
+    fun onDeletionAsked() {
+        val account = coins ?: return
+        fun hasWallet(view: CoinsWalletView?) = CoinsProgram.of(signedIn = true, wallet = view, missions = null).hasWallet
+        _coinsToErase.value = hasWallet(account.lastKnown())
+        viewModelScope.launch { _coinsToErase.value = hasWallet(account.wallet()) }
     }
 
     fun onDeleteAccount() {

@@ -249,6 +249,23 @@ class AuthViewModelTest {
         verify(exactly = 1) { authFlow.deleteAccount() }
     }
 
+    /** B-BR-COIN-20: only who has a wallet reads that the deletion ends it. */
+    @Test
+    fun theDeletionNamesTheCoinsOfWhoHasThem() = runTest {
+        val phone = com.anpfuel.app.ui.coins.CoinsFixture()
+        viewModel = AuthViewModel(authFlow, ownerErasure, coins = phone.account()).also { it.ioDispatcher = dispatcher }
+        viewModel.onDeletionAsked()
+        advanceUntilIdle()
+        assertEquals(true, viewModel.coinsToErase.value)
+        phone.accountId = "b"
+        phone.server.membership = com.anpfuel.domain.coins.CoinsMembership(joined = false)
+        phone.server.balance = 0
+        phone.server.pendingCoins = 0
+        viewModel.onDeletionAsked()
+        advanceUntilIdle()
+        assertEquals(false, viewModel.coinsToErase.value)
+    }
+
     @Test
     fun deniedDeletionClearsDisplayedAuthority() = runTest {
         advanceUntilIdle()

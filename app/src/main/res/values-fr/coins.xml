@@ -147,6 +147,7 @@
     <string name="coins_leave_title">Quitter Abastevo Coins ?</string>
     <string name="coins_leave_body">Vous cessez aussitôt de gagner des pièces. Votre solde est conservé et vous pouvez revenir.</string>
     <string name="coins_leave_confirm">Quitter</string>
+    <string name="coins_delete_note">Vos pièces et le Premium obtenu avec elles sont aussi effacés.</string>
     <string name="coins_exchange_title">Échanger %1$d pièces ?</string>
     <plurals name="coins_exchange_body">
         <item quantity="one">Vous recevez %1$d jour de Premium. Votre solde passe à %2$,d. L’échange est définitif.</item>

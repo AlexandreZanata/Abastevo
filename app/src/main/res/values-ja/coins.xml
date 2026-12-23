@@ -125,6 +125,7 @@
     <string name="coins_leave_title">Abastevo Coinsを退会しますか？</string>
     <string name="coins_leave_body">コインの獲得はすぐに止まります。残高は保持され、再参加できます。</string>
     <string name="coins_leave_confirm">退会</string>
+    <string name="coins_delete_note">コインと、コインで交換したPremiumも削除されます。</string>
     <string name="coins_exchange_title">%1$dコインを交換しますか？</string>
     <plurals name="coins_exchange_body">
         <item quantity="other">Premium %1$d日間を受け取ります。残高は%2$,dになります。取り消しはできません。</item>

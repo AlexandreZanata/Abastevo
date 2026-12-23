@@ -150,7 +150,7 @@ fun AuthRoute(
                     SignedInAccountContent(
                         state = state,
                         viewModel = viewModel,
-                        onDelete = { showDeleteConfirm = true },
+                        onDelete = { showDeleteConfirm = true; viewModel.onDeletionAsked() },
                         googleEnabled = googleEnabled,
                     )
                     Button(onClick = onNavigateBack, modifier = Modifier.fillMaxWidth()) {
@@ -171,6 +171,7 @@ fun AuthRoute(
     }
     if (showDeleteConfirm) {
         ConfirmAccountDeletion(
+            coins = viewModel.coinsToErase.collectAsStateWithLifecycle().value,
             onDismiss = { showDeleteConfirm = false },
             onConfirm = {
                 showDeleteConfirm = false
@@ -491,11 +492,13 @@ internal fun AuthError(state: AuthUiState, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun ConfirmAccountDeletion(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmAccountDeletion(coins: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.auth_delete_title)) },
-        text = { Text(stringResource(R.string.auth_delete_copy)) },
+        text = {
+            Text(listOfNotNull(R.string.auth_delete_copy, R.string.coins_delete_note.takeIf { coins }).map { stringResource(it) }.joinToString(" "))
+        },
         confirmButton = { TextButton(onConfirm) { Text(stringResource(R.string.auth_delete_confirm)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_back)) } },
     )

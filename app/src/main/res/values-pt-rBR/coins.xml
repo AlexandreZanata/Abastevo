@@ -147,6 +147,7 @@
     <string name="coins_leave_title">Sair do Abastevo Coins?</string>
     <string name="coins_leave_body">Você para de ganhar moedas na hora. Seu saldo fica guardado e você pode voltar.</string>
     <string name="coins_leave_confirm">Sair</string>
+    <string name="coins_delete_note">Suas moedas e o Premium trocado por elas também são apagados.</string>
     <string name="coins_exchange_title">Trocar %1$d moedas?</string>
     <plurals name="coins_exchange_body">
         <item quantity="one">Você recebe %1$d dia de Premium. Seu saldo fica em %2$,d. A troca não pode ser desfeita.</item>

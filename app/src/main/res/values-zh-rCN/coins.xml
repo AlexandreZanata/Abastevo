@@ -125,6 +125,7 @@
     <string name="coins_leave_title">退出 Abastevo Coins？</string>
     <string name="coins_leave_body">将立即停止赚取金币。余额会保留，您可以再次参加。</string>
     <string name="coins_leave_confirm">退出</string>
+    <string name="coins_delete_note">您的金币及用其兑换的 Premium 也会被删除。</string>
     <string name="coins_exchange_title">兑换 %1$d 金币？</string>
     <plurals name="coins_exchange_body">
         <item quantity="other">您将获得 %1$d 天 Premium，余额变为 %2$,d。兑换后无法撤销。</item>
