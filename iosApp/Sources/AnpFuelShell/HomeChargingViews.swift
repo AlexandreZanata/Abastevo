@@ -122,7 +122,7 @@ private struct HomeChargingContent: View {
             .buttonStyle(.abastevoWideOutlined)
             .accessibilityIdentifier("home_charging_distributor")
         } else if state.loading {
-            SkeletonGroup { SkeletonCard(height: 48) }
+            SkeletonGroup { SkeletonBlock() }
         } else {
             Text(String(localized: "android.home_charging_unavailable")).font(.bodyMedium)
         }

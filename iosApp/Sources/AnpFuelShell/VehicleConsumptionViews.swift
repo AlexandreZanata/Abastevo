@@ -164,6 +164,7 @@ struct ModelSearchSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "android.consumption_search_title"))
                 .font(.titleLarge)
+                .fontWeight(.bold)
                 .accessibilityAddTraits(.isHeader)
             FormField(String(localized: "android.consumption_search_hint"), text: $search.query)
                 .autocorrectionDisabled()
@@ -190,7 +191,7 @@ struct ModelSearchSheet: View {
     @ViewBuilder
     private var results: some View {
         if search.loading {
-            ProgressView().frame(maxWidth: .infinity)
+            SkeletonGroup { SkeletonBlock() }
         } else if let edition = search.edition {
             if search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 note(String(localized: "android.consumption_search_start"))

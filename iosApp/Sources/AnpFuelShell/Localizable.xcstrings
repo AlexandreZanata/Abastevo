@@ -22443,49 +22443,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to check your subscription and see the records linked to your account."
+            "value": "Your records are saved on this device. Sign in to check your subscription and see the records linked to your account."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entre para conferir sua assinatura e acessar os registros da sua conta."
+            "value": "Seus registros ficam salvos neste aparelho. Entre para conferir sua assinatura e ver os registros da sua conta."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inicia sesión para comprobar tu suscripción y consultar los registros de tu cuenta."
+            "value": "Tus registros se guardan en este dispositivo. Inicia sesión para comprobar tu suscripción y consultar los registros de tu cuenta."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melde dich an, um dein Abo zu prüfen und die Einträge in deinem Konto zu sehen."
+            "value": "Deine Einträge werden auf diesem Gerät gespeichert. Melde dich an, um dein Abo zu prüfen und die Einträge in deinem Konto zu sehen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connectez-vous pour vérifier votre abonnement et consulter les données de votre compte."
+            "value": "Vos données sont enregistrées sur cet appareil. Connectez-vous pour vérifier votre abonnement et consulter les données de votre compte."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログインして、定期購入の状況とアカウントの記録を確認できます。"
+            "value": "記録はこの端末に保存されます。ログインすると、定期購入の状況とアカウントの記録を確認できます。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Войдите, чтобы проверить подписку и посмотреть записи в своём аккаунте."
+            "value": "Записи хранятся на этом устройстве. Войдите, чтобы проверить подписку и посмотреть записи в своём аккаунте."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录后即可查看订阅状态和账号中的记录。"
+            "value": "记录保存在此设备上。登录后即可查看订阅状态和账号中的记录。"
           }
         }
       }
@@ -22496,49 +22496,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to open the hub"
+            "value": "The hub works without an account"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entre para abrir a central"
+            "value": "A central funciona sem conta"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inicia sesión para abrir el centro"
+            "value": "El centro funciona sin cuenta"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melden Sie sich an, um die Zentrale zu öffnen"
+            "value": "Die Zentrale funktioniert ohne Konto"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connectez-vous pour ouvrir cet espace"
+            "value": "Cet espace fonctionne sans compte"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "センターを開くにはログインしてください"
+            "value": "センターはアカウントなしで使えます"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Войдите, чтобы открыть центр"
+            "value": "Центр работает без аккаунта"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录以打开中心"
+            "value": "无需账号即可使用中心"
           }
         }
       }
@@ -37594,53 +37594,52 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium gasoline"
+            "value": "Podium gasoline"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gasolina premium"
+            "value": "Gasolina Podium"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gasolina premium"
+            "value": "Gasolina Podium"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premiumbenzin"
+            "value": "Podium-Benzin"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Essence premium"
+            "value": "Essence Podium"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレミアムガソリン"
+            "value": "Podium ガソリン"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Премиальный бензин"
+            "value": "Бензин Podium"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "高级汽油"
+            "value": "Podium 汽油"
           }
         }
-      },
-      "comment": "Android resource: enterprise_fuelings_product_gasoline_premium"
+      }
     },
     "android.enterprise_fuelings_product_gasoline_regular": {
       "extractionState": "manual",
@@ -149941,6 +149940,59 @@
         }
       }
     },
+    "ledger.sync.conflicts_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflicts (%1$@)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflitos (%1$@)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflictos (%1$@)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konflikte (%1$@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflits (%1$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "競合（%1$@）"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфликты (%1$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冲突（%1$@）"
+          }
+        }
+      }
+    },
     "ledger.sync.consented_datasets": {
       "extractionState": "manual",
       "localizations": {
@@ -150149,6 +150201,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "已关闭同步。记录仍保存在此设备上。"
+          }
+        }
+      }
+    },
+    "ledger.sync.downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixando..."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird heruntergeladen…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载…"
           }
         }
       }
@@ -151001,6 +151106,59 @@
         }
       }
     },
+    "ledger.sync.pull_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download from account"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar da conta"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargar de la cuenta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vom Konto laden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Télécharger depuis le compte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントからダウンロード"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать из аккаунта"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从账户下载"
+          }
+        }
+      }
+    },
     "ledger.sync.read_failed": {
       "extractionState": "manual",
       "localizations": {
@@ -151421,6 +151579,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录免费账户以继续。"
+          }
+        }
+      }
+    },
+    "ledger.sync.signed_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries stay on this device. Sign in to your free account to turn on Premium sync."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os registros ficam somente neste aparelho. Entre na conta gratuita para ativar a sincronização Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los registros se guardan solo en este dispositivo. Inicia sesión en tu cuenta gratuita para activar la sincronización Premium."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge bleiben auf diesem Gerät. Melde dich beim kostenlosen Konto an, um die Premium-Synchronisierung zu aktivieren."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les écritures restent sur cet appareil. Connectez-vous à votre compte gratuit pour activer la synchronisation Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録はこの端末にのみ残ります。プレミアム同期を有効にするには無料アカウントにサインインしてください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи хранятся на этом устройстве. Войдите в бесплатный аккаунт, чтобы включить синхронизацию Premium."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录仅保存在此设备上。登录免费账户以启用 Premium 同步。"
           }
         }
       }
@@ -186158,112 +186369,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "每周"
-          }
-        }
-      }
-    },
-    "android.ledger_sync_no_conflicts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No conflicts awaiting a choice"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhum conflito aguardando escolha"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay conflictos pendientes"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine offenen Konflikte"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun conflit en attente"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選択待ちの競合はありません"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет конфликтов, требующих выбора"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有等待选择的冲突"
-          }
-        }
-      }
-    },
-    "android.ledger_sync_sign_in": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to view private backup status."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entre na conta para consultar o backup privado."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inicia sesión para consultar la copia privada."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anmelden, um die private Sicherung anzuzeigen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connectez-vous pour consulter la sauvegarde privée."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "非公開バックアップを確認するにはログインしてください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Войдите для просмотра личной копии."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请登录以查看私人备份状态。"
           }
         }
       }

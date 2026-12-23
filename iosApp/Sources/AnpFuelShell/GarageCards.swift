@@ -150,3 +150,16 @@ struct GaragePremiumOffer: ViewModifier {
         return teaser.map { "\(slots)\n\n\($0.line)" } ?? slots
     }
 }
+
+/// The price line of the plan offered first, and whether it starts with a free month.
+struct PlanTeaser: Equatable {
+    let line: String
+    let freeMonth: Bool
+}
+
+extension PlanPreview {
+    static func teaser(_ host: AppStateViewModel) async -> PlanTeaser? {
+        let plan = preferred(await load(host))
+        return plan.map { PlanTeaser(line: terms($0), freeMonth: $0.trial) }
+    }
+}

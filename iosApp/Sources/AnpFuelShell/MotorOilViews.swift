@@ -46,7 +46,7 @@ struct MotorOilSheet: View {
                         .foregroundStyle(AbastevoTheme.muted(scheme))
                 }
             } else if isLoading {
-                SkeletonGroup { SkeletonCard(height: 96) }
+                SkeletonGroup { SkeletonBlock() }
                 Spacer(minLength: 0)
             } else {
                 Text(String(localized: "android.motor_oil_unavailable")).font(.bodyMedium)
