@@ -159,6 +159,25 @@ func TestTwoWorkersPublishEachPostOnce(t *testing.T) {
 	}
 }
 
+// Every step of a publication uses the connection of its transaction. A second
+// one would leave workers that share a small pool waiting for each other.
+func TestAPublicationNeedsOnlyOneConnection(t *testing.T) {
+	f := newAgenda(t)
+	config := f.pool.Config()
+	config.MaxConns, config.MinConns = 1, 0
+	single, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer single.Close()
+	f.draft(1, f.now)
+	publisher := f.publisher()
+	publisher.Store, publisher.DB = NewStore(single), single
+	if report, err := publisher.PublishDue(context.Background()); err != nil || report.Published != 1 {
+		t.Fatalf("%+v %v", report, err)
+	}
+}
+
 func TestARefusedPostIsMarkedAndNeverHoldsTheOthers(t *testing.T) {
 	f := newAgenda(t)
 	ctx := context.Background()
@@ -350,11 +369,11 @@ type brokenSource struct {
 	fail bool
 }
 
-func (s brokenSource) GetSourceByID(ctx context.Context, id string) (*domain.Source, error) {
+func (s brokenSource) GetSourceTx(ctx context.Context, tx pgx.Tx, id string) (*domain.Source, error) {
 	if s.fail {
 		return nil, errors.New("connection reset")
 	}
-	return s.Store.GetSourceByID(ctx, id)
+	return s.Store.GetSourceTx(ctx, tx, id)
 }
 
 func TestAnOutageKeepsTheDateForTheNextMinute(t *testing.T) {

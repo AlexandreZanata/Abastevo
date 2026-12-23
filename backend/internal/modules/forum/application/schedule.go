@@ -19,9 +19,16 @@ const (
 	publicationTimeout   = 5 * time.Second
 )
 
+// sourceReader reads the source on the connection of the transaction. With a
+// second connection, publications that run together could each hold the last
+// one of the pool and wait for each other.
+type sourceReader interface {
+	GetSourceTx(ctx context.Context, tx pgx.Tx, id string) (*domain.Source, error)
+}
+
 // publicationStore is what one publication writes, by hand or at its date.
 type publicationStore interface {
-	GetSourceByID(ctx context.Context, id string) (*domain.Source, error)
+	sourceReader
 	GetPostForUpdateTx(ctx context.Context, tx pgx.Tx, id string) (*domain.Post, error)
 	PublishEditorialTx(ctx context.Context, tx pgx.Tx, id string, publishedAt time.Time, seq int64) error
 	SetPostVisibilityTx(ctx context.Context, tx pgx.Tx, id string, visibility domain.Visibility, updatedAt time.Time) error
@@ -111,7 +118,7 @@ func (s *AdminService) SchedulePost(ctx context.Context, m adminapp.Mutation, in
 		if err := post.CanSchedule(); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
-		if err := checkSourceRights(ctx, s.Store, post, now); err != nil {
+		if err := checkSourceRights(ctx, tx, s.Store, post, now); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 		open, err := s.Store.CountOpenSchedulesTx(ctx, tx, post.ID)
@@ -300,7 +307,7 @@ func publishTx(ctx context.Context, tx pgx.Tx, store publicationStore, post *dom
 	if !domain.CanTransition(post.PublicationState, domain.StatePublished) {
 		return domain.ErrInvalidTransition
 	}
-	if err := checkSourceRights(ctx, store, post, by.at); err != nil {
+	if err := checkSourceRights(ctx, tx, store, post, by.at); err != nil {
 		return err
 	}
 	if supersedes(post) {
@@ -348,13 +355,11 @@ func supersedes(post *domain.Post) bool {
 
 // checkSourceRights verifies the source of every source-backed kind. A source
 // that could not be read is an outage, never a missing right.
-func checkSourceRights(ctx context.Context, store interface {
-	GetSourceByID(ctx context.Context, id string) (*domain.Source, error)
-}, post *domain.Post, now time.Time) error {
+func checkSourceRights(ctx context.Context, tx pgx.Tx, store sourceReader, post *domain.Post, now time.Time) error {
 	if post.Kind == domain.KindTopic {
 		return nil
 	}
-	src, err := store.GetSourceByID(ctx, post.SourceID)
+	src, err := store.GetSourceTx(ctx, tx, post.SourceID)
 	if err != nil {
 		return err
 	}

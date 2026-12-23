@@ -51,6 +51,7 @@ type SourceWithMetrics struct {
 
 // AdminStore defines the storage methods required by AdminService.
 type AdminStore interface {
+	GetSourceByID(ctx context.Context, id string) (*domain.Source, error)
 	publicationStore
 	ScheduleStore
 	AdminListPosts(ctx context.Context, filter AdminListFilter) ([]domain.Post, *string, error)

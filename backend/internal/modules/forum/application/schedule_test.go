@@ -188,7 +188,7 @@ type sourceOutage struct {
 	err error
 }
 
-func (s sourceOutage) GetSourceByID(context.Context, string) (*domain.Source, error) {
+func (s sourceOutage) GetSourceTx(context.Context, pgx.Tx, string) (*domain.Source, error) {
 	return nil, s.err
 }
 

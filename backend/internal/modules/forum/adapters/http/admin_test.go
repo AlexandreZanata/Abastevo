@@ -83,6 +83,10 @@ func (m *mockAdminStore) GetPostByID(ctx context.Context, id string) (*domain.Po
 	return &cp, nil
 }
 
+func (m *mockAdminStore) GetSourceTx(ctx context.Context, _ pgx.Tx, id string) (*domain.Source, error) {
+	return m.GetSourceByID(ctx, id)
+}
+
 func (m *mockAdminStore) GetSourceByID(ctx context.Context, id string) (*domain.Source, error) {
 	s, ok := m.sources[id]
 	if !ok {
