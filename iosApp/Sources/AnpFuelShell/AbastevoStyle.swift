@@ -98,7 +98,7 @@ enum AbastevoAppearance {
         #if os(iOS) && canImport(UIKit)
         let bar = UINavigationBarAppearance()
         bar.configureWithOpaqueBackground()
-        bar.backgroundColor = .black
+        bar.backgroundColor = UIColor(AbastevoTheme.ink)
         bar.shadowColor = .clear
         bar.titleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 18, .headline)]
         bar.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 26, .title1)]
@@ -106,9 +106,6 @@ enum AbastevoAppearance {
         // Android's arrow in place of the chevron. The button and the back swipe stay the system's.
         if let arrow = UIImage(named: "ic_arrow_back")?.withRenderingMode(.alwaysTemplate) {
             bar.setBackIndicatorImage(arrow, transitionMaskImage: arrow)
-            // A page with its own bar color starts from a new appearance, which takes the arrow of the bar.
-            proxy.backIndicatorImage = arrow
-            proxy.backIndicatorTransitionMaskImage = arrow
         }
         proxy.standardAppearance = bar
         proxy.compactAppearance = bar
@@ -177,7 +174,7 @@ private struct PageTitle: ViewModifier {
             // The editor role shows the arrow of a pushed page alone, as on Android. A page that covers others would get a
             // second arrow next to its own.
             .toolbarRole(isRootPage ? .automatic : .editor)
-            .toolbarBackground(AbastevoTheme.ink, for: .navigationBar)
+            // No color here: SwiftUI would then draw a bar of its own, with the system's chevron in place of the arrow.
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .principal) { PageBarTitle(text: title) } }
