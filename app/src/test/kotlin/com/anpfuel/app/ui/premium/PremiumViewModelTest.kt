@@ -953,6 +953,53 @@ class PremiumViewModelTest {
         assertEquals(StorePurchaseKind.RESTORE, gateway.calls.single().kind)
     }
 
+    @Test fun `a restore cut by the connection is offered again as a restore`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        store.owned = StoreQueryResult.Ok(listOf(purchase(acknowledged = true)))
+        for (failure in listOf(StoreVerification.Unavailable, StoreVerification.RetryLater(60, newOperation = true))) {
+            gateway.answer = { failure }
+            vm.restore()
+            advanceUntilIdle()
+            assertEquals(PremiumNotice.RESTORE_RETRY, vm.uiState.value.notice)
+            assertFalse(vm.uiState.value.purchaseBusy)
+        }
+        gateway.answer = { StoreVerification.Verified(purchased, replayed = false) }
+        vm.restore()
+        advanceUntilIdle()
+        assertEquals(PremiumNotice.RESTORE_DONE, vm.uiState.value.notice)
+        assertTrue(gateway.calls.all { it.kind == StorePurchaseKind.RESTORE })
+    }
+
+    @Test fun `coming back from Play without an answer frees the page and still takes a late one`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        vm.onReturnFromStore()
+        advanceUntilIdle()
+        assertEquals(PremiumPurchasePhase.IDLE, vm.uiState.value.purchasePhase)
+        vm.subscribe(host, vm.uiState.value.plans.first())
+        advanceUntilIdle()
+        assertEquals(PremiumPurchasePhase.LAUNCHING, vm.uiState.value.purchasePhase)
+        vm.onReturnFromStore()
+        advanceUntilIdle()
+        assertEquals(PremiumPurchasePhase.IDLE, vm.uiState.value.purchasePhase)
+        assertNull(vm.uiState.value.notice)
+        gateway.answer = { StoreVerification.Verified(purchased, replayed = false) }
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase())))
+        advanceUntilIdle()
+        assertEquals(PremiumNotice.PURCHASE_VERIFIED, vm.uiState.value.notice)
+    }
+
+    @Test fun `a purchase Play kept but never reported is confirmed on the way back`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        vm.subscribe(host, vm.uiState.value.plans.first())
+        advanceUntilIdle()
+        store.owned = StoreQueryResult.Ok(listOf(purchase()))
+        gateway.answer = { StoreVerification.Verified(purchased, replayed = false) }
+        vm.onReturnFromStore()
+        advanceUntilIdle()
+        assertEquals(PremiumNotice.PURCHASE_VERIFIED, vm.uiState.value.notice)
+        assertEquals(1, gateway.calls.size)
+    }
+
     @Test fun `restore reports nothing found and foreign purchases without moving them`() = runTest(dispatcher) {
         val vm = buyableModel()
         vm.restore()

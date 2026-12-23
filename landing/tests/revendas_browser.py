@@ -195,10 +195,10 @@ def run(browser):
     click('#create button')
     expect(loc('#new-key')).to_be_visible()
     assert loc('#new-key').input_value() == SECRET
-    click('#created button')
+    click('#created button[type=submit]')
     assert '/v1/accounts/keys/login' not in CALLS
     page.check('#saved')
-    click('#created button')
+    click('#created button[type=submit]')
     expect(loc('#checkout')).to_be_visible()
     expect(loc('#new-key')).to_have_value('')
     click('#checkout')
@@ -288,7 +288,7 @@ def run(browser):
     click('#history details summary')
     page.fill('#old-url', 'https://other.example/revendas/?p=' + UUID)
     click('#remove-old button')
-    expect(loc('#old-message')).to_contain_text('link completo')
+    expect(loc('#old-url-error')).to_contain_text('link completo')
     assert '/v1/revendas/revoke' not in CALLS
     page.fill('#old-url', LINK)
     page.once('dialog', lambda dialog: dialog.accept())

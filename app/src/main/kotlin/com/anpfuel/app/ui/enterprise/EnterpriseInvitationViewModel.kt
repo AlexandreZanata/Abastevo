@@ -31,7 +31,8 @@ class EnterpriseInvitationViewModel @Inject constructor(
         viewModelScope.launch {
             network.observeIsConnected().catch { emit(false) }.collect {
                 _connected.value = it
-                if (!it) flow.restart()
+                // An answer already on its way keeps its operation, so the retry cannot become a second one.
+                if (!it && flow.state.value.retryDecision == null) flow.restart()
             }
         }
         viewModelScope.launch { fence.epochs.collect { flow.invalidateIfStale() } }

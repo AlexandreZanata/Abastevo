@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_notice_version">Version %1$s</string>
+    <string name="update_notice_title">A new Abastevo is here</string>
+    <string name="update_notice_body">This version brings the latest fixes and improvements.</string>
+    <string name="update_notice_action">Update now</string>
+    <string name="update_notice_later">Not now</string>
+</resources>

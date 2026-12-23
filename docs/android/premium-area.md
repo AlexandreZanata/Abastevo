@@ -196,7 +196,10 @@ BUC-STORE-01/02/04). Code: `PremiumViewModel` (app), the store use cases in
 | User cancelled | Cancelled notice; nothing bought |
 | Verified | Server status, verified notice |
 | Denied (403) | Not confirmed for this account; no access |
-| 409, 429, 503, network | Kept in Play, retry with the same operation ID |
+| 409 `subscription.retry-verification`, 503, network | Kept in Play, retry with the same operation ID |
+| 429, 409 `subscription.conflict` | Kept in Play, retry with a new operation ID: the server accepts nothing more under the old one |
+| Restore cut by 409, 429, 503 or network | Offers the restore again, not the verification |
+| Back from the Play sheet without an answer after 5 s | Actions free again; Play is asked what it holds and a late result still counts |
 | 401 | Sign in again |
 | Already owned | Suggests restore |
 | Active through web, App Store or a grant | Already active, no purchase offered |

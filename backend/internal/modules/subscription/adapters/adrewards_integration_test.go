@@ -115,8 +115,9 @@ func TestAdTicketCreditUnlocksPremiumOnce(t *testing.T) {
 		t.Fatalf("ads must never buy a contributor profile: %v", err)
 	}
 	rollback(tx) // release the owner row lock before the next read
-	// The owner reads the ticket; another owner cannot.
-	offer, err := store.AdOffer(ctx, p, issue.TicketID, adPolicy, now.Add(5*time.Minute), true)
+	// The owner reads the ticket; another owner cannot. The read has the time of
+	// the credit, because a later one may be in the next Brasília day.
+	offer, err := store.AdOffer(ctx, p, issue.TicketID, adPolicy, now.Add(time.Minute), true)
 	if err != nil || offer.Ticket == nil || offer.Ticket.State != "credited" || offer.Ticket.CreditedMinutes != 360 ||
 		offer.CreditedToday != 1 || offer.EarnedUntil == nil || !offer.EarnedUntil.Equal(want) {
 		t.Fatalf("owner offer: %+v %v", offer, err)

@@ -1,9 +1,9 @@
 import { type CompanyTransport } from './api.js';
 import { CATEGORY } from './budgets.js';
+import { DatedPanel } from './companyday.js';
 import { cents } from './expensereviews.js';
 import { PAYMENT } from './fuelreviews.js';
 import { isDataMode, isUuid, record } from './model.js';
-import { CompanyPanel } from './privatepanel.js';
 import { check, day, instant, known, positive, validReason } from './reviewqueue.js';
 import { supplierNames } from './suppliers.js';
 
@@ -84,9 +84,9 @@ interface State {
 const initial = (): State => ({ history: false, supplier: '', items: [], cursor: '', records: 0, total: '', lateRecords: 0, late: '', detail: null, suppliers: [],
   creating: false, shown: 'ALL', costs: [], more: '', written: '' });
 
-export class Payables extends CompanyPanel<State> {
-  constructor(api: CompanyTransport, render: (state: Payables['state']) => void, lost: (message: string) => void) {
-    super(api, render, lost, [RECORD], initial);
+export class Payables extends DatedPanel<State> {
+  constructor(api: CompanyTransport, render: (state: Payables['state']) => void, lost: (message: string) => void, now?: () => Date) {
+    super(api, render, lost, [RECORD], initial, now);
   }
   async #page(base: string, signal: AbortSignal, history: boolean, supplier: string, cursor = '') {
     const raw = await this.api.privatePost(base + ROOT + 'list', { limit: 20, ...(cursor && { cursor }), ...(history && { history }), ...(supplier && { supplier_id: supplier }) }, signal);
@@ -154,7 +154,7 @@ export class Payables extends CompanyPanel<State> {
   async pay(v: PaymentInput, operation: string) {
     const { detail } = this.state, value = cents(v.amount);
     if (!this.#ready(operation) || !detail) return;
-    if (value === null || value === '0' || BigInt(value) > BigInt(detail.left) || !day(v.day) || v.day < detail.first || !known(PAID_BY, v.method) || !validReason(v.note, false)) {
+    if (value === null || value === '0' || BigInt(value) > BigInt(detail.left) || !day(v.day) || v.day < detail.first || v.day > this.today || !known(PAID_BY, v.method) || !validReason(v.note, false)) {
       this.message('Confira o valor, que não pode superar o que falta pagar, a data do pagamento e o meio.'); return;
     }
     await this.#write(detail.id, 'pay', { amount_centavos: value, paid_on: v.day, method: v.method, ...(v.note && { note: v.note }) }, operation, 'Pagamento registrado.');

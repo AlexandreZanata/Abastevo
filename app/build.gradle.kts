@@ -297,6 +297,8 @@ if (enterpriseDeviceValidation) {
 }
 
 dependencies {
+    // Update notice dependency review: docs/android/update-notice.md
+    implementation(libs.play.app.update)
     // Rating card dependency review: docs/android/play-rating.md
     implementation(libs.play.review)
     implementation(libs.firebase.messaging)

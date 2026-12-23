@@ -151,8 +151,11 @@ func (f PayableFacts) Admit(in PayableInput) (int64, error) {
 	switch in.Kind {
 	case PayablePayment:
 		amount, ok := advanceAmount(in.Amount)
-		if !ok || amount > f.Owed-f.Paid || !payableMethodKnown(in.Method) || !dayBetween(f.FirstDay, in.PaidOn, f.Today) {
+		if !ok || amount > f.Owed-f.Paid || !payableMethodKnown(in.Method) {
 			return 0, review.ErrInvalid
+		}
+		if err := admitDay(f.FirstDay, in.PaidOn, f.Today); err != nil {
+			return 0, err
 		}
 		return amount, nil
 	case PayableReversal:

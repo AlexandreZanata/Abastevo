@@ -3,6 +3,8 @@
  * Session tokens live exclusively in memory — never localStorage or cookies.
  */
 (() => {
+  const forms = globalThis.consoleForms;
+  const TIMEOUT_MS = 20000;
   const byId = (id) => document.getElementById(id);
   const show = (id, on) => { const n = byId(id); if (n) n.hidden = !on; };
   const setText = (id, value) => { const n = byId(id); if (n) n.textContent = value; };
@@ -35,12 +37,16 @@
     document.dispatchEvent(new CustomEvent('portal:reset'));
   }
   const asked = () => links.find((link) => link.hash === location.hash)?.dataset.page || START;
+  /** The page that just opened starts at its title. */
+  function focusPage() {
+    document.querySelector(currentWorkspace ? `#${page} h2` : '#panel-onboarding h2').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
   function open(name) {
     page = name;
     draw();
     statusBanner('');
-    byId(page).querySelector('h2').focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    focusPage();
   }
   for (const link of links) link.addEventListener('click', (event) => {
     event.preventDefault();
@@ -54,7 +60,92 @@
     if (!el) return;
     el.hidden = !msg;
     el.className = 'notice' + (kind === 'err' ? ' notice-err' : kind === 'warn' ? ' notice-warn' : '');
+    el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
     el.textContent = msg;
+    if (msg && kind === 'err') el.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Shows a field message below its input, or clears it. Returns true while there is an error. */
+  function fieldError(id, message) {
+    const line = byId(id + '-error');
+    line.textContent = message;
+    line.hidden = !message;
+    byId(id).toggleAttribute('data-invalid', Boolean(message));
+    if (message) byId(id).setAttribute('aria-invalid', 'true');
+    else byId(id).removeAttribute('aria-invalid');
+    return Boolean(message);
+  }
+
+  /** Keeps a button busy while its request runs, so a second click sends nothing. */
+  async function busy(button, label, work) {
+    if (button.disabled) return;
+    const text = button.textContent;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = label;
+    // Signing out drops the answer that is on its way, so it frees the button too.
+    let release;
+    const signedOut = new Promise((resolve) => { release = resolve; });
+    document.addEventListener('abastevo:signed-out', release, { once: true });
+    try {
+      await Promise.race([work(), signedOut]);
+    } finally {
+      document.removeEventListener('abastevo:signed-out', release);
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = text;
+    }
+  }
+
+  let pressed = false;
+  const follow = (event) => { pressed = event.type === 'pointerdown'; };
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) document.addEventListener(type, follow, true);
+  /** Runs once the click that is under way has ended: a message that shows up
+   * between press and release moves the button away and the click is lost. */
+  function afterPress(work) {
+    if (pressed) document.addEventListener('pointerup', () => setTimeout(work), { once: true });
+    else setTimeout(work);
+  }
+
+  /**
+   * One form: its fields are checked here first, each message sits below its
+   * field, and a refusal shows beside the button that caused it. The server
+   * code in `refused` names the field a refusal belongs to.
+   */
+  function onSubmit(formId, { rules, label, action, refused = {}, send }) {
+    const form = byId(formId);
+    if (!form) return;
+    const formError = byId(formId + '-error');
+    for (const [id, rule] of Object.entries(rules)) {
+      const field = byId(id);
+      const recheck = () => { if (field.hasAttribute('data-invalid')) fieldError(id, rule()); };
+      field.addEventListener('input', recheck);
+      field.addEventListener('change', () => afterPress(() => { if (field.type !== 'checkbox' && field.value) fieldError(id, rule()); else recheck(); }));
+    }
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      if (button.disabled) return;
+      statusBanner('');
+      formError.textContent = '';
+      const wrong = Object.entries(rules).filter(([id, rule]) => fieldError(id, rule())).map(([id]) => byId(id));
+      if (wrong.length > 0) {
+        (wrong[0].matches('input') ? wrong[0] : wrong[0].querySelector('input')).focus();
+        return;
+      }
+      await busy(button, label, async () => {
+        try {
+          await send();
+        } catch (err) {
+          const message = forms.failure(err, action);
+          if (refused[err.code]) {
+            fieldError(refused[err.code], message);
+            byId(refused[err.code]).focus();
+          } else if (form.closest('[hidden]')) statusBanner(message, 'err');
+          else formError.textContent = message;
+        }
+      });
+    });
   }
 
   async function apiJSON(url, body, allowAnonymous = false) {
@@ -63,17 +154,22 @@
       credentials: 'omit',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout?.(TIMEOUT_MS),
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
     };
     const res = await fetch(url, opts);
     if (res.status === 204) return null;
-    const data = await res.json().catch(() => null);
+    const data = await res.json().catch((err) => {
+      if (res.ok) throw err;
+      return null;
+    });
     if (!res.ok) {
       const code = (data && data.error && data.error.code) || ('http_' + res.status);
       const err = new Error(code);
       err.status = res.status;
       err.code = code;
+      err.retryAfter = res.headers.get('Retry-After');
       if (!allowAnonymous && res.status === 401) {
         session = null;
         renderSignedOut();
@@ -84,7 +180,7 @@
   }
 
   async function devPost(op, extra = {}) {
-    if (!session) throw new Error('unauthorized');
+    if (!session) throw Object.assign(new Error('unauthorized'), { status: 401, code: 'developer.unauthorized' });
     const owner = session;
     const data = await apiJSON('/v1/developer/' + op, { ...session, ...extra });
     // An answer for somebody who has signed out goes nowhere: it may hold a key.
@@ -117,10 +213,32 @@
       if (terms) {
         setText('terms-version-label', terms.version);
         setText('terms-sha-label', terms.sha256);
-        setText('terms-preview-text', terms.text);
+        renderTerms(terms.text);
       }
     } catch {
-      statusBanner('A API comercial ainda não está habilitada neste ambiente (ANPFUEL_DATA_API_ENABLED=false). Use o Playground para explorar os contratos.', 'warn');
+      statusBanner('O serviço da Abastevo API não respondeu. Tente de novo em alguns minutos. O Playground continua disponível.', 'warn');
+    }
+  }
+
+  /** Same words as the accepted text; only the layout changes. */
+  function renderTerms(text) {
+    const body = byId('terms-body');
+    const add = (tag, value, className = '') => {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      if (className) node.className = className;
+      body.appendChild(node);
+    };
+    const parsed = forms.parseTerms(text);
+    body.textContent = '';
+    if (!parsed) {
+      add('p', text, 'terms-plain');
+      return;
+    }
+    add('p', parsed.title, 'terms-title');
+    for (const { number, heading, body: words } of parsed.items) {
+      add('h4', `${number}. ${heading}`);
+      add('p', words);
     }
   }
 
@@ -134,13 +252,15 @@
         draw();
         show('panel-onboarding', true);
         show('panel-workspace', false);
-        byId('btn-create-ws').disabled = !freeSignupEnabled;
-        if (!freeSignupEnabled) {
-          statusBanner('Cadastro self-service temporariamente fechado neste ambiente.', 'warn');
+        if (!terms) await loadCatalogAndTerms();
+        byId('btn-create-ws').disabled = Boolean(terms) && !freeSignupEnabled;
+        if (terms && !freeSignupEnabled) {
+          statusBanner('O cadastro de novos workspaces está fechado no momento.', 'warn');
         }
         return;
       }
-      statusBanner('Erro ao consultar workspace: ' + err.code, 'err');
+      if (session) show('panel-auth', !currentWorkspace);
+      statusBanner(forms.failure(err), 'err');
       return;
     }
     show('panel-onboarding', false);
@@ -152,15 +272,14 @@
     setText('ws-plan', currentWorkspace.plan_code.toUpperCase());
     setText('ws-state', currentWorkspace.state);
 
-    const [keysRes, usage, billing] = await Promise.all([
-      devPost('keys/list'),
-      devPost('usage/read'),
-      devPost('billing/status'),
+    // One panel that fails does not hide the others.
+    const panels = await Promise.allSettled([
+      devPost('keys/list').then((res) => renderKeys((res && res.keys) || [])),
+      devPost('usage/read').then(renderUsage),
+      devPost('billing/status').then(renderBilling),
     ]);
-
-    renderKeys((keysRes && keysRes.keys) || []);
-    renderUsage(usage);
-    renderBilling(billing);
+    const failed = panels.find((panel) => panel.status === 'rejected');
+    if (failed) statusBanner(`Parte do painel não carregou. ${forms.failure(failed.reason)}`, 'err');
   }
 
   function renderKeys(keys) {
@@ -171,7 +290,7 @@
       const td = document.createElement('td');
       td.colSpan = 5;
       td.className = 'muted';
-      td.textContent = 'Nenhuma chave emitida ainda. Crie sua primeira chave acima.';
+      td.textContent = 'Nenhuma chave emitida ainda. Crie a primeira no formulário abaixo.';
       tr.appendChild(td);
       body.appendChild(tr);
       return;
@@ -195,15 +314,15 @@
         revBtn.type = 'button';
         revBtn.className = 'btn btn-danger btn-sm';
         revBtn.textContent = 'Revogar';
-        revBtn.addEventListener('click', async () => {
+        revBtn.addEventListener('click', () => busy(revBtn, 'Revogando…', async () => {
           try {
             await devPost('keys/revoke', { key_id: k.id });
             statusBanner('Chave revogada imediatamente.', 'info');
             await refreshDashboard();
           } catch (err) {
-            statusBanner('Falha ao revogar chave: ' + err.code, 'err');
+            statusBanner(forms.failure(err, 'revoke'), 'err');
           }
-        });
+        }));
         actTd.appendChild(revBtn);
       } else {
         actTd.textContent = '—';
@@ -273,83 +392,131 @@
     }
   }
 
-  byId('form-login')?.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    statusBanner('');
-    const raw = byId('login-key').value.trim().replace(/[ _-]/g, '');
-    byId('login-key').value = '';
-    try {
-      const reply = await apiJSON('/v1/accounts/keys/login', { account_key: raw, purpose: 'company_web' }, true);
+  onSubmit('form-login', {
+    rules: { 'login-key': () => forms.accountKeyError(byId('login-key').value) },
+    label: 'Entrando…',
+    refused: { 'account.key-invalid': 'login-key', 'account.bad-body': 'login-key' },
+    send: async () => {
+      const key = forms.accountKey(byId('login-key').value);
+      const reply = await apiJSON('/v1/accounts/keys/login', { account_key: key, purpose: 'company_web' }, true);
+      byId('login-key').value = '';
       session = { family_id: reply.session.family_id, access_token: reply.session.access_token };
       draw();
       await refreshDashboard();
-      const title = document.querySelector(currentWorkspace ? `#${page} h2` : '#panel-onboarding h2');
-      title?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
-    } catch (err) {
-      statusBanner('Falha no login (' + err.code + '). Verifique sua chave de conta Abastevo.', 'err');
-    }
+      focusPage();
+    },
   });
 
-  byId('form-create-account')?.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    statusBanner('');
-    const username = byId('signup-username').value.trim().toLowerCase();
-    try {
-      const data = await apiJSON('/v1/accounts/keys', { username }, true);
+  onSubmit('form-create-account', {
+    rules: { 'signup-username': () => forms.usernameError(byId('signup-username').value) },
+    label: 'Criando conta…',
+    action: 'account',
+    refused: {
+      'account.username-taken': 'signup-username',
+      'account.username-invalid': 'signup-username',
+      'account.bad-body': 'signup-username',
+    },
+    send: async () => {
+      const data = await apiJSON('/v1/accounts/keys', { username: forms.username(byId('signup-username').value) }, true);
       byId('created-account-key').value = data.account_key;
+      byId('signup-username').value = '';
       show('created-account-box', true);
-      statusBanner('Conta criada! Guarde sua chave de conta em local seguro e use-a acima para entrar.', 'info');
-    } catch (err) {
-      statusBanner('Não foi possível criar conta (' + err.code + ').', 'err');
-    }
+      byId('created-account-key').focus();
+      statusBanner('Conta criada! Guarde a chave em local seguro e use-a em "Entrar com chave de conta Abastevo".', 'info');
+    },
   });
 
-  byId('form-workspace')?.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (!terms) {
-      statusBanner('Termos indisponíveis no momento.', 'err');
-      return;
-    }
-    if (!byId('ws-terms-check').checked) {
-      statusBanner('Confirme a leitura dos Termos de Uso da Abastevo API.', 'warn');
-      return;
-    }
-    try {
-      await devPost('workspace/create', {
-        name: byId('ws-input-name').value.trim(),
-        cnpj: byId('ws-input-cnpj').value.trim(),
-        use_case: byId('ws-input-usecase').value,
-        terms_version: terms.version,
-        terms_sha256: terms.sha256,
-      });
+  onSubmit('form-workspace', {
+    rules: {
+      'ws-input-name': () => forms.workspaceNameError(byId('ws-input-name').value),
+      'ws-input-cnpj': () => forms.cnpjError(byId('ws-input-cnpj').value),
+      'ws-terms-check': () => (byId('ws-terms-check').checked ? '' : 'Leia os termos e marque o aceite para continuar.'),
+    },
+    label: 'Criando workspace…',
+    action: 'workspace',
+    refused: {},
+    send: async () => {
+      if (!terms) {
+        await loadCatalogAndTerms();
+        byId('ws-terms-check').checked = false;
+        fieldError('ws-terms-check', terms
+          ? 'Os termos carregaram agora. Leia e marque o aceite para continuar.'
+          : 'Os termos não carregaram. Tente de novo em alguns minutos.');
+        return;
+      }
+      const accepted = terms.sha256;
+      let done = 'Workspace criado. Emita a sua primeira chave.';
+      try {
+        await devPost('workspace/create', {
+          name: byId('ws-input-name').value.trim(),
+          cnpj: byId('ws-input-cnpj').value.trim(),
+          use_case: byId('ws-input-usecase').value,
+          terms_version: terms.version,
+          terms_sha256: accepted,
+        });
+      } catch (err) {
+        if (err.code === 'developer.invalid_input') await loadCatalogAndTerms();
+        if (terms.sha256 !== accepted) {
+          byId('ws-terms-check').checked = false;
+          fieldError('ws-terms-check', 'Os termos mudaram agora. Leia e marque o aceite de novo.');
+          return;
+        }
+        // An earlier try that got no answer may have created it: open it.
+        if (err.code !== 'developer.conflict') throw err;
+        done = 'Esta conta já tinha um workspace. Ele está aberto aqui.';
+      }
       page = 'chaves';
+      statusBanner(done, 'info');
       await refreshDashboard();
-      statusBanner('Workspace criado. Emita a sua primeira chave.', 'info');
-    } catch (err) {
-      statusBanner('Erro ao criar workspace: ' + err.code, 'err');
-    }
+      focusPage();
+    },
   });
 
-  byId('form-issue-key')?.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    show('issued-key-box', false);
-    const label = byId('key-label').value.trim();
-    const allowlistRaw = byId('key-allowlist').value.trim();
-    const allowlist = allowlistRaw ? allowlistRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
-    const scopes = [];
-    document.querySelectorAll('input[name="scope"]:checked').forEach((c) => scopes.push(c.value));
-    try {
-      const res = await devPost('keys/issue', { label, scopes, ip_allowlist: allowlist, expires_days: 365 });
+  const chosenScopes = () => [...document.querySelectorAll('input[name="scope"]:checked')].map((box) => box.value);
+
+  onSubmit('form-issue-key', {
+    rules: {
+      'key-label': () => forms.labelError(byId('key-label').value),
+      // The server reads an empty list as "every scope", which is not what the person chose.
+      'key-scopes': () => (chosenScopes().length > 0 ? '' : 'Marque pelo menos um escopo.'),
+      'key-allowlist': () => forms.allowlistError(byId('key-allowlist').value),
+    },
+    label: 'Emitindo chave…',
+    action: 'key',
+    send: async () => {
+      show('issued-key-box', false);
+      const res = await devPost('keys/issue', {
+        label: byId('key-label').value.trim(),
+        scopes: chosenScopes(),
+        ip_allowlist: forms.allowlist(byId('key-allowlist').value),
+        expires_days: 365,
+      }).catch((err) => {
+        if (!err.status) void refreshDashboard();
+        throw err;
+      });
       byId('issued-key-secret').value = res.bearer;
+      setText('btn-copy-secret', 'Copiar');
       show('issued-key-box', true);
+      // The box sits above the form, and the key shows only once.
+      byId('issued-key-secret').focus();
       byId('key-label').value = '';
       byId('key-allowlist').value = '';
       await refreshDashboard();
-    } catch (err) {
-      statusBanner('Erro ao emitir chave: ' + err.code, 'err');
-    }
+    },
   });
+
+  function openStripe(button, op, body, prefix) {
+    return busy(button, 'Abrindo…', async () => {
+      statusBanner('');
+      try {
+        const res = await devPost(op, body);
+        if (!res?.url?.startsWith(prefix)) throw new Error('unexpected address');
+        window.location.assign(res.url);
+      } catch (err) {
+        statusBanner(forms.failure(err, op), 'err');
+      }
+    });
+  }
 
   byId('btn-copy-secret')?.addEventListener('click', async () => {
     try {
@@ -361,28 +528,11 @@
   });
 
   document.querySelectorAll('[data-upgrade-plan]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      try {
-        const res = await devPost('billing/checkout', { plan_code: btn.dataset.upgradePlan });
-        if (res && res.url && res.url.startsWith('https://buy.stripe.com/')) {
-          window.location.assign(res.url);
-        }
-      } catch (err) {
-        statusBanner('Checkout indisponível: ' + err.code, 'err');
-      }
-    });
+    // The backend answers the same payment link until it is paid, so trying again never charges twice.
+    btn.addEventListener('click', () => openStripe(btn, 'billing/checkout', { plan_code: btn.dataset.upgradePlan }, 'https://buy.stripe.com/'));
   });
 
-  byId('btn-portal')?.addEventListener('click', async () => {
-    try {
-      const res = await devPost('billing/portal');
-      if (res && res.url && res.url.startsWith('https://billing.stripe.com/')) {
-        window.location.assign(res.url);
-      }
-    } catch (err) {
-      statusBanner('Portal de cobrança indisponível: ' + err.code, 'err');
-    }
-  });
+  byId('btn-portal')?.addEventListener('click', () => openStripe(byId('btn-portal'), 'billing/portal', {}, 'https://billing.stripe.com/'));
 
   byId('btn-logout')?.addEventListener('click', async () => {
     try { await devPost('logout'); } catch { /* ignore */ }

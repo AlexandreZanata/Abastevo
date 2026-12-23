@@ -91,12 +91,15 @@
           <div id="editor" hidden>
             <h2>Preparar edição</h2>
             <p id="slots"></p>
-            <form id="edit" autocomplete="off">
-              <label>Nome da marca na arte
-                <input type="text" id="brand" minlength="2" maxlength="40" placeholder="Nome do seu portal ou rádio" required aria-describedby="brand-help">
-              </label>
-              <small id="brand-help">De 2 a 40 caracteres. Use letras, números, espaços simples ou &amp; . , ' ( ) -</small>
-              <label class="choice" id="lock-label"><input type="checkbox" id="lock"><span id="lock-message"></span></label>
+            <form id="edit" autocomplete="off" novalidate>
+              <div>
+                <label>Nome da marca na arte
+                  <input type="text" id="brand" maxlength="120" placeholder="Nome do seu portal ou rádio" required aria-describedby="brand-error brand-help">
+                </label>
+                <p id="brand-error" class="field-error"></p>
+                <small id="brand-help">De 2 a 40 caracteres. Use letras, números, espaços simples ou &amp; . , ' ( ) -</small>
+              </div>
+              <div id="lock-label"><label class="choice"><input type="checkbox" id="lock" aria-describedby="lock-error"><span id="lock-message"></span></label><p id="lock-error" class="field-error"></p></div>
               <button type="submit" class="btn-dark" id="generate">Gerar edição</button>
             </form>
             <p id="issue-status" role="status"></p>
@@ -150,44 +153,51 @@
           <h2 id="account-title">Acesse sua redação</h2>
           <p class="pa-muted">Use a mesma chave do Abastevo em todas as visitas. Guarde-a em um local seguro e nunca a envie ao suporte. A sessão dura 15 minutos.</p>
           <div id="auth" hidden>
-            <form id="login" autocomplete="off">
-              <label>Chave da conta
-                <input type="password" id="key" autocapitalize="none" autocomplete="off" spellcheck="false" minlength="32" maxlength="96" required aria-describedby="key-help">
-              </label>
-              <small id="key-help">Cole os 32 caracteres da chave, com ou sem os espaços exibidos no aplicativo.</small>
+            <form id="login" autocomplete="off" novalidate>
+              <div>
+                <label>Chave da conta
+                  <input type="password" id="key" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="256" required aria-describedby="key-error key-help">
+                </label>
+                <p id="key-error" class="field-error"></p>
+                <small id="key-help">Cole os 32 caracteres da chave, com ou sem os espaços exibidos no aplicativo.</small>
+              </div>
               <button type="submit" class="btn-dark">Entrar com a chave</button>
             </form>
             <details id="signup">
               <summary>Criar conta gratuita</summary>
-              <form id="create" autocomplete="off">
-                <label>Nome de usuário público
-                  <input type="text" id="username" minlength="3" maxlength="20" required pattern="[A-Za-z][A-Za-z0-9]{2,19}" autocapitalize="none" spellcheck="false" aria-describedby="user-help">
-                </label>
-                <small id="user-help">3 a 20 letras sem acento ou números. Comece com uma letra. Evite dados pessoais.</small>
-                <label class="choice"><input type="checkbox" id="agree" required><span>Li os <a href="/termos/" target="_blank" rel="noopener">termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener">política de privacidade</a>.</span></label>
+              <form id="create" autocomplete="off" novalidate>
+                <div>
+                  <label>Nome de usuário público
+                    <input type="text" id="username" maxlength="64" required autocapitalize="none" spellcheck="false" aria-describedby="username-error user-help">
+                  </label>
+                  <p id="username-error" class="field-error"></p>
+                  <small id="user-help">De 3 a 20 letras sem acento e números. Comece com uma letra e evite dados pessoais.</small>
+                </div>
+                <div><label class="choice"><input type="checkbox" id="agree" required aria-describedby="agree-error"><span>Li e aceito os <a href="/termos/" target="_blank" rel="noopener">termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener">política de privacidade</a>.</span></label><p id="agree-error" class="field-error"></p></div>
                 <button class="text-link" type="submit">Criar conta e obter chave</button>
               </form>
             </details>
           </div>
-          <form id="created" hidden autocomplete="off">
+          <form id="created" hidden autocomplete="off" novalidate>
             <p><strong>Guarde sua chave agora.</strong> Este é o único momento em que ela será exibida. Sem a chave você pode perder o acesso à conta e à assinatura.</p>
             <label>Chave de acesso<input type="text" readonly id="new-key" spellcheck="false" autocomplete="off"></label>
-            <label class="choice"><input type="checkbox" id="saved" required><span>Salvei minha chave em local seguro.</span></label>
+            <button type="button" id="copy-key" class="text-link">Copiar chave</button>
+            <div><label class="choice"><input type="checkbox" id="saved" required aria-describedby="saved-error"><span>Salvei minha chave em local seguro.</span></label><p id="saved-error" class="field-error"></p></div>
             <button type="submit" class="btn-dark">Entrar na nova conta</button>
           </form>
           <div id="member" hidden>
             <p><strong id="member-name"></strong></p>
-            <p id="membership"></p>
-            <div class="lp-actions">
+            <p id="membership" role="status"></p>
+            <div class="lp-actions" id="member-actions">
               <a href="#editor" id="go-editor" class="btn-dark" hidden>Preparar edição</a>
               <button id="refresh" type="button" class="text-link">Atualizar status</button>
               <button id="logout" type="button" class="text-link">Sair</button>
             </div>
             <button class="text-link" id="manage" type="button" hidden>Gerenciar assinatura</button>
-            <form id="purchase" hidden autocomplete="off">
+            <form id="purchase" hidden autocomplete="off" novalidate>
               <p>A Stripe cobra R$ 49,90 no cartão na compra e a cada mês até você cancelar. Consulte faturas e cancele em “Gerenciar assinatura”.</p>
-              <label id="retry" class="choice" hidden><input type="checkbox" id="unpaid"><span>Conferi que a compra anterior não foi paga. Quero retomar o pagamento.</span></label>
-              <label class="choice"><input type="checkbox" id="accept" required><span>Conferi a cobertura, o preço e os limites. Aceito a renovação mensal e os <a href="/termos/#pauta" target="_blank" rel="noopener">termos do Pauta</a>.</span></label>
+              <div id="retry" hidden><label class="choice"><input type="checkbox" id="unpaid" aria-describedby="unpaid-error"><span>Conferi que a compra anterior não foi paga. Quero retomar o pagamento.</span></label><p id="unpaid-error" class="field-error"></p></div>
+              <div><label class="choice"><input type="checkbox" id="accept" required aria-describedby="accept-error"><span>Conferi a cobertura, o preço e os limites. Aceito a renovação mensal e os <a href="/termos/#pauta" target="_blank" rel="noopener">termos do Pauta</a>.</span></label><p id="accept-error" class="field-error"></p></div>
               <button type="submit" id="checkout" class="btn-dark">Assinar por R$ 49,90/mês</button>
             </form>
             <p id="handoff" hidden>
@@ -199,9 +209,9 @@
           <details id="referral" hidden>
             <summary>Tenho uma indicação</summary>
             <p id="suggestion" hidden></p>
-            <label>Código de indicação<input type="text" id="code" maxlength="24" autocomplete="off" spellcheck="false"></label>
+            <div><label>Código de indicação<input type="text" id="code" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="code-error"></label><p id="code-error" class="field-error"></p></div>
             <small>Ao indicar o código na assinatura, o parceiro poderá receber uma comissão. O preço não muda. Se preferir, aceite um cookie de indicação por 30 dias neste navegador.</small>
-            <label class="choice"><input type="checkbox" id="consent"><span>Autorizo salvar este código por 30 dias.</span></label>
+            <div><label class="choice"><input type="checkbox" id="consent" required aria-describedby="consent-error"><span>Autorizo salvar este código por 30 dias.</span></label><p id="consent-error" class="field-error"></p></div>
             <div class="lp-actions">
               <button type="button" id="remember" class="text-link">Salvar indicação</button>
               <button type="button" id="forget" class="text-link">Apagar indicação</button>
@@ -209,7 +219,7 @@
             <p role="status" id="referral-status"></p>
           </details>
           <p role="status" id="account-status"></p>
-          <p id="billing-help" class="pa-muted">Já houve cobrança e você está sem acesso? Confira o recibo no e-mail da compra e procure o <a href="/termos/#pauta">atendimento</a> antes de pagar de novo.</p>
+          <p id="billing-help" class="pa-muted">Já houve cobrança e você está sem acesso? Confira o recibo no e-mail da compra e procure o <a href="/termos/#pauta" target="_blank" rel="noopener">atendimento</a> antes de pagar de novo.</p>
           <noscript><p>O acesso à conta requer JavaScript.</p></noscript>
         </div>
       </section>
@@ -228,7 +238,7 @@
               <div class="faq-content"><p>Revise o material, preserve o período, a amostra e os créditos. O QR Code abre a consulta da cidade, que pode exibir uma semana mais recente. Você escolhe quando e onde publicar.</p></div>
             </details>
             <details class="faq-item"><summary class="faq-summary">Como conferir uma cobrança ou cancelar a renovação?</summary>
-              <div class="faq-content"><p id="cancel-help">Entre com a chave usada na compra e escolha “Gerenciar assinatura”. No portal da Stripe, use o e-mail do pagamento e confirme que a assinatura é <strong>Abastevo Pauta</strong> antes de cancelar. Se aparecer outro produto, houver duplicidade ou você não conseguir entrar, procure o <a href="/termos/#pauta">atendimento</a>. Nunca compartilhe a chave da conta, códigos de acesso ou dados do cartão.</p></div>
+              <div class="faq-content"><p id="cancel-help">Entre com a chave usada na compra e escolha “Gerenciar assinatura”. No portal da Stripe, use o e-mail do pagamento e confirme que a assinatura é <strong>Abastevo Pauta</strong> antes de cancelar. Se aparecer outro produto, houver duplicidade ou você não conseguir entrar, procure o <a href="/termos/#pauta" target="_blank" rel="noopener">atendimento</a>. Nunca compartilhe a chave da conta, códigos de acesso ou dados do cartão.</p></div>
             </details>
           </div>
         </div>

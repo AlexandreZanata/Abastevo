@@ -171,6 +171,7 @@ internal fun PremiumNoticeCard(
         -> onRetry to R.string.action_retry
         PremiumNotice.PURCHASE_RETRY -> onRetryVerification to R.string.action_retry
         PremiumNotice.PURCHASE_ALREADY_OWNED -> onRestore to R.string.premium_restore
+        PremiumNotice.RESTORE_RETRY -> onRestore to R.string.action_retry
         else -> null to R.string.action_retry
     }
     Card(

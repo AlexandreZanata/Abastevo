@@ -4,6 +4,10 @@ import {
   type Comparison, type Fuel, type Proposal, type Status, type Vehicle,
 } from './revendas-model.js';
 import { draw, pdf, png } from './revendas-file.js';
+import {
+  accountKey, accountKeyError, call, checked, CLOCK, copyKey, Failure, failure, fieldError, focusField, guard, keyWarning,
+  nameError, Notice, refusedField, statusLine, tidyName, username, usernameError, type Action,
+} from './account-forms.js';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = (id: string) => el<HTMLInputElement>(id);
@@ -12,7 +16,6 @@ const show = (id: string, visible: boolean) => { el(id).hidden = !visible; };
 const text = (id: string, value: string) => { el(id).textContent = value; };
 const focus = (id: string) => { el(id).focus({ preventScroll: true }); el(id).scrollIntoView({ block: 'start' }); };
 const onClick = (id: string, action: () => void) => { el(id).onclick = action; };
-const normalize = (name: string) => name.normalize('NFC').trim().replace(/ +/g, ' ');
 const fields = el<HTMLFormElement>('compare');
 const card = el<HTMLCanvasElement>('card');
 const brand = input('brand');
@@ -24,7 +27,7 @@ const sample: Comparison = {
 type Proof = { family_id: string; access_token: string };
 let session: Proof | undefined;
 let status: Status | undefined;
-let sales = false;
+let sales: boolean | undefined;
 let expires = 0;
 let expiryTimer = 0;
 let busy: AbortController | undefined;
@@ -34,28 +37,12 @@ let issued: Proposal | undefined;
 let image: File | undefined;
 let touched = false;
 
-class Failure extends Error {
-  constructor(readonly status: number) { super('Revendas request failed'); }
-}
-
-async function request(route: string, data?: object, signal?: AbortSignal, keepalive = false): Promise<unknown> {
-  const response = await fetch('/v1/' + route, {
-    method: data ? 'POST' : 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
-    referrerPolicy: 'no-referrer', signal, keepalive, headers: data ? { 'Content-Type': 'application/json' } : {},
-    body: data ? JSON.stringify(data) : undefined,
-  });
-  if (!response.ok) throw new Failure(response.status);
-  const result = response.status === 204 ? undefined : await response.json();
-  if (signal?.aborted) throw new Error('Cancelled');
-  return result;
-}
-
-async function read(route: string) {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
-  try { return await request('revendas/' + route, undefined, controller.signal); }
-  finally { clearTimeout(timer); }
-}
+const line = statusLine('account-message');
+const say = line.say;
+const warnKey = keyWarning();
+const request = (route: string, data?: object, signal?: AbortSignal, keepalive = false) =>
+  call(route, data, { credentials: 'omit', signal, keepalive });
+const read = (route: string) => call('revendas/' + route, undefined, { credentials: 'omit', limit: 12000 });
 
 function clearCopy(prefix: string) {
   show(prefix + '-fallback', false);
@@ -102,36 +89,40 @@ function review() {
 
 function validate(): Comparison | undefined {
   let error = '';
-  function field<T>(id: string, parse: (value: string) => T, message: string) {
-    const control = input(id);
-    control.removeAttribute('aria-invalid');
-    control.removeAttribute('aria-describedby');
-    try { return parse(control.value); }
-    catch {
-      control.setAttribute('aria-invalid', 'true');
-      control.setAttribute('aria-describedby', 'invalid');
-      if (!error) error = message;
+  function field<T>(id: string, parse: (value: string) => T, message: string, empty: string, label = '') {
+    const { value } = input(id);
+    try {
+      const result = parse(value);
+      fieldError(id, '');
+      return result;
+    } catch {
+      const line = value.trim() ? message : empty;
+      fieldError(id, line);
+      if (!error) error = label + line;
       return undefined;
     }
   }
   const km = field('km', raw => {
     check(/^\d{1,5}$/.test(raw) && Number(raw) > 0 && Number(raw) <= 30000);
     return Number(raw);
-  }, 'Informe de 1 a 30.000 km por mês, sem ponto ou vírgula.');
+  }, 'Informe de 1 a 30.000 km por mês, sem ponto ou vírgula.', 'Digite quantos km você roda por mês, de 1 a 30.000.');
   function vehicle(key: 'a' | 'b'): Vehicle | undefined {
-    const label = 'Veículo ' + key.toUpperCase() + ' · ';
+    const label = 'Veículo ' + key.toUpperCase() + ': ';
     const fuel = input(key + '-fuel').value as Fuel;
     text(key + '-price-label', 'Preço (R$/' + unit(fuel) + ')');
     text(key + '-eff-label', 'Consumo (km/' + unit(fuel) + ')');
+    const typed = input(key + '-name').value;
     const name = field(key + '-name', raw => {
-      const n = normalize(raw);
+      const n = tidyName(raw);
       check(validName(n, false));
       return n;
-    }, label + 'use um nome de até 60 caracteres, com letras ou números.');
+    }, nameError(typed, 1, 60, "&.,'()+/:-"), 'Digite o nome do veículo.', label);
     const efficiency = field(key + '-eff', v => parseAmount(v, 30000),
-      label + 'informe de 0,01 a 300,00 km/' + unit(fuel) + ', com até duas casas decimais.');
+      'Informe de 0,01 a 300,00 km/' + unit(fuel) + ', com até duas casas decimais.',
+      'Digite quantos km o veículo faz com 1 ' + unit(fuel) + '.', label);
     const price = field(key + '-price', v => parseAmount(v, 9999),
-      label + 'informe de R$ 0,01 a R$ 99,99 por ' + unit(fuel) + ', com até duas casas decimais.');
+      'Informe de R$ 0,01 a R$ 99,99 por ' + unit(fuel) + ', com até duas casas decimais.',
+      'Digite o preço de 1 ' + unit(fuel) + '.', label);
     if (name && efficiency && price) return { name, fuel, efficiency, price };
   }
   const a = vehicle('a');
@@ -224,6 +215,32 @@ onClick('reset', () => {
 });
 onClick('restore', () => { if (shared) fill(shared.comparison); });
 
+async function openProposal(id: string) {
+  const example = ' A simulação abaixo é apenas um exemplo.';
+  show('received', true);
+  show('received-retry', false);
+  text('received-title', 'Carregando a proposta…');
+  if (!validID(id)) {
+    text('received-title', 'Este link está incompleto. Abra de novo o link ou o QR Code enviado pela loja.' + example);
+    return;
+  }
+  try {
+    const p = parseProposal(await read('proposals/' + id));
+    check(id === p.id);
+    if (Date.parse(p.expires_at) <= Date.now()) throw new Failure(404);
+    shared = p;
+    text('form-hint-label', 'Valores informados pela loja. Altere para testar sua rotina.');
+  } catch (error) {
+    if (error instanceof Failure && [400, 404, 410].includes(error.status)) {
+      text('received-title', 'Este link pode ter expirado ou foi removido pela loja. Peça um novo.' + example);
+      return;
+    }
+    text('received-title', 'A proposta não abriu. ' + failure(error) + example);
+    show('received-retry', true);
+    onClick('received-retry', () => void openProposal(id).then(() => { if (shared) fill(shared.comparison); }));
+  }
+}
+
 async function loadPublic() {
   const args = new URLSearchParams(location.search);
   const id = args.get('p');
@@ -235,23 +252,34 @@ async function loadPublic() {
       'Aguarde a confirmação da Stripe. Atualize o status ou entre com sua chave. Se já pagou, não pague outra vez.');
     history.replaceState(null, '', location.pathname + '#account');
   }
-  if (id !== null) {
-    show('received', true);
-    text('received-title', 'Carregando a proposta…');
-    try {
-      check(validID(id) && args.getAll('p').length === 1);
-      const p = parseProposal(await read('proposals/' + id));
-      check(id === p.id && Date.parse(p.expires_at) > Date.now());
-      shared = p;
-      text('form-hint-label', 'Valores informados pela loja. Altere para testar sua rotina.');
-    } catch {
-      text('received-title', 'Não foi possível abrir o link. Ele pode estar expirado ou removido. A simulação abaixo é apenas um exemplo.');
-    }
-  }
+  if (id !== null) await openProposal(args.getAll('p').length === 1 ? id : '');
   if (!touched) fill(shared?.comparison ?? sample);
   fields.inert = false;
   if (payment) el('account').scrollIntoView();
 }
+
+const loginForm = guard({ key: () => accountKeyError(input('key').value) });
+const createForm = guard({
+  username: () => usernameError(input('username').value),
+  agree: checked('agree', 'Leia os termos e marque o aceite para continuar.'),
+});
+const createdForm = guard({ saved: checked('saved', 'Copie a chave e confirme que ela está guardada para continuar.') });
+const purchaseForm = guard({
+  unpaid: checked('unpaid', 'Confirme que a compra anterior não foi paga. Se já pagou, atualize o status.'),
+  accept: checked('accept', 'Marque o aceite do valor e da renovação mensal para continuar.'),
+});
+const generateForm = guard({
+  brand: () => nameError(brand.value, 2, 50, "&.,'()-"),
+  lock: checked('lock', 'Confirme o nome da loja para gerar a proposta.'),
+  consent: checked('consent', 'Autorize a publicação para gerar o link.'),
+});
+const removeForm = guard({ 'old-url': () => {
+  const url = input('old-url').value.trim();
+  if (!url) return 'Cole o link da proposta que será removida.';
+  const id = url.slice(-36);
+  return validID(id) && url === 'https://abastevo.com.br/revendas/?p=' + id ? '' :
+    'Cole o link completo da proposta, como https://abastevo.com.br/revendas/?p=…';
+} });
 
 function clearStripe() {
   link('stripe').removeAttribute('href');
@@ -266,14 +294,15 @@ function clearAccount() {
   brand.readOnly = false;
   text('membership', '');
   input('old-url').value = '';
-  text('old-message', '');
+  for (const form of [purchaseForm, generateForm, removeForm]) form.clear();
   text('review', '');
   el('records').replaceChildren();
   for (const id of ['purchase', 'generate', 'history', 'manage']) show(id, false);
   input('lock').checked = input('consent').checked = false;
   text('go-store', 'Criar proposta da loja ↓');
 }
-function exit(message: string) {
+/** Ends the session. Only leaving on purpose also erases the comparison. */
+function exit(message: string, forget = false) {
   const proof = session;
   session = undefined;
   busy?.abort();
@@ -281,17 +310,19 @@ function exit(message: string) {
   clearTimeout(expiryTimer);
   clearAccount();
   for (const id of ['new-key','key','username']) input(id).value = '';
+  for (const form of [loginForm, createForm, createdForm]) form.clear();
+  warnKey(false);
   input('saved').checked = input('agree').checked = false;
   el<HTMLDetailsElement>('signup').open = false;
   show('auth', true);
   show('member', false);
   show('created', false);
   text('alias', '');
-  text('account-message', message);
+  say(message);
   if (proof) {
-    fill(shared?.comparison ?? sample);
+    if (forget) fill(shared?.comparison ?? sample);
     void request('revendas/logout', proof, undefined, true).catch(() => {
-      if (!session) text('account-message', 'Sessão local encerrada. Não foi possível confirmar a saída no servidor.');
+      if (!session) say('Sessão local encerrada. Não foi possível confirmar a saída no servidor.');
     });
   }
   lockActions(false);
@@ -310,50 +341,65 @@ function scheduleExpiry() {
   const end = status?.active ? Math.min(expires, Date.parse(status.end)) : expires;
   expiryTimer = window.setTimeout(() => exit('Sua sessão ou o período pago terminou. Entre de novo.'), Math.max(0, end - Date.now()));
 }
+const ACTIONS: Record<string, Action> = { create: 'create', purchase: 'checkout', manage: 'portal' };
 function message(error: unknown, operation: string) {
-  if (error instanceof Failure) {
-    if (error.status === 401) return 'Chave inválida ou sessão expirada. Entre novamente.';
-    if (error.status === 429) return 'Limite temporário de solicitações. Tente novamente mais tarde.';
-    if (error.status === 409 && operation === 'create') return 'Nome de usuário indisponível. Escolha outro.';
-    if (error.status === 400) return 'Verifique os campos e o formato dos nomes antes de tentar novamente.';
-    if ([403,409].includes(error.status)) return 'O acesso ou a marca mudou. Atualize o status antes de continuar.';
+  const status = error instanceof Failure ? error.status : 0;
+  if (operation === 'generate') {
+    if (status === 400) return 'O servidor não aceitou o nome da loja ou os dados da comparação. Confira os campos e tente de novo.';
+    if (status === 403) return 'A assinatura não está ativa. Atualize o status para conferir o período pago.';
+    if (status === 409) return 'O nome da loja deste período mudou em outro acesso. Atualize o status para ver o nome confirmado.';
+    if (status !== 429) return 'Proposta não confirmada. Atualize o status e confira as propostas recentes antes de tentar outra vez.';
   }
-  if (operation === 'generate') return 'Proposta não confirmada. Atualize o status e confira as propostas recentes antes de tentar outra vez.';
-  return 'Não foi possível concluir. Confira a conexão e tente novamente.';
+  const text = failure(error, ACTIONS[operation]);
+  if (session && ['login', 'created'].includes(operation)) return 'Você entrou, mas a assinatura não foi conferida. ' + text;
+  return operation === 'created' ? text + ' Sua chave continua na tela.' : text;
 }
 
 type Task = (signal: AbortSignal) => Promise<void>;
-async function run(operation: string, action: Task) {
+async function run(operation: string, beside: string, action: Task) {
   if (busy) return;
   const controller = new AbortController();
+  let refused = '';
   busy = controller;
-  const timeout = window.setTimeout(() => controller.abort(), 20000);
   lockActions(true);
-  text('account-message', operation === 'generate' ? 'Preparando sua proposta…' : 'Aguarde…');
+  line.beside(el(beside));
+  const waiting = operation === 'generate' ? 'Preparando sua proposta…' : 'Aguarde…';
+  say(waiting);
   try {
     await action(controller.signal);
-    if (busy === controller && el('account-message').textContent === 'Aguarde…') text('account-message', '');
+    if (busy === controller && el('account-message').textContent === waiting) say('');
   } catch (error) {
     if (busy !== controller) return;
     if (error instanceof Failure && error.status === 401 && session) {
-      exit(message(error, operation));
-    } else {
-      if (error instanceof Failure && [403,409].includes(error.status)) clearAccount();
-      text('account-message', message(error, operation));
+      exit('Sua sessão expirou. Entre de novo com a chave da conta.');
+      el('account').scrollIntoView();
+      return;
     }
-    el('account').scrollIntoView();
+    if (operation === 'generate' && error instanceof Failure && [403,409].includes(error.status)) {
+      const typed = brand.value;
+      clearAccount();
+      brand.value = typed;
+    }
+    refused = refusedField(error);
+    if (refused && input(refused).offsetParent) {
+      say('');
+      fieldError(refused, message(error, operation));
+    } else {
+      refused = '';
+      say(message(error, operation), true);
+    }
   } finally {
-    clearTimeout(timeout);
     if (busy === controller) {
       busy = undefined;
       lockActions(false);
+      if (refused) focusField(refused);
     }
   }
 }
-function submit(id: string, action: Task) {
+function submit(id: string, form: { valid(): boolean }, action: Task) {
   el(id).onsubmit = event => {
     event.preventDefault();
-    void run(id, action);
+    if (!busy && form.valid()) void run(id, id, action);
   };
 }
 function describe(s: Status) {
@@ -373,27 +419,38 @@ function describe(s: Status) {
   }
 }
 function offer() {
-  show('purchase', !!status && sales && canBuy(status));
+  show('purchase', !!status && !!sales && canBuy(status));
 }
 async function catalog() {
+  show('sales-retry', false);
   try {
     const data = object(await read('catalog'));
     sales = data.sales === true && data.amount_centavos === 7990;
-  } catch { sales = false; }
-  text('sales', sales ? '' : 'Novas assinaturas indisponíveis. A comparação gratuita e o acesso de assinantes continuam disponíveis.');
+  } catch { sales = undefined; }
+  const rest = ' A comparação gratuita e o acesso de assinantes continuam disponíveis.';
+  text('sales', sales ? '' : (sales === false ? 'Novas assinaturas indisponíveis.' :
+    'Não deu para conferir se as novas assinaturas estão abertas.') + rest);
+  show('sales-retry', sales === undefined);
   offer();
 }
+onClick('sales-retry', () => {
+  text('sales', 'Conferindo as novas assinaturas…');
+  void catalog();
+});
 async function refresh(signal: AbortSignal) {
   check(session);
+  // The panel on screen is replaced only when the answer arrives.
+  const answer = parseStatus(await request('revendas/status', session, signal));
+  const typed = brand.value;
   clearAccount();
-  status = parseStatus(await request('revendas/status', session, signal));
+  status = answer;
   show('return', false);
   scheduleExpiry();
   text('membership', describe(status));
   show('manage', status.can_manage);
   show('generate', status.active);
   if (status.active) {
-    brand.value = status.brand;
+    brand.value = status.brand || typed;
     brand.readOnly = !!status.brand;
     show('lock-label', !status.brand);
     input('lock').required = !status.brand;
@@ -413,47 +470,51 @@ async function login(key: string, signal: AbortSignal) {
   const { family_id, account_id, access_token, access_expires_at } = object(reply.session);
   check(typeof family_id === 'string' && family_id && typeof access_token === 'string' && access_token);
   check(typeof account.account_id === 'string' && account.account_id === account_id);
-  check(typeof access_expires_at === 'string' && Date.parse(access_expires_at) > Date.now());
+  check(typeof access_expires_at === 'string' && Date.parse(access_expires_at) > 0);
+  if (Date.parse(access_expires_at) <= Date.now()) {
+    void request('revendas/logout', { family_id, access_token }, undefined, true).catch(() => { /* It ends on its own. */ });
+    throw new Notice(CLOCK);
+  }
   session = { family_id, access_token };
   expires = Date.parse(access_expires_at);
   scheduleExpiry();
+  // The keys leave the page only now that they are known to work.
+  input('key').value = input('new-key').value = '';
+  warnKey(false);
+  show('created', false);
   show('auth', false);
   show('member', true);
   text('alias', account.public_alias ? 'Conta · ' + account.public_alias : 'Conta conectada');
   await refresh(signal);
 }
-submit('login', async signal => {
-  const key = input('key').value.trim().replace(/[ _-]/g, '');
-  input('key').value = '';
-  await login(key, signal);
-});
-submit('create', async signal => {
-  const username = input('username').value.toLowerCase();
-  const data = object(await request('accounts/keys', { username }, signal));
-  check(data.username === username && typeof data.account_key === 'string' && /^[a-z2-9]{32}$/.test(data.account_key));
+submit('login', loginForm, signal => login(accountKey(input('key').value), signal));
+submit('create', createForm, async signal => {
+  const name = username(input('username').value);
+  const data = object(await request('accounts/keys', { username: name }, signal));
+  check(data.username === name && typeof data.account_key === 'string' && !accountKeyError(data.account_key));
   input('username').value = '';
   input('new-key').value = data.account_key;
   input('saved').checked = false;
+  warnKey(true);
   show('auth', false);
   show('created', true);
-  text('account-message', 'Conta criada. Guarde a chave antes de continuar.');
+  say('Conta criada. Guarde a chave antes de continuar.');
   focus('new-key');
 });
-submit('created', async signal => {
-  const key = input('new-key').value;
-  input('new-key').value = '';
-  show('created', false);
-  show('auth', true);
-  await login(key, signal);
+submit('created', createdForm, signal => login(input('new-key').value, signal));
+onClick('copy-key', () => {
+  line.beside(el('copy-key'));
+  void copyKey('new-key').then(message => { if (!el('created').hidden) say(message); });
 });
 async function stripe(action: 'checkout' | 'portal', signal: AbortSignal) {
   check(session && status);
   const buy = action === 'checkout';
   check(buy ? sales && canBuy(status) && input('accept').checked &&
     (status.state !== 'pending' || input('unpaid').checked) : status.can_manage);
-  clearStripe();
   const data = object(await request('revendas/' + action, session, signal));
-  link('stripe').href = stripeURL(data.url, action);
+  const href = stripeURL(data.url, action);
+  clearStripe();
+  link('stripe').href = href;
   text('stripe', buy ? 'Continuar na Stripe ↗' : 'Abrir portal da Stripe ↗');
   show('handoff', true);
   show('payment-help', buy);
@@ -462,10 +523,19 @@ async function stripe(action: 'checkout' | 'portal', signal: AbortSignal) {
   link('stripe').setAttribute('aria-describedby', buy ? 'payment-help' : 'portal-help');
   link('stripe').focus();
 }
-submit('purchase', signal => stripe('checkout', signal));
-onClick('manage', () => void run('manage', signal => stripe('portal', signal)));
-onClick('refresh', () => void run('refresh', refresh));
-onClick('logout', () => exit('Você saiu da conta da loja.'));
+submit('purchase', purchaseForm, signal => stripe('checkout', signal));
+onClick('manage', () => void run('manage', 'member-actions', signal => stripe('portal', signal)));
+onClick('refresh', () => void run('refresh', 'member-actions', refresh));
+onClick('logout', () => exit('Você saiu da conta da loja.', true));
+onClick('stripe', () => window.setTimeout(() => {
+  // The new tab is open by now. The link goes away so nobody pays twice.
+  const portal = !el('portal-help').hidden;
+  clearStripe();
+  show('manage', !!status?.can_manage);
+  line.beside(el('handoff'));
+  say(portal ? 'Portal aberto em outra aba. Depois, volte aqui e atualize o status.' :
+    'Pagamento aberto em outra aba. Depois de pagar, volte aqui e atualize o status.');
+}));
 
 function validAccess() {
   if (!session || !status?.active || Math.min(expires, Date.parse(status.end)) <= Date.now()) {
@@ -501,13 +571,9 @@ function present(p: Proposal) {
 brand.oninput = () => {
   input('lock').checked = input('consent').checked = false;
 };
-submit('generate', async signal => {
+submit('generate', generateForm, async signal => {
   if (!validAccess()) return;
-  const name = normalize(brand.value);
-  if (!validName(name, true)) {
-    text('account-message', "Use de 2 a 50 caracteres no nome da loja. Inclua letras ou números. São aceitos espaços e & . , ' ( ) -");
-    return;
-  }
+  const name = tidyName(brand.value);
   check(session && status && comparison && input('consent').checked);
   check(status.brand ? name === status.brand : input('lock').checked);
   clearFiles();
@@ -521,7 +587,7 @@ submit('generate', async signal => {
   status.proposals = [p, ...status.proposals.filter(previous => previous.id !== p.id)].slice(0, 30);
   historyRows(status);
   review();
-  text('account-message', 'Proposta criada e adicionada às propostas recentes.');
+  say('Proposta criada e adicionada às propostas recentes.');
   present(p);
 });
 
@@ -530,7 +596,7 @@ async function withProposal(action: (p: Proposal) => Promise<void>) {
   if (!p || !validAccess()) return;
   if (Date.parse(p.expires_at) <= Date.now()) {
     clearFiles();
-    text('account-message', 'O link expirou. Gere uma nova proposta.');
+    say('O link expirou. Gere uma nova proposta.', true);
     return;
   }
   try { await action(p); }
@@ -562,7 +628,7 @@ onClick('share', () => void withProposal(async () => {
 
 function revoke(id: string, fromURL = false) {
   if (!window.confirm('Remover o link e desativar o QR Code? Não será possível desfazer.')) return;
-  void run('revoke', async signal => {
+  void run('revoke', fromURL ? 'remove-old' : 'records', async signal => {
     check(session && validID(id));
     await request('revendas/revoke', { ...session, id }, signal);
     clearFiles();
@@ -574,21 +640,13 @@ function revoke(id: string, fromURL = false) {
       fill(sample);
     }
     await refresh(signal);
-    text('account-message', (fromURL ? 'Se o link pertencia a esta conta, foi removido.' : 'Link removido.') +
+    say((fromURL ? 'Se o link pertencia a esta conta, foi removido.' : 'Link removido.') +
       ' Cópias já enviadas não são apagadas.');
-    el('account').scrollIntoView();
   });
 }
 el('remove-old').onsubmit = event => {
   event.preventDefault();
-  const url = input('old-url').value.trim();
-  const id = url.slice(-36);
-  if (!validID(id) || url !== 'https://abastevo.com.br/revendas/?p=' + id) {
-    text('old-message', 'Cole o link completo da proposta gerada no Abastevo Revendas.');
-    return;
-  }
-  text('old-message', '');
-  revoke(id, true);
+  if (!busy && removeForm.valid()) revoke(input('old-url').value.trim().slice(-36), true);
 };
 function historyRows(s: Status) {
   const container = el('records');
@@ -633,7 +691,7 @@ function historyRows(s: Status) {
     container.append(row);
   }
 }
-window.addEventListener('pagehide', () => exit(''));
+window.addEventListener('pagehide', () => exit('', true));
 window.addEventListener('pageshow', event => {
   if (event.persisted) {
     exit('Entre novamente para acessar a área da loja.');

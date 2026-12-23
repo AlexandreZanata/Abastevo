@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pauta/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,9 @@ func TestPrivateOperationsTakeOwnerOnlyFromLiveProof(t *testing.T) {
 	revoked := ""
 	h := Handler{Service: &app.Service{}, Origin: origin,
 		Validate: func(_ context.Context, f, k string) (string, error) {
+			if f == "outage" {
+				return "", httpapi.ErrProofUnavailable
+			}
 			if f != "one" || k != "synthetic" {
 				return "", errors.New("raw credentials never shown")
 			}
@@ -41,6 +45,7 @@ func TestPrivateOperationsTakeOwnerOnlyFromLiveProof(t *testing.T) {
 	for _, route := range []string{"logout", "status", "checkout", "edition", "portal"} {
 		assert(route, proof, "https://external.example", 403)
 		assert(route, strings.Replace(proof, "one", "other", 1), origin, 401)
+		assert(route, strings.Replace(proof, "one", "outage", 1), origin, 503)
 		assert(route, strings.Replace(proof, "}", `,"account_id":"other"}`, 1), origin, 400)
 		assert(route, proof+strings.Repeat(" ", 4096), origin, 413)
 		assert(route+"?debug=1", proof, origin, 400)

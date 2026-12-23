@@ -101,6 +101,9 @@ object PortableAuth {
      */
     const val UNAVAILABLE: String = "unavailable"
 
+    /** The server answered, but could not serve the request. The person's connection is fine. */
+    const val SERVER_UNAVAILABLE: String = "server-unavailable"
+
     /** Stable backend verdicts surfaced for UI mapping (never parsed). */
     object Verdict {
         const val OK: String = "ok"
@@ -122,6 +125,14 @@ object PortableAuth {
         const val EMAIL_LOGIN_RETIRED: String = "email-login-retired"
         const val NAME_INVALID: String = "name-invalid"
         const val PROVIDER_UNAVAILABLE: String = "provider-unavailable"
+        /** This client asked too often; the answer carries the wait. */
+        const val CLIENT_RATE_LIMITED: String = "client-rate-limited"
+        /** Too many accounts were created by everyone in this hour. */
+        const val ADMISSION_EXHAUSTED: String = "admission-exhausted"
+        /** The account is signed in on too many devices. */
+        const val SESSION_BUDGET_EXHAUSTED: String = "session-budget-exhausted"
+        /** Deletion refused: the account is the only owner of a company. */
+        const val LAST_OWNER: String = "last-owner"
     }
 
     /** True for `google` or `apple`; anything else is malformed. */

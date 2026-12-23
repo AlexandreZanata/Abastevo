@@ -55,7 +55,7 @@
 .rv button.rv-link { padding-inline: 0; border-color: transparent; text-decoration: underline; text-underline-offset: .17rem; }
 .rv button:disabled { opacity: .55; cursor: default; }
 .rv :focus-visible { outline: 3px solid #225dec; outline-offset: .2rem; }
-.rv [id] { scroll-margin-top: 6.5rem; }
+.rv [id] { scroll-margin-block: 6.5rem 4rem; }
 .rv .rv-line, .rv .rv-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .rv .rv-line { justify-content: space-between; }
 .rv .rv-breadcrumb { font-size: 1rem; }
@@ -100,8 +100,12 @@
 .rv .rv-steps p { margin: 0; }
 .rv .rv-note,.rv #account-message:not(:empty),.rv #sales:not(:empty),.rv #received { border-left: 3px solid var(--rv-ink); background: var(--rv-soft); padding: .85rem 1rem; }
 .rv #received, .rv #return:not(:empty) { margin-top: 1rem; }
-.rv #invalid { color: #981620; font-weight: 600; }
-.rv :is(#account-message,#invalid,#sales,#free-message,#file-message):empty { display: none; }
+.rv #received button { margin-top: .75rem; }
+.rv #history #account-message { margin-top: 1rem; }
+.rv .rv-field { display: grid; gap: .36rem; align-content: start; min-width: 0; }
+.rv :is(.field-error, #account-message[data-error]) { color: #981620; font-weight: 600; }
+.rv .field-error { margin: 0; font-size: .9375rem; line-height: 1.4; }
+.rv :is(.field-error,#account-message,#sales,#free-message,#file-message):empty { display: none; }
 /* Two classes, to outrank the landing rule that zeroes section padding. */
 .rv :is(.rv-export, .rv-questions, #history) { margin-top: 3.5rem; padding-top: 3rem; border-top: 1px solid var(--rv-rule); }
 .rv .rv-store { margin-top: 3rem; padding: clamp(1.25rem, 4vw, 3.5rem); border-radius: 1.5rem; background: var(--surface); }

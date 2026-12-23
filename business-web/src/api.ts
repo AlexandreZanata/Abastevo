@@ -2,17 +2,29 @@ import { isUuid, record } from './model.js';
 import { type Overrun, parseOverrun } from './overruns.js';
 
 export type Failure = 'unauthenticated' | 'fresh' | 'denied' | 'unavailable' | 'cancelled' | 'limited' | 'conflict' | 'review' | 'invalid';
+export interface RefusalDetail { retryAfter?: number; reasons?: Record<string, string>; noAnswer?: boolean }
 export class ApiError extends Error {
   readonly code: string;
   readonly fields: readonly string[];
-  constructor(readonly kind: Failure, code = '', fields: string[] = [], readonly overrun: Overrun | null = null) {
+  // Registered range and format codes by field, for the text beside it.
+  readonly reasons: Readonly<Record<string, string>>;
+  // Seconds the server asked to wait; 0 when it did not say.
+  readonly retryAfter: number;
+  // The answer never came: no connection, or the time limit passed.
+  readonly noAnswer: boolean;
+  constructor(readonly kind: Failure, code = '', fields: string[] = [], readonly overrun: Overrun | null = null, detail: RefusalDetail = {}) {
     super('Company request refused');
     this.code = SAFE_CODES.has(code) ? code : '';
     this.fields = Object.freeze(fields.filter(safeField));
+    this.reasons = Object.freeze(Object.fromEntries(Object.entries(detail.reasons ?? {}).filter(([field, reason]) => safeField(field) && SAFE_REASON.test(reason))));
+    this.retryAfter = detail.retryAfter ?? 0;
+    this.noAnswer = detail.noAnswer === true;
   }
 }
-const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','PERIOD_LOCKED','BUDGET_EXCEEDED','SUPPLIER_DOCUMENT_TAKEN','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','EXPORT_FORMAT_UNAVAILABLE','EXPORT_QUEUE_FULL','EXPORT_NOT_READY','EXPORT_EXPIRED','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','ASSET_HAS_OPEN_OPERATIONS','ASSET_IDENTIFIER_TAKEN','RESERVATION_CONFLICT','MERGE_CONFLICT','ORG_HAS_OPEN_OPERATIONS','TRANSFER_PENDING','ASSIGNMENT_OVERLAP','METER_ALREADY_IN_SERVICE','READING_ALREADY_SUPERSEDED','AMENDMENT_REQUIRED','LAST_OWNER','LAST_UNIT','STRUCTURE_IN_USE','OPEN_RESPONSIBILITIES','MANAGED_ACCOUNT_RESTRICTED']);
-const safeField = (value: string): boolean => ['name','registration_number','code','identifier','cnpj','time_zone','unit_id','tanks','meters','active_unit','active_owner','terms','reason','valid_to','membership_id','consumption_display','approval_levels_default','closure_period_days','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
+const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','PERIOD_LOCKED','BUDGET_EXCEEDED','SUPPLIER_DOCUMENT_TAKEN','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','EXPORT_FORMAT_UNAVAILABLE','EXPORT_QUEUE_FULL','EXPORT_NOT_READY','EXPORT_EXPIRED','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','ASSET_HAS_OPEN_OPERATIONS','ASSET_IDENTIFIER_TAKEN','RESERVATION_CONFLICT','MERGE_CONFLICT','ORG_HAS_OPEN_OPERATIONS','TRANSFER_PENDING','ASSIGNMENT_OVERLAP','METER_ALREADY_IN_SERVICE','READING_ALREADY_SUPERSEDED','AMENDMENT_REQUIRED','LAST_OWNER','LAST_UNIT','STRUCTURE_IN_USE','OPEN_RESPONSIBILITIES','MANAGED_ACCOUNT_RESTRICTED','LIMIT_REACHED','EMPLOYEE_HAS_ACCESS','MEMBERSHIP_SUSPENDED',
+  'account.key-invalid','account.account-suspended','account.account-deleted','account.session-budget-exhausted']);
+const SAFE_REASON = /^(?:RANGE_\d{1,3}_\d{1,3}|LENGTH_1_120|IANA_TIME_ZONE_REQUIRED|DISTINCT_SCOPED_MEMBER_OR_EMPTY|REQUIRED|DUPLICATE|AFTER_TODAY|TOO_EARLY)$/;
+const safeField = (value: string): boolean => ['name','registration_number','code','identifier','cnpj','time_zone','unit_id','tanks','meters','active_unit','active_owner','terms','reason','given_on','returned_on','paid_on','valid_to','membership_id','consumption_display','approval_levels_default','closure_period_days','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
 export interface SessionView { accountId: string; authenticatedAt: string; expiresAt: string }
 export interface SessionPort {
   readonly authenticated: boolean;
@@ -35,15 +47,18 @@ export interface ContentTransport {
 }
 type Fetch = (path: string, init: RequestInit) => Promise<Response>;
 const PREFIX = '/v1/org-access/session/';
+const KEY_LOGIN = '/v1/accounts/keys/login';
 const IDLE = 30 * 60_000;
 const JSON_LIMIT = 64 * 1024;
 // EMP-CHECK-004 (EDR-329): one audited JPEG of at most 5 MiB, base64 in JSON.
 const CONTENT_LIMIT = 8 * 1024 * 1024;
 const TIMEOUT = 10_000;
+// The three requests of one sign-in share this limit.
+const SIGN_IN_TIMEOUT = 15_000;
 
 // AbortSignal.any is missing before Safari 17.4, Chrome 116 and Firefox 124.
-function bounded(signal?: AbortSignal): AbortSignal {
-  const timeout = AbortSignal.timeout(TIMEOUT);
+function bounded(signal?: AbortSignal, limit = TIMEOUT): AbortSignal {
+  const timeout = AbortSignal.timeout(limit);
   if (!signal) return timeout;
   if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, timeout]);
   const combined = new AbortController();
@@ -52,6 +67,11 @@ function bounded(signal?: AbortSignal): AbortSignal {
     else source.addEventListener('abort', () => combined.abort(source.reason), { once: true });
   }
   return combined.signal;
+}
+const silence = (): ApiError => new ApiError('unavailable', '', [], null, { noAnswer: true });
+function waitSeconds(response: Response): number {
+  const seconds = Number(response.headers.get('Retry-After'));
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 0;
 }
 export class CompanyApi implements SessionPort {
   #csrf = '';
@@ -75,14 +95,13 @@ export class CompanyApi implements SessionPort {
   // on; 404 means it is off. Checking first keeps the account key, and the
   // account session family its login creates, out of a sign-in that cannot work.
   async #available(signal?: AbortSignal): Promise<void> {
+    let response: Response;
     try {
-      const response = await this.#request(PREFIX + 'read', {}, '', signal);
+      response = await this.#request(PREFIX + 'read', {}, '', signal);
       await response.body?.cancel();
-      if (response.status === 401 || response.status === 403) return;
-    } catch {
-      if (signal?.aborted) throw new ApiError('cancelled');
-    }
-    throw new ApiError('unavailable');
+    } catch { throw signal?.aborted ? new ApiError('cancelled') : silence(); }
+    if (response.status === 401 || response.status === 403) return;
+    throw new ApiError(response.status === 429 ? 'limited' : 'unavailable', '', [], null, { retryAfter: waitSeconds(response) });
   }
   // JSON defaults to 64 KiB. Only audited document and export reads have larger bounds;
   // an oversized body is refused unread.
@@ -108,18 +127,21 @@ export class CompanyApi implements SessionPort {
   }
   // A 401 is an invalid credential unless the registered company code says the
   // account proof is no longer fresh; an unreadable refusal stays a 401.
-  async #refusal(response: Response): Promise<Failure> {
-    try { return record((await this.#json(response)).error).code === 'FRESH_AUTH_REQUIRED' ? 'fresh' : 'unauthenticated'; }
-    catch { return 'unauthenticated'; }
+  async #refusal(response: Response): Promise<ApiError> {
+    const error = await this.#businessError(response, 'unauthenticated');
+    return error.code === 'FRESH_AUTH_REQUIRED' ? new ApiError('fresh', error.code) : error;
   }
   async #post(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false, limit = JSON_LIMIT): Promise<Record<string, unknown>> {
+    let answered = false;
     try {
       const response = await this.#request(path, body, csrf, signal, keepalive);
+      answered = true;
       if (!response.ok) {
-        if (response.status === 401) throw new ApiError(await this.#refusal(response));
+        if (response.status === 401) throw await this.#refusal(response);
         if (response.status === 403 || response.status === 404) throw await this.#businessError(response, 'denied');
         if (response.status === 429) throw await this.#businessError(response, 'limited');
         if (response.status === 410 && path.includes('/reports/exports/')) throw await this.#businessError(response, 'conflict');
+        if (response.status === 410 && path === KEY_LOGIN) throw await this.#businessError(response, 'denied');
         if (response.status === 409) {
           const raw = await this.#json(response);
           const refusal = record(raw.error);
@@ -133,15 +155,21 @@ export class CompanyApi implements SessionPort {
     } catch (error) {
       if (signal?.aborted) throw new ApiError('cancelled');
       if (error instanceof ApiError) throw error;
-      throw new ApiError('unavailable');
+      // The time limit may also cut an answer that had started.
+      throw answered && !(error instanceof DOMException) ? new ApiError('unavailable') : silence();
     }
   }
-  #safeError(raw: Record<string, unknown>, kind: Failure): ApiError {
-    const fields = Array.isArray(raw.details) ? raw.details.slice(0, 32).map(v => record(v).field).filter((v): v is string => typeof v === 'string' && safeField(v)) : [];
-    return new ApiError(kind, typeof raw.code === 'string' ? raw.code : '', fields, raw.code === 'BUDGET_EXCEEDED' ? parseOverrun(raw.details) : null);
+  #safeError(raw: Record<string, unknown>, kind: Failure, retryAfter = 0): ApiError {
+    const details = Array.isArray(raw.details) ? raw.details.slice(0, 32).map(v => record(v)) : [];
+    const fields = details.map(v => v.field).filter((v): v is string => typeof v === 'string' && safeField(v));
+    const reasons: Record<string, string> = {};
+    for (const { field, code } of details) if (typeof field === 'string' && typeof code === 'string') reasons[field] = code;
+    return new ApiError(kind, typeof raw.code === 'string' ? raw.code : '', fields, raw.code === 'BUDGET_EXCEEDED' ? parseOverrun(raw.details) : null, { retryAfter, reasons });
   }
   async #businessError(response: Response, kind: Failure): Promise<ApiError> {
-    try { return this.#safeError(record((await this.#json(response)).error), kind); } catch { return new ApiError(kind); }
+    const retryAfter = waitSeconds(response);
+    try { return this.#safeError(record((await this.#json(response)).error), kind, retryAfter); }
+    catch { return new ApiError(kind, '', [], null, { retryAfter }); }
   }
   #view(raw: Record<string, unknown>): SessionView {
     if (!isUuid(raw.account_id) || typeof raw.authenticated_at !== 'string' || typeof raw.expires_at !== 'string' ||
@@ -153,26 +181,33 @@ export class CompanyApi implements SessionPort {
   async signIn(key: string, signal?: AbortSignal): Promise<SessionView> {
     this.forget();
     const epoch = this.#epoch;
-    if (key.length === 0 || key.length > 256) throw new ApiError('unauthenticated');
+    if (key.length === 0 || key.length > 256) throw new ApiError('unauthenticated', 'account.key-invalid');
+    const limit = bounded(signal, SIGN_IN_TIMEOUT);
     try {
-      await this.#available(signal);
+      await this.#available(limit);
       this.#current(epoch);
       // Account proof is local to this exchange; no refresh token is kept. A
       // company_web family is single-use and never refreshes, so web sign-ins
       // do not use up the account's app session budget.
-      const proof = await this.#post('/v1/accounts/keys/login', { account_key: key, purpose: 'company_web' }, '', signal);
+      const proof = await this.#post(KEY_LOGIN, { account_key: key, purpose: 'company_web' }, '', limit);
       this.#current(epoch);
       const session = record(proof.session);
       const account = record(proof.account);
       if (!isUuid(session.family_id) || typeof session.access_token !== 'string' || session.access_token.length === 0 || !isUuid(account.account_id)) throw new ApiError('unavailable');
-      const raw = await this.#post(PREFIX + 'login', { family_id: session.family_id, access_token: session.access_token }, '', signal);
+      const raw = await this.#post(PREFIX + 'login', { family_id: session.family_id, access_token: session.access_token }, '', limit);
       this.#current(epoch);
       const view = this.#view(raw);
       if (view.accountId !== account.account_id || typeof raw.csrf_token !== 'string' || !/^abv_company_csrf_[0-9a-f]{64}$/.test(raw.csrf_token)) throw new ApiError('unauthenticated');
       this.#csrf = raw.csrf_token; this.#accountId = view.accountId;
       this.#expires = Date.parse(view.expiresAt); this.#seen = this.now();
       return view;
-    } catch (error) { if (epoch === this.#epoch) this.forget(); throw error; }
+    } catch (error) {
+      const current = epoch === this.#epoch;
+      if (current) this.forget();
+      // The shared limit passed and nobody left the page.
+      if (current && !signal?.aborted && error instanceof ApiError && error.kind === 'cancelled') throw silence();
+      throw error;
+    }
   }
   async read(signal?: AbortSignal): Promise<SessionView> {
     if (!this.authenticated) { this.forget(); throw new ApiError('unauthenticated'); }

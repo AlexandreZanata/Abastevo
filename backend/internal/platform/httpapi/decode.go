@@ -11,6 +11,11 @@ import (
 
 var ErrBodyTooLarge = errors.New("httpapi: body too large")
 
+// ErrProofUnavailable reports that a session proof could not be checked, as
+// when the database does not answer. It is not a refusal: transports answer
+// 503, so clients keep the session and try again.
+var ErrProofUnavailable = errors.New("httpapi: proof could not be checked")
+
 // ReadBody never silently truncates a signed command at its business cap.
 func ReadBody(r *http.Request, max int64) ([]byte, error) {
 	if r.Body == nil {

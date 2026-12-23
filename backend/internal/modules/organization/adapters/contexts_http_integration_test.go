@@ -117,6 +117,14 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 			t.Fatal("fresh owner is missing a panel control", permission)
 		}
 	}
+	// B-BR-EMP-846: the zone that decides the company's today, only on the read.
+	var zone string
+	if e := fx.f.Admin.QueryRow(t.Context(), `SELECT time_zone FROM organizations WHERE org_id=$1`, org).Scan(&zone); e != nil {
+		t.Fatal(e)
+	}
+	if _, listed := organizations[0].(map[string]any)["time_zone"]; listed || zone == "" || view["time_zone"] != zone {
+		t.Fatal("the context read did not name the time zone of the company", zone, view["time_zone"])
+	}
 	if view["employee_id"] != ownEmployee {
 		t.Fatal("the context read did not name the requesting membership's own employee record")
 	}

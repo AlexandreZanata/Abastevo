@@ -138,6 +138,10 @@ func (h DeveloperHandler) private(op string) http.HandlerFunc {
 			return
 		}
 		accountID, err := h.Validate(r.Context(), base.Family, base.Access)
+		if errors.Is(err, httpapi.ErrProofUnavailable) {
+			devRefuse(w, r, http.StatusServiceUnavailable, "developer.unavailable")
+			return
+		}
 		if err != nil || accountID == "" {
 			devRefuse(w, r, http.StatusUnauthorized, "developer.unauthorized")
 			return

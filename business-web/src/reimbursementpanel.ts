@@ -1,5 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { CATEGORY } from './budgets.js';
+import { dayField } from './companyday.js';
 import { cents } from './expensereviews.js';
 import { dateTime, money } from './format.js';
 import { controls } from './privatepanel.js';
@@ -7,8 +8,6 @@ import { MEANS, Reimbursements, SITUATION } from './reimbursements.js';
 
 const date = (value: string) => value.split('-').reverse().join('/');
 const local = (value: string) => value.padStart(3, '0').replace(/(\d{2})$/, ',$1');
-// The day of this device; the server applies the company's own calendar.
-const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
 export function mountReimbursements(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
   const { make, form, area, button, input, select, panel, title, heading, retry, update } = controls(doc, 'reimbursements');
@@ -40,6 +39,7 @@ export function mountReimbursements(doc: Document, browser: Window, api: Company
   const reason = input(fields, 'reason', 'Motivo do estorno'); reason.maxLength = 280;
   button(back, 'undo', 'Registrar estorno');
   let shown: Reimbursements['state']['detail'] = null;
+  const paymentDay = dayField(paidOn, () => c.today, () => ({ first: shown?.day ?? '', early: 'A despesa é de ' + date(shown?.day ?? '') + '. O pagamento não pode ter data anterior.' }));
 
   function draw(state: Reimbursements['state']) {
     load.hidden = all.hidden = !c.canRecord; mine.hidden = !c.canReadOwn;
@@ -67,13 +67,14 @@ export function mountReimbursements(doc: Document, browser: Window, api: Company
         entry.replaceChildren();
         make(entry, 'option', '', 'Selecione o pagamento').value = '';
         for (const e of current.entries.filter(e => e.open)) make(entry, 'option', '', money(e.amount) + ' · ' + e.means + ' · ' + date(e.day)).value = e.id;
-        amount.value = local(current.left); paidOn.min = current.day; paidOn.max = today();
+        amount.value = local(current.left); paymentDay.offer('');
       }
     }
     pay.hidden = !current || !c.active || current.left === '0';
     back.hidden = !current || !c.active || !current.entries.some(e => e.open);
     update(state, c.retryable);
     if (changed && current) name.focus();
+    paymentDay.refuse(c.refusedDay);
   }
   const c = new Reimbursements(api, draw, lost);
   retry.onclick = () => { void c.retry(); };

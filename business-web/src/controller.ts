@@ -1,4 +1,5 @@
 import { ApiError, type SessionPort } from './api.js';
+import { outage, waitMessage } from './forms.js';
 import { type Authority, type MembershipSnapshot, type Organization, type Route, validOrganization, validSnapshot } from './model.js';
 
 // AUTH/IDN will supply current server-backed memberships. This port invents
@@ -14,6 +15,22 @@ export const unavailableMemberships: MembershipSource = {
 };
 export type Phase = 'signed-out' | 'loading' | 'choose' | 'empty' | 'ready' | 'denied' | 'unavailable' | 'signing-out' | 'not-found' | 'setup';
 export interface State { phase: Phase; organizations: Organization[]; selected: Organization | null; message: string; authority?: Authority; setupAccountId?: string; suspended?: string[] }
+const SIGN_IN_REFUSALS: Record<string, string> = {
+  'account.key-invalid': 'Nenhuma conta usa essa chave. Confira se você copiou a chave inteira.',
+  'account.account-suspended': 'Esta conta está suspensa. Fale com o suporte do Abastevo.',
+  'account.account-deleted': 'Esta conta foi excluída. Crie uma nova conta no aplicativo Abastevo.',
+  'account.session-budget-exhausted': 'Sua conta está aberta em aparelhos demais. Saia da conta em um deles e tente de novo.',
+};
+function signInRefusal(error: unknown): string {
+  const refusal = error instanceof ApiError ? error : new ApiError('unavailable');
+  if (SIGN_IN_REFUSALS[refusal.code]) return SIGN_IN_REFUSALS[refusal.code];
+  if (refusal.kind === 'fresh') return 'Sua confirmação de acesso expirou. Entre novamente.';
+  if (refusal.kind === 'limited') return waitMessage(refusal.retryAfter);
+  if (refusal.kind === 'unavailable') return outage(refusal);
+  // The key was accepted, but the company session was not opened.
+  if (refusal.kind === 'unauthenticated') return 'Não foi possível abrir sua sessão. Confira a data e a hora do aparelho e tente de novo.';
+  return 'Não foi possível entrar. Tente de novo em alguns minutos.';
+}
 const sameOrganization = (a: Organization | null, b: Organization | null): boolean =>
   a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.membershipId === b.membershipId && a.state === b.state && a.reason === b.reason && a.dataMode === b.dataMode);
 const sameState = (a: State, b: State): boolean => a.phase === b.phase && a.message === b.message && a.setupAccountId === b.setupAccountId &&
@@ -25,6 +42,8 @@ export class CompanyController {
   #pending = new AbortController();
   #quiet = -1;
   #suspended: string[] = [];
+  // Only a key the server refused leaves the field; other failures keep it.
+  keyRefused = false;
   state: State = { phase: 'signed-out', organizations: [], selected: null, message: '' };
   constructor(private readonly session: SessionPort, private readonly source: MembershipSource, private readonly render: (state: State, unchanged: boolean) => void) {}
   #show(phase: Phase, organizations: Organization[] = [], selected: Organization | null = null, message = '', authority?: Authority, setupAccountId?: string): void {
@@ -39,6 +58,7 @@ export class CompanyController {
     this.#pending.abort();
     this.#pending = new AbortController();
     this.#epoch++;
+    this.keyRefused = false;
     if (phase === null) this.#quiet = this.#epoch;
     else this.#show(phase);
     return { epoch: this.#epoch, signal: this.#pending.signal };
@@ -103,10 +123,8 @@ export class CompanyController {
     } catch (error) {
       if (epoch !== this.#epoch) return;
       this.session.forget();
-      const message = error instanceof ApiError && error.kind === 'unauthenticated' ? 'Chave inválida. Confira e tente novamente.' :
-        error instanceof ApiError && error.kind === 'fresh' ? 'Sua confirmação de acesso expirou. Entre novamente.' :
-        error instanceof ApiError && error.kind === 'limited' ? 'Muitas tentativas. Aguarde antes de tentar novamente.' : 'Não foi possível entrar. Tente novamente.';
-      this.#show('signed-out', [], null, message);
+      this.keyRefused = error instanceof ApiError && error.code === 'account.key-invalid';
+      this.#show('signed-out', [], null, signInRefusal(error));
     }
   }
   // Navigation must not cancel the server logout, so it gets no page signal.

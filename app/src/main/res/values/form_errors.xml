@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_email">Enter a complete email, like name@example.com.</string>
+    <string name="auth_error_key_format">The key has 32 letters and numbers, not counting dashes. It never uses i, l, o, 0 or 1.</string>
+    <string name="auth_error_code_used">This code was already used. Request another one. If your account was created, sign in with your key or recover it.</string>
+    <string name="auth_error_too_many">Too many requests in a row. Wait a while and try again.</string>
+    <string name="auth_error_too_many_minutes">Too many requests in a row. Try again in %1$d min.</string>
+    <string name="auth_error_signups_full">Many accounts are being created right now. Try again later.</string>
+    <string name="auth_error_device_limit">Your account is open on too many devices. Sign out of one of them and try again.</string>
+    <string name="auth_error_server">Abastevo isn’t responding right now. It’s not something you did. Try again in a moment.</string>
+    <string name="auth_error_last_owner">You are the only owner of a company on Abastevo. Hand it over to someone else before deleting your account.</string>
+    <string name="auth_error_google_no_account">No Google account was found on this device. Add one in Android settings or use your email.</string>
+    <string name="auth_error_other_account">This belongs to a different account. Use the same account that is already open here.</string>
+    <string name="auth_code_destination">Enter the 6-digit code sent to %1$s.</string>
+    <string name="auth_code_help">Nothing arrived? Check your spam folder and make sure the email is right. The code is valid for 10 minutes.</string>
+    <string name="auth_working">Please wait, this can take a few seconds…</string>
+    <string name="premium_restore_retry">The purchase could not be restored right now. It stays saved in Google Play. Try again in a moment.</string>
+    <string name="enterprise_invitation_code_incomplete">This code isn’t complete. Copy the invitation code or link again.</string>
+    <string name="enterprise_invitation_conflict">This invitation was already answered or has changed. Ask the administrator for a new one.</string>
+    <string name="enterprise_invitation_managed">This account is managed by a company and can’t join another one. Use your personal account.</string>
+</resources>

@@ -60,6 +60,7 @@
       <div id="received" class="rv-note" hidden>
         <p id="received-title" role="status"></p>
         <button type="button" id="restore" hidden>Restaurar proposta original</button>
+        <button type="button" id="received-retry" hidden>Tentar abrir de novo</button>
       </div>
       <header id="simular" class="rv-heading">
         <h1>Qual carro gasta menos?</h1>
@@ -75,27 +76,27 @@
             <button class="rv-link" type="button" id="reset">Usar exemplo</button>
           </div>
           <div class="rv-pair">
-            <label>Km por mês<input type="text" id="km" inputmode="numeric" value="1000" maxlength="32" required></label>
+            <div class="rv-field"><label>Km por mês<input type="text" id="km" inputmode="numeric" value="1000" maxlength="32" required aria-describedby="km-error"></label><p id="km-error" class="field-error"></p></div>
             <label>Período<select id="years"><option value="1">1 ano</option><option value="2">2 anos</option><option value="3" selected>3 anos</option><option value="4">4 anos</option><option value="5">5 anos</option><option value="6">6 anos</option><option value="7">7 anos</option><option value="8">8 anos</option><option value="9">9 anos</option><option value="10">10 anos</option></select></label>
           </div>
           <div class="rv-pair rv-vehicles">
               <fieldset>
                 <legend><span>A</span> Veículo A</legend>
-                <label>Nome do veículo<input id="a-name" type="text" value="Hatch 1.0" maxlength="60" required></label>
+                <div class="rv-field"><label>Nome do veículo<input id="a-name" type="text" value="Hatch 1.0" maxlength="120" required aria-describedby="a-name-error"></label><p id="a-name-error" class="field-error"></p></div>
                 <label>Energia<select id="a-fuel"><option value="gasolina" selected>Gasolina</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option><option value="eletrico">Elétrico</option></select></label>
-                <label><span id="a-eff-label">Consumo (km/L)</span><input id="a-eff" inputmode="decimal" value="12,50" maxlength="32" required></label>
-                <label><span id="a-price-label">Preço (R$/L)</span><input id="a-price" inputmode="decimal" value="6,40" maxlength="32" required></label>
+                <div class="rv-field"><label><span id="a-eff-label">Consumo (km/L)</span><input id="a-eff" inputmode="decimal" value="12,50" maxlength="32" required aria-describedby="a-eff-error"></label><p id="a-eff-error" class="field-error"></p></div>
+                <div class="rv-field"><label><span id="a-price-label">Preço (R$/L)</span><input id="a-price" inputmode="decimal" value="6,40" maxlength="32" required aria-describedby="a-price-error"></label><p id="a-price-error" class="field-error"></p></div>
               </fieldset>
               <fieldset>
                 <legend><span>B</span> Veículo B</legend>
-                <label>Nome do veículo<input id="b-name" type="text" value="Hatch elétrico" maxlength="60" required></label>
+                <div class="rv-field"><label>Nome do veículo<input id="b-name" type="text" value="Hatch elétrico" maxlength="120" required aria-describedby="b-name-error"></label><p id="b-name-error" class="field-error"></p></div>
                 <label>Energia<select id="b-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option><option value="eletrico" selected>Elétrico</option></select></label>
-                <label><span id="b-eff-label">Consumo (km/kWh)</span><input id="b-eff" inputmode="decimal" value="6,25" maxlength="32" required></label>
-                <label><span id="b-price-label">Preço (R$/kWh)</span><input id="b-price" inputmode="decimal" value="1,00" maxlength="32" required></label>
+                <div class="rv-field"><label><span id="b-eff-label">Consumo (km/kWh)</span><input id="b-eff" inputmode="decimal" value="6,25" maxlength="32" required aria-describedby="b-eff-error"></label><p id="b-eff-error" class="field-error"></p></div>
+                <div class="rv-field"><label><span id="b-price-label">Preço (R$/kWh)</span><input id="b-price" inputmode="decimal" value="1,00" maxlength="32" required aria-describedby="b-price-error"></label><p id="b-price-error" class="field-error"></p></div>
               </fieldset>
           </div>
           <p id="form-hint" class="rv-hint"><span id="form-hint-label">Valores de exemplo. Use o consumo de cada carro e o preço que você paga.</span> <a href="/precos/" target="_blank" rel="noopener noreferrer">Consultar combustíveis ↗</a></p>
-          <p id="invalid" role="alert"></p>
+          <p id="invalid" class="sr-only" role="alert"></p>
           <button class="rv-main" type="submit">Ver comparação ↓</button>
         </form>
         <div class="rv-output">
@@ -165,40 +166,42 @@
           <h3>Área da loja</h3>
           <p id="return" class="rv-note" role="status" hidden></p>
           <p id="sales" role="status"></p>
+          <button id="sales-retry" type="button" hidden>Conferir de novo</button>
           <div id="auth" hidden>
             <p class="rv-hint">Entre com a chave da conta Abastevo usada na compra. A sessão dura 15 minutos.</p>
-            <form id="login" autocomplete="off">
-              <label>Chave de acesso<input type="password" id="key" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="32" maxlength="96" placeholder="32 caracteres, com ou sem espaços"></label>
+            <form id="login" autocomplete="off" novalidate>
+              <div class="rv-field"><label>Chave de acesso<input type="password" id="key" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256" placeholder="32 caracteres, com ou sem espaços" aria-describedby="key-error"></label><p id="key-error" class="field-error"></p></div>
               <button type="submit" class="rv-main">Entrar com a chave</button>
             </form>
             <details id="signup">
               <summary>Criar conta gratuita</summary>
-              <form id="create" autocomplete="off">
-                <label>Nome de usuário público<input id="username" pattern="[A-Za-z][A-Za-z0-9]{2,19}" minlength="3" maxlength="20" required autocapitalize="none" spellcheck="false"></label>
-                <small>Use letras sem acento e números. Comece com uma letra e evite dados pessoais.</small>
-                <label class="rv-check"><input id="agree" type="checkbox" required><span>Li os <a href="/termos/" target="_blank" rel="noopener">termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener">política de privacidade</a>.</span></label>
+              <form id="create" autocomplete="off" novalidate>
+                <div class="rv-field"><label>Nome de usuário público<input id="username" maxlength="64" required autocapitalize="none" spellcheck="false" aria-describedby="username-error user-help"></label><p id="username-error" class="field-error"></p>
+                <small id="user-help">De 3 a 20 letras sem acento e números. Comece com uma letra e evite dados pessoais.</small></div>
+                <div class="rv-field"><label class="rv-check"><input id="agree" type="checkbox" required aria-describedby="agree-error"><span>Li e aceito os <a href="/termos/" target="_blank" rel="noopener">termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener">política de privacidade</a>.</span></label><p id="agree-error" class="field-error"></p></div>
                 <button type="submit">Criar conta e obter chave</button>
               </form>
             </details>
           </div>
-          <form id="created" hidden autocomplete="off">
+          <form id="created" hidden autocomplete="off" novalidate>
             <p><strong>Salve sua chave agora.</strong> Ela será exibida uma única vez. Sem ela você pode perder o acesso à loja e à assinatura.</p>
             <label>Chave da conta<input id="new-key" readonly autocapitalize="none" spellcheck="false"></label>
-            <label class="rv-check"><input id="saved" type="checkbox" required><span>Guardei minha chave em um local seguro.</span></label>
+            <button id="copy-key" type="button">Copiar chave</button>
+            <div class="rv-field"><label class="rv-check"><input id="saved" type="checkbox" required aria-describedby="saved-error"><span>Guardei minha chave em um local seguro.</span></label><p id="saved-error" class="field-error"></p></div>
             <button class="rv-main" type="submit">Entrar na conta criada</button>
           </form>
           <div id="member" hidden>
             <strong id="alias"></strong>
             <p id="membership" role="status"></p>
-            <div class="rv-actions">
+            <div id="member-actions" class="rv-actions">
               <button id="refresh" type="button">Atualizar status</button>
               <button id="manage" type="button" hidden>Gerenciar assinatura</button>
               <button id="logout" type="button" class="rv-link">Sair</button>
             </div>
-            <form id="purchase" hidden>
+            <form id="purchase" hidden novalidate>
               <p>A Stripe cobra R$ 79,90 no cartão na compra e a cada mês até cancelar. Cancele em “Gerenciar assinatura”.</p>
-              <label id="retry" class="rv-check" hidden><input id="unpaid" type="checkbox"><span>Conferi que a compra anterior não foi paga.</span></label>
-              <label class="rv-check"><input id="accept" type="checkbox" required><span>Aceito o valor, a renovação mensal e os <a href="/termos/#revendas" target="_blank" rel="noopener">termos do Revendas</a>.</span></label>
+              <div id="retry" class="rv-field" hidden><label class="rv-check"><input id="unpaid" type="checkbox" aria-describedby="unpaid-error"><span>Conferi que a compra anterior não foi paga.</span></label><p id="unpaid-error" class="field-error"></p></div>
+              <div class="rv-field"><label class="rv-check"><input id="accept" type="checkbox" required aria-describedby="accept-error"><span>Aceito o valor, a renovação mensal e os <a href="/termos/#revendas" target="_blank" rel="noopener">termos do Revendas</a>.</span></label><p id="accept-error" class="field-error"></p></div>
               <button id="checkout" type="submit" class="rv-main">Assinar por R$ 79,90/mês</button>
             </form>
             <div id="handoff" hidden>
@@ -206,16 +209,16 @@
               <p id="payment-help" hidden>Não compartilhe o link nem pague duas vezes. Após a compra, volte aqui e atualize o status.</p>
               <p id="portal-help" hidden>Use o e-mail do pagamento. Confira se o plano é <strong>Abastevo Revendas</strong> antes de cancelar. Em caso de divergência ou duplicidade, procure o <a href="/termos/#revendas" target="_blank" rel="noopener noreferrer">atendimento</a>.</p>
             </div>
-            <form id="generate" hidden autocomplete="off">
-              <label>Nome da loja<input id="brand" type="text" minlength="2" maxlength="50" required placeholder="Ex. Garagem Central"></label>
+            <form id="generate" hidden autocomplete="off" novalidate>
+              <div class="rv-field"><label>Nome da loja<input id="brand" type="text" maxlength="120" required placeholder="Ex. Garagem Central" aria-describedby="brand-error"></label><p id="brand-error" class="field-error"></p></div>
               <p id="review"></p>
-              <label id="lock-label" class="rv-check"><input type="checkbox" id="lock"><span>Confirmo o nome da loja. Ele ficará fixo até o fim deste período mensal.</span></label>
-              <label class="rv-check"><input type="checkbox" id="consent" required><span>Autorizo publicar a marca e estes dados por até 90 dias para quem tiver o link. Conferi que não há placas, telefones ou dados de clientes.</span></label>
+              <div id="lock-label" class="rv-field"><label class="rv-check"><input type="checkbox" id="lock" aria-describedby="lock-error"><span>Confirmo o nome da loja. Ele ficará fixo até o fim deste período mensal.</span></label><p id="lock-error" class="field-error"></p></div>
+              <div class="rv-field"><label class="rv-check"><input type="checkbox" id="consent" required aria-describedby="consent-error"><span>Autorizo publicar a marca e estes dados por até 90 dias para quem tiver o link. Conferi que não há placas, telefones ou dados de clientes.</span></label><p id="consent-error" class="field-error"></p></div>
               <button class="rv-main" id="issue" type="submit">Gerar proposta e link público</button>
             </form>
           </div>
           <p id="account-message" role="status"></p>
-          <p class="rv-hint">Já pagou e não conseguiu entrar? Confira o recibo e fale com o <a href="/termos/#revendas">atendimento</a>. Nunca envie a chave, códigos de acesso ou dados do cartão.</p>
+          <p class="rv-hint">Já pagou e não conseguiu entrar? Confira o recibo e fale com o <a href="/termos/#revendas" target="_blank" rel="noopener">atendimento</a>. Nunca envie a chave, códigos de acesso ou dados do cartão.</p>
         </div>
       </section>
       <section id="output" class="rv-export" hidden aria-labelledby="output-title">
@@ -245,10 +248,9 @@
         <div id="records"></div>
         <details>
           <summary>Remover um link anterior da sua loja</summary>
-          <form id="remove-old" autocomplete="off">
-            <label>Link da proposta<input id="old-url" type="url" placeholder="https://abastevo.com.br/revendas/?p=…" required></label>
+          <form id="remove-old" autocomplete="off" novalidate>
+            <div class="rv-field"><label>Link da proposta<input id="old-url" type="url" placeholder="https://abastevo.com.br/revendas/?p=…" required aria-describedby="old-url-error"></label><p id="old-url-error" class="field-error"></p></div>
             <button type="submit">Remover este link</button>
-            <p role="status" id="old-message"></p>
           </form>
         </details>
       </section>
@@ -266,7 +268,7 @@
           <div class="faq-content"><p>Não. Quem tem o link pode ler e testar novos valores gratuitamente. Alterar a simulação não modifica a proposta original. O link vale por 90 dias, mesmo depois do fim da assinatura, salvo remoção pela loja ou exclusão da conta.</p></div>
         </details>
         <details class="faq-item"><summary class="faq-summary">Como cancelar a assinatura?</summary>
-          <div class="faq-content"><p>Entre na área da loja e escolha “Gerenciar assinatura”. Use o e-mail do pagamento no portal da Stripe e confira o nome Abastevo Revendas. O cancelamento interrompe a próxima renovação. Em caso de duplicidade ou se aparecer outro produto, fale com o <a href="/termos/#revendas">atendimento</a> antes de confirmar.</p></div>
+          <div class="faq-content"><p>Entre na área da loja e escolha “Gerenciar assinatura”. Use o e-mail do pagamento no portal da Stripe e confira o nome Abastevo Revendas. O cancelamento interrompe a próxima renovação. Em caso de duplicidade ou se aparecer outro produto, fale com o <a href="/termos/#revendas" target="_blank" rel="noopener">atendimento</a> antes de confirmar.</p></div>
         </details>
           </div>
         </div>

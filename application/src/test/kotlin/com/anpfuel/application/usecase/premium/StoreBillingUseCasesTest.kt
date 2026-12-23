@@ -99,6 +99,14 @@ class StoreBillingUseCasesTest {
         assertEquals(3, gateway.calls.size)
     }
 
+    @Test fun `an attempt the server closed is tried again under a new operation id`() = runTest {
+        gateway.answer = { StoreVerification.RetryLater(60, newOperation = true) }
+        submit("acct", purchase(), StorePurchaseKind.VERIFY)
+        gateway.answer = { StoreVerification.Verified(active, replayed = false) }
+        assertEquals(StoreVerification.Verified(active, false), submit("acct", purchase(), StorePurchaseKind.VERIFY))
+        assertEquals(2, gateway.calls.map { it.operationId }.toSet().size)
+    }
+
     @Test fun `verify and restore of the same token are separate attempts`() = runTest {
         gateway.answer = { StoreVerification.Unavailable }
         submit("acct", purchase(), StorePurchaseKind.VERIFY)

@@ -357,6 +357,8 @@ func matrixPrivateState(t *testing.T, fx deviceFixtureState) string {
 	return value
 }
 
+// matrixCall expects no detail in a refusal, or exactly the one that permission
+// names: a permission key, or "field:CODE" for another registered detail.
 func matrixCall(t *testing.T, fx deviceFixtureState, router chi.Router, actor matrixPerson, path string, body any, want int, code, permission string, edit func(*http.Request)) map[string]any {
 	t.Helper()
 	raw, err := json.Marshal(body)
@@ -401,9 +403,13 @@ func matrixCall(t *testing.T, fx deviceFixtureState, router chi.Router, actor ma
 		if !ok || permission == "" && len(details) != 0 || permission != "" && len(details) != 1 {
 			t.Fatal("authorization refusal carries unapproved private details")
 		}
+		field, key, named := strings.Cut(permission, ":")
+		if !named {
+			field, key = "permission", permission
+		}
 		if permission != "" {
 			detail, ok := details[0].(map[string]any)
-			if !ok || len(detail) != 2 || detail["field"] != "permission" || detail["code"] != permission {
+			if !ok || len(detail) != 2 || detail["field"] != field || detail["code"] != key {
 				t.Fatal("permission detail is not the exact registered-key envelope")
 			}
 		}
@@ -412,7 +418,7 @@ func matrixCall(t *testing.T, fx deviceFixtureState, router chi.Router, actor ma
 				t.Fatal("refusal disclosed private authority or resource data")
 			}
 		}
-		if permission != "" && !strings.Contains(w.Body.String(), `"code":"`+permission+`"`) {
+		if permission != "" && !strings.Contains(w.Body.String(), `"code":"`+key+`"`) {
 			t.Fatal("permission refusal omitted the exact registered key")
 		}
 	}

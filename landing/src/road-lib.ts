@@ -43,11 +43,14 @@ export const moneyText = (cents: number, decimal: string): string => `R$ ${decim
 
 const lists = new Map<string, Promise<unknown>>();
 
+/** Ends a request that never answers, where the browser knows how to. */
+export const within = (seconds: number): AbortSignal | undefined => AbortSignal.timeout?.(seconds * 1000);
+
 /** Loads a published list once per visit; a failed load can be retried. */
 export function loadList<T>(url: string): Promise<T> {
   let list = lists.get(url);
   if (!list) {
-    list = fetch(url, { credentials: 'same-origin' }).then((response) => {
+    list = fetch(url, { credentials: 'same-origin', signal: within(30) }).then((response) => {
       if (!response.ok) throw new Error(String(response.status));
       return response.json() as Promise<unknown>;
     });

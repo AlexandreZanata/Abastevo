@@ -1507,7 +1507,7 @@
     <string name="premium_purchase_pending">Платёж в Google Play ожидает подтверждения. Premium начнёт работать только после подтверждения и проверки платежа.</string>
     <string name="premium_purchase_cancelled">Покупка отменена. Ничего не куплено.</string>
     <string name="premium_purchase_verified">Покупка подтверждена через Google Play.</string>
-    <string name="premium_purchase_denied">Не удалось подтвердить эту покупку для этого аккаунта, поэтому доступ не предоставлен.</string>
+    <string name="premium_purchase_denied">Не удалось подтвердить эту покупку для этого аккаунта, поэтому доступ не предоставлен. Если вы покупали с другого аккаунта Abastevo, войдите в него.</string>
     <string name="premium_purchase_retry">Сейчас не удалось подтвердить покупку. Она сохранена в Google Play и будет проверена снова.</string>
     <string name="premium_purchase_store_error">Google Play не удалось выполнить запрос. Повторите попытку позже.</string>
     <string name="premium_purchase_already_owned">У этого аккаунта Google уже есть эта подписка. Восстановите её для этого аккаунта.</string>
@@ -1523,7 +1523,6 @@
     <string name="auth_email_helper">Ваш адрес скрыт и используется для подтверждения и восстановления аккаунта.</string>
     <string name="auth_send_code">Отправить код</string>
     <string name="auth_email_verification_title">Подтвердите адрес почты</string>
-    <string name="auth_email_check_inbox">Найдите шестизначный код в письме.</string>
     <string name="auth_verify_code">Проверить код</string>
     <string name="auth_resend_code">Отправить код повторно</string>
     <string name="auth_resend_after">Повтор через %1$d с</string>

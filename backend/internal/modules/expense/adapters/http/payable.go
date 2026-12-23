@@ -118,7 +118,7 @@ func RegisterPayables(router chi.Router, service app.PayableService, cookies com
 			input.Revision = *command.Revision
 		}
 		revision, replayed, err := service.RecordPayable(ctx, p.Scope, actor, p.MembershipID, id, command.OperationID, input)
-		return map[string]any{"payable_id": id, "entry_id": command.OperationID, "revision": revision, "replayed": replayed}, reimbursementError(err, app.ReimbursementWrite)
+		return map[string]any{"payable_id": id, "entry_id": command.OperationID, "revision": revision, "replayed": replayed}, entryError(err, "paid_on")
 	}
 	if err := registerReimbursement(owned, PayableCreatePath, gateway, authorization, app.ReimbursementWrite,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, _ string, in payableCreateRequest) (any, error) {

@@ -3,6 +3,10 @@ import {
   stripeURL, summary, validBrand, type City, type Edition, type Status,
 } from './pauta-model.js';
 import { drawCard } from './pauta-card.js';
+import {
+  accountKey, accountKeyError, call, checked, CLOCK, copyKey, Failure, failure, fieldError, focusField, guard, keyWarning,
+  nameError, Notice, refusedField, statusLine, tidyName, username, usernameError, type Action,
+} from './account-forms.js';
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const text = (id: string, value: string) => { element(id).textContent = value; };
@@ -29,40 +33,50 @@ let expiresAt = 0;
 let expiration = 0;
 let busy: AbortController | undefined;
 let suggested = '';
+let loading = false;
 
-class HTTPFailure extends Error {
-  constructor(readonly status: number) { super('Pauta request failed'); }
+const account = statusLine('account-status');
+const warnKey = keyWarning();
+const request = (path: string, payload?: object, keepalive = false) =>
+  call(path, payload, { credentials: 'same-origin', signal: keepalive ? undefined : busy?.signal, keepalive });
+
+function codeError(required: boolean): string {
+  if (!code.value.trim()) return required ? 'Digite o código que você recebeu.' : '';
+  return referralCode(code.value) ? '' : 'O código tem de 4 a 24 letras, números ou hifens. Confira ou apague o campo para continuar.';
 }
+const loginForm = guard({ key: () => accountKeyError(input('key').value) });
+const createForm = guard({
+  username: () => usernameError(input('username').value),
+  agree: checked('agree', 'Leia os termos e marque o aceite para continuar.'),
+});
+const createdForm = guard({ saved: checked('saved', 'Copie a chave e confirme que ela está guardada para continuar.') });
+const purchaseForm = guard({
+  unpaid: checked('unpaid', 'Confirme que a compra anterior não foi paga. Se já pagou, atualize o status.'),
+  accept: checked('accept', 'Marque o aceite do valor e da renovação mensal para continuar.'),
+});
+const editForm = guard({
+  brand: () => nameError(brand.value, 2, 40, "&.,'()-"),
+  lock: checked('lock', 'Confirme a cidade e a marca para gerar a edição.'),
+});
+const referralForm = guard({
+  code: () => codeError(true),
+  consent: checked('consent', 'Autorize o cookie para salvar o código neste navegador.'),
+});
 
-async function request(path: string, payload?: object, keepalive = false): Promise<unknown> {
-  const signal = keepalive ? undefined : busy?.signal;
-  const response = await fetch('/v1/' + path, {
-    method: payload ? 'POST' : 'GET',
-    headers: payload ? { 'Content-Type': 'application/json' } : {},
-    body: payload ? JSON.stringify(payload) : undefined,
-    cache: 'no-store', redirect: 'error', credentials: 'same-origin', referrerPolicy: 'no-referrer',
-    signal, keepalive,
-  });
-  if (!response.ok) throw new HTTPFailure(response.status);
-  const data = response.status === 204 ? undefined : await response.json();
-  signal?.throwIfAborted();
-  return data;
-}
+// Without a code there is nothing to correct: the code is optional.
+code.addEventListener('input', () => { if (!code.value.trim()) fieldError('code', ''); });
 
-function failure(error: unknown, id: string): string {
-  if (error instanceof HTTPFailure) {
-    if (error.status === 401) return 'Chave inválida ou sessão expirada. Entre novamente.';
-    if (error.status === 429) return 'Limite temporário de tentativas. Aguarde e tente mais tarde.';
-    if (error.status === 409 && id === 'create') return 'Este nome de usuário não está disponível. Escolha outro.';
-    if (error.status === 409 && id === 'edit') return 'A pesquisa ou a seleção da conta mudou. Atualize a pesquisa e o status antes de confirmar de novo.';
-    if (error.status === 403 && id === 'edit') return 'Não foi possível confirmar o acesso. Atualize o status da assinatura.';
-    if (error.status === 400 && id === 'purchase') return 'Não foi possível iniciar a compra. Confira a oferta e a indicação, se houver.';
-    if (error.status === 400) return 'Confira os dados informados e tente novamente.';
+const ACTIONS: Record<string, Action> = { create: 'create', purchase: 'checkout', manage: 'portal' };
+function message(error: unknown, id: string): string {
+  const status = error instanceof Failure ? error.status : 0;
+  if (id === 'edit') {
+    if (status === 400) return 'O servidor não aceitou a marca ou a cidade. Confira os campos e tente de novo.';
+    if (status === 403) return 'A assinatura não está ativa. Atualize o status para conferir o período pago.';
+    if (status === 409) return 'A pesquisa ou a seleção da conta mudou. Atualize a pesquisa e o status antes de confirmar de novo.';
   }
-  if (id === 'purchase') return 'Não foi possível confirmar a solicitação. Atualize o status antes de tentar de novo.';
-  if (id === 'create') return 'Não foi possível receber a chave. Verifique sua conexão. Se o nome já estiver em uso, escolha outro ou procure o atendimento.';
-  if (id === 'catalog') return 'Pesquisa indisponível. Tente atualizar para conferir sua cidade.';
-  return 'Não foi possível concluir. Confira sua conexão e tente novamente.';
+  const text = failure(error, ACTIONS[id]);
+  if (session && ['login', 'created'].includes(id)) return 'Você entrou, mas a assinatura não foi conferida. ' + text;
+  return id === 'created' ? text + ' Sua chave continua na tela.' : text;
 }
 
 function setBusy(controller?: AbortController) {
@@ -70,45 +84,70 @@ function setBusy(controller?: AbortController) {
   for (const control of actions) control.disabled = !!controller;
 }
 
-async function run(id: string, output: string, perform: () => Promise<void>) {
+/** A refused code is corrected in its own field, which starts closed. */
+function refuseCode(error: string) {
+  element<HTMLDetailsElement>('referral').open = true;
+  fieldError('code', error);
+}
+
+async function run(id: string, output: string, perform: () => Promise<void>, beside = '') {
   if (busy) return;
   const controller = new AbortController();
+  let refused = '';
   setBusy(controller);
-  const timeout = window.setTimeout(() => controller.abort(), 25000);
-  const loading = id === 'catalog' ? 'Carregando a pesquisa da ANP…' :
-    id === 'edit' ? 'Preparando sua edição…' : id === 'refresh' ? 'Conferindo a assinatura…' : 'Aguarde…';
-  if (id === 'catalog') show('catalog-skeleton', true);
+  const waiting = id === 'edit' ? 'Preparando sua edição…' : id === 'refresh' ? 'Conferindo a assinatura…' : 'Aguarde…';
+  if (beside) account.beside(element(beside));
+  const say = (value: string, error = false) => {
+    if (output === 'account-status') return account.say(value, error);
+    text(output, value);
+    element(output).toggleAttribute('data-error', error);
+  };
   element(output).setAttribute('data-waiting', '');
-  text(output, loading);
+  say(waiting);
   try {
     await perform();
-    if (busy === controller && element(output).textContent === loading) text(output, '');
+    if (busy === controller && element(output).textContent === waiting) say('');
   } catch (error) {
     if (busy !== controller) return;
-    if (error instanceof HTTPFailure && error.status === 401 && session) {
+    if (error instanceof Failure && error.status === 401 && session) {
       exit('Sua sessão expirou. Entre de novo com a chave da conta.');
       element('conta').scrollIntoView();
       return;
     }
-    if (id === 'edit' && error instanceof HTTPFailure && [403, 409].includes(error.status)) {
+    if (id === 'edit' && error instanceof Failure && [403, 409].includes(error.status)) {
+      const typed = brand.value;
       clearAccess();
-      text('membership', failure(error, id));
+      brand.value = typed;
+      text('membership', message(error, id));
+      element('membership').setAttribute('data-error', '');
       show('reload', true);
       element('conta').scrollIntoView();
     }
-    text(output, failure(error, id));
+    refused = refusedField(error);
+    if (error instanceof Failure && error.status === 400 && code.value.trim() && ['purchase', 'remember'].includes(id)) {
+      say('');
+      refuseCode('Este código não foi aceito. Confira ou apague o campo para continuar.');
+      refused = 'code';
+    } else if (refused && input(refused).offsetParent) {
+      say('');
+      fieldError(refused, message(error, id));
+    } else {
+      refused = '';
+      say(message(error, id), true);
+    }
   } finally {
-    if (id === 'catalog') show('catalog-skeleton', false);
     element(output).removeAttribute('data-waiting');
-    clearTimeout(timeout);
-    if (busy === controller) setBusy();
+    if (busy === controller) {
+      setBusy();
+      if (refused) focusField(refused);
+    }
   }
 }
 
-function onSubmit(id: string, handler: () => Promise<void>, output = 'account-status') {
+function onSubmit(id: string, form: { valid(): boolean }, handler: () => Promise<void>, output = 'account-status') {
   element(id).addEventListener('submit', event => {
     event.preventDefault();
-    void run(id, output, handler);
+    if (!busy && form.valid()) void run(id, output, handler, output === 'account-status' ? id : '');
   });
 }
 
@@ -139,8 +178,11 @@ function clearAccess() {
   text('slots', '');
   input('lock').checked = false;
   text('membership', '');
+  element('membership').removeAttribute('data-error');
   text('issue-status', '');
   text('lock-message', '');
+  editForm.clear();
+  purchaseForm.clear();
   for (const id of ['purchase', 'manage', 'go-editor', 'editor']) show(id, false);
   show('intro-actions', true);
   preview();
@@ -159,8 +201,9 @@ function exit(message: string) {
   input('accept').checked = input('agree').checked = input('saved').checked = false;
   input('consent').checked = false;
   code.value = '';
+  for (const form of [loginForm, createForm, createdForm, referralForm]) form.clear();
+  warnKey(false);
   text('member-name', '');
-  text('account-status', message);
   text('referral-status', '');
   show('created', false);
   show('member', false);
@@ -168,8 +211,9 @@ function exit(message: string) {
   show('suggestion', false);
   suggested = '';
   show('auth', true);
+  account.say(message);
   if (old) void request('pauta/logout', old, true).catch(() => {
-    if (!session) text('account-status', 'Você saiu deste navegador. Não foi possível confirmar o encerramento no servidor.');
+    if (!session) account.say('Você saiu deste navegador. Não foi possível confirmar o encerramento no servidor.');
   });
 }
 
@@ -211,8 +255,9 @@ function updateLock() {
   input('lock').required = confirm;
   input('lock').checked = false;
   show('lock-label', confirm);
-  text('lock-message', 'Confirmo ' + c.name + ' (' + c.uf + ') e a marca “' + (brand.value.trim() || '…') +
+  text('lock-message', 'Confirmo ' + c.name + ' (' + c.uf + ') e a marca “' + (tidyName(brand.value) || '…') +
     '”. A marca e as cidades escolhidas ficam fixas até o fim deste período mensal.');
+  element('issue-status').removeAttribute('data-error');
   text('issue-status', allowed ? '' : 'As duas cidades já foram escolhidas. Selecione uma delas para gerar outra edição.');
 }
 
@@ -248,23 +293,47 @@ function configureOffer() {
   }
 }
 
+/** Opens on a city already chosen for this period. */
+function pinCity() {
+  const pinned = status?.cities.find(id => catalog?.cities.some(c => c.id === id));
+  if (pinned && !status?.cities.includes(city.value)) city.value = pinned;
+}
+
+// The survey loads apart from the account box: a slow list never holds a login.
 async function loadCatalog() {
+  if (loading) return;
+  loading = true;
+  const before = status;
   const previous = city.value;
   clearHandoff();
   catalog = undefined;
   configureOffer();
   preview();
-  show('reload', true);
-  catalog = parseCatalog(await request('pauta/catalog'));
-  city.replaceChildren(...catalog.cities.map(c => new Option(c.name + ' · ' + c.uf, c.id)));
-  const preferred = [previous, ...(status?.cities ?? []), '5103403'].find(id => catalog?.cities.some(c => c.id === id));
-  if (preferred) city.value = preferred;
-  configureOffer();
-  preview();
-  if (!catalog.cities.length) text('catalog-status', 'Sem pesquisa recente com cobertura suficiente. Tente novamente mais tarde.');
-  else if (!catalog.sales) text('catalog-status', 'Novas assinaturas indisponíveis no momento. Você pode consultar os preços ou acessar uma assinatura existente.');
-  else text('catalog-status', '');
-  show('reload', !catalog.cities.length);
+  show('reload', false);
+  show('catalog-skeleton', true);
+  const output = element('catalog-status');
+  output.removeAttribute('data-error');
+  output.setAttribute('data-waiting', '');
+  text('catalog-status', 'Carregando a pesquisa da ANP…');
+  try {
+    catalog = parseCatalog(await call('pauta/catalog', undefined, { credentials: 'same-origin' }));
+    city.replaceChildren(...catalog.cities.map(c => new Option(c.name + ' · ' + c.uf, c.id)));
+    const preferred = [previous, ...(status?.cities ?? []), '5103403'].find(id => catalog?.cities.some(c => c.id === id));
+    if (preferred) city.value = preferred;
+    if (status !== before) pinCity();
+    text('catalog-status', !catalog.cities.length ? 'Sem pesquisa recente com cobertura suficiente. Tente novamente mais tarde.' :
+      catalog.sales ? '' : 'Novas assinaturas indisponíveis no momento. Você pode consultar os preços ou acessar uma assinatura existente.');
+  } catch (error) {
+    text('catalog-status', 'A pesquisa não carregou. ' + failure(error));
+    output.setAttribute('data-error', '');
+  } finally {
+    loading = false;
+    show('catalog-skeleton', false);
+    output.removeAttribute('data-waiting');
+    configureOffer();
+    preview();
+    show('reload', !catalog?.cities.length);
+  }
 }
 
 function describe(s: Status): string {
@@ -290,8 +359,11 @@ function describe(s: Status): string {
 
 async function refresh() {
   check(session);
+  // The panel on screen is replaced only when the answer arrives.
+  const answer = parseStatus(await request('pauta/status', session));
+  const typed = brand.value;
   clearAccess();
-  status = parseStatus(await request('pauta/status', session));
+  status = answer;
   expire();
   text('membership', describe(status));
   text('checkout', status.state === 'pending' ? 'Retomar assinatura' : 'Assinar por R$ 49,90/mês');
@@ -299,10 +371,9 @@ async function refresh() {
   show('retry', status.state === 'pending');
   show('manage', status.can_manage);
   if (status.active) {
-    brand.value = status.brand;
+    brand.value = status.brand || typed;
     brand.readOnly = !!status.brand;
-    const pinned = status.cities.find(id => catalog?.cities.some(c => c.id === id));
-    if (pinned && !status.cities.includes(city.value)) city.value = pinned;
+    pinCity();
   }
   configureOffer();
   preview();
@@ -310,19 +381,25 @@ async function refresh() {
 
 async function login(value: string) {
   const data = record(await request('accounts/keys/login', { account_key: value, purpose: 'company_web' }));
-  const account = record(data.account);
+  const owner = record(data.account);
   const { family_id, access_token, access_expires_at, account_id } = record(data.session);
   check(typeof family_id === 'string' && family_id && typeof access_token === 'string' && access_token);
-  check(typeof access_expires_at === 'string' && Date.parse(access_expires_at) > Date.now());
-  check(typeof account.account_id === 'string' && account.account_id === account_id);
+  check(typeof access_expires_at === 'string' && Date.parse(access_expires_at) > 0);
+  check(typeof owner.account_id === 'string' && owner.account_id === account_id);
+  if (Date.parse(access_expires_at) <= Date.now()) {
+    void request('pauta/logout', { family_id, access_token }, true).catch(() => { /* It ends on its own. */ });
+    throw new Notice(CLOCK);
+  }
   session = { family_id, access_token };
   expiresAt = Date.parse(access_expires_at);
   expire();
-  input('new-key').value = '';
+  // The keys leave the page only now that they are known to work.
+  input('key').value = input('new-key').value = '';
+  warnKey(false);
   show('auth', false);
   show('created', false);
   show('member', true);
-  text('member-name', account.public_alias ? 'Conta · ' + account.public_alias : 'Conta conectada');
+  text('member-name', owner.public_alias ? 'Conta · ' + owner.public_alias : 'Conta conectada');
   await refresh();
 }
 
@@ -332,13 +409,10 @@ async function stripe(mode: 'checkout' | 'portal') {
   check(checkout ? canCheckout(status) && catalog?.sales && catalog.cities.length && input('accept').checked : status.can_manage);
   if (checkout && status.state === 'pending') check(input('unpaid').checked);
   const referral = catalog?.affiliates ? referralCode(code.value) : '';
-  if (checkout && catalog?.affiliates && code.value.trim() && !referral) {
-    text('account-status', 'Confira o código de indicação ou apague o campo.');
-    return;
-  }
-  clearHandoff();
   const data = record(await request('pauta/' + mode, checkout ? { ...session, code: referral } : session));
-  anchor('stripe').href = stripeURL(data.url, mode);
+  const href = stripeURL(data.url, mode);
+  clearHandoff();
+  anchor('stripe').href = href;
   text('stripe', checkout ? 'Continuar na Stripe ↗' : 'Abrir portal da Stripe ↗');
   show('checkout-help', checkout);
   show('portal-help', !checkout);
@@ -350,12 +424,8 @@ async function stripe(mode: 'checkout' | 'portal') {
 
 async function referral(consent: boolean) {
   check(catalog?.affiliates);
-  const normalized = referralCode(code.value);
-  if (consent && (!input('consent').checked || !normalized)) {
-    text('referral-status', 'Digite um código válido e autorize o cookie para salvar.');
-    return;
-  }
-  await request('pauta/referral', consent ? { consent, code: normalized } : { consent });
+  await request('pauta/referral', consent ? { consent, code: referralCode(code.value) } : { consent });
+  referralForm.clear();
   code.value = '';
   input('consent').checked = false;
   suggested = '';
@@ -380,11 +450,8 @@ async function generate() {
   check(c && session && status?.active);
   check(!input('lock').required || input('lock').checked);
   const liters = Number(volume.value);
-  const label = brand.value.trim();
-  if (!validBrand(label)) {
-    text('issue-status', 'Confira o nome da marca. Inclua ao menos uma letra ou número.');
-    return;
-  }
+  const label = tidyName(brand.value);
+  check(validBrand(label));
   clearEdition();
   renderPoster();
   const raw = await request('pauta/edition', { ...session, city: c.id, revision: c.revision, liters, brand: label });
@@ -420,11 +487,26 @@ async function copy() {
 
 city.onchange = volume.onchange = preview;
 brand.oninput = updateLock;
-element('reload').onclick = () => void run('catalog', 'catalog-status', loadCatalog);
+element('reload').onclick = () => void loadCatalog();
 element('logout').onclick = () => exit('Você saiu desta conta.');
-element('refresh').onclick = () => void run('refresh', 'account-status', refresh);
-element('manage').onclick = () => void run('manage', 'account-status', () => stripe('portal'));
-element('remember').onclick = () => void run('remember', 'referral-status', () => referral(true));
+element('refresh').onclick = () => void run('refresh', 'account-status', refresh, 'member-actions');
+element('manage').onclick = () => void run('manage', 'account-status', () => stripe('portal'), 'manage');
+element('stripe').onclick = () => void window.setTimeout(() => {
+  // The new tab is open by now. The link goes away so nobody pays twice.
+  const portal = !element('portal-help').hidden;
+  clearHandoff();
+  show('manage', !!status?.can_manage);
+  account.beside(element('handoff'));
+  account.say(portal ? 'Portal aberto em outra aba. Depois, volte aqui e atualize o status.' :
+    'Pagamento aberto em outra aba. Depois de pagar, volte aqui e atualize o status.');
+});
+element('copy-key').onclick = () => {
+  account.beside(element('copy-key'));
+  void copyKey('new-key').then(value => { if (!element('created').hidden) account.say(value); });
+};
+element('remember').onclick = () => {
+  if (!busy && referralForm.valid()) void run('remember', 'referral-status', () => referral(true));
+};
 element('forget').onclick = () => void run('forget', 'referral-status', () => referral(false));
 element('copy').onclick = () => void copy();
 element('download').onclick = () => {
@@ -439,29 +521,28 @@ tabs.forEach(button => button.onclick = () => {
   if (key === 'article' || key === 'radio' || key === 'caption') mode = key;
   renderCopy();
 });
-onSubmit('edit', generate, 'issue-status');
-onSubmit('purchase', () => stripe('checkout'));
-onSubmit('login', () => {
-  const value = input('key').value.trim().replace(/[ _-]/g, '');
-  input('key').value = '';
-  return login(value);
-});
-onSubmit('created', () => {
-  const value = input('new-key').value;
-  input('new-key').value = '';
-  show('created', false);
-  show('auth', true);
-  return login(value);
-});
-onSubmit('create', async () => {
-  const username = input('username').value.toLowerCase();
-  const data = record(await request('accounts/keys', { username }));
-  check(data.username === username && typeof data.account_key === 'string' && /^[a-z2-9]{32}$/.test(data.account_key));
+onSubmit('edit', editForm, generate, 'issue-status');
+onSubmit('purchase', { valid() {
+  const wrong = catalog?.affiliates ? codeError(false) : '';
+  if (!purchaseForm.valid()) return false;
+  if (!wrong) return true;
+  refuseCode(wrong);
+  focusField('code');
+  return false;
+} }, () => stripe('checkout'));
+onSubmit('login', loginForm, () => login(accountKey(input('key').value)));
+onSubmit('created', createdForm, () => login(input('new-key').value));
+onSubmit('create', createForm, async () => {
+  const name = username(input('username').value);
+  const data = record(await request('accounts/keys', { username: name }));
+  check(data.username === name && typeof data.account_key === 'string' && !accountKeyError(data.account_key));
   input('username').value = '';
   input('new-key').value = data.account_key;
   input('saved').checked = false;
+  warnKey(true);
   show('auth', false);
   show('created', true);
+  account.say('Conta criada. Guarde a chave antes de continuar.');
   element('created').scrollIntoView();
 });
 
@@ -478,4 +559,4 @@ if (params.has('ref') || params.has('pagamento')) history.replaceState(null, '',
 window.addEventListener('pagehide', () => exit(''));
 window.addEventListener('pageshow', event => { if (event.persisted) exit('Entre novamente.'); });
 void document.fonts.ready.then(renderPoster);
-void run('catalog', 'catalog-status', loadCatalog);
+void loadCatalog();

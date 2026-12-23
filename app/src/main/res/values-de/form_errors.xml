@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_email">Gib eine vollständige E-Mail-Adresse ein, z. B. name@beispiel.de.</string>
+    <string name="auth_error_key_format">Der Schlüssel hat 32 Buchstaben und Ziffern, ohne Bindestriche gezählt. i, l, o, 0 und 1 kommen nie vor.</string>
+    <string name="auth_error_code_used">Dieser Code wurde schon benutzt. Fordere einen neuen an. Falls das Konto schon besteht, melde dich mit deinem Schlüssel an oder stelle ihn wieder her.</string>
+    <string name="auth_error_too_many">Zu viele Anfragen hintereinander. Warte etwas und versuche es erneut.</string>
+    <string name="auth_error_too_many_minutes">Zu viele Anfragen hintereinander. Versuche es in %1$d Min. erneut.</string>
+    <string name="auth_error_signups_full">Gerade werden sehr viele Konten erstellt. Versuche es später erneut.</string>
+    <string name="auth_error_device_limit">Dein Konto ist auf zu vielen Geräten geöffnet. Melde dich auf einem ab und versuche es erneut.</string>
+    <string name="auth_error_server">Abastevo antwortet gerade nicht. Das liegt nicht an dir. Versuche es gleich erneut.</string>
+    <string name="auth_error_last_owner">Ein Unternehmen auf Abastevo gehört nur dir. Übertrage es an eine andere Person, bevor du dein Konto löschst.</string>
+    <string name="auth_error_google_no_account">Auf diesem Gerät wurde kein Google-Konto gefunden. Füge eines in den Android-Einstellungen hinzu oder nutze deine E-Mail-Adresse.</string>
+    <string name="auth_error_other_account">Dieser Zugang gehört zu einem anderen Konto. Nutze das Konto, das hier bereits geöffnet ist.</string>
+    <string name="auth_code_destination">Gib den 6-stelligen Code ein, der an %1$s gesendet wurde.</string>
+    <string name="auth_code_help">Nichts angekommen? Sieh im Spam-Ordner nach und prüfe die Adresse. Der Code gilt 10 Minuten.</string>
+    <string name="auth_working">Bitte warten, das kann einige Sekunden dauern …</string>
+    <string name="premium_restore_retry">Der Kauf konnte gerade nicht wiederhergestellt werden. Er bleibt bei Google Play gespeichert. Versuche es gleich erneut.</string>
+    <string name="enterprise_invitation_code_incomplete">Dieser Code ist nicht vollständig. Kopieren Sie den Einladungscode oder den Link erneut.</string>
+    <string name="enterprise_invitation_conflict">Diese Einladung wurde bereits beantwortet oder geändert. Bitten Sie die verantwortliche Person um eine neue.</string>
+    <string name="enterprise_invitation_managed">Dieses Konto wird von einem Unternehmen verwaltet und kann keinem anderen beitreten. Nutzen Sie Ihr persönliches Konto.</string>
+</resources>

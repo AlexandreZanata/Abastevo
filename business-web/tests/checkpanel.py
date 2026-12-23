@@ -162,10 +162,12 @@ class Synthetic:
         return error(404, "NOT_FOUND")
 
 
-def session(browser, origin, api, errors, section="checks"):
+def session(browser, origin, api, errors, now=None, section="checks", **device):
     """A signed-in page with the company open, in `section` when it is offered."""
-    context = browser.new_context(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
+    context = browser.new_context(viewport={"width": 1440, "height": 1000}, accept_downloads=True, **device)
     page = context.new_page()
+    if now:
+        page.clock.set_fixed_time(now)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("dialog", lambda dialog: dialog.accept())
 
@@ -175,7 +177,7 @@ def session(browser, origin, api, errors, section="checks"):
 
     page.route("**/v1/**", route)
     page.goto(origin + "/empresas/")
-    page.locator("#account-key").fill("synthetic-account-key")
+    page.locator("#account-key").fill("a" * 32)
     page.locator("#account-key").press("Enter")
     expect(page.locator("#organization-select")).to_be_enabled()
     page.locator("#organization-select").select_option(ORG)

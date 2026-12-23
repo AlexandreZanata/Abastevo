@@ -39,6 +39,7 @@ progress { inline-size:100%; accent-color:var(--focus); }
 .button-quiet { color:var(--ink); background:var(--page); border-color:var(--line-interactive); }
 .button-quiet:enabled:hover,a.button-quiet:hover { background:var(--subtle); }
 :is(button,select,input,textarea):disabled { opacity:.64; cursor:default; }
+:is(input,select,textarea)[aria-invalid="true"] { border-color:var(--warning); box-shadow:0 0 0 1px var(--warning); }
 /* Guests see the home header. The wrapper draws nothing, so the bar sticks to
    the page; the portal frame takes its place with the session. */
 .company-chrome { display:contents; }
@@ -189,7 +190,6 @@ main { min-width:0; width:100%; }
 .setup-demo-note, .setup-notice { border-left: 3px solid var(--link); padding: 12px 16px; background: var(--subtle); border-radius: 0 8px 8px 0; }
 .setup-checklist { padding-left: 24px; line-height: 1.65; }
 .setup-checklist li { margin: 8px 0; }
-.setup-panel [aria-invalid="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .setup-panel :disabled { cursor: not-allowed; }
 @media (max-width: 600px) { .setup-panel .setup-kinds, .setup-panel .setup-review, .setup-panel .setup-responsibility { padding: 14px; } .setup-kind-grid { display: block; } .setup-kind-grid .check-label { margin: 12px 0; } }
 .mission-board details { padding: 20px 0; border-bottom: 1px solid var(--line); }

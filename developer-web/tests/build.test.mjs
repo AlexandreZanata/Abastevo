@@ -29,6 +29,7 @@ test('developer-web builds cleanly with strict CSP hygiene and OpenAPI parity', 
     'assets/reference.js',
     'assets/playground.js',
     'assets/console.js',
+    'assets/console-forms.js',
     'assets/freight-panel.js',
   ];
   for (const rel of required) {
