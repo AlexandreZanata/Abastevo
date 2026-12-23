@@ -93,6 +93,19 @@ class OwnerLocalErasureTest {
     }
 
     @Test
+    fun `the coins snapshot leaves with its account`() = runTest {
+        val coins = io.mockk.mockk<com.anpfuel.domain.coins.CoinsSnapshotStore>(relaxed = true)
+        val withCoins = OwnerLocalErasure(
+            FakeOutbox(), FakeSessions(), FakeCache(),
+            { ContributionScope("scope-a", "https://teste.abastevo.com.br") }, coinsSnapshots = coins,
+        )
+        withCoins.purgeCurrentOwner()
+        io.mockk.verify(exactly = 1) { coins.clear() }
+        io.mockk.every { coins.clear() } throws IllegalStateException("disk")
+        assertEquals(2, withCoins.purgeCurrentOwner().outboxPurged)
+    }
+
+    @Test
     fun `purge without identity purges nothing`() = runTest {
         val outbox = FakeOutbox()
         val report = erasure(null, outbox).purgeCurrentOwner()

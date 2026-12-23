@@ -106,4 +106,37 @@ class LocationPermissionHandlerTest {
         org.junit.jupiter.api.Assertions.assertNull(handler.getFreshCaptureFix())
     }
 
+    @Test fun presenceFixPrefersTheLastSecondsThenWaitsThenAcceptsTheLastMinute() = kotlinx.coroutines.test.runTest {
+        every { ContextCompat.checkSelfPermission(context, any()) } returns PackageManager.PERMISSION_DENIED
+        assertTrue(handler.getPresenceFix(3_000) == null)
+        every { ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) } returns PackageManager.PERMISSION_GRANTED
+        val manager = mockk<android.location.LocationManager>(relaxed = true)
+        every { context.getSystemService(android.location.LocationManager::class.java) } returns manager
+        every { manager.allProviders } returns listOf("gps", "network")
+        every { manager.getProviders(true) } returns listOf("gps")
+        fun location(ageMillis: Long, accuracy: Float) = mockk<android.location.Location>(relaxed = true).also {
+            val time = System.currentTimeMillis() - ageMillis
+            every { it.time } returns time
+            every { it.hasAccuracy() } returns true
+            every { it.accuracy } returns accuracy
+            every { it.provider } returns "gps"
+        }
+        fun known(gps: android.location.Location?, network: android.location.Location?) {
+            every { manager.getLastKnownLocation("gps") } returns gps
+            every { manager.getLastKnownLocation("network") } returns network
+        }
+        suspend fun accuracy() = handler.getPresenceFix(3_000)?.accuracyMeters
+
+        known(location(2_000, 30f), location(1_000, 8f))
+        org.junit.jupiter.api.Assertions.assertEquals(8.0, accuracy())
+        // No provider answers in time: the wait is short and only the last minute serves.
+        known(location(40_000, 30f), location(50_000, 8f))
+        org.junit.jupiter.api.Assertions.assertEquals(30.0, accuracy())
+        org.junit.jupiter.api.Assertions.assertEquals(3_000L, testScheduler.currentTime)
+        known(location(70_000, 8f), location(-60_000, 8f))
+        org.junit.jupiter.api.Assertions.assertNull(accuracy())
+        known(null, null)
+        org.junit.jupiter.api.Assertions.assertNull(accuracy())
+    }
+
 }

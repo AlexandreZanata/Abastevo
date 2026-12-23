@@ -117,6 +117,30 @@ class LocationPermissionHandler @Inject constructor(
         )
     }
 
+    /**
+     * B-BR-LOC-05: where the driver is now, for the photo receipt. A position
+     * of the last seconds serves; otherwise the phone may look for at most
+     * [waitMillis], and a fix of the last minute is the last resort.
+     */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    suspend fun getPresenceFix(waitMillis: Long): CaptureFix? {
+        if (!hasLocationPermission()) return null
+        val manager = context.getSystemService(LocationManager::class.java)
+        fun recent(location: Location, maxAgeMillis: Long) =
+            location.hasAccuracy() && System.currentTimeMillis() - location.time in 0L..maxAgeMillis
+        fun known(maxAgeMillis: Long) = lastKnownLocationCandidates(manager).filter { recent(it, maxAgeMillis) }
+        val location = known(5_000L).minByOrNull { it.accuracy }
+            ?: withTimeoutOrNull(waitMillis) { awaitSingleFix(manager) }?.takeIf { recent(it, 5_000L) }
+            ?: known(60_000L).maxByOrNull { it.time }
+            ?: return null
+        return CaptureFix(
+            location.latitude, location.longitude, location.accuracy.toDouble(), location.time,
+            hasLocationPermission(), !location.provider.isNullOrBlank(),
+            if (Build.VERSION.SDK_INT >= 31) location.isMock else location.isFromMockProvider,
+        )
+    }
+
     private fun isFresh(location: Location): Boolean =
         (System.currentTimeMillis() - location.time) in 0..FRESH_LAST_KNOWN_MAX_AGE_MILLIS
 
