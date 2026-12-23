@@ -561,11 +561,16 @@ class CaptureOcrViewModel @Inject constructor(
     private val _reviewUri = MutableStateFlow<String?>(savedState["reviewUri"])
     val reviewUri = _reviewUri.asStateFlow()
     private var receipt: PhotoCapturePermission? = savedState.get<ArrayList<String>>("receipt")?.let { values ->
-        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true") }.getOrNull()
+        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true", values.getOrNull(8) == "true") }.getOrNull()
     }
     private var pendingReceipt: PhotoCapturePermission? = savedState.get<ArrayList<String>>("pendingReceipt")?.let { values ->
-        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true") }.getOrNull()
+        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true", values.getOrNull(8) == "true") }.getOrNull()
     }
+    /** Location evidence went with the receipt of the reviewed photo (B-BR-COIN-03). */
+    val photoCarriesLocation: Boolean get() = receipt?.locationSent == true
+
+    /** The phone's own camera app took the reviewed photo. */
+    val photoFromSystemCamera: Boolean get() = receipt?.forSystemCamera == true
     var pendingCaptureStartedAtMillis: Long = savedState.get<Long>("pendingCapturedAt") ?: 0L
         private set
     var originalCapturedAtMillis: Long = savedState.get<Long>("capturedAt") ?: 0L
@@ -609,6 +614,7 @@ class CaptureOcrViewModel @Inject constructor(
             permission.captureId, permission.stationId, permission.issuedAtMillis.toString(),
             permission.cameraExpiresAtMillis.toString(), permission.expiresAtMillis.toString(),
             permission.ownerScope, permission.origin, permission.developmentPreview.toString(),
+            permission.locationSent.toString(),
         )
     }
 

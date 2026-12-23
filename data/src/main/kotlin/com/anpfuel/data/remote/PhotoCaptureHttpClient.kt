@@ -3,6 +3,7 @@ package com.anpfuel.data.remote
 import com.anpfuel.application.port.CaptureFix
 import com.anpfuel.application.port.PhotoCaptureGate
 import com.anpfuel.application.port.PhotoCapturePermission
+import com.anpfuel.application.port.PresenceEvidence
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
@@ -11,7 +12,10 @@ import javax.inject.Singleton
 import org.json.JSONObject
 
 @Singleton
-class PhotoCaptureHttpClient @Inject constructor(private val transport: PhotoProofTransport): PhotoCaptureGate {
+class PhotoCaptureHttpClient @Inject constructor(
+    private val transport: PhotoProofTransport,
+    private val presence: PresenceEvidence = PresenceEvidence.NONE,
+): PhotoCaptureGate {
     companion object {
         /**
          * Phones may trail the server clock by seconds (observed ~2s on
@@ -23,6 +27,8 @@ class PhotoCaptureHttpClient @Inject constructor(private val transport: PhotoPro
         const val ISSUED_AT_LEEWAY_MILLIS = 60_000L
         private const val STANDARD_WINDOW_MILLIS = 120_000L
         private const val SYSTEM_WINDOW_MILLIS = 600_000L
+        private const val REQUEST_INVALID = "community.capture-invalid"
+        private const val LOCATION_REFUSED = "community.location-forged"
     }
     override fun isCurrent(permission: PhotoCapturePermission): Boolean =
         permission.origin == transport.origin && permission.ownerScope == transport.ownerScope()
@@ -36,34 +42,48 @@ class PhotoCaptureHttpClient @Inject constructor(private val transport: PhotoPro
     private suspend fun request(stationId: String, clientCaptureId: String, systemCamera: Boolean): PhotoCapturePermission {
         require(UUID.fromString(stationId).toString() == stationId.lowercase())
         val scope = transport.identityScope()
-        suspend fun post(system: Boolean): PhotoCapturePermission {
+        suspend fun post(system: Boolean, fix: CaptureFix?): PhotoCapturePermission {
             val body = JSONObject().put("client_capture_id", clientCaptureId).put("station_id", stationId)
             if (system) body.put("system_camera", true)
+            if (fix != null) body.put("location", evidence(fix))
             val response = transport.post("/v1/photo-captures", clientCaptureId, body, scope)
-            return decode(response, stationId, scope, system)
+            return decode(response, stationId, scope, system).copy(locationSent = fix != null)
+        }
+        // Old servers reject unknown fields before reserving the idempotency key.
+        // Neither an uncertain outcome nor an authorization error permits a second write.
+        fun refusedField(failure: PhotoOperationRefused, vararg codes: String) =
+            failure.status == 400 && failure.code in codes && transport.ownerScope() == scope
+
+        val fix = presence.fixForReceipt()
+        if (fix != null) {
+            try {
+                return post(systemCamera, fix)
+            } catch (failure: PhotoOperationRefused) {
+                // B-BR-COIN-03: a position never costs the photo. A refused one also reserved nothing.
+                if (!refusedField(failure, REQUEST_INVALID, LOCATION_REFUSED)) throw failure
+            }
         }
         return try {
-            post(systemCamera)
+            post(systemCamera, null)
         } catch (failure: PhotoOperationRefused) {
-            // Old servers reject unknown fields before reserving the idempotency key.
-            // Neither an uncertain outcome nor an authorization error permits a second write.
-            if (!systemCamera || failure.status != 400 || failure.code != "community.capture-invalid" ||
-                transport.ownerScope() != scope
-            ) throw failure
-            post(false)
+            if (!systemCamera || !refusedField(failure, REQUEST_INVALID)) throw failure
+            post(false, null)
         }
     }
 
-    override suspend fun authorize(stationId: String,clientCaptureId: String,fix: CaptureFix): PhotoCapturePermission {
-        require(UUID.fromString(stationId).toString()==stationId.lowercase())
-        val scope=transport.identityScope()
-        val location=JSONObject().put("verdict","VERIFIED").put("permission_granted",fix.permissionGranted)
+    /** The server derives a band from it and keeps nothing else. */
+    private fun evidence(fix: CaptureFix): JSONObject =
+        JSONObject().put("verdict","VERIFIED").put("permission_granted",fix.permissionGranted)
             .put("has_fix",true).put("source_info_present",fix.sourceInfoPresent).put("simulated",fix.simulated)
             .put("accuracy_m",fix.accuracyMeters).put("manual",false)
             .put("captured_at",Instant.ofEpochMilli(fix.capturedAtMillis).toString())
             .put("lat",fix.latitude).put("lon",fix.longitude)
+
+    override suspend fun authorize(stationId: String,clientCaptureId: String,fix: CaptureFix): PhotoCapturePermission {
+        require(UUID.fromString(stationId).toString()==stationId.lowercase())
+        val scope=transport.identityScope()
         val result=transport.post("/v1/photo-captures",clientCaptureId,JSONObject()
-            .put("client_capture_id",clientCaptureId).put("station_id",stationId).put("location",location))
+            .put("client_capture_id",clientCaptureId).put("station_id",stationId).put("location",evidence(fix)))
         return decode(result, stationId, scope)
     }
 

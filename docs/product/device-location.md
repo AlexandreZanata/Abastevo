@@ -3,7 +3,9 @@
 Drivers who work from city to city rarely change the selected city by hand.
 The Android app uses foreground location to bring the city they are in and, when
 they contribute a price photo, the station they are standing at. Manual
-selection always stays available and wins.
+selection always stays available and wins. A driver who joined Abastevo Coins
+also shows with the photo receipt that they were near the station
+(B-BR-LOC-05).
 
 ## B-BR-LOC-01 Station pre-selection when contributing
 
@@ -30,7 +32,8 @@ selection always stays available and wins.
   none. Tapping one replaces the suggestion, and typing a name withdraws it.
   The picker does not suggest again until the driver taps "Use my location".
   A station the contributor already picked is never overridden.
-- Pre-selection is a convenience only. The submission still carries no
+- Pre-selection is a convenience only and never becomes the evidence of
+  B-BR-LOC-05. The submission of prices still carries no
   location ([community-first capture](community/community-first.md)),
   proximity stays `UNKNOWN` and nothing gains trust from it.
 
@@ -67,11 +70,37 @@ The fix is held in memory only for that lookup; the distances computed from it
 stay in memory while the contribution picker is visible and are dropped when it
 is left. It is never persisted, logged
 or sent anywhere other than the nearby read, which keeps no query logs
-(risk R02 in [security risks](../security/risks.md)). There is no background
-location. Only the resulting city is stored, exactly as a manual choice is.
+(risk R02 in [security risks](../security/risks.md)), and the receipt request
+of B-BR-LOC-05. There is no background location. Only the resulting city is
+stored, exactly as a manual choice is.
+
+## B-BR-LOC-05 Presence evidence for Abastevo Coins
+
+Coins pay only visits near the station (B-BR-COIN-03). The request that
+authorizes a price photo (`POST /v1/photo-captures`) may therefore carry the
+existing location object, for the in-app camera and for the system camera.
+
+- It happens only for a signed-in account that joined the program on this
+  phone's last wallet read, with location permission already granted. The photo
+  flow does not ask for the permission for this purpose. For everyone else the
+  app reads no position here and the request stays byte for byte the same.
+- The app sends one real position: of the last 5 seconds, else a new one within
+  3 seconds, else the newest of the last minute. A simulated position, one with
+  more than 100 m of uncertainty or one without its time stays on the phone.
+- A position never costs the photo. Without one the request goes as before. A
+  server that refuses the object (`community.capture-invalid` from an older
+  version, `community.location-forged` when the clocks disagree) gets the same
+  request once more without it. No other failure is sent twice.
+- The server derives `NEAR`, `FAR` or `UNKNOWN` and keeps only that. The app
+  keeps whether evidence went with the receipt, so that the next screen tells
+  the truth; it never keeps or logs the position or the distance.
+- Leaving the program, signing out or a server without the program stops it at
+  once.
 
 Code: `DeviceProximityRule` (domain), `FollowDeviceCityUseCase`
-(application), `CaptureOcrViewModel` and `HomeViewModel` (app).
+(application), `CaptureOcrViewModel` and `HomeViewModel` (app). Presence
+evidence: `JoinedPresenceEvidence` (application), `PhotoCaptureHttpClient`
+(data) and `LocationPermissionHandler.getPresenceFix` (app).
 
 ### B-BR-LOC-01 · Live contribution picker
 

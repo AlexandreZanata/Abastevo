@@ -646,7 +646,7 @@ class CaptureOcrViewModelTest {
     fun `system camera accepts a five minute shot on late return after recreation`() = runTest(dispatcher) {
         val gate = mockk<PhotoCaptureGate>()
         val initial = validReceipt()
-        val extended = initial.copy(captureId = "external", cameraExpiresAtMillis = initial.issuedAtMillis + 600_000)
+        val extended = initial.copy(captureId = "external", cameraExpiresAtMillis = initial.issuedAtMillis + 600_000, locationSent = true)
         io.mockk.coEvery { gate.authorizeCommunity(any(), any()) } returns initial
         io.mockk.coEvery { gate.authorizeSystemCamera(stationId, any()) } returns extended
         every { gate.isCurrent(any()) } returns true
@@ -673,6 +673,9 @@ class CaptureOcrViewModelTest {
         assertEquals(CameraPhase.IDLE, recovered.cameraPhase.value)
         assertEquals(written, recovered.originalCapturedAtMillis)
         recovered.processing.first { !it }
+        assertTrue(recovered.photoCarriesLocation && recovered.photoFromSystemCamera)
+        val reviewed = viewModel(true, true, gate = gate, saved = saved)
+        assertTrue(reviewed.photoCarriesLocation && reviewed.photoFromSystemCamera)
     }
 
     @Test
