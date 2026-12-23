@@ -68,6 +68,7 @@ public final class AppStateViewModel: ObservableObject {
     let driverGPS: DriverGpsCoordinator
     let tripRecording: TripRecordingCoordinator
     lazy var driverAccounting = DriverAccountingModel(host: self)
+    lazy var driverWork = DriverWorkModel(host: self)
 
     // Community & Outbox
     @Published public var communityFeed: [CommunityPriceObservation] = []
@@ -1492,7 +1493,7 @@ public final class AppStateViewModel: ObservableObject {
         snapshot.driverShifts.filter { $0.belongs(to: driverGpsScope) }
     }
 
-    private var driverGpsScope: DriverGpsScope {
+    var driverGpsScope: DriverGpsScope {
         DriverGpsScope(accountId: currentAccountIdOrNil, origin: snapshot.apiEnvironment.origin)
     }
 
@@ -1526,6 +1527,7 @@ public final class AppStateViewModel: ObservableObject {
     /// Logout and account deletion purge the departing owner's GPS checkpoints at this origin; the
     /// guest's stay. An origin switch passes the previous origin and purges every owner's there.
     func purgeDriverGps(previousOrigin: String? = nil) {
+        driverWork.purge(previousOrigin: previousOrigin)
         do {
             if let previousOrigin {
                 try driverGPS.purge(origin: previousOrigin)
@@ -1585,7 +1587,7 @@ public final class AppStateViewModel: ObservableObject {
             odometer = nil
             gpsEstimate = recorded
         }
-        guard [grossCentavos, fuelCentavos].allSatisfy({ (0...PortableMoney.maxRecordCentavos).contains($0) }), minutes > 0 else {
+        guard [grossCentavos, fuelCentavos].allSatisfy({ (0...PortableMoney.maxRecordCentavos).contains($0) }), minutes >= 0 else {
             return .failure(AppValidationError(String(localized: "driver.shift.invalidTotals")))
         }
         var next = snapshot

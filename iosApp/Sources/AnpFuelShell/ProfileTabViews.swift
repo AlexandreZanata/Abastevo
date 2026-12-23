@@ -429,6 +429,7 @@ public struct DriverHubSheetView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let removed = removedShiftVehicle { pendingShift(removed) }
                     DriverAccessCard(viewModel: viewModel, store: viewModel.premiumStore)
                     if vehicles.isEmpty {
                         firstVehicle
@@ -463,6 +464,7 @@ public struct DriverHubSheetView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            .environment(\.groupTitleFont, .titleMedium)
             .rootPageTitle(String(localized: "android.driver_hub_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -487,20 +489,31 @@ public struct DriverHubSheetView: View {
         }
     }
 
+    /// The vehicle was removed while its shift was open. The shift must close before another starts.
+    private var removedShiftVehicle: String? {
+        guard let shift = viewModel.driverVisibleShifts.first(where: { $0.isActive }),
+              !viewModel.snapshot.vehicles.contains(where: { $0.id == shift.vehicleId }) else { return nil }
+        return shift.vehicleId
+    }
+
+    private func pendingShift(_ vehicleId: String) -> some View {
+        SettingsGroup(title: String(localized: "android.driver_hub_pending_shift")) {
+            row("schedule", String(localized: "android.driver_hub_review_shift"),
+                String(localized: "android.driver_hub_review_shift_body")) {
+                DriverWorkView(viewModel: viewModel, vehicleId: vehicleId)
+            }
+        }
+    }
+
     private func vehiclePicker(_ vehicles: [VehicleRecord]) -> some View {
         SettingsGroup(title: chosenVehicleId == nil
             ? String(localized: "android.driver_hub_choose_vehicle") : String(localized: "android.driver_hub_current_vehicle")) {
-            ForEach(vehicles) { vehicle in
-                let selected = vehicle.id == chosenVehicleId
-                if vehicle.id != vehicles.first?.id { RowDivider() }
-                Button { chosenVehicleId = vehicle.id } label: {
-                    ToolRowLabel(
-                        icon: "directions_car", title: vehicle.name, subtitle: vehicle.propulsion.localizedLabel,
-                        trailing: selected ? "radio_button_checked" : "radio_button_unchecked"
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
+            ForEach(Array(vehicles.enumerated()), id: \.element.id) { index, vehicle in
+                if index > 0 { RowDivider().padding(.horizontal, 16) }
+                DriverVehicleRow(
+                    viewModel: viewModel, vehicle: vehicle, title: DriverVehicleRow.title(of: index, in: vehicles),
+                    isSelected: vehicle.id == chosenVehicleId
+                ) { chosenVehicleId = vehicle.id }
             }
         }
     }
@@ -511,7 +524,7 @@ public struct DriverHubSheetView: View {
                 String(localized: "android.driver_hub_quick_refuel_body")) {
                 LedgerEntryEditorView(viewModel: viewModel, ledger: viewModel.ledger, existing: nil, vehicleId: vehicle.id)
             }
-            RowDivider()
+            RowDivider().padding(.horizontal, 16)
             row("ev_station", String(localized: "android.driver_hub_quick_charge"),
                 String(localized: "android.driver_hub_quick_charge_body")) {
                 LedgerEntryEditorView(
@@ -521,30 +534,41 @@ public struct DriverHubSheetView: View {
         }
     }
 
-    /// Shifts and reports stay reachable after the last vehicle is removed.
+    /// Reports and finished shifts stay reachable after the last vehicle is removed.
     private func work(_ vehicle: VehicleRecord?) -> some View {
         SettingsGroup(title: String(localized: "android.driver_hub_work_group")) {
-            row("schedule", String(localized: "android.driver_hub_open_work"),
-                String(localized: "android.driver_hub_open_work_body")) {
-                DriverShiftView(viewModel: viewModel, vehicleId: vehicle?.id)
-            }
-            RowDivider()
-            ToolRow(
-                icon: "receipt_long", title: String(localized: "android.driver_hub_open_entries"),
-                subtitle: String(localized: "android.driver_hub_open_entries_body")
-            ) { viewModel.activeSheet = .vehiclesLedger }
-            RowDivider()
             if let vehicle {
-                row("bar_chart", String(localized: "android.driver_hub_open_export"),
-                    String(localized: "android.driver_hub_open_export_body")) {
-                    LedgerMonthView(viewModel: viewModel, ledger: viewModel.ledger, vehicleId: vehicle.id)
+                vehicleWork(vehicle)
+            } else if !viewModel.driverVisibleShifts.allSatisfy(\.isActive) {
+                row("schedule", String(localized: "driver.finished_shifts"), nil) {
+                    CardPage { FinishedShifts(shifts: viewModel.driverVisibleShifts.filter { !$0.isActive }) }
+                        .pageTitle(String(localized: "driver.finished_shifts"))
                 }
-                RowDivider()
+                RowDivider().padding(.horizontal, 16)
             }
             row("bar_chart", String(localized: "driver.server.title"), nil) { DriverServerReportsView(viewModel: viewModel) }
-            RowDivider()
+            RowDivider().padding(.horizontal, 16)
             row("sync", String(localized: "driver.sync.title"), nil) { DriverAccountingView(viewModel: viewModel) }
         }
+    }
+
+    @ViewBuilder
+    private func vehicleWork(_ vehicle: VehicleRecord) -> some View {
+        row("schedule", String(localized: "android.driver_hub_open_work"),
+            String(localized: "android.driver_hub_open_work_body")) {
+            DriverWorkView(viewModel: viewModel, vehicleId: vehicle.id)
+        }
+        RowDivider().padding(.horizontal, 16)
+        row("receipt_long", String(localized: "android.driver_hub_open_entries"),
+            String(localized: "android.driver_hub_open_entries_body")) {
+            VehicleEntriesPage(viewModel: viewModel, vehicle: vehicle)
+        }
+        RowDivider().padding(.horizontal, 16)
+        row("bar_chart", String(localized: "android.driver_hub_open_export"),
+            String(localized: "android.driver_hub_open_export_body")) {
+            LedgerMonthView(viewModel: viewModel, ledger: viewModel.ledger, vehicleId: vehicle.id)
+        }
+        RowDivider().padding(.horizontal, 16)
     }
 
     private func row<Destination: View>(
@@ -565,7 +589,7 @@ private struct DriverAccessCard: View {
         let verified = viewModel.currentAccountIdOrNil != nil && store.status?.isPremiumActive == true
         VStack(alignment: .leading, spacing: 10) {
             if viewModel.currentAccountIdOrNil == nil {
-                content("lock", String(localized: "android.driver_hub_status_signed_out_title"),
+                content("person", String(localized: "android.driver_hub_status_signed_out_title"),
                         String(localized: "android.driver_hub_status_signed_out_body"))
                 action(String(localized: "android.driver_hub_sign_in")) { viewModel.activeSheet = .auth }
             } else if let status = store.status {
@@ -579,10 +603,14 @@ private struct DriverAccessCard: View {
                 }
             } else if store.phase == .loading {
                 ProgressView().frame(maxWidth: .infinity)
+            } else if isOffline {
+                content("cloud_off", String(localized: "android.driver_hub_status_offline_title"),
+                        String(localized: "android.driver_hub_status_offline_body"))
+                retry
             } else {
                 content("error_outline", String(localized: "android.driver_hub_status_unavailable_title"),
                         String(localized: "android.driver_hub_status_unavailable_body"))
-                action(String(localized: "android.forum_retry")) { Task { await store.refresh() } }
+                retry
             }
         }
         .foregroundStyle(verified ? AbastevoTheme.primary(scheme) : AbastevoTheme.onAccentContainer(scheme))
@@ -590,6 +618,16 @@ private struct DriverAccessCard: View {
         .padding(16)
         .background(verified ? AbastevoTheme.cardBackground(scheme) : AbastevoTheme.accentContainer(scheme))
         .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+    }
+
+    /// The last check got no answer from the server.
+    private var isOffline: Bool {
+        if case .message = store.phase { return true }
+        return viewModel.isOfflineSimulation
+    }
+
+    private var retry: some View {
+        action(String(localized: "android.driver_hub_retry")) { Task { await store.refresh() } }
     }
 
     @ViewBuilder
@@ -607,161 +645,45 @@ private struct DriverAccessCard: View {
     }
 }
 
-/// The running shift and the finished ones.
-private struct DriverShiftView: View {
+/// One vehicle of the hub's picker: photo, name, capacity and the radio button at the end.
+private struct DriverVehicleRow: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
-    let vehicleId: String?
-
-    @State private var driverVehicleId: String?
-    @State private var startKmText = ""
-    @State private var endKmText = ""
-    @State private var distanceBasis: DriverShiftDistanceBasis = .odometer
-    @State private var grossReaisText = ""
-    @State private var fuelReaisText = ""
-    @State private var minutesText = ""
-    @State private var shiftError: String?
+    let vehicle: VehicleRecord
+    let title: String
+    let isSelected: Bool
+    let select: () -> Void
 
     var body: some View {
-        let activeShift = viewModel.driverVisibleShifts.first(where: { $0.isActive })
-        let closedShifts = viewModel.driverVisibleShifts.filter { !$0.isActive }
-        ScrollView {
-            VStack(spacing: 16) {
-                FormCard {
-                    Text(String(localized: "driver.manual_shift")).font(.titleMedium).accessibilityAddTraits(.isHeader)
-                    if let active = activeShift {
-                        Text(String(localized: "driver.active_shift", defaultValue: "Shift in progress · Starting odometer \(active.startOdometerKm.formatted()) km"))
-                            .font(.titleMedium)
-                            .foregroundStyle(AbastevoTheme.accent(scheme))
-                        if let started = formattedDate(active.startedAtLabel) {
-                            Text(String(localized: "driver.started", defaultValue: "Started \(started)")).foregroundStyle(.secondary)
-                        }
-                        DriverGpsControls(viewModel: viewModel, shiftId: active.id)
-                        if availableGpsDistance(for: active) != nil {
-                            CardPicker(String(localized: "driver.distance_source"), selection: $distanceBasis) {
-                                Text(String(localized: "driver.odometer_source")).tag(DriverShiftDistanceBasis.odometer)
-                                Text(String(localized: "driver.gps_source")).tag(DriverShiftDistanceBasis.gpsEstimate)
-                            }
-                        }
-                        if distanceBasis == .odometer || availableGpsDistance(for: active) == nil {
-                            FormField(String(localized: "driver.end_odometer"), text: $endKmText)
-                        }
-                        FormField(String(localized: "driver.gross_earnings"), text: $grossReaisText)
-                        FormField(String(localized: "driver.fuel_cost"), text: $fuelReaisText)
-                        FormField(String(localized: "driver.declared_duration"), text: $minutesText)
-                        Button { finishShift(active) } label: {
-                            Text(String(localized: "driver.end_shift")).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.abastevoFilled)
-                    } else if viewModel.snapshot.vehicles.isEmpty {
-                        Text(String(localized: "driver.vehicle_required")).foregroundStyle(.secondary)
-                    } else {
-                        CardPicker(String(localized: "driver.vehicle"), selection: $driverVehicleId) {
-                            Text(String(localized: "driver.select_vehicle")).tag(nil as String?)
-                            ForEach(viewModel.snapshot.vehicles) { vehicle in
-                                Text(vehicle.name).tag(Optional(vehicle.id))
-                            }
-                        }
-                        FormField(String(localized: "driver.start_odometer"), text: $startKmText)
-                        Button(action: startShift) { Text(String(localized: "driver.start_shift")).frame(maxWidth: .infinity) }
-                            .buttonStyle(.abastevoFilled)
-                            .disabled(driverVehicleId == nil)
-                    }
-                    if let shiftError {
-                        Text(shiftError).font(.bodySmall).foregroundStyle(.red)
-                    }
+        Button(action: select) {
+            HStack(spacing: 12) {
+                VehicleThumbnail(viewModel: viewModel, vehicleId: vehicle.id, size: 40).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.titleMedium).foregroundStyle(AbastevoTheme.primary(scheme))
+                    Text(VehicleCapacityText.line(vehicle)).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
                 }
-
-                if !closedShifts.isEmpty {
-                    GroupTitle(text: String(localized: "driver.finished_shifts"))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    ForEach(closedShifts) { s in
-                        FormCard {
-                            VStack(alignment: .leading, spacing: 4) {
-                                if let balance = s.netEarningsCentavos {
-                                    Text(String(localized: "driver.saved_balance", defaultValue: "Recorded balance \(AbastevoTheme.formatCentavos(balance))")).font(.titleMedium)
-                                } else {
-                                    Text(String(localized: "driver.balance_unavailable")).font(.titleMedium)
-                                }
-                                if let metres = s.distanceMetres {
-                                    if s.distanceBasis == .gpsEstimate {
-                                        Text(DriverGpsEstimateText.label(metres: metres, incomplete: s.isGpsEstimateIncomplete))
-                                    } else {
-                                        let distance = LedgerFormat.kilometres(metres)
-                                        Text(String(localized: "driver.odometer_distance_value", defaultValue: "Odometer · \(distance)"))
-                                    }
-                                }
-                                if let ended = formattedDate(s.endedAtLabel) {
-                                    Text(String(localized: "driver.ended", defaultValue: "Ended \(ended)"))
-                                }
-                                Text(String(localized: "driver.gross_and_fuel", defaultValue: "Gross \(AbastevoTheme.formatCentavos(s.grossEarningsCentavos)) · Fuel \(AbastevoTheme.formatCentavos(s.fuelCostCentavos))"))
-                                    .font(.bodySmall)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                AbIcon(isSelected ? "radio_button_checked" : "radio_button_unchecked")
+                    .foregroundStyle(isSelected ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
         }
-        .task(id: activeShift?.id) {
-            distanceBasis = .odometer
-            viewModel.loadDriverGps(shiftId: activeShift?.id)
-        }
-        .onChange(of: viewModel.driverGPS.stoppedMetres) { _, distance in
-            if distance == nil { distanceBasis = .odometer }
-        }
-        .onAppear { if driverVehicleId == nil { driverVehicleId = vehicleId } }
-        .pageTitle(String(localized: "android.driver_hub_open_work"))
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func startShift() {
-        guard let vehicleId = driverVehicleId,
-              let startKm = Int64(startKmText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            shiftError = String(localized: "driver.invalid_start")
-            return
+    /// Vehicles with the same name show their position.
+    static func title(of index: Int, in vehicles: [VehicleRecord]) -> String {
+        let vehicle = vehicles[index]
+        let isRepeated = vehicles.contains {
+            $0.id != vehicle.id && $0.name.compare(vehicle.name, options: .caseInsensitive) == .orderedSame
         }
-        switch viewModel.startDriverShift(vehicleId: vehicleId, startOdometerKm: startKm) {
-        case .success:
-            startKmText = ""
-            shiftError = nil
-        case .failure(let error):
-            shiftError = error.localizedDescription
-        }
-    }
-
-    private func availableGpsDistance(for shift: DriverShiftRecord) -> Int64? {
-        let gps = viewModel.driverGPS
-        return gps.shiftId == shift.id ? gps.stoppedMetres : nil
-    }
-
-    private func finishShift(_ active: DriverShiftRecord) {
-        let endKm = Int64(endKmText.trimmingCharacters(in: .whitespacesAndNewlines))
-        guard distanceBasis != .odometer || endKm != nil,
-              let minutes = Int(minutesText.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let gross = try? PortableMoney.parseBrlCentavos(grossReaisText),
-              let fuel = try? PortableMoney.parseBrlCentavos(fuelReaisText) else {
-            shiftError = String(localized: "driver.invalid_end")
-            return
-        }
-        switch viewModel.finishActiveDriverShift(
-            shiftId: active.id, endOdometerKm: endKm, grossCentavos: gross, fuelCentavos: fuel,
-            minutes: minutes, distanceBasis: distanceBasis
-        ) {
-        case .success:
-            endKmText = ""
-            grossReaisText = ""
-            fuelReaisText = ""
-            minutesText = ""
-            shiftError = nil
-        case .failure(let error):
-            shiftError = error.localizedDescription
-        }
-    }
-
-    private func formattedDate(_ timestamp: String?) -> String? {
-        guard let timestamp, let date = ISO8601DateFormatter().date(from: timestamp) else { return nil }
-        return date.formatted(date: .abbreviated, time: .shortened)
+        guard isRepeated else { return vehicle.name }
+        return "\(vehicle.name) · \(index + 1)/\(vehicles.count)"
     }
 }
 

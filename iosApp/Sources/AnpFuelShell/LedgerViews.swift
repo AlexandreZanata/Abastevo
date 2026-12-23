@@ -309,6 +309,14 @@ struct LedgerHomeView: View {
     }
 }
 
+/// The records of one vehicle for the pages outside the garage.
+struct VehicleEntriesPage: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    let vehicle: VehicleRecord
+
+    var body: some View { VehicleRecordsView(viewModel: viewModel, ledger: viewModel.ledger, vehicle: vehicle) }
+}
+
 /// One vehicle's records, as Android's Lançamentos: quick actions, efficiency, month and one card per entry.
 private struct VehicleRecordsView: View {
     @Environment(\.colorScheme) private var scheme
