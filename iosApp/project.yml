@@ -62,6 +62,8 @@ targets:
         buildPhase: resources
       - path: ../data/src/main/assets/ibge_municipalities.json
         buildPhase: resources
+      - path: ../data/src/main/assets/road-costs/vehicles.seed
+        buildPhase: resources
     dependencies:
       - target: AnpFuelCore
     settings:

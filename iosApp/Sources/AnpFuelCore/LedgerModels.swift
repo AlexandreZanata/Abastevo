@@ -72,6 +72,23 @@ public enum LedgerFill: String, CaseIterable, Codable, Sendable {
     }
 }
 
+/// Where a charge happened. It stays on the device, as on Android; the server payload has no such field.
+public enum LedgerChargeContext: String, CaseIterable, Codable, Sendable {
+    case home
+    case work
+    case `public`
+    case other
+
+    public var localizedLabel: String {
+        switch self {
+        case .home: return String(localized: "android.ledger_entry_context_home", bundle: CoreLocalization.bundle)
+        case .work: return String(localized: "android.ledger_entry_context_work", bundle: CoreLocalization.bundle)
+        case .public: return String(localized: "android.ledger_entry_context_public", bundle: CoreLocalization.bundle)
+        case .other: return String(localized: "android.ledger_entry_context_other", bundle: CoreLocalization.bundle)
+        }
+    }
+}
+
 public enum LedgerExpenseCategory: String, CaseIterable, Codable, Sendable {
     case maintenance
     case insurance
@@ -342,6 +359,11 @@ public enum LedgerUnits {
         return parseScaled(text, fractionDigits: 3, maximum: LedgerBounds.maxUnitPriceMilli, allowZero: false)
     }
 
+    /// Price of one kWh, in thousandths of a real. Zero is a free charge.
+    public static func parseRateMilli(_ text: String) -> Int64? {
+        return parseScaled(text, fractionDigits: 3, maximum: LedgerBounds.maxUnitPriceMilli, allowZero: true)
+    }
+
     public static func parsePercent(_ text: String) -> Int? {
         guard let value = parseScaled(text, fractionDigits: 0, maximum: 100, allowZero: true) else { return nil }
         return Int(value)
@@ -383,6 +405,8 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
     public let missedFillBefore: Bool
     /// Migrated from the first iOS ledger: time, fill and odometer need owner review.
     public let reviewRequired: Bool
+    /// Local only: where the charge happened.
+    public let chargeContext: LedgerChargeContext?
 
     public init(
         id: String = LedgerIds.newId(),
@@ -407,7 +431,8 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
         note: String = "",
         opensOdometerSegment: Bool = false,
         missedFillBefore: Bool = false,
-        reviewRequired: Bool = false
+        reviewRequired: Bool = false,
+        chargeContext: LedgerChargeContext? = nil
     ) {
         self.id = id
         self.vehicleId = vehicleId
@@ -432,6 +457,7 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
         self.opensOdometerSegment = opensOdometerSegment
         self.missedFillBefore = missedFillBefore
         self.reviewRequired = reviewRequired
+        self.chargeContext = kind == .charge ? chargeContext : nil
     }
 
     public var dataset: LedgerDataset? { kind.dataset }
@@ -454,7 +480,21 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
             fill: fill, stationId: stationId, category: category, energyWh: energyWh,
             socStartPercent: socStartPercent, socEndPercent: socEndPercent, feesCentavos: feesCentavos,
             tariffId: tariffId, tariffRevision: tariffRevision, odometerMetres: odometerMetres, note: note,
-            opensOdometerSegment: opensOdometerSegment, missedFillBefore: missedFillBefore, reviewRequired: reviewRequired
+            opensOdometerSegment: opensOdometerSegment, missedFillBefore: missedFillBefore, reviewRequired: reviewRequired,
+            chargeContext: chargeContext
+        )
+    }
+
+    /// Copy with the declared gap before it changed; nothing else of the record moves.
+    public func with(missedFillBefore gap: Bool) -> LedgerEntryRecord {
+        return LedgerEntryRecord(
+            id: id, vehicleId: vehicleId, kind: kind, occurredAtMillis: occurredAtMillis, timezone: timezone,
+            fuel: fuel, quantityMilli: quantityMilli, totalCentavos: totalCentavos, unitPriceMilli: unitPriceMilli,
+            fill: fill, stationId: stationId, category: category, energyWh: energyWh,
+            socStartPercent: socStartPercent, socEndPercent: socEndPercent, feesCentavos: feesCentavos,
+            tariffId: tariffId, tariffRevision: tariffRevision, odometerMetres: odometerMetres, note: note,
+            opensOdometerSegment: opensOdometerSegment, missedFillBefore: gap, reviewRequired: reviewRequired,
+            chargeContext: chargeContext
         )
     }
 
@@ -467,7 +507,8 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
             fill: fill, stationId: stationId, category: category, energyWh: energyWh,
             socStartPercent: socStartPercent, socEndPercent: socEndPercent, feesCentavos: feesCentavos,
             tariffId: tariffId, tariffRevision: tariffRevision, odometerMetres: odometerMetres, note: note,
-            opensOdometerSegment: local.opensOdometerSegment, missedFillBefore: local.missedFillBefore, reviewRequired: false
+            opensOdometerSegment: local.opensOdometerSegment, missedFillBefore: local.missedFillBefore, reviewRequired: false,
+            chargeContext: local.chargeContext
         )
     }
 
@@ -498,6 +539,7 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
         case opensOdometerSegment
         case missedFillBefore
         case reviewRequired
+        case chargeContext
         case dateLabel
         case monthKey
         case odometerKm
@@ -550,7 +592,9 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
             note: try container.decodeIfPresent(String.self, forKey: .note) ?? "",
             opensOdometerSegment: try container.decodeIfPresent(Bool.self, forKey: .opensOdometerSegment) ?? false,
             missedFillBefore: try container.decodeIfPresent(Bool.self, forKey: .missedFillBefore) ?? false,
-            reviewRequired: try container.decodeIfPresent(Bool.self, forKey: .reviewRequired) ?? false
+            reviewRequired: try container.decodeIfPresent(Bool.self, forKey: .reviewRequired) ?? false,
+            chargeContext: try container.decodeIfPresent(String.self, forKey: .chargeContext)
+                .flatMap { LedgerChargeContext(rawValue: $0) }
         )
     }
 
@@ -580,6 +624,7 @@ public struct LedgerEntryRecord: Codable, Equatable, Identifiable, Sendable {
         try container.encode(opensOdometerSegment, forKey: .opensOdometerSegment)
         try container.encode(missedFillBefore, forKey: .missedFillBefore)
         try container.encode(reviewRequired, forKey: .reviewRequired)
+        try container.encodeIfPresent(chargeContext?.rawValue, forKey: .chargeContext)
     }
 }
 
