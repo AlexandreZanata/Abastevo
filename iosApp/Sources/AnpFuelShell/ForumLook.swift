@@ -8,7 +8,7 @@ extension ForumPublicPost.Kind {
         switch self {
         case .editorial: return String(localized: "android.forum_kind_editorial")
         case .news: return String(localized: "android.forum_kind_news")
-        case .topic: return String(localized: "android.source_badge_community")
+        case .topic: return String(localized: "android.forum_kind_topic")
         case .bulletin: return String(localized: "android.forum_kind_bulletin")
         }
     }
@@ -64,7 +64,7 @@ struct ForumAvatar: View {
     }
 }
 
-/// "Name ✓ · 2 h ago" in one line; the name keeps priority over the time.
+/// "Name ✓ · há 2 h" in one line; the name keeps priority over the time.
 struct ForumAuthorLine: View {
     @Environment(\.colorScheme) private var scheme
     let author: ForumAuthor
@@ -72,7 +72,7 @@ struct ForumAuthorLine: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(author.name).font(.titleSmall).lineLimit(1)
+            Text(author.name).font(.titleSmallBold).lineLimit(1)
             if author.official {
                 AbIcon("verified", size: 16)
                     .accessibilityElement()
@@ -94,7 +94,7 @@ struct ForumAuthorLine: View {
         precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         guard let date = precise.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) else { return nil }
         guard date.timeIntervalSinceNow > -604_800 else { return date.formatted(date: .abbreviated, time: .omitted) }
-        return min(date, .now).formatted(.relative(presentation: .numeric, unitsStyle: .wide))
+        return min(date, .now).formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
     }
 }
 
@@ -191,12 +191,56 @@ struct ForumPostRow<Destination: View>: View {
                     Spacer()
                     ForumPublicShare(post: post)
                 }
-                .padding(.leading, -12)
+                // The first glyph lines up with the text, not with its touch area.
+                .padding(.leading, -12.5)
             }
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.top, 12)
+    }
+}
+
+/// A vote with its count. The icon grows when it turns on and the count rolls, so the change reads at a glance.
+struct ReactionToggle: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    let icon: String
+    let outline: String
+    let isOn: Bool
+    /// False while the server has not said what this account chose.
+    var isKnown = true
+    let count: Int64
+    var activeColor: Color?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                AbIcon(isOn ? icon : outline, size: 19)
+                    .scaleEffect(isOn ? 1 : 0.92)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.5), value: isOn)
+                if count > 0 {
+                    Text(count.formatted(.number.notation(.compactName)))
+                        .font(.labelMedium)
+                        .contentTransition(.numericText(value: Double(count)))
+                        .animation(.snappy, value: count)
+                }
+            }
+            .foregroundStyle(isOn ? activeColor ?? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
+            .padding(.horizontal, 8)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var value: String {
+        let choice = isOn ? String(localized: "android.forum_reaction_on") : String(localized: "android.forum_reaction_off")
+        return isKnown ? choice + ", " + count.formatted() : count.formatted()
     }
 }
 
@@ -283,18 +327,9 @@ struct ForumBodyText: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// A selectable text in a list row measures one line; it has to take the height its width needs.
+    /// A selectable text may measure one line; it has to take the height its width needs.
     private func wrapped(_ text: String) -> some View {
         Text(text).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-extension View {
-    /// A row of the white forum page, without list chrome.
-    func forumRow(_ scheme: ColorScheme) -> some View {
-        listRowBackground(AbastevoTheme.cardBackground(scheme))
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
     }
 }
 
@@ -354,6 +389,7 @@ struct ForumBulletinCard: View {
 
 /// Opens the source after saying which site it is. Anything that is not a plain HTTPS address is refused.
 struct ForumSourceButton: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
     let source: ForumPublicDetail.Source
     @State private var confirming: URL?
@@ -363,7 +399,7 @@ struct ForumSourceButton: View {
         Button(action: open) {
             HStack(spacing: 8) {
                 AbIcon("open_in_new", size: 20)
-                Text(String(format: String(localized: "android.forum_read_source"), source.name))
+                Text(String(format: String(localized: "android.forum_read_source"), URL(string: source.url)?.host() ?? source.url))
             }
         }
         .buttonStyle(.abastevoWideOutlined)
@@ -372,7 +408,7 @@ struct ForumSourceButton: View {
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), presenting: confirming
         ) { url in
             Button(String(localized: "android.forum_external_link_dialog_confirm")) { openURL(url) }
-            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            Button(String(localized: "android.forum_external_link_dialog_cancel"), role: .cancel) {}
         } message: { url in
             Text(String(
                 format: String(localized: "android.forum_external_link_dialog_message"), locale: Locale.current,
@@ -382,7 +418,7 @@ struct ForumSourceButton: View {
         if isRefused {
             Text(String(localized: "android.forum_external_link_invalid"))
                 .font(.bodySmall)
-                .foregroundStyle(AbastevoTheme.errorRed)
+                .foregroundStyle(AbastevoTheme.error(scheme))
         }
     }
 

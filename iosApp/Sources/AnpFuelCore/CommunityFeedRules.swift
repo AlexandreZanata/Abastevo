@@ -39,6 +39,15 @@ public enum CommunityFeedWindow {
 }
 
 public enum CommunityFeedText {
+    /// "22 dez. · 14:05", with the month in the language of the app.
+    public static func observedAt(epochSeconds: Int64, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        let format = DateFormatter()
+        format.locale = locale
+        format.timeZone = timeZone
+        format.dateFormat = "d MMM · HH:mm"
+        return format.string(from: Date(timeIntervalSince1970: TimeInterval(epochSeconds)))
+    }
+
     /// Prices are Brazilian in every language: two decimals, or three when the third is not zero.
     public static func price(milli: Int64) -> String {
         let value = max(0, milli)

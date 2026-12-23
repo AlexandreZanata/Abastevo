@@ -51,6 +51,12 @@ final class CommunityFeedRulesTests: XCTestCase {
         XCTAssertEqual(CommunityFeedText.price(milli: 7), "R$\u{A0}0,007")
     }
 
+    func testThePriceSaysItsDayAndHour() throws {
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: -3 * 3_600))
+        let text = CommunityFeedText.observedAt(epochSeconds: 1_766_000_000, locale: Locale(identifier: "en_US_POSIX"), timeZone: zone)
+        XCTAssertEqual(text, "17 Dec · 16:33")
+    }
+
     func testAReadIsOldAfterOneMinute() {
         let start = Date(timeIntervalSince1970: 1_000)
         var refresh = CommunityFeedRefresh()
