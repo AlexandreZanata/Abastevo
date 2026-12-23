@@ -40,7 +40,7 @@ public struct CommunityRootView: View {
     public var body: some View {
         NavigationStack(path: $viewModel.communityPath) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 12) {
                     ContributePriceCard {
                         IosHaptics.lightTap()
                         viewModel.activeSheet = .capturePrice
@@ -58,6 +58,7 @@ public struct CommunityRootView: View {
                     CommunityPriceFeed(viewModel: viewModel, prices: prices)
                     rulesButton
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
@@ -210,8 +211,10 @@ private struct CommunityPriceFeed: View {
         if list.hasNewPrices { restart(String(localized: "android.feed_new_updates")) }
         if let failure = layout.failure { unavailable(failure) }
         if let placeholder = layout.placeholder { waiting(placeholder) }
-        ForEach(items) { observation in
-            CommunityPriceCard(viewModel: viewModel, observation: observation)
+        LongRows {
+            ForEach(items) { observation in
+                CommunityPriceCard(viewModel: viewModel, observation: observation)
+            }
         }
         if !items.isEmpty, list.nextCursor != nil { loadMore }
     }

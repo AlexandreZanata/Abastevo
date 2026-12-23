@@ -89,10 +89,11 @@ public struct ForumFeedSheetView: View {
         VStack(spacing: 0) {
             ForumCategoryTabs(categories: categories, selected: $selectedCategory)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
                     header
                     posts
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 96)
             }
             .refreshable { await refresh() }
@@ -185,9 +186,11 @@ public struct ForumFeedSheetView: View {
             ) { showNewDraft = true }
             .padding(16)
         }
-        ForEach(visiblePosts) { post in
-            ForumPostRow(post: post, label: rowLabel(post)) { opened = OpenPost(post: post) }
-            RowDivider()
+        LongRows(spacing: 0) {
+            ForEach(visiblePosts) { post in
+                ForumPostRow(post: post, label: rowLabel(post)) { opened = OpenPost(post: post) }
+                RowDivider()
+            }
         }
         if !feed.items.isEmpty { pageEnd }
     }

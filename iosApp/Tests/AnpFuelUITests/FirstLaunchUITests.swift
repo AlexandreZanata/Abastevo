@@ -741,7 +741,9 @@ final class FirstLaunchUITests: XCTestCase {
         let app = try launchInner()
 
         page("notifications", tab: "explore", ["android.notifications_screen_title"], in: app)
-        let notice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Combustível ficou mais barato")).firstMatch
+        // An unread row says so before its title (Android `NotificationsScreen.kt`, `contentDescription`).
+        let unread = text("android.notifications_unread") + ". Combustível ficou mais barato"
+        let notice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", unread)).firstMatch
         reach(notice, in: app)
         notice.tap()
         XCTAssertTrue(app.staticTexts[text("android.notice_explanation")].waitForExistence(timeout: 10))

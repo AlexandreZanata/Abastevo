@@ -71,7 +71,7 @@ private struct LocationPicker: View {
 
     private var list: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
                     if state == nil { deviceCity }
                     SearchField(
@@ -96,9 +96,9 @@ private struct LocationPicker: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 12)
-                results
+                LongRows(spacing: 0) { results }
             }
-            .frame(maxWidth: 820)
+            .frame(maxWidth: 820, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)

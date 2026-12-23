@@ -7,14 +7,14 @@ import SwiftUI
 struct CardPage<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     var spacing: CGFloat = 12
-    /// A form is built at once, as Android's scrolling column. Rows that come and go would take the focus of a field
-    /// with them, and guessing their heights again at the end of a short page can keep the layout busy for ever.
-    var isForm = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         ScrollView {
-            column
+            // Built at once. A lazy column guesses the height of what is out of sight, and at the end of a short page
+            // of unequal blocks it can guess for ever and freeze the app. Long lists use `LongRows` for their rows.
+            VStack(alignment: .leading, spacing: spacing, content: content)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .buttonStyle(.abastevoWideOutlined)
@@ -24,16 +24,15 @@ struct CardPage<Content: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
     }
+}
 
-    @ViewBuilder
-    private var column: some View {
-        if isForm {
-            VStack(alignment: .leading, spacing: spacing, content: content)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            LazyVStack(alignment: .leading, spacing: spacing, content: content)
-        }
-    }
+/// Rows of one kind that are built when they come into sight, for lists without a small limit.
+/// Only the rows go in here: what stands above and below them belongs to the page's own column.
+struct LongRows<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { LazyVStack(alignment: .leading, spacing: spacing, content: content) }
 }
 
 /// Optional title above a white card, and an optional note below it.

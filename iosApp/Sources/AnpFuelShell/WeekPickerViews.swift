@@ -65,20 +65,23 @@ struct AnpWeekPickerContent: View {
                 latestButton.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
             }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 10) {
                     status
                     WeekContentsCard()
                     if groupedWeeks.isEmpty, anp.isLoadingCatalog { WeekListSkeleton() }
-                    ForEach(groupedWeeks, id: \.year) { group in
-                        Text(String(group.year))
-                            .font(.titleSmallBold)
-                            .padding(.leading, 4)
-                            .padding(.top, 8)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(group.weeks) { row in card(row) }
+                    LongRows(spacing: 10) {
+                        ForEach(groupedWeeks, id: \.year) { group in
+                            Text(String(group.year))
+                                .font(.titleSmallBold)
+                                .padding(.leading, 4)
+                                .padding(.top, 8)
+                                .accessibilityAddTraits(.isHeader)
+                            ForEach(group.weeks) { row in card(row) }
+                        }
                     }
                     footer
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }

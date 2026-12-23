@@ -53,7 +53,7 @@ struct StationsPageView: View {
         let rows = survey
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 12) {
                     if app.isOfflineSimulation || !connection.isOnline {
                         StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
                     }
@@ -70,7 +70,7 @@ struct StationsPageView: View {
                     ) { details = $0 }
                     links
                 }
-                .frame(maxWidth: 820)
+                .frame(maxWidth: 820, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
@@ -179,12 +179,14 @@ struct StationsPageView: View {
             StationsNavigateHint()
             if scope.offline { Text(String(localized: "stations.nearby.cached")).font(.bodySmall) }
             AnpSourceLink()
-            ForEach(Array(matching.prefix(limit).enumerated()), id: \.offset) { _, row in
-                AnpStationRow(row: row) {
-                    cancelLookup()
-                    details = seed(row, city: city)
+            LongRows {
+                ForEach(Array(matching.prefix(limit).enumerated()), id: \.offset) { _, row in
+                    AnpStationRow(row: row) {
+                        cancelLookup()
+                        details = seed(row, city: city)
+                    }
+                    .onAppear { app.engagement.sawPrices() }
                 }
-                .onAppear { app.engagement.sawPrices() }
             }
             if matching.count > limit {
                 Button(String(localized: "android.feed_load_more")) { limit += 30 }.buttonStyle(.abastevoWideOutlined)

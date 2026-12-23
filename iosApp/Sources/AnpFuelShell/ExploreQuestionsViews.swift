@@ -345,14 +345,16 @@ private struct ExploreCitySelector: View {
     var body: some View {
         CardPage {
             let rows = catalog.search(query: text, state: state)
-            ForEach(rows) { city in
-                Button {
-                    select(city)
-                    dismiss()
-                } label: {
-                    SelectorCard(title: city.displayTitle) { AbIcon("location_on_outlined") }
+            LongRows {
+                ForEach(rows) { city in
+                    Button {
+                        select(city)
+                        dismiss()
+                    } label: {
+                        SelectorCard(title: city.displayTitle) { AbIcon("location_on_outlined") }
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             if rows.isEmpty { EmptyStateCard(icon: "location_on_outlined", message: String(localized: "android.map_no_results")) }
         }
@@ -573,12 +575,14 @@ private struct ExploreSanctionResults: View {
                 }
             }
             if let results {
-                ForEach(results.items) { item in
-                    FormCard(spacing: 4) {
-                        Text(item.proceedingRef).font(.titleMedium)
-                        Text(item.status)
-                        if let extracted = item.sourceClockValue ?? item.asOf ?? item.sourcePeriod {
-                            LabeledContent(String(localized: "questions.extracted"), value: extracted)
+                LongRows {
+                    ForEach(results.items) { item in
+                        FormCard(spacing: 4) {
+                            Text(item.proceedingRef).font(.titleMedium)
+                            Text(item.status)
+                            if let extracted = item.sourceClockValue ?? item.asOf ?? item.sourcePeriod {
+                                LabeledContent(String(localized: "questions.extracted"), value: extracted)
+                            }
                         }
                     }
                 }
@@ -664,13 +668,15 @@ private struct ExploreAssaySearch: View {
             if app.isOfflineSimulation || !connection.isOnline {
                 StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
             }
-            ForEach(rows) { station in
-                LinkCard {
-                    StationQualityView(viewModel: app, station: station, fuel: app.snapshot.selectedFuel)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(station.name).font(.titleMedium)
-                        Text(station.address).font(.bodySmall).foregroundStyle(.secondary)
+            LongRows {
+                ForEach(rows) { station in
+                    LinkCard {
+                        StationQualityView(viewModel: app, station: station, fuel: app.snapshot.selectedFuel)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(station.name).font(.titleMedium)
+                            Text(station.address).font(.bodySmall).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

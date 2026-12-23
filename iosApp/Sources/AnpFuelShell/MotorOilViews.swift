@@ -69,11 +69,13 @@ struct MotorOilSheet: View {
     private func list(_ report: MotorOilReport) -> some View {
         let brands = MotorOilRule.find(report, query: query)
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
                 MotorOilPeriod(report: report)
                 if brands.isEmpty { Text(String(localized: "android.motor_oil_empty")) }
-                ForEach(brands) { brand in
-                    MotorOilBrandRow(brand: brand, failures: MotorOilRule.failures(of: brand, in: report))
+                LongRows(spacing: 8) {
+                    ForEach(brands) { brand in
+                        MotorOilBrandRow(brand: brand, failures: MotorOilRule.failures(of: brand, in: report))
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

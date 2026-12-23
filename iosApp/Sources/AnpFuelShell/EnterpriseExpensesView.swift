@@ -41,23 +41,25 @@ struct EnterpriseExpensesView: View {
                 if items.isEmpty {
                     FormCard { Text(String(localized: "android.enterprise_expenses_empty")) }
                 }
-                ForEach(items) { item in
-                    if let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
-                        FormCard(spacing: 8) {
-                            Text(EnterpriseCoordinator.categoryLabel(fact.values.category)).font(.titleMedium)
-                            EnterpriseExpenseTime(fact: fact)
-                            Text(String(format: String(localized: "android.enterprise_expenses_amounts"), locale: Locale.current,
-                                        EnterpriseLabels.reais(fact.values.paid), EnterpriseLabels.reais(fact.values.company)))
-                            EnterpriseSyncLines(item: item)
-                            EnterprisePhotoRows(photos: snapshot.attachments.filter { item.ownsExpenseReceipt($0) },
-                                                orphan: item.holdsOrphanCost)
-                            NavigationLink(String(localized: "android.enterprise_expenses_open")) {
-                                EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: item.id)
+                LongRows {
+                    ForEach(items) { item in
+                        if let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
+                            FormCard(spacing: 8) {
+                                Text(EnterpriseCoordinator.categoryLabel(fact.values.category)).font(.titleMedium)
+                                EnterpriseExpenseTime(fact: fact)
+                                Text(String(format: String(localized: "android.enterprise_expenses_amounts"), locale: Locale.current,
+                                            EnterpriseLabels.reais(fact.values.paid), EnterpriseLabels.reais(fact.values.company)))
+                                EnterpriseSyncLines(item: item)
+                                EnterprisePhotoRows(photos: snapshot.attachments.filter { item.ownsExpenseReceipt($0) },
+                                                    orphan: item.holdsOrphanCost)
+                                NavigationLink(String(localized: "android.enterprise_expenses_open")) {
+                                    EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: item.id)
+                                }
                             }
+                            .privacySensitive()
+                        } else {
+                            Text(String(localized: "android.enterprise_expenses_unavailable"))
                         }
-                        .privacySensitive()
-                    } else {
-                        Text(String(localized: "android.enterprise_expenses_unavailable"))
                     }
                 }
             } else {

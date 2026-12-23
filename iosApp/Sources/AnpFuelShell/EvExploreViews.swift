@@ -66,7 +66,9 @@ struct EvExploreContent: View {
                         ? String(localized: "android.charging_catalog_unavailable") : String(localized: "android.charging_explore_empty")
                 )
             }
-            ForEach(places.prefix(visibleLimit)) { place in row(place, near: near) }
+            LongRows(spacing: 8) {
+                ForEach(places.prefix(visibleLimit)) { place in row(place, near: near) }
+            }
             if places.count > visibleLimit {
                 Button(String(localized: "android.charging_explore_more")) { visibleLimit += 100 }
                     .buttonStyle(.abastevoWideFilled)

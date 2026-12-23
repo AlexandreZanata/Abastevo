@@ -114,10 +114,11 @@ public struct ForumPostDetailView: View {
 
     private var page: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
                 ForumArticleNotices(viewModel: viewModel, safety: safety, discussion: discussion, postId: post.id)
                 content
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)

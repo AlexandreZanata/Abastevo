@@ -69,8 +69,10 @@ struct EnterpriseTripsView: View {
                     if held.trips.isEmpty {
                         FormCard { Text(String(localized: "android.enterprise_trips_empty")) }
                     }
-                    ForEach(held.trips.reversed()) { trip in
-                        row(trip, in: held)
+                    LongRows {
+                        ForEach(held.trips.reversed()) { trip in
+                            row(trip, in: held)
+                        }
                     }
                 } else {
                     unavailable

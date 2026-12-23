@@ -37,7 +37,7 @@ struct AnpHistoryContent: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 if app.isOfflineSimulation || !connection.isOnline {
                     StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
                 }
@@ -47,7 +47,7 @@ struct AnpHistoryContent: View {
                 FuelSelectorMenu(selected: fuel) { fuel = $0 }
                 content
             }
-            .frame(maxWidth: 760)
+            .frame(maxWidth: 760, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)

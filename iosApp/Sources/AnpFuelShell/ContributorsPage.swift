@@ -74,7 +74,7 @@ public struct ContributorsSheetView: View {
 
     private var sheet: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 if loading {
                     SkeletonGroup {
                         SkeletonBlock(width: 200, height: 22)
@@ -87,6 +87,7 @@ public struct ContributorsSheetView: View {
                     credits
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
         .refreshable {
@@ -118,9 +119,11 @@ public struct ContributorsSheetView: View {
             GitHubContributorRow(row: row)
             ContributorDivider()
         }
-        ForEach(credits.profiles.indices, id: \.self) { index in
-            CommunityContributorRow(item: credits.profiles[index])
-            ContributorDivider()
+        LongRows(spacing: 0) {
+            ForEach(credits.profiles.indices, id: \.self) { index in
+                CommunityContributorRow(item: credits.profiles[index])
+                ContributorDivider()
+            }
         }
         if let failure {
             notice(failure).padding(.top, 16)

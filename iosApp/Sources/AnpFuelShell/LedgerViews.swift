@@ -515,29 +515,31 @@ private struct AllLedgerRecordsView: View {
                 if entries.isEmpty {
                     EmptyStateCard(message: String(localized: "ledger.no_entries"))
                 }
-                ForEach(entries) { entry in
-                    FormCard {
-                        HStack(spacing: 12) {
-                            TonalBadge(icon: entry.kind.icon)
-                            LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        HStack(spacing: 4) {
-                            if entry.kind != .odometer {
-                                NavigationLink {
-                                    LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
-                                } label: {
-                                    AbIcon("edit").frame(width: 44, height: 44).contentShape(Rectangle())
+                LongRows {
+                    ForEach(entries) { entry in
+                        FormCard {
+                            HStack(spacing: 12) {
+                                TonalBadge(icon: entry.kind.icon)
+                                LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            HStack(spacing: 4) {
+                                if entry.kind != .odometer {
+                                    NavigationLink {
+                                        LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
+                                    } label: {
+                                        AbIcon("edit").frame(width: 44, height: 44).contentShape(Rectangle())
+                                    }
+                                    .accessibilityLabel(String(localized: "android.ledger_entry_edit"))
                                 }
-                                .accessibilityLabel(String(localized: "android.ledger_entry_edit"))
+                                Button { pendingDelete = entry } label: {
+                                    AbIcon("delete").frame(width: 44, height: 44).contentShape(Rectangle())
+                                }
+                                .accessibilityLabel(String(localized: "android.vehicle_delete"))
                             }
-                            Button { pendingDelete = entry } label: {
-                                AbIcon("delete").frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .accessibilityLabel(String(localized: "android.vehicle_delete"))
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                    }
+                }
                 }
                 LedgerEntryIssueLine(ledger: ledger)
             }
