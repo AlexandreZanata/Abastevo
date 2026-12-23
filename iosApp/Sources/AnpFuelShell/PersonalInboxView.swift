@@ -35,6 +35,9 @@ final class PersonalInboxModel: ObservableObject {
     @Published private(set) var context: Context?
     @Published private(set) var rows: [PersonalNotice] = []
     @Published private(set) var busy = false
+    /// The server is only being told what was read, so the list can go on being used.
+    @Published private(set) var isMarking = false
+    private var marking: Task<Void, Never>?
     @Published private(set) var stale = false
     @Published private(set) var storageError = false
     @Published private(set) var markFailed = false
@@ -178,6 +181,15 @@ final class PersonalInboxModel: ObservableObject {
         }
     }
 
+    /// One request at a time, in the order of the taps. The model outlives the page that was left.
+    func markInBackground(_ row: PersonalNotice, on host: AppStateViewModel) {
+        let previous = marking
+        marking = Task { [weak self] in
+            await previous?.value
+            await self?.mark(row, on: host)
+        }
+    }
+
     /// Nil covers every local and account item. Commit local reads independently of network failures.
     func mark(_ row: PersonalNotice?, on host: AppStateViewModel) async {
         guard !busy, let context, Context(host) == context, row?.read != true else { return }
@@ -197,7 +209,11 @@ final class PersonalInboxModel: ObservableObject {
         guard !context.offline else { markFailed = true; return }
         let token = generation
         busy = true
-        defer { if token == generation { busy = false } }
+        isMarking = true
+        defer {
+            isMarking = false
+            if token == generation { busy = false }
+        }
         do {
             try await host.communityGateway.markPersonalInbox(
                 scope: owner, id: row?.id, operation: UUID().uuidString.lowercased()

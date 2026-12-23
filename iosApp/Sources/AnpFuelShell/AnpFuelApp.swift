@@ -98,23 +98,17 @@ public struct AbastevoRootView: View {
                         mainFourTabShell
                     }
                 }
-                .fullScreenCover(item: $viewModel.selectedStation) { station in
-                    page { StationDetailSheetView(viewModel: viewModel, station: station) }
+                .pageCover(item: $viewModel.selectedStation) { station in
+                    StationDetailSheetView(viewModel: viewModel, station: station)
                 }
                 .sheet(isPresented: $showsWeeks) {
                     WeekPickerSheetView(viewModel: viewModel, inSheet: true).abastevoDefaults()
                 }
-                .fullScreenCover(item: $viewModel.activeSheet) { sheet in
-                    // As on Android, the company takes the whole screen. It is left by its own back button.
-                    if sheet == .enterpriseHub && viewModel.currentAccountIdOrNil != nil {
-                        sheetDestination(sheet).abastevoDefaults()
-                    } else {
-                        page { sheetDestination(sheet) }
-                    }
-                }
                 .fullScreenCover(item: $viewModel.navigationDestination) { destination in
                     ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()
                 }
+                .holdsPages(at: PagePlace(app: viewModel, level: 0) { AnyView(sheetDestination($0)) })
+                .environment(\.tabOpener, TabOpener(open: { openTab($0) }))
             }
         }
         .onOpenURL { url in
@@ -184,13 +178,9 @@ public struct AbastevoRootView: View {
         }
     }
 
-    private func page<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
-        AbastevoPage(onSelectTab: { openTab($0) }, content: content)
-    }
-
     /// The bar may be used from a page over other pages, so all of them leave together.
     private func openTab(_ tab: AppTab) {
-        viewModel.activeSheet = nil
+        viewModel.openPages.close(from: 1)
         viewModel.selectedStation = nil
         viewModel.selectTab(tab)
     }
@@ -262,7 +252,7 @@ public struct AbastevoRootView: View {
             SuggestStationSheetView(viewModel: viewModel)
         case .masterFaq:
             MasterFaqSheetView(app: viewModel, survey: viewModel.anpSurvey)
-                .id(viewModel.officialQualityScope)
+                .freshForAnotherAccount(viewModel.officialQualityScope)
         case .capturePrice:
             CapturePriceSheetView(viewModel: viewModel)
         case .forumFeed:

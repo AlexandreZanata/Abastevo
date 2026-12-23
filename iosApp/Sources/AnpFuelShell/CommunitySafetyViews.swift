@@ -7,6 +7,7 @@ public struct CommunitySafetyActions: View {
     let onSignIn: () -> Void
 
     @State private var report: CommunityReportTarget?
+    @State private var asksSignIn = false
     @State private var confirmBlock = false
     @State private var blocking = false
     @State private var blockOperationId = UUID().uuidString.lowercased()
@@ -39,8 +40,8 @@ public struct CommunitySafetyActions: View {
         }
         .accessibilityLabel(String(localized: "android.safety_more_actions"))
         .disabled(blocking || !reference.isWellFormed)
-        .sheet(item: $report) { target in
-            CommunityReportSheet(model: model, reference: reference, target: target, onSignIn: onSignIn)
+        .sheet(item: $report, onDismiss: signIn) { target in
+            CommunityReportSheet(model: model, reference: reference, target: target, onSignIn: { asksSignIn = true })
         }
         .alert(String(localized: "android.safety_block_title"), isPresented: $confirmBlock) {
             Button(String(localized: "android.safety_block_confirm"), role: .destructive, action: block)
@@ -59,6 +60,13 @@ public struct CommunitySafetyActions: View {
             failure = nil
             blockOperationId = UUID().uuidString.lowercased()
         }
+    }
+
+    /// The page opens once the sheet is gone.
+    private func signIn() {
+        guard asksSignIn else { return }
+        asksSignIn = false
+        onSignIn()
     }
 
     private var contentReportLabel: String {
@@ -234,8 +242,8 @@ private struct CommunityReportSheet: View {
                 guard model.ownerGeneration == owner else { return }
                 let refusal = CommunitySafetyError.from(error)
                 if refusal.needsSignIn {
-                    dismiss()
                     onSignIn()
+                    dismiss()
                 } else {
                     failure = refusal.localizedMessage
                 }

@@ -382,7 +382,9 @@ struct HidesTabBar: PreferenceKey {
 
 /// Android keeps the bottom bar on inner pages. A page covers the shell, so it carries its own.
 struct AbastevoPage<Content: View>: View {
-    let onSelectTab: (AppTab) -> Void
+    /// Nil on a page that takes the whole screen. Its content stays the same when the bar comes or goes.
+    let onSelectTab: ((AppTab) -> Void)?
+    var place: PagePlace?
     @ViewBuilder let content: () -> Content
     @State private var hidesTabBar = false
 
@@ -391,54 +393,65 @@ struct AbastevoPage<Content: View>: View {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onPreferenceChange(HidesTabBar.self) { [$hidesTabBar] in $hidesTabBar.wrappedValue = $0 }
-            if !hidesTabBar { AbastevoBottomTabBar(selectedTab: nil, onSelectTab: onSelectTab) }
+            if let onSelectTab, !hidesTabBar { AbastevoBottomTabBar(selectedTab: nil, onSelectTab: onSelectTab) }
         }
-        .background(AbastevoTheme.ink.ignoresSafeArea())
-        .environment(\.tabOpener, TabOpener(open: onSelectTab))
+        .background((onSelectTab == nil ? Color.clear : AbastevoTheme.ink).ignoresSafeArea())
+        .holdsPages(at: place)
+        .environment(\.tabOpener, onSelectTab.map { TabOpener(open: $0) })
         .abastevoDefaults()
     }
 }
 
 /// A cover starts without the styles of the page under it, so it takes them, and the tab bar, again.
-private struct CoverPage<Content: View>: View {
+struct CoverPage<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     let opener: TabOpener?
+    let place: PagePlace?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if let opener {
-            AbastevoPage(onSelectTab: { tab in
-                if !opener.closesPages { dismiss() }
-                opener.open(tab)
-            }, content: content)
-        } else {
-            content().abastevoDefaults()
+        AbastevoPage(onSelectTab: selectTab, place: place, content: content)
+    }
+
+    private var selectTab: ((AppTab) -> Void)? {
+        guard let opener else { return nil }
+        return { tab in
+            if !opener.closesPages { dismiss() }
+            opener.open(tab)
         }
     }
 }
 
 private struct FlagPageCover<Page: View>: ViewModifier {
     @Environment(\.tabOpener) private var opener
+    @Environment(\.pagePlace) private var place
     @Binding var isPresented: Bool
     let onDismiss: (() -> Void)?
     let page: () -> Page
 
     func body(content: Content) -> some View {
-        content.fullScreenCover(isPresented: $isPresented, onDismiss: onDismiss) {
-            CoverPage(opener: opener, content: page)
+        content.fullScreenCover(isPresented: $isPresented, onDismiss: {
+            place?.pageLeft()
+            onDismiss?()
+        }) {
+            CoverPage(opener: opener, place: place?.above, content: page)
         }
     }
 }
 
 private struct ItemPageCover<Item: Identifiable, Page: View>: ViewModifier {
     @Environment(\.tabOpener) private var opener
+    @Environment(\.pagePlace) private var place
     @Binding var item: Item?
     let onDismiss: (() -> Void)?
     let page: (Item) -> Page
 
     func body(content: Content) -> some View {
-        content.fullScreenCover(item: $item, onDismiss: onDismiss) { value in
-            CoverPage(opener: opener) { page(value) }
+        content.fullScreenCover(item: $item, onDismiss: {
+            place?.pageLeft()
+            onDismiss?()
+        }) { value in
+            CoverPage(opener: opener, place: place?.above) { page(value) }
         }
     }
 }

@@ -89,10 +89,8 @@ private struct ProfilePersonCard: View {
     @ObservedObject var access: AccountAccessModel
 
     private var name: String {
-        for candidate in [access.profile?.publicName, header.publicName, host.signedInAlias, access.profile?.name] {
-            if let candidate, !candidate.isEmpty { return candidate }
-        }
-        return String(localized: "android.profile_default_driver_name")
+        ShownAccountName.first(profile: access.profile?.publicName, stored: header.publicName, account: access.profile?.name)
+            ?? String(localized: "android.profile_default_driver_name")
     }
 
     private var isPremium: Bool { premium.status?.isPremiumActive == true }

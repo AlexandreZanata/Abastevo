@@ -10,6 +10,7 @@ public struct ForumFeedSheetView: View {
     @ObservedObject private var safety: CommunitySafetyViewModel
     @State private var selectedCategory: String?
     @State private var showNewDraft = false
+    @State private var opened: OpenPost?
     @State private var categories: [ForumPublicCategory] = []
     @State private var feed = ForumPageAccumulator<ForumPublicPost>()
     @State private var hidden: Set<CommunitySafetyReference> = []
@@ -25,6 +26,13 @@ public struct ForumFeedSheetView: View {
     @State private var searchQuery = ""
     @State private var filters = ForumFeedFilters()
     @State private var showFilters = false
+
+    /// Kept apart from the list, which is read again after a sign-in in the open post.
+    private struct OpenPost: Hashable {
+        let post: ForumPublicPost
+        static func == (one: OpenPost, other: OpenPost) -> Bool { one.post.id == other.post.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(post.id) }
+    }
 
     private struct Query: Hashable {
         let scope: ForumScreenScope
@@ -57,6 +65,7 @@ public struct ForumFeedSheetView: View {
             page
                 .rootPageTitle(String(localized: "android.forum_screen_title"))
                 .toolbar { barItems }
+                .navigationDestination(item: $opened) { ForumPostDetailView(viewModel: viewModel, post: $0.post) }
                 .pageCover(isPresented: $showNewDraft) { ForumNewTopicSheetView(viewModel: viewModel, categories: categories) }
                 .sheet(isPresented: $showFilters) { filterSheet }
                 .task(id: query.scope) { await loadCategories() }
@@ -177,7 +186,7 @@ public struct ForumFeedSheetView: View {
             .padding(16)
         }
         ForEach(visiblePosts) { post in
-            ForumPostRow(post: post, label: rowLabel(post)) { ForumPostDetailView(viewModel: viewModel, post: post) }
+            ForumPostRow(post: post, label: rowLabel(post)) { opened = OpenPost(post: post) }
             RowDivider()
         }
         if !feed.items.isEmpty { pageEnd }
@@ -252,12 +261,13 @@ public struct ForumFeedSheetView: View {
 
     private func loadCategories() async {
         let scope = query.scope
-        if categoryScope != scope {
-            categoryScope = scope
+        if let old = categoryScope, old.origin != scope.origin
+            || !AccountChange.keepsWork(from: old.accountId, to: scope.accountId) {
             categories = []
             searchQuery = ""
             showNewDraft = false
         }
+        categoryScope = scope
         guard categories.isEmpty else { return }
         guard let client = try? viewModel.socialReadClient(),
               let loaded = try? await client.fetchForumCategories(),
