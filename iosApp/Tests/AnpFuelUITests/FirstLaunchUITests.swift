@@ -134,7 +134,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(close.waitForExistence(timeout: 15))
         let near = app.textFields["detour.near"].firstMatch
         // Form instantiates rows as they scroll into view at large Dynamic Type sizes.
-        scroll(to: near, tries: 4) { app.swipeUp(velocity: .slow) }
+        scroll(to: near, in: app, tries: 4) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(near.waitForExistence(timeout: 10))
         XCTAssertTrue(near.isHittable)
         capture(app, "preco")
@@ -947,12 +947,12 @@ final class FirstLaunchUITests: XCTestCase {
         continueAfterFailure = true
         let calculator = ["android.driver_hub_title", "android.road_open_calculator"]
         let closed = try launchInner()
-        page("trip-locked", tab: "explore", calculator, in: closed)
+        page("trip-locked", tab: "profile", calculator, in: closed)
         XCTAssertTrue(closed.buttons["trip-open-premium"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(closed.buttons["trip-calculate"].firstMatch.exists, "The calculator is part of Premium")
 
         let app = try launchWithRecords(prefix: "estrada", extra: ["-AbastevoRoadCosts"])
-        page("trip", tab: "explore", calculator, in: app)
+        page("trip", tab: "profile", calculator, in: app)
         for (field, city) in [("trip-from", "Cidade Exemplo - MT"), ("trip-to", "Cidade Modelo - MT")] {
             let open = app.buttons[field].firstMatch
             reach(open, in: app)
@@ -978,7 +978,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["trip-total"].firstMatch.waitForExistence(timeout: 10))
         captureWithScroll(app, "trip-result", parts: 2)
 
-        page("driver-road", tab: "explore", ["android.driver_hub_title"], in: app)
+        page("driver-road", tab: "profile", ["android.driver_hub_title"], in: app)
         for (toll, name) in [("exemplo-norte", "toll-plaza"), ("exemplo-portico", "toll-free-flow"), ("exemplo-sul", "toll-unknown")] {
             let open = app.buttons["sample-toll-" + toll].firstMatch
             reach(open, in: app)
@@ -1112,7 +1112,7 @@ final class FirstLaunchUITests: XCTestCase {
     private func searchSheet(_ name: String, opensWith button: XCUIElement, field: String, query: String, finds result: String,
                              in app: XCUIApplication) {
         // The page was captured to its end, so the button is above.
-        scroll(to: button, tries: 12) { app.swipeDown() }
+        scroll(to: button, in: app, tries: 12) { app.swipeDown() }
         reach(button, in: app)
         button.tap()
         let search = app.textFields[field].firstMatch
@@ -1240,7 +1240,7 @@ final class FirstLaunchUITests: XCTestCase {
     private func verifyCompanyMemberPages(in app: XCUIApplication) {
         page("reimbursements", tab: "profile", [hub, "android.enterprise_reimbursements_open"], in: app, parts: 2)
         let total = app.descendants(matching: .any)["enterprise-reimbursement-total"].firstMatch
-        scroll(to: total, tries: 8) { app.swipeDown() }
+        scroll(to: total, in: app, tries: 8) { app.swipeDown() }
         XCTAssertTrue(total.exists)
         page("notices", tab: "profile", [hub, "android.enterprise_notices_open"], in: app, parts: 2)
         page("home-again", tab: "profile", [hub], in: app)
@@ -1397,7 +1397,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text("android.enterprise_sync_hidden")].waitForExistence(timeout: 10))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let history = app.buttons["enterprise-sync-mode-history"]
-        scroll(to: history, tries: 8) { app.swipeDown() }
+        scroll(to: history, in: app, tries: 8) { app.swipeDown() }
         history.tap()
         captureWithScroll(app, "queue-history", parts: 2)
 
@@ -1596,9 +1596,9 @@ final class FirstLaunchUITests: XCTestCase {
             let title = inside ? String(key.dropFirst()) : key.contains(".") ? text(key) : key
             let button = app.buttons.matching(NSPredicate(format: inside ? "label CONTAINS %@" : "label BEGINSWITH %@", title)).firstMatch
             _ = appears(button, within: 5)
-            scroll(to: button, tries: 8) { app.swipeUp() }
+            scroll(to: button, in: app, tries: 8) { app.swipeUp() }
             // A slow simulator draws the row after the page has scrolled past it.
-            scroll(to: button, tries: 8) { app.swipeDown() }
+            scroll(to: button, in: app, tries: 8) { app.swipeDown() }
             guard button.exists, button.isHittable else {
                 XCTFail("\(name) does not show \(title)")
                 capture(app, "\(name)-missing")
@@ -1879,17 +1879,25 @@ final class FirstLaunchUITests: XCTestCase {
     /// Every check reads the whole screen from the app, up to half a second on a full page, so it stops at the
     /// first yes. `for … where` would go on asking until the last try.
     @MainActor
-    private func scroll(to element: XCUIElement, tries: Int, swipe: () -> Void) {
+    private func scroll(to element: XCUIElement, in app: XCUIApplication, tries: Int, swipe: () -> Void) {
         for _ in 0..<tries {
-            if element.exists, element.isHittable { return }
+            if element.exists, element.isHittable, !isUnderTabBar(element, in: app) { return }
             swipe()
         }
     }
 
+    /// A button with only its upper edge above the tab bar already counts as hittable, and a tap on its middle goes
+    /// to the bar. Under a sheet the bar takes no tap, so it covers nothing there.
+    @MainActor
+    private func isUnderTabBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let bar = tabButton("explore", in: app)
+        return bar.exists && element.frame.midY >= bar.frame.minY && bar.isHittable
+    }
+
     @MainActor
     private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        scroll(to: element, tries: 12) { app.swipeUp() }
-        scroll(to: element, tries: 12) { app.swipeDown() }
+        scroll(to: element, in: app, tries: 12) { app.swipeUp() }
+        scroll(to: element, in: app, tries: 12) { app.swipeDown() }
         XCTAssertTrue(element.isHittable, element.debugDescription)
     }
 

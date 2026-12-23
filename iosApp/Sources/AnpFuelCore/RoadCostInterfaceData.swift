@@ -55,17 +55,20 @@ extension InterfaceTestData {
         tolls: [
             Toll(
                 id: "exemplo-norte", name: "Praça Exemplo Norte", kind: .plaza, latitude: -12.5180, longitude: -55.7200,
+                points: [TollPoint(latitude: -12.5180, longitude: -55.7200)],
                 operatorName: "Concessionária Exemplo", operatorId: "exemplo", road: "BR-000", uf: "MT",
                 prices: TollPrices(car: 1_040, moto: 520, axle: 1_040), weekendPrices: TollPrices(car: 1_240),
                 priceSource: "Tabela de exemplo", priceDate: tollDay, priceStatus: .official
             ),
             Toll(
                 id: "exemplo-portico", name: "Pórtico Exemplo", kind: .freeFlow, latitude: -12.5520, longitude: -55.7000,
+                points: [TollPoint(latitude: -12.5520, longitude: -55.7000)],
                 operatorName: "Concessionária Exemplo", operatorId: "exemplo", road: "MT-000", uf: "MT",
                 prices: TollPrices(car: 780, moto: 0, axle: 780), priceSource: "OSM", priceDate: tollDay, priceStatus: .unconfirmed
             ),
             Toll(
                 id: "exemplo-sul", name: "Praça Exemplo Sul", kind: .plaza, latitude: -12.5700, longitude: -55.6900,
+                points: [TollPoint(latitude: -12.5700, longitude: -55.6900)],
                 road: "MT-000", uf: "MT"
             ),
         ]

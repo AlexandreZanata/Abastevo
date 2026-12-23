@@ -15,6 +15,8 @@ public enum InterfaceTestData {
         let fills = arguments.contains(argument)
         guard fills || arguments.contains(firstRunArgument) else { return }
         try? FileManager.default.removeItem(at: IosLocalStore.defaultDirectory())
+        // Small choices of the pages, such as a dismissed offer, would otherwise stay from the test before.
+        if let domain = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: domain) }
         guard fills else { return }
         let store = IosLocalStore()
         _ = store.acceptTerms(ticked: true, nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
@@ -104,10 +106,12 @@ public enum InterfaceTestData {
         let ethanolMilli: Int64
 
         var id: String { "00000000-0000-4000-8000-00000000000\(number)" }
-        var cnpj: String { "0000000000010\(number)" }
+        /// Invented, with valid check digits: the station page looks up a survey station by them.
+        var cnpj: String { ["11222333000181", "11222333000262", "11222333000343"][number - 1] }
     }
 
     static func place(_ id: String) -> StationPlace? { places.first { $0.id == id } }
+    static func place(cnpj: String) -> StationPlace? { places.first { $0.cnpj == cnpj } }
 
     private static let places = [
         StationPlace(number: 1, name: "POSTO EXEMPLO CENTRO", brand: "BRANCA", address: "AVENIDA MODELO, 100",

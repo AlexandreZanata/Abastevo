@@ -17,6 +17,7 @@ extension InterfaceTestData {
             .reduce(into: [String: String]()) { $0[$1.name] = $1.value }
         switch route.first {
         case "stations":
+            if route.count == 3, route[1] == "by-cnpj" { return place(cnpj: route[2]).map(directory) }
             guard route.count > 1, let place = place(route[1]) else { return nil }
             if route.count == 2 { return directory(place) }
             if route[2] == "prices" { return prices(place) }

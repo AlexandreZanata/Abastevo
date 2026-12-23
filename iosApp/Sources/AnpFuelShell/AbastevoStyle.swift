@@ -235,6 +235,7 @@ struct FormField: View {
     @FocusState private var isFocused: Bool
     @Binding private var text: String
     private let label: String
+    private let spokenLabel: String
     private let prompt: String
     private let axis: Axis
     private let isSecure: Bool
@@ -242,12 +243,13 @@ struct FormField: View {
     private let suffix: String?
 
     /// `prompt` is the example shown while an empty field is being edited. `prefix` and `suffix` are a unit the
-    /// label already names, so only the eye needs them.
+    /// label already names, so only the eye needs them. `spokenLabel` tells apart two fields with the same label.
     init(
         _ label: String, text: Binding<String>, prompt: String = "", axis: Axis = .horizontal, isSecure: Bool = false,
-        prefix: String? = nil, suffix: String? = nil
+        prefix: String? = nil, suffix: String? = nil, spokenLabel: String? = nil
     ) {
         self.label = label
+        self.spokenLabel = spokenLabel ?? label
         _text = text
         self.prompt = prompt
         self.axis = axis
@@ -267,6 +269,8 @@ struct FormField: View {
             }
         }
         .focused($isFocused)
+        // The placeholder is empty once the label sits on the border, and VoiceOver would say no name.
+        .accessibilityLabel(spokenLabel)
         .textFieldStyle(.plain)
         .modifier(FieldUnits(prefix: floats ? prefix : nil, suffix: floats ? suffix : nil))
         .padding(.horizontal, 16)

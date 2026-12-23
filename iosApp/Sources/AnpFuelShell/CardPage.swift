@@ -7,11 +7,14 @@ import SwiftUI
 struct CardPage<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     var spacing: CGFloat = 12
+    /// A form is built at once, as Android's scrolling column. Rows that come and go would take the focus of a field
+    /// with them, and guessing their heights again at the end of a short page can keep the layout busy for ever.
+    var isForm = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: spacing, content: content)
+            column
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .buttonStyle(.abastevoWideOutlined)
@@ -20,6 +23,16 @@ struct CardPage<Content: View>: View {
                 .foregroundStyle(AbastevoTheme.primary(scheme), AbastevoTheme.muted(scheme))
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    @ViewBuilder
+    private var column: some View {
+        if isForm {
+            VStack(alignment: .leading, spacing: spacing, content: content)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            LazyVStack(alignment: .leading, spacing: spacing, content: content)
+        }
     }
 }
 

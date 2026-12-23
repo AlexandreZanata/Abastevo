@@ -20,7 +20,7 @@ struct DriverWorkView: View {
         let removed = !viewModel.snapshot.vehicles.contains { $0.id == vehicleId }
         let shift = model.activeShift
         let blocked = shift.map { $0.vehicleId != vehicleId } ?? removed
-        CardPage(spacing: 20) {
+        CardPage(spacing: 20, isForm: true) {
             if let message = notice(blocked: blocked, removed: removed) { WorkMessage(text: message, close: closeAction) }
             if blocked {
                 blockedPage(removed: removed)

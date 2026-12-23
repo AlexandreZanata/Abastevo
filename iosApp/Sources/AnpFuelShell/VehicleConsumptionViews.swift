@@ -57,10 +57,11 @@ struct CheckedField: View {
     var error: String?
     var prefix: String?
     var suffix: String?
+    var spokenLabel: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            FormField(label, text: $text, prefix: prefix, suffix: suffix)
+            FormField(label, text: $text, prefix: prefix, suffix: suffix, spokenLabel: spokenLabel)
             if let error {
                 Text(error)
                     .font(.bodySmall)
@@ -138,12 +139,12 @@ private struct ConsumptionFieldGroup: View {
             CheckedField(
                 label: ConsumptionText.label(field),
                 text: Binding(get: { form.inputs[field] ?? "" }, set: { form.type(field, $0) }),
-                error: invalid.contains(field) ? ConsumptionText.invalid(field.tenths, locale) : nil
+                error: invalid.contains(field) ? ConsumptionText.invalid(field.tenths, locale) : nil,
+                // Two fuels share the same labels: the reader hears which one it is.
+                spokenLabel: [fuelName, ConsumptionText.label(field)].compactMap { $0 }.joined(separator: ". ")
             )
             .decimalKeyboard()
             .frame(maxWidth: .infinity)
-            // Two fuels share the same labels: the reader hears which one it is.
-            .accessibilityLabel([fuelName, ConsumptionText.label(field)].compactMap { $0 }.joined(separator: ". "))
         }
     }
 }

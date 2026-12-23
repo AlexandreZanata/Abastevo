@@ -62,7 +62,7 @@ struct VehicleEditorView: View {
     @State private var teaser: PlanTeaser?
 
     var body: some View {
-        CardPage(spacing: 16) {
+        CardPage(spacing: 16, isForm: true) {
             if loaded {
                 identityFields
                 if draft.propulsion.supportsElectric { batteryFields }

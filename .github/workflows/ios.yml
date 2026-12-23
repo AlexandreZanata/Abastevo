@@ -129,6 +129,15 @@ jobs:
       - name: Run XCTest
         working-directory: iosApp
         run: |
+          # An app that stops answering leaves no reason in the result: after 40 busy seconds, write down what it does.
+          (
+            busy=0
+            while sleep 10; do
+              app=$(ps -axo pid=,%cpu=,comm= | awk '$3 ~ /AnpFuel\.app\/AnpFuel$/ && $2 > 90 {print $1; exit}')
+              if [ -n "$app" ]; then busy=$((busy + 1)); else busy=0; fi
+              if [ "$busy" -eq 4 ]; then date -u +%T; sudo sample "$app" 3 -mayDie; fi
+            done
+          ) > "$RUNNER_TEMP/busy-app.log" 2>&1 &
           # The longest walk takes 9 minutes on a slow runner. A test that hangs ends alone, not with the whole job.
           # shellcheck disable=SC2046 # one flag per test, none with spaces
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
@@ -141,6 +150,7 @@ jobs:
         run: |
           # When the simulator was ready, to see what a slow run waited for.
           cat "$RUNNER_TEMP/simulator.log" || true
+          head -n 400 "$RUNNER_TEMP/busy-app.log" || true
           test -d "$RUNNER_TEMP/ios.xcresult" || exit 0
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ios.xcresult" --output-path "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
