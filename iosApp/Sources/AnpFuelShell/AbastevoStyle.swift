@@ -101,12 +101,15 @@ enum AbastevoAppearance {
         bar.backgroundColor = .black
         bar.shadowColor = .clear
         bar.titleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 18, .headline)]
+        bar.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 26, .title1)]
+        let proxy = UINavigationBar.appearance()
         // Android's arrow in place of the chevron. The button and the back swipe stay the system's.
         if let arrow = UIImage(named: "ic_arrow_back")?.withRenderingMode(.alwaysTemplate) {
             bar.setBackIndicatorImage(arrow, transitionMaskImage: arrow)
+            // A page with its own bar color starts from a new appearance, which takes the arrow of the bar.
+            proxy.backIndicatorImage = arrow
+            proxy.backIndicatorTransitionMaskImage = arrow
         }
-        bar.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 26, .title1)]
-        let proxy = UINavigationBar.appearance()
         proxy.standardAppearance = bar
         proxy.compactAppearance = bar
         proxy.scrollEdgeAppearance = bar
@@ -191,7 +194,8 @@ private struct PageBarTitle: View {
             .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // The bar centers a title of its own width, so this one asks for more than there is.
+            .frame(idealWidth: 2_000, maxWidth: .infinity, alignment: .leading)
             // The bar keeps its height, so larger text would be cut.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityAddTraits(.isHeader)

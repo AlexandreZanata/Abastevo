@@ -952,6 +952,8 @@ final class FirstLaunchUITests: XCTestCase {
         page("account-email", tab: "profile", [account, "android.auth_add_recovery_email"], in: app)
         page("account-photo", tab: "profile", [account, "android.drivers_photo_change"], in: app)
         returnToTabs("profile", in: app)
+        // The page of the photo keeps the bottom bar, and a tap on the chosen tab goes back to its first page.
+        openProfile(in: app)
         app.swipeDown()
         app.swipeDown()
         visit("android.premium_section_title", name: "premium-active", id: "profile.premium", in: app, parts: 3) {
@@ -1389,6 +1391,11 @@ final class FirstLaunchUITests: XCTestCase {
                 _ = close.waitForNonExistence(timeout: 5)
                 continue
             }
+            // The button that closes the route editor scrolls away with a long list of steps.
+            if app.buttons["map.route.editor.close"].firstMatch.exists {
+                app.swipeDown()
+                continue
+            }
             let back = app.navigationBars.buttons.element(boundBy: 0)
             guard appears(back, within: 5) else { return }
             back.tap()
@@ -1613,7 +1620,8 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     private func photographPrices(in app: XCUIApplication) {
         app.swipeDown()
-        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Posto Exemplo Centro")).firstMatch
+        // The community card behind this page has the same name, in capitals.
+        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Posto Exemplo Centro")).firstMatch
         reach(station, in: app)
         station.tap()
         let camera = app.buttons["capture-photo"].firstMatch

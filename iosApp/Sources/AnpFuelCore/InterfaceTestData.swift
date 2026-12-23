@@ -69,7 +69,6 @@ public enum InterfaceTestData {
         var state = PersonalInboxState()
         state.recordWeek(weeks[1], now: nowMillis)
         state.recordWeek(weeks[0], now: nowMillis - 3_600_000)
-        state.recordCity(sorriso, current: rows(weeks[0], 0), previous: rows(weeks[1], 120), now: nowMillis)
         let storm = WeatherAlert(
             id: "example-1", event: "Tempestade de exemplo", severity: .danger,
             startsAt: nowMillis - 3_600_000, endsAt: nowMillis + 20 * 3_600_000,
@@ -77,6 +76,8 @@ public enum InterfaceTestData {
             instructions: ["Instrução inventada: evite abrigo debaixo de árvores."], sourceUrl: URL(string: "https://alertas2.inmet.gov.br/")
         )
         state.recordWeather([storm].compactMap { $0 }, city: sorriso, now: nowMillis - 60_000)
+        // Oldest first: a record drops what is newer than its own time.
+        state.recordCity(sorriso, current: rows(weeks[0], 0), previous: rows(weeks[1], 120), now: nowMillis)
         try? PersonalInboxStore().save(state, origin: ApiEnvironment.preview.origin, scope: nil, now: nowMillis)
     }
 

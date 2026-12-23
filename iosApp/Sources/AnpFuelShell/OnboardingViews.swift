@@ -299,7 +299,9 @@ private struct FirstSetupStep: View {
                 if open { withAnimation { list.scrollTo(Self.surveyCard, anchor: .top) } }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { GeocodingAttribution().padding(.vertical, 12) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            GeocodingAttribution().padding(.vertical, 12).background(AbastevoTheme.screenBackground(scheme))
+        }
         .onAppear {
             headingFocused = true
             leaveWhenTheCityIsKnown()
