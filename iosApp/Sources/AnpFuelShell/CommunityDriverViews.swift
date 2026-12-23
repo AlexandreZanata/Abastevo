@@ -158,7 +158,7 @@ private struct DriverFailureView: View {
 
     var body: some View {
         Text(String(localized: "android.drivers_error"))
-        Button(String(localized: "android.feed_retry"), action: retry).buttonStyle(.abastevoWideOutlined)
+        Button(String(localized: "android.feed_retry"), action: retry)
     }
 }
 
@@ -205,7 +205,6 @@ private struct SelectedDriverPhoto: Transferable {
 
 @MainActor
 struct CommunityDriverProfileView: View {
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var host: AppStateViewModel
     let selected: CommunityDriver?
     @State private var loaded: Context?
@@ -254,38 +253,33 @@ struct CommunityDriverProfileView: View {
                 ProgressView()
             } else if issue == .signIn {
                 Button(String(localized: "android.profile_action_sign_in")) { host.activeSheet = .auth }
-                    .buttonStyle(.abastevoWideFilled)
             } else if issue == .network {
                 DriverFailureView { retry = UUID() }
             } else if let editing {
                 DriverPhotoEditor(source: editing, use: finishCrop, cancel: discardEdit)
             } else if let preview {
                 Image(preview.image, scale: 1, label: Text(String(localized: "android.drivers_preview")))
-                    .resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 232)
+                    .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
                 Text(String(localized: "android.drivers_notice"))
                 Button(String(localized: "android.drivers_publish")) { confirm(.publish(preview.photo)) }
                     .buttonStyle(.abastevoWideFilled)
                 Button(String(localized: "android.action_cancel"), role: .cancel) { self.preview = nil }
-                    .buttonStyle(.abastevoWideOutlined)
             } else if let driver {
-                RowsCard {
-                    VStack(spacing: 12) {
-                        DriverPortrait(driver: driver, environment: context.environment, small: false)
-                            .id(generation)
-                        Text(driver.shownName).font(.titleMedium)
-                        Text(driver.contributions.formatted()).font(.displaySmall)
-                        Text(String(localized: "android.drivers_total"))
-                    }
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(20)
+                VStack(spacing: 12) {
+                    DriverPortrait(driver: driver, environment: context.environment, small: false)
+                        .id(generation)
+                    Text(driver.shownName).font(.titleMedium)
+                    Text(driver.contributions.formatted()).font(.largeTitle.monospacedDigit())
+                    Text(String(localized: "android.drivers_total"))
                 }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
                 if let owner, owner.scope == context.owner {
                     if issue == .photo {
-                        Text(String(localized: "android.drivers_photo_error")).foregroundStyle(AbastevoTheme.error(scheme))
+                        Text(String(localized: "android.drivers_photo_error")).foregroundStyle(.red)
                     } else if issue == .removed {
-                        Text(String(localized: "android.drivers_photo_removed")).foregroundStyle(AbastevoTheme.error(scheme))
+                        Text(String(localized: "android.drivers_photo_removed")).foregroundStyle(.red)
                     }
                     Button(String(localized: "android.drivers_pick")) {
                         pickedFor = generation
@@ -293,20 +287,16 @@ struct CommunityDriverProfileView: View {
                     }
                     .buttonStyle(.abastevoWideFilled)
                     if driver.hasPhoto {
-                        Button(String(localized: "android.drivers_remove")) { confirmingRemoval = true }
-                            .buttonStyle(.abastevoWideOutlined)
+                        Button(String(localized: "android.drivers_remove"), role: .destructive) { confirmingRemoval = true }
                     }
                 } else if selected != nil && driver.hasPhoto {
-                    Button {
+                    Button(String(localized: "android.drivers_report")) {
                         if let scope = host.accountDataExportScope {
                             reporting = ReportTarget(driver: driver, scope: scope)
                         } else {
                             host.activeSheet = .auth
                         }
-                    } label: {
-                        IconLabel(title: String(localized: "android.drivers_report"), icon: "flag")
                     }
-                    .buttonStyle(.abastevoWideOutlined)
                 }
             }
         }

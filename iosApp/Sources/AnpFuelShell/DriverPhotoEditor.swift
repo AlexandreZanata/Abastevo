@@ -3,9 +3,6 @@ import SwiftUI
 
 @MainActor
 struct DriverPhotoEditor: View {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     private let original: CommunityAvatar.Source
     private let use: (CommunityAvatar.Source, DriverPhotoCrop) -> Void
     private let cancel: () -> Void
@@ -25,94 +22,62 @@ struct DriverPhotoEditor: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(String(localized: "android.drivers_crop_hint")).frame(maxWidth: .infinity, alignment: .leading)
-            cropArea
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 420)
-            if frame.maxZoom > 1 {
-                slider(
-                    String(localized: "android.drivers_crop_zoom"), range: 1...frame.maxZoom,
-                    value: Binding(get: { frame.zoom }, set: { frame.zoomTo($0) })
-                )
-            }
-            if voiceOver || switchControl { panSliders }
-            HStack(spacing: 12) {
-                Button { rotate() } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "rotate.right").accessibilityHidden(true)
-                        Text(String(localized: "android.drivers_crop_rotate"))
-                    }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "android.drivers_crop_hint")).font(.bodySmall)
+            GeometryReader { proxy in
+                let side = min(proxy.size.width, proxy.size.height)
+                if let area = source.image.cropping(to: frame.pixels) {
+                    Image(area, scale: 1, label: Text(String(localized: "android.drivers_crop_area")))
+                        .resizable()
+                        .frame(width: side, height: side)
+                        .background(Color.white)
+                        .overlay(Circle().strokeBorder(Color.white, lineWidth: 2).shadow(radius: 2))
+                        .contentShape(Rectangle())
+                        .gesture(drag(viewport: side))
+                        .simultaneousGesture(pinch)
                 }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: 380)
+            .frame(maxWidth: .infinity)
+            if frame.maxZoom > 1 {
+                HStack {
+                    Text(String(localized: "android.drivers_crop_zoom"))
+                    Spacer()
+                    Text(frame.zoom, format: .number.precision(.fractionLength(1))).monospacedDigit()
+                }
+                Slider(value: Binding(get: { frame.zoom }, set: { frame.zoomTo($0) }), in: 1...frame.maxZoom)
+                    .accessibilityLabel(Text(String(localized: "android.drivers_crop_zoom")))
+                    .accessibilityValue(Text(frame.zoom, format: .number.precision(.fractionLength(1))))
+            }
+            if frame.pixels.width < CGFloat(source.image.width) {
+                Text(String(localized: "driver.crop.horizontal")).font(.bodySmall)
+                Slider(value: Binding(get: { frame.panX }, set: { frame.adjust(horizontal: $0, vertical: frame.panY) }),
+                       in: -1...1)
+                    .accessibilityLabel(Text(String(localized: "driver.crop.horizontal")))
+            }
+            if frame.pixels.height < CGFloat(source.image.height) {
+                Text(String(localized: "driver.crop.vertical")).font(.bodySmall)
+                Slider(value: Binding(get: { frame.panY }, set: { frame.adjust(horizontal: frame.panX, vertical: $0) }),
+                       in: -1...1)
+                    .accessibilityLabel(Text(String(localized: "driver.crop.vertical")))
+            }
+            HStack {
+                Button { rotate() } label: {
+                    Label(String(localized: "android.drivers_crop_rotate"), systemImage: "rotate.right")
+                }
+                Spacer()
                 Button(String(localized: "android.drivers_crop_reset")) { reset(original) }
             }
-            .buttonStyle(.abastevoWideOutlined)
+            .buttonStyle(.bordered)
             if rotationFailed {
-                Text(String(localized: "android.drivers_photo_error")).foregroundStyle(AbastevoTheme.error(scheme))
+                Text(String(localized: "android.drivers_photo_error")).foregroundStyle(.red)
             }
             Button(String(localized: "android.drivers_crop_use")) { use(source, frame) }
                 .buttonStyle(.abastevoWideFilled)
             Button(String(localized: "android.action_cancel"), role: .cancel, action: cancel)
-                .buttonStyle(.abastevoWideOutlined)
         }
         .privacySensitive()
-    }
-
-    private var cropArea: some View {
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            // The same square the encoder reads, so the screen shows exactly what is published.
-            if let area = source.image.cropping(to: frame.pixels) {
-                Image(area, scale: 1, label: Text(String(localized: "android.drivers_crop_area")))
-                    .resizable()
-                    .frame(width: side, height: side)
-                    .background(Color.white)
-                    .overlay { avatarMask }
-                    .contentShape(Rectangle())
-                    .gesture(drag(viewport: side))
-                    .simultaneousGesture(pinch)
-            }
-        }
-    }
-
-    /// Darkens what the round avatar will not show.
-    private var avatarMask: some View {
-        ZStack {
-            Rectangle()
-                .fill(Color.black.opacity(0.45))
-                .overlay { Circle().blendMode(.destinationOut) }
-                .compositingGroup()
-            Circle().strokeBorder(Color.white, lineWidth: 2)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    /// People who cannot drag the photo move it with these.
-    @ViewBuilder
-    private var panSliders: some View {
-        if frame.pixels.width < CGFloat(source.image.width) {
-            slider(
-                String(localized: "driver.crop.horizontal"), range: -1...1,
-                value: Binding(get: { frame.panX }, set: { frame.adjust(horizontal: $0, vertical: frame.panY) })
-            )
-        }
-        if frame.pixels.height < CGFloat(source.image.height) {
-            slider(
-                String(localized: "driver.crop.vertical"), range: -1...1,
-                value: Binding(get: { frame.panY }, set: { frame.adjust(horizontal: frame.panX, vertical: $0) })
-            )
-        }
-    }
-
-    private func slider(_ title: String, range: ClosedRange<Double>, value: Binding<Double>) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.labelLarge).accessibilityHidden(true)
-            Slider(value: value, in: range)
-                .frame(minHeight: 44)
-                .accessibilityLabel(title)
-                .accessibilityValue(Text(value.wrappedValue, format: .number.precision(.fractionLength(1))))
-        }
     }
 
     private func drag(viewport: CGFloat) -> some Gesture {
