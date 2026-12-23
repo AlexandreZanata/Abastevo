@@ -97,6 +97,46 @@ struct EnterpriseSyncLines: View {
     }
 }
 
+/// The records on this device cannot be shown now. A new check of the account and company is the only way on.
+struct EnterpriseRetryCard: View {
+    let message: String
+    let retryTitle: String
+    let retry: () -> Void
+
+    var body: some View {
+        FormCard(spacing: 8) {
+            Text(message)
+            Button(retryTitle, action: retry).buttonStyle(.abastevoWideFilled)
+        }
+    }
+}
+
+/// The photos of one record, each with its own state (Android `AttachmentRows`).
+struct EnterprisePhotoRows: View {
+    let photos: [EnterpriseAttachmentItem]
+    var orphan = false
+
+    var body: some View {
+        if !photos.isEmpty {
+            Text(String(localized: "android.enterprise_receipts_photos")).font(.labelLarge)
+            ForEach(photos) { photo in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(String(format: String(localized: "android.enterprise_receipts_photo_status"), locale: Locale.current,
+                                Int64(number(photo)), EnterpriseCoordinator.attachmentLabel(photo, orphan: orphan)))
+                    if let reason = EnterpriseCoordinator.attachmentReason(photo) {
+                        Text(String(localized: "android.enterprise_receipts_reason", defaultValue: "Reason: \(reason)"))
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func number(_ photo: EnterpriseAttachmentItem) -> Int {
+        (photos.firstIndex { $0.id == photo.id } ?? 0) + 1
+    }
+}
+
 extension EnterpriseLabels {
     /// The delivery words Android uses. The company's decision on a held record names itself, and an attempt
     /// that failed also says how many there were.

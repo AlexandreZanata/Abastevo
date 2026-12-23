@@ -191,6 +191,7 @@ public extension EnterprisePartitionSnapshot {
         if let review {
             guard review.tripId == tripId, review.state == .returned, review.revision < 1_000_000,
                   acceptedTripRevision(tripId) == review.revision else { throw EnterpriseOperationError.malformed }
+            if hasUnconfirmedEntries(trip) { throw EnterpriseQueueError.entryNotReceived }
             revision = review.revision
             dependency = nil
         } else {

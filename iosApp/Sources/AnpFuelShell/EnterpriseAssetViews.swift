@@ -62,6 +62,7 @@ private struct EnterpriseAssetFacts: View {
             let state = EnterpriseAssetLabels.state(asset)
             Text(String(localized: "android.enterprise_assets_unavailable_state", defaultValue: "Not available: \(state)"))
         }
+        EnterpriseEndedAssignment(asset: asset)
         if !confirmed {
             Text(String(localized: "android.enterprise_assets_row_not_confirmed"))
         }
@@ -91,10 +92,19 @@ private struct EnterpriseAssetAssignment: View {
         if let validTo = asset.assignmentValidTo, let end = EnterpriseValues.parseInstantMillis(validTo) {
             let time = EnterpriseLabels.dateTime(millis: end)
             Text(String(localized: "android.enterprise_assets_assignment_until", defaultValue: "Until \(time)"))
-            if asset.assignmentEnded(nowMillis: EnterpriseLabels.nowMillis()) {
-                Text(String(localized: "android.enterprise_assets_assignment_ended",
-                            defaultValue: "The assigned period ended on \(time); the company confirms it when your records arrive."))
-            }
+        }
+    }
+}
+
+private struct EnterpriseEndedAssignment: View {
+    let asset: EnterpriseReferenceAsset
+
+    var body: some View {
+        if asset.assignmentEnded(nowMillis: EnterpriseLabels.nowMillis()), let validTo = asset.assignmentValidTo,
+           let end = EnterpriseValues.parseInstantMillis(validTo) {
+            let time = EnterpriseLabels.dateTime(millis: end)
+            Text(String(localized: "android.enterprise_assets_assignment_ended",
+                        defaultValue: "The assigned period ended on \(time); the company confirms it when your records arrive."))
         }
     }
 }
@@ -112,6 +122,9 @@ private struct EnterpriseAssetListStatus: View {
             }
             if !enterprise.assetsConfirmed {
                 Text(String(localized: "android.enterprise_assets_not_confirmed"))
+            }
+            if enterprise.assetsRefreshFailed {
+                EnterpriseLiveText(String(localized: "android.enterprise_assets_refresh_failed"))
             }
             if offline {
                 Text(String(localized: "android.enterprise_assets_offline"))
@@ -239,7 +252,8 @@ struct EnterpriseAssetsView: View {
                     .buttonStyle(.plain)
                 }
             } else {
-                Text(String(localized: "android.enterprise_assets_unavailable"))
+                EnterpriseRetryCard(message: String(localized: "android.enterprise_assets_unavailable"),
+                                    retryTitle: String(localized: "android.enterprise_assets_retry")) { enterprise.revalidate() }
             }
         }
         .pageTitle(String(localized: "android.enterprise_assets_title"))
@@ -265,6 +279,7 @@ private struct EnterpriseAssetDetailView: View {
                     Text(String(localized: "android.enterprise_assets_state", defaultValue: "Situation: \(state)"))
                     Text(EnterpriseAssetLabels.usage(asset))
                     EnterpriseAssetAssignment(asset: asset)
+                    EnterpriseEndedAssignment(asset: asset)
                     if !enterprise.assetsConfirmed {
                         Text(String(localized: "android.enterprise_assets_row_not_confirmed"))
                     }

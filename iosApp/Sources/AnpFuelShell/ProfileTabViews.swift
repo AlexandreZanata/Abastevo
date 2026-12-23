@@ -163,12 +163,14 @@ private struct CompanyModeRow: View {
     let open: () -> Void
 
     var body: some View {
-        let linked = signedIn && (enterprise.active != nil || !enterprise.contexts.isEmpty)
+        let linked = signedIn && enterprise.entry.isOpen
         ToolRow(
             icon: "business", title: String(localized: "android.enterprise_context_entry"),
             subtitle: linked ? String(localized: "android.enterprise_context_intro") : String(localized: "android.enterprise_context_entry_locked"),
             locked: !linked, action: open
         )
+        .onAppear { if signedIn { enterprise.checkEntry() } }
+        .onChange(of: signedIn) { _, value in if value { enterprise.checkEntry() } }
     }
 }
 
@@ -333,6 +335,7 @@ public struct AccountManagementSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @State private var confirmDelete = false
+    @State private var asksSignOut = false
     @State private var keyBackup: AuthKeyBackup?
 
     public var body: some View {
@@ -381,10 +384,7 @@ public struct AccountManagementSheetView: View {
                 if let message = viewModel.authStatusMessage { PageNotice(text: message) }
                 if viewModel.currentAccountIdOrNil != nil {
                     RowsCard {
-                        SettingsRow(icon: "lock", title: String(localized: "android.auth_logout")) {
-                            viewModel.logout()
-                            dismiss()
-                        }
+                        SettingsRow(icon: "lock", title: String(localized: "android.auth_logout")) { asksSignOut = true }
                         RowDivider()
                         SettingsRow(
                             icon: "delete_outline", title: String(localized: "android.auth_delete_account"),
@@ -394,6 +394,10 @@ public struct AccountManagementSheetView: View {
                 }
             }
             .disabled(viewModel.isAuthWorking)
+            .companySignOut(isRequested: $asksSignOut, enterprise: viewModel.enterprise) {
+                viewModel.logout()
+                dismiss()
+            }
             .rootPageTitle(String(localized: "android.account_screen_title"))
             .task(id: viewModel.currentAccountIdOrNil) {
                 viewModel.accountAccess.loadProfile()

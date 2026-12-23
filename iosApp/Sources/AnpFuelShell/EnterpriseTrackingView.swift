@@ -14,21 +14,16 @@ struct EnterpriseTrackingView: View {
         CardPage {
             if scene == .active, enterprise.canShowTrackingPolicy(for: company) {
                 EnterpriseCompanyHeader(summary: company.summary)
-                PageSection(String(localized: "android.enterprise_tracking_title")) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Image(systemName: "location.slash").accessibilityHidden(true)
-                        Text(String(localized: "android.enterprise_tracking_mine_now_inactive")).font(.titleSmall)
-                    }
-                    Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
-                }
-                PageSection(String(localized: "enterprise.tracking.policy")) {
+                Text(String(localized: "android.enterprise_tracking_mine_now_inactive")).font(.titleSmall)
+                Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
+                EnterpriseTrackingNotice(policy: enterprise.trackingPolicy(for: company))
+                FormCard(spacing: 8) {
+                    Text(String(localized: "enterprise.tracking.policy")).font(.titleSmall).accessibilityAddTraits(.isHeader)
                     if let policy = enterprise.trackingPolicy(for: company) {
                         facts(policy)
-                    } else {
-                        Text(String(localized: "android.enterprise_tracking_mine_policy_unknown"))
                     }
                     if let failure {
-                        Text(EnterpriseCoordinator.accessMessage(failure)).foregroundStyle(AbastevoTheme.errorRed)
+                        EnterpriseLiveText(EnterpriseCoordinator.accessMessage(failure)).foregroundStyle(AbastevoTheme.errorRed)
                     }
                     if request != nil { ProgressView() }
                     Button(String(localized: "android.enterprise_tracking_policy_refresh")) {
@@ -85,10 +80,13 @@ struct EnterpriseTrackingView: View {
         let rows = historyRows
         Text(String(localized: "android.enterprise_tracking_mine_sessions_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
         if rows.isEmpty {
-            Text(String(localized: "android.enterprise_tracking_mine_empty")).font(.bodySmall)
+            Text(String(localized: "android.enterprise_tracking_mine_empty"))
         }
         ForEach(rows) { row in
-            PageSection(row.vehicle) {
+            FormCard(spacing: 8) {
+                let vehicle = row.vehicle
+                Text(String(localized: "android.enterprise_tracking_mine_session_vehicle", defaultValue: "Trip with \(vehicle)"))
+                    .font(.titleSmall)
                 if row.session.periods.isEmpty {
                     Text(String(localized: "android.enterprise_tracking_mine_session_never"))
                     if let first = row.session.history.first(where: { $0.cause == .permissionDenied || $0.cause == .notificationBlocked }),
@@ -153,6 +151,44 @@ struct EnterpriseTrackingView: View {
 
     private func localTime(_ milliseconds: Int64) -> String {
         Date(timeIntervalSince1970: Double(milliseconds) / 1_000).formatted(date: .abbreviated, time: .shortened)
+    }
+}
+
+/// What a tracked trip records, who sees it and for how long, with the policy last read (Android `MyTrackingPanel`).
+private struct EnterpriseTrackingNotice: View {
+    let policy: EnterpriseTrackingPolicy?
+
+    var body: some View {
+        FormCard(spacing: 8) {
+            section(String(localized: "android.enterprise_tracking_mine_collected_title"),
+                    String(localized: "android.enterprise_tracking_mine_collected"))
+            section(String(localized: "android.enterprise_tracking_mine_not_collected_title"),
+                    String(localized: "android.enterprise_tracking_mine_not_collected"))
+            section(String(localized: "android.enterprise_tracking_mine_who_title"),
+                    String(localized: "android.enterprise_tracking_mine_who"))
+            section(String(localized: "android.enterprise_tracking_mine_retention_title"),
+                    String(localized: "android.enterprise_tracking_mine_retention"))
+            section(String(localized: "android.enterprise_tracking_mine_device_title"),
+                    String(localized: "android.enterprise_tracking_mine_device"))
+            Text(summary).font(.bodySmall)
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, _ text: String) -> some View {
+        Text(title).font(.titleSmall).accessibilityAddTraits(.isHeader)
+        Text(text)
+    }
+
+    private var summary: String {
+        guard let policy else { return String(localized: "android.enterprise_tracking_mine_policy_unknown") }
+        let mode: String
+        switch policy.mode {
+        case .expected: mode = String(localized: "android.enterprise_tracking_mine_policy_expected")
+        case .optional: mode = String(localized: "android.enterprise_tracking_mine_policy_optional")
+        case .off: mode = String(localized: "android.enterprise_tracking_mine_policy_off")
+        }
+        return String(format: String(localized: "android.enterprise_tracking_mine_policy"), locale: Locale.current, mode, policy.noticeVersion ?? "-")
     }
 }
 

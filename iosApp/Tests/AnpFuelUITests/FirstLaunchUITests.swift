@@ -722,7 +722,8 @@ final class FirstLaunchUITests: XCTestCase {
         reach(apply, in: app)
         XCTAssertTrue(app.buttons["company.pilot.lookup"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts[text("android.enterprise_pilot_apply_title")].firstMatch.exists)
-        let entry = app.textFields.firstMatch
+        // The code opens a company, so the field hides it.
+        let entry = app.secureTextFields.firstMatch
         reach(entry, in: app)
         entry.tap()
         entry.typeText("X")
@@ -733,7 +734,10 @@ final class FirstLaunchUITests: XCTestCase {
     private func verifyTrackingPages(in app: XCUIApplication, hub: String) {
         page("tracking", tab: "profile", [hub, "android.enterprise_tracking_indicator_open"], in: app)
         XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_mine_now_inactive")].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_policy_expected")].firstMatch.waitForExistence(timeout: 10))
+        // What is collected comes first, as on Android, so the company's policy is further down.
+        let policy = app.staticTexts[text("android.enterprise_tracking_policy_expected")].firstMatch
+        reach(policy, in: app)
+        capture(app, "tracking-policy")
         let refresh = app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch
         XCTAssertTrue(refresh.waitForExistence(timeout: 10))
         XCTAssertFalse(refresh.isEnabled, "A simulator fixture must not contact a real company")
@@ -803,6 +807,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text("android.enterprise_panel_team")].firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["company.panel.open"].firstMatch.exists)
         verifyTrackingPages(in: app, hub: hub)
+        verifyCompanyMemberPages(in: app)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
         page("trip", tab: "profile", trip, in: app, parts: 6)
         page("trip-event", tab: "profile", trip + ["android.enterprise_trips_add_event"], in: app)
@@ -810,8 +815,87 @@ final class FirstLaunchUITests: XCTestCase {
         page("trip-finish", tab: "profile", trip + ["android.enterprise_trips_finish"], in: app)
         let mission = [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"]
         page("mission", tab: "profile", mission, in: app, parts: 2)
+        verifyMissionDecline(in: app)
         page("mission-navigate", tab: "profile", mission + ["android.enterprise_route_navigate"], in: app)
+        verifyReturnedTrip(in: app)
+        verifySignOutQuestion(in: app)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// The member's own payments and notices, and the choice of another company over the company in use.
+    @MainActor
+    private func verifyCompanyMemberPages(in app: XCUIApplication) {
+        page("reimbursements", tab: "profile", [hub, "android.enterprise_reimbursements_open"], in: app, parts: 2)
+        let total = app.descendants(matching: .any)["enterprise-reimbursement-total"].firstMatch
+        scroll(to: total, tries: 8) { app.swipeDown() }
+        XCTAssertTrue(total.exists)
+        page("notices", tab: "profile", [hub, "android.enterprise_notices_open"], in: app, parts: 2)
+        page("home-again", tab: "profile", [hub], in: app)
+        let change = app.buttons["enterprise-context-switch"].firstMatch
+        reach(change, in: app)
+        change.tap()
+        let close = app.buttons["enterprise-context-close"].firstMatch
+        XCTAssertTrue(app.buttons["enterprise-context-personal"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "company-switch")
+        reach(close, in: app)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+    }
+
+    /// The mission on the screen can be declined only with a reason, and a cancel changes nothing.
+    @MainActor
+    private func verifyMissionDecline(in app: XCUIApplication) {
+        let decline = app.buttons["enterprise-mission-decline"].firstMatch
+        reach(decline, in: app)
+        decline.tap()
+        let save = app.buttons["enterprise-mission-save-decline"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertFalse(save.isEnabled, "A decline without a reason must not be possible")
+        capture(app, "mission-decline")
+        app.buttons[text("android.enterprise_trips_cancel")].firstMatch.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(decline.waitForExistence(timeout: 10))
+    }
+
+    /// The company returned the finished trip: the reason, who acts next and the note that answers it.
+    @MainActor
+    private func verifyReturnedTrip(in app: XCUIApplication) {
+        page("trips-again", tab: "profile", [hub, "android.enterprise_trips_open"], in: app)
+        let finished = app.buttons.matching(NSPredicate(format: "label == %@", text("android.enterprise_trips_open_trip"))).element(boundBy: 1)
+        reach(finished, in: app)
+        finished.tap()
+        let refresh = app.buttons["enterprise-trip-review-refresh"].firstMatch
+        reach(refresh, in: app)
+        refresh.tap()
+        let note = app.buttons["enterprise-trip-note"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        reach(note, in: app)
+        capture(app, "trip-returned")
+        note.tap()
+        XCTAssertTrue(app.buttons["enterprise-trip-save-note"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "trip-note")
+        app.buttons[text("android.enterprise_trips_cancel")].firstMatch.tap()
+        XCTAssertTrue(app.buttons["enterprise-trip-save-note"].firstMatch.waitForNonExistence(timeout: 10))
+    }
+
+    /// The account holds an open trip and unsent records, so leaving asks twice and a cancel keeps everything.
+    @MainActor
+    private func verifySignOutQuestion(in app: XCUIApplication) {
+        page("account-again", tab: "profile", ["android.profile_action_manage_account"], in: app)
+        let logout = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text("android.auth_logout"))).firstMatch
+        reach(logout, in: app)
+        logout.tap()
+        let leave = app.buttons["sign-out-leave"].firstMatch
+        XCTAssertTrue(leave.waitForExistence(timeout: 10))
+        capture(app, "sign-out-trip")
+        leave.tap()
+        XCTAssertTrue(app.buttons["sign-out-send"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "sign-out-work")
+        let cancel = app.buttons["sign-out-cancel"].firstMatch
+        reach(cancel, in: app)
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(logout.waitForExistence(timeout: 10), "A cancelled question keeps the account signed in")
     }
 
     @MainActor
