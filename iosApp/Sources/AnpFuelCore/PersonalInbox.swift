@@ -14,6 +14,7 @@ public struct PersonalNotice: Codable, Equatable, Identifiable, Sendable {
         case week(AnpSurveyWeekRef)
         case city(Municipality, [Drop])
         case vehicle(name: String, price: Int64)
+        case weather(WeatherAlert, Municipality)
     }
 
     /// The two surveys a city notice compares. Notices saved by earlier versions have none.
@@ -30,13 +31,15 @@ public struct PersonalNotice: Codable, Equatable, Identifiable, Sendable {
 
     public var local: Bool {
         switch content {
-        case .week, .city, .vehicle: return true
+        case .week, .city, .vehicle, .weather: return true
         case .reply, .decision: return false
         }
     }
 
+    /// An INMET alert leaves the inbox when it is over (B-BR-NOTIF-10).
     public func visible(now: Int64) -> Bool {
-        created >= 0 && created <= now && now - created < 30 * 86_400_000
+        if case .weather(let alert, _) = content, alert.isOver(now: now) { return false }
+        return created >= 0 && created <= now && now - created < 30 * 86_400_000
     }
 }
 
@@ -295,6 +298,27 @@ public struct PersonalInboxState: Codable, Sendable {
     public mutating func recordVehicle(key: String, name: String, price: Int64, now: Int64) {
         guard price > 0 else { return }
         add("local.vehicle:\(key)", .vehicle(name: name, price: price), now: now)
+    }
+
+    public static func weatherNoticeId(_ alert: String) -> String { "local.weather:\(alert)" }
+
+    /// INMET may extend or correct an alert: its notice follows without becoming new again.
+    public mutating func recordWeather(_ alerts: [WeatherAlert], city: Municipality, now: Int64) {
+        var told: Set<String> = []
+        for index in local.indices {
+            guard case .weather(let old, let place) = local[index].content else { continue }
+            told.insert(old.id)
+            guard let latest = alerts.first(where: { $0.id == old.id }), latest != old, !latest.isOver(now: now) else { continue }
+            local[index] = PersonalNotice(
+                id: local[index].id, content: .weather(latest, place), created: local[index].created, read: local[index].read
+            )
+        }
+        let fresh = WeatherAlertRule.toNotify(alerts, known: told, now: now).enumerated()
+        // One millisecond apart, so the inbox keeps the most severe first.
+        local += fresh.map { index, alert in
+            PersonalNotice(id: Self.weatherNoticeId(alert.id), content: .weather(alert, city), created: now - Int64(index), read: false)
+        }
+        trim(now: now)
     }
 }
 

@@ -131,6 +131,7 @@ public struct AbastevoRootView: View {
         }
         .task(id: scenePhase == .active && viewModel.hasAcceptedTerms) {
             guard scenePhase == .active, viewModel.hasAcceptedTerms else { return }
+            await viewModel.weatherAlerts.check(on: viewModel)
             await viewModel.personalInbox.evaluateReminders(on: viewModel)
         }
         #endif

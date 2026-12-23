@@ -5,7 +5,7 @@ public enum CommunityDriverArea: CaseIterable, Hashable, Sendable {
     case city, state, brazil
 }
 
-public struct CommunityDriver: Decodable, Equatable, Identifiable, Sendable {
+public struct CommunityDriver: Codable, Equatable, Identifiable, Sendable {
     public let alias: String
     public let contributions: Int64
     public let hasPhoto: Bool

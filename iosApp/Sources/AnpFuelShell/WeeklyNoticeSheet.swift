@@ -30,6 +30,12 @@ struct WeeklyNoticeSheet: View {
                     case .week(let week):
                         heading("calendar_month_outlined", String(localized: "android.notice_city_heading"))
                         surveyPrices(week)
+                    case .weather(let alert, let city):
+                        heading(
+                            WeatherAlertText.icon(alert.severity), String(localized: "android.weather_heading"),
+                            tint: AbastevoTheme.primary(scheme)
+                        )
+                        WeatherAlertDetail(alert: alert, city: city)
                     case .reply, .decision, .vehicle:
                         EmptyView()
                     }
@@ -81,9 +87,9 @@ struct WeeklyNoticeSheet: View {
         }
     }
 
-    private func heading(_ icon: String, _ title: String) -> some View {
+    private func heading(_ icon: String, _ title: String, tint: Color? = nil) -> some View {
         HStack(spacing: 8) {
-            AbIcon(icon, size: 22).foregroundStyle(AbastevoTheme.accent(scheme))
+            AbIcon(icon, size: 22).foregroundStyle(tint ?? AbastevoTheme.accent(scheme))
             Text(title).font(.titleSmall).accessibilityAddTraits(.isHeader)
         }
     }
