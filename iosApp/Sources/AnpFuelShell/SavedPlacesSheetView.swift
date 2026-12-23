@@ -151,10 +151,16 @@ public struct SavedPlacesSheetView: View {
         ForEach(inventory.places) { place in
             row(title: place.name, detail: place.note, selection: .place(place.id))
             #if os(iOS)
-            if let station = place.stationId, CommunityWire.isUuid(station),
-               let input = PersonalInboxModel.Context(viewModel), input.owner != nil {
-                FavoriteAlertButton(host: viewModel, model: viewModel.personalInbox, input: input, place: place, station: station)
-                    .id(input.owner?.sessionFamilyId)
+            if let station = place.stationId, CommunityWire.isUuid(station) {
+                if let input = PersonalInboxModel.Context(viewModel), input.owner != nil {
+                    FavoriteAlertButton(host: viewModel, model: viewModel.personalInbox, input: input, place: place, station: station)
+                        .id(input.owner?.sessionFamilyId)
+                } else if viewModel.currentAccountIdOrNil == nil {
+                    // Without an account nothing can be watched, so the way to Premium is one tap away.
+                    Button(String(localized: "android.watch_title")) { viewModel.activeSheet = .premium }
+                        .buttonStyle(.abastevoWideOutlined)
+                        .accessibilityHint(place.name)
+                }
             }
             #endif
         }
