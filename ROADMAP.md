@@ -142,10 +142,18 @@ The organic growth and multilingual items follow
 - **Network rule for the database.** The file is ready and must not be applied yet: with a rule in place the cluster refuses the first 0.4 to 1.5 s of every new pod, and the migration, backup and registry Jobs connect only once. Make them wait for the database first.
 - **Alert for refused readers.** The API counts refused requests, and no alert reads the counter yet.
 - **Restart policy of the host Caddy (owner).** The unit does not restart after a crash, and the versioned global options are not installed, because both touch every site of the shared host.
+- **Patch releases of the edge, the web image and PostgreSQL (owner).** Take the current ones on both servers in a quiet hour. The database step was rehearsed on a copy, with about 20 seconds without writes. The edge of the present server also serves other projects.
+- **Encrypted copy of the server keys (owner, high).** The Secrets exist only on the two servers, and some cannot be created again. Export them encrypted to a key that the owner holds, before the first server ends. Then drill a full restore with the photo archive; only the database restore was drilled.
+- **Dead jobs of October to December (owner).** 193 jobs with known causes keep the `jobs_dead` alert firing, which hides a new one. Acknowledge them with the owner's word; delete nothing.
+- **Manual database dumps outside the daily retention (owner).** Two remain on the primary. The cleanup leaves unknown names alone, so delete them by hand to keep the 35-day promise of [backups](docs/operations/backup.md).
+- **Outside uptime service (owner, optional).** The two servers watch each other. When both or the provider are away, only the [GitHub check](docs/operations/monitoring.md#outside-check) is left, and GitHub drops most of its runs.
+- **Mail records and TLS floor of the domain (owner).** Publish SPF and DMARC, set TLS 1.2 as the minimum and verify the origin certificate at the CDN.
 
 ## Store/release
 
 - **Account access live acceptance.** Enable SMTP and Google's OAuth clients using the [account sign-in runbook](docs/operations/account-sign-in.md). On a real Android device verify email delivery, key replacement and session revocation, Google first sign-in and relink, and legacy recovery email setup.
+- **Mail budget (owner).** Sign-up and recovery by e-mail stop at 200 codes an hour in the whole country ([sign-in runbook](docs/operations/account-sign-in.md)). Before a campaign, raise `ANPFUEL_MAIL_MAX_CODES_PER_HOUR` within the hourly and daily quota of the mail provider.
+- **Contributor totals and test station (owner).** `ANPFUEL_GITHUB_REPO` is not set, so `/v1/contributors/stats` answers 503 at every visit: set it, or answer 404 while it is not configured. Remove the test station that the public directory still shows.
 - **Google sign-in on Abastevo Empresas web.** Integrate Google sign-in and update the business-web CSP for Google's identity resources.
 - **Public name moderation.** Add an audited moderator action for public name review and reset.
 - **Play submission (verdict NOT READY).** Owner-signed AAB through Play App Signing with the new upload key (automate signed `bundleRelease` and run artifact checks on AAB-derived APKs); Console declarations (Data safety, including collected name and email, foreground-service location videos, content rating, target audience, news/government/financial, ads, app access); developer verification and a public contact email.
@@ -179,6 +187,7 @@ The organic growth and multilingual items follow
 ## iOS app
 
 - **iOS device and staging acceptance.** Exercise the [iOS journey contracts](iosApp/PARITY.md) against staging and on physical iPhone and iPad. Record evidence for signed owner and company flows, accessibility and languages, background location and voice, local notifications, camera media, Keychain, Sign in with Apple, and StoreKit.
+- **Company trip tracking on iOS.** The rules and the pages exist. Start, stop, permission and recording do not, and the app tells the driver that it records nothing. Build it after the acceptance of the Android tracking.
 - **Unsent company work at the sign out (owner decision).** iOS deletes it after a warning; Android keeps it for the next sign-in. Choose one rule for both apps.
 - **iOS corrections without a test.** Many small corrections of the parity work with Android were only read against the Kotlin code. Add tests when their pages change. On a compact iPhone simulator the first tap after a long first load of the map was lost; look for it on a real device.
 - **Server-wide forum text search.** Provide a cursor-based public search over published forum text. The iOS search currently covers the titles and excerpts loaded into the feed.

@@ -312,16 +312,17 @@ mistakes, so the check cannot tell them apart.
 
 [`uptime.yml`](../../.github/workflows/uptime.yml) asks the public site and
 `/health/ready` every 15 minutes from a GitHub runner, with an address that no
-cache can answer, and fails after three bad attempts. It is the only check that
-notices a dead VPS, network, DNS record or certificate. It uses no secret and
-has no rights in the repository. GitHub sends the failure by e-mail or app to
+cache can answer, and fails after three bad attempts. The two servers also watch
+[each other and the public site](../../infra/deploy/agent/README.md#with-two-servers)
+every ten minutes; this check is the only one left when both are away. It uses
+no secret and has no rights in the repository. GitHub sends the failure by e-mail or app to
 the person who last changed the schedule, by that person's notification
 settings ("Actions", failed workflows). Run it by hand from the Actions page.
 
 Its limits:
 
-- GitHub starts scheduled runs late or drops some, so an outage may take from
-  one minute to about an hour to show, and a short one stays unseen.
+- GitHub drops most scheduled runs: 2 of about 44 ran in the first eleven hours.
+  An outage may take hours to show here, so do not rely on it alone.
 - One notice per failed run, no "resolved" notice, and not in the ntfy topic.
 - GitHub switches the schedule off after 60 days without a commit.
 
@@ -330,8 +331,10 @@ several countries, tell the end of an outage and post to the ntfy topic. Give it
 `https://abastevo.com.br/health/ready` and the text `"status":"ready"`.
 
 ## Known gaps
-- The evaluator and the host check watch each other only on the same host:
-  if the whole VPS is down, only the [outside check](#outside-check) tells it.
+- The evaluator and the host check of one server run on it. When that server is
+  down, the host check of the other one tells it within about 15 minutes; a real
+  outage has not proven this yet. When both are down, only the
+  [outside check](#outside-check) is left.
 
 ## Label leak response
 

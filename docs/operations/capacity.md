@@ -12,7 +12,9 @@ runs on the same host and takes part of the same processors.
 
 24 public routes of the site and the app in one realistic mix, no edge cache,
 the load starting right after a restart of the API. The requests went straight
-to the two services, without the host Caddy in front of them:
+to the two services, without the host Caddy in front of them. "Before" had one
+processor for the API and "now" has two, so not all of the gain comes from the
+code:
 
 | Requests per second | Before, slowest 5 % | Now, slowest 5 % | Now, refused |
 |---|---|---|---|
@@ -24,7 +26,8 @@ to the two services, without the host Caddy in front of them:
 
 - **Long run.** 700 requests per second for five minutes, 210 000 requests: none
   failed, and the API stayed at 171 MiB. The slowest 5 % took 6 ms instead of
-  167 ms, the slowest 1 % 62 ms instead of 1 780 ms.
+  167 ms, the slowest 1 % 62 ms instead of 1 780 ms. Other work on the disk
+  overlapped the older run, so that comparison is not a fair one.
 - **Breaking point.** About 5 000 requests per second without the host Caddy,
   less with it (next section). The first limit is the processor of the host, not
   the database.
@@ -38,8 +41,9 @@ to the two services, without the host Caddy in front of them:
 
 ### With the host Caddy, on each of the two servers
 
-What a visitor's request really passes, one run each, with the same limits, no
-request refused unless stated. The follower is the server of
+What a visitor's request really passes except TLS and the CDN, one run of 10 to
+12 seconds each, with the same limits, no request refused unless stated. The two
+rows with "three of four reads" are how production runs since 2026-12-23. The follower is the server of
 [two servers](two-servers.md), with the same 4 vCPUs and 16 GB on paper:
 
 | Load | Present server, slowest 5 % | Second server, slowest 5 % |
@@ -47,6 +51,8 @@ request refused unless stated. The follower is the server of
 | All 24 routes, 1 000 a second | 6 ms | not measured |
 | All 24 routes, 2 000 a second | 22 ms | not measured |
 | All 24 routes, 3 000 a second | half not sent in time | not measured |
+| All 24 routes, 2 000 a second, three of four reads kept here | 78 ms | answers the fourth |
+| All 24 routes, 3 000 a second, three of four reads kept here | 2 365 a second answered, one in five not sent in time | answers the fourth |
 | 13 public API reads, 2 000 a second | 10 ms | 3 ms |
 | 13 public API reads, 3 000 a second | 54 ms | 5 ms |
 | 13 public API reads, 4 000 a second | not measured | 9 ms |
