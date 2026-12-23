@@ -13,39 +13,39 @@ struct VehicleBackupSection: View {
     @State private var notice: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if withdrawing || !choices.isEmpty {
-                FormCard { decision }
-            } else {
+        PageSection(String(localized: "android.carcloud_title")) {
+            if let notice { Text(notice).font(.bodySmall) }
+            if operation != nil { ProgressView() }
+            if choices.isEmpty && !withdrawing {
                 Button(String(localized: "android.carcloud_review")) { run(.preview) }
                 Button(String(localized: "android.carcloud_stop")) {
                     notice = nil
                     withdrawing = true
                 }
+            } else if withdrawing {
+                Text(String(localized: "android.carcloud_keep"))
+                Button(String(localized: "android.carcloud_stop"), role: .destructive) { run(.withdraw) }
+                cancel
+            } else {
+                Text(String(localized: "android.carcloud_scope")).font(.bodySmall)
+                ForEach(choices) { item in
+                    let format = item.download ? String(localized: "android.carcloud_restore") : String(localized: "android.carcloud_send")
+                    Button { run(.confirm(item)) } label: {
+                        Label(String(format: format, item.car.vehicle.name),
+                              systemImage: item.download ? "icloud.and.arrow.down" : "icloud.and.arrow.up")
+                            .frame(minHeight: 44)
+                    }
+                }
+                cancel
             }
-            if operation != nil { DownloadBar(fraction: nil) }
-            if let notice { Text(notice).font(.bodyLarge) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(operation != nil)
         .onChange(of: phase) { _, value in if value != .active { clear() } }
         .onChange(of: host.accountDataExportScope) { _, value in if value != scope { clear() } }
         .onDisappear { clear() }
     }
 
-    /// Which vehicle to copy, or whether to stop. Nothing is sent before one of these buttons.
-    @ViewBuilder
-    private var decision: some View {
-        Text(String(localized: "android.carcloud_title")).font(.titleLarge).accessibilityAddTraits(.isHeader)
-        Text(withdrawing ? String(localized: "android.carcloud_keep") : String(localized: "android.carcloud_scope")).font(.bodyMedium)
-        if withdrawing {
-            Button(String(localized: "android.carcloud_stop")) { run(.withdraw) }.buttonStyle(.abastevoWideFilled)
-        } else {
-            ForEach(choices) { item in
-                let format = item.download ? String(localized: "android.carcloud_restore") : String(localized: "android.carcloud_send")
-                Button(String(format: format, item.car.vehicle.name)) { run(.confirm(item)) }.buttonStyle(.abastevoWideFilled)
-            }
-        }
+    private var cancel: some View {
         Button(String(localized: "android.action_cancel"), role: .cancel) { clear() }
     }
 

@@ -537,49 +537,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium gasoline"
+            "value": "Podium gasoline"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gasolina premium"
+            "value": "Gasolina Podium"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gasolina prémium"
+            "value": "Gasolina Podium"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premiumbenzin"
+            "value": "Podium-Benzin"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Essence premium"
+            "value": "Essence Podium"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレミアムガソリン"
+            "value": "Podium ガソリン"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Премиальный бензин"
+            "value": "Бензин Podium"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "高标号汽油"
+            "value": "Podium 汽油"
           }
         }
       }
