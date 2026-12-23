@@ -23,6 +23,8 @@ struct StationFeedbackCard: View {
     @State private var ratingError: String?
     @State private var ratingReadToken = UUID()
     @State private var selectedStars = 0
+    /// A rating was saved in this visit, so it can be removed.
+    @State private var hasRated = false
     @State private var editor: Editor?
     @State private var confirmation: PublicStationComment?
     @State private var activeWrite: Task<Void, Never>?
@@ -95,7 +97,10 @@ struct StationFeedbackCard: View {
             if let notice { Text(notice).font(.bodyLarge) }
             CommunitySafetyNoticeLine(model: safety)
             commentSection
-            StationCommentComposer(viewModel: app, station: station)
+            // Another account, or none, never sees the text of the one before.
+            if let account = scope.accountId {
+                StationCommentComposer(viewModel: app, station: station, fuel: fuel).id(account + scope.origin)
+            }
         }
         .task(id: readID) {
             comments = []
@@ -110,6 +115,7 @@ struct StationFeedbackCard: View {
         }
         .task(id: scope) {
             selectedStars = 0
+            hasRated = false
             ratingStats = nil
             notice = nil
             intent = nil
@@ -155,9 +161,12 @@ struct StationFeedbackCard: View {
             Button(String(localized: "android.station_page_rating_save")) { startWrite(.rate(selectedStars)) }
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(isWriting || selectedStars == 0)
-            Button(String(localized: "android.station_feedback_delete_rating")) { startWrite(.removeRating) }
-                .buttonStyle(.abastevoText)
-                .disabled(isWriting)
+            if hasRated {
+                Text(String(localized: "android.station_page_write_received")).font(.bodySmall)
+                Button(String(localized: "android.station_feedback_delete_rating")) { startWrite(.removeRating) }
+                    .buttonStyle(.abastevoText)
+                    .disabled(isWriting)
+            }
         }
     }
 
@@ -381,10 +390,14 @@ struct StationFeedbackCard: View {
                     guard originalScope == scope, !Task.isCancelled else { return }
                     ratingReadToken = UUID()
                     ratingStats = receipt.stats
+                    hasRated = true
+                    intent = nil
+                    return
                 case .removeRating:
                     try await gateway.removeStationRating(stationId: station.id, fuel: fuel, ownerScope: owner, operationId: operation)
                     guard originalScope == scope, !Task.isCancelled else { return }
                     selectedStars = 0
+                    hasRated = false
                     await loadStats()
                 case .reply(_, let text):
                     guard let parent = comment else { return }

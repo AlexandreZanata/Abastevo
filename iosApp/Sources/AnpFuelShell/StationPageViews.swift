@@ -10,9 +10,25 @@ public struct StationDetailSheetView: View {
     let station: StationRecord
 
     @StateObject private var dossier = StationDossierModel()
+    @StateObject private var business = StationBusinessProfileModel()
+    /// The fuel of this page only. It starts as the fuel of the app and never changes it.
+    @State private var fuel: FuelProduct
     @State private var readAttempt = 0
-    @State private var showRoute = false
+    @State private var route: RouteRequest?
     @State private var captureTarget: StationRecord?
+
+    init(viewModel: AppStateViewModel, station: StationRecord) {
+        self.viewModel = viewModel
+        self.station = station
+        _fuel = State(initialValue: viewModel.snapshot.selectedFuel)
+    }
+
+    /// What the button meant when it was tapped; a later answer of the directory does not change an open route.
+    private struct RouteRequest: Identifiable {
+        let id = UUID()
+        let station: StationRecord
+        let target: MapStationRoute.Target
+    }
 
     private struct ReadScope: Hashable {
         let stationId: String
@@ -20,10 +36,45 @@ public struct StationDetailSheetView: View {
         let attempt: Int
     }
 
+    private struct FeedScope: Hashable {
+        let stationId: String?
+        let fuel: FuelProduct
+        let appFuel: FuelProduct
+        let origin: String
+        let attempt: Int
+    }
+
+    private struct BusinessScope: Equatable {
+        let key: StationBusinessProfileModel.Key?
+        let attempt: Int
+    }
+
     private var origin: String { viewModel.snapshot.apiEnvironment.origin }
     /// Another service has no page yet, so nothing of the old one shows.
     private var page: StationPageState { dossier.matches(seed: station, origin: origin) ? dossier.page : StationPageState() }
     private var shown: StationRecord { page.dossier?.station ?? station }
+    /// A station of the survey has no directory identity until the directory answers.
+    private var canonicalId: String? { page.dossier?.station.id ?? (CommunityWire.isUuid(station.id) ? station.id : nil) }
+
+    private var feedScope: FeedScope {
+        FeedScope(
+            stationId: page.dossier?.station.id, fuel: fuel, appFuel: viewModel.snapshot.selectedFuel,
+            origin: origin, attempt: readAttempt
+        )
+    }
+
+    private var businessKey: StationBusinessProfileModel.Key? {
+        page.dossier.map { StationBusinessProfileModel.Key($0.station.id, on: viewModel) }
+    }
+
+    private var profile: StationBusinessProfile? { businessKey.flatMap { business.profile(for: $0) } }
+    private var isVerified: Bool { profile?.showsVerifiedBadge(isOld: business.stale || page.isIdentityOld) == true }
+
+    private var routeTarget: MapStationRoute.Target? {
+        // A directory station that the directory does not have any more leads nowhere. One of the survey keeps its address.
+        guard page.directory != .notFound || !CommunityWire.isUuid(station.id) else { return nil }
+        return MapStationRoute.target(for: shown, in: viewModel.municipalityCatalog.municipality(code: shown.municipalityCode))
+    }
 
     public var body: some View {
         NavigationStack {
@@ -42,11 +93,15 @@ public struct StationDetailSheetView: View {
             .task(id: ReadScope(stationId: station.id, origin: origin, attempt: readAttempt)) {
                 await dossier.load(station, on: viewModel)
             }
-            .pageCover(item: $captureTarget) { target in
-                CapturePriceSheetView(viewModel: viewModel, station: target)
+            .task(id: feedScope) { await dossier.loadFeedPrice(for: fuel, on: viewModel) }
+            .task(id: BusinessScope(key: businessKey, attempt: readAttempt)) {
+                if let businessKey { await business.load(businessKey, on: viewModel) }
             }
-            .pageCover(isPresented: $showRoute) {
-                NativeRouteSheetView(viewModel: viewModel, station: shown)
+            .pageCover(item: $captureTarget) { target in
+                CapturePriceSheetView(viewModel: viewModel, station: target, fuel: fuel)
+            }
+            .pageCover(item: $route) { request in
+                StationRouteCover(viewModel: viewModel, station: request.station, target: request.target)
             }
             .rootPageTitle(String(localized: "android.station_profile_title"))
             .toolbar {
@@ -63,31 +118,30 @@ public struct StationDetailSheetView: View {
     private var head: some View {
         VStack(alignment: .leading, spacing: 12) {
             if page.isLoading { ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.a11y_loading")) }
-            StationIdentity(viewModel: viewModel, page: page, seed: station)
+            StationIdentity(viewModel: viewModel, page: page, seed: station, isVerified: isVerified)
             StationReadNotice(page: page, isDirectoryStation: CommunityWire.isUuid(station.id), retry: retry)
             StationPageActions(
-                viewModel: viewModel, page: page, station: shown,
-                openRoute: { showRoute = true }, updatePrice: { captureTarget = shown }
+                viewModel: viewModel, page: page, station: shown, hasRoute: routeTarget != nil,
+                openRoute: { route = routeTarget.map { RouteRequest(station: shown, target: $0) } }, updatePrice: { captureTarget = shown }
             )
         }
-        if let id = page.dossier?.station.id ?? (CommunityWire.isUuid(station.id) ? station.id : nil), page.directory != .notFound {
-            StationLinkedPlacesCard(app: viewModel, evCatalog: viewModel.evCatalog, stationId: id)
+        if let canonicalId, page.directory != .notFound {
+            StationLinkedPlacesCard(app: viewModel, evCatalog: viewModel.evCatalog, stationId: canonicalId)
         }
     }
 
     @ViewBuilder
     private var prices: some View {
         if page.directory != .notFound || dossier.officialRead != nil {
-            StationFuelChips(viewModel: viewModel)
-            StationCommunityPriceCard(viewModel: viewModel, dossier: dossier, page: page, retry: retry)
-            StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page)
-            StationOfficialHistoryCard(viewModel: viewModel, station: shown)
+            StationFuelChips(selected: $fuel)
+            StationCommunityPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel, retry: retry)
+            StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel)
+            if let canonicalId { StationOfficialHistoryCard(viewModel: viewModel, stationId: canonicalId, fuel: fuel) }
         }
     }
 
     @ViewBuilder
     private var community: some View {
-        let fuel = viewModel.snapshot.selectedFuel
         if let canonical = page.dossier?.station {
             NavigationLink {
                 StationQualityView(viewModel: viewModel, station: canonical, fuel: fuel)
@@ -107,8 +161,11 @@ public struct StationDetailSheetView: View {
                     .disabled(page.isLoading)
             }
         }
+        if let profile, !profile.business.isEmpty { StationBusinessProfileCard(business: profile.business) }
         if let registry = page.dossier {
-            StationBusinessProfileCard(viewModel: viewModel, canonicalStationId: registry.station.id, fuel: fuel)
+            #if DEBUG && targetEnvironment(simulator)
+            InterfaceRepresentationDoor(viewModel: viewModel, stationId: registry.station.id, fuel: fuel, model: business)
+            #endif
             StationDirectorySourcesCard(dossier: registry)
         }
         StationOwnerCard()
@@ -131,6 +188,39 @@ struct StationSectionCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AbastevoTheme.cardBackground(scheme))
         .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+    }
+}
+
+/// A verified position routes at once. An address opens the place search, where the driver confirms the match first.
+@MainActor
+private struct StationRouteCover: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    let station: StationRecord
+    let target: MapStationRoute.Target
+    @State private var destination: NavigationDestination?
+
+    var body: some View {
+        switch target {
+        case .pin:
+            NativeRouteSheetView(viewModel: viewModel, station: station)
+        case .search(let text):
+            if let destination {
+                ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
+            } else {
+                MapDiscoverySearchSheet(
+                    viewModel: viewModel, showStations: false, showCharging: false, onFocus: { _ in },
+                    onSelect: { choose($0) }, destination: text
+                )
+            }
+        }
+    }
+
+    private func choose(_ result: MapSearchSelection) {
+        guard let point = result.coordinate else { return }
+        destination = NavigationDestination(
+            title: StationText.display(station.name), latitude: point.latitude, longitude: point.longitude,
+            allowsWaze: true, approximateEntrance: true
+        )
     }
 }
 
@@ -181,6 +271,7 @@ private struct StationIdentity: View {
     @ObservedObject var viewModel: AppStateViewModel
     let page: StationPageState
     let seed: StationRecord
+    let isVerified: Bool
 
     private var station: StationRecord { page.dossier?.station ?? seed }
     /// The directory record carries no brand; the ANP survey does.
@@ -211,6 +302,7 @@ private struct StationIdentity: View {
                         .font(.labelLarge)
                         .foregroundStyle(AbastevoTheme.muted(scheme))
                 }
+                if isVerified { Text(String(localized: "android.station_profile_verified")).font(.labelLarge) }
                 if let promotion = seed.ownerPromotionText {
                     Text(String(localized: "station.price.promotion", defaultValue: "Reported promotion: \(promotion)"))
                         .font(.labelMedium)
@@ -260,6 +352,7 @@ private struct StationPageActions: View {
     @ObservedObject var viewModel: AppStateViewModel
     let page: StationPageState
     let station: StationRecord
+    let hasRoute: Bool
     let openRoute: () -> Void
     let updatePrice: () -> Void
 
@@ -274,7 +367,7 @@ private struct StationPageActions: View {
     var body: some View {
         Button(String(localized: "android.map_route_go"), action: openRoute)
             .buttonStyle(.abastevoWideFilled)
-            .disabled(page.directory == .notFound || !station.pinTier.allowsMapPin)
+            .disabled(!hasRoute)
         Button(String(localized: "android.nav_update_price"), action: updatePrice)
             .buttonStyle(.abastevoWideOutlined)
             .disabled(!page.canParticipate)
@@ -306,16 +399,13 @@ private struct StationPageActions: View {
 
 // MARK: - Prices
 
-@MainActor
 struct StationFuelChips: View {
-    @ObservedObject var viewModel: AppStateViewModel
+    @Binding var selected: FuelProduct
 
     var body: some View {
         FlowRow {
             ForEach(FuelProduct.allCases) { product in
-                PillButton(title: product.localizedName, fuel: product, selected: product == viewModel.snapshot.selectedFuel) {
-                    viewModel.selectFuel(product)
-                }
+                PillButton(title: product.localizedName, fuel: product, selected: product == selected) { selected = product }
             }
         }
         .accessibilityElement(children: .contain)
@@ -363,34 +453,37 @@ struct StationCommunityPriceCard: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var dossier: StationDossierModel
     let page: StationPageState
+    let fuel: FuelProduct
     let retry: () -> Void
     @State private var clock = Date()
 
-    private var fuel: FuelProduct { viewModel.snapshot.selectedFuel }
-
     var body: some View {
         let projected = page.community[fuel]
+        let reported = dossier.feedPrice(for: fuel, on: viewModel)
+        let isRefused = page.isPriceRefused || dossier.isFeedRefused
         StationSectionCard(title: String(localized: "android.community_section_title")) {
             if let projected {
                 projection(projected)
-            } else if let observation = dossier.feedPrice(for: fuel, on: viewModel) {
+            } else if let observation = reported {
                 StationAmount(amountMilli: observation.amountMilli, fuel: fuel)
                 if observation.condition != .standard { Text(observation.condition.localizedLabel).font(.labelSmall) }
                 actions(observation)
             } else if page.isLoading {
                 StationPriceSkeleton()
             } else {
-                Text(page.isPriceRefused ? String(localized: "android.community_unavailable_retry")
+                Text(isRefused ? String(localized: "android.community_unavailable_retry")
                      : String(localized: "android.station_page_community_empty"))
                     .font(.bodyLarge)
             }
-            if page.isPriceRefused && !page.isLoading {
+            if isRefused && !page.isLoading {
                 Button(String(localized: "android.action_retry"), action: retry).buttonStyle(.abastevoText)
             }
             Text(String(localized: "android.community_confidence_note"))
                 .font(.bodySmall)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
-            if page.isCommunityOld(fuel) { Text(String(localized: "android.community_stale_label")).font(.bodyLarge) }
+            if page.isCommunityOld(fuel) || (dossier.isFeedRefused && reported != nil) {
+                Text(String(localized: "android.community_stale_label")).font(.bodyLarge)
+            }
         }
         .task(id: projected?.expiryDate) { await followExpiry(projected?.expiryDate) }
     }
@@ -448,8 +541,7 @@ struct StationOfficialPriceCard: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var dossier: StationDossierModel
     let page: StationPageState
-
-    private var fuel: FuelProduct { viewModel.snapshot.selectedFuel }
+    let fuel: FuelProduct
 
     var body: some View {
         StationSectionCard(title: String(localized: "android.station_detail_anp_title")) {

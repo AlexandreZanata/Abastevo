@@ -131,12 +131,13 @@ public struct CommunityOutboxRow: View {
     }
 }
 
-/// The comment field at the end of the experience card: publishes through the queue with the account session (280 Unicode
-/// scalars). Without an account the text waits on this device as a draft.
+/// The comment field at the end of the experience card, for a signed-in reader: publishes through the queue with the
+/// account session (280 Unicode scalars).
 struct StationCommentComposer: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let station: StationRecord
+    let fuel: FuelProduct
     @State private var text = ""
     @State private var notice: String?
 
@@ -155,8 +156,7 @@ struct StationCommentComposer: View {
         Button(String(localized: "android.station_feedback_submit"), action: publish)
             .buttonStyle(.abastevoWideFilled)
             .disabled(!PortableText.isValidComment(text))
-        if viewModel.currentAccountIdOrNil == nil, !text.isEmpty { small(String(localized: "community.comment_draft")) }
-        if let notice { small(notice) }
+        if let notice { Text(notice).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme)) }
         ForEach(queued) { item in CommunityOutboxRow(viewModel: viewModel, item: item) }
         if !legacy.isEmpty {
             Text(String(localized: "community.old_drafts")).font(.labelMedium)
@@ -164,12 +164,8 @@ struct StationCommentComposer: View {
         }
     }
 
-    private func small(_ message: String) -> some View {
-        Text(message).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
-    }
-
     private func publish() {
-        switch viewModel.publishStationComment(stationId: station.id, product: viewModel.snapshot.selectedFuel, text: text) {
+        switch viewModel.publishStationComment(stationId: station.id, product: fuel, text: text) {
         case .success(let item):
             text = ""
             notice = IdentityCoordinator.statusLabel(for: item)

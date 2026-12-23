@@ -736,10 +736,7 @@ final class FirstLaunchUITests: XCTestCase {
         continueAfterFailure = true
         let app = try launchWithRecords(prefix: "posto", extra: ["-AbastevoInterfaceTestCompany"])
         page("list", tab: "explore", ["android.nav_stations"], in: app)
-        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
-        reach(station, in: app)
-        station.tap()
-        XCTAssertTrue(app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch.waitForExistence(timeout: 20))
+        openExampleStation(in: app)
         // The correction form asks the server who the reader is, which the invented account has no answer for.
         XCTAssertTrue(app.buttons[text("android.station_correction_title")].firstMatch.waitForExistence(timeout: 10))
         let rate = app.buttons[text("android.station_page_rating_save")].firstMatch
@@ -759,9 +756,26 @@ final class FirstLaunchUITests: XCTestCase {
         capture(app, "quality-reports-2")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        open("station-representation", showing: "station-claim", name: "profile", in: app)
-        open("station-claim", showing: "android.station_claim_open", name: "claim", in: app)
-        XCTAssertEqual(app.state, .runningForeground)
+        let owner = app.buttons[text("android.station_page_owner_action")].firstMatch
+        reach(owner, in: app)
+        capture(app, "business")
+        XCTAssertFalse(app.buttons["station-representation"].exists, "As on Android, no button leads to the representation yet")
+        app.terminate()
+
+        let owned = try launchWithRecords(prefix: "posto", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoStationRepresentation"])
+        page("list-again", tab: "explore", ["android.nav_stations"], in: owned)
+        openExampleStation(in: owned)
+        open("station-representation", showing: "station-claim", name: "profile", in: owned)
+        open("station-claim", showing: "android.station_claim_open", name: "claim", in: owned)
+        XCTAssertEqual(owned.state, .runningForeground)
+    }
+
+    @MainActor
+    private func openExampleStation(in app: XCUIApplication) {
+        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
+        reach(station, in: app)
+        station.tap()
+        XCTAssertTrue(app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch.waitForExistence(timeout: 20))
     }
 
     /// Taps a button of the open page and records what it leads to. A key with a dot is a text of the catalog.
