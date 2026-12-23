@@ -98,6 +98,10 @@ public enum GitHubAvatar {
 
     /// The bounded bytes of one picture. Redirects are refused, so the request never leaves the image host.
     public static func load(_ address: URL) async throws -> Data {
+#if DEBUG && targetEnvironment(simulator)
+        // Pictures of the interface test come from the app alone, so they show initials.
+        if InterfaceTestData.isActive { throw HttpClientError.unavailable }
+#endif
         guard let url = Self.address(address.absoluteString) else { throw HttpClientError.invalidRequest }
         var request = URLRequest(url: url)
         request.setValue("image/*", forHTTPHeaderField: "Accept")
