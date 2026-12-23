@@ -23,7 +23,10 @@ app event or SDK. The separate website counters are described below.
   (UTC−3). Counts wait in memory and are added to the database at least once
   a minute and at shutdown. A failed write keeps them for the next attempt;
   a crash loses at most the unwritten minute. Each API instance adds its own
-  counts to the same rows. Rows older than 400 days are deleted.
+  counts to the same rows, over the network when its own database is a standby
+  (`ANPFUEL_USAGE_DATABASE_URL`); counts that cannot be written by the time the
+  instance stops are lost. Rows older than 400 days are deleted, and pending
+  counts of such days are dropped.
 - **B-BR-USAGE-04 Report.** `GET /v1/admin/usage?days=N` (1 to 400, default
   30) answers only inside an admin session, behind the admin IP fence. It has
   one row per day, newest first, with every day of the window (zero when

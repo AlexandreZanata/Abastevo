@@ -50,6 +50,8 @@ ABASTEVO_WORKFLOW_PATH="${ABASTEVO_WORKFLOW_PATH:-.github/workflows/release-stag
 ABASTEVO_MANIFEST_REPOSITORY="${ABASTEVO_MANIFEST_REPOSITORY:-ghcr.io/alexandrezanata/abastevo-release}"
 ABASTEVO_MANIFEST_TAG="${ABASTEVO_MANIFEST_TAG:-staging}"
 ABASTEVO_APPLY="${ABASTEVO_APPLY:-0}"
+ABASTEVO_ROLE="${ABASTEVO_ROLE:-primary}"
+ABASTEVO_PRIMARY_STATE="${ABASTEVO_PRIMARY_STATE:-}"
 ABASTEVO_API_CONTAINER="${ABASTEVO_API_CONTAINER:-api}"
 ABASTEVO_WORKER_CONTAINER="${ABASTEVO_WORKER_CONTAINER:-worker}"
 ABASTEVO_SURGE_RESOURCE_QUOTA="${ABASTEVO_SURGE_RESOURCE_QUOTA:-abastevo-temp-quota}"
@@ -71,6 +73,9 @@ ABASTEVO_SMOKE_TIMEOUT="${ABASTEVO_SMOKE_TIMEOUT:-10}"
 ABASTEVO_KUBECTL="${ABASTEVO_KUBECTL:-kubectl}"
 ABASTEVO_LIBDIR="${ABASTEVO_LIBDIR:-$SCRIPT_DIR}"
 ABASTEVO_LOCK_FILE="${ABASTEVO_LOCK_FILE:-$ABASTEVO_STATE_DIR/apply.lock}"
+
+[[ "$ABASTEVO_ROLE" == "primary" || "$ABASTEVO_ROLE" == "follower" ]] \
+    || fail "ABASTEVO_ROLE must be primary or follower"
 
 COMMAND="${1:-plan}"
 BASELINE_SHA=""
@@ -133,6 +138,19 @@ fi
 # shellcheck source=infra/deploy/agent/safety.sh
 . "$ABASTEVO_LIBDIR/safety.sh"
 safety_open
+
+# A follower installs what the primary runs, never the moving tag: the primary
+# proved that release and its migrations. An interrupted run stays pinned.
+if [[ "$ABASTEVO_ROLE" == "follower" && "$COMMAND" == "plan" && ! -e "$ABASTEVO_STATE_DIR/inflight.json" ]]; then
+    require_absolute ABASTEVO_PRIMARY_STATE
+    primary_sha="$(jq -r 'select(.schema == "abastevo-deploy-current-v1") | .sha' "$ABASTEVO_PRIMARY_STATE" 2>/dev/null)" \
+        || primary_sha=""
+    [[ "$primary_sha" =~ ^[0-9a-f]{40}$ ]] \
+        || fail "the release of the primary is unknown: $ABASTEVO_PRIMARY_STATE"
+    [[ -z "$RECHECK_SHA" || "$RECHECK_SHA" == "$primary_sha" ]] \
+        || fail "a follower rechecks only the release of the primary"
+    ABASTEVO_MANIFEST_TAG="sha-$primary_sha"
+fi
 
 require_var ABASTEVO_NAMESPACE
 require_var ABASTEVO_API_DEPLOYMENT

@@ -25,6 +25,19 @@ USER_AGENT = "abastevo-host-check/1 (+https://abastevo.com.br/)"
 DAILY_BACKUP = re.compile(r"^daily-(\d{8}T\d{6}Z)$")
 WATCHED_UNIT_PREFIXES = ("abastevo-", "k3s")
 API_APP = "abastevo-temp-api"
+DATABASE = "statefulset/abastevo-temp-db"
+# One row on every server: the age of the last transaction that a standby
+# applied (nothing when it applied none since its start), and if it receives.
+STANDBY_STATE = """SELECT pg_is_in_recovery(),
+    floor(extract(epoch FROM clock_timestamp() - pg_last_xact_replay_timestamp())),
+    EXISTS (SELECT FROM pg_stat_wal_receiver WHERE status = 'streaming')"""
+# One row on every server, empty after the first column without the slot.
+REPLICA_STATE = """SELECT pg_is_in_recovery(), slot.active,
+    floor(extract(epoch FROM clock_timestamp() - slot.inactive_since)),
+    coalesce(floor(extract(epoch FROM copy.replay_lag)), 0), slot.wal_status
+    FROM (SELECT) AS here
+    LEFT JOIN pg_replication_slots AS slot ON slot.slot_name = '{slot}'
+    LEFT JOIN pg_stat_replication AS copy ON copy.pid = slot.active_pid"""
 # A container in one of these states will not serve until somebody acts.
 STUCK_REASONS = ("CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "ErrImageNeverPull",
                  "CreateContainerConfigError", "CreateContainerError", "InvalidImageName")
@@ -72,6 +85,18 @@ class Settings:
         self.public_urls = os.environ.get("HOST_CHECK_PUBLIC_URLS", "https://abastevo.com.br/health/ready "
                                           "https://abastevo.com.br/").split()
         self.public_retry_seconds = env_number("HOST_CHECK_PUBLIC_RETRY_SECONDS", 20)
+        # Two servers: empty settings mean that there is no second one.
+        self.server = os.environ.get("HOST_CHECK_SERVER", "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{0,20}", self.server):
+            raise ValueError("HOST_CHECK_SERVER must be a short label")
+        self.role_file = Path(os.environ.get("HOST_CHECK_ROLE_FILE", "/etc/abastevo-deploy/agent.env"))
+        self.peer_url = os.environ.get("HOST_CHECK_PEER_URL", "")
+        self.replica_slot = os.environ.get("HOST_CHECK_REPLICA_SLOT", "")
+        self.replica_max_minutes = env_number("HOST_CHECK_REPLICA_MAX_MINUTES", 10)
+        self.standby_warn_minutes = env_number("HOST_CHECK_STANDBY_WARN_MINUTES", 1)
+        self.sync_dir = Path(os.environ.get("HOST_CHECK_SYNC_DIR", "/var/lib/abastevo-sync"))
+        self.sync_max_minutes = env_number("HOST_CHECK_SYNC_MAX_AGE_MINUTES", 30)
+        self.release_max_minutes = env_number("HOST_CHECK_RELEASE_MAX_AGE_MINUTES", 30)
 
 
 def run_command(argv):
@@ -159,6 +184,7 @@ class Checker:
         self.http = http
         self.counters = dict(counters or {})
         self.now = now or datetime.now(timezone.utc)
+        self.follower = False
         self.findings = []
         self.failed_checks = []
 
@@ -166,17 +192,47 @@ class Checker:
         self.findings.append({"rule": rule, "severity": severity, "key": key, "detail": detail})
 
     def evaluate(self):
+        self.attempt(self.role)
+        # The primary owns the schedules and the backups. A follower owns only
+        # how well it keeps up.
+        own = (self.standby, self.sync, self.release_behind) if self.follower \
+            else (self.cronjobs, self.backup, self.replica)
         for check in (self.discard, self.fstrim, self.timers, self.failed_units, self.sync_user,
-                      self.memory, self.io_pressure, self.disk, self.cronjobs, self.backup,
-                      self.release, self.pods, self.api_errors, self.edge, self.public_site):
-            try:
-                check()
-            except Exception:  # a check that cannot run is unknown, never green
-                self.failed_checks.append(check.__name__)
+                      self.memory, self.io_pressure, self.disk, *own,
+                      self.release, self.pods, self.api_errors, self.edge, self.sites):
+            self.attempt(check)
         if self.failed_checks:
             names = ",".join(self.failed_checks)
             self.add("check_failed", "critical", names, f"could not evaluate: {names}")
         return self.findings
+
+    def attempt(self, check):
+        try:
+            check()
+        except Exception:  # a check that cannot run is unknown, never green
+            self.failed_checks.append(check.__name__)
+
+    def role(self):
+        # The setting of the deploy agent, so a promotion changes one line per
+        # server. Only this key is read: the file also names the restricted
+        # kubeconfig of the agent.
+        try:
+            lines = self.s.role_file.read_text().splitlines()
+        except FileNotFoundError:
+            return
+        values = [line.partition("=")[2].strip().strip("\"'") for line in lines if line.startswith("ABASTEVO_ROLE=")]
+        value = values[-1] if values else "primary"
+        if value not in ("primary", "follower"):
+            raise ValueError("ABASTEVO_ROLE")
+        self.follower = value == "follower"
+
+    def database(self, sql):
+        """The columns of one row, read inside the database pod."""
+        code, out = self.run([*self.s.kubectl, "-n", self.s.namespace, "exec", DATABASE, "--", "sh", "-c",
+                              'exec psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA -c "$0"', sql])
+        if code != 0:
+            raise RuntimeError("psql")
+        return out.strip().split("|")
 
     def systemd_show(self, unit, *props):
         code, out = self.run(["systemctl", "show", unit, "--no-pager", *(f"-p{p}" for p in props)])
@@ -361,6 +417,72 @@ class Checker:
                  f"release {rejected['sha'][:8]} was refused at stage {rejected.get('stage', 'unknown')}; "
                  f"{current['sha'][:8]} keeps running. Fix it with a new release or `plan --recheck`")
 
+    def replica(self):
+        if not self.s.replica_slot:
+            return
+        if not re.fullmatch(r"[a-z0-9_]{1,63}", self.s.replica_slot):
+            raise ValueError("HOST_CHECK_REPLICA_SLOT")
+        standby, active, away, late, wal = self.database(REPLICA_STATE.format(slot=self.s.replica_slot))
+        limit = self.s.replica_max_minutes * 60
+        if standby == "t":
+            key, detail = "role", "this server is the primary by its role, but its database is a standby"
+        elif not active:
+            key, detail = "no slot", f"replication slot {self.s.replica_slot} does not exist: there is no live copy"
+        elif wal == "lost":
+            key, detail = "lost", "the other server was away too long: it needs a new first copy of the database"
+        elif active == "f" and (not away or int(away) > limit):
+            key, detail = "away", f"the other server has not copied the database for {int(away or 0) // 60} min"
+        elif active == "t" and int(late) > limit:
+            key, detail = "late", f"the copy on the other server is {int(late) // 60} min late"
+        else:
+            return
+        self.add("replica_missing", "critical", key, detail)
+
+    def standby(self):
+        standby, age, receives = self.database(STANDBY_STATE)
+        if standby != "t":
+            self.add("standby_lag", "critical", "role",
+                     "this server is a follower by its role, but its database is not a standby")
+            return
+        # The primary commits every few seconds, so age is delay, not silence.
+        # A standby that just started and receives has an age in a moment.
+        if not age and receives == "t":
+            return
+        minutes = int(age) / 60 if age else None
+        if minutes is not None and minutes <= self.s.standby_warn_minutes:
+            return
+        severity = "critical" if minutes is None or minutes > self.s.replica_max_minutes else "warning"
+        shown = "of unknown age" if minutes is None else f"{minutes:.0f} min old"
+        self.add("standby_lag", severity, severity, f"the data of this standby are {shown} and it "
+                 + ("receives" if receives == "t" else "does not receive") + " from the primary")
+
+    def sync(self):
+        # One failed run is a moment of the link, so the last good one counts.
+        try:
+            state = json.loads((self.s.sync_dir / "state.json").read_text())
+        except FileNotFoundError:
+            self.add("sync_stale", "warning", "missing", "the copy of the photos never ran on this server")
+            return
+        if state["ok"] is True:
+            self.counters["sync"] = datetime.fromisoformat(state["finished_at"].replace("Z", "+00:00")).timestamp()
+        good = self.counters.get("sync")
+        if good is None:
+            self.add("sync_stale", "warning", "failed", "the copy of the photos never succeeded on this server")
+        elif self.now.timestamp() - good > self.s.sync_max_minutes * 60:
+            self.add("sync_stale", "warning", "stale", "the last good copy of the photos from the primary is "
+                     f"{(self.now.timestamp() - good) / 60:.0f} min old")
+
+    def release_behind(self):
+        primary = json.loads((self.s.sync_dir / "primary-current.json").read_text())
+        try:
+            own = json.loads((self.s.deploy_state / "current.json").read_text())["sha"]
+        except FileNotFoundError:
+            own = "none"
+        minutes = hours_since(self.now, parse_time(primary["applied_at"])) * 60
+        if own != primary["sha"] and minutes > self.s.release_max_minutes:
+            self.add("release_behind", "warning", primary["sha"],
+                     f"the primary installed {primary['sha'][:8]} {minutes:.0f} min ago; this server runs {own[:8]}")
+
     def service_pods(self):
         code, out = self.run([*self.s.kubectl, "-n", self.s.namespace, "get", "pods", "-o", "json"])
         if code != 0:
@@ -433,21 +555,27 @@ class Checker:
         if state != "active":
             self.add("edge_down", "critical", "caddy.service", f"caddy.service is {state}")
 
-    def public_site(self):
+    def sites(self):
         # Through the public address, so DNS, Cloudflare and the certificate
-        # count too. A blip is not an outage: three attempts must fail.
-        down = []
-        for url in self.s.public_urls:
-            for attempt in range(3):
-                if attempt:
-                    time.sleep(self.s.public_retry_seconds)
-                if self.http(f"{url}?host-check={int(time.time())}") == 200:
-                    break
-            else:
-                down.append(url)
-        if down:
-            self.add("public_site_down", "critical", ",".join(down),
-                     "no healthy answer in three attempts: " + ", ".join(down))
+        # count too, and the other server through the private link: a server
+        # that died tells nobody. A blip is not an outage: three attempts must
+        # fail. All addresses share the waits, so that a bad day still ends
+        # inside the time limit of the unit.
+        peer = [self.s.peer_url] if self.s.peer_url else []
+        down = [*self.s.public_urls, *peer]
+        for attempt in range(3):
+            if attempt and down:
+                time.sleep(self.s.public_retry_seconds)
+            down = [url for url in down if self.http(f"{url}?host-check={int(time.time())}") != 200]
+        public = [url for url in down if url not in peer]
+        if public:
+            self.add("public_site_down", "critical", ",".join(public),
+                     "no healthy answer in three attempts: " + ", ".join(public))
+        if len(public) < len(down):
+            # Without the follower the site goes on, without the primary not.
+            name, severity = ("primary", "critical") if self.follower else ("follower", "warning")
+            self.add("peer_down", severity, self.s.peer_url,
+                     f"the {name} gives no healthy answer through the link in three attempts")
 
 
 def ntfy_sender(settings):
@@ -465,8 +593,9 @@ def ntfy_sender(settings):
     return send
 
 
-def notify(ledger, findings, send, now, repeat_hours):
+def notify(ledger, findings, send, now, repeat_hours, server=""):
     """Send what changed; return (new ledger, failed sends)."""
+    source = f"abastevo host {server}".rstrip()
     stamp = now.timestamp()
     current = {f["rule"]: f for f in findings}
     updated, failures = {}, 0
@@ -478,7 +607,7 @@ def notify(ledger, findings, send, now, repeat_hours):
         if due:
             critical = finding["severity"] == "critical"
             try:
-                send(f"abastevo host: {rule} ({finding['severity']})", finding["detail"],
+                send(f"{source}: {rule} ({finding['severity']})", finding["detail"],
                      "high" if critical else "default", "rotating_light" if critical else "warning")
                 entry.update(notified=stamp, key=finding["key"])
             except Exception:
@@ -488,7 +617,7 @@ def notify(ledger, findings, send, now, repeat_hours):
         updated[rule] = entry
     for rule in sorted(set(ledger) - set(current)):
         try:
-            send(f"abastevo host: {rule} resolved", f"{rule} is no longer firing", "low", "white_check_mark")
+            send(f"{source}: {rule} resolved", f"{rule} is no longer firing", "low", "white_check_mark")
         except Exception:
             failures += 1
             updated[rule] = ledger[rule]  # keep it so the resolved notice is retried
@@ -522,7 +651,7 @@ def main(run=run_command, send=None, now=None, metrics=None, http=http_status):
     checker = Checker(settings, run=run, now=now, counters=counters, metrics=metrics, http=http)
     findings = checker.evaluate()
     send = send or ntfy_sender(settings)
-    updated, failures = notify(ledger, findings, send, now, settings.repeat_hours)
+    updated, failures = notify(ledger, findings, send, now, settings.repeat_hours, settings.server)
     save_ledger(settings.state, updated, checker.counters)
     rules = ",".join(sorted(f["rule"] for f in findings)) or "none"
     print(f"abastevo-host-check: firing={rules} notify_failures={failures}")

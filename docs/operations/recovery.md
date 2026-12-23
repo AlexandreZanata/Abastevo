@@ -5,6 +5,9 @@ Restore procedure for the backend database with privacy guarantees
 deletion ledger replays: no restored erased data is served before
 replay.
 
+With [two servers](two-servers.md#the-primary-died) and one of them alive, use
+its live copy instead: it lacks moments, a backup lacks up to a day.
+
 ## Preconditions
 
 - Off-host encrypted backup artifact with checksum manifest (backup

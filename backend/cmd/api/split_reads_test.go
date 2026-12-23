@@ -1,0 +1,110 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// splitReads is testdata/split_reads.json: which anonymous reads the edge may
+// send to an API beside a standby. The test of the edge file reads it too.
+type splitReads struct {
+	Either  []splitPath `json:"either"`
+	Primary []splitPath `json:"primary"`
+}
+
+type splitPath struct {
+	Path     string   `json:"path"`
+	Why      string   `json:"why"`
+	Requests []string `json:"requests"`
+}
+
+func loadSplitReads(t *testing.T) splitReads {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", "split_reads.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list splitReads
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Either) == 0 || len(list.Primary) == 0 {
+		t.Fatal("empty list")
+	}
+	return list
+}
+
+// pathCovers reads a pattern as the edge does: a trailing * is a prefix.
+func pathCovers(pattern, path string) bool {
+	if prefix, ok := strings.CutSuffix(pattern, "*"); ok {
+		return strings.HasPrefix(path, prefix)
+	}
+	return path == pattern
+}
+
+func (l splitReads) splits(path string) bool {
+	covered := func(paths []splitPath) bool {
+		for _, p := range paths {
+			if pathCovers(p.Path, path) {
+				return true
+			}
+		}
+		return false
+	}
+	return covered(l.Either) && !covered(l.Primary)
+}
+
+func TestSplitListAgreesWithItsOwnExamples(t *testing.T) {
+	list := loadSplitReads(t)
+	for either, paths := range map[bool][]splitPath{true: list.Either, false: list.Primary} {
+		for _, p := range paths {
+			if len(p.Requests) == 0 || (p.Why == "") != either {
+				t.Errorf("%s: %d examples, reason %q", p.Path, len(p.Requests), p.Why)
+			}
+			for _, request := range p.Requests {
+				path, _, _ := strings.Cut(request, "?")
+				if !pathCovers(p.Path, path) || list.splits(path) != either {
+					t.Errorf("%s is under %s but splits=%t", request, p.Path, list.splits(path))
+				}
+			}
+		}
+	}
+}
+
+// A new read under a split path must be asked of a standby before the edge
+// sends it there: it fails here until it has an example, or stays out.
+func TestEverySplitReadHasAnExample(t *testing.T) {
+	list := loadSplitReads(t)
+	parameter := regexp.MustCompile(`\\\{[^}]+\\\}`)
+	split := 0
+	for _, route := range productionRoutes(t) {
+		method, pattern := route[0], route[1]
+		sample := regexp.MustCompile(`\{[^}]+\}`).ReplaceAllString(pattern, "x")
+		if method != http.MethodGet && method != http.MethodHead || !list.splits(sample) {
+			continue
+		}
+		split++
+		shape := regexp.MustCompile("^" + parameter.ReplaceAllString(regexp.QuoteMeta(pattern), "[^/]+") + "$")
+		found := false
+		for _, p := range list.Either {
+			for _, request := range p.Requests {
+				path, _, _ := strings.Cut(request, "?")
+				// nearby also has the shape of a station identifier.
+				if shape.MatchString(path) && !(strings.HasSuffix(pattern, "/{station_id}") && strings.HasSuffix(path, "/nearby")) {
+					found = true
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s %s goes to either server and testdata/split_reads.json has no example of it", method, pattern)
+		}
+	}
+	if split < 30 {
+		t.Fatalf("only %d split routes found", split)
+	}
+}
