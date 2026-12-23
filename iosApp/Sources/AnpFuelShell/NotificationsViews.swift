@@ -37,6 +37,8 @@ struct PersonalInboxView: View {
             .rootPageTitle(String(localized: "android.notifications_screen_title"))
             .toolbar { actions }
             .refreshable { await model.refresh(on: host) }
+            // The reply needs its topic first. The bar stays in sight wherever the list was tapped.
+            .overlay(alignment: .top) { if opening { DownloadBar(fraction: nil) } }
             .sheet(item: $weekly) { WeeklyNoticeSheet(host: host, notice: $0) }
             .task(id: input) {
                 openTask?.cancel()
@@ -124,7 +126,7 @@ struct PersonalInboxView: View {
                 PersonalInboxRow(item: row)
             }
             .buttonStyle(.plain)
-            .disabled(model.busy || opening)
+            .disabled((model.busy && !model.isMarking) || opening)
         }
         if model.next != nil {
             Button(String(localized: "android.feed_load_more")) {
@@ -151,16 +153,15 @@ struct PersonalInboxView: View {
 
     private func openSystemSettings() { openURL.notificationSettings() }
 
+    /// Opens at once; the server hears that it was read in the background, even after this page closes.
     private func open(_ row: PersonalNotice, scope: PersonalInboxModel.Context) async {
-        guard !opening, input == scope, model.context == scope else { return }
-        opening = true
+        guard !opening, input == scope, model.context == scope, model.rows.contains(where: { $0.id == row.id }) else { return }
         targetFailed = false
-        defer { opening = false }
-        await model.mark(row, on: host)
-        guard !Task.isCancelled, input == scope, model.context == scope,
-              model.rows.contains(where: { $0.id == row.id }) else { return }
+        model.markInBackground(row, on: host)
         switch row.content {
         case .reply(let id, _, _):
+            opening = true
+            defer { opening = false }
             do {
                 let post = try await host.socialReadClient().personalReplyTopic(id: id)
                 guard !Task.isCancelled, input == scope, model.context == scope else { return }
@@ -178,7 +179,7 @@ struct PersonalInboxView: View {
             weekly = row
         case .vehicle:
             host.selectTab(.explore)
-            host.activeSheet = nil
+            host.openPages.closeAll()
         }
     }
 }
