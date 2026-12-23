@@ -12,6 +12,7 @@ on:
       - 'contracts/testdata/**'
       - 'data/samples/**'
       - 'data/src/main/assets/ibge_municipalities.json'
+      - 'data/src/main/assets/road-costs/**'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
       - 'scripts/ios_legal_copy.py'
@@ -38,6 +39,7 @@ on:
       - 'contracts/testdata/**'
       - 'data/samples/**'
       - 'data/src/main/assets/ibge_municipalities.json'
+      - 'data/src/main/assets/road-costs/**'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
       - 'scripts/ios_legal_copy.py'
@@ -170,6 +172,7 @@ jobs:
           test -x "$app/AnpFuel"
           test -e "$app/Assets.car"
           test -e "$app/ibge_municipalities.json"
+          test -e "$app/tolls.seed" && test -e "$app/operators.seed"
           test -e "$app/Frameworks/AnpFuelCore.framework/AnpFuelCore"
           cmp Sources/AnpFuelCore/Resources/PublishedDocuments.json "$app/Frameworks/AnpFuelCore.framework/PublishedDocuments.json"
           if /usr/libexec/PlistBuddy -c 'Print :GADApplicationIdentifier' "$app/Info.plist" >/dev/null 2>&1; then

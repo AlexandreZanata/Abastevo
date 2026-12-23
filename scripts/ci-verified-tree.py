@@ -33,6 +33,7 @@ READ = (b"backend/internal/platform/legalterms/text/", b"backend/cmd/api/testdat
 # The only paths that the iOS build and tests read: `paths` of ios.yml.
 ONLY = {"ios": (
     "iosApp/", "contracts/testdata/", "backend/cmd/api/testdata/", "data/src/main/assets/ibge_municipalities.json",
+    "data/src/main/assets/road-costs/",
     "app/src/main/assets/licenses/", "app/src/main/res/font/",
     "data/samples/", "scripts/ios_sync_xcodeproj.py", "scripts/ios-test-leg.py", "scripts/ios_legal_copy.py",
     "scripts/ios_ads.py", "landing/static/termos/index.html", "landing/static/privacidade/index.html",
