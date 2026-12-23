@@ -62,7 +62,7 @@ def upload(page, content):
 
 def exercise(browser, origin, screenshots):
     api, errors = Cards(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="connections")
     panel = page.locator("#connections-panel")
     expect(panel).to_be_visible()
     assert not any(p.startswith(ROOT) for p in api.calls)
@@ -103,7 +103,7 @@ def exercise(browser, origin, screenshots):
     assert not errors and page.evaluate("localStorage.length + sessionStorage.length") == 0
     context.close()
     api = Cards(manager=False)
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="connections")
     expect(page.locator("#connections-load")).to_be_hidden()
     expect(page.locator("#connections-new")).to_be_hidden()
     page.locator("#connections-id").fill(CONNECTION)

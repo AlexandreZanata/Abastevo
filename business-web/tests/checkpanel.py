@@ -19,6 +19,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
+from panels import offered, open_section
+
 DIST = Path(__file__).resolve().parents[1] / "dist"
 if not (DIST / "index.html").is_file():
     raise SystemExit("Build business-web first")
@@ -160,7 +162,8 @@ class Synthetic:
         return error(404, "NOT_FOUND")
 
 
-def session(browser, origin, api, errors):
+def session(browser, origin, api, errors, section="checks"):
+    """A signed-in page with the company open, in `section` when it is offered."""
     context = browser.new_context(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
     page = context.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -179,8 +182,8 @@ def session(browser, origin, api, errors):
     page.locator("#organization-open").click()
     selected = next(o["name"] for o in api.companies if o["id"] == ORG) if hasattr(api, "companies") else "Synthetic organization"
     expect(page.locator("#selected-company")).to_have_text(selected)
-    if "check.incident.manage" in api.permissions:
-        expect(page.locator("#checks-panel")).to_be_visible()
+    if section and offered(page, section):
+        open_section(page, section)
     return context, page
 
 
@@ -195,7 +198,7 @@ def main():
             # A FLEET_MANAGER-like member without the content hint.
             denied = Synthetic(["idn.employee.read"])
             context, page = session(browser, origin, denied, errors)
-            expect(page.locator("#checks-panel")).to_be_hidden()
+            assert not offered(page, "checks"), "a section without permission is in the menu"
             assert not any("/checklists/" in c or "/incidents/" in c for c in denied.calls)
             context.close()
             api = Synthetic(["idn.employee.read", "check.incident.manage"])

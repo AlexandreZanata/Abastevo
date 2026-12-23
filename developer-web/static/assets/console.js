@@ -12,7 +12,42 @@
   let salesEnabled = false;
   let freeSignupEnabled = false;
   let currentWorkspace = null;
-  let shownFreight = false;
+
+  // Signed in, the console wears the frame of the portals: black strip, black
+  // menu and one page at a time (B-BR-PORTAL-04). The address keeps the page.
+  const nav = byId('console-nav');
+  const links = [...document.querySelectorAll('#console-nav a[data-page]')];
+  const START = links[0].dataset.page;
+  let page = '';
+
+  function draw() {
+    document.body.classList.toggle('portal', Boolean(session));
+    document.querySelector('.portal-bar').hidden = !session;
+    nav.hidden = !session;
+    show('console-title', !session);
+    for (const link of links) {
+      link.hidden = !currentWorkspace;
+      byId(link.dataset.page).hidden = !currentWorkspace || link.dataset.page !== page;
+      if (currentWorkspace && link.dataset.page === page) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    show('ws-plan-line', Boolean(currentWorkspace));
+    document.dispatchEvent(new CustomEvent('portal:reset'));
+  }
+  const asked = () => links.find((link) => link.hash === location.hash)?.dataset.page || START;
+  function open(name) {
+    page = name;
+    draw();
+    statusBanner('');
+    byId(page).querySelector('h2').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  for (const link of links) link.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (link.dataset.page !== page) history.pushState(null, '', link.hash);
+    open(link.dataset.page);
+  });
+  window.addEventListener('popstate', () => { if (currentWorkspace) open(asked()); });
 
   function statusBanner(msg, kind = 'info') {
     const el = byId('console-banner');
@@ -62,6 +97,9 @@
     show('panel-onboarding', false);
     show('panel-workspace', false);
     currentWorkspace = null;
+    setText('ws-name', '');
+    page = '';
+    draw();
     // Both keys are shown once, and never to the next person on this page.
     for (const name of ['created-account', 'issued-key']) show(name + '-box', false);
     for (const id of ['created-account-key', 'issued-key-secret']) byId(id).value = '';
@@ -92,6 +130,8 @@
       currentWorkspace = await devPost('workspace/read');
     } catch (err) {
       if (err.status === 404) {
+        currentWorkspace = null;
+        draw();
         show('panel-onboarding', true);
         show('panel-workspace', false);
         byId('btn-create-ws').disabled = !freeSignupEnabled;
@@ -105,6 +145,8 @@
     }
     show('panel-onboarding', false);
     show('panel-workspace', true);
+    if (!page) page = asked();
+    draw();
     setText('ws-name', currentWorkspace.name);
     setText('ws-id', currentWorkspace.workspace_id);
     setText('ws-plan', currentWorkspace.plan_code.toUpperCase());
@@ -119,10 +161,6 @@
     renderKeys((keysRes && keysRes.keys) || []);
     renderUsage(usage);
     renderBilling(billing);
-    if (location.hash === '#frete' && !shownFreight) {
-      shownFreight = true;
-      byId('frete')?.scrollIntoView();
-    }
   }
 
   function renderKeys(keys) {
@@ -200,6 +238,7 @@
     svg.setAttribute('viewBox', '0 0 560 120');
     svg.setAttribute('width', '100%');
     svg.setAttribute('height', '120');
+    svg.setAttribute('preserveAspectRatio', 'xMinYMid');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Gráfico de chamadas diárias');
     const step = 560 / entries.length;
@@ -208,7 +247,7 @@
       const rect = document.createElementNS(ns, 'rect');
       rect.setAttribute('x', String(i * step + 4));
       rect.setAttribute('y', String(96 - h));
-      rect.setAttribute('width', String(Math.max(8, step - 8)));
+      rect.setAttribute('width', String(Math.min(40, Math.max(8, step - 8))));
       rect.setAttribute('height', String(h));
       rect.setAttribute('rx', '4');
       rect.setAttribute('fill', '#000000');
@@ -242,7 +281,11 @@
     try {
       const reply = await apiJSON('/v1/accounts/keys/login', { account_key: raw, purpose: 'company_web' }, true);
       session = { family_id: reply.session.family_id, access_token: reply.session.access_token };
+      draw();
       await refreshDashboard();
+      const title = document.querySelector(currentWorkspace ? `#${page} h2` : '#panel-onboarding h2');
+      title?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     } catch (err) {
       statusBanner('Falha no login (' + err.code + '). Verifique sua chave de conta Abastevo.', 'err');
     }
@@ -280,8 +323,9 @@
         terms_version: terms.version,
         terms_sha256: terms.sha256,
       });
-      statusBanner('Workspace Desenvolvedor criado! Emita sua primeira chave abaixo.', 'info');
+      page = 'chaves';
       await refreshDashboard();
+      statusBanner('Workspace criado. Emita a sua primeira chave.', 'info');
     } catch (err) {
       statusBanner('Erro ao criar workspace: ' + err.code, 'err');
     }
@@ -352,5 +396,8 @@
     try { renderUsage(await devPost('usage/read')); } catch { /* the next refresh shows it */ }
   });
 
+  // The search of the frame reads the pages once, before any record arrives.
+  // Its module runs before this event: the document is still loading.
+  document.addEventListener('DOMContentLoaded', () => document.dispatchEvent(new CustomEvent('portal:ready')));
   loadCatalogAndTerms();
 })();

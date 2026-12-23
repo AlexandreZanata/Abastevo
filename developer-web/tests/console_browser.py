@@ -93,9 +93,49 @@ class API:
                      '/v1/developer/billing/portal': dict(url='https://billing.stripe.com/p/test')}[path]
 
 
+def go(page, name):
+    """One page at a time, opened from the black menu (B-BR-PORTAL-04)."""
+    page.locator('#console-nav').get_by_role('link', name=name, exact=True).click()
+    expect(page.get_by_role('heading', name=name, exact=True)).to_be_focused()
+
+
 def sign_in(page, key):
     page.locator('#login-key').fill(key)
     page.locator('#form-login button').click()
+
+
+def navigation(page, api):
+    """The search over all functions, the address and the widths of the frame."""
+    calls = len(api.calls)
+    search, results = page.locator('#portal-query'), page.locator('#portal-results li')
+    page.keyboard.press('Control+k')
+    expect(search).to_be_focused()
+    search.fill('pedagio')
+    expect(results.first).to_contain_text('Frete e pedágio')
+    search.press('Enter')
+    expect(page.get_by_role('heading', name='Frete e pedágio', exact=True)).to_be_focused()
+    assert page.url == CONSOLE + '#frete', page.url
+    # A field inside a page opens that page.
+    search.fill('allowlist')
+    search.press('Enter')
+    expect(page.locator('#key-allowlist')).to_be_focused()
+    expect(page.locator('#frete')).to_be_hidden()
+    page.go_back()
+    expect(page.locator('#frete')).to_be_visible()
+    assert len(api.calls) == calls, 'the menu or the search called the server'
+    for width in (360, 768, 1440):
+        page.set_viewport_size({'width': width, 'height': 900})
+        for link in page.locator('#console-nav a[data-page]').all():
+            link.evaluate('link => link.click()')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, page.url)
+            assert not page.evaluate("[...document.querySelectorAll('main :is(input, select)')].some(e => e.checkVisibility() && !e.labels.length)")
+    page.set_viewport_size({'width': 360, 'height': 800})
+    menu = page.get_by_role('button', name='Menu', exact=True)
+    expect(page.locator('#console-nav')).to_be_hidden()
+    menu.click()
+    go(page, 'Consumo')
+    expect(page.locator('#console-nav')).to_be_hidden()
+    page.set_viewport_size({'width': 1440, 'height': 900})
 
 
 def run(browser):
@@ -107,6 +147,7 @@ def run(browser):
     page.on('console', lambda message: api.errors.append(message.text) if 'Content Security Policy' in message.text else None)
     page.goto(CONSOLE)
     expect(page.locator('#panel-workspace')).to_be_hidden()
+    expect(page.locator('.portal-bar')).to_be_hidden()
 
     page.locator('#signup-username').fill('Frota-Teste')
     page.locator('#form-create-account button').click()
@@ -118,6 +159,9 @@ def run(browser):
 
     sign_in(page, ACCOUNT_KEY)
     expect(page.locator('#panel-onboarding')).to_be_visible()
+    # The frame replaces the header of the site; the pages wait for a workspace.
+    expect(page.locator('.topbar')).to_be_hidden()
+    expect(page.locator('#console-nav a[data-page]:visible')).to_have_count(0)
     expect(page.locator('#terms-version-label')).to_have_text(TERMS['version'])
     page.locator('#ws-input-name').fill('Frota Sintética')
     page.locator('#ws-input-usecase').select_option('erp')
@@ -131,7 +175,10 @@ def run(browser):
     expect(page.locator('#usage-summary')).to_have_text('40 / 1.000 consultas neste ciclo')
     expect(page.locator('#usage-chart rect')).to_have_count(1)
     expect(page.locator('#btn-portal')).to_be_hidden()
+    expect(page.locator('#console-banner')).to_contain_text('Workspace criado')
+    navigation(page, api)
 
+    go(page, 'Chaves de API')
     page.locator('#key-label').fill('erp-prod')
     for scope in ('history.read', 'regional.read', 'roads.read', 'usage.read'):
         page.locator(f'input[name="scope"][value="{scope}"]').uncheck()
@@ -143,6 +190,8 @@ def run(browser):
     # one whose answer arrives after the sign-out.
     page.locator('#btn-logout').click()
     expect(page.locator('#panel-auth')).to_be_visible()
+    expect(page.locator('.portal-bar')).to_be_hidden()
+    expect(page.locator('.topbar')).to_be_visible()
     expect(page.locator('#created-account-box')).to_be_hidden()
     assert page.locator('#created-account-key').input_value() == '' and page.locator('#issued-key-secret').input_value() == ''
     sign_in(page, ACCOUNT_KEY)
@@ -158,9 +207,14 @@ def run(browser):
             return answer;
         };
     }""")
+    go(page, 'Chaves de API')
     page.locator('#key-label').fill('erp-prod')
     page.locator('#form-issue-key button').click()
-    page.wait_for_function('window.answerIssue !== undefined')
+    # Polled from here: the policy of the page refuses the eval of wait_for_function.
+    for _ in range(200):
+        if page.evaluate('window.answerIssue !== undefined'):
+            break
+        page.wait_for_timeout(25)
     page.locator('#btn-logout').click()
     expect(page.locator('#panel-auth')).to_be_visible()
     page.evaluate('window.answerIssue()')
@@ -181,6 +235,7 @@ def run(browser):
 
     # The page follows a payment address of Stripe and no other one.
     api.checkout = 'https://buy.stripe.com.evil.example.invalid/test'
+    go(page, 'Plano e cobrança')
     with page.expect_response('**/v1/developer/billing/checkout'):
         page.locator('[data-upgrade-plan="starter"]').click()
     expect(page.locator('#ws-name')).to_be_visible()
@@ -193,6 +248,7 @@ def run(browser):
     page.goto(CONSOLE)
     sign_in(page, ACCOUNT_KEY)
     expect(page.locator('#ws-plan')).to_have_text('STARTER')
+    go(page, 'Chaves de API')
     page.locator('#keys-tbody button').click()
     expect(page.locator('#keys-tbody tr')).to_contain_text('REVOKED')
     expect(page.locator('#keys-tbody button')).to_have_count(0)
@@ -200,6 +256,8 @@ def run(browser):
     expect(page.locator('#panel-auth')).to_be_visible()
     expect(page.locator('#panel-workspace')).to_be_hidden()
     sign_in(page, ACCOUNT_KEY)
+    expect(page.locator('#ws-name')).to_be_visible()
+    go(page, 'Plano e cobrança')
     page.locator('#btn-portal').click()
     page.wait_for_url('https://billing.stripe.com/p/test')
     assert not api.errors, api.errors

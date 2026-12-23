@@ -140,4 +140,4 @@ message: the company sees the notice in its own panel, so tell the owner.
 | BUC-BO-04 | Moderator | Opens a case, reads the content, decides | missing permission 403, closed case 409 |
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
-| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle | counts of other areas are absent |
+| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |

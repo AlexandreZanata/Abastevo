@@ -29,7 +29,7 @@ import psycopg
 from psycopg import sql
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import Error as PlaywrightError, sync_playwright, expect
-from panels import walk
+from panels import offered, open_section, walk
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "business-web/dist"
@@ -328,6 +328,7 @@ def connector_checks(page, context, origin, headers, dsn, org, foreign):
                 (org_id,id,revision,kind,provider_code,resource_id,maximum_bytes,maximum_items,decision,decision_ref,ready_at)
             VALUES (%s,%s,1,'FUEL_CARD_STATEMENT','synthetic-card',%s,4096,3,'APPROVED','synthetic-statement-v1',clock_timestamp())
         """, (org, approval, source))
+    open_section(page, "connections")
     page.locator("#connections-new summary").click()
     page.locator("#connections-label").fill(fixture["label"])
     page.locator("#connections-approval").fill(approval)
@@ -355,6 +356,7 @@ def connector_checks(page, context, origin, headers, dsn, org, foreign):
             assert db.execute("SELECT count(*) FROM org_fuelings WHERE org_id=%s", (org,)).fetchone() == (0,)
 
     for previous in (0, 1):
+        open_section(page, "connections")
         page.locator("#connections-choice").select_option(connection)
         page.locator("#connections-source").fill(source)
         page.locator("#connections-file").set_input_files({"name": "extrato.csv", "mimeType": "text/csv", "buffer": data.encode()})
@@ -363,9 +365,11 @@ def connector_checks(page, context, origin, headers, dsn, org, foreign):
         assert preview["preview_token"] not in page.content() and source not in panel.inner_text()
         assert not page.locator("#connections-file").input_value()
         check_rows(previous)
+        open_section(page, "connections")
         page.locator("#connections-confirm").click()
         expect(page.locator("#connections-result-title")).to_have_text("Extrato confirmado")
         check_rows(1)
+        open_section(page, "connections")
         page.locator("#connections-discard").click()
     panel.get_by_role("button", name="Desativar Cartão de teste", exact=True).click()
     expect(page.locator("#connections-list")).to_contain_text("Desativada")
@@ -379,6 +383,7 @@ def period_checks(page, context, origin, headers, dsn, org, foreign):
     month = "2026-10"
     root = "/finance/periods/" + month + "/"
     reason = "  Correção autorizada no mês contábil de teste  "
+    open_section(page, "periods")
     page.locator("#periods-month").fill(month)
     page.locator("#periods-read").click()
     expect(page.locator("#periods-summary")).to_have_text("10/2026 · Aberto · Revisão 1")
@@ -424,6 +429,7 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
     pending = change("REQUEST_CLOSURE", preview.json()["revision"], confirmation=name, closure_days=7)
     assert pending["state"] == "ARCHIVED"
     try:
+        open_section(page, "notices")
         page.locator("#notices-unread").click()
         messages = page.locator("#notices-list")
         expect(messages.locator("li")).to_have_count(1)
@@ -464,6 +470,7 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
 
 def export_and_audit_checks(page, context, origin, headers, org, foreign, asset):
     """Run with the same manager session and mission as the operational panels."""
+    open_section(page, "exports")
     page.locator("#exports-kind").select_option("fleet.asset_list.csv")
     page.locator("#exports-kind-filter").select_option("VEHICLE")
     page.locator("#exports-state").select_option("ACTIVE")
@@ -483,6 +490,7 @@ def export_and_audit_checks(page, context, origin, headers, org, foreign, asset)
     for suffix in ("/read", "/access"):
         denied = context.request.post(foreign_file + suffix, headers=headers, data={})
         assert denied.status == 404 and "capability" not in denied.json() and "export_id" not in denied.json()
+    open_section(page, "audit")
     page.locator("#audit-action").fill("rpt.export.requested")
     page.locator("#audit-category").select_option("AUDIT")
     page.locator("#audit-target_id").fill(report)
@@ -503,6 +511,7 @@ def export_and_audit_checks(page, context, origin, headers, org, foreign, asset)
 
     deadline = time.monotonic() + 30
     while True:
+        open_section(page, "exports")
         current = capture_panel_response(page, route + "/read", lambda: page.locator("#exports-refresh").click())
         if current["state"] == "READY":
             break
@@ -524,6 +533,7 @@ def export_and_audit_checks(page, context, origin, headers, org, foreign, asset)
     assert grant["capability"] not in page.content()
     denied = context.request.post(foreign_file + "/content", headers=headers, data={"capability": grant["capability"]})
     assert denied.status == 404 and "content_base64" not in denied.json()
+    open_section(page, "audit")
     page.locator("#audit-category").select_option("SENSITIVE_ACCESS")
     page.locator("#audit-action").fill("")
     page.locator("#audit-target_id").fill(report)
@@ -591,11 +601,13 @@ def browser_checks(origin, dsn):
         page.screenshot(path="/tmp/enterprise-plat008-login-mobile.png", full_page=True)
         print("PASS: no native key submission, refused-login focus, actual TLS/PostGIS account login, company cookie, logout/reuse, reload guard and responsive login")
 
+        page.set_viewport_size({"width": 1440, "height": 1000})
         # Shell-only injected ports isolate keyboard and stale-response behavior.
         # The shipped main.ts composes the real account-bound context API.
-        shell = re.sub(r'<script type="module"[^>]+></script>', "", (DIST / "index.html").read_text())
+        shell = re.sub(r'<script type="module"[^>]+/main\.[^>]+></script>', "", (DIST / "index.html").read_text())
         page.route("**/empresas/", lambda request: request.fulfill(status=200, body=shell, content_type="text/html"))
         page.goto(origin + "/empresas/")
+        # The menu and the search of the shared frame stay as shipped.
         app = next((DIST / "assets").glob("app.*.js")).name
         page.evaluate("""async ({app}) => {
           const {mountCompany} = await import('/empresas/assets/'+app);
@@ -652,10 +664,13 @@ def browser_checks(origin, dsn):
         page.screenshot(path="/tmp/enterprise-plat008-workspace-mobile.png", full_page=True)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Workspace horizontal overflow"
         overview = page.locator("#overview-link")
+        expect(overview).to_be_hidden()
+        page.get_by_role("button", name="Menu", exact=True).click()
         expect(overview).to_be_visible()
         overview.click()
         expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Mobile navigation overflow"
+        page.set_viewport_size({"width": 1440, "height": 1000})
         page.evaluate("window.fixtureMode='foreign'")
         select.select_option("7b0e2a54-0000-4000-8000-000000000002")
         page.locator("#organization-open").click()
@@ -858,7 +873,8 @@ def setup_checks(browser, origin, dsn):
     page.locator("#setup-open-workspace").press("Enter")
     expect(page.locator("#selected-company")).to_have_text(name_a)
     expect(page.locator("#scope-note")).to_contain_text("Piloto gratuito")
-    expect(page.locator("#ops-panel")).to_be_hidden()
+    assert not offered(page, "ops")
+    open_section(page, "employees")
     page.locator("#employee-create > summary").click()
     expect(page.locator("#employee-email")).to_be_hidden()
     expect(page.locator("#employee-phone")).to_be_hidden()
@@ -901,6 +917,7 @@ def setup_checks(browser, origin, dsn):
         assert current.status == 200 and "idn.employee.manage" not in current.json()["permissions"]
         assert employee("invitations/preview", {"code": code}).status != 200
     print("PASS: approved PILOT owner creates an internal employee and issues a single-use driver invitation with isolated recipient context")
+    open_section(page, "fleet")
     page.locator("#fleet-load").click()
     page.locator("#fleet-new").click()
     expect(page.locator("#fleet-plate")).to_be_hidden()
@@ -913,6 +930,7 @@ def setup_checks(browser, origin, dsn):
     page.locator("#fleet-number").fill("F-001")
     page.locator("#fleet-save").click()
     expect(page.locator("#fleet-heading")).to_have_text("FROTA-001")
+    open_section(page, "overview")
     page.locator("#overview-load").click()
     expect(page.locator("#overview-next")).to_contain_text("veículo")
     page.locator("#company-settings-link").click()
@@ -1119,6 +1137,7 @@ def budget_checks(page, context, origin, headers, dsn, org, foreign, asset):
     """Only server-listed active targets are offered; decimal text stays exact."""
     root = origin + "/v1/orgs/"
     endpoint = "/budgets/lines/"
+    open_section(page, "budgets")
     page.locator("#budgets-load").click()
     expect(page.locator("#budgets-status")).to_have_text("Ainda não há limites cadastrados.")
     page.locator("#budgets-new summary").click()
@@ -1169,52 +1188,77 @@ def supplier_checks(page, dsn, org):
         return page.locator("#suppliers-" + key)
 
     status, listing = field("status"), field("list")
+    open_section(page, "suppliers")
     field("load").click()
     expect(status).to_have_text("Ainda não há fornecedores cadastrados.")
+    open_section(page, "suppliers")
     field("new").click()
     expect(field("heading")).to_be_focused()
+    open_section(page, "suppliers")
     field("kind-workshop").check()
     expect(field("station-cnpj")).to_be_hidden()
+    open_section(page, "suppliers")
     field("name").fill("Oficina Sintética")
+    open_section(page, "suppliers")
     field("document").fill("529.982.247-25")
+    open_section(page, "suppliers")
     created = capture_panel_response(page, root + "create", lambda: field("save").click(), 201)
     expect(status).to_have_text("Fornecedor cadastrado.")
     expect(field("detail")).to_be_hidden()
     expect(listing).to_contain_text("CPF ***.***.***-25")
+    open_section(page, "suppliers")
     field("new").click()
+    open_section(page, "suppliers")
     field("kind-station").check()
+    open_section(page, "suppliers")
     field("name").fill("Posto Sintético")
+    open_section(page, "suppliers")
     field("document").fill("52998224725")
+    open_section(page, "suppliers")
     capture_panel_response(page, root + "create", lambda: field("save").click(), 409)
     expect(status).to_contain_text("já tem este documento")
     expect(field("name")).to_have_value("Posto Sintético")
+    open_section(page, "suppliers")
     field("document").fill("12.ABC.345/01DE-35")
+    open_section(page, "suppliers")
     field("station-cnpj").fill("12.ABC.345/01DE-35")
+    open_section(page, "suppliers")
     field("station-find").click()
     expect(field("station")).to_have_text("Vinculado a POSTO SINTÉTICO NORTE")
+    open_section(page, "suppliers")
     capture_panel_response(page, root + "create", lambda: field("save").click(), 201)
     expect(listing.locator("li")).to_have_count(2)
     expect(listing).to_contain_text("CNPJ 12.ABC.345/01DE-35")
     expect(listing).to_contain_text("No mapa como POSTO SINTÉTICO NORTE")
     page.get_by_label("Editar Oficina Sintética").click()
     expect(field("document")).to_have_value("***.***.***-25")
+    open_section(page, "suppliers")
     field("city").fill("Sorriso")
+    open_section(page, "suppliers")
     field("state").select_option("MT")
+    open_section(page, "suppliers")
     capture_panel_response(page, root + created["supplier_id"] + "/update", lambda: field("save").click())
     expect(listing).to_contain_text("Sorriso · MT")
     if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        open_section(page, "suppliers")
         page.locator("#suppliers-panel").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "suppliers.png"))
     field("kind").select_option("STATION")
+    open_section(page, "suppliers")
     field("search").click()
     expect(listing.locator("li")).to_have_count(1)
     capture_panel_response(page, "/archive", lambda: page.get_by_label("Arquivar Posto Sintético").click())
     expect(status).to_contain_text("Fornecedor arquivado")
+    open_section(page, "suppliers")
     field("kind").select_option("")
+    open_section(page, "suppliers")
     field("situation").select_option("archived")
+    open_section(page, "suppliers")
     field("search").click()
     expect(listing).to_contain_text("Arquivado em")
     expect(listing.get_by_role("button")).to_have_count(0)
+    open_section(page, "suppliers")
     field("situation").select_option("use")
+    open_section(page, "suppliers")
     field("search").click()
     expect(listing).to_contain_text("Oficina Sintética")
     with psycopg.connect(dsn) as db:
@@ -1234,19 +1278,28 @@ def delegation_checks(page, dsn, org, browser, origin, member_name, member_key):
         return page.locator("#delegations-" + key)
 
     status, listing = field("status"), field("list")
+    open_section(page, "delegations")
     field("load").click()
     expect(status).to_have_text("Nenhuma substituição valendo ou agendada.")
+    open_section(page, "delegations")
     field("new").press("Enter")
     expect(field("heading")).to_be_focused()
+    open_section(page, "delegations")
     field("reason").fill("Férias")
+    open_section(page, "delegations")
     field("search").fill(member_name)
+    open_section(page, "delegations")
     field("search").press("Enter")
     expect(field("member")).to_be_focused()
     expect(field("reason")).to_have_value("Férias")
+    open_section(page, "delegations")
     field("member").select_option(label=member_name)
     expect(field("role").locator("option[value='OWNER'], option[value='ADMIN']")).to_have_count(0)
+    open_section(page, "delegations")
     field("role").select_option("FLEET_MANAGER")
+    open_section(page, "delegations")
     field("end").fill(field("end").get_attribute("max"))
+    open_section(page, "delegations")
     created = capture_panel_response(page, root + "create", lambda: field("save").click(), 201)
     expect(status).to_contain_text("Substituição criada")
     expect(field("new")).to_be_focused()
@@ -1264,14 +1317,17 @@ def delegation_checks(page, dsn, org, browser, origin, member_name, member_key):
             expect(person.locator("#organization-open")).to_be_enabled()
             person.locator("#organization-select").select_option(org)
             person.locator("#organization-open").click()
+            open_section(person, "fleet")
             person.locator("#fleet-load").click()
             expect(person.locator("#fleet-list")).to_contain_text("Caminhão sintético")
 
         reopen()
         # Creating a vehicle also needs the names of the units (B-BR-EMP-730).
+        open_section(person, "fleet")
         expect(person.locator("#fleet-new")).to_be_visible()
-        expect(person.locator("#imports-panel")).to_be_visible()
-        expect(person.locator("#roles-panel")).to_be_hidden()
+        open_section(person, "imports")
+        assert offered(person, "imports") and not offered(person, "roles")
+        open_section(person, "notices")
         person.locator("#notices-unread").click()
         expect(person.locator("#notices-list")).to_contain_text("recebeu por tempo limitado")
         capture_panel_response(page, root + created["id"] + "/revoke", lambda: listing.get_by_role("button").click())
@@ -1279,10 +1335,11 @@ def delegation_checks(page, dsn, org, browser, origin, member_name, member_key):
         expect(listing).to_be_hidden()
         reopen()
         expect(person.locator("#fleet-new")).to_be_hidden()
-        expect(person.locator("#imports-panel")).to_be_hidden()
+        assert not offered(person, "imports")
         assert not errors, "Browser error for the substitute: " + "; ".join(errors)
     finally:
         context.close()
+    open_section(page, "delegations")
     field("history").click()
     expect(listing).to_contain_text("Encerrada em")
     expect(listing.get_by_role("button")).to_have_count(0)
@@ -1297,6 +1354,7 @@ def structure_checks(page, dsn, org):
     """EMP-ORG-015: edit, team links, a refused archive and a restore on the actual API."""
     root = "/v1/orgs/" + org + "/"
     status, detail, saved = page.locator("#structure-status"), page.locator("#structure-detail"), "Alterações salvas."
+    open_section(page, "structure")
     page.locator("#structure-load").click()
     expect(page.locator("#structure-list")).to_contain_text("Unidade")
     page.locator("#structure-new summary").click()
@@ -1357,6 +1415,7 @@ def structure_checks(page, dsn, org):
 def people_checks(page, context, origin, headers, org, person):
     """EMP-IDN: correct a record and join two records of one person, on the actual API."""
     status = page.locator("#people-status")
+    open_section(page, "people")
     page.locator("#people-load").click()
     page.locator("#people-list li", has_text=person).get_by_role("button").click()
     expect(page.locator("#people-heading")).to_be_focused()
@@ -1368,6 +1427,7 @@ def people_checks(page, context, origin, headers, org, person):
         "schema_version": 1, "operation_id": str(uuid.uuid4()), "display_name": repeated, "registration_number": "", "work_email": "repetida@example.test",
         "work_phone": "", "job_title": "", "home_unit_id": ""})
     assert created.status == 201, created.text()
+    open_section(page, "people")
     page.locator("#people-email").fill("repetida@example.test")
     page.locator("#people-save").click()
     expect(status).to_contain_text("Convites pendentes foram cancelados")
@@ -1398,28 +1458,40 @@ def licence_checks(page, dsn, org, person):
     def field(key):
         return page.locator("#people-licence" + key)
 
+    open_section(page, "people")
     page.locator("#people-filter").select_option("ACTIVE")
     page.locator("#people-list li", has_text=person).get_by_role("button").click()
     expect(field("-state")).to_be_hidden()
+    open_section(page, "people")
     field("-load").click()
     expect(field("-state")).to_have_text("O controle de CNH está desligado. Nenhum dado de CNH é guardado.")
     expect(field("-form")).to_be_hidden()
+    open_section(page, "people")
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("-control").click())
     expect(field("-state")).to_have_text("CNH não informada.")
     expect(field("-state")).to_be_focused()
+    open_section(page, "people")
     field("-b").check()
+    open_section(page, "people")
     field("-d").check()
+    open_section(page, "people")
     field("-expiry").fill("2099-05-31")
+    open_section(page, "people")
     capture_panel_response(page, "/driver-profile/change", lambda: field("-save").click())
     expect(field("-state")).to_contain_text("CNH válida até 31/05/2099. Categorias: B, D.")
+    open_section(page, "people")
     field("-expiry").fill("2020-01-31")
+    open_section(page, "people")
     capture_panel_response(page, "/driver-profile/change", lambda: field("-save").click())
     expect(field("-state")).to_contain_text("CNH vencida em 31/01/2020.")
     expect(page.locator("#people-status")).to_contain_text("a validade já passou")
     if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        open_section(page, "people")
         field("").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "licence.png"))
+    open_section(page, "people")
     capture_panel_response(page, "/driver-profile/change", lambda: field("-erase").click())
     expect(field("-state")).to_have_text("CNH não informada.")
+    open_section(page, "people")
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("-control").click())
     expect(field("-form")).to_be_hidden()
     with psycopg.connect(dsn) as db:
@@ -1431,6 +1503,7 @@ def licence_checks(page, dsn, org, person):
 def vehicle_checks(page, dsn, org, vehicle):
     """EMP-FLT: stop, return, reserve and block one vehicle on the actual API."""
     status = page.locator("#vehicles-status")
+    open_section(page, "vehicles")
     page.locator("#vehicles-load").click()
     page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
     expect(page.locator("#vehicles-heading")).to_be_focused()
@@ -1488,10 +1561,11 @@ def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name,
         person.locator("#organization-select").select_option(org)
         person.locator("#organization-open").click()
         expect(person.locator("#scope-note")).to_contain_text("cobre uma parte da empresa")
-        for id in ("fleet-panel", "mission-board", "trips-panel", "checks-panel"):
-            expect(person.locator("#" + id)).to_be_visible()
-        for id in ("budgets-panel", "roles-panel", "fuels-panel", "employee-access"):
-            expect(person.locator("#" + id)).to_be_hidden()
+        for key in ("fleet", "missions", "trips", "checks"):
+            assert offered(person, key), key
+        for key in ("budgets", "roles", "fuels", "employees"):
+            assert not offered(person, key), key
+        open_section(person, "fleet")
         person.locator("#fleet-load").click()
         expect(person.locator("#fleet-list")).to_contain_text(vehicle)
         expect(person.locator("#fleet-list")).not_to_contain_text(hidden)
@@ -1514,6 +1588,7 @@ def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name,
 def implement_checks(page, dsn, org, vehicle):
     """B-BR-EMP-672..674: a machine counted in hours, and an implement attached to a vehicle and taken off again."""
     def register(kind, name, number):
+        open_section(page, "fleet")
         page.locator("#fleet-new").click()
         page.locator("#fleet-type").select_option(kind)
         page.locator("#fleet-name").fill(name)
@@ -1521,10 +1596,12 @@ def implement_checks(page, dsn, org, vehicle):
         page.locator("#fleet-category").fill("Agrícola")
         page.locator("#fleet-number").fill(number)
 
+    open_section(page, "fleet")
     page.locator("#fleet-load").click()
     register("IMPLEMENT", "Arado sintético", "SYN-IMP")
     expect(page.locator("#fleet-product")).to_be_hidden()
     expect(page.locator("#fleet-basis")).to_be_hidden()
+    open_section(page, "fleet")
     capture_panel_response(page, "/fleet/assets/create", lambda: page.locator("#fleet-save").click(), 201)
     expect(page.locator("#fleet-heading")).to_have_text("Arado sintético")
     expect(page.locator("#fleet-meter-form")).to_be_hidden()
@@ -1532,6 +1609,7 @@ def implement_checks(page, dsn, org, vehicle):
     expect(page.locator("#fleet-status")).to_have_text("Cadastro ativado.")
     register("MACHINE", "Trator sintético", "SYN-TRA")
     expect(page.locator("#fleet-basis")).to_have_value("HOURS")
+    open_section(page, "fleet")
     page.locator("#fleet-product").select_option("DIESEL_S10")
     page.locator("#fleet-capacity").fill("90")
     page.locator("#fleet-save").click()
@@ -1542,6 +1620,7 @@ def implement_checks(page, dsn, org, vehicle):
     page.locator("#fleet-activate").click()
     expect(page.locator("#fleet-status")).to_have_text("Cadastro ativado.")
 
+    open_section(page, "vehicles")
     page.locator("#vehicles-load").click()
     page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
     expect(page.locator("#vehicles-links")).to_contain_text("Nenhum implemento engatado.")
@@ -1583,6 +1662,7 @@ def implement_checks(page, dsn, org, vehicle):
 
 def transfer_checks(page, dsn, org):
     """B-BR-EMP-675..678: the implement changes branch now, a second change is scheduled and undone."""
+    open_section(page, "vehicles")
     page.locator("#vehicles-list li", has_text="Arado sintético").get_by_role("button").click()
     expect(page.locator("#vehicles-heading")).to_have_text("Arado sintético")
     expect(page.locator("#vehicles-move")).to_be_hidden()
@@ -1618,32 +1698,47 @@ def tenure_checks(page, dsn, org, vehicle):
     def field(key):
         return page.locator("#vehicles-" + key)
 
+    open_section(page, "vehicles")
     field("load").click()
+    open_section(page, "vehicles")
     field("list").locator("li", has_text=vehicle).get_by_role("button").click()
     expect(field("heading")).to_have_text(vehicle)
     expect(field("own")).to_be_hidden()
+    open_section(page, "vehicles")
     field("tenure-load").click()
     expect(field("tenures")).to_have_text("Veículo próprio. Nenhuma mudança de posse registrada.")
+    open_section(page, "vehicles")
     field("own").locator("summary").click()
     expect(field("own-supplier")).to_be_hidden()
+    open_section(page, "vehicles")
     field("own-kind").select_option("RENTED")
+    open_section(page, "vehicles")
     expect(field("own-supplier")).to_be_visible()
     assert field("own-supplier").evaluate("e => e.required && !e.checkValidity()")
+    open_section(page, "vehicles")
     field("own-supplier").select_option(label="Oficina Sintética")
+    open_section(page, "vehicles")
     field("own-contract").fill("12/2026")
+    open_section(page, "vehicles")
     field("own-end").fill("2099-06-30")
+    open_section(page, "vehicles")
     capture_panel_response(page, "/tenures/change", lambda: field("own-save").click(), 201)
     expect(field("status")).to_contain_text("Posse registrada")
     expect(field("tenures")).to_contain_text("Alugado · Oficina Sintética · em vigor")
     expect(field("tenures")).to_contain_text("Contrato 12/2026 · Término previsto em 30/06/2099")
+    open_section(page, "vehicles")
     field("own").locator("summary").click()
     expect(field("own-supplier")).to_be_hidden()
+    open_section(page, "vehicles")
     capture_panel_response(page, "/tenures/change", lambda: field("own-save").click(), 201)
     expect(field("tenures")).to_contain_text("Próprio · em vigor")
     expect(field("tenures").locator("li")).to_have_count(3)
     if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        open_section(page, "vehicles")
         field("own").locator("summary").click()
+        open_section(page, "vehicles")
         field("own-kind").select_option("LEASED")
+        open_section(page, "vehicles")
         field("tenure").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "tenure.png"))
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
@@ -1660,7 +1755,9 @@ def import_checks(page, dsn, org):
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
         return db.execute(query, (org,)).fetchall()
 
+    open_section(page, "imports")
     field("kind").select_option("VEHICLES")
+    open_section(page, "imports")
     unit = capture_panel_response(page, "/settings/places/list", lambda: (field("text").fill(
         "Nome;Frota;Categoria;Combustível;Tanque;Hodômetro\n"
         "Caminhão importado;IMP-1;Pesados;Diesel S10;1.200;125.300,5\n"
@@ -1669,37 +1766,51 @@ def import_checks(page, dsn, org):
     expect(field("status")).to_contain_text("2 linhas prontas e 1 com problema")
     expect(field("problems-list")).to_contain_text("Linha 4 · Repetido")
     expect(field("problems-list")).to_contain_text("frota repetida na linha 2")
+    open_section(page, "imports")
     field("unit").select_option(unit["id"])
     expect(field("waiting-list").locator("li").first).to_contain_text(unit["name"])
     if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        open_section(page, "imports")
         page.locator("#imports-panel").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "imports-preview.png"))
     with psycopg.connect(dsn) as db:
         assert rows(db, "SELECT count(*) FROM org_assets WHERE org_id=%s AND fleet_number LIKE 'IMP-%%'") == [(0,)]
+    open_section(page, "imports")
     field("save").click()
     expect(field("status")).to_contain_text("2 linhas cadastradas, 1 para completar", timeout=30000)
     expect(field("results-list")).to_contain_text("Ativa e pronta para uso")
     expect(field("results-list")).to_contain_text("falta o tanque e a leitura do medidor")
     expect(field("save")).to_be_hidden()
     if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        open_section(page, "imports")
         page.locator("#imports-panel").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "imports-result.png"))
     # The same sheet again creates nothing: the identifiers are taken.
     field("other").click()
+    open_section(page, "imports")
     field("kind").select_option("VEHICLES")
+    open_section(page, "imports")
     field("file").set_input_files({"name": "frota.csv", "mimeType": "text/csv", "buffer": "Nome;Frota;Categoria\nCaminhão importado;IMP-1;Pesados\n".encode("windows-1252")})
+    open_section(page, "imports")
     field("read").click()
     expect(field("waiting-list")).to_contain_text("Caminhão importado")
+    open_section(page, "imports")
     field("save").click()
     expect(field("results-list")).to_contain_text("Já existe")
+    open_section(page, "imports")
     field("other").click()
+    open_section(page, "imports")
     field("kind").select_option("EMPLOYEES")
+    open_section(page, "imports")
     field("text").fill("nome\tmatrícula\tcargo\nPessoa Importada\tIMP-77\tMotorista\nOutra Pessoa\tIMP-77\t\nTerceira Pessoa\tIMP-78\t")
+    open_section(page, "imports")
     field("read").click()
     expect(field("status")).to_contain_text("2 linhas prontas e 1 com problema")
+    open_section(page, "imports")
     field("save").click()
     expect(field("status")).to_contain_text("2 linhas cadastradas", timeout=30000)
     with psycopg.connect(dsn) as db:
         assert rows(db, "SELECT fleet_number,state FROM org_assets WHERE org_id=%s AND fleet_number LIKE 'IMP-%%' ORDER BY fleet_number") == [("IMP-1", "ACTIVE"), ("IMP-2", "DRAFT")]
         assert rows(db, "SELECT registration_number FROM org_employee_profiles WHERE org_id=%s AND registration_number LIKE 'IMP-%%' ORDER BY 1") == [("IMP-77",), ("IMP-78",)]
+    open_section(page, "imports")
     field("other").click()
     expect(field("review")).to_be_hidden()
     print("PASS: pasted and uploaded sheets are checked, confirmed and answered line by line")
@@ -1708,6 +1819,7 @@ def import_checks(page, dsn, org):
 def company_checks(page, dsn, org):
     """UC-ORG-02/08/09 and EMP-GPS: documents, trip location rule, transfer, archive and reopen, on the actual API."""
     name = page.locator("#selected-company").inner_text()
+    open_section(page, "legal")
     page.locator("#legal-load").click()
     page.locator("#legal-new summary").click()
     page.locator("#legal-name").fill("Empresa sintética Ltda")
@@ -1723,6 +1835,7 @@ def company_checks(page, dsn, org):
     page.locator("#legal-edit-trade").fill("Sede sintética")
     capture_panel_response(page, "/change", lambda: page.locator("#legal-edit-save").click())
     expect(page.locator("#legal-places")).to_contain_text("Sede sintética")
+    open_section(page, "gps")
     page.locator("#gps-load").click()
     expect(page.locator("#gps-facts")).to_contain_text("Desligada")
     page.locator("#gps-policy").select_option("OPTIONAL")
@@ -1730,6 +1843,7 @@ def company_checks(page, dsn, org):
     page.locator("#gps-notice-from").fill("2026-01-05T08:00")
     capture_panel_response(page, "/tracking/policy/change", lambda: page.locator("#gps-save").click())
     expect(page.locator("#gps-facts")).to_contain_text("Aviso aviso-sintetico-1")
+    open_section(page, "ownership")
     page.locator("#ownership-load").click()
     expect(page.locator("#ownership-facts")).to_have_text("Ativa")
     page.locator("#ownership-offer summary").click()
@@ -1752,44 +1866,66 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
         return current.locator("#maintenance-" + key)
 
     def select(current, tab, state):
+        open_section(page, "maintenance")
         field(tab, current).click()
         row = field("list", current).locator("button").filter(has_text=state)
         expect(row).to_have_count(1)
+        open_section(page, "maintenance")
         row.click()
 
+    open_section(page, "maintenance")
     field("load").click()
+    open_section(page, "maintenance")
     field("asset").select_option(asset)
     expect(field("asset").locator("option:checked")).to_contain_text("Caminhão sintético")
+    open_section(page, "maintenance")
     field("new-plan").locator("summary").click()
     for key, text in {"name": "Inspeção da frota", "baseline": "2026-09-10", "date": "2026-09-20",
                       "baseKm": "11000", "km": "11950", "distance": "1000", "leadKm": "100"}.items():
+        open_section(page, "maintenance")
         field(key).fill(text)
+    open_section(page, "maintenance")
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("save").click())
     expect(field("list")).to_contain_text("Vencendo")
+    open_section(page, "maintenance")
     field("list").locator("button").click()
+    open_section(page, "maintenance")
     field("evaluation").fill("2026-09-21")
+    open_section(page, "maintenance")
     field("odometer").fill("11980")
+    open_section(page, "maintenance")
     field("window-day").fill("2026-09-20")
+    open_section(page, "maintenance")
     field("window-km").fill("11950")
+    open_section(page, "maintenance")
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("run").click())
     expect(field("detail")).to_be_hidden()
+    open_section(page, "maintenance")
     field("list").locator("button").click()
     expect(field("detail")).to_contain_text("Projeção de vencimento em 22/09/2026")
+    open_section(page, "maintenance")
     field("new-order").locator("summary").click()
+    open_section(page, "maintenance")
     field("description").fill("Troca de pastilhas")
     expect(field("supplier")).not_to_contain_text("Posto Sintético")
+    open_section(page, "maintenance")
     field("supplier").select_option(supplier)
+    open_section(page, "maintenance")
     created = capture_panel_response(page, "/maintenance/work-orders/save", lambda: field("create").click())
     work_order = created["result"]["work_order_id"]
     expect(field("list")).to_contain_text("Solicitada")
+    open_section(page, "maintenance")
     field("list").locator("button").filter(has_text="Solicitada").click()
     expect(field("detail")).to_contain_text("Fornecedor · Oficina Sintética")
 
     def apply(current, action, state, **values):
+        open_section(page, "maintenance")
         field("action", current).select_option(action)
         for key, text in values.items():
+            open_section(page, "maintenance")
             field(key, current).fill(text)
         suffix = "review/decide" if current == approver else "save"
+        open_section(page, "maintenance")
         result = capture_panel_response(current, "/maintenance/work-orders/" + suffix, lambda: field("apply", current).click())
         expect(field("detail", current)).to_be_hidden()
         if action == "APPROVE":
@@ -1800,6 +1936,7 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
             expect(field("list", current)).to_contain_text(state)
         return result
 
+    open_section(page, "maintenance")
     field("list").locator("button").click()
     apply(page, "QUOTE", "Orçada", quote="500,00")
     base = origin + "/v1/orgs/" + org
@@ -1819,19 +1956,24 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     apply(approver, "APPROVE", "Aprovada")
     select(page, "orders", "Aprovada")
     apply(page, "SCHEDULE", "Agendada")
+    open_section(page, "maintenance")
     field("list").locator("button").click()
     apply(page, "START", "Em execução")
     available = base + "/fleet/assets/" + asset + "/availability/read"
     assert context.request.post(available, headers=headers, data={}).json()["availability"] == "IN_MAINTENANCE"
+    open_section(page, "maintenance")
     field("list").locator("button").click()
     apply(page, "COMPLETE", "Concluída", **{"line-1-quantity": "1", "line-1-price": "480,00", "paid": "480,00"})
+    open_section(page, "maintenance")
     field("list").locator("button").click()
     expect(field("action").locator("option[value='CLOSE']")).to_have_count(0)
     apply(page, "RELEASE_HOLD", "Concluída")
     assert context.request.post(available, headers=headers, data={}).json()["availability"] != "IN_MAINTENANCE"
+    open_section(page, "maintenance")
     field("list").locator("button").click()
     result = apply(page, "CLOSE", "Fechada")
     assert result["result"]["recognized_expense_cents"] == 48000
+    open_section(page, "maintenance")
     field("list").locator("button").click()
     expect(field("action")).to_have_count(0)
     with psycopg.connect(dsn) as db:
@@ -1860,6 +2002,7 @@ def reimbursement_checks(page, dsn, org, asset):
                    (org, expense, expense, operation, asset, member, employee, str(uuid.uuid4())))
         db.execute("""INSERT INTO org_expense_review_entries(org_id,expense_id,sequence,revision,kind,state,reason,actor_membership_id,operation_id,category,payer,paid_centavos,company_centavos)
             VALUES(%s,%s,3,1,'APPROVE','APPROVED','',%s,%s,'TOLL','EMPLOYEE',3250,3250)""", (org, expense, member, str(uuid.uuid4())))
+    open_section(page, "reimbursements")
     page.locator("#reimbursements-load").click()
     expect(page.locator("#reimbursements-total")).to_contain_text("32,50 em 1 registro.")
     line = page.locator("#reimbursements-list li")
@@ -1871,6 +2014,7 @@ def reimbursement_checks(page, dsn, org, asset):
     expect(amount).to_have_value("32,50")
     def pay(value):
         amount.fill(value)
+        open_section(page, "reimbursements")
         page.locator("#reimbursements-day").fill(time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)))
         method.select_option("PIX")
         page.locator("#reimbursements-save").click()
@@ -1883,6 +2027,7 @@ def reimbursement_checks(page, dsn, org, asset):
     expect(page.locator("#reimbursements-list li")).to_have_count(0)
     expect(page.locator("#reimbursements-facts")).to_contain_text("Falta pagar")
     expect(page.locator("#reimbursements-pay")).to_be_hidden()
+    open_section(page, "reimbursements")
     page.locator("#reimbursements-entry").select_option(index=2)
     page.locator("#reimbursements-reason").fill("Pagamento feito a outra pessoa")
     page.locator("#reimbursements-undo").click()
@@ -1903,9 +2048,11 @@ def advance_checks(page, dsn, org):
         employee, owed = db.execute("SELECT employee_id::text, due_centavos-paid_centavos FROM org_reimbursements WHERE org_id=%s AND due_centavos>paid_centavos", (org,)).fetchone()
     assert owed == 1250, owed
     at = lambda name: page.locator("#advances-" + name)
+    open_section(page, "advances")
     at("start").click()
     expect(at("employee")).to_be_focused()
     at("employee").select_option(employee)
+    open_section(page, "advances")
     at("given").fill("50,00")
     at("given-method").select_option("PIX")
     at("purpose").fill("Viagem de teste")
@@ -1923,6 +2070,7 @@ def advance_checks(page, dsn, org):
     expect(at("status")).to_have_text("Devolução registrada.")
     expect(at("entries").locator("li")).to_have_count(3)
     expect(at("list").locator("li")).to_have_count(0)
+    open_section(page, "reimbursements")
     page.locator("#reimbursements-all").click()
     page.locator("#reimbursements-list li button").first.click()
     expect(page.locator("#reimbursements-entries li").last).to_contain_text("Pagamento · R$ 12,50 · Adiantamento")
@@ -1935,6 +2083,7 @@ def advance_checks(page, dsn, org):
 
 def finding_limit_checks(page, dsn, org):
     """The limits in use are shown with their range and one change is saved over its revision."""
+    open_section(page, "findinglimits")
     page.locator("#findinglimits-load").click()
     expect(page.locator("#findinglimits-status")).to_have_text("A empresa usa os limites iniciais.")
     window = page.locator("#findinglimits-duplicate_window_minutes")
@@ -1969,6 +2118,7 @@ def finding_checks(page, dsn, org, asset):
             VALUES(%s,%s,'FT-004',%s,%s,'MEDIUM','OPEN','findings-v1','Consumo fora da faixa histórica do ativo','Não comprova irregularidade.',
             '{"source":"detector","usage":500000,"usage_unit":"METRE","quantity_milli":200000,"baseline_usage":3600000,"baseline_quantity_milli":1050000,"baseline_spans":6}')""",
                    (org, finding, "interval:" + finding, asset))
+    open_section(page, "intel")
     page.locator("#intel-load").click()
     line = page.locator("#intel-finding-list li").filter(has_text="2,50 km/L neste intervalo")
     expect(line).to_contain_text("3,43 km/L nos 6 intervalos anteriores")
@@ -1989,6 +2139,7 @@ def finding_checks(page, dsn, org, asset):
 
 
 def stock_checks(page, dsn, org, asset):
+    open_section(page, "intel")
     page.locator("#intel-tank-create summary").click()
     tanks = page.locator("#intel-stock-list")
     for name in ["Base de teste", "Reserva de teste"]:
@@ -2002,6 +2153,7 @@ def stock_checks(page, dsn, org, asset):
     status = page.locator("#stock-status")
 
     def submit(volume, message="Movimentação confirmada"):
+        open_section(page, "intel")
         page.locator("#stock-volume").fill(volume)
         page.locator("#stock-save").click()
         expect(status).to_contain_text(message)
@@ -2020,9 +2172,11 @@ def stock_checks(page, dsn, org, asset):
 
     path = "**/v1/orgs/" + org + "/stock/movements/record"
     page.route(path, lose_receipt)
+    open_section(page, "intel")
     page.locator("#stock-amount").fill("600,00")
     submit("100,000", "Resultado não confirmado")
     expect(page.locator("#stock-save")).to_be_disabled()
+    open_section(page, "intel")
     page.locator("#stock-retry").click()
     expect(status).to_contain_text("Movimentação confirmada")
     expect(tanks).to_contain_text("600,00")
@@ -2030,6 +2184,7 @@ def stock_checks(page, dsn, org, asset):
     page.unroute(path, lose_receipt)
 
     kind = page.locator("#stock-kind")
+    open_section(page, "intel")
     kind.select_option("DISPENSE")
     page.locator("#stock-asset").select_option(asset)
     page.locator("#stock-fill").select_option("FULL")
@@ -2037,18 +2192,22 @@ def stock_checks(page, dsn, org, asset):
     submit("40")
     expect(tanks).to_contain_text("360,00")
     expect(page.locator("#intel-kpi-list li").filter(has_text="Gasto com combustível")).to_contain_text("240,00")
+    open_section(page, "intel")
     page.locator("#stock-history").click()
     expect(lines).to_have_count(2)
     kind.select_option("TRANSFER")
     page.locator("#stock-destination").select_option(index=1)
     submit("10")
+    open_section(page, "intel")
     kind.select_option("RECONCILE")
     page.locator("#stock-apply").check()
     page.locator("#stock-reason").fill("Conferência sintética")
     submit("49")
+    open_section(page, "intel")
     kind.select_option("ADJUST")
     page.locator("#stock-reason").fill("Diferença sintética")
     submit("1")
+    open_section(page, "intel")
     page.locator("#stock-history").click()
     expect(lines).to_have_count(6)
     expect(page.locator("#stock-ledger")).to_contain_text("Ajustada")
@@ -2064,6 +2223,7 @@ def stock_checks(page, dsn, org, asset):
                           (org, asset)).fetchall() == [(24000, "APPROVED")]
     print("PASS: lost receipt reply, shortage, one recognized dispense cost, transfer, measurement and reasoned adjustment")
     # The approved full tank has no meter reading, so nothing can be measured yet.
+    open_section(page, "consumption")
     page.locator("#consumption-load").click()
     expect(page.locator("#consumption-status")).to_have_text("Consumo consultado.")
     expect(page.locator("#consumption-list li")).to_have_count(1)
@@ -2248,6 +2408,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
     page.locator("#organization-select").select_option(org_id)
     page.locator("#organization-open").click()
+    open_section(page, "employees")
     expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
     expect(page.locator("#subscription-title")).to_have_text("Plano e cobrança")
@@ -2301,6 +2462,7 @@ def employee_checks(browser, origin, dsn):
     page.route(plan_url, comparison_plan)
     page.route(fleet_url, selection_roster)
     page.route(choice_url, commit_selection)
+    open_section(page, "subscription")
     page.locator("#subscription-refresh").click()
     page.get_by_role("button", name="Escolher veículos ativos").click()
     confirm_selection = page.get_by_role("button", name="Confirmar veículos ativos")
@@ -2316,11 +2478,13 @@ def employee_checks(browser, origin, dsn):
     page.unroute(plan_url, comparison_plan)
     page.unroute(fleet_url, selection_roster)
     page.unroute(choice_url, commit_selection)
+    open_section(page, "subscription")
     page.locator("#subscription-refresh").click()
     expect(page.locator("#subscription-list")).to_contain_text("Plano sintético do navegador")
     expect(page.locator("#data-panel")).to_have_attribute("aria-busy", "false")
     expect(page.locator("#data-usage")).to_contain_text("0 de 5 chamadas")
     expect(page.locator("#data-usage")).to_contain_text("12 chamadas a cada 60 s")
+    open_section(page, "data")
     expect(page.locator("#data-key-section")).to_be_visible()
     expect(page.locator("#data-keys")).to_contain_text("Synthetic browser key")
     expiry = page.evaluate("new Date(Date.now() + 3600000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,16)")
@@ -2345,6 +2509,7 @@ def employee_checks(browser, origin, dsn):
     expect(replacement).to_contain_text("Revogada")
     expect(page.locator("#data-datasets")).to_contain_text("Série sintética de preços")
     # A series is followed through the real API; a fuel without a sample is not.
+    open_section(page, "pricewatches")
     page.locator("#pricewatches-load").click()
     expect(page.locator("#pricewatches-status")).to_contain_text("ainda não acompanha")
     for fuel in ("ETHANOL", "DIESEL_S10"):
@@ -2369,6 +2534,7 @@ def employee_checks(browser, origin, dsn):
             VALUES ('S-ESP-02','sha256:'||repeat('b',64),2,'WITHDRAWN','synthetic-browser-withdrawal')
         """)
     expect(page.locator("#data-panel")).to_have_attribute("aria-busy", "false")
+    open_section(page, "data")
     page.locator("#data-refresh").click()
     expect(page.locator("#data-docs")).to_be_hidden()
     expect(page.locator("#data-datasets")).to_be_empty()
@@ -2380,6 +2546,7 @@ def employee_checks(browser, origin, dsn):
     def add_employee(suffix):
         name = "Pessoa sintética IDN016 " + suffix + secrets.token_hex(3)
         page.locator("#employee-create").evaluate("element => element.open = true")
+        open_section(page, "employees")
         page.locator("#employee-name").fill(name)
         page.locator("#employee-registration").fill("SYN-" + secrets.token_hex(4))
         page.locator("#employee-email").fill("")
@@ -2394,6 +2561,7 @@ def employee_checks(browser, origin, dsn):
         return name
 
     def issue(role):
+        open_section(page, "employees")
         page.locator("#invitation-role").select_option(role)
         value = capture_panel_response(page, "/invitations/issue", lambda: page.locator("#invitation-issue").click())
         expect(page.locator("#invitation-delivery")).to_be_visible()
@@ -2405,6 +2573,7 @@ def employee_checks(browser, origin, dsn):
         return value
 
     def close_delivery():
+        open_section(page, "employees")
         page.locator("#delivery-close").click()
         expect(page.locator("#delivery-code")).to_have_value("")
         expect(page.locator("#delivery-link")).to_have_value("")
@@ -2419,6 +2588,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#delivery-code")).to_have_value(second_code)
     page.locator("#organization-select").select_option(other_org)
     page.locator("#organization-open").click()
+    open_section(page, "employees")
     expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
     expect(page.locator("#delivery-code")).to_have_value("")
@@ -2431,6 +2601,7 @@ def employee_checks(browser, origin, dsn):
     page.locator("#organization-select").select_option(org_id)
     page.locator("#organization-open").click()
     expect(page.locator("#organization-select")).to_have_value(org_id)
+    open_section(page, "employees")
     expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
     expect(page.locator("#employee-list")).to_contain_text(first_name)
@@ -2471,6 +2642,7 @@ def employee_checks(browser, origin, dsn):
         return key
 
     def open_employee(name):
+        open_section(page, "employees")
         page.locator("#employees-refresh").click()
         expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
         page.get_by_role("button", name="Abrir " + name, exact=True).click()
@@ -2484,6 +2656,7 @@ def employee_checks(browser, origin, dsn):
         redeem(value)
         open_employee(name)
         page.get_by_role("button", name="Consultar aceite", exact=True).click()
+        open_section(page, "employees")
         expect(page.locator("#invitation-admission")).to_be_visible()
         expect(page.locator("#admission-description")).to_contain_text("Aguardando confirmação")
         with page.expect_response(lambda response: response.url.endswith("/" + action)) as managed:
@@ -2510,6 +2683,7 @@ def employee_checks(browser, origin, dsn):
     redeem(invite, "ACTIVE")
     open_employee(driver)
     expect(page.locator("#employee-fields")).to_contain_text("Ativo")
+    open_section(page, "overview")
     page.locator("#overview-load").click()
     expect(page.locator("#overview-summary")).to_contain_text("Convites aceitos1")
     expect(page.locator("#overview-next")).to_have_text("Preparar um veículo da frota")
@@ -2544,6 +2718,7 @@ def employee_checks(browser, origin, dsn):
 
     create_path = "**/v1/orgs/" + other_org + "/fleet/assets/create"
     page.route(create_path, lose_first_reply)
+    open_section(page, "fleet")
     page.locator("#fleet-save").click()
     expect(page.locator("#fleet-retry")).to_be_visible()
     expect(page.locator("#fleet-save")).to_be_disabled()
@@ -2555,6 +2730,7 @@ def employee_checks(browser, origin, dsn):
     assert asset == created[1]["asset_id"]
     foreign = context.request.post(origin + "/v1/orgs/" + org_id + "/fleet/assets/" + asset + "/read", data={}, headers=headers)
     assert foreign.status == 404 and "Caminhão" not in foreign.text()
+    open_section(page, "fleet")
     page.locator("#fleet-meter").fill("12345,678")
     page.locator("#fleet-meter-form button").click()
     expect(page.locator("#fleet-status")).to_have_text("Leitura inicial registrada.")
@@ -2582,6 +2758,7 @@ def employee_checks(browser, origin, dsn):
     page.locator("#assign-employee").select_option(created_employees[-1])
     page.locator("#mission-assign-submit").click()
     expect(page.locator("#mission-fields")).to_contain_text("aguardando resposta")
+    open_section(page, "overview")
     page.locator("#overview-load").click()
     expect(page.locator("#overview-next")).to_have_text("Acompanhar missões em aberto")
     expect(page.locator("#overview-summary")).to_contain_text("Missões concluídas0")
@@ -2592,6 +2769,7 @@ def employee_checks(browser, origin, dsn):
     readings = page.locator("#intel-kpi-list")
     expect(readings).to_contain_text("Gasto com combustível")
     for scope, choice in [("UNIT", {"label": "Unidade de teste · SYN2"}), ("ASSET", {"value": asset})]:
+        open_section(page, "intel")
         dimension.select_option(scope)
         expect(readings).to_contain_text("Selecione uma opção")
         expect(readings).not_to_contain_text("Gasto com combustível")
@@ -2620,6 +2798,7 @@ def employee_checks(browser, origin, dsn):
     approver_key = redeem(approver_invite)
     open_employee(approver_name)
     page.get_by_role("button", name="Consultar aceite", exact=True).click()
+    open_section(page, "employees")
     page.locator("#admission-confirm").click()
     expect(page.locator("#employee-fields")).to_contain_text("Ativo")
     reviewer = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True)
@@ -2632,8 +2811,9 @@ def employee_checks(browser, origin, dsn):
         capture_panel_login(approver, lambda: approver.locator("#login-button").click())
         approver.locator("#organization-select").select_option(other_org)
         approver.locator("#organization-open").click()
+        open_section(approver, "maintenance")
         expect(approver.locator("#maintenance-review")).to_be_visible()
-        expect(approver.locator("#budgets-panel")).to_be_hidden()
+        assert not offered(approver, "budgets")
         structure_checks(page, dsn, other_org)
         people_checks(page, context, origin, headers, other_org, approver_name)
         licence_checks(page, dsn, other_org, approver_name)
@@ -2706,6 +2886,7 @@ def employee_checks(browser, origin, dsn):
     page.set_viewport_size({"width": 1440, "height": 1000})
     page.screenshot(path="/tmp/enterprise-idn016-employees-desktop.png", full_page=True)
     # Keyboard reaches the selected employee and native actions remain operable.
+    open_section(page, "employees")
     page.locator("#employees-refresh").focus()
     page.keyboard.press("Enter")
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
@@ -2725,6 +2906,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
     page.locator("#organization-select").select_option(org_id)
     page.locator("#organization-open").click()
+    open_section(page, "employees")
     expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
     captures = os.environ.get("EMP_PANEL_SCREENSHOTS")
@@ -2734,6 +2916,7 @@ def employee_checks(browser, origin, dsn):
     add_employee("fresh-refusal")
     issue("DRIVER:SELF")
     page.route("**/v1/orgs/" + org_id + "/employees/list", lambda route: route.fulfill(status=401, content_type="application/json", headers={"Cache-Control": "no-store"}, body='{"error":{"code":"FRESH_AUTH_REQUIRED"}}'))
+    open_section(page, "employees")
     page.locator("#employees-refresh").click()
     expect(page.locator("#login-view")).to_be_visible()
     expect(page.locator("#employee-access")).to_be_hidden()

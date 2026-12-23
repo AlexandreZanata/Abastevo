@@ -98,7 +98,7 @@ class Bills(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors, said = Bills(), [], []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="payables")
     page.on("dialog", lambda dialog: said.append(dialog.message.replace("\u00a0", " ")))
     at = lambda name: page.locator("#payables-" + name)
     shot = lambda name: viewport_checks(page, "payables", screenshots / name if screenshots else None)
@@ -202,7 +202,7 @@ def exercise(browser, origin, screenshots):
     context.close()
 
     # Without the payment permission the section does not exist.
-    context, page = session(browser, origin, Bills(["exp.expense.read", "fleet.supplier.manage"]), errors)
+    context, page = session(browser, origin, Bills(["exp.expense.read", "fleet.supplier.manage"]), errors, section="payables")
     expect(page.locator("#payables-panel")).to_be_hidden()
     assert not errors, errors
     context.close()

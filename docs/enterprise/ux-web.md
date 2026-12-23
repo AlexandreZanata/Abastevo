@@ -9,6 +9,12 @@ current authority for each action.
 
 ## 2. Surfaces and information architecture
 
+The panel uses the frame of the [portal design system](../product/portal-design-system.md).
+The menu groups the sections by task (operation, people and fleet, management
+and finance, company) and shows one section at a time. The address keeps the open
+section after `#`. A section the membership may not open is not in the menu and
+not in the search.
+
 The company panel lives at `/empresas/` on the configured API origin.
 It uses a separate static TypeScript build, cookie session and middleware
 from `admin-web/`. Authentication, exact-origin and CSRF checks precede
@@ -28,7 +34,7 @@ mutations. Private responses are `no-store`.
 
 ### Planning the first mission
 
-Keep the selected company visible when scrolling. The overview reads only
+Keep the selected company visible when scrolling: it is in the black strip. The overview reads only
 permitted pages of invitations, assets and missions on request. A partial
 page is labelled as such. A failed request or unavailable count is never
 reported as zero. Start from the applicable next step, then check the

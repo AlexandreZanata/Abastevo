@@ -40,7 +40,7 @@ class Places(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = Places(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="fuels")
     page.locator("#fuels-load").click()
     page.locator("#fuels-list button").click()
     fields, section, form = page.locator("#fuels-fields"), page.locator("#fuels-place"), page.locator("#fuels-place-form")

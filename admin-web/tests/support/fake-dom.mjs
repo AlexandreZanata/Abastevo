@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { renderShell } from '../../scripts/portal.mjs';
 
 // Selector subset: tag, [attr] or [attr="value"], e.g. 'input[name="override"]'.
 function matches(node, selector) {
@@ -154,6 +155,7 @@ export function createDocument(shellHtml) {
     getElementById: (id) => byId.get(id) ?? null,
     createElement: (tag) => new FakeElement(tag),
     addEventListener: () => {},
+    dispatchEvent: () => true,
   };
 }
 
@@ -183,6 +185,17 @@ export function jsonResponse(status, body, extraHeaders = {}) {
   });
 }
 
+// What the first screen reads for the owner, with nothing in it.
+const HOME = {
+  '/v1/admin/overview': { items: [] },
+  '/v1/admin/audit': { items: [], next_cursor: '' },
+  '/v1/admin/usage': { time_zone: '', active_paid_accounts: 0, days: [] },
+  '/v1/admin/owner-overview': {
+    generated_at: '2026-12-22T12:00:00Z', accounts_total: 0, pauta_active: 0, play_last_day: '', days: [], pages: [], regions: [],
+    health: { database: true, schema: true, pool_total: 1, pool_busy: 0, survey_end: '', pending_jobs: 0, failed_jobs: 0 },
+  },
+};
+
 // Compiles src/ once per test file; each mount imports app.js with a unique
 // query so module state (session, cursors) starts fresh.
 export function compileApp(root) {
@@ -195,15 +208,17 @@ export function compileApp(root) {
   return {
     outDir,
     // Loads that a test does not look at: they answer empty and are not
-    // recorded. A test that cares passes its own list.
-    async mount({ fetchHandler, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations', '/v1/admin/organizations'] }) {
-      const document = createDocument(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8'));
+    // recorded. A test that cares passes its own list, or home: false.
+    async mount({ fetchHandler, home = true, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations', '/v1/admin/organizations'] }) {
+      const document = createDocument(renderShell(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8')));
       const window = createWindow(initialPath);
       const calls = [];
       globalThis.document = document;
       globalThis.window = window;
       globalThis.fetch = async (input, init = {}) => {
-        if (background.includes(input.split('?')[0])) return jsonResponse(200, { items: [], next_cursor: '' });
+        const route = input.split('?')[0];
+        if (home && window.location.pathname === '/admin/overview/' && route in HOME) return jsonResponse(200, HOME[route]);
+        if (background.includes(route)) return jsonResponse(200, { items: [], next_cursor: '' });
         calls.push({ input, method: init.method ?? 'GET', body: init.body === undefined ? undefined : JSON.parse(init.body) });
         return fetchHandler(input, init, calls);
       };

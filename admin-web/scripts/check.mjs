@@ -46,17 +46,20 @@ export function checkDist(options = {}) {
   const assetsDir = path.join(distDir, 'assets');
   let cssFile = null;
   let adminCssFile = null;
+  let portalCssFile = null;
   const jsFiles = [];
   if (fs.existsSync(assetsDir)) {
     for (const f of fs.readdirSync(assetsDir)) {
       if (/^styles\.[a-f0-9]{8}\.css$/.test(f)) cssFile = f;
       else if (/^admin\.[a-f0-9]{8}\.css$/.test(f)) adminCssFile = f;
+      else if (/^portal\.[a-f0-9]{8}\.css$/.test(f)) portalCssFile = f;
       else if (/^[a-z]+\.[a-f0-9]{8}\.js$/.test(f)) jsFiles.push(f);
     }
   }
   if (!cssFile) errors.push('Missing fingerprinted CSS (styles.[hash].css)');
+  if (!portalCssFile) errors.push('Missing fingerprinted frame CSS (portal.[hash].css)');
   if (!adminCssFile) errors.push('Missing fingerprinted admin CSS (admin.[hash].css)');
-  for (const expected of ['app', 'api', 'validators']) {
+  for (const expected of ['app', 'api', 'portal', 'validators']) {
     if (!jsFiles.some((f) => f.startsWith(`${expected}.`))) {
       errors.push(`Missing fingerprinted JS (expected ${expected}.[hash].js)`);
     }
@@ -82,6 +85,13 @@ export function checkDist(options = {}) {
       }
       if (adminCssFile && !content.includes(`"${MOUNT_PATH}/assets/${adminCssFile}"`)) {
         errors.push(`${rel} does not reference fingerprinted admin CSS`);
+      }
+      if (portalCssFile && !content.includes(`"${MOUNT_PATH}/assets/${portalCssFile}"`)) {
+        errors.push(`${rel} does not reference the fingerprinted frame CSS`);
+      }
+      const portalJs = jsFiles.find((f) => f.startsWith('portal.'));
+      if (portalJs && !content.includes(`"${MOUNT_PATH}/assets/${portalJs}"`)) {
+        errors.push(`${rel} does not reference the fingerprinted frame JS`);
       }
       const appJs = jsFiles.find((f) => f.startsWith('app.'));
       if (appJs && !content.includes(`"${MOUNT_PATH}/assets/${appJs}"`)) {

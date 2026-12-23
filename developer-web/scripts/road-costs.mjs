@@ -188,8 +188,8 @@ Toll data derives from OpenStreetMap (ODbL 1.0). Open download: https://abastevo
 export function freightPanel() {
   const options = (items, selected) => items.map(([value, label]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${escape(label)}</option>`).join('');
   const check = (id, label, checked = false) => `<label class="check"><input id="${id}" type="checkbox"${checked ? ' checked' : ''} /> ${label}</label>`;
-  return `<section id="frete" class="card">
-          <h3>Painel de cálculo de frete</h3>
+  return `<section id="frete" class="console-page" hidden>
+          <h2 tabindex="-1" aria-level="1">Frete e pedágio</h2>
           <p class="muted">Piso mínimo da ANTT com os pedágios da rota. Cada cálculo usa ${CALL_COST.calculation} chamadas da sua cota.</p>
           <form id="form-freight" class="form-grid" novalidate>
             <div>
@@ -204,8 +204,8 @@ export function freightPanel() {
               </div>
               <div data-freight-mode="cities"><label for="fr-from">Origem</label><input id="fr-from" type="text" list="fr-cities" autocomplete="off" placeholder="Ex.: Curitiba/PR" /></div>
               <div data-freight-mode="cities"><label for="fr-to">Destino</label><input id="fr-to" type="text" list="fr-cities" autocomplete="off" placeholder="Ex.: São Paulo/SP" /></div>
-              <div data-freight-mode="distance" hidden><label for="fr-distance">Distância (km)</label><input id="fr-distance" type="text" inputmode="numeric" autocomplete="off" /></div>
-              <div data-freight-mode="distance" hidden><label for="fr-toll">Pedágio (R$, opcional)</label><input id="fr-toll" type="text" inputmode="decimal" autocomplete="off" /></div>
+              <div data-freight-mode="distance" data-find="off" hidden><label for="fr-distance">Distância (km)</label><input id="fr-distance" type="text" inputmode="numeric" autocomplete="off" /></div>
+              <div data-freight-mode="distance" data-find="off" hidden><label for="fr-toll">Pedágio (R$, opcional)</label><input id="fr-toll" type="text" inputmode="decimal" autocomplete="off" /></div>
             </div>
             <datalist id="fr-cities"></datalist>
             <div class="field-row">
@@ -233,7 +233,7 @@ export function freightPanel() {
             <ul id="fr-notes" class="muted"></ul>
           </div>
           <div id="fr-request" hidden>
-            <div class="toolbar"><h4>Mesma consulta em cURL</h4><button id="fr-copy" type="button" class="btn btn-sm">Copiar</button></div>
+            <div class="toolbar"><h3>Mesma consulta em cURL</h3><button id="fr-copy" type="button" class="btn btn-sm">Copiar</button></div>
             <pre><code id="fr-curl"></code></pre>
           </div>
         </section>`;

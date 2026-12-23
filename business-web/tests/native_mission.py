@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from panels import open_section
+
 HOST = "api.anpfuel.example.invalid"
 ORIGIN = "https://" + HOST
 DIST = Path(__file__).resolve().parents[1] / "dist"
@@ -50,6 +52,7 @@ TOLL_REASON = "Conferir o valor do pedágio"
 
 
 def return_expense(page):
+    open_section(page, "expenses")
     page.locator("#expenses-load").click()
     expect(page.locator("#expenses-list button")).to_have_count(1)
     page.locator("#expenses-list button").click()
@@ -67,6 +70,7 @@ PUMP_REASON = "A bomba mostra 48 litros"
 
 
 def return_fueling(page):
+    open_section(page, "fuels")
     page.locator("#fuels-load").click()
     expect(page.locator("#fuels-list button")).to_have_count(2)
     print("Web listed both purchases", flush=True)
@@ -93,6 +97,7 @@ def check_photo(page, selector):
 
 
 def verify_field(page, correction, linked, incident, fueling):
+    open_section(page, "checks")
     page.locator("#checks-load").click()
     expect(page.locator("#checks-runs button")).to_have_count(1)
     page.locator("#checks-runs button").click()
@@ -117,6 +122,7 @@ def verify_field(page, correction, linked, incident, fueling):
         print("PASS web checked the incident evidence and resolved the reported damage", flush=True)
     for area, amount, decision in [("fuels", "311,52" if fueling else "324,50", "Aprovado"), ("expenses", "12,50", "Aprovada")]:
         prefix = "#" + area + "-"
+        open_section(page, area)
         page.locator(prefix + "load").click()
         expect(page.locator(prefix + "list button")).to_have_count(1)
         page.locator(prefix + "list button").click()
@@ -152,6 +158,7 @@ def verify_field(page, correction, linked, incident, fueling):
 def review(page, phase):
     reason = "Conferir o encerramento da viagem"
     returning = phase == "return"
+    open_section(page, "trips")
     page.locator("#trips-load").click()
     expect(page.locator("#trips-list button")).to_have_count(1)
     page.locator("#trips-list button").click()
@@ -198,6 +205,7 @@ def main():
         page.locator("#organization-select").select_option(data["org"])
         page.locator("#organization-open").click()
         if data["phase"] in ("plan", "verify"):
+            open_section(page, "missions")
             page.locator("#missions-load").click()
         if data["phase"] in ("return", "approve"):
             review(page, data["phase"])
@@ -211,7 +219,9 @@ def main():
             expect(page.locator("#mission-create")).to_be_visible()
             if data["field"]:
                 from templates import create_departure_template
+                open_section(page, "templates")
                 create_departure_template(page)
+                open_section(page, "missions")
                 print("PASS web created departure checklist", flush=True)
             plan(page, data, "Entrega Norte", "Cliente Norte, doca 3", "Entrega programada", 1)
             plan(page, data, "Coleta Sul", "Cliente Sul, portão 2", "Coleta programada", 4)
@@ -223,10 +233,12 @@ def main():
             expect(items.filter(has_text="Coleta Sul")).to_contain_text("aguardando resposta")
             page.get_by_role("button", name="Abrir Entrega Norte").click()
             expect(page.locator("#mission-fields")).to_contain_text("Concluída")
+            open_section(page, "overview")
             page.locator("#overview-load").click()
             expect(page.locator("#overview-summary")).to_contain_text("Missões concluídas1")
             print("PASS web manager confirmed one completed mission and one reassignment", flush=True)
             if data["field"]:
+                open_section(page, "intel")
                 activation = page.locator("#intel-activation")
                 expect(activation).to_be_visible()
                 expect(activation).to_contain_text("Missões concluídas1 de 2 criadas")
