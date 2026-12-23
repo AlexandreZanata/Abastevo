@@ -100,6 +100,15 @@ Pending Apple and staging checks include switched origin during loads, disabled 
 
 Android references are `PhotoProofTransport`, `AnonymousProofHttpClient`, `ContributionUploadHttpClient`, `PhotoCaptureHttpClient`, `FeedbackHttpClient` and `ForumHttpClient`. Acceptance needs staging runs for registration, binding, each write route, a refused write, an offline retry, evidence upload with expiry, owner history, sign-up, key recovery and a recovery email change with delivered codes, and Sign in with Apple, including re-authentication, on a provisioned device.
 
+## B-BR-COIN-01..25 / BUC-COIN — Abastevo Coins
+
+- The rules are in the [program contract](../docs/product/community/coins.md). `CoinsAccount`, `CommunityMissions` and the screen models of `AnpFuelCore` port the Android rules with their tests; `CoinsCenter` connects them to the server in use. While the server does not offer the program, `CommunityCoinsModel.tab` is nil and no screen changes.
+- With the program on, Community shows the nearest mission, the mission list with its map, the coins and ranking tiles, the station that the person guards and the forum, in Android's order. The header shows the balance in the place of the profile button.
+- Joining needs an explicit command and an account. The wallet shows balance, exchange, limits and movements, and asks before it spends coins. While the program is off, a person with a wallet reads it and nothing else.
+- The position goes only with the photo receipt of a member, with precise location already allowed, and is looked for only while the camera is open (`CoinsPresence`, B-BR-COIN-03, B-BR-LOC-05).
+- "Price sent" replaces the usual message only after the server accepted the price. An answer that comes after the page was left is told once in Community.
+- Pending: the first build and screenshots on GitHub, a real photo with position on an iPhone, VoiceOver, large text and iPad.
+
 ## B-BR-C02 / BUC-C02 — Photo and price review
 
 - **Three steps** (`CaptureScreen`). "1. Station, 2. Photo, 3. Review" in a black band. Step 1 puts the station where the driver is first, with the camera button inside its card, then the stations of the city, nearest first when the phone knows where it is. Step 2 is a dark viewfinder that finds the board, zooms onto it and frames it. Step 3 lists one editable row per fuel; a price read without a name offers its likely fuels, and a line above the button says in words what still blocks sending. The page then says which prices were saved on this device, received or refused, and what to do about a refusal, never the server's code. Changing the station asks before it discards the photo and the prices.
