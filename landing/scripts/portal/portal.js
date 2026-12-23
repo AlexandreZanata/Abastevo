@@ -232,14 +232,20 @@ function close() {
 // The portal's own link does the navigation, with its own checks. A page that
 // is already open is not opened again: that would drop what is on it.
 function visit(link) {
-  if (link.getAttribute('aria-current') !== 'page') link.click();
   toggleMenu(false);
+  if (link.getAttribute('aria-current') !== 'page') link.click();
 }
 
 function open(item) {
   close();
+  const here = item.link.getAttribute('aria-current') === 'page';
   visit(item.link);
-  if (item.node === item.link) return;
+  if (item.node === item.link) {
+    // Nothing opens when the page is this one already: go to its title.
+    const title = here && [...document.querySelectorAll(`#${item.link.dataset.view} :is(h1, h2)`)].find((heading) => heading.getClientRects().length > 0);
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); scrollTo(0, 0); }
+    return;
+  }
   requestAnimationFrame(() => {
     const view = document.getElementById(item.link.dataset.view);
     if (!view) return;
@@ -339,10 +345,15 @@ function tabs(view) {
 function start() {
   for (const view of document.querySelectorAll('[data-tabs]')) tabs(view);
   read();
+  let last = null;
   const follow = () => {
     const link = nav.querySelector('a[aria-current="page"]');
-    const group = link?.closest('details');
-    if (group) group.open = true;
+    if (link && link !== last) {
+      const group = link.closest('details');
+      for (const other of nav.querySelectorAll('details')) other.open = other === group;
+      if (last) link.scrollIntoView({ block: 'nearest' });
+      last = link;
+    }
     if (nav.hidden) { close(); toggleMenu(false); note.textContent = ''; }
   };
   new MutationObserver(follow).observe(nav, { attributes: true, subtree: true, attributeFilter: ['aria-current', 'hidden'] });
@@ -376,7 +387,11 @@ if (nav && bar) {
   // A click on a result must not take the focus out before it is read.
   found.addEventListener('pointerdown', (event) => { if (!event.target.closest('button')) event.preventDefault(); });
   menu.addEventListener('click', () => toggleMenu(!nav.hasAttribute('data-open')));
-  nav.addEventListener('click', (event) => { if (event.target.closest('a')) { toggleMenu(false); note.textContent = ''; } });
+  // The menu may hold a form, such as the choice of a company.
+  nav.addEventListener('submit', () => toggleMenu(false));
+  // Closed before the portal's own handler: it moves the focus to the page,
+  // which is hidden while the menu is open.
+  nav.addEventListener('click', (event) => { if (event.target.closest('a')) { toggleMenu(false); note.textContent = ''; } }, true);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && nav.hasAttribute('data-open')) { toggleMenu(false); menu.focus(); return; }
     const typing = event.target.closest?.('input, select, textarea, [contenteditable]');
