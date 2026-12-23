@@ -1027,6 +1027,16 @@ class IosAppIntegrityTests(unittest.TestCase):
         store = (IOS_ROOT / "Sources/AnpFuelCore/IosLocalStore.swift").read_text(encoding="utf-8")
         self.assertNotIn("downloadedMapRegions", store)
 
+    def test_garage_report_is_shared_from_memory_at_the_first_tap(self):
+        source = (IOS_ROOT / "Sources/AnpFuelShell/LedgerMonthlyExportViews.swift").read_text(encoding="utf-8")
+        garage = source.split("struct GarageMonthlyExport", 1)[1]
+        self.assertIn(".sheet(item: $attachment)", garage)
+        self.assertRegex(garage, r"guard valid\(result, at: Date\(\)\) else \{ return \}\s+attachment = result")
+        self.assertIn("UIActivityItemsConfiguration(itemProviders:", garage)
+        self.assertNotIn("ShareLink", garage)
+        for disk in ("temporaryDirectory", "FileManager", ".write(to:"):
+            self.assertNotIn(disk, source)
+
     def test_pages_over_other_pages_show_one_back_arrow(self):
         # The editor toolbar role adds an arrow to a covering page, which already brings its own.
         title_then_back = re.compile(

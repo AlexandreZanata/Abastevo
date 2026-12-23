@@ -590,6 +590,7 @@ expired, malformed, missing or unrelated status. Use a single selected
 month and timezone for all vehicles. Require at least one entry and no
 duplicate vehicle. Escape vehicle names before spreadsheet export. Never
 include private notes or coordinates. Keep the file in memory for sharing.
+The share sheet opens at the end of the first tap, right after that check.
 
 ## B-BR-SHARE-07 / BUC-SHARE-05 — Apple domain association
 
