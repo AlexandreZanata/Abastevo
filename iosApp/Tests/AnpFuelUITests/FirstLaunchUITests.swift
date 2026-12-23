@@ -343,7 +343,11 @@ final class FirstLaunchUITests: XCTestCase {
     private func stopDrive(in app: XCUIApplication) {
         let stop = app.buttons["guidance.stop"].firstMatch
         stop.tap()
-        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        if !stop.waitForNonExistence(timeout: 10) {
+            // It fails either way. The second tap only tells a tap that was lost from a button that does not work.
+            stop.tap()
+            XCTFail(stop.waitForNonExistence(timeout: 10) ? "Only the second tap stopped the guidance" : "Two taps did not stop the guidance")
+        }
         XCTAssertTrue(app.buttons[text("android.detour_stations")].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["map.route.edit"].firstMatch.exists)
     }
