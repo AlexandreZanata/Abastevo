@@ -107,7 +107,7 @@ public struct AbastevoRootView: View {
                 .fullScreenCover(item: $viewModel.activeSheet) { sheet in
                     // As on Android, the company takes the whole screen. It is left by its own back button.
                     if sheet == .enterpriseHub && viewModel.currentAccountIdOrNil != nil {
-                        sheetDestination(sheet).abastevoDefaults()
+                        sheetDestination(sheet).modifier(AppNotice(viewModel: viewModel)).abastevoDefaults()
                     } else {
                         page { sheetDestination(sheet) }
                     }
@@ -141,6 +141,7 @@ public struct AbastevoRootView: View {
         .onChange(of: viewModel.activeSheet) { _, sheet in
             if sheet != .locationPicker { linkedCity = nil }
         }
+        .onChange(of: viewModel.bannerMessage) { _, message in AppNotice.announce(message) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 viewModel.recheckTerms()
@@ -185,7 +186,7 @@ public struct AbastevoRootView: View {
     }
 
     private func page<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
-        AbastevoPage(onSelectTab: { openTab($0) }, content: content)
+        AbastevoPage(onSelectTab: { openTab($0) }) { content().modifier(AppNotice(viewModel: viewModel)) }
     }
 
     /// The bar may be used from a page over other pages, so all of them leave together.
@@ -230,6 +231,7 @@ public struct AbastevoRootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(AppNotice(viewModel: viewModel))
 
             AbastevoBottomTabBar(
                 selectedTab: viewModel.selectedTab,
