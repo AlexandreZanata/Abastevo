@@ -245,7 +245,7 @@ public struct MunicipalityCatalog: Sendable {
 
     public func municipality(code: String) -> Municipality? { byCode[code] }
 
-    private static func normalizeSearch(_ text: String) -> String {
+    static func normalizeSearch(_ text: String) -> String {
         return text
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
             .replacingOccurrences(of: "'", with: "")
