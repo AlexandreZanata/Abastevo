@@ -12,7 +12,9 @@ runs on the same host and takes part of the same processors.
 
 24 public routes of the site and the app in one realistic mix, no edge cache,
 the load starting right after a restart of the API. The requests went straight
-to the two services, without the host Caddy in front of them:
+to the two services, without the host Caddy in front of them. "Before" had one
+processor for the API and "now" has two, so not all of the gain comes from the
+code:
 
 | Requests per second | Before, slowest 5 % | Now, slowest 5 % | Now, refused |
 |---|---|---|---|
@@ -24,7 +26,8 @@ to the two services, without the host Caddy in front of them:
 
 - **Long run.** 700 requests per second for five minutes, 210 000 requests: none
   failed, and the API stayed at 171 MiB. The slowest 5 % took 6 ms instead of
-  167 ms, the slowest 1 % 62 ms instead of 1 780 ms.
+  167 ms, the slowest 1 % 62 ms instead of 1 780 ms. Other work on the disk
+  overlapped the older run, so that comparison is not a fair one.
 - **Breaking point.** About 5 000 requests per second without the host Caddy,
   less with it (next section). The first limit is the processor of the host, not
   the database.
@@ -38,8 +41,9 @@ to the two services, without the host Caddy in front of them:
 
 ### With the host Caddy, on each of the two servers
 
-What a visitor's request really passes, one run each, with the same limits, no
-request refused unless stated. The follower is the server of
+What a visitor's request really passes except TLS and the CDN, one run of 10 to
+12 seconds each, with the same limits, no request refused unless stated. The two
+rows with "three of four reads" are how production runs since 2026-12-23. The follower is the server of
 [two servers](two-servers.md), with the same 4 vCPUs and 16 GB on paper:
 
 | Load | Present server, slowest 5 % | Second server, slowest 5 % |
@@ -47,6 +51,8 @@ request refused unless stated. The follower is the server of
 | All 24 routes, 1 000 a second | 6 ms | not measured |
 | All 24 routes, 2 000 a second | 22 ms | not measured |
 | All 24 routes, 3 000 a second | half not sent in time | not measured |
+| All 24 routes, 2 000 a second, three of four reads kept here | 78 ms | answers the fourth |
+| All 24 routes, 3 000 a second, three of four reads kept here | 2 365 a second answered, one in five not sent in time | answers the fourth |
 | 13 public API reads, 2 000 a second | 10 ms | 3 ms |
 | 13 public API reads, 3 000 a second | 54 ms | 5 ms |
 | 13 public API reads, 4 000 a second | not measured | 9 ms |
@@ -71,6 +77,48 @@ request refused unless stated. The follower is the server of
 "Nearby" is never cached, because it carries the reader's position. It is
 answered from an index in memory. Repeated reads come from the
 [in-process cache](edge-cache.md#in-process-shared-cache).
+
+## Price history
+
+Rehearsed on the second server with a restored daily copy, the production
+limits (database 1 CPU / 1 GiB, API 2 CPU / 1 GiB, importer half a CPU) and the
+real ANP files, on 2026-12-23. The readers asked for 3 000 surveyed stations.
+Rules: [ANP ingestion](../backend/anp-ingestion.md#weekly-price-history).
+
+| | With 10 weeks, production release | With 120 weeks, this version |
+|---|---|---|
+| Price rows | 221 970 | 2 129 081 |
+| Database | 1.34 GB | 2.21 GB |
+| Daily dump | 204 MB | 286 MB, 28 s |
+| 6 public price and station reads, 1 500 a second | slowest 5 % 1.7 ms | three runs: 1.7 to 2.5 ms |
+| Current price and history only, 3 000 a second | slowest 5 % 1.5 ms, slowest 1 % 2.2 ms | seven of nine runs: 1.5 to 2.1 ms, 2.1 to 5.5 ms |
+| Database processor in that last run | 0.14 | 0.14 to 0.20 |
+| Rankings of a city or state, mostly not in memory, 50 a second | slowest 5 % 1 244 ms, first run of a new database | three runs: 22 to 108 ms |
+
+No request of the table was refused. Two of the nine runs were slower: the
+slowest 1 % took 175 ms in one and 905 ms in the other, where the load program
+also gave up sending 1 146 of 90 000 requests. In the first of them the provider
+took up to 57 % of the processor for some seconds; it was not recorded in the
+other.
+
+- **Import.** 120 weeks took 257 seconds, 2.1 seconds for the median week with
+  its download, 83 MiB of memory. Meanwhile 300 reads a second had no error;
+  their slowest 1 % took 4 ms and the slowest one 0.8 s. An earlier rehearsal
+  took 297 seconds, with 46 ms and 2.1 s.
+- **Migration.** 6 seconds with the start of its pod, while 300 reads a second
+  had no error and their slowest 1 % took 3 ms. The previous release then served
+  the new schema during the whole import, so an automatic rollback stays possible.
+- **Weekly comparison.** 36 891 rows from a year of prices in 5 to 7 seconds, once
+  after each publication. A request reads finished rows by key.
+- **Why current prices stayed cheap.** The read used to visit every week of a
+  station; with 104 weeks that cost four times more and 3 000 requests a second
+  were refused in part. It now starts at the newest row.
+- **A ranking that is not in memory** costs about 10 ms of database, before and
+  after. It is the first thing to fill the processor of the database.
+- **Correctness.** A second program, without code in common, read 108 ANP sheets:
+  1 903 203 prices, 233 885 city averages and the stations of 39 165 city weeks
+  were identical, and 36 889 of 36 891 comparisons; the other two differ by
+  0.001 BRL of rounding.
 
 ## When something fails
 

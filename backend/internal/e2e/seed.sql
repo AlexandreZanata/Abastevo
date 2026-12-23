@@ -50,3 +50,15 @@ INSERT INTO official_station_prices (id, revision_id, station_id, fuel_product, 
 SELECT format('d2000000-0000-4000-8000-00000000000%s', station)::uuid, 'c0000000-0000-4000-8000-000000000005', format('a0000000-0000-4000-8000-00000000000%s', station)::uuid,
        'ETHANOL', 'L', 3990 + station * 10, 'e2e', ends - 2, 20 + station
 FROM e2e_surveys, generate_series(1, 4) station WHERE n = 5;
+
+-- The city of station 1 in the two newest surveys: six stations at 5.990 and at
+-- 6.040 on average. Station 1 was 0.300 and 0.250 below.
+INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows, station_count)
+SELECT format('c0000000-0000-4000-8000-00000000000%s', n)::uuid, repeat(n::text, 64), 0, CASE n WHEN 5 THEN 7 ELSE 1 END
+FROM e2e_surveys WHERE n IN (4, 5);
+INSERT INTO official_city_weeks (revision_id, municipality_code, fuel_product, unit, station_count, observation_count, sum_milli_brl, min_milli_brl, max_milli_brl) VALUES
+ ('c0000000-0000-4000-8000-000000000004', '5103403', 'GASOLINE_REGULAR', 'L', 6, 6, 35940, 5690, 6290),
+ ('c0000000-0000-4000-8000-000000000005', '5103403', 'GASOLINE_REGULAR', 'L', 6, 6, 36240, 5790, 6290);
+INSERT INTO official_city_week_stations (revision_id, municipality_code, seller_count, station_ids)
+SELECT format('c0000000-0000-4000-8000-00000000000%s', n)::uuid, '5103403', 6, '{a0000000-0000-4000-8000-000000000001}'
+FROM e2e_surveys WHERE n IN (4, 5);

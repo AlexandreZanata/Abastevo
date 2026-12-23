@@ -132,7 +132,11 @@ func (r *Reader) History(ctx context.Context, f application.HistoryFilter) ([]ap
 		revNull = false
 	}
 	var afterDate pgtype.Date
+	var afterID pgtype.UUID
 	if f.HasCursor {
+		if afterID, err = mustUUID(f.AfterID); err != nil {
+			return nil, "", err
+		}
 		day, derr := time.Parse("2006-01-02", f.AfterDate)
 		if derr != nil {
 			return nil, "", derr
@@ -146,7 +150,7 @@ func (r *Reader) History(ctx context.Context, f application.HistoryFilter) ([]ap
 		RevisionID:   revID,
 		HasCursor:    f.HasCursor,
 		AfterDate:    afterDate,
-		AfterID:      orZeroUUID(f.AfterID),
+		AfterID:      afterID,
 		LimitPlusOne: int32(f.Limit + 1),
 	})
 	if err != nil {
@@ -178,13 +182,4 @@ func (r *Reader) History(ctx context.Context, f application.HistoryFilter) ([]ap
 	}
 	out = out[:f.Limit]
 	return out, out[len(out)-1].CollectedOn + ":" + rowIDs[f.Limit-1], nil
-}
-
-// orZeroUUID maps the empty cursor position to the zero UUID, which sorts
-// below every real id in the keyset comparison.
-func orZeroUUID(s string) string {
-	if s == "" {
-		return "00000000-0000-0000-0000-000000000000"
-	}
-	return s
 }

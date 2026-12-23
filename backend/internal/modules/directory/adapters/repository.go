@@ -81,6 +81,22 @@ func uuidString(id pgtype.UUID) string {
 		hexed[16:20] + "-" + hexed[20:32]
 }
 
+// KnownCNPJs returns the station of each normalized CNPJ that the directory
+// already has. It creates nothing: an unknown CNPJ is absent from the answer.
+func (r *Repository) KnownCNPJs(ctx context.Context, cnpjs []string) (map[string]string, error) {
+	rows, err := directory.New(r.pool).StationsByActiveIdentifiers(ctx, directory.StationsByActiveIdentifiersParams{
+		Kind: "CNPJ", IdentifierValues: cnpjs,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		out[row.NormalizedValue] = uuidString(row.StationID)
+	}
+	return out, nil
+}
+
 // ResolveCNPJ returns the canonical station for a normalized CNPJ,
 // creating exactly one station and binding the identifier atomically.
 // cnpjNormalized must already be kernel-validated (the P02-T04 import flow

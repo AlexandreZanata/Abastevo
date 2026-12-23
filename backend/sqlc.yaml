@@ -309,6 +309,7 @@ sql:
       - db/migrations/000003_official.sql
       - db/migrations/000110_official_ranking_index.sql
       - db/migrations/000321_anp_week_notices.sql
+      - db/migrations/000380_official_price_history.sql
     gen:
       go:
         package: official

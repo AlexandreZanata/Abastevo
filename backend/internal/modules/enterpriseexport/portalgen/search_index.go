@@ -2,7 +2,6 @@ package portalgen
 
 import (
 	"crypto/sha256"
-	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -15,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
 // Search index v2: static, release-addressed files that let the browser
@@ -121,8 +121,7 @@ type indexFile struct {
 	Data []byte
 }
 
-//go:embed assets/ibge-municipalities.json
-var ibgeMunicipalitiesRaw []byte
+var ibgeMunicipalitiesRaw = municipalities.Raw()
 
 var (
 	ibgeOnce  sync.Once
