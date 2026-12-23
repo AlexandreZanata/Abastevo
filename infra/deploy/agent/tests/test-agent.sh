@@ -17,6 +17,7 @@ cat > "$STUB_BIN/oras" <<'STUB'
 set -euo pipefail
 [[ "${ORAS_FAIL:-0}" == "0" ]] || exit 1
 [[ -n "${ORAS_FIXTURE_DIR:-}" ]] || exit 1
+printf '%s\n' "${@: -1}" >> "$ORAS_FIXTURE_DIR/oras-refs"
 case "${1:-}" in
     manifest)
         case "${2:-}" in
@@ -221,7 +222,8 @@ case "${cmd[0]:-}" in
         job="${cmd[-1]#job/}"
         role="$(cat "${KUBECTL_JOBS_DIR:?}/$job.role" 2>/dev/null || true)"
         case "$role" in
-            schema) printf '%s\n' "${KUBECTL_SCHEMA_DB:-000132}" ;;
+            # The version, then whether the server is a standby and the age of its data.
+            schema) printf '%s\n' "${KUBECTL_SCHEMA_DB:-000132}" "${KUBECTL_SCHEMA_SERVER:-f|}" ;;
             migrate)
                 if [[ "${KUBECTL_FAIL_ROLE:-}" == migrate ]]; then printf 'anpfuel migrate: 000133: relation "x" already exists\n'
                 else printf '%s\n' "${KUBECTL_MIGRATE_LOG:-anpfuel migrate: applied [000133]}"; fi ;;
@@ -437,7 +439,7 @@ run_agent_apply() {
         export ABASTEVO_LIBDIR="$ROOT/infra/deploy/agent"
         export ABASTEVO_KUBECTL="$STUB_BIN/kubectl"
         export KUBECONFIG="$dir/kubeconfig"
-        export ABASTEVO_SMOKE_BASE_URL="https://staging.invalid"
+        export ABASTEVO_SMOKE_BASE_URL="${ABASTEVO_SMOKE_BASE_URL:-https://staging.invalid}"
         export ABASTEVO_SMOKE_TIMEOUT=5
         export ABASTEVO_DB_IMAGE="postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677"
         export ABASTEVO_DB_SECRET="abastevo-temp-secrets"
@@ -1099,6 +1101,7 @@ ABASTEVO_ALLOW_SURGE=1 ABASTEVO_SURGE_WAIT=60 KUBECTL_QUOTA_HARD=2 KUBECTL_QUOTA
 assert_eq "small quota does not wait" "$(cat "$CASE/stdout.log" "$CASE/stderr.log" | grep -c 'waiting for surge quota' || true)" "0"
 
 . "$ROOT/infra/deploy/agent/tests/test-safety.sh"
+. "$ROOT/infra/deploy/agent/tests/test-roles.sh"
 
 echo "== summary: $PASS passed, $FAIL failed =="
 [[ "$FAIL" -eq 0 ]]

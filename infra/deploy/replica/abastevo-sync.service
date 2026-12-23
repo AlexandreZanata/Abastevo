@@ -1,0 +1,12 @@
+[Unit]
+Description=Abastevo files of the primary server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/abastevo-sync
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=4h
+MemoryMax=1G

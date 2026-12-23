@@ -38,6 +38,12 @@ func TestAPIHelperProcess(t *testing.T) {
 	if os.Getenv("ANPFUEL_API_HELPER") != "1" {
 		return
 	}
+	if limit := os.Getenv("ANPFUEL_TEST_MAX_REPLAY_AGE"); limit != "" {
+		var err error
+		if maxReplayAge, err = time.ParseDuration(limit); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := run(); err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +54,7 @@ type apiHarness struct {
 	base   string
 	client *http.Client
 	conn   *pgx.Conn
+	log    string // file with the output of the process
 }
 type apiKey struct {
 	priv                  *ecdsa.PrivateKey

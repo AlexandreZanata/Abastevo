@@ -67,7 +67,10 @@ runtime_schema_annotation() {
         | jq -r '.metadata.annotations["abastevo.com/schema-version"] // empty'
 }
 
-runtime_schema_version() {
+# Prints "<version>|<t or f>|<seconds>": the schema version, whether the server
+# is a standby, and the age of the last transaction that a standby applied
+# (empty when it applied none). An incomplete answer is a failure.
+runtime_schema_state() {
     local namespace="$1" job="$2" image="$3" secret="$4" sha="$5" timeout="$6"
     if ! runtime_kubectl apply -f - >/dev/null <<YAML
 apiVersion: batch/v1
@@ -109,14 +112,18 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
-          command: ["sh", "-c", "psql \"\$ANPFUEL_DATABASE_URL\" -tAc 'SELECT max(version) FROM schema_migrations'"]
+          command: ["sh", "-c", "psql \"\$ANPFUEL_DATABASE_URL\" -tA -c 'SELECT max(version) FROM schema_migrations' -c 'SELECT pg_is_in_recovery(), floor(extract(epoch FROM clock_timestamp() - pg_last_xact_replay_timestamp()))'"]
 YAML
     then
         return 1
     fi
     runtime_wait_job "$namespace" "$job" "$timeout" || return 1
-    runtime_kubectl -n "$namespace" logs "job/$job" \
-        | grep -E '^[0-9]{6}$' | tail -n 1
+    local answer version server
+    answer="$(runtime_kubectl -n "$namespace" logs "job/$job")" || return 1
+    version="$(grep -E '^[0-9]{6}$' <<<"$answer" | tail -n 1)"
+    server="$(grep -E '^[tf]\|-?[0-9]*$' <<<"$answer" | tail -n 1)"
+    [[ -n "$version" && -n "$server" ]] || return 1
+    printf '%s|%s\n' "$version" "$server"
 }
 
 runtime_backup() {

@@ -4,12 +4,14 @@
 The real files run with dummy certificates next to stub upstreams on the
 loopback ports they name. Nothing outside the container is contacted.
 """
+import collections
 import concurrent.futures
 import http.client
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -48,13 +50,29 @@ STUB = """{
 	@dropped path /v1/account/dropped
 	abort @dropped
 	# An answer that stops in the middle, like a stream that is cut.
-	@cut path /v1/forum/posts/*
+	@cut path /v1/forum/posts/1/stream
 	header @cut >Content-Length 5000
 	respond "api {method} {uri} {http.request.body}" 200
 }
 :30251 {
 	bind 127.0.0.1
 	respond "web {method} {uri}" 200
+}
+"""
+
+# The other server, behind the loopback ports of the link.
+OTHER = """{
+	admin off
+	auto_https off
+	persist_config off
+}
+:29250 {
+	bind 127.0.0.1
+	respond "other-api {method} {uri} {http.request.header.X-Real-IP}" 200
+}
+:29251 {
+	bind 127.0.0.1
+	respond "other-web {method} {uri}" 200
 }
 """
 
@@ -79,9 +97,12 @@ class Edge:
     def __exit__(self, *_exc):
         subprocess.run(["docker", "rm", "-f", self.name], check=False, capture_output=True)
 
-    def start_upstreams(self):
-        docker("exec", "-d", self.name, "caddy", "run", "--config", "/etc/caddy/stub.Caddyfile",
+    def start_upstreams(self, config="stub"):
+        docker("exec", "-d", self.name, "caddy", "run", "--config", f"/etc/caddy/{config}.Caddyfile",
                "--adapter", "caddyfile")
+
+    def stop_upstreams(self, config, signal="KILL"):
+        docker("exec", self.name, "pkill", f"-{signal}", "-f", f"/etc/caddy/{config}.Caddyfile")
 
     def connect(self, host):
         context = ssl.create_default_context()
@@ -124,15 +145,28 @@ def build(tree: Path):
         (tree / f"abastevo/{name}.key").chmod(0o644)
     for name in ("Caddyfile", "abastevo.caddy", "cloudflare-ranges.caddy"):
         (tree / name).write_text((HERE / name).read_text())
+    shutil.copy(HERE / "peers/alone.caddy", tree / "abastevo/peers.caddy")
     (tree / "stub.Caddyfile").write_text(STUB)
+    (tree / "other.Caddyfile").write_text(OTHER)
     tree.chmod(0o755)
 
 
 def check_text():
     """The repository is public: no address of a server, only loopback and Cloudflare."""
-    for name in ("Caddyfile", "abastevo.caddy"):
+    for name in ("Caddyfile", "abastevo.caddy", "peers/alone.caddy", "peers/primary.caddy", "peers/follower.caddy"):
         found = set(re.findall(r"\b\d+\.\d+\.\d+\.\d+\b", (HERE / name).read_text()))
         assert found <= {"127.0.0.1"}, (name, found)
+
+
+def check_split_list():
+    """The edge and the API name the same paths."""
+    block = (HERE / "abastevo.caddy").read_text().split("@split {", 1)[1]
+    paths, excluded = re.findall(r"^\t\t(?:not )?path (.+)$", block, re.M)[:2]
+    assert paths.split() == [entry["path"] for entry in SPLIT_LIST["either"]], "the edge splits other paths than the list"
+    below = [entry["path"] for entry in SPLIT_LIST["primary"]
+             if any(entry["path"].startswith(split["path"].rstrip("*")) for split in SPLIT_LIST["either"] if split["path"].endswith("*"))]
+    covered = excluded.split()
+    assert below and all(any(path.startswith(rule.rstrip("*")) for rule in covered) for path in below), (below, covered)
 
 
 def check_routes(edge: Edge):
@@ -261,8 +295,103 @@ def check_only_cloudflare(tree: Path):
     print("PASS: the refusal of direct requests is ready and off")
 
 
+# The one list of what may leave the primary server. The API asks a real standby
+# for every request under "either"; this test asks the edge where each one goes.
+SPLIT_LIST = json.loads((HERE.parents[2] / "backend/cmd/api/testdata/split_reads.json").read_text())
+SPLIT = [request for entry in SPLIT_LIST["either"] for request in entry["requests"]]
+FIRST = SPLIT[0]
+MAIN = ([("GET", request, {}) for entry in SPLIT_LIST["primary"] for request in entry["requests"]]
+        + [("GET", "/v1/account/me", {}), ("GET", "/v1/admin/me", {}), ("POST", "/v1/stations", {})]
+        + [("GET", FIRST, headers) for headers in (
+            {"Signature": "sig1=:AA==:"}, {"Authorization": "Bearer x"}, {"Cookie": "a=b"}, {"Cache-Control": "no-cache"})])
+
+
+def answers(edge: Edge, path, count=40, **kwargs):
+    """Which server answered, and every status that was not 200."""
+    seen = collections.Counter()
+    for _ in range(count):
+        status, _, body = edge.get(APEX, path, **kwargs)
+        seen[body.split(" ")[0] if status == 200 else status] += 1
+    return seen
+
+
+def until(edge: Edge, path, wanted, seconds=15):
+    deadline = time.monotonic() + seconds
+    while (seen := answers(edge, path, 8)) != collections.Counter({wanted: 8}):
+        assert time.monotonic() < deadline, (path, wanted, seen)
+
+
+def check_two_servers(tree: Path):
+    """The files for two servers: who answers what, and either one going away."""
+    peers = tree / "abastevo/peers.caddy"
+    shutil.copy(HERE / "peers/primary.caddy", peers)
+    with Edge(tree, f"abastevo-host-primary-{os.getpid()}") as edge:
+        edge.start_upstreams()
+        edge.start_upstreams("other")
+        edge.wait()
+        time.sleep(1)
+        assert answers(edge, FIRST) == {"api": 30, "other-api": 10}
+        for path in SPLIT:
+            assert set(answers(edge, path, 8)) == {"api", "other-api"}, path
+        for method, path, headers in MAIN:
+            assert "other-api" not in answers(edge, path, 8, method=method, headers=headers), (method, path, headers)
+        assert answers(edge, "/precos/", 8) == {"web": 8}
+        for host in (ADMIN, DEVELOPERS):
+            assert all(edge.get(host, "/v1/stations")[2].startswith("api ") for _ in range(8)), f"{host} is split"
+        bodies = [edge.get(APEX, "/v1/stations", headers={"X-Real-IP": "203.0.113.9"})[2] for _ in range(8)]
+        assert not any("203.0.113.9" in body for body in bodies), "a visitor chooses its address"
+        # The other server dies: not one lost read, also before it is noticed.
+        edge.stop_upstreams("other")
+        assert answers(edge, "/v1/stations") == {"api": 40}
+        edge.start_upstreams("other")
+        time.sleep(5)
+        # It freezes: a read waits at most until the other server answers it.
+        edge.stop_upstreams("other", "STOP")
+        started = time.monotonic()
+        with concurrent.futures.ThreadPoolExecutor(20) as pool:
+            assert set(pool.map(lambda _: edge.get(APEX, "/v1/stations")[0], range(20))) == {200}
+        assert time.monotonic() - started < 8, "a frozen server holds a read longer than the clients wait"
+        edge.stop_upstreams("other", "CONT")
+        time.sleep(8)
+        # This server's API and pages die: reads and pages go on, writes fail.
+        edge.stop_upstreams("stub")
+        assert answers(edge, "/v1/stations") == {"other-api": 40}
+        until(edge, "/precos/", "other-web")
+        assert edge.get(APEX, "/v1/account/me", "POST", {}, "{}")[0] == 502
+    shutil.copy(HERE / "peers/follower.caddy", peers)
+    with Edge(tree, f"abastevo-host-follower-{os.getpid()}") as edge:
+        edge.start_upstreams()
+        edge.start_upstreams("other")
+        edge.wait()
+        time.sleep(1)
+        assert answers(edge, "/v1/stations", 8) == {"api": 8}
+        assert answers(edge, "/precos/", 8) == {"other-web": 8}
+        for method, path, headers in MAIN:
+            assert "api" not in answers(edge, path, 2, method=method, headers=headers), (method, path, headers)
+        edge.stop_upstreams("other")
+        until(edge, "/precos/", "web")
+        assert answers(edge, "/v1/stations", 8) == {"api": 8}
+        for path, wanted in (("/health/ready", "api GET /health/ready"), ("/precos/", "web GET /precos/")):
+            assert docker("exec", edge.name, "wget", "-q", "-O", "-", f"http://127.0.0.1:8081{path}").strip() == wanted
+    shutil.copy(HERE / "peers/alone.caddy", peers)
+    print("PASS: two servers share the reads, one of them writes, and either one can go away")
+
+
+def check_write_hold(edge: Edge):
+    docker("exec", edge.name, "sh", "-c", "mkdir -p /run/abastevo && touch /run/abastevo/hold-writes")
+    status, headers, body = edge.get(APEX, "/v1/account/me", "POST", {}, "{}")
+    assert (status, headers["Retry-After"], headers["Content-Type"]) == (503, "30", "application/json"), (status, body)
+    assert json.loads(body)["error"]["code"] == "request.overloaded"
+    assert edge.get(ADMIN, "/v1/admin/me", "DELETE")[0] == 503
+    assert edge.get(APEX, "/v1/stations")[0] == 200 and edge.get(APEX, "/v1/account/me")[0] == 200
+    docker("exec", edge.name, "rm", "/run/abastevo/hold-writes")
+    assert edge.get(APEX, "/v1/account/me", "POST", {}, "{}")[0] == 200
+    print("PASS: one file holds the writes and nothing else")
+
+
 def main():
     check_text()
+    check_split_list()
     with tempfile.TemporaryDirectory(prefix="abastevo-host-edge-") as directory:
         tree = Path(directory)
         build(tree)
@@ -276,6 +405,8 @@ def main():
             check_edge_ttl(edge)
             check_portal_manifest(edge)
             check_error_log(edge)
+            check_write_hold(edge)
+        check_two_servers(tree)
         check_only_cloudflare(tree)
 
 

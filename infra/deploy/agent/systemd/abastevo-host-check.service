@@ -4,8 +4,9 @@ After=network-online.target k3s.service
 Wants=network-online.target
 
 # Runs as root: it reads the k3s admin kubeconfig, the root-only daily backup
-# directory, the ntfy topic file and the evaluator's ledger (owned by 65532,
-# hence CAP_DAC_READ_SEARCH). It only reads; its one write is its own ledger.
+# directory, the ntfy topic file, the role in the deploy agent's settings and
+# the evaluator's ledger (owned by 65532, hence CAP_DAC_READ_SEARCH). It only
+# reads; its one write is its own ledger.
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 /usr/local/lib/abastevo-deploy-agent/host-check.py
@@ -27,5 +28,7 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 SystemCallArchitectures=native
 UMask=0077
 MemoryMax=256M
-TimeoutStartSec=5min
+# A bad day is slow: every cluster call can wait 60 s and the addresses need
+# three minutes. A run that ends before its notices would tell nobody.
+TimeoutStartSec=8min
 Restart=no

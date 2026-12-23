@@ -1,0 +1,171 @@
+# Two servers
+
+One server holds the **primary** database and does everything. The second one
+follows it: a live copy of the database, the same release, the same files. It
+answers public reads now, and takes over when the first one ends or fails.
+
+Tools: [`infra/deploy/replica`](../../infra/deploy/replica/). Edge files:
+[`infra/caddy/host`](edge-cache.md#host-edge). Release agent and host check of a
+pair: [agent README](../../infra/deploy/agent/README.md#two-servers).
+
+## Who does what
+
+| | Primary | Follower |
+|---|---|---|
+| Database | reads and writes | live copy, read only, some milliseconds behind |
+| API | everything | anonymous reads of `backend/cmd/api/testdata/split_reads.json` |
+| Worker, CronJobs, registry timers | run | wait; they start with the promotion |
+| Photo storage | runs | stopped; its files are copied every two minutes |
+| Pages | served here | only when the primary's web tier is down |
+| Release agent | newest signed release, backup, migrations | the release that the primary runs, after the copy has its migrations |
+
+- **Writes have one place.** Two databases that both accept writes would need
+  conflict rules for every table. Nothing here needs more write capacity.
+- **Nobody is promoted automatically.** With two servers neither can tell a dead
+  neighbour from a broken link, and two primaries would each keep a part of the
+  new writes. A person decides; the command takes seconds.
+- **The copy is asynchronous.** The primary does not wait for the follower, so a
+  slow link never slows a visitor. A primary that dies without warning can take
+  its last moments of writes with it. A planned change loses nothing.
+
+## The link
+
+`link.sh PEER` keeps a TLS 1.3 connection with a pre-shared key over TCP
+(stunnel, `abastevo-link.service`). Only the other server's address reaches its
+ports. Services are lines of `/etc/abastevo-link/services`:
+
+```
+offer db  25432 <ClusterIP of the database>:5432
+offer api 25250 127.0.0.1:30250
+offer web 25251 127.0.0.1:30251
+use   db  25432 10.42.0.1:15432
+use   api 25250 127.0.0.1:29250
+use   web 25251 127.0.0.1:29251
+```
+
+It is not WireGuard, because the provider dropped every UDP packet between the
+two servers for many minutes after a copy of about 800 MB. TCP kept working.
+
+## Settings of each server
+
+- `/etc/abastevo-replica.env` from `replica.env.example`, and
+  `/etc/abastevo-replica.key`, the replication password, equal on both.
+- `/etc/abastevo-sync/`: two keys that the follower uses on the primary. In
+  `authorized_keys` each line has `restrict`, `from=` the other server and one
+  forced command: `ionice -c3 nice -n19 rrsync -ro <files root>`, and
+  `cat /var/lib/abastevo-deploy/current.json`.
+- `/etc/abastevo-deploy/agent.env`: `ABASTEVO_ROLE`, `ABASTEVO_PRIMARY_STATE`,
+  `ABASTEVO_SMOKE_BASE_URL=http://127.0.0.1:8081`.
+- `/etc/caddy/abastevo/peers.caddy`: one of `peers/{alone,primary,follower}.caddy`,
+  changed only by `replica.sh edge ROLE`.
+- The API uses the database of its own server. The Secret
+  `abastevo-usage-database`, key `url`, is `ANPFUEL_USAGE_DATABASE_URL`: the same
+  address with both databases, own server first
+  (`@abastevo-temp-db:5432,10.42.0.1:15432/`), and
+  `target_session_attrs=read-write`.
+- Every Secret and ConfigMap is equal on both servers. **Change it on both on the
+  same day.** `abastevo-replica settings` prints a digest of each; a planned
+  change refuses to start while one differs. They are in no backup: when both
+  servers are lost they are lost.
+
+`replica.sh`, `sync.sh` and `link.sh` are installed as
+`/usr/local/sbin/abastevo-replica`, `abastevo-sync` and `abastevo-link`, by hand
+after a merge.
+
+## Add a follower
+
+1. Host: k3s of the same version and flags with NodePorts on loopback, the host
+   Caddy with its certificates and `peers/follower.caddy`, the tools and units of
+   the operator with the primary's timers disabled. Firewall: SSH, the link ports
+   for the other server, and 443 for the ranges of `cloudflare-ranges.caddy`.
+2. Link, keys and settings above, on both.
+3. Namespace, Secrets and ConfigMaps piped from one server to the other, never
+   written to a disk or a log; manifests with the database, API and storage at 0
+   replicas and the CronJobs suspended. `abastevo-regions` is too large for
+   `kubectl apply`: use `create`.
+4. Primary: `abastevo-replica open`. It adds the replication role, one
+   `pg_hba.conf` line and a slot, and reloads; the database does not restart.
+5. Follower: `abastevo-replica copy`, then API and web tier to 1.
+6. Follower: `abastevo-sync`, `baseline --sha <release>` of the agent, then its
+   timer, the sync timer and the host check.
+7. Primary: `abastevo-replica edge primary`. Undo: `edge alone`.
+
+## Every day
+
+```sh
+abastevo-replica status        # role, delay in bytes and seconds, slots
+cat /var/lib/abastevo-sync/state.json
+```
+
+The slot keeps at most 8 GB for an absent follower. After that it needs a new
+copy; the disk of the primary stays safe.
+
+The follower leaves the reads by itself when its copy is more than ten minutes
+old or lacks a migration. The company portal has about 180,000 files, so a timer
+run never reads them: `COPY_PORTAL=yes` copies each new release, `sync.sh --all`
+copies the present one.
+
+## Planned change of the primary
+
+Reads go on. Writes wait about 25 seconds: the edge answers 503 with
+`Retry-After`, and the app sends its contributions again.
+
+1. The day before: a verified daily backup outside both servers.
+2. New primary: `abastevo-sync --all`, twice; the second run is short.
+3. Operator's computer: `switchover.sh OLD NEW --check`, then without `--check`.
+   It stops the writers, copies the last photos, waits until the new database
+   has the last write of the old one, promotes, turns both edges and makes the
+   old server the follower. Before the promotion any failure puts everything
+   back by itself. After it nothing goes back by itself.
+4. Send a contribution with a photo from a phone.
+5. Point the DNS records to the new server. Until then the old edge forwards.
+6. `abastevo-sync` on the old server, now the follower.
+
+The way back is the same command with the names exchanged.
+
+Each change of an edge file closes connections that are being opened at that
+instant, a window of about 40 ms.
+
+## The primary died
+
+On the follower:
+
+```sh
+abastevo-replica takeover
+```
+
+It refuses while the other server answers. Then point the DNS records here. The
+worker builds the company portal again from the database, about 25 minutes.
+**Never start the old database again as it was**: empty its directory and run
+`abastevo-replica copy` there.
+
+Lost: writes that had not reached the copy, normally milliseconds, and photos of
+the last two minutes. If both servers are gone, use [recovery](recovery.md).
+
+## Leave a server
+
+1. Change the primary, move the DNS records, keep the old server as the follower
+   for two weeks.
+2. Restore one backup of the new server in a test.
+3. New server: `abastevo-replica edge alone`; drop the slot with
+   `abastevo-replica close`.
+4. Old server: stop `abastevo-link`, delete the keys, Secrets and data of
+   Abastevo.
+5. The remaining server is alone: until a new follower exists, a loss of its disk
+   costs up to a day of writes.
+
+## Rehearsed
+
+2026-12-22, a restored copy of the production data on both servers, with 25
+reads and 5 writes per second from outside the change:
+
+| Exercise | Reads | Accepted writes found after it | Writes held |
+|---|---|---|---|
+| Planned, first server to second | 1 950 of 1 950 | 256 of 256 | 28 s |
+| Planned, back | 1 945 of 1 950 | 273 of 273 | 25 s |
+| Planned, back, final tools | 1 950 of 1 950 | 281 of 281 | 23 s |
+| A step failed before the promotion | all | all | undone by itself, 28 s |
+| Primary killed without warning | 1 875 of 1 875 | 267 of 267 | 8 s after the command |
+
+The first copy of 1.4 GB took 37 to 67 seconds. The production change itself has
+not been done.
