@@ -4,6 +4,7 @@ import AnpFuelCore
 
 @MainActor
 struct ReminderControls: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var host: AppStateViewModel
     @ObservedObject var model: PersonalInboxModel
     let input: PersonalInboxModel.Context
@@ -56,7 +57,7 @@ struct ReminderControls: View {
                 FormField(String(localized: "android.reminder_gasoline"), text: $gasoline).keyboardType(.decimalPad)
             }
         }
-        .toggleStyle(.switch)
+        .toggleStyle(SwitchToggleStyle(tint: AbastevoTheme.switchTrack(scheme)))
     }
 
     private func edit() {

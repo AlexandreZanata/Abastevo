@@ -85,6 +85,8 @@ extension AbastevoTheme {
     static func goldAccent(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 1, green: 0.835, blue: 0.31) : Color(red: 0.478, green: 0.353, blue: 0)
     }
+    /// The native thumb is always white, so the dark theme needs a colored track.
+    static func switchTrack(_ scheme: ColorScheme) -> Color { scheme == .dark ? accentLight : ink }
     static let chromeMuted = Color(red: 0.725, green: 0.729, blue: 0.737)
     static let heroNavy = Color(red: 0.024, green: 0.118, blue: 0.173)
     static let heroMint = Color(red: 0.388, green: 0.906, blue: 0.643)
@@ -366,8 +368,7 @@ private struct SwitchRowStyle: ToggleStyle {
                 .accessibilityHidden(true)
             Toggle(isOn: configuration.$isOn) { configuration.label }
                 .labelsHidden()
-                // The native thumb is always white, so the dark theme needs a colored track.
-                .toggleStyle(SwitchToggleStyle(tint: scheme == .dark ? AbastevoTheme.accentLight : AbastevoTheme.ink))
+                .toggleStyle(SwitchToggleStyle(tint: AbastevoTheme.switchTrack(scheme)))
         }
     }
 }
