@@ -16790,22 +16790,28 @@
     "android.claim_code_instructions": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erstelle einen öffentlichen Gist mit diesem Code und sende seine ID."
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Create a public gist containing this code, then submit its ID below."
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crie um gist público com este código e envie o ID abaixo."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Crea un gist público con este código y envía su ID."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstelle einen öffentlichen Gist mit diesem Code und sende seine ID."
           }
         },
         "fr": {
@@ -16818,12 +16824,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "このコードを含む公開gistを作成し、そのIDを送信してください。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opcionalmente, crie um Gist público no GitHub contendo apenas este código e informe o ID abaixo."
           }
         },
         "ru": {
@@ -16896,22 +16896,28 @@
     "android.claim_conflict": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es gibt bereits eine offene Anfrage."
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "There is already an open claim."
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já existe uma claim aberta."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ya hay una solicitud abierta."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gibt bereits eine offene Anfrage."
           }
         },
         "fr": {
@@ -16924,12 +16930,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "すでに開いている申請があります。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Já existe uma solicitação em aberto."
           }
         },
         "ru": {
@@ -17108,22 +17108,28 @@
     "android.claim_empty": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Anfragen."
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No claims yet."
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem claims."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Sin solicitudes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Anfragen."
           }
         },
         "fr": {
@@ -17136,12 +17142,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "申請はありません。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhuma solicitação."
           }
         },
         "ru": {
@@ -17373,22 +17373,28 @@
     "android.claim_open_button": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code anfordern"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Request code"
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir código"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Pedir código"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code anfordern"
           }
         },
         "fr": {
@@ -17401,12 +17407,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "コードを要求"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solicitar código"
           }
         },
         "ru": {
@@ -17426,22 +17426,28 @@
     "android.claim_prove_button": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nachweis senden"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Submit proof"
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar comprovante"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Enviar comprobante"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachweis senden"
           }
         },
         "fr": {
@@ -17454,12 +17460,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "証明を送信"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviar prova"
           }
         },
         "ru": {
@@ -17479,22 +17479,28 @@
     "android.claim_quota": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limit erreicht. Versuche es später erneut."
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Claim limit reached. Try again later."
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite de claims atingido. Tente mais tarde."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Límite alcanzado. Inténtalo más tarde."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limit erreicht. Versuche es später erneut."
           }
         },
         "fr": {
@@ -17507,12 +17513,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "上限に達しました。後でもう一度お試しください。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limite de solicitações atingido. Tente novamente mais tarde."
           }
         },
         "ru": {
@@ -17585,22 +17585,28 @@
     "android.claim_signed_out": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Melde dich an, um dein Beitragsprofil zu beanspruchen oder zu bearbeiten."
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Sign in to claim or edit your contributor profile."
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre na sua conta para reivindicar ou editar seu perfil de contribuidor."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Inicia sesión para reclamar o editar tu perfil de colaborador."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melde dich an, um dein Beitragsprofil zu beanspruchen oder zu bearbeiten."
           }
         },
         "fr": {
@@ -17613,12 +17619,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "コントリビューター プロフィールの申請や編集にはサインインしてください。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entre na sua conta para solicitar reconhecimento ou editar seu perfil de colaborador."
           }
         },
         "ru": {
@@ -17903,22 +17903,28 @@
     "android.claim_withdraw_button": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anfrage zurückziehen"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Withdraw claim"
           }
         },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar claim"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Retirar solicitud"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage zurückziehen"
           }
         },
         "fr": {
@@ -17931,12 +17937,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "申請を取り下げ"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retirar solicitação"
           }
         },
         "ru": {
@@ -19511,52 +19511,52 @@
     "android.contributors_entry_subtitle": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffentliche Profile, GitHub und Rollen"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public profiles, GitHub links and roles"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Perfiles públicos, GitHub y roles"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profils publics, GitHub et rôles"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "公開プロフィール、GitHub、役割"
+            "value": "Profiles, roles and GitHub"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Perfis públicos, GitHub e papéis"
+            "value": "Perfis, funções e GitHub"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfiles, funciones y GitHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile, Rollen und GitHub"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profils, rôles et GitHub"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィール・役割・GitHub"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Публичные профили, GitHub и роли"
+            "value": "Профили, роли и GitHub"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公开资料、GitHub 和角色"
+            "value": "资料、角色与 GitHub"
           }
         }
       }
@@ -58915,53 +58915,52 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Write a comment (up to 280 characters)..."
+            "value": "Write a comment…"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escreva um comentário (até 280 caracteres)..."
+            "value": "Escreva um comentário…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribe un comentario (hasta 280 caracteres)..."
+            "value": "Escribe un comentario…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schreibe einen Kommentar (bis zu 280 Zeichen)..."
+            "value": "Schreibe einen Kommentar…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écrire un commentaire (jusqu'à 280 caractères)..."
+            "value": "Écrire un commentaire…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コメントを入力（最大280文字）..."
+            "value": "コメントを入力…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Напишите комментарий (до 280 символов)..."
+            "value": "Напишите комментарий…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "撰写评论（最多280字）..."
+            "value": "撰写评论…"
           }
         }
-      },
-      "comment": "Android resource: forum_comment_composer_hint"
+      }
     },
     "android.forum_comment_pending_receipt": {
       "extractionState": "manual",
@@ -76961,7 +76960,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem preço para esta estação."
+            "value": "Preço não informado nesta fonte."
           }
         },
         "es": {
@@ -84209,49 +84208,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your data stays accessible without Premium."
+            "value": "Your data stays accessible."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seus dados continuam acessíveis sem o Premium."
+            "value": "Seus dados continuam acessíveis."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus datos siguen accesibles sin Premium."
+            "value": "Tus datos siguen accesibles."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ihre Daten bleiben ohne Premium zugänglich."
+            "value": "Ihre Daten bleiben zugänglich."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vos données restent accessibles sans Premium."
+            "value": "Vos données restent accessibles."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premiumがなくてもデータは利用できます。"
+            "value": "データは引き続き利用できます。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваши данные остаются доступны без Premium."
+            "value": "Ваши данные остаются доступны."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有 Premium 时您的数据仍可访问。"
+            "value": "您的数据仍可访问。"
           }
         }
       }
@@ -84694,53 +84693,52 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Premium plan"
+            "value": "Premium inactive"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum plano Premium"
+            "value": "Premium inativo"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin plan Premium"
+            "value": "Premium inactivo"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kein Premium-Tarif"
+            "value": "Premium inaktiv"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune offre Premium"
+            "value": "Premium inactif"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium プランなし"
+            "value": "Premium 未加入"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет плана Premium"
+            "value": "Premium не активен"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无 Premium 方案"
+            "value": "Premium 未激活"
           }
         }
-      },
-      "comment": "Android resource: premium_status_none"
+      }
     },
     "android.premium_status_paused": {
       "extractionState": "manual",
@@ -84963,49 +84961,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subscribe"
+            "value": "Subscribe to Premium"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assinar"
+            "value": "Assinar Premium"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suscribirse"
+            "value": "Suscribirse a Premium"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abonnieren"
+            "value": "Premium abonnieren"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "S’abonner"
+            "value": "S’abonner à Premium"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "登録する"
+            "value": "Premium に登録"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оформить"
+            "value": "Оформить Premium"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "订阅"
+            "value": "订阅 Premium"
           }
         }
       }
@@ -96005,19 +96003,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search radius for Cheapest near me"
+            "value": "Search radius for \"Cheapest near me\""
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Distância de busca do Mais barato perto de mim"
+            "value": "Distância de busca do \"Mais barato perto de mim\""
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Radio de búsqueda de Más barato cerca de mí"
+            "value": "Radio de búsqueda de \"Más barato cerca de mí\""
           }
         },
         "de": {
@@ -96050,8 +96048,7 @@
             "value": "“查找附近最便宜”的搜索半径"
           }
         }
-      },
-      "comment": "Android resource: settings_nearest_station_radius"
+      }
     },
     "android.settings_nearest_station_radius_option": {
       "extractionState": "manual",
@@ -158895,31 +158892,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Batches accepted by the company: %1$lld · On device: %2$lld"
+            "value": "Position batches: %1$lld accepted by the company, %2$lld on this device"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lotes aceitos pela empresa: %1$lld · No celular: %2$lld"
+            "value": "Lotes de posições: %1$lld aceitos pela empresa, %2$lld no aparelho"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lotes aceptados por la empresa: %1$lld · En el teléfono: %2$lld"
+            "value": "Lotes de posiciones: %1$lld aceptados por la empresa, %2$lld en el dispositivo"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akzeptierte Pakete: %1$lld · Auf dem Gerät: %2$lld"
+            "value": "Positionspakete: %1$lld vom Unternehmen angenommen, %2$lld auf dem Gerät"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lots acceptés par l’entreprise : %1$lld · Sur le téléphone : %2$lld"
+            "value": "Lots de positions : %1$lld acceptés par l’entreprise, %2$lld sur l’appareil"
           }
         },
         "ja": {
@@ -158931,7 +158928,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пакетов принято компанией: %1$lld · На телефоне: %2$lld"
+            "value": "Пакеты позиций: %1$lld принято компанией, %2$lld на устройстве"
           }
         },
         "zh-Hans": {
@@ -162338,49 +162335,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Energy arrival at alternative: %1$@"
+            "value": "Energy arrival at alternative: %1$@%%"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chegada energética na alternativa: %1$@"
+            "value": "Chegada energética na alternativa: %1$@%%"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Llegada energética a la alternativa: %1$@"
+            "value": "Llegada energética a la alternativa: %1$@%%"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Energie bei Ankunft an der Alternative: %1$@"
+            "value": "Energie bei Ankunft an der Alternative: %1$@%%"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrivée énergétique à l’alternative : %1$@"
+            "value": "Arrivée énergétique à l’alternative : %1$@%%"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "代替地点への到着残量: %1$@"
+            "value": "代替地点への到着残量: %1$@%%"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заряд при прибытии к альтернативе: %1$@"
+            "value": "Заряд при прибытии к альтернативе: %1$@%%"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "到达备选点电量：%1$@"
+            "value": "到达备选点电量：%1$@%%"
           }
         }
       }

@@ -12,7 +12,7 @@ struct VehicleEntryCard: View {
     let gap: () -> Void
 
     var body: some View {
-        FormCard {
+        PlainCard {
             HStack(spacing: 12) {
                 TonalBadge(icon: entry.kind.icon)
                 Text(LedgerFormat.amount(entry)).font(.titleMedium).frame(maxWidth: .infinity, alignment: .leading)

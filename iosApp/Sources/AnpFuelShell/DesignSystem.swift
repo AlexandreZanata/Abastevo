@@ -173,7 +173,8 @@ struct AbastevoButtonStyle: ButtonStyle {
             configuration.label
                 .font(.labelLarge)
                 .foregroundStyle(label)
-                .multilineTextAlignment(.center)
+                // A text of two lines starts at the left, as in Compose. The few that Android centers say so themselves.
+                .multilineTextAlignment(.leading)
                 .padding(.horizontal, kind == .outlinedOnHero || kind == .accentOnHero ? 8 : 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: wide ? .infinity : nil, minHeight: 48)

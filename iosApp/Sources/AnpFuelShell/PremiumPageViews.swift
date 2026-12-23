@@ -36,6 +36,7 @@ struct PremiumGuestOverview: View {
                 }
             }
             .rootPageTitle(String(localized: "android.premium_section_title"))
+            .lightsTab(.profile)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -77,6 +78,7 @@ public struct PremiumStoreSheetView: View {
                 PremiumLegalLinks()
             }
             .rootPageTitle(String(localized: "android.premium_section_title"))
+            .lightsTab(.profile)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -162,6 +164,7 @@ struct PremiumManagementView: View {
         }
         .refreshable { await model.refresh() }
         .pageTitle(String(localized: "android.premium_manage"))
+        .lightsTab(.profile)
     }
 
     private var guidance: some View {

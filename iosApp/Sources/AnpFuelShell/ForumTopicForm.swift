@@ -230,6 +230,7 @@ public struct ForumNewTopicSheetView: View {
         NavigationStack {
             form
                 .rootPageTitle(String(localized: "android.forum_new_topic"))
+                .lightsTab(.community)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { if hasDraft { confirmsDiscard = true } else { dismiss() } }
@@ -396,6 +397,7 @@ struct ForumTopicEditSheet: View {
                 .disabled(isLocked)
             }
             .rootPageTitle(String(localized: "android.forum_edit_topic"))
+            .lightsTab(.community)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { if isChanged { confirmsDiscard = true } else { dismiss() } }

@@ -33,7 +33,7 @@ struct RouteTollsRow: View {
 
     var body: some View {
         if let summary = tolls.state.summary {
-            Button(label(summary)) { showsList = true }
+            Button { showsList = true } label: { Text(label(summary)).multilineTextAlignment(.center) }
                 .buttonStyle(.abastevoWideOutlined)
                 .accessibilityIdentifier("map-route-tolls")
                 // The list has to be gone before the page over it can open.
@@ -226,7 +226,9 @@ private struct RouteTollActions: View {
     var body: some View {
         let layout = typeSize.stacksPairs ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Button(String(localized: "android.road_open_calculator")) { open(.calculator) }
+            Button { open(.calculator) } label: {
+                Text(String(localized: "android.road_open_calculator")).multilineTextAlignment(.center)
+            }
                 .buttonStyle(.abastevoWideFilled)
                 .accessibilityIdentifier("route-open-calculator")
             if let owned { expense(owned) }
@@ -235,12 +237,15 @@ private struct RouteTollActions: View {
     }
 
     private func expense(_ owned: [ExpenseVehicle]) -> some View {
-        Button(owned.isEmpty ? String(localized: "android.driver_hub_add_vehicle") : String(localized: "android.road_add_expense")) {
+        Button {
             switch owned.count {
             case 0: open(.garage)
             case 1: open(.expense(vehicleId: owned[0].id, centavos: total))
             default: choosesVehicle = true
             }
+        } label: {
+            Text(owned.isEmpty ? String(localized: "android.driver_hub_add_vehicle") : String(localized: "android.road_add_expense"))
+                .multilineTextAlignment(.center)
         }
         .buttonStyle(.abastevoWideOutlined)
         .accessibilityIdentifier("route-add-expense")

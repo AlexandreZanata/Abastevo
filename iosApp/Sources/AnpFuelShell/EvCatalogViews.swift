@@ -134,6 +134,7 @@ public struct EvTripPlannerSheetView: View {
         NavigationStack {
             EvPlannerContent(app: viewModel, ev: viewModel.evCatalog)
                 .rootPageTitle(String(localized: "android.ev_title"))
+                .lightsTab(.map)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }

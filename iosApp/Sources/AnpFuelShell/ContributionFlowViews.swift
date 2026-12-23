@@ -327,7 +327,7 @@ struct ContributionSheet<Content: View>: View {
             .padding(EdgeInsets(top: 20, leading: 20, bottom: 20, trailing: 20))
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .abastevoDefaults()
@@ -345,7 +345,9 @@ private struct DiscardSheet: View {
         ContributionSheet(title: String(localized: "android.capture_discard_title")) {
             Text(String(localized: "android.capture_discard_body")).font(.bodyLarge).foregroundStyle(AbastevoTheme.muted(scheme))
             Button(String(localized: "android.action_cancel")) { dismiss() }.buttonStyle(.abastevoWideFilled)
-            Button(String(localized: "android.capture_discard_change_station"), role: .destructive, action: discard)
+            Button(role: .destructive, action: discard) {
+                Text(String(localized: "android.capture_discard_change_station")).multilineTextAlignment(.center)
+            }
                 .buttonStyle(.abastevoWideOutlined)
                 .accessibilityIdentifier("discard-draft")
         }
@@ -381,7 +383,7 @@ private struct ResumeCaptureSheet: View {
             }
             .padding(20)
         }
-        .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .privacySensitive()
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled()

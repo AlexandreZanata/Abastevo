@@ -182,7 +182,7 @@ struct ModelSearchSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 24)
         .padding(.bottom, 16)
-        .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .abastevoDefaults()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

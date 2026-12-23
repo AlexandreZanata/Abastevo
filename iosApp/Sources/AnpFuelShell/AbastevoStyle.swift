@@ -328,6 +328,23 @@ private struct FieldUnits: ViewModifier {
     }
 }
 
+/// A white group without a line around it, as the cards of Android's records page.
+struct PlainCard<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    var padding: CGFloat = 16
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: padding == 0 ? 0 : 12, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(padding)
+            .background(scheme == .dark ? Color(hex: 0x1F2023) : AbastevoTheme.paper, in: shape)
+            .clipShape(shape)
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 20, style: .continuous) }
+}
+
 /// White card with even spacing, the shape of Android's account and driver forms.
 struct FormCard<Content: View>: View {
     var spacing: CGFloat = 12
@@ -402,6 +419,60 @@ extension EnvironmentValues {
     }
 }
 
+/// The tab that an inner page belongs to. The bar of the page keeps it lit; most pages belong to none.
+@MainActor
+final class LitTab: ObservableObject {
+    @Published private(set) var tab: AppTab?
+    private var pages: [(id: UUID, tab: AppTab)] = []
+
+    /// A page that comes and the one that leaves are both on the screen for a moment. The newest one counts.
+    func enter(_ id: UUID, _ tab: AppTab) {
+        pages.removeAll { $0.id == id }
+        pages.append((id, tab))
+        self.tab = tab
+    }
+
+    func leave(_ id: UUID) {
+        pages.removeAll { $0.id == id }
+        tab = pages.last?.tab
+    }
+}
+
+private struct LitTabKey: EnvironmentKey {
+    static let defaultValue: LitTab? = nil
+}
+
+extension EnvironmentValues {
+    var litTab: LitTab? {
+        get { self[LitTabKey.self] }
+        set { self[LitTabKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Keeps a tab lit while this page is on top, as Android's `NavigationTab.fromRoute` does for its routes.
+    func lightsTab(_ tab: AppTab?) -> some View { modifier(LightsTab(tab: tab)) }
+}
+
+private struct LightsTab: ViewModifier {
+    @Environment(\.litTab) private var lit
+    @State private var id = UUID()
+    let tab: AppTab?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if let tab { lit?.enter(id, tab) } }
+            .onDisappear { lit?.leave(id) }
+    }
+}
+
+private struct PageTabBar: View {
+    @ObservedObject var lit: LitTab
+    let onSelectTab: (AppTab) -> Void
+
+    var body: some View { AbastevoBottomTabBar(selectedTab: lit.tab, onSelectTab: onSelectTab) }
+}
+
 /// A page whose own fixed button takes the place of the bottom bar, as the price review.
 struct HidesTabBar: PreferenceKey {
     static let defaultValue = false
@@ -415,17 +486,19 @@ struct AbastevoPage<Content: View>: View {
     var place: PagePlace?
     @ViewBuilder let content: () -> Content
     @State private var hidesTabBar = false
+    @State private var lit = LitTab()
 
     var body: some View {
         VStack(spacing: 0) {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onPreferenceChange(HidesTabBar.self) { [$hidesTabBar] in $hidesTabBar.wrappedValue = $0 }
-            if let onSelectTab, !hidesTabBar { AbastevoBottomTabBar(selectedTab: nil, onSelectTab: onSelectTab) }
+            if let onSelectTab, !hidesTabBar { PageTabBar(lit: lit, onSelectTab: onSelectTab) }
         }
         .background((onSelectTab == nil ? Color.clear : AbastevoTheme.ink).ignoresSafeArea())
         .holdsPages(at: place)
         .environment(\.tabOpener, onSelectTab.map { TabOpener(open: $0) })
+        .environment(\.litTab, lit)
         .abastevoDefaults()
     }
 }
@@ -651,11 +724,13 @@ struct ToolRowLabel: View {
     var subtitle: String?
     var trailing = "chevron_right"
     var isDestructive = false
+    /// Gray without one.
+    var iconTint: Color?
 
     var body: some View {
         let danger = AbastevoTheme.error(scheme)
         HStack(spacing: 16) {
-            AbIcon(icon).foregroundStyle(isDestructive ? danger : AbastevoTheme.muted(scheme))
+            AbIcon(icon).foregroundStyle(isDestructive ? danger : iconTint ?? AbastevoTheme.muted(scheme))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.bodyLarge).foregroundStyle(isDestructive ? danger : AbastevoTheme.primary(scheme))
                 if let subtitle {
@@ -679,12 +754,14 @@ struct ToolRow: View {
     var subtitle: String?
     var locked = false
     var isDestructive = false
+    var iconTint: Color?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             ToolRowLabel(
-                icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right", isDestructive: isDestructive
+                icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right",
+                isDestructive: isDestructive, iconTint: iconTint
             )
         }
         .buttonStyle(DisabledAsAndroidStyle())
@@ -982,23 +1059,25 @@ struct SegmentedChoice<Value: Hashable>: View {
     }
 }
 
-/// Pill that is either an action or a choice; a chosen one is solid.
+/// Pill that is either an action or a choice. A chosen one is solid, and one that can still be chosen has a gray label.
 struct PillButton: View {
     @Environment(\.colorScheme) private var scheme
     let title: String
     var icon: String?
     var fuel: FuelProduct?
-    var selected = false
+    /// Nil on an action.
+    var selected: Bool?
     let action: () -> Void
 
     var body: some View {
+        let selected = self.selected == true
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon { AbIcon(icon, size: 18) }
                 if let fuel { FuelIcon(fuel, size: 18) }
                 Text(title).font(.labelLarge)
             }
-            .foregroundStyle(selected ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme))
+            .foregroundStyle(label)
             .padding(.leading, icon == nil && fuel == nil ? 16 : 8)
             .padding(.trailing, 16)
             .frame(minHeight: 32)
@@ -1009,6 +1088,14 @@ struct PillButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var label: Color {
+        switch selected {
+        case true?: return AbastevoTheme.onPrimary(scheme)
+        case false?: return AbastevoTheme.muted(scheme)
+        case nil: return AbastevoTheme.primary(scheme)
+        }
     }
 }
 

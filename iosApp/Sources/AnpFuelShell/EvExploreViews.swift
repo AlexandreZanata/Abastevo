@@ -208,7 +208,9 @@ private struct HomeChargingChoice: View {
     @State private var shown: VehicleRecord?
 
     var body: some View {
-        Button(String(localized: "android.home_charging_action")) { isAsking = true }
+        Button { isAsking = true } label: {
+            Text(String(localized: "android.home_charging_action")).multilineTextAlignment(.center)
+        }
             .buttonStyle(.abastevoWideOutlined)
             .accessibilityIdentifier("home_charging")
             .confirmationDialog(

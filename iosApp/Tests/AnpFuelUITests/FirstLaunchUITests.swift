@@ -79,12 +79,15 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 20))
         capture(app, "station-offline")
         expectBlackBar("station-offline", in: app)
+        expectLitTab("explore", on: "station-offline", in: app)
         // This page is pushed over the station, so its bar holds the system's back button.
         open("android.quality_entry", showing: "android.quality_reports_entry", name: "quality", in: app)
         capture(app, "quality")
         expectBlackBar("quality", in: app)
+        expectLitTab(nil, on: "quality", in: app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(title.waitForExistence(timeout: 10))
+        expectLitTab("explore", on: "station-offline after quality", in: app)
         back(in: app)
         XCTAssertTrue(station.waitForExistence(timeout: 10))
         back(in: app)
@@ -693,6 +696,7 @@ final class FirstLaunchUITests: XCTestCase {
             post.tap()
             XCTAssertTrue(app.buttons[text("android.forum_like")].firstMatch.waitForExistence(timeout: 20))
             captureWithScroll(app, "forum-post", parts: 3)
+            expectLitTab("community", on: "forum-post", in: app)
             let fresh = app.buttons["1 nova resposta"]
             XCTAssertTrue(fresh.waitForExistence(timeout: 10))
             fresh.tap()
@@ -705,6 +709,7 @@ final class FirstLaunchUITests: XCTestCase {
             let withKey = app.buttons[text("android.auth_key_login")].firstMatch
             XCTAssertTrue(withKey.waitForExistence(timeout: 10))
             capture(app, "forum-sign-in-page")
+            expectLitTab(nil, on: "forum-sign-in-page", in: app)
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(withKey.waitForNonExistence(timeout: 10))
             XCTAssertTrue(signIn.waitForExistence(timeout: 10), "Back returns to the topic that asked for the sign-in")
@@ -734,8 +739,10 @@ final class FirstLaunchUITests: XCTestCase {
         visit("android.driver_hub_title", name: "driver", in: app, parts: 2) {
             let shift = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text("android.driver_hub_open_work"))).firstMatch
             reach(shift, in: app)
+            expectLitTab("profile", on: "driver", in: app)
             shift.tap()
             capture(app, "driver-shift")
+            expectLitTab(nil, on: "driver-shift", in: app)
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         visit("android.premium_section_title", name: "premium", id: "profile.premium", in: app, parts: 2)
@@ -880,6 +887,7 @@ final class FirstLaunchUITests: XCTestCase {
         continueAfterFailure = true
         let app = try launchInner()
         page("map-downloads", tab: "map", ["android.map_download"], in: app, parts: 2)
+        expectLitTab("map", on: "map-downloads", in: app)
         page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app, parts: 2)
         page("saved-route", tab: "map", ["android.map_filters", "map.saved", "Abrir · Rota exemplo"], in: app, parts: 2)
         page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
@@ -1641,6 +1649,23 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(ways.count, 1, "\(name) must show one way back")
         captureWithScroll(app, name, parts: parts)
         expectBlackBar(name, in: app)
+    }
+
+    /// The tab that the bar of an inner page keeps lit, as Android's `NavigationTab.fromRoute` does. Nil on a page that
+    /// belongs to no tab. A pushed page needs a moment to take the place of the one before it.
+    @MainActor
+    private func expectLitTab(_ key: String?, on name: String, in app: XCUIApplication) {
+        let tabs = ["explore", "community", "map", "profile"]
+        var lit: [String] = []
+        for _ in 0..<10 {
+            lit = tabs.filter { tab in
+                app.buttons.matching(identifier: text("android.nav_\(tab)")).allElementsBoundByIndex
+                    .contains { $0.isSelected && $0.isHittable }
+            }
+            if lit == [key].compactMap({ $0 }) { return }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTFail("\(name) must light \(key ?? "no tab"), not \(lit)")
     }
 
     /// Page bars are solid black. One without a color of its own lets the page through as gray (86 of 255 over a light

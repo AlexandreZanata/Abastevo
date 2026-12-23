@@ -70,12 +70,16 @@ struct NotificationAccessButton: View {
 
     var body: some View {
         if access == .request {
-            Button(String(localized: "android.weekly_alert_allow")) {
+            Button {
                 Task { access = await NotificationAccess.ask() }
+            } label: {
+                Text(String(localized: "android.weekly_alert_allow")).multilineTextAlignment(.center)
             }
             .buttonStyle(.abastevoWideFilled)
         } else {
-            Button(String(localized: "notifications.open_settings")) { openURL.notificationSettings() }
+            Button { openURL.notificationSettings() } label: {
+                Text(String(localized: "notifications.open_settings")).multilineTextAlignment(.center)
+            }
                 .buttonStyle(.abastevoWideOutlined)
         }
     }

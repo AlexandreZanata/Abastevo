@@ -81,13 +81,14 @@ private struct PrivacyRow: View {
     var icon = "open_in_new"
     var iconTint: Color?
     var titleTint: Color?
+    var titleWeight = Font.Weight.semibold
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Text(title)
-                    .font(.bodyLarge.weight(.semibold))
+                    .font(.bodyLarge.weight(titleWeight))
                     .foregroundStyle(titleTint ?? AbastevoTheme.primary(scheme))
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,7 +236,8 @@ private struct PrivacyAccountData: View {
             PrivacyDivider()
             PrivacyRow(
                 title: String(localized: "android.privacy_external_deletion"),
-                iconTint: AbastevoTheme.error(scheme), titleTint: AbastevoTheme.error(scheme), action: openDeletionGuide
+                iconTint: AbastevoTheme.error(scheme), titleTint: AbastevoTheme.error(scheme), titleWeight: .medium,
+                action: openDeletionGuide
             )
             .accessibilityAddTraits(.isLink)
             if let failure { PrivacyErrorText(text: failure) }

@@ -43,11 +43,14 @@ struct StationsSummaryCard: View {
 /// What a tap on a station does.
 struct StationsNavigateHint: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 8) {
             AbIcon("priority_high")
-            Text(String(localized: "android.stations_tap_to_navigate_hint")).font(.labelLarge)
+            Text(String(localized: "android.stations_tap_to_navigate_hint"))
+                .font(.labelLarge)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .foregroundStyle(AbastevoTheme.primary(scheme))
         .padding(.horizontal, 12)
@@ -163,10 +166,11 @@ struct SearchField: View {
     @Environment(\.colorScheme) private var scheme
     let placeholder: String
     @Binding var text: String
+    var showsIcon = true
 
     var body: some View {
         HStack(spacing: 12) {
-            AbIcon("search").foregroundStyle(AbastevoTheme.muted(scheme))
+            if showsIcon { AbIcon("search").foregroundStyle(AbastevoTheme.muted(scheme)) }
             TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(AbastevoTheme.muted(scheme)))
                 .textFieldStyle(.plain)
                 .font(.bodyLarge)
@@ -183,7 +187,7 @@ struct SearchField: View {
                 .accessibilityLabel(String(localized: "android.map_clear_search"))
             }
         }
-        .padding(.leading, 12)
+        .padding(.leading, showsIcon ? 12 : 16)
         .padding(.trailing, text.isEmpty ? 12 : 0)
         .frame(minHeight: 56)
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(AbastevoTheme.outline(scheme)) }

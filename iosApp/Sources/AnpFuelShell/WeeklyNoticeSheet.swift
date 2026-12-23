@@ -47,7 +47,7 @@ struct WeeklyNoticeSheet: View {
                 .buttonStyle(.abastevoWideOutlined)
         }
         .padding([.horizontal, .bottom], 20)
-        .abastevoScreen()
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .task { await load() }

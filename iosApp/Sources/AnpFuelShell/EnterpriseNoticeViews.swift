@@ -141,8 +141,11 @@ private struct EnterpriseNoticeCard: View {
             }
             .accessibilityElement(children: .combine)
             if notice.isUnread {
-                Button(isUnconfirmed ? String(localized: "android.enterprise_notices_read_again") : String(localized: "android.enterprise_notices_read"),
-                       action: read)
+                Button(action: read) {
+                    Text(isUnconfirmed ? String(localized: "android.enterprise_notices_read_again")
+                         : String(localized: "android.enterprise_notices_read"))
+                        .multilineTextAlignment(.center)
+                }
                     .accessibilityIdentifier("enterprise-notice-read")
             }
         }

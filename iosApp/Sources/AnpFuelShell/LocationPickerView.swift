@@ -55,6 +55,7 @@ private struct LocationPicker: View {
                 WeekPickerSheetView(viewModel: viewModel, inSheet: true).abastevoDefaults()
             }
             .rootPageTitle(String(localized: "android.location_picker_title"))
+            .lightsTab(viewModel.selectedTab == .map ? .map : nil)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { PageBackButton(action: back) }
             }
@@ -77,7 +78,7 @@ private struct LocationPicker: View {
                     SearchField(
                         placeholder: state == nil ? String(localized: "android.location_search_state_hint")
                             : String(localized: "android.location_search_municipality_hint"),
-                        text: $query
+                        text: $query, showsIcon: false
                     )
                     if let failure { failed(failure) }
                     if state != nil || !states.isEmpty {

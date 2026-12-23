@@ -9,7 +9,9 @@ struct HomeChargingAction: View {
     @State private var isOpen = false
 
     var body: some View {
-        Button(String(localized: "android.home_charging_action")) { isOpen = true }
+        Button { isOpen = true } label: {
+            Text(String(localized: "android.home_charging_action")).multilineTextAlignment(.center)
+        }
             .buttonStyle(.abastevoWideOutlined)
             .accessibilityIdentifier("home_charging")
             .sheet(isPresented: $isOpen) {
@@ -52,7 +54,7 @@ struct HomeChargingSheet: View {
                 HomeChargingContent(state: $state, vehicle: vehicle) { isPicking = true }
             }
         }
-        .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .abastevoDefaults()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

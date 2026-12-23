@@ -176,7 +176,7 @@ struct OfferCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(text).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
                 if let price { Text(price).font(.text(15, bold: true)) }
-                Button(actionLabel, action: action).buttonStyle(.abastevoWideFilled)
+                Button(action: action) { Text(actionLabel).multilineTextAlignment(.center) }.buttonStyle(.abastevoWideFilled)
             }
             .padding(.trailing, 12)
         }

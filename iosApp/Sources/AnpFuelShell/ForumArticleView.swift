@@ -51,6 +51,7 @@ public struct ForumPostDetailView: View {
             }
         }
         .pageTitle(String(localized: "android.forum_detail_title"))
+        .lightsTab(.community)
         .toolbar { barItems }
         .onFirstAppear { safety.dismissNotice() }
         .modifier(ForumArticleReads(viewModel: viewModel, safety: safety, discussion: discussion))

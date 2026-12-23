@@ -46,6 +46,7 @@ public struct MapDownloadsSheetView: View {
                     .accessibilityIdentifier("map.downloads.done")
             }
             .rootPageTitle(String(localized: "android.map_downloads"))
+            .lightsTab(.map)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

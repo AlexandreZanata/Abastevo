@@ -104,6 +104,7 @@ public struct StationDetailSheetView: View {
                 StationRouteCover(viewModel: viewModel, station: request.station, target: request.target)
             }
             .rootPageTitle(String(localized: "android.station_profile_title"))
+            .lightsTab(viewModel.selectedTab == .map ? .map : .explore)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -538,6 +539,7 @@ struct StationCommunityPriceCard: View {
 @MainActor
 struct StationOfficialPriceCard: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var dossier: StationDossierModel
     let page: StationPageState
@@ -568,14 +570,17 @@ struct StationOfficialPriceCard: View {
              : String(format: String(localized: "android.stations_collected_at_label"), AnpWeekText.day(row.collectedOn)))
             .font(.bodyLarge)
         let week = AnpWeekText.range(startIso: row.surveyStart, endIso: row.surveyEnd)
-        HStack(spacing: 4) {
+        HStack(alignment: .top, spacing: 4) {
             AbIcon("date_range", size: 24)
-            Text(String(format: String(localized: "android.source_badge_anp_dated"), week)).font(.labelLarge)
+            Text(String(format: String(localized: "android.source_badge_anp_dated"), week))
+                .font(.labelLarge)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .foregroundStyle(AbastevoTheme.primary(scheme))
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AbastevoTheme.cardBorder(scheme)) }
+        // Android raises this badge by one step, which darkens its white a little.
+        .background(AbastevoTheme.primary(scheme).opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(format: String(localized: "android.a11y_source_badge_anp_dated"), week))
         if AnpOfficialRules.isStale(weekEndIso: row.surveyEnd, todayIso: AnpCalendar.localTodayIso()) {

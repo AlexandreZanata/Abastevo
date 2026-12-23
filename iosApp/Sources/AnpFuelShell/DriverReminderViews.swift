@@ -101,7 +101,7 @@ private struct ReminderSheet<Content: View>: View {
             .disabled(isBusy)
         }
         .scrollDismissesKeyboard(.interactively)
-        .abastevoScreen()
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .abastevoDefaults()
         .interactiveDismissDisabled(isBusy)
         .presentationDetents([.medium, .large])

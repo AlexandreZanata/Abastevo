@@ -58,6 +58,7 @@ public struct SavedPlacesSheetView: View {
                     .accessibilityIdentifier("saved.back")
             }
             .rootPageTitle(String(localized: "android.map25_title"))
+            .lightsTab(.map)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

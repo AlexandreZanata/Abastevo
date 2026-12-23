@@ -367,12 +367,12 @@ private struct ContributionUnnamedPrice: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(format: String(localized: "android.capture_ignore_price"), ReaisField.sign + " " + shown))
             }
-            FlowRow(spacing: 8, lineSpacing: 0) {
+            FlowRow(spacing: 8, lineSpacing: 8) {
                 ForEach(suggestions) { fuel in
-                    PillButton(title: fuel.localizedName) { pick(fuel) }.accessibilityIdentifier("suggest-" + fuel.rawValue)
+                    suggestion(fuel.localizedName) { pick(fuel) }.accessibilityIdentifier("suggest-" + fuel.rawValue)
                 }
                 if hasMore {
-                    PillButton(title: String(localized: "android.capture_other_fuel"), action: other)
+                    suggestion(String(localized: "android.capture_other_fuel"), action: other)
                         .accessibilityIdentifier("suggest-other")
                 }
             }
@@ -384,6 +384,33 @@ private struct ContributionUnnamedPrice: View {
         .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(AbastevoTheme.primary(scheme), lineWidth: 2) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("unnamed-price")
+    }
+
+    /// Android's outlined button with round ends.
+    private func suggestion(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(ContributionSuggestionStyle())
+    }
+}
+
+private struct ContributionSuggestionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Label(configuration: configuration) }
+
+    private struct Label: View {
+        @Environment(\.colorScheme) private var scheme
+        @Environment(\.isEnabled) private var isEnabled
+        let configuration: ButtonStyleConfiguration
+
+        var body: some View {
+            configuration.label
+                .font(.labelLarge)
+                .foregroundStyle(AbastevoTheme.primary(scheme))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
+                .overlay { Capsule().strokeBorder(AbastevoTheme.primary(scheme), lineWidth: 1.5) }
+                .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.45))
+                .contentShape(Capsule())
+        }
     }
 }
 
@@ -522,11 +549,13 @@ private struct ContributionPhotoPage: View {
                         flow.read(cut: cut)
                         #endif
                     }
-                    Button(String(localized: "android.capture_read_again")) {
+                    Button {
                         dismiss()
                         #if canImport(Vision) && canImport(ImageIO)
                         flow.readAgain()
                         #endif
+                    } label: {
+                        Text(String(localized: "android.capture_read_again")).multilineTextAlignment(.center)
                     }
                     .buttonStyle(.abastevoWideOutlined)
                     .disabled(!flow.isEditable)

@@ -67,6 +67,7 @@ struct ChargingCommunityView: View {
             }
         }
         .pageTitle(String(localized: "android.charging_community_title"))
+        .lightsTab(app.selectedTab == .map ? .map : nil)
         .task(id: input) {
             if input.active { await model.load(app) }
         }

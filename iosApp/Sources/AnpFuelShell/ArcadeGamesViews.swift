@@ -181,7 +181,7 @@ private struct ArcadeButtonLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             AbIcon(icon, size: 20)
-            Text(title)
+            Text(title).multilineTextAlignment(.center)
         }
     }
 }

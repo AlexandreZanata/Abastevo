@@ -23,7 +23,7 @@ public struct WeekPickerSheetView: View {
                 .padding(.top, 24)
                 AnpWeekPickerContent(app: viewModel, anp: viewModel.anpSurvey, chosen: { dismiss() })
             }
-            .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+            .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
             .weekDownloadDialog(viewModel.anpSurvey)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)

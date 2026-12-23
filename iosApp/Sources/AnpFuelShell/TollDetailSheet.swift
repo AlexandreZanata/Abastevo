@@ -145,6 +145,7 @@ private struct TollHelpButton: View {
                     Text(String(
                         format: String(localized: "android.road_help"), phone.replacingOccurrences(of: " ", with: "\u{00A0}")
                     ))
+                    .multilineTextAlignment(.center)
                 }
             }
             .buttonStyle(.abastevoWideFilled)

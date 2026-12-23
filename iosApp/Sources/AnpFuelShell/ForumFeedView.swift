@@ -64,6 +64,7 @@ public struct ForumFeedSheetView: View {
         NavigationStack {
             page
                 .rootPageTitle(String(localized: "android.forum_screen_title"))
+                .lightsTab(.community)
                 .toolbar { barItems }
                 .navigationDestination(item: $opened) { ForumPostDetailView(viewModel: viewModel, post: $0.post) }
                 .pageCover(isPresented: $showNewDraft) { ForumNewTopicSheetView(viewModel: viewModel, categories: categories) }
@@ -240,6 +241,7 @@ public struct ForumFeedSheetView: View {
                             ForEach(draft.comments.filter(\.isOwn)) { Text($0.body) }
                         }
                         .pageTitle(String(localized: "forum.local_draft"))
+                        .lightsTab(.community)
                     }
                     .buttonStyle(.abastevoText)
                 }

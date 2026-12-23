@@ -146,9 +146,16 @@ struct LedgerHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Button { viewModel.activeSheet = .driverHub } label: {
-                        Text(String(localized: "android.driver_hub_title")).frame(maxWidth: .infinity)
+                        Text(String(localized: "android.driver_hub_title"))
+                            .font(.labelLarge)
+                            .foregroundStyle(AbastevoTheme.primary(scheme))
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .overlay { Capsule().strokeBorder(AbastevoTheme.outline(scheme)) }
+                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.abastevoOutlined)
+                    .buttonStyle(.plain)
                     if checkingSlot {
                         SkeletonGroup {
                             SkeletonCard(height: 150)
@@ -387,13 +394,15 @@ private struct VehicleRecordsView: View {
                     quickAction("receipt_long", String(localized: "android.ledger_entry_add_expense"), .expense)
                 }
                 if let scope = ledger.estimateScope {
-                    FormCard {
+                    PlainCard {
                         LedgerEstimateEditor(ledger: ledger, vehicleId: vehicle.id, scope: scope)
                             .id(EstimateID(scope: scope, vehicleId: vehicle.id))
                     }
                 }
-                RowsCard {
-                    ToolRow(icon: "date_range", title: String(localized: "android.monthly_open")) { page = .month }
+                PlainCard(padding: 0) {
+                    ToolRow(
+                        icon: "date_range", title: String(localized: "android.monthly_open"), iconTint: AbastevoTheme.primary(scheme)
+                    ) { page = .month }
                     AbastevoTheme.divider(scheme).frame(height: 1).padding(.horizontal, 16)
                     ToolRow(icon: "restart_alt", title: String(localized: "android.ledger_entry_reset"), isDestructive: true) {
                         confirmsNewSegment = true

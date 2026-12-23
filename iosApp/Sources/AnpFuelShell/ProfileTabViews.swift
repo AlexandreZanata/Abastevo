@@ -285,6 +285,7 @@ public struct DriverHubSheetView: View {
             }
             .environment(\.groupTitleFont, .titleMedium)
             .rootPageTitle(String(localized: "android.driver_hub_title"))
+            .lightsTab(.profile)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -340,12 +341,12 @@ public struct DriverHubSheetView: View {
     private func expenses(_ vehicle: VehicleRecord) -> some View {
         SettingsGroup(title: String(localized: "android.driver_hub_register_group")) {
             row("local_gas_station", String(localized: "android.driver_hub_quick_refuel"),
-                String(localized: "android.driver_hub_quick_refuel_body")) {
+                String(localized: "android.driver_hub_quick_refuel_body"), tint: AbastevoTheme.primary(scheme)) {
                 LedgerEntryEditorView(viewModel: viewModel, ledger: viewModel.ledger, existing: nil, vehicleId: vehicle.id)
             }
             RowDivider().padding(.horizontal, 16)
             row("ev_station", String(localized: "android.driver_hub_quick_charge"),
-                String(localized: "android.driver_hub_quick_charge_body")) {
+                String(localized: "android.driver_hub_quick_charge_body"), tint: AbastevoTheme.primary(scheme)) {
                 LedgerEntryEditorView(
                     viewModel: viewModel, ledger: viewModel.ledger, existing: nil, vehicleId: vehicle.id, kind: .charge
                 )
@@ -391,9 +392,10 @@ public struct DriverHubSheetView: View {
     }
 
     private func row<Destination: View>(
-        _ icon: String, _ title: String, _ subtitle: String?, @ViewBuilder destination: @escaping () -> Destination
+        _ icon: String, _ title: String, _ subtitle: String?, tint: Color? = nil,
+        @ViewBuilder destination: @escaping () -> Destination
     ) -> some View {
-        NavigationLink(destination: destination) { ToolRowLabel(icon: icon, title: title, subtitle: subtitle) }
+        NavigationLink(destination: destination) { ToolRowLabel(icon: icon, title: title, subtitle: subtitle, iconTint: tint) }
             .buttonStyle(.plain)
     }
 }

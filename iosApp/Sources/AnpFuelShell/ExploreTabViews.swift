@@ -683,7 +683,7 @@ private struct VehicleTankCarousel: View {
             } label: {
                 HStack(spacing: 8) {
                     if pendingRouteID == row.id { ProgressView().tint(AbastevoTheme.ink) }
-                    Text(String(localized: "android.home_tank_fill_cost_go_to_station"))
+                    Text(String(localized: "android.home_tank_fill_cost_go_to_station")).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
             }
