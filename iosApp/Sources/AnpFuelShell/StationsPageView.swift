@@ -17,6 +17,7 @@ struct StationsPageView: View {
     @State private var pending: UUID?
     @State private var issue: String?
     @State private var showWeeks = false
+    @StateObject private var connection = ConnectionWatch()
 
     private var product: FuelProduct { app.snapshot.selectedFuel }
 
@@ -40,6 +41,9 @@ struct StationsPageView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
+                    if app.isOfflineSimulation || !connection.isOnline {
+                        StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+                    }
                     Text(String(localized: "android.history_fuel_product_label"))
                         .font(.titleSmall)
                         .foregroundStyle(AbastevoTheme.muted(scheme))
@@ -47,36 +51,14 @@ struct StationsPageView: View {
                         cancelLookup()
                         app.selectFuel(fuel)
                     }
-                    if let city = scope.city {
-                        SearchField(placeholder: String(localized: "android.stations_search_placeholder"), text: $query)
-                        summary(city)
-                        if anp.hasHomeStatus { AnpSyncStatusView(anp: anp) }
-                        official(city)
-                    } else {
-                        EmptyStateCard(
-                            icon: "location_on_outlined",
-                            message: String(localized: "android.home_no_location_message"),
-                            hint: String(localized: "android.home_no_location_hint"),
-                            actionLabel: String(localized: "android.onboarding_setup_manual")
-                        ) { app.activeSheet = .locationPicker }
-                    }
+                    cityContent
                     StationDirectorySection(viewModel: app, query: query) { details = $0 }
-                    Button { app.activeSheet = .suggestStation } label: {
-                        Text(String(localized: "android.suggest_open_action")).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.abastevoOutlined)
-                    Button { app.activeSheet = .masterFaq } label: {
-                        Text(String(localized: "android.master_explore_open")).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.abastevoOutlined)
-                    Button { app.activeSheet = .qualityReports } label: {
-                        Text(String(localized: "explore.quality")).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.abastevoOutlined)
+                    links
                 }
                 .frame(maxWidth: 820)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable {
@@ -102,7 +84,11 @@ struct StationsPageView: View {
         }
         .onChange(of: anp.displayStations) { _, _ in cancelLookup() }
         .onChange(of: phase) { _, state in if state == .background { cancelLookup() } }
-        .onDisappear { cancelLookup() }
+        .onAppear { connection.start() }
+        .onDisappear {
+            cancelLookup()
+            connection.stop()
+        }
         .sheet(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: app, inSheet: true).abastevoDefaults() }
         .pageCover(item: $details) { StationDetailSheetView(viewModel: app, station: $0) }
         .pageCover(item: $route) { NativeRouteSheetView(viewModel: app, station: $0) }
@@ -112,46 +98,53 @@ struct StationsPageView: View {
         }
     }
 
-    private func summary(_ city: Municipality) -> some View {
-        EnergiaCard {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(String(localized: "android.stations_list_summary"))
-                    .font(.labelMedium)
-                    .foregroundStyle(AbastevoTheme.muted(scheme))
-                Text(city.displayTitle).font(.titleLarge)
-                HStack(spacing: 8) {
-                    FuelIcon(product, size: 20)
-                    Text(product.localizedName).font(.bodyLarge)
-                }
-                Text(String(format: String(localized: "android.stations_summary_order"), String(localized: "android.stations_sort_by_price")))
-                    .font(.bodySmall)
-                    .foregroundStyle(AbastevoTheme.muted(scheme))
-            }
-            .accessibilityElement(children: .combine)
-            RowDivider()
-            AnpPriceAlertToggle(anp: anp, fuel: product)
+    @ViewBuilder
+    private var cityContent: some View {
+        if let city = scope.city {
+            SearchField(placeholder: String(localized: "android.stations_search_placeholder"), text: $query)
+            StationsSummaryCard(city: city, product: product)
+            if anp.hasHomeStatus { AnpSyncStatusView(anp: anp) }
+            official(city)
+        } else {
+            EmptyStateCard(
+                icon: "location_on_outlined",
+                message: String(localized: "android.home_no_location_message"),
+                hint: String(localized: "android.home_no_location_hint"),
+                actionLabel: String(localized: "android.onboarding_setup_manual")
+            ) { app.activeSheet = .locationPicker }
         }
+    }
+
+    @ViewBuilder
+    private var links: some View {
+        Button(String(localized: "android.suggest_open_action")) { app.activeSheet = .suggestStation }.buttonStyle(.abastevoWideOutlined)
+        Button(String(localized: "android.master_explore_open")) { app.activeSheet = .masterFaq }.buttonStyle(.abastevoWideOutlined)
+        Button(String(localized: "explore.quality")) { app.activeSheet = .qualityReports }.buttonStyle(.abastevoWideOutlined)
     }
 
     @ViewBuilder
     private func official(_ city: Municipality) -> some View {
         if anp.displayManifest == nil {
-            EmptyStateCard(
-                icon: "calendar_month_outlined",
-                message: String(localized: "android.home_empty_message"),
-                hint: String(localized: "android.home_empty_hint"),
-                actionLabel: String(localized: "android.home_choose_survey_week")
-            ) { app.activeSheet = .weekPicker }
+            if anp.firstSurvey.holdsCityChoice {
+                FirstSurveyStatus(survey: anp.firstSurvey, retry: { anp.firstRun.retry() }, chooseWeek: { showWeeks = true })
+            } else {
+                EmptyStateCard(
+                    icon: "calendar_month_outlined",
+                    message: String(localized: "android.home_empty_message"),
+                    hint: String(localized: "android.home_empty_hint"),
+                    actionLabel: String(localized: "android.home_choose_survey_week")
+                ) { showWeeks = true }
+            }
+        } else if anp.needsStationDetail, anp.isSyncing {
+            StationsSkeleton()
         } else if anp.needsStationDetail {
             EmptyStateCard(message: String(localized: "android.stations_download_prompt"))
-            Button { anp.loadStationDetail(for: city, explicit: true) } label: {
-                Text(String(localized: "android.stations_download_action")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.abastevoFilled)
-            .disabled(anp.isSyncing || anp.isLoadingCatalog || scope.offline)
+            Button(String(localized: "android.stations_download_action")) { anp.loadStationDetail(for: city, explicit: true) }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(anp.isLoadingCatalog || scope.offline)
             if scope.offline { Text(String(localized: "anp.sync.offline")).font(.bodySmall) }
         } else if anp.readingStations {
-            ProgressView().frame(maxWidth: .infinity)
+            StationsSkeleton()
         } else {
             stationRows(city: city)
         }
@@ -167,36 +160,21 @@ struct StationsPageView: View {
             EmptyStateCard(message: String(format: String(localized: "android.stations_search_no_match"), query))
         } else {
             nearestControls
-            HStack(spacing: 8) {
-                AbIcon("info", size: 18)
-                Text(String(localized: "android.stations_tap_to_navigate_hint")).font(.titleSmall)
-            }
-            .foregroundStyle(AbastevoTheme.primary(scheme))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .background(AbastevoTheme.cardBackground(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            StationsNavigateHint()
             if scope.offline { Text(String(localized: "stations.nearby.cached")).font(.bodySmall) }
+            AnpSourceLink()
             ForEach(Array(shown.prefix(limit).enumerated()), id: \.offset) { _, row in
-                StationPriceCard(
-                    name: row.displayName,
-                    brand: row.brand.map { String(format: String(localized: "android.stations_brand_label"), $0) },
-                    address: row.address,
-                    price: AnpPriceRounding.formatBrl(milli: row.priceMilli, locale: .current),
-                    footnote: row.collectedOnIso.map { String(format: String(localized: "android.stations_collected_at_label"), AnpWeekText.day($0)) }
-                        ?? String(localized: "android.station_detail_unknown_date")
-                ) {
+                AnpStationRow(row: row) {
                     cancelLookup()
                     details = seed(row, city: city)
                 }
                 .onAppear { app.engagement.sawPrices() }
             }
             if shown.count > limit {
-                Button { limit += 30 } label: {
-                    Text(String(localized: "android.feed_load_more")).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.abastevoOutlined)
+                Button(String(localized: "android.feed_load_more")) { limit += 30 }.buttonStyle(.abastevoWideOutlined)
             }
+            GeocodingAttribution().padding(.top, 12)
+            EnergiaCard { AnpPriceAlertToggle(anp: anp, fuel: product) }
         }
     }
 
@@ -209,11 +187,11 @@ struct StationsPageView: View {
                 if pending == nil { AbIcon("my_location", size: 20) } else { ProgressView() }
                 Text(pending == nil ? String(localized: "android.stations_nearest_action") : String(localized: "android.action_cancel"))
             }
-            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.abastevoFilled)
+        .buttonStyle(.abastevoWideFilled)
         .disabled(scope.owner == nil)
-        if let issue { Text(issue).font(.bodyMedium) }
+        .padding(.top, 4)
+        if let issue { Text(issue).font(.bodyMedium).foregroundStyle(AbastevoTheme.primary(scheme)) }
     }
 
     private func localMatches(_ row: AnpStationWeekPrice, city: Municipality) -> [StationRecord] {
@@ -294,238 +272,5 @@ struct StationsPageView: View {
             return
         }
         route = selection.1
-    }
-}
-
-/// Station row: brand mark, identity and the price on the right.
-struct StationPriceCard: View {
-    @Environment(\.colorScheme) private var scheme
-    let name: String
-    var brand: String?
-    let address: String
-    let price: String?
-    var footnote: String?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .top, spacing: 12) {
-                AbastevoMark(size: 28).frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(name).font(.titleMedium).foregroundStyle(AbastevoTheme.primary(scheme))
-                    if let brand { Text(brand).font(.bodyMedium) }
-                    if !address.isEmpty { Text(address).font(.bodyMedium) }
-                    if let footnote { Text(footnote).font(.bodySmall) }
-                }
-                .foregroundStyle(AbastevoTheme.muted(scheme))
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let price {
-                    Text(price).font(.titleMedium).foregroundStyle(AbastevoTheme.primary(scheme)).fixedSize()
-                }
-            }
-            .padding(16)
-            .background(AbastevoTheme.cardBackground(scheme))
-            .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
-/// Outlined search field with a leading icon.
-struct SearchField: View {
-    @Environment(\.colorScheme) private var scheme
-    let placeholder: String
-    @Binding var text: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            AbIcon("search").foregroundStyle(AbastevoTheme.muted(scheme))
-            TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(AbastevoTheme.muted(scheme)))
-                .textFieldStyle(.plain)
-                .font(.bodyLarge)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    AbIcon("close", size: 20)
-                        .foregroundStyle(AbastevoTheme.muted(scheme))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "android.map_clear_search"))
-            }
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, text.isEmpty ? 12 : 0)
-        .frame(minHeight: 56)
-        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(AbastevoTheme.outline(scheme)) }
-    }
-}
-
-/// Opt-in notice when the week's official price of one fuel falls.
-private struct AnpPriceAlertToggle: View {
-    @ObservedObject var anp: AnpSurveyModel
-    let fuel: FuelProduct
-    @State private var problem: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: Binding(
-                get: { anp.isAlertEnabled(fuel) },
-                set: { enabled in
-                    Task {
-                        let allowed = await anp.setAlert(fuel, enabled: enabled)
-                        problem = enabled && !allowed ? String(localized: "anp.alert.settings_permission") : nil
-                    }
-                }
-            )) {
-                Text(String(localized: "anp.alert.toggle", defaultValue: "Notify me when the ANP price for \(fuel.localizedName) falls"))
-                    .font(.bodyMedium)
-            }
-            if let problem { Text(problem).font(.bodySmall).foregroundStyle(.orange) }
-        }
-    }
-}
-
-/// Every public station of the city, with the current community price of the chosen fuel.
-@MainActor
-private struct StationDirectorySection: View {
-    @ObservedObject var viewModel: AppStateViewModel
-    @Environment(\.colorScheme) private var scheme
-    @StateObject private var search = StationCatalogSearchModel()
-    let query: String
-    let open: (StationRecord) -> Void
-
-    init(viewModel: AppStateViewModel, query: String, open: @escaping (StationRecord) -> Void) {
-        self.viewModel = viewModel
-        self.query = query
-        self.open = open
-    }
-
-    private var scope: StationCatalogSearchModel.Scope {
-        search.activeScope(for: query, on: viewModel)
-    }
-
-    var body: some View {
-        let searching = !scope.query.isEmpty
-        let current = search.isCurrent(scope)
-        let rows = searching ? (current ? viewModel.sortStationRows(search.rows) : []) : viewModel.sortedStations
-        VStack(alignment: .leading, spacing: 12) {
-            if viewModel.selectedMunicipality != nil {
-                Text(String(localized: "android.server_stations_title"))
-                    .font(.titleMedium)
-                    .accessibilityAddTraits(.isHeader)
-                sortMenu
-                status(searching: searching, current: current, isEmpty: rows.isEmpty)
-                if !searching, let cachedAt = viewModel.directoryCachedAt {
-                    Text(viewModel.cachedLabel(cachedAt)).font(.bodySmall).foregroundStyle(.orange)
-                }
-                if viewModel.sortOrder == .distance && viewModel.recentMapCoordinate(at: .now) == nil {
-                    Text(String(localized: "explore.stations.sort_by_location")).font(.bodySmall)
-                }
-                ForEach(rows) { station in row(station) }
-                more(searching: searching, current: current)
-            }
-        }
-        .task(id: scope) {
-            guard searching else { return }
-            await search.load(scope, host: viewModel, reset: true, debounce: true)
-        }
-    }
-
-    private var sortMenu: some View {
-        Menu {
-            Picker(String(localized: "android.home_filter_title"), selection: $viewModel.sortOrder) {
-                ForEach(StationSortOrder.allCases) { order in
-                    Text(order.localizedLabel).tag(order)
-                }
-            }
-        } label: {
-            SelectorCard(title: viewModel.sortOrder.localizedLabel) {
-                AbIcon("filter_list").foregroundStyle(AbastevoTheme.muted(scheme))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "android.home_filter_title"))
-        .accessibilityValue(viewModel.sortOrder.localizedLabel)
-    }
-
-    @ViewBuilder
-    private func status(searching: Bool, current: Bool, isEmpty: Bool) -> some View {
-        if searching {
-            if !current || search.isLoading {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if let failure = search.failure {
-                if search.showsLoadedFallback && !isEmpty {
-                    Text(String(localized: "station.directory.loaded_matches")).font(.bodySmall)
-                } else if failure == .httpStatus(400, "station.bad-cursor") {
-                    Text(String(localized: "station.directory.cursor_invalid")).font(.bodySmall)
-                } else {
-                    Text(String(localized: "explore.stations.unavailable")).font(.bodyMedium)
-                }
-            } else if isEmpty {
-                Text(String(localized: "explore.stations.no_match")).font(.bodyMedium)
-            }
-        } else if viewModel.stationReadState == .loading {
-            ProgressView().frame(maxWidth: .infinity)
-        } else if viewModel.stationReadState == .unavailable {
-            Text(String(localized: "explore.stations.unavailable")).font(.bodyMedium)
-            retry { viewModel.reloadCityData() }
-        } else if isEmpty {
-            Text(String(localized: "explore.stations.no_match")).font(.bodyMedium)
-        }
-    }
-
-    @ViewBuilder
-    private func more(searching: Bool, current: Bool) -> some View {
-        if searching {
-            if current, let failure = search.failure {
-                let staleCursor = failure == .httpStatus(400, "station.bad-cursor")
-                retry {
-                    Task { await search.load(scope, host: viewModel, reset: staleCursor || search.cursor == nil) }
-                }
-                .disabled(search.isLoading)
-            } else if current, !search.isLoading, search.cursor != nil {
-                next { Task { await search.load(scope, host: viewModel, reset: false) } }
-            }
-        } else {
-            if viewModel.stationPageUnavailable {
-                Text(String(localized: "explore.stations.next_failed")).font(.bodySmall)
-            }
-            if viewModel.isLoadingMoreStations {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if viewModel.nextStationCursor != nil {
-                next { Task { await viewModel.loadMoreStations() } }
-            }
-        }
-    }
-
-    private func retry(_ action: @escaping () -> Void) -> some View {
-        Button(String(localized: "android.feed_retry"), action: action).buttonStyle(.abastevoText)
-    }
-
-    private func next(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(String(localized: "explore.stations.load_more")).frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.abastevoOutlined)
-    }
-
-    private func row(_ station: StationRecord) -> some View {
-        let price = viewModel.communityObservation(stationId: station.id, product: viewModel.snapshot.selectedFuel)
-        return StationPriceCard(
-            name: station.name,
-            brand: station.ownerPromotionText,
-            address: [station.address, station.neighborhood].filter { !$0.isEmpty }.joined(separator: " – "),
-            price: price.map { AbastevoTheme.formatBrlMilli($0.amountMilli) },
-            footnote: price.map {
-                String(localized: "station.price.confirmations_short", defaultValue: "Confirmations: \($0.confirmations.formatted())")
-            }
-        ) { open(station) }
     }
 }
