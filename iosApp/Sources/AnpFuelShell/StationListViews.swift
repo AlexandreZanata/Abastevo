@@ -53,9 +53,7 @@ struct StationsNavigateHint: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            scheme == .dark ? Color(hex: 0x2F3033) : AbastevoTheme.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
+        .background(AbastevoTheme.primaryContainer(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }

@@ -5,54 +5,110 @@ import AnpFuelCore
 public struct TermsGateView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     @State private var hasReadSummary = false
-
     @State private var declined = false
     @State private var saveFailed = false
+    @State private var textBottom: CGFloat = 0
+    @State private var textLimit: CGFloat = 0
 
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+        GeometryReader { box in
+            Group {
                 if declined {
-                    Text(String(localized: "terms.declined"))
-                        .font(.titleMedium)
-                        .accessibilityAddTraits(.isHeader)
-                    Button { declined = false } label: {
-                        Text(String(localized: "terms.review_again")).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.abastevoFilled)
+                    ScrollView { refusal }
+                } else if box.size.height >= 560 * textScale {
+                    // With room for the links above them, the tick and the actions stay in view while the text scrolls.
+                    pinned
                 } else {
-                    termsContent
+                    ScrollView {
+                        summary
+                        decision
+                    }
                 }
             }
-            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: 560)
             .padding(.horizontal, 16)
-            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(maxWidth: .infinity)
+        .foregroundStyle(AbastevoTheme.primary(scheme))
         .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
     }
 
-    @ViewBuilder
-    private var termsContent: some View {
-        Text(String(localized: "android.terms_gate_title"))
-            .font(.headlineMedium)
-            .accessibilityAddTraits(.isHeader)
-        Text(String(localized: "android.terms_gate_intro")).foregroundStyle(AbastevoTheme.muted(scheme))
-        if viewModel.termsDocumentsChanged {
-            Text(String(localized: "android.terms_gate_changed")).font(.titleSmall)
+    /// An iOS app cannot close itself, so refusing leads here.
+    private var refusal: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(String(localized: "terms.declined")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            Button(String(localized: "terms.review_again")) { declined = false }.buttonStyle(.abastevoWideFilled)
         }
-        EnergiaCard {
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 24)
+    }
+
+    private var pinned: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                summary.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { textBottom = $0 }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { textLimit = $0 }
+            // Text continues under the line; without it the card looks cut by mistake.
+            RowDivider().opacity(textBottom > textLimit + 1 ? 1 : 0)
+            decision
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(String(localized: "android.terms_gate_title")).font(.headlineMedium).accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.terms_gate_intro")).font(.bodyLarge).foregroundStyle(AbastevoTheme.muted(scheme))
+            if viewModel.termsDocumentsChanged {
+                Text(String(localized: "android.terms_gate_changed")).font(.bodyLarge).foregroundStyle(WarningColors.accent(scheme))
+            }
+            documents
+            Text(String(localized: "android.terms_gate_optional_note"))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 24)
+        .padding(.bottom, 16)
+    }
+
+    private var documents: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TermsDocumentLinks(includeDeletion: false)
             Text(String(localized: "android.terms_gate_point_purpose"))
             Text(String(localized: "android.terms_gate_point_community"))
             Text(String(localized: "android.terms_gate_point_privacy"))
-            TermsDocumentLinks(includeDeletion: false)
             Text(TermsDocumentLinks.versions(TermsAcceptance.currentTerms, TermsAcceptance.currentPrivacy))
                 .font(.bodySmall)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
         }
         .font(.bodyMedium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+    }
 
+    private var decision: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            tick
+            if saveFailed { TermsFailureText(message: String(localized: "android.terms_gate_failed")) }
+            Button(String(localized: "android.terms_gate_accept"), action: accept)
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(!hasReadSummary)
+            Button(String(localized: "terms.decline")) {
+                hasReadSummary = false
+                saveFailed = false
+                declined = true
+            }
+            .buttonStyle(.abastevoWideText)
+        }
+        .padding(.bottom, 16)
+    }
+
+    private var tick: some View {
         Button {
             hasReadSummary.toggle()
             if hasReadSummary { saveFailed = false }
@@ -61,9 +117,11 @@ public struct TermsGateView: View {
                 AbIcon(hasReadSummary ? "check_box" : "check_box_outline_blank")
                     .foregroundStyle(hasReadSummary ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
                 Text(String(localized: "android.terms_gate_check"))
+                    .font(.bodyLarge)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.vertical, 8)
             .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
@@ -71,46 +129,22 @@ public struct TermsGateView: View {
         .accessibilityRepresentation {
             Toggle(String(localized: "android.terms_gate_check"), isOn: $hasReadSummary)
         }
-        Text(String(localized: "android.terms_gate_optional_note"))
-            .font(.bodySmall)
-            .foregroundStyle(AbastevoTheme.muted(scheme))
-        if saveFailed {
-            TermsFailureText(message: String(localized: "android.terms_gate_failed"))
-        }
-        Button {
-            let ticked = hasReadSummary
-            hasReadSummary = false
-            if viewModel.acceptTerms(ticked: ticked) {
-                IosHaptics.success()
-            } else {
-                saveFailed = true
-            }
-        } label: {
-            Text(String(localized: "android.terms_gate_accept")).frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.abastevoFilled)
-        .disabled(!hasReadSummary)
-        Button {
-            hasReadSummary = false
-            saveFailed = false
-            declined = true
-        } label: {
-            Text(String(localized: "terms.decline"))
-                .font(.labelLarge)
-                .foregroundStyle(AbastevoTheme.accent(scheme))
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    }
+
+    private func accept() {
+        let ticked = hasReadSummary
+        hasReadSummary = false
+        if viewModel.acceptTerms(ticked: ticked) { IosHaptics.success() } else { saveFailed = true }
     }
 }
 
 private struct TermsFailureText: View {
+    @Environment(\.colorScheme) private var scheme
     let message: String
     @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
-        Text(message).foregroundStyle(AbastevoTheme.errorRed)
+        Text(message).font(.bodyMedium).foregroundStyle(AbastevoTheme.error(scheme))
             .textSelection(.enabled)
             .accessibilityFocused($focused)
             .onAppear { focused = true }
@@ -166,11 +200,7 @@ private struct TermsDocumentLinks: View {
                     .font(.labelLarge)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if edition == nil {
-                    AbIcon("open_in_new", size: 22)
-                } else {
-                    Image(systemName: "doc.text").accessibilityHidden(true)
-                }
+                AbIcon("open_in_new")
             }
             .foregroundStyle(AbastevoTheme.accent(scheme))
             .padding(.horizontal, 12)

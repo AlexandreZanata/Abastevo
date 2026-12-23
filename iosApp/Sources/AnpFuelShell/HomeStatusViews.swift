@@ -13,7 +13,7 @@ struct StatusBanner: View {
 
     private var colors: (fill: Color, text: Color) {
         switch tone {
-        case .neutral: return (scheme == .dark ? Color(hex: 0x2F3033) : AbastevoTheme.paper, AbastevoTheme.primary(scheme))
+        case .neutral: return (AbastevoTheme.primaryContainer(scheme), AbastevoTheme.primary(scheme))
         case .warning: return (WarningColors.fill(scheme), WarningColors.text(scheme))
         case .error: return (AbastevoTheme.errorContainer(scheme), AbastevoTheme.onErrorContainer(scheme))
         }
@@ -30,7 +30,14 @@ struct StatusBanner: View {
     }
 }
 
+extension AbastevoTheme {
+    /// Android's quiet highlight: white on the light page, a lighter gray on the dark one.
+    static func primaryContainer(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x2F3033) : paper }
+}
+
 enum WarningColors {
+    /// Warning text straight on the page.
+    static func accent(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0xF5C56B) : Color(hex: 0x7A4B00) }
     static func fill(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x3D2F0E) : Color(hex: 0xFFF3DC) }
     static func text(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0xFFE2A6) : Color(hex: 0x5C3900) }
 }
