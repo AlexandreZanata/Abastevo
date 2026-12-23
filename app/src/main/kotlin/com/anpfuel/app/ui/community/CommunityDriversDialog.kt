@@ -84,6 +84,7 @@ internal fun CommunityDriversDialog(
     onClose: () -> Unit,
     onNavigate: (String) -> Unit,
     mine: Boolean = false,
+    onTab: (String) -> Unit = onNavigate,
     viewModel: CommunityDriversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -126,6 +127,10 @@ internal fun CommunityDriversDialog(
                         onDriver = viewModel::profile,
                         onMine = { viewModel.profile(null) },
                         onRetry = viewModel::retry,
+                        onTab = { route ->
+                            viewModel.close()
+                            if (route == Routes.COMMUNITY) onClose() else onTab(route)
+                        },
                     ),
                 ) { driver, size, initials -> Avatar(driver, true, viewModel, size, initials) }
             }

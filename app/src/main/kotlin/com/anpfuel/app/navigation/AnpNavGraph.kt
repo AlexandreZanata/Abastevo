@@ -245,6 +245,7 @@ fun AnpNavGraph(
             CommunityScreen(
                 darkTheme = darkTheme,
                 onNavigate = navController::navigate,
+                onTab = navController::navigateToTabBase,
             )
         }
         composable(Routes.COINS_WALLET) {

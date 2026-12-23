@@ -126,11 +126,23 @@ outlines and indicators.
   text that says the same. Gold belongs to the coin and the progress bar
   (`CoinsColors`); waiting coins use a clock and amber text. The nearest
   mission uses the dark green community hero, the balance and the invitation
-  use `hero` black, everything else is a white outlined card. A mission marker
-  is a black pill with a white border, larger when selected and with a green
-  check after a price. The podium uses `primary` blocks, pale where a place has
-  no driver; the own row has a 2dp `primary` border. Without the program the app
-  has none of this.
+  use `hero` black, everything else is a white outlined card. Without the
+  program the app has none of this. A coin is drawn only where coins may still
+  come: a price that earns none has a black round badge. Balances use the
+  thousands separator of the language.
+  - Mission marker: a black pill with a white border, larger when selected and
+    with a green check after a price. On the dark map the white line also goes
+    around its point.
+  - Sheets over the map: the handle and the main actions stay, the text between
+    them scrolls; a thin line above the actions says that there is more. A
+    button with an icon starts its second line beside the icon.
+  - Monthly ranking: it keeps the bottom bar. Podium blocks are `primary`,
+    white with the container outline where a place has no driver. The person has
+    a 3dp `primary` ring around the photo on the podium, or a 2dp `primary`
+    border on the row. The places of the list share one column width.
+  - Large text: above 1.3 the coin of a mission goes below the station name,
+    which grows up to 1.5 times and takes at most four lines. Letters in the
+    goal ring, the podium, the markers and the map attribution stop at 1.3.
 - **Week picker**: one card says what every week contains; each week is a
   white card with a calendar badge (black once downloaded), the date, an
   "Atual" tag for the latest week and a black "Baixar" action or an outlined

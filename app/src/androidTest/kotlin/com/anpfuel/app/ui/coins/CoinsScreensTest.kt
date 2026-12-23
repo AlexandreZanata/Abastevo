@@ -7,8 +7,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -23,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.DistanceFormatter
 import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.community.DriversState
 import com.anpfuel.app.ui.community.MonthlyRankingActions
@@ -64,6 +67,7 @@ import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.FeedCity
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.maps.engine.MapPixel
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
@@ -191,6 +195,25 @@ class CoinsScreensTest {
         compose.onNodeWithText(row).assertIsDisplayed()
     }
 
+    @Test fun someoneWhoLeftIsInvitedAndNotSentToTheCamera() {
+        var joins = 0
+        val left = mutableStateOf(walletState(wallet(joined = false)))
+        show { CoinsWalletContentScreen(left.value, CoinsWalletActions(join = { joins++ })) }
+        val join = context.getString(R.string.coins_join_action)
+        scrollTo(join)
+        compose.onNodeWithText(join).performClick()
+        scrollTo(context.getString(R.string.coins_see_rules))
+        compose.onNodeWithText(context.getString(R.string.coins_inform_price)).assertDoesNotExist()
+        // The exchange of a kept balance stays beside the invitation.
+        compose.runOnIdle { left.value = walletState(wallet(1240, joined = false)) }
+        scrollTo(context.getString(R.string.coins_exchange, 100))
+        scrollTo(join)
+        compose.onNodeWithText(join).performClick()
+        assertEquals(2, joins)
+        val balance = NumberFormat.getIntegerInstance(context.resources.configuration.locales[0]).format(1240)
+        scrollTo(balance)
+    }
+
     @Test fun oldValuesAreMarkedAndSpendNothing() {
         var retries = 0
         show(dark = true) { CoinsWalletContentScreen(walletState(wallet(120), lastKnownAt = now), CoinsWalletActions(retry = { retries++ })) }
@@ -230,7 +253,7 @@ class CoinsScreensTest {
         compose.runOnIdle { price.value = sent(SentCoins.None(NoCoinsYet.NO_LOCATION), next = null) }
         // Without a goal read there is no ring, and without another mission no way to it.
         compose.onNodeWithText(context.getString(R.string.coins_sent_thanks)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.coins_location_needed)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.coins_sent_no_location)).assertExists()
         compose.onNodeWithText(context.getString(R.string.coins_next_mission_go)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.coins_done)).performClick()
         assertEquals(1, done)
@@ -256,8 +279,9 @@ class CoinsScreensTest {
     }
 
     @Test fun aStationWithoutAPointHasNoRoute() {
-        show { MissionsMapContent(mapState(mission(1, null).copy(latitude = null, longitude = null)), mapReady = true, actions = MissionsMapActions()) }
-        compose.onNodeWithText(context.getString(R.string.map_location_unknown)).assertExists()
+        show { MissionsMapContent(mapState(mission(1, 350.0).copy(latitude = null, longitude = null)), mapReady = true, actions = MissionsMapActions()) }
+        compose.onNodeWithText(context.getString(R.string.coins_no_point)).assertExists()
+        compose.onNodeWithText(DistanceFormatter.format(350.0, context.resources.configuration.locales[0]), substring = true).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.coins_route)).assertDoesNotExist()
     }
 
@@ -282,6 +306,27 @@ class CoinsScreensTest {
         compose.onNodeWithText(context.getString(R.string.coins_done)).performClick()
         assertEquals(listOf(mission(2, null).stationId), route)
         assertEquals(1, done)
+    }
+
+    @Test fun aPriceOnTheMapInvitesWhoDidNotJoin() {
+        var joins = 0
+        val coins = mutableStateOf<SentCoins>(SentCoins.None(NoCoinsYet.NOT_JOINED))
+        show {
+            val state = mapState(mission(2, 800.0), sent = SentStation(mission(1, null).stationId, coins.value, mission(1, 350.0)))
+            MissionsMapContent(state, mapReady = true, actions = MissionsMapActions(onJoin = { joins++ }))
+        }
+        compose.onNodeWithText(context.getString(R.string.coins_room_join)).assertHasClickAction().performClick()
+        assertEquals(1, joins)
+        compose.runOnIdle { coins.value = SentCoins.None(NoCoinsYet.DAY_FULL) }
+        compose.onNodeWithText(context.getString(R.string.coins_room_day_full)).assertHasNoClickAction()
+    }
+
+    @Test fun theRankingKeepsTheTabsOfTheApp() {
+        val tabs = mutableListOf<String>()
+        show(font = 2f) { MonthlyRankingContent(DriversState(DriverArea.CITY), YearMonth.of(2026, 12), city, MonthlyRankingActions(onTab = tabs::add)) { _, _, _ -> } }
+        compose.onNodeWithContentDescription(context.getString(R.string.nav_community)).assertIsSelected().performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.nav_map)).performClick()
+        assertEquals(listOf(Routes.COMMUNITY, Routes.MAP), tabs)
     }
 
     @Test fun thePodiumAndTheRowsOpenProfiles() {

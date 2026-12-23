@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.community
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,11 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -32,10 +33,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,18 +52,22 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anpfuel.app.R
+import com.anpfuel.app.navigation.AbastevoBottomBar
+import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.coins.CoinsCard
 import com.anpfuel.app.ui.coins.CoinsDivider
 import com.anpfuel.app.ui.coins.CoinsType
+import com.anpfuel.app.ui.coins.LARGE_TEXT
 import com.anpfuel.app.ui.coins.RoundBadge
 import com.anpfuel.app.ui.coins.appLocale
 import com.anpfuel.app.ui.coins.capitalized
+import com.anpfuel.app.ui.coins.growingUpTo
 import com.anpfuel.app.ui.coins.isLargeText
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.designsystem.Button
@@ -69,6 +76,7 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.header.WholeText
 import com.anpfuel.app.ui.theme.AbastevoSpacing
+import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.domain.coins.RankingBoard
 import com.anpfuel.domain.coins.RankingRow
 import com.anpfuel.domain.community.DriverArea
@@ -85,6 +93,8 @@ internal class MonthlyRankingActions(
     val onDriver: (DriverProfile) -> Unit = {},
     val onMine: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    /** The bottom bar of the app, which stays as on every other screen. */
+    val onTab: (String) -> Unit = {},
 )
 
 /**
@@ -102,6 +112,7 @@ internal fun MonthlyRankingContent(
 ) {
     var rules by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.coins_month_ranking, month.month.getDisplayName(TextStyle.FULL_STANDALONE, appLocale)).capitalized(appLocale)
+    val placeWidth = placeColumn(state.board)
     Column(Modifier.fillMaxSize()) {
         AnpTopAppBar(
             title = { WholeText(title, LocalTextStyle.current, LocalContentColor.current) },
@@ -113,7 +124,7 @@ internal fun MonthlyRankingContent(
             },
         )
         LazyColumn(
-            Modifier.fillMaxSize().navigationBarsPadding(),
+            Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(AbastevoSpacing.screenGutter),
             verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -133,7 +144,7 @@ internal fun MonthlyRankingContent(
                     if (board.empty) item(key = "empty") {
                         Text(stringResource(R.string.coins_ranking_empty), style = CoinsType.rowTitle, textAlign = TextAlign.Center)
                     }
-                    rankingRows(board, actions, avatar)
+                    rankingRows(board, placeWidth, actions, avatar)
                 }
             }
             item(key = "note") {
@@ -146,6 +157,7 @@ internal fun MonthlyRankingContent(
                 OutlinedButton(onClick = actions.onMine, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drivers_mine)) }
             }
         }
+        AbastevoBottomBar(currentRoute = Routes.COMMUNITY, onNavigateToTab = actions.onTab)
     }
     if (rules) AlertDialog(
         onDismissRequest = { rules = false },
@@ -158,31 +170,37 @@ internal fun MonthlyRankingContent(
 /** One card for the rows above the person, the outlined own row, and one card for the rest. */
 private fun androidx.compose.foundation.lazy.LazyListScope.rankingRows(
     board: RankingBoard,
+    placeWidth: Dp,
     actions: MonthlyRankingActions,
     avatar: @Composable (DriverProfile, Dp, Boolean) -> Unit,
 ) {
     val mine = board.rows.indexOfFirst { it.own }
     val before = if (mine < 0) board.rows else board.rows.take(mine)
     val after = if (mine < 0) emptyList() else board.rows.drop(mine + 1)
-    if (before.isNotEmpty()) item(key = "rows") { RankingCard(before, actions.onDriver, avatar) }
+    if (before.isNotEmpty()) item(key = "rows") { RankingCard(before, placeWidth, actions.onDriver, avatar) }
     val own = board.rows.getOrNull(mine)?.entry
     val place = own?.place ?: board.ownBelow?.place
     val visits = own?.visits ?: board.ownBelow?.visits
     if (own != null || board.ownBelow != null) item(key = "own") {
         CoinsCard(onClick = actions.onMine, border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)) {
-            PlaceRow(place, stringResource(R.string.coins_you), visits) { RoundBadge(Icons.Default.Person, size = ROW_AVATAR) }
+            PlaceRow(place, placeWidth, stringResource(R.string.coins_you), visits) { RoundBadge(Icons.Default.Person, size = ROW_AVATAR) }
         }
     }
-    if (after.isNotEmpty()) item(key = "rows-after") { RankingCard(after, actions.onDriver, avatar) }
+    if (after.isNotEmpty()) item(key = "rows-after") { RankingCard(after, placeWidth, actions.onDriver, avatar) }
 }
 
 @Composable
-private fun RankingCard(rows: List<RankingRow>, onDriver: (DriverProfile) -> Unit, avatar: @Composable (DriverProfile, Dp, Boolean) -> Unit) {
+private fun RankingCard(
+    rows: List<RankingRow>,
+    placeWidth: Dp,
+    onDriver: (DriverProfile) -> Unit,
+    avatar: @Composable (DriverProfile, Dp, Boolean) -> Unit,
+) {
     CoinsCard {
         rows.forEachIndexed { index, row ->
             if (index > 0) CoinsDivider()
             val driver = row.entry.driver
-            PlaceRow(row.entry.place, driver.shownName, row.entry.visits, Modifier.clickable(role = Role.Button) { onDriver(driver) }) {
+            PlaceRow(row.entry.place, placeWidth, driver.shownName, row.entry.visits, Modifier.clickable(role = Role.Button) { onDriver(driver) }) {
                 avatar(driver, ROW_AVATAR, false)
             }
         }
@@ -191,26 +209,48 @@ private fun RankingCard(rows: List<RankingRow>, onDriver: (DriverProfile) -> Uni
 
 private val ROW_AVATAR = 36.dp
 
+private val placeStyle
+    @Composable get() = CoinsType.rowTitle.copy(fontWeight = FontWeight.Bold)
+
+/** The widest place of the list, so that the photos of 9 and 10 stand in one column. */
 @Composable
-private fun PlaceRow(place: Int?, name: String, visits: Int?, modifier: Modifier = Modifier, avatar: @Composable () -> Unit) {
+private fun placeColumn(board: RankingBoard?): Dp {
+    val measurer = rememberTextMeasurer()
+    val style = placeStyle
+    val density = LocalDensity.current
+    return remember(board, style, density) {
+        val places = board?.let { it.rows.map { row -> row.entry.place } + listOfNotNull(it.ownBelow?.place) }.orEmpty()
+        with(density) { (places.maxOfOrNull { measurer.measure(it.toString(), style, density = density).size.width } ?: 0).toDp() }
+    }
+}
+
+@Composable
+private fun PlaceRow(place: Int?, placeWidth: Dp, name: String, visits: Int?, modifier: Modifier = Modifier, avatar: @Composable () -> Unit) {
     Row(
         modifier.fillMaxWidth().heightIn(min = AbastevoSpacing.controlMinHeight).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
     ) {
         // Without a place there is nothing to say before the name.
-        if (place != null) Text(place.toString(), style = CoinsType.rowTitle, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = if (place > 9) 22.dp else 14.dp))
+        if (place != null) Text(place.toString(), style = placeStyle, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = placeWidth))
         avatar()
         if (isLargeText) {
             Column(Modifier.weight(1f)) {
-                Text(name, style = CoinsType.rowTitle)
+                RowName(name)
                 if (visits != null) VisitCount(visits)
             }
         } else {
-            Text(name, style = CoinsType.rowTitle, modifier = Modifier.weight(1f))
+            RowName(name, Modifier.weight(1f))
             if (visits != null) VisitCount(visits)
         }
     }
+}
+
+/** A single word, as a public code, gets smaller instead of breaking in the middle. */
+@Composable
+private fun RowName(name: String, modifier: Modifier = Modifier) {
+    if (' ' in name.trim()) Text(name, style = CoinsType.rowTitle, modifier = modifier)
+    else WholeText(name, CoinsType.rowTitle, MaterialTheme.colorScheme.onSurface, modifier)
 }
 
 /** "9 visitas" with the number standing out, wherever the language puts it. */
@@ -231,7 +271,7 @@ private fun VisitCount(visits: Int) {
     )
 }
 
-/** Second, first and third side by side. A place without a driver keeps its block, only pale. */
+/** Second, first and third side by side. A place without a driver keeps its block, white with an outline. */
 @Composable
 private fun Podium(drivers: List<RankingRow>, onDriver: (DriverProfile) -> Unit, avatar: @Composable (DriverProfile, Dp, Boolean) -> Unit) {
     CoinsCard(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = AbastevoSpacing.lg)) {
@@ -274,20 +314,27 @@ private fun PodiumPlace(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (driver != null) {
-            avatar(driver, if (first) 60.dp else 50.dp, true)
-            Text(
-                name.orEmpty(),
-                style = CoinsType.rowTitle.copy(fontSize = 14.sp),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
+            val size = if (first) 60.dp else 50.dp
+            if (row.own) {
+                Box(Modifier.border(3.dp, colors.primary, CircleShape).padding(5.dp)) { avatar(driver, size - 10.dp, true) }
+            } else {
+                avatar(driver, size, true)
+            }
+            // Three narrow columns: the letters stop growing early and get smaller before a name is cut.
+            WholeText(
+                name.orEmpty(), CoinsType.rowTitle.copy(fontSize = 14.sp).growingUpTo(LARGE_TEXT), colors.onSurface,
+                Modifier.padding(top = 6.dp), smallestSize = SMALLEST_ON_PODIUM,
             )
-            Text(visits.orEmpty(), style = CoinsType.support.copy(fontSize = 13.sp, lineHeight = 17.sp), color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            WholeText(
+                visits.orEmpty(), CoinsType.support.copy(fontSize = 13.sp, lineHeight = 17.sp).growingUpTo(LARGE_TEXT), colors.onSurfaceVariant,
+                smallestSize = SMALLEST_ON_PODIUM,
+            )
         }
+        val white = colors.surfaceContainerLow
         Surface(
-            color = if (driver != null) colors.primary else colors.surfaceVariant,
+            color = if (driver != null) colors.primary else white,
             contentColor = if (driver != null) colors.onPrimary else colors.onSurfaceVariant,
+            border = if (driver != null) null else AnpContainerDefaults.borderStroke(white),
             shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
             modifier = Modifier.padding(top = 7.dp).fillMaxWidth(),
         ) {
@@ -301,6 +348,7 @@ private fun PodiumPlace(
     }
 }
 
+private val SMALLEST_ON_PODIUM = 11.dp
 private val PODIUM_HEIGHTS = mapOf(1 to 84.dp, 2 to 58.dp, 3 to 42.dp)
 
 /** "Ana L." becomes AL. A public code has no initials. */
