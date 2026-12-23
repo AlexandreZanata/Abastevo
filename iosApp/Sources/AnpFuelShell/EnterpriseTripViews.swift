@@ -571,6 +571,7 @@ private struct EnterpriseIncidentForm: View {
 struct EnterpriseEvidenceFields: View {
     let title: String
     let meters: [EnterpriseReferenceMeter]
+    /// The `choiceId` of the chosen meter; nil declares that there is no reading.
     @Binding var meterId: String?
     @Binding var valueText: String
     @Binding var reasonText: String
@@ -580,8 +581,8 @@ struct EnterpriseEvidenceFields: View {
         if meters.isEmpty {
             Text(String(localized: "android.enterprise_trips_no_meter"))
         }
-        ForEach(meters) { meter in
-            ChoiceRow(title: EnterpriseLabels.meter(meter.kind), selected: meterId == meter.id) { meterId = meter.id }
+        ForEach(meters, id: \.choiceId) { meter in
+            ChoiceRow(title: EnterpriseLabels.meter(meter.kind), selected: meterId == meter.choiceId) { meterId = meter.choiceId }
         }
         ChoiceRow(title: String(localized: "android.enterprise_trips_reading_absent"), selected: meterId == nil) { meterId = nil }
         if meterId == nil {
@@ -593,7 +594,7 @@ struct EnterpriseEvidenceFields: View {
 
     /// The evidence, or nil with the message to show.
     static func evidence(meters: [EnterpriseReferenceMeter], meterId: String?, valueText: String, reasonText: String) -> (EnterpriseMeterEvidence?, String?) {
-        if let meter = meters.first(where: { $0.id == meterId }) {
+        if let meter = meters.first(where: { $0.choiceId == meterId }) {
             let parsedValue = meter.kind == .odometer ? EnterpriseValues.parseKilometres(valueText) : EnterpriseValues.parseHours(valueText)
             guard let value = parsedValue else {
                 return (nil, meter.kind == .odometer
@@ -697,7 +698,7 @@ struct EnterpriseTripStartView: View {
                 resetChecklist()
                 assetId = id
                 warningAccepted = accepted
-                meterId = enterprise.findAsset(id)?.meters.first?.id
+                meterId = enterprise.findAsset(id)?.meters.first?.choiceId
             }
         )
     }
@@ -816,7 +817,7 @@ struct EnterpriseTripFinishView: View {
     @State private var confirmUnlinked = false
 
     private var meters: [EnterpriseReferenceMeter] {
-        enterprise.findAsset(trip.assetId)?.meters ?? []
+        enterprise.snapshot?.finishMeters(trip) ?? []
     }
 
     private var waitsForReturn: Bool { !checkedReturn || (completedReturn != nil && !canLinkReturn) }
@@ -849,7 +850,7 @@ struct EnterpriseTripFinishView: View {
         .onAppear {
             if binding == nil {
                 binding = enterprise.returnChecklistBinding(tripId: trip.id)
-                meterId = trip.startMeterId.flatMap { id in meters.contains { $0.id == id } ? id : nil } ?? meters.first?.id
+                meterId = meters.first?.choiceId
             }
         }
         .sheet(isPresented: $showReturn) {
