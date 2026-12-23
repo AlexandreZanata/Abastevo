@@ -5,6 +5,7 @@ package migrate
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"testing"
@@ -148,5 +149,89 @@ func TestAbastevoCoinsMigrationRecovery(t *testing.T) {
 	}
 	if applied, err := Apply(ctx, dsn, chain); err != nil || len(applied) != 0 {
 		t.Fatalf("replay=%v err=%v", applied, err)
+	}
+}
+
+// B-BR-COIN-20. The version that still serves keeps deleting accounts while the
+// chain is only partly applied and before the grants of the release run. Its
+// login has no privilege on the new tables, also not by default.
+func TestAccountDeletionWorksBetweenTheCoinsMigrations(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	dsn := freshDB(t, testDSN(t))
+	files, err := fs.Glob(dbmigrations.Files, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain := fstest.MapFS{}
+	add := func(until string) {
+		t.Helper()
+		for _, name := range files {
+			if _, ok := chain[name]; ok || name[:6] > until {
+				continue
+			}
+			body, err := fs.ReadFile(dbmigrations.Files, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			chain[name] = &fstest.MapFile{Data: body}
+		}
+		if _, err := Apply(ctx, dsn, chain); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("000370")
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(context.Background())
+	role := pgx.Identifier{fmt.Sprintf("coins_serving_%d", time.Now().UnixNano())}.Sanitize()
+	if _, err := conn.Exec(ctx, `CREATE ROLE `+role+` NOLOGIN; GRANT USAGE ON SCHEMA public TO `+role+`;
+		GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO `+role+`; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO `+role); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := conn.Exec(context.Background(), `RESET ROLE; DROP OWNED BY `+role+`; DROP ROLE `+role); err != nil {
+			t.Error(err)
+		}
+	}()
+	for n, version := range []string{"000370", "000371", "000372", "000373"} {
+		add(version)
+		account := fmt.Sprintf("00000000-0000-4000-8000-00000000038%d", n)
+		if _, err := conn.Exec(ctx, `INSERT INTO accounts(id,alias,status) VALUES ($1::uuid,'synthetic-'||$1::text,'active')`, account); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 { // with program data, as the new version leaves it
+			if _, err := conn.Exec(ctx, `INSERT INTO coin_accounts(account_id,joined_at,terms_version,terms_accepted_at,updated_at) VALUES ($1,now(),'coins-terms-v1',now(),now())`, account); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := conn.Exec(ctx, `INSERT INTO coin_ledger(account_id,sequence,kind,coins,balance_after,operation_id,offer,premium_until,created_at) VALUES ($1::uuid,1,'REDEEM',-100,0,$1::uuid,'premium-7',now(),now())`, account); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := conn.Exec(ctx, `SET ROLE `+role); err != nil {
+			t.Fatal(err)
+		}
+		_, err := conn.Exec(ctx, `UPDATE accounts SET status='deleted' WHERE id=$1`, account)
+		if err != nil {
+			t.Errorf("at %s the serving version cannot delete an account: %v", version, err)
+		}
+		// The erasure runs as the owner, and only as a trigger.
+		for _, function := range []string{"coin_erase_deleted_owner()", "premium_coin_erase_deleted_owner()"} {
+			var callable bool
+			if err := conn.QueryRow(ctx, `SELECT COALESCE(has_function_privilege(to_regprocedure($1)::oid,'EXECUTE'),false)`, function).Scan(&callable); err != nil || callable {
+				t.Errorf("at %s the login may call %s: %v", version, function, err)
+			}
+		}
+		if _, err := conn.Exec(ctx, `RESET ROLE`); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 && err == nil {
+			var left int
+			if err := conn.QueryRow(ctx, `SELECT count(*) FROM coin_accounts WHERE account_id=$1`, account).Scan(&left); err != nil || left != 0 {
+				t.Errorf("at %s the program data stays: %d %v", version, left, err)
+			}
+		}
 	}
 }
