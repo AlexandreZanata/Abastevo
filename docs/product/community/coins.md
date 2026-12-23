@@ -273,6 +273,13 @@ signed also need the device signature, like a purchase verification.
 | `GET /v1/admin/coins/accounts/{id}` | Program state of one account |
 | `POST /v1/admin/coins/accounts/{id}/suspension` | Suspends or lifts a suspension |
 
+With [two servers](../../operations/two-servers.md) the primary answers every
+route of this table, and the live copy none: a driver must see the own change on
+the next read. `/guardian` lies below `/v1/stations/`, whose other reads go to
+both servers, so the edge and `split_reads.json` name it as an exception
+(B-BR-COIN-24). While the copy waits for a promotion its worker makes, settles
+and releases no visit.
+
 The owner routes answer these stable codes. An account sends at most 30 signed
 commands an hour, from all its phones together.
 
