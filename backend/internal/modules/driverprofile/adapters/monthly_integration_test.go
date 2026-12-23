@@ -47,7 +47,8 @@ func newMonthlyEnv(t *testing.T) *monthlyEnv {
 	role, secret := f.ProvisionScriptRole(t)
 	pool := f.ScriptRuntimePool(t, role, secret, 4)
 	e := &monthlyEnv{T: t, admin: f.Admin, runtime: pool, http: chi.NewRouter(), now: time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)}
-	MonthlyHandler{Pool: pool, Now: func() time.Time { return e.now }, ShowsGuardian: coins.NewStore(pool, nil).ShowsGuardian}.RegisterRoutes(e.http)
+	// Each read counts anew; the Tally has its own tests.
+	MonthlyHandler{Pool: pool, Now: func() time.Time { return e.now }, Count: CountMonth(pool), ShowsGuardian: coins.NewStore(pool, nil).ShowsGuardian}.RegisterRoutes(e.http)
 	return e
 }
 

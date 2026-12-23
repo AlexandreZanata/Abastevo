@@ -164,7 +164,8 @@ func run() error {
 	if err != nil {
 		return errors.New("worker: embedded migrations are not usable")
 	}
-	if err := waitForSchema(ctx, logger, func(ctx context.Context) error { return schema.Check(ctx, raw) }); err != nil {
+	inspect := func(ctx context.Context) (migrate.Database, error) { return schema.Inspect(ctx, raw) }
+	if err := waitForSchema(ctx, logger, writable(inspect)); err != nil {
 		return err
 	}
 

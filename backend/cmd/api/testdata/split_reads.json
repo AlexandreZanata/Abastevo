@@ -1,0 +1,108 @@
+{
+  "about": "Anonymous reads that an API beside a standby database may answer. A path ending in * covers everything below it and a * inside a path stands for one part, as in Caddy. A request may go to either server when its method is GET or HEAD, its path is in either and not in primary, and it carries no Signature, Authorization or Cookie header and no Cache-Control: no-cache. Every other request goes to the server of the primary. The requests are examples: cmd/api asks both databases for each one under either, and the test of the edge file asks where each one goes.",
+  "either": [
+    {"path": "/v1/stations", "requests": [
+      "/v1/stations?state=MT&municipality_code=5107925",
+      "/v1/stations?state=MT&municipality_code=5107925&limit=1",
+      "/v1/stations?q=gama"
+    ]},
+    {"path": "/v1/stations/*", "requests": [
+      "/v1/stations/nearby?lat=-12.54&lon=-55.71&radius_m=2000",
+      "/v1/stations/nearby?lat=-12.54&lon=-55.71&radius_m=2000&limit=1",
+      "/v1/stations/by-cnpj/11222333000181",
+      "/v1/stations/a0000000-0000-4000-8000-000000000001",
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/prices",
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/official-prices?fuel_product=GASOLINE_REGULAR",
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/official-prices?limit=1",
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/profile",
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/announced-prices",
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/promotions"
+    ]},
+    {"path": "/v1/prices/ranking", "requests": [
+      "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC",
+      "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=DESC",
+      "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC"
+    ]},
+    {"path": "/v1/quality/*", "requests": [
+      "/v1/quality/revisions?stream=pmqc-assay-v1",
+      "/v1/quality/revisions/eeeeeeee-6666-4666-8666-000000000002?stream=pmqc-assay-v1",
+      "/v1/quality/summary?station_id=a0000000-0000-4000-8000-000000000001",
+      "/v1/quality/assays?station_id=a0000000-0000-4000-8000-000000000001&limit=1",
+      "/v1/quality/samples/S-1",
+      "/v1/quality/actions",
+      "/v1/quality/actions/eeeeeeee-6666-4666-8666-000000000008",
+      "/v1/quality/actions/coverage"
+    ]},
+    {"path": "/v1/charging/*", "requests": [
+      "/v1/charging/places?profile=ocm-br-20261021-v1&limit=1",
+      "/v1/charging/places/bbbbbbbb-1111-4111-8111-000000000001",
+      "/v1/charging/coverage?profile=ocm-br-20261021-v1",
+      "/v1/charging/observations/history?place_id=bbbbbbbb-1111-4111-8111-000000000001",
+      "/v1/charging/catalog/1111111111111111111111111111111111111111111111111111111111111111/offer/derived-database.ndjson",
+      "/v1/charging/catalog/1111111111111111111111111111111111111111111111111111111111111111/offer/derived-database-offer.json"
+    ]},
+    {"path": "/v1/road-costs/*", "requests": [
+      "/v1/road-costs/tolls",
+      "/v1/road-costs/operators",
+      "/v1/road-costs/vehicles",
+      "/v1/road-costs/energy",
+      "/v1/road-costs/motor-oils",
+      "/v1/road-costs/freight-floor",
+      "/v1/road-costs/cities",
+      "/v1/road-costs/road-graph",
+      "/v1/road-costs/trip?from=5107925&to=5103403",
+      "/v1/road-costs/freight?from=5107925&to=5103403&axles=6&cargo=GENERAL",
+      "/v1/road-costs/weather-alerts"
+    ]},
+    {"path": "/v1/map/assertions", "requests": [
+      "/v1/map/assertions?min_lat=-12.6&min_lon=-55.8&max_lat=-12.5&max_lon=-55.7&source=ANP&limit=1"
+    ]},
+    {"path": "/v1/premium/catalog", "requests": [
+      "/v1/premium/catalog"
+    ]}
+  ],
+  "primary": [
+    {"path": "/v1/stations/*/guardian", "why": "a title that its driver turned off must be gone on the next read", "requests": [
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/guardian"
+    ]},
+    {"path": "/v1/quality/enforcement/stations", "why": "locks the rows it reads", "requests": [
+      "/v1/quality/enforcement/stations?state=MT"
+    ]},
+    {"path": "/v1/quality/enforcement/stations/coverage", "why": "locks the rows it reads", "requests": [
+      "/v1/quality/enforcement/stations/coverage"
+    ]},
+    {"path": "/v1/quality/sanctions", "why": "locks the rows it reads when it names a station", "requests": [
+      "/v1/quality/sanctions?station_id=a0000000-0000-4000-8000-000000000001",
+      "/v1/quality/sanctions"
+    ]},
+    {"path": "/v1/quality/sanctions/*", "why": "locks the rows it reads when it names a station", "requests": [
+      "/v1/quality/sanctions/eeeeeeee-6666-4666-8666-000000000012?station_id=a0000000-0000-4000-8000-000000000001"
+    ]},
+    {"path": "/v1/community/*", "why": "the author of a change must see it", "requests": [
+      "/v1/community/feed?state=MT&municipality_code=5107925&fuel_product=GASOLINE_REGULAR",
+      "/v1/community/summary?state=MT&municipality_code=5107925",
+      "/v1/community/drivers/ranking",
+      "/v1/community/drivers/monthly?state=MT",
+      "/v1/community/goal?state=MT&municipality_code=5107925",
+      "/v1/community/missions?lat=-12.54&lon=-55.71&radius_m=2000"
+    ]},
+    {"path": "/v1/forum/*", "why": "the author of a change must see it, and the live stream needs the primary", "requests": [
+      "/v1/forum/categories",
+      "/v1/forum/posts",
+      "/v1/forum/posts/10000000-0000-4000-8000-000000000001/stream"
+    ]},
+    {"path": "/v1/feedback/*", "why": "the author of a change must see it", "requests": [
+      "/v1/feedback/comments?station_id=a0000000-0000-4000-8000-000000000001"
+    ]},
+    {"path": "/v1/contributors", "why": "the author of a change must see it", "requests": ["/v1/contributors"]},
+    {"path": "/v1/contributors/*", "why": "the statistics store what they calculate", "requests": ["/v1/contributors/stats"]},
+    {"path": "/v1/observations/*", "why": "the author of a vote must see it", "requests": [
+      "/v1/observations/10000000-0000-4000-8000-000000000001/helpfulness"
+    ]},
+    {"path": "/v1/data/*", "why": "every request is counted", "requests": ["/v1/data/stations?state=MT"]},
+    {"path": "/v1/uploads/*", "why": "one photo storage, beside the primary", "requests": ["/v1/uploads/10000000-0000-4000-8000-000000000001"]},
+    {"path": "/v1/map/regions/*", "why": "files of the server of the primary", "requests": ["/v1/map/regions/br/manifest"]},
+    {"path": "/v1/map/packages/*", "why": "files of the server of the primary", "requests": ["/v1/map/packages/none"]},
+    {"path": "/health/*", "why": "describes the server that answers", "requests": ["/health/live", "/health/ready"]}
+  ]
+}

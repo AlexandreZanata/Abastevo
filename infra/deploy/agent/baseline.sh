@@ -145,10 +145,11 @@ baseline_read_images() {
 
 baseline_read_schema() {
     BASELINE_SCHEMA_JOB="baseline-schema-${BASELINE_SHA:0:12}-$(date -u +%H%M%S)"
-    BASELINE_DB_MAX="$(runtime_schema_version "$ABASTEVO_NAMESPACE" \
+    BASELINE_DB_MAX="$(runtime_schema_state "$ABASTEVO_NAMESPACE" \
         "$BASELINE_SCHEMA_JOB" "$ABASTEVO_DB_IMAGE" "$ABASTEVO_DB_SECRET" \
         "$BASELINE_SHA" "$ABASTEVO_JOB_TIMEOUT")" \
         || baseline_fail "schema" "schema version job failed"
+    BASELINE_DB_MAX="${BASELINE_DB_MAX%%|*}"
     [[ "$BASELINE_DB_MAX" =~ ^[0-9]{6}$ ]] \
         || baseline_fail "schema" "database schema version is unavailable"
     # The floor belongs to the running release, never to the database: a

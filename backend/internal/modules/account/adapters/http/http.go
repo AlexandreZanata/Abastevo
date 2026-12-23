@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
@@ -216,11 +217,23 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, msg = http.StatusBadRequest, "account.bad-body", "malformed account request"
 	case "ok":
 		status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
+	case "invalid-value":
+		if databaseFailure(err) {
+			status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
+		}
 	}
 	if retryAfter != "" {
 		w.Header().Set("Retry-After", retryAfter)
 	}
 	httpapi.WriteError(w, r, status, code, msg, nil)
+}
+
+// databaseFailure tells an outage from a refused proof: the database refused
+// the statement, could not be reached or did not answer in time.
+func databaseFailure(err error) bool {
+	var refused *pgconn.PgError
+	var unreachable *pgconn.ConnectError
+	return errors.As(err, &refused) || errors.As(err, &unreachable) || errors.Is(err, context.DeadlineExceeded)
 }
 
 func bad(w http.ResponseWriter, r *http.Request) {

@@ -72,17 +72,19 @@ func (r *Recorder) Count(step domain.Step) {
 }
 
 // Flush writes the pending counts. A failed write puts them back, added to
-// whatever arrived meanwhile.
+// whatever arrived meanwhile, except for days that the table would not keep:
+// that bounds the memory of an outage that never ends.
 func (r *Recorder) Flush(ctx context.Context) error {
 	r.flushing.Lock()
 	defer r.flushing.Unlock()
 	today := domain.Day(r.Now())
+	oldest := domain.AddDays(today, -domain.RetentionDays)
 	r.mu.Lock()
 	counts := r.pending
 	r.pending = nil
 	purge := ""
 	if r.purgedDay != today {
-		purge = domain.AddDays(today, -domain.RetentionDays)
+		purge = oldest
 	}
 	r.mu.Unlock()
 	if len(counts) == 0 && purge == "" {
@@ -94,7 +96,9 @@ func (r *Recorder) Flush(ctx context.Context) error {
 			r.pending = map[Key]int64{}
 		}
 		for key, n := range counts {
-			r.pending[key] += n
+			if key.Day >= oldest {
+				r.pending[key] += n
+			}
 		}
 		r.mu.Unlock()
 		return err
@@ -108,14 +112,17 @@ func (r *Recorder) Flush(ctx context.Context) error {
 }
 
 // Run flushes every interval until ctx ends, then flushes once more with a
-// short deadline of its own.
+// short deadline of its own. A write ends before the next one is due, so a
+// server that swallows it cannot stop the ones after it.
 func (r *Recorder) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ticker.C:
-			r.flushLogged(ctx)
+			bounded, cancel := context.WithTimeout(ctx, interval)
+			r.flushLogged(bounded)
+			cancel()
 		case <-ctx.Done():
 			final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			r.flushLogged(final)

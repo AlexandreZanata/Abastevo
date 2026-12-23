@@ -6,6 +6,7 @@
 # Cloudflare proxies every name; the origin presents its own certificate, so
 # there is no ACME traffic. Upstreams are the k3s NodePorts, loopback only:
 #   30250 API (+ worker, private storage relay), 30251 static web tier.
+# With a second server, abastevo/peers.caddy also names its two upstreams.
 #
 # Hosts:
 #   abastevo.com.br             landing, portal, /empresas/ company app, /v1 API
@@ -15,6 +16,31 @@
 #   admin.abastevo.com.br       admin panel (/admin/) + same-origin /v1 API;
 #                               /v1/admin answers only here (404 elsewhere)
 #   developers.abastevo.com.br  developer portal (/developers/) + same-origin /v1
+
+# Which upstreams answer reads, pages and everything else: one of the files of
+# infra/caddy/host/peers.
+import /etc/caddy/abastevo/peers.caddy
+
+# Used by the peers files. Three failed checks in a row take a server out, so
+# that a busy moment does not. A request that fails goes to the other server and
+# rests the failed one for two seconds: enough for its own second attempt, and
+# less than the hold, in case both servers are away for a moment.
+(abastevo_peer_health) {
+	health_uri {args[0]}
+	health_interval 2s
+	health_timeout 2s
+	health_fails 3
+	fail_duration 2s
+}
+# A server that froze keeps a read for five seconds, then the other one answers
+# within the client timeouts.
+(abastevo_peer_reads) {
+	transport http {
+		dial_timeout 1s
+		response_header_timeout 5s
+		keepalive_idle_conns_per_host 256
+	}
+}
 
 (abastevo_tls) {
 	tls /etc/caddy/abastevo/origin.crt /etc/caddy/abastevo/origin.key
@@ -55,14 +81,41 @@
 	lb_try_interval 250ms
 }
 
-(abastevo_api_upstream) {
+(abastevo_api_headers) {
 	header_up X-Real-IP {client_ip}
 	header_up X-Forwarded-For {client_ip}
 	# The API sends its own copy; the one of this edge also covers its errors.
 	header_down -X-Content-Type-Options
+}
+
+(abastevo_api_upstream) {
+	import abastevo_api_headers
 	transport http {
 		dial_timeout 1s
 		response_header_timeout 60s
+	}
+}
+
+# Public reads that any server with a copy of the database can answer. They
+# write nothing, lock nothing and carry no identity, so a failed one is sent
+# again. A request that asks for a fresh answer (no-cache) goes to the primary,
+# and so does the guardian of a station, whose driver can hide it at any moment.
+# backend/cmd/api/testdata/split_reads.json is the list; a test compares both
+# and asks a real standby every route.
+(abastevo_split_reads) {
+	@split {
+		method GET HEAD
+		path /v1/stations /v1/stations/* /v1/prices/ranking /v1/quality/* /v1/charging/* /v1/road-costs/* /v1/map/assertions /v1/premium/catalog
+		not path /v1/quality/enforcement/stations* /v1/quality/sanctions* /v1/stations/*/guardian
+		header !Signature
+		header !Authorization
+		header !Cookie
+		not header Cache-Control *no-cache*
+	}
+	reverse_proxy @split {
+		import abastevo_to_reads
+		import abastevo_api_headers
+		import abastevo_hold
 	}
 }
 
@@ -73,13 +126,28 @@
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
 	}
+	# A planned change of the primary server: while the file exists nothing is
+	# written, and the clients send it again later. No reload is needed.
+	@held {
+		not method GET HEAD OPTIONS
+		file {
+			root /run/abastevo
+			try_files /hold-writes
+		}
+	}
+	handle @held {
+		header Retry-After 30
+		header Content-Type application/json
+		respond `{"error":{"code":"request.overloaded","message":"try again soon","trace_id":"","details":[]}}` 503
+	}
 	# Health never waits either: the release smoke and the monitors must see an
 	# outage as an outage.
 	@reads {
 		method GET HEAD
 		not path /health/*
 	}
-	reverse_proxy @reads 127.0.0.1:30250 {
+	reverse_proxy @reads {
+		import abastevo_to_main
 		import abastevo_api_upstream
 		import abastevo_hold
 		# Only a failed connection repeats. A request that reached the API never
@@ -89,13 +157,15 @@
 			method NONE
 		}
 	}
-	reverse_proxy 127.0.0.1:30250 {
+	reverse_proxy {
+		import abastevo_to_main
 		import abastevo_api_upstream
 	}
 }
 
 (abastevo_web) {
-	reverse_proxy 127.0.0.1:30251 {
+	reverse_proxy {
+		import abastevo_to_pages
 		import abastevo_hold
 		transport http {
 			dial_timeout 1s
@@ -164,6 +234,7 @@ abastevo.com.br {
 			max_size 2MB
 		}
 		import abastevo_edge_ttl
+		import abastevo_split_reads
 		import abastevo_api
 	}
 
@@ -241,6 +312,7 @@ api.abastevo.com.br {
 			max_size 2MB
 		}
 		import abastevo_edge_ttl
+		import abastevo_split_reads
 		import abastevo_api
 	}
 	handle {
@@ -294,4 +366,13 @@ Disallow: /
 	handle {
 		respond 404
 	}
+}
+
+# This server alone, for the release smoke and the host check: the public names
+# can be answered by the other server.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	@api path /v1/* /health/*
+	reverse_proxy @api 127.0.0.1:30250
+	reverse_proxy 127.0.0.1:30251
 }

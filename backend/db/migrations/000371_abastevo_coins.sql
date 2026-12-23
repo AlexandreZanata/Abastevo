@@ -126,7 +126,7 @@ CREATE INDEX coin_ledger_visit_idx ON coin_ledger (visit_id, account_id) WHERE v
 CREATE FUNCTION coin_ledger_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'DELETE' AND TG_LEVEL = 'ROW' THEN
-        IF EXISTS (SELECT 1 FROM accounts a WHERE a.id = OLD.account_id AND a.status = 'deleted') THEN
+        IF EXISTS (SELECT 1 FROM public.accounts a WHERE a.id = OLD.account_id AND a.status = 'deleted') THEN
             RETURN OLD;
         END IF;
     END IF;
@@ -136,16 +136,20 @@ CREATE TRIGGER coin_ledger_no_delete BEFORE DELETE ON coin_ledger
 FOR EACH ROW EXECUTE FUNCTION coin_ledger_append_only();
 CREATE TRIGGER coin_ledger_no_update BEFORE UPDATE OR TRUNCATE ON coin_ledger
 FOR EACH STATEMENT EXECUTE FUNCTION coin_ledger_append_only();
--- Deletion erases the program data in the deleting transaction itself, the
--- same way premium_ad_erase_deleted_owner does for rewarded ads.
-CREATE FUNCTION coin_erase_deleted_owner() RETURNS trigger LANGUAGE plpgsql AS $$
+-- Deletion erases the program data in the deleting transaction itself. It runs
+-- as the owner of the tables: the release that still serves deletes accounts
+-- before its login has any privilege on them, and that login needs none to
+-- delete the ledger.
+CREATE FUNCTION coin_erase_deleted_owner() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 BEGIN
-    DELETE FROM coin_ledger WHERE account_id = NEW.id;
-    DELETE FROM coin_visits WHERE account_id = NEW.id;
-    DELETE FROM coin_installations WHERE account_id = NEW.id;
-    DELETE FROM coin_accounts WHERE account_id = NEW.id;
+    DELETE FROM public.coin_ledger WHERE account_id = NEW.id;
+    DELETE FROM public.coin_visits WHERE account_id = NEW.id;
+    DELETE FROM public.coin_installations WHERE account_id = NEW.id;
+    DELETE FROM public.coin_accounts WHERE account_id = NEW.id;
     RETURN NEW;
 END $$;
+REVOKE ALL ON FUNCTION coin_erase_deleted_owner() FROM PUBLIC;
 CREATE TRIGGER coin_accounts_erasure AFTER UPDATE OF status ON accounts
 FOR EACH ROW WHEN (NEW.status = 'deleted' AND OLD.status IS DISTINCT FROM NEW.status)
 EXECUTE FUNCTION coin_erase_deleted_owner();

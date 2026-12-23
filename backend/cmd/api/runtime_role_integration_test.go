@@ -137,7 +137,7 @@ func startAPIProcess(t *testing.T, databaseURL string, extra ...string) (apiHarn
 			t.Errorf("API did not drain: %v", err)
 		}
 	})
-	h := apiHarness{t: t, base: "http://" + addr, client: &http.Client{Timeout: 10 * time.Second}}
+	h := apiHarness{t: t, base: "http://" + addr, client: &http.Client{Timeout: 10 * time.Second}, log: log.Name()}
 	deadline := time.Now().Add(20 * time.Second)
 	for {
 		resp, err := h.client.Get(h.base + "/health/live")

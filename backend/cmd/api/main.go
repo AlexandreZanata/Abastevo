@@ -303,7 +303,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
-	checks := []health.Check{{Name: "db", Fn: probes.Ping}, {Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }}}
+	checks := databaseChecks(probes.Ping, func(ctx context.Context) (migrate.Database, error) {
+		return schemaChecker.Inspect(ctx, probes.Underlying())
+	})
 	var nearby *directoryread.NearbyIndex
 	if cfg.NearbyIndexEnabled {
 		nearby = directoryread.NewNearbyIndex(pool.Underlying())
@@ -325,6 +327,15 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	if cfg.UsageDatabaseURL != "" {
+		// The own database may be a standby, which cannot store the counts.
+		counters, err := database.Open(context.Background(), cfg.UsageDatabaseURL, database.CounterOptions())
+		if err != nil {
+			return err
+		}
+		defer counters.Close()
+		usageRecorder.Store = usageadapters.Store{Pool: counters.Underlying()}
+	}
 	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
 	scrapeCtx := func() (context.Context, context.CancelFunc) {
@@ -337,6 +348,23 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return 0
 		}
 		return 1
+	}); err != nil {
+		return err
+	}
+	replication := func() (recovery, age float64) {
+		ctx, cancel := scrapeCtx()
+		defer cancel()
+		return replicationMetrics(migrate.ReadDatabase(ctx, probes.Underlying()))
+	}
+	if _, err := metricsReg.GaugeFunc("database_in_recovery", "Database role: 1 standby, 0 primary.", func() float64 {
+		recovery, _ := replication()
+		return recovery
+	}); err != nil {
+		return err
+	}
+	if _, err := metricsReg.GaugeFunc("replica_replay_age_seconds", "Age of the last transaction a standby applied; 0 on a primary.", func() float64 {
+		_, age := replication()
+		return age
 	}); err != nil {
 		return err
 	}
@@ -408,7 +436,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second)
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
-	registerCommunityMissions(router, pool.Underlying(), cfg.CursorSecret, cfg.CoinsEnabled)
+	monthlyVisits := newMonthlyVisits(pool.Underlying())
+	registerCommunityMissions(router, pool.Underlying(), cfg.CursorSecret, cfg.CoinsEnabled, monthlyVisits)
 	directory := directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}
 	if nearby != nil {
 		directory.Pages = nearby
@@ -1207,7 +1236,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	registerCommunitySafety(router, safetyDeps, newSafetyStore(safetyDeps))
-	registerDriverProfiles(router, safetyDeps, cfg.R2)
+	registerDriverProfiles(router, safetyDeps, cfg.R2, monthlyVisits)
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
 	// the open SSE streams; no websocket, broker or polling (B-BR-FOR-16).
@@ -1223,11 +1252,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			Hub:     forumHub,
 			Resolve: forumhttp.NewStreamResolver(forumStore),
 			Report: func(event string, err error) {
-				detail := ""
-				if err != nil {
-					detail = err.Error()
+				if err == nil {
+					logger.Info(context.Background(), "forum.stream", "forum stream "+event)
+					return
 				}
-				logger.Warn(context.Background(), "forum.stream", "forum stream "+event, slog.String("error", detail))
+				logger.Warn(context.Background(), "forum.stream", "forum stream "+event, slog.String("error", err.Error()))
 			},
 			MinBackoff: time.Second,
 			MaxBackoff: 30 * time.Second,

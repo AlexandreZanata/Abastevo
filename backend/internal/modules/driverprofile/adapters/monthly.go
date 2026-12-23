@@ -23,6 +23,8 @@ import (
 type MonthlyHandler struct {
 	Pool *pgxpool.Pool
 	Now  func() time.Time
+	// Count gives the board of a month; a Tally shares it among the readers.
+	Count func(context.Context, domain.Month) (*domain.MonthBoard, error)
 	// ShowsGuardian tells whether an account made its title public.
 	ShowsGuardian func(ctx context.Context, accountID string) (bool, error)
 }
@@ -78,19 +80,46 @@ func (h MonthlyHandler) monthly(w http.ResponseWriter, r *http.Request) {
 		failure(w, r, err)
 		return
 	}
-	rows, err := db.New(database.PerValue{Querier: h.Pool}).MonthlyDrivers(r.Context(), db.MonthlyDriversParams{
-		MonthStart: pgtype.Timestamptz{Time: month.Start, Valid: true}, MonthEnd: pgtype.Timestamptz{Time: month.End, Valid: true},
-		Uf: scope.Uf, City: scope.City, MaxRows: scope.MaxRows,
-	})
+	board, err := h.Count(r.Context(), month)
 	if err != nil {
 		failure(w, r, err)
 		return
 	}
-	items := make([]monthlyDriver, len(rows))
-	for i, row := range rows {
-		items[i] = monthlyDriver{row.Alias, publicName(row.PublicName), row.Visits, row.HasPhoto}
+	items, err := h.drivers(r.Context(), board.Top(domain.Area{State: scope.Uf, City: scope.City}, int(scope.MaxRows)))
+	if err != nil {
+		failure(w, r, err)
+		return
 	}
 	respond(w, r, map[string]any{"month": month.Label, "items": items})
+}
+
+// drivers names the lines of a board. The count may be some time old, but a
+// name, a photo and the right to be listed are those of now.
+func (h MonthlyHandler) drivers(ctx context.Context, lines []domain.DriverVisits) ([]monthlyDriver, error) {
+	items := make([]monthlyDriver, 0, len(lines))
+	if len(lines) == 0 {
+		return items, nil
+	}
+	accounts := make([]pgtype.UUID, len(lines))
+	for i, line := range lines {
+		if err := accounts[i].Scan(line.Account); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := db.New(h.Pool).PublicDrivers(ctx, accounts)
+	if err != nil {
+		return nil, err
+	}
+	public := make(map[string]db.PublicDriversRow, len(rows))
+	for _, row := range rows {
+		public[row.AccountID] = row
+	}
+	for _, line := range lines {
+		if row, ok := public[line.Account]; ok {
+			items = append(items, monthlyDriver{row.Alias, publicName(row.PublicName), line.Visits, row.HasPhoto})
+		}
+	}
+	return items, nil
 }
 
 // guardian answers null for every reason alike: no leader, an unknown station
@@ -111,7 +140,7 @@ func (h MonthlyHandler) guardian(w http.ResponseWriter, r *http.Request) {
 
 func (h MonthlyHandler) stationGuardian(ctx context.Context, station pgtype.UUID) (*guardian, error) {
 	leader, err := db.New(database.PerValue{Querier: h.Pool}).StationLeader(ctx, db.StationLeaderParams{
-		StationID: station, Since: pgtype.Timestamptz{Time: h.Now().Add(-domain.GuardianWindow), Valid: true}, MinDays: domain.GuardianDays,
+		StationID: station, Since: stamp(h.Now().Add(-domain.GuardianWindow)), MinDays: domain.GuardianDays,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

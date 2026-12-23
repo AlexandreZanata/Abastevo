@@ -1,0 +1,18 @@
+# Where this server sends its requests: its database is a standby. It answers
+# reads alone and passes everything else to the primary server (loopback ports
+# 29250 and 29251 of the link).
+# Installed as /etc/caddy/abastevo/peers.caddy; docs/operations/two-servers.md.
+(abastevo_to_reads) {
+	to 127.0.0.1:30250 127.0.0.1:29250
+	lb_policy first
+	import abastevo_peer_health /health/ready
+	import abastevo_peer_reads
+}
+(abastevo_to_main) {
+	to 127.0.0.1:29250
+}
+(abastevo_to_pages) {
+	to 127.0.0.1:29251 127.0.0.1:30251
+	lb_policy first
+	import abastevo_peer_health /robots.txt
+}

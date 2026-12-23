@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
@@ -26,7 +29,7 @@ const (
 func newStandingEnv(t *testing.T) *monthlyEnv {
 	t.Helper()
 	e := newMonthlyEnv(t)
-	StandingHandler{Pool: e.runtime, Now: func() time.Time { return e.now },
+	StandingHandler{Pool: e.runtime, Now: func() time.Time { return e.now }, Count: CountMonth(e.runtime),
 		Session: func(_ context.Context, family, access string) (string, error) {
 			switch {
 			case family != sessionFamily || access == "expired":
@@ -202,4 +205,53 @@ func TestOwnStandingRefusals_COIN25(t *testing.T) {
 		t.Errorf("limit: %d %s", last.Code, last.Body)
 	}
 	e.standing("b", cuiaba, "-:0:- -:0:- -:0:- |")
+}
+
+// With one count shared by everybody, the own visits, the names and the right
+// to be listed are still those of now (B-BR-COIN-23, -25).
+func TestSharedCountKeepsWhatIsOwnFresh_COIN25(t *testing.T) {
+	e := newMonthlyEnv(t)
+	e.now = time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)
+	counts := 0
+	tally := NewTally(func(ctx context.Context, month domain.Month) (*domain.MonthBoard, error) {
+		counts++
+		return CountMonth(e.runtime)(ctx, month)
+	}, func() time.Time { return e.now })
+	r := chi.NewRouter()
+	MonthlyHandler{Pool: e.runtime, Now: func() time.Time { return e.now }, Count: tally.Month}.RegisterRoutes(r)
+	StandingHandler{Pool: e.runtime, Now: func() time.Time { return e.now }, Count: tally.Month,
+		Session: func(_ context.Context, _, access string) (string, error) { return account(access), nil }}.RegisterRoutes(r)
+	e.http = r
+
+	start := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	for n := range 2 {
+		e.price("a", stationA, "ETHANOL", start.Add(time.Duration(n)*day))
+	}
+	e.price("b", stationB, "ETHANOL", start)
+	e.board("", "aaaa=2 bbbb=1")
+	// Two more visits of b and the first one of f count for their owners at
+	// once, although the shared count does not have them.
+	e.price("b", stationB, "ETHANOL", start.Add(day))
+	e.price("b", stationB, "ETHANOL", start.Add(2*day))
+	e.price("f", stationA, "ETHANOL", start)
+	e.standing("b", cuiaba, "-:0:- 1:3:- 1:3:- | B=3")
+	e.standing("f", cuiaba, "2:1:2 3:1:1 3:1:1 |")
+	e.standing("a", cuiaba, "1:2:- 1:2:- 1:2:- |")
+	e.board("", "aaaa=2 bbbb=1")
+	// A name that was taken away and a suspension show at once.
+	e.exec(`UPDATE accounts SET display_name=NULL WHERE id=$1`, account("a"))
+	if _, raw := e.get("/v1/community/drivers/monthly"); strings.Contains(raw, "Alice") {
+		t.Errorf("an old name: %s", raw)
+	}
+	e.exec(`UPDATE accounts SET status='suspended' WHERE id=$1`, account("a"))
+	e.board("", "bbbb=1")
+	e.standing("a", cuiaba, "-:2:- -:2:- -:2:- |")
+	if counts != 1 {
+		t.Errorf("%d counts", counts)
+	}
+	e.now = e.now.Add(5 * time.Minute)
+	e.board("", "bbbb=3 ffff=1")
+	if counts != 2 {
+		t.Errorf("%d counts after five minutes", counts)
+	}
 }

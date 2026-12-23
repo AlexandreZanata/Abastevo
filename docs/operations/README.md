@@ -49,6 +49,7 @@
 | Monitoring, host check and outside check | [monitoring.md](monitoring.md) |
 | Edge cache | [edge-cache.md](edge-cache.md) |
 | Capacity, database settings and scaling order | [capacity.md](capacity.md) |
+| Second server, change of the primary, loss of a server | [two-servers.md](two-servers.md) |
 | Operator access | [operator-access.md](operator-access.md) |
 | ANP weekly survey source drift | [anp-source-drift.md](anp-source-drift.md) |
 | Daily station registry sync | [registry-daily-sync.md](registry-daily-sync.md), [registry-runs.md](registry-runs.md), [dou-editions.md](dou-editions.md) |
