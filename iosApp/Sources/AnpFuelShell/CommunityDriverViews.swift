@@ -244,8 +244,8 @@ struct CommunityDriverProfileView: View {
     @State private var picking = false
     @State private var pickedFor: UUID?
     @State private var selection: PhotosPickerItem?
-    @State private var editing: CommunityAvatar.Source?
-    @State private var preview: Preview?
+    /// The picked photo with its frame, on the crop or in the preview.
+    @State private var edit: DriverPhotoEdit<CommunityAvatar.Source, Preview>?
     @State private var confirmingRemoval = false
     @State private var preparing = false
     @State private var writing = false
@@ -276,7 +276,7 @@ struct CommunityDriverProfileView: View {
     }
 
     /// Steps that take the place of the profile and go back to it.
-    private var isInStep: Bool { editing != nil || preview != nil || confirmingRemoval }
+    private var isInStep: Bool { edit != nil || confirmingRemoval }
 
     var body: some View {
         CardPage {
@@ -287,10 +287,14 @@ struct CommunityDriverProfileView: View {
                     .buttonStyle(.abastevoWideFilled)
             } else if issue == .network {
                 DriverFailureView { retry = UUID() }
-            } else if let editing {
-                DriverPhotoEditor(source: editing, use: finishCrop, cancel: discardEdit)
-            } else if let preview {
-                publishStep(preview)
+            } else if let edit {
+                if let preview = edit.picture {
+                    publishStep(preview)
+                } else {
+                    DriverPhotoEditor(
+                        source: edit.source, frame: edit.frame, failed: edit.failed, use: finishCrop, cancel: stepBack
+                    )
+                }
             } else if confirmingRemoval {
                 removalStep
             } else if let driver {
@@ -305,7 +309,7 @@ struct CommunityDriverProfileView: View {
         #endif
         .toolbar {
             if isInStep && !writing && !preparing {
-                ToolbarItem(placement: .cancellationAction) { PageBackButton { discardEdit() } }
+                ToolbarItem(placement: .cancellationAction) { PageBackButton { stepBack() } }
             }
         }
         .sheet(item: $reporting) { target in
@@ -337,7 +341,7 @@ struct CommunityDriverProfileView: View {
             Text(String(localized: "android.drivers_notice")).frame(maxWidth: .infinity, alignment: .leading)
             Button(String(localized: "android.drivers_publish")) { confirm(.publish(preview.photo)) }
                 .buttonStyle(.abastevoWideFilled)
-            Button(String(localized: "android.action_cancel")) { discardEdit() }
+            Button(String(localized: "android.action_cancel")) { stepBack() }
         }
     }
 
@@ -394,14 +398,19 @@ struct CommunityDriverProfileView: View {
 
     private var pageTitle: String {
         if confirmingRemoval { return String(localized: "android.drivers_remove") }
-        if editing != nil { return String(localized: "android.drivers_crop") }
-        if preview != nil { return String(localized: "android.drivers_preview") }
+        if let edit {
+            return edit.picture == nil ? String(localized: "android.drivers_crop") : String(localized: "android.drivers_preview")
+        }
         return selected == nil ? String(localized: "android.drivers_mine") : String(localized: "android.drivers_public")
     }
 
+    /// The preview leads back to its crop, and every other step to the profile.
+    private func stepBack() {
+        if edit?.back() != true { discardEdit() }
+    }
+
     private func discardEdit() {
-        editing = nil
-        preview = nil
+        edit = nil
         preparing = false
         picking = false
         pickedFor = nil
@@ -459,33 +468,35 @@ struct CommunityDriverProfileView: View {
                 throw CommunityWriteError.photoRejected
             }
             guard !Task.isCancelled, token == generation, owner.scope == context.owner, loaded == context else { return }
-            editing = file.source
+            edit = DriverPhotoEdit(source: file.source, frame: file.source.initialFrame)
         } catch {
             if !Task.isCancelled, token == generation, loaded == context { issue = .photo }
         }
     }
 
     private func finishCrop(_ source: CommunityAvatar.Source, _ frame: DriverPhotoCrop) {
-        guard editing != nil, !writing, !preparing, let owner, owner.scope == context.owner, loaded == context else { return }
+        guard var chosen = edit, !writing, !preparing, let owner, owner.scope == context.owner, loaded == context else { return }
         let token = generation
+        chosen.use(source, frame)
+        edit = chosen
         preparing = true
-        editing = nil
         Task {
             let result = await Task.detached(priority: .userInitiated) { try source.encode(frame) }.result
             guard token == generation, loaded == context, owner.scope == context.owner else { return }
             preparing = false
             do {
                 let photo = try result.get()
-                preview = Preview(photo: photo, image: try CommunityAvatar.display(photo.jpeg, thumbnail: false))
-            } catch { issue = .photo }
+                let image = try CommunityAvatar.display(photo.jpeg, thumbnail: false)
+                edit?.show(Preview(photo: photo, image: image))
+            } catch { edit?.fail() }
         }
     }
 
     private func confirm(_ change: DriverPhotoChange) {
         guard !writing, !preparing, let owner, owner.scope == context.owner, loaded == context else { return }
         switch change {
-        case .publish(let image): guard preview?.photo.jpeg == image.jpeg else { return }
-        case .remove: guard preview == nil && owner.driver.hasPhoto else { return }
+        case .publish(let image): guard edit?.picture?.photo.jpeg == image.jpeg else { return }
+        case .remove: guard edit == nil && owner.driver.hasPhoto else { return }
         }
         writing = true
         let token = generation

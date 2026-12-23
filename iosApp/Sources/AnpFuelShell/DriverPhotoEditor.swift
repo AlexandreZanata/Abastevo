@@ -4,20 +4,21 @@ import SwiftUI
 @MainActor
 struct DriverPhotoEditor: View {
     @Environment(\.colorScheme) private var scheme
-    private let original: CommunityAvatar.Source
     private let use: (CommunityAvatar.Source, DriverPhotoCrop) -> Void
     private let cancel: () -> Void
     @State private var source: CommunityAvatar.Source
     @State private var frame: DriverPhotoCrop
     @State private var dragStart: DriverPhotoCrop?
     @State private var pinchStart: Double?
-    @State private var rotationFailed = false
+    /// The photo could not be turned or prepared.
+    @State private var photoFailed: Bool
 
-    init(source: CommunityAvatar.Source, use: @escaping (CommunityAvatar.Source, DriverPhotoCrop) -> Void,
-         cancel: @escaping () -> Void) {
-        original = source
+    /// `frame` is the last one the person chose, so back from the preview or a failure shows the same crop.
+    init(source: CommunityAvatar.Source, frame: DriverPhotoCrop, failed: Bool,
+         use: @escaping (CommunityAvatar.Source, DriverPhotoCrop) -> Void, cancel: @escaping () -> Void) {
         _source = State(initialValue: source)
-        _frame = State(initialValue: source.initialFrame)
+        _frame = State(initialValue: frame)
+        _photoFailed = State(initialValue: failed)
         self.use = use
         self.cancel = cancel
     }
@@ -34,9 +35,9 @@ struct DriverPhotoEditor: View {
                         Text(String(localized: "android.drivers_crop_rotate"))
                     }
                 }
-                Button(String(localized: "android.drivers_crop_reset")) { reset(original) }
+                Button(String(localized: "android.drivers_crop_reset")) { reset(source) }
             }
-            if rotationFailed {
+            if photoFailed {
                 Text(String(localized: "android.drivers_photo_error")).foregroundStyle(AbastevoTheme.error(scheme))
             }
             Button(String(localized: "android.drivers_crop_use")) { use(source, frame) }
@@ -119,13 +120,13 @@ struct DriverPhotoEditor: View {
 
     private func rotate() {
         do { reset(try source.clockwise()) }
-        catch { rotationFailed = true }
+        catch { photoFailed = true }
     }
 
     private func reset(_ next: CommunityAvatar.Source) {
         source = next
         frame = next.initialFrame
-        rotationFailed = false
+        photoFailed = false
         dragStart = nil
         pinchStart = nil
     }
