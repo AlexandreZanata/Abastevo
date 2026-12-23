@@ -1,4 +1,4 @@
--- 000372: presence band of a photo receipt (B-BR-COIN-03,
+-- 000384: presence band of a photo receipt (B-BR-COIN-03,
 -- docs/product/community/coins.md). Only the receipt of an account that
 -- joined Abastevo Coins gets a band. Coordinates, distance and accuracy never
 -- persist. NULL means that no band was derived. The receipt, and the band with
