@@ -153,11 +153,8 @@ moderation decision or a ranking. The program is off until
   possible again when it ends. Leaving the program does not prevent an exchange.
 - **B-BR-COIN-16 — Exchange.** A signed command with an operation ID exchanges
   100 coins for 7 days. Ledger entry and Premium time commit together, and a
-  repeated operation returns the first result. The app repeats the operation of
-  an exchange without an answer; when the wallet read since then already showed
-  its time, the driver is asking for one more exchange and gets it. Time is added
-  to the later of now and the current coin-earned end, at most 31 days ahead
-  (`premium-bank-full`).
+  repeated operation returns the first result. Time is added to the later of now
+  and the current coin-earned end, at most 31 days ahead (`premium-bank-full`).
   While the account has Premium from a store, the web or the team, the exchange
   is refused (`premium-active`), so that coins are not spent on days the driver
   already has. Coin time is a source `coins` of the same PRO bundle in the
