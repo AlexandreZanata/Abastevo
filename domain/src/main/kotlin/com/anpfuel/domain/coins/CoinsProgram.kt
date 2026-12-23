@@ -10,7 +10,7 @@ sealed interface CoinsProgram {
     val hasWallet: Boolean
         get() = when (this) {
             is Joined -> true
-            is NotJoined -> wallet != null && (wallet.balance > 0 || wallet.pendingCoins > 0)
+            is NotJoined -> balance > 0 || pendingCoins > 0
             Unavailable -> false
         }
 
@@ -19,9 +19,16 @@ sealed interface CoinsProgram {
 
     /**
      * The program is on and the person did not join, or left; also without an
-     * account. Leaving keeps the balance of [wallet] and its exchange.
+     * account. Leaving keeps the balance and its exchange; [wallet] is null when
+     * only the numbers of an earlier read are known, and then [lastKnownAt] is set.
      */
-    data class NotJoined(val signedIn: Boolean, val wallet: CoinsWallet? = null) : CoinsProgram
+    data class NotJoined(
+        val signedIn: Boolean,
+        val wallet: CoinsWallet? = null,
+        val balance: Int = wallet?.balance ?: 0,
+        val pendingCoins: Int = wallet?.pendingCoins ?: 0,
+        val lastKnownAt: Instant? = null,
+    ) : CoinsProgram
 
     /** [lastKnownAt] is set when the numbers are not from a read that just worked. */
     data class Joined(
@@ -54,7 +61,7 @@ sealed interface CoinsProgram {
                     when {
                         !it.enabled -> Unavailable
                         it.joined -> Joined(it.balance, it.pendingCoins, wallet.wallet, it.savedAt)
-                        else -> NotJoined(signedIn = true, wallet = wallet.wallet)
+                        else -> NotJoined(signedIn = true, wallet.wallet, it.balance, it.pendingCoins, it.savedAt)
                     }
                 }
                 is CoinsWalletView.Failed ->

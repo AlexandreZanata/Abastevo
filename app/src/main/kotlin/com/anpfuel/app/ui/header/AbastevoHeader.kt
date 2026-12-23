@@ -48,10 +48,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anpfuel.app.R
 import com.anpfuel.app.mapper.SurveyWeekFormatter
+import com.anpfuel.app.ui.coins.coinsNumber
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import com.anpfuel.app.ui.weekpicker.SurveyWeekChipAction
@@ -273,7 +275,7 @@ data class HeaderCoins(val balance: Int?, val onClick: () -> Unit)
 private const val PILL_MAX_FONT_SCALE = 1.3f
 
 @Composable
-private fun HeaderCoinsPill(coins: HeaderCoins) {
+internal fun HeaderCoinsPill(coins: HeaderCoins) {
     val chrome = LocalAbastevoChromeColors.current
     val description = coins.balance?.let {
         stringResource(R.string.coins_pill_open, pluralStringResource(R.plurals.coins_balance, it, it))
@@ -304,7 +306,7 @@ private fun HeaderCoinsPill(coins: HeaderCoins) {
         ) {
             Image(painterResource(R.drawable.ic_abastevo_coin_small), contentDescription = null, modifier = Modifier.size(24.dp))
             Text(
-                text = coins.balance?.toString() ?: stringResource(R.string.coins_pill_join),
+                text = coins.balance?.let { coinsNumber(it) } ?: stringResource(R.string.coins_pill_join),
                 style = label.copy(fontSize = label.fontSize * scale, lineHeight = label.lineHeight * scale),
                 color = chrome.content,
                 maxLines = 1,
@@ -316,9 +318,9 @@ private fun HeaderCoinsPill(coins: HeaderCoins) {
 
 /** One line that gets smaller, down to a readable size, before it ends in an ellipsis. */
 @Composable
-internal fun WholeText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+internal fun WholeText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, smallestSize: Dp = SMALLEST_NAME) {
     val measurer = rememberTextMeasurer()
-    val smallest = with(LocalDensity.current) { SMALLEST_NAME.toSp() }
+    val smallest = with(LocalDensity.current) { smallestSize.toSp() }
     BoxWithConstraints(modifier) {
         var fitted = style
         // Spacing and rounding do not shrink with the letters, so every size is measured.

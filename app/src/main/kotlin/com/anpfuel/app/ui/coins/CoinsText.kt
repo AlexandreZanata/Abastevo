@@ -15,6 +15,7 @@ import com.anpfuel.domain.coins.CommunityMission
 import com.anpfuel.domain.coins.EarningLine
 import com.anpfuel.domain.coins.EarningRoom
 import com.anpfuel.domain.coins.coinDay
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -32,15 +33,20 @@ internal val appLocale: Locale
 
 internal fun String.capitalized(locale: Locale): String = replaceFirstChar { it.titlecase(locale) }
 
+/** 1234 as "1.234", "1,234" or "1 234". */
+@Composable
+internal fun coinsNumber(value: Int): String = NumberFormat.getIntegerInstance(appLocale).format(value)
+
 /** "sem preço há 9 dias" or "nunca teve preço". */
 @Composable
 internal fun missionAge(mission: CommunityMission, today: LocalDate): String =
     mission.daysWithoutPrice(today)?.let { pluralStringResource(R.plurals.coins_days_without_price, it, it) }
         ?: stringResource(R.string.coins_never_priced)
 
+/** Null too when nobody can see on the map where the station is. */
 @Composable
 internal fun missionDistance(mission: CommunityMission): String? =
-    mission.distanceMeters?.let { DistanceFormatter.format(it, appLocale) }
+    mission.distanceMeters?.takeIf { mission.hasPin }?.let { DistanceFormatter.format(it, appLocale) }
 
 @Composable
 internal fun earningRoomText(room: EarningRoom): String = when (room) {

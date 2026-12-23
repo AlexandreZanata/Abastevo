@@ -21,6 +21,9 @@ object CoinsPolicyV1 {
     const val WEEK_COINS = 100
     const val EXCHANGE_COINS = 100
     const val EXCHANGE_DAYS = 7
+
+    /** B-BR-COIN-03: 150 m from the station plus the reported accuracy, which is at most 100 m. */
+    const val NEAR_METERS_AT_MOST = 250.0
 }
 
 /** The life of a visit. CREDITED and CLOSED are final. */
@@ -182,6 +185,12 @@ data class CoinsWallet(
 
     /** The exchange that the app presents: the cheapest one of the server. */
     val mainOffer: CoinsOffer? get() = offers.minByOrNull { it.coins }
+
+    /** Visits of today that the server received and still settles; [limits] does not count them yet. */
+    fun settlingVisits(now: Instant): Int = visits.count { it.state == CoinVisitState.OPEN && coinDay(it.receivedAt) == coinDay(now) }
+
+    /** Stations of today with a price from this person, counted or still settling, up to the day limit. */
+    fun stationsToday(now: Instant): Int = (limits.dayVisits + settlingVisits(now)).coerceAtMost(limits.dayLimit)
 }
 
 /** One immutable change of the balance (B-BR-COIN-14). [sequence] is the cursor. */

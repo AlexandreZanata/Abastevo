@@ -19,7 +19,7 @@ class CoinsStringsTest {
         "-ja" to setOf("other"),
         "-zh-rCN" to setOf("other"),
     )
-    private val placeholder = Regex("%(\\d\\$)?[sd]")
+    private val placeholder = Regex("%(\\d\\$)?,?[sd]")
 
     private fun rows(folder: String, tag: String): List<Element> {
         val file = File("src/main/res/values$folder/coins.xml")

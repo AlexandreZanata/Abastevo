@@ -1,16 +1,20 @@
 package com.anpfuel.domain.coins
 
 import java.time.Duration
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class PriceSentTest {
-    private val missions = MissionList(20, listOf(mission("a", 350.0, last = TODAY.minusDays(9)), mission("b", 800.0), mission("nopin", 900.0, pin = false)))
+    private val missions = MissionList(20, listOf(mission("a", 40.0, last = TODAY.minusDays(9)), mission("b", 800.0), mission("nopin", 900.0, pin = false)))
     private val facts = PriceSentFacts(
         stationId = "a", program = joined(), missionsBefore = missions, locationSent = true, externalCamera = false,
         goalBefore = goal(5), goalAfter = goal(6), standingAfter = standing(), now = NOW,
     )
+
+    private val MIDNIGHT = Instant.parse("2026-12-23T03:00:00Z")
+    private fun at(meters: Double?) = MissionList(20, listOf(mission("a", meters)))
 
     @Test
     fun `an amount appears only when nothing visible contradicts it`() {
@@ -23,6 +27,14 @@ class PriceSentTest {
             "missions without amount" to facts.copy(missionsBefore = missions.copy(coins = null)) to checking,
             "system camera goes to a person" to facts.copy(externalCamera = true) to checking,
             "station without a pin goes to a person" to facts.copy(stationId = "nopin") to checking,
+            "at the limit of near" to facts.copy(missionsBefore = at(250.0)) to SentCoins.Pending(20),
+            "farther than the visit may be" to facts.copy(missionsBefore = at(251.0)) to checking,
+            "distance not known" to facts.copy(missionsBefore = at(null)) to SentCoins.Pending(20),
+            "the price is still validated" to facts.copy(stillValidating = true) to checking,
+            "ten minutes of review" to facts.copy(readAt = NOW.minus(Duration.ofMinutes(10))) to SentCoins.Pending(20),
+            "a longer review" to facts.copy(readAt = NOW.minus(Duration.ofMinutes(11))) to checking,
+            "a limit of hours ago" to with(wallet(dayVisits = 3)).copy(readAt = NOW.minus(Duration.ofHours(6))) to checking,
+            "the coin day changed" to facts.copy(readAt = MIDNIGHT.minusSeconds(60), now = MIDNIGHT) to checking,
             "last known wallet" to facts.copy(program = joined().copy(lastKnownAt = NOW)) to checking,
             "wallet never read in this process" to facts.copy(program = CoinsProgram.Joined(65, 0, null, NOW)) to checking,
             "no location" to facts.copy(locationSent = false) to SentCoins.None(NoCoinsYet.NO_LOCATION),
@@ -90,5 +102,9 @@ class PriceSentTest {
         assertNull(plain.goal ?: plain.visits ?: plain.mission ?: plain.daysWithoutPrice)
         assertEquals("a", plain.next?.stationId)
         assertNull(PriceSentSummary.of(facts.copy(program = CoinsProgram.Unavailable)))
+        val late = PriceSentSummary.of(facts.copy(readAt = NOW.minus(Duration.ofHours(6))))!!
+        assertNull(late.mission ?: late.daysWithoutPrice)
+        assertEquals(SentGoal.Progress(goal(6)), late.goal)
+        assertEquals("b", late.next?.stationId)
     }
 }

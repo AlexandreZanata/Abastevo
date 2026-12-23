@@ -259,9 +259,37 @@ class PinProjectionTest {
         assertNull(projection.project(pin, camera.view(), origin, 0))
     }
 
-    private fun pinAt(camera: Camera): MapPixel {
-        val dx = pin.longitude - camera.centerX
-        val dy = mercatorY(pin.latitude) - camera.centerY
+    @Test
+    fun `other places follow the same camera and hide together with the pin`() {
+        val camera = Camera(angle = 0.4)
+        val (tracker, _) = calibrated(camera)
+        val other = MapCenter(-25.432, -49.268)
+        assertAt(pinAt(camera, other), tracker.locate(other, camera.view(), origin))
+        camera.pan(-90.0, 35.0)
+        tracker.frame(pin, camera.view(), origin, 0)
+        assertAt(pinAt(camera, other), tracker.locate(other, camera.view(), origin))
+        // A camera command may have changed the scale: no place is known any more.
+        camera.epoch++
+        assertNull(tracker.locate(other, camera.view(), origin))
+        assertNull(tracker.frame(pin, camera.view(), origin, 0))
+        assertNull(tracker.locate(other, camera.view(), origin))
+        assertNull(FocusPinTracker().locate(other, camera.view(), origin))
+    }
+
+    @Test
+    fun `centring another station keeps every place on screen and measures again`() {
+        val (tracker, camera) = calibrated()
+        val next = MapCenter(-25.431, -49.272)
+        tracker.centered(anchor, camera.view().center)
+        assertAt(pinAt(camera, next), tracker.frame(next, camera.view(), origin, 0))
+        camera.put(next, anchor)
+        repeat(4) { assertAt(anchor, tracker.frame(next, camera.view(), origin, 0)) }
+        assertAt(pinAt(camera, pin), tracker.locate(pin, camera.view(), origin))
+    }
+
+    private fun pinAt(camera: Camera, place: MapCenter = pin): MapPixel {
+        val dx = place.longitude - camera.centerX
+        val dy = mercatorY(place.latitude) - camera.centerY
         val sx = (dx * cos(-camera.angle) - dy * sin(-camera.angle)) / camera.units
         val sy = (dx * sin(-camera.angle) + dy * cos(-camera.angle)) / camera.units
         return MapPixel(origin.x + sx, origin.y - sy)

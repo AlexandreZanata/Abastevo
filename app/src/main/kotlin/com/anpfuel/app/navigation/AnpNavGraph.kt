@@ -122,6 +122,10 @@ fun AnpNavGraph(
             launchSingleTop = true
         }
     }
+    // The capture leaves the stack: Back from the map never returns to a price that was already sent.
+    val toNextMission: (String) -> Unit = { sentStationId ->
+        navController.navigate(Routes.missionsMap(sentStationId)) { popUpTo(navController.graph.findStartDestination().id) }
+    }
     val mapDiscovery: com.anpfuel.app.ui.map.MapDiscoveryViewModel = hiltViewModel()
     var pendingRouteTarget by remember { mutableStateOf<com.anpfuel.app.ui.map.MapRouteTarget?>(null) }
     val guidance by com.anpfuel.app.ui.map.GuidanceServiceState.flow.collectAsStateWithLifecycle()
@@ -132,7 +136,7 @@ fun AnpNavGraph(
             navController.navigateToTabBase(Routes.MAP)
         }
     }
-    val isMapRoute = currentRoute == Routes.MAP || currentRoute == Routes.MAP_PLAN
+    val isMapRoute = currentRoute == Routes.MAP || currentRoute == Routes.MAP_PLAN || currentRoute == Routes.MISSIONS_MAP
     var mapHostStarted by rememberSaveable { mutableStateOf(isMapRoute) }
     var mapReady by remember { mutableStateOf(false) }
     var mapBottomOverlayInset by remember { mutableStateOf(164.dp) }
@@ -147,13 +151,15 @@ fun AnpNavGraph(
     val mapWaitingFix = stringResource(R.string.map_host_waiting_fix)
     // The review of a price photo keeps its own send button at the bottom.
     var reviewingPrices by remember { mutableStateOf(false) }
+    // So does the missions map after a price. Apart from the review, which ends while this one is already open.
+    var showingSentPrice by remember { mutableStateOf(false) }
     val tabRoutes = setOf(Routes.HOME, Routes.COMMUNITY, Routes.MAP, Routes.PROFILE)
 
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentRoute != Routes.ENTERPRISE_CONTEXT && currentRoute != Routes.COINS_JOIN && !reviewingPrices && (!isMapRoute || !guidance.active)) {
+            if (currentRoute != Routes.ENTERPRISE_CONTEXT && currentRoute != Routes.COINS_JOIN && !reviewingPrices && !showingSentPrice && (!isMapRoute || !guidance.active)) {
                 AbastevoBottomBar(
                     currentRoute = currentRoute,
                     onNavigateToTab = navController::navigateToTabBase,
@@ -239,6 +245,7 @@ fun AnpNavGraph(
             CommunityScreen(
                 darkTheme = darkTheme,
                 onNavigate = navController::navigate,
+                onTab = navController::navigateToTabBase,
             )
         }
         composable(Routes.COINS_WALLET) {
@@ -270,11 +277,26 @@ fun AnpNavGraph(
             route = Routes.MISSIONS_MAP,
             arguments = listOf(navArgument("stationId") { type = NavType.StringType; nullable = true; defaultValue = null }),
         ) {
-            // Until the mission layer exists on the map engine, a mission leads to the map tab.
-            LaunchedEffect(Unit) {
-                navController.popBackStack()
-                navController.navigateToTabBase(Routes.MAP)
-            }
+            com.anpfuel.app.ui.coins.MissionsMapScreen(
+                discovery = mapDiscovery,
+                mapReady = mapReady,
+                onNavigate = navController::navigate,
+                onBack = { navController.popBackStack() },
+                onInformPrice = { navController.navigate(it?.let { id -> Routes.capture(id) } ?: Routes.CAPTURE) },
+                onRoute = { mission ->
+                    val latitude = mission.latitude
+                    val longitude = mission.longitude
+                    if (latitude != null && longitude != null) onRouteToStation("$latitude,$longitude", mission.stationName)
+                },
+                // Without the program the map is the usual one.
+                onClosed = {
+                    navController.popBackStack()
+                    navController.navigateToTabBase(Routes.MAP)
+                },
+                onDone = returnToCommunity,
+                onHideTabs = { showingSentPrice = it },
+                onBottomInset = { mapBottomOverlayInset = it },
+            )
         }
         composable(Routes.FORUM_FEED) {
             com.anpfuel.app.ui.forum.ForumScreen(
@@ -782,6 +804,9 @@ fun AnpNavGraph(
                 onReturnCommunity = returnToCommunity,
                 onChooseCity = { navController.navigate(Routes.LOCATION) },
                 onReviewing = { reviewingPrices = it },
+                priceSent = hiltViewModel(),
+                onNextMission = toNextMission,
+                onJoinCoins = { navController.navigate(Routes.COINS_JOIN) },
             )
         }
         composable(Routes.SUGGEST) {
@@ -807,6 +832,9 @@ fun AnpNavGraph(
             CaptureScreen(
                 onChooseCity = { navController.navigate(Routes.LOCATION) },
                 onReviewing = { reviewingPrices = it },
+                priceSent = hiltViewModel(),
+                onNextMission = toNextMission,
+                onJoinCoins = { navController.navigate(Routes.COINS_JOIN) },
                 onReturnCommunity = returnToCommunity,
                 onNavigateBack = { navController.popBackStack() },
                 stationId = entry.arguments?.getString("stationId")?.takeIf { it.isNotEmpty() },

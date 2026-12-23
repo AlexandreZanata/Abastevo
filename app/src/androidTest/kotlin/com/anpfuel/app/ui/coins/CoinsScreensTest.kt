@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,13 +20,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.DistanceFormatter
 import com.anpfuel.app.navigation.Routes
+import com.anpfuel.app.ui.community.DriversState
+import com.anpfuel.app.ui.community.MonthlyRankingActions
+import com.anpfuel.app.ui.community.MonthlyRankingContent
 import com.anpfuel.app.ui.header.AbastevoHeader
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.domain.coins.AreaStanding
+import com.anpfuel.domain.coins.CityGoal
 import com.anpfuel.domain.coins.CoinVisit
 import com.anpfuel.domain.coins.CoinVisitReason
 import com.anpfuel.domain.coins.CoinVisitState
@@ -40,9 +50,26 @@ import com.anpfuel.domain.coins.CoinsWallet
 import com.anpfuel.domain.coins.CommunityMission
 import com.anpfuel.domain.coins.CommunityTab
 import com.anpfuel.domain.coins.ExchangeCard
+import com.anpfuel.domain.coins.MissionBoard
 import com.anpfuel.domain.coins.MissionList
+import com.anpfuel.domain.coins.MonthlyDriver
+import com.anpfuel.domain.coins.MonthlyRanking
+import com.anpfuel.domain.coins.NoCoinsYet
+import com.anpfuel.domain.coins.OwnStanding
+import com.anpfuel.domain.coins.PriceSentSummary
+import com.anpfuel.domain.coins.RankingBoard
+import com.anpfuel.domain.coins.SentCoins
+import com.anpfuel.domain.coins.SentGoal
+import com.anpfuel.domain.coins.SentStation
 import com.anpfuel.domain.coins.coinDay
+import com.anpfuel.domain.community.DriverArea
+import com.anpfuel.domain.community.DriverProfile
+import com.anpfuel.domain.community.FeedCity
+import com.anpfuel.domain.valueobject.BrazilianState
+import com.anpfuel.maps.engine.MapPixel
+import java.text.NumberFormat
 import java.time.Instant
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,6 +82,7 @@ class CoinsScreensTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val now = Instant.parse("2026-12-22T13:00:00Z")
     private val today = coinDay(now)
+    private val city = FeedCity("5107925", BrazilianState.MATO_GROSSO, "Sorriso")
 
     private fun show(dark: Boolean = false, font: Float = 1f, content: @Composable () -> Unit) = compose.setContent {
         val density = LocalDensity.current
@@ -167,6 +195,25 @@ class CoinsScreensTest {
         compose.onNodeWithText(row).assertIsDisplayed()
     }
 
+    @Test fun someoneWhoLeftIsInvitedAndNotSentToTheCamera() {
+        var joins = 0
+        val left = mutableStateOf(walletState(wallet(joined = false)))
+        show { CoinsWalletContentScreen(left.value, CoinsWalletActions(join = { joins++ })) }
+        val join = context.getString(R.string.coins_join_action)
+        scrollTo(join)
+        compose.onNodeWithText(join).performClick()
+        scrollTo(context.getString(R.string.coins_see_rules))
+        compose.onNodeWithText(context.getString(R.string.coins_inform_price)).assertDoesNotExist()
+        // The exchange of a kept balance stays beside the invitation.
+        compose.runOnIdle { left.value = walletState(wallet(1240, joined = false)) }
+        scrollTo(context.getString(R.string.coins_exchange, 100))
+        scrollTo(join)
+        compose.onNodeWithText(join).performClick()
+        assertEquals(2, joins)
+        val balance = NumberFormat.getIntegerInstance(context.resources.configuration.locales[0]).format(1240)
+        scrollTo(balance)
+    }
+
     @Test fun oldValuesAreMarkedAndSpendNothing() {
         var retries = 0
         show(dark = true) { CoinsWalletContentScreen(walletState(wallet(120), lastKnownAt = now), CoinsWalletActions(retry = { retries++ })) }
@@ -189,5 +236,121 @@ class CoinsScreensTest {
         compose.onNodeWithText(context.getString(R.string.coins_rules_worth)).assertExists()
         compose.onNodeWithText(context.getString(R.string.coins_rules_close)).performClick()
         assertTrue(compose.onAllNodes(hasText(context.getString(R.string.coins_rules_worth))).fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun sent(coins: SentCoins, goal: SentGoal? = null, next: CommunityMission? = mission(2, 800.0)) =
+        PriceSent("x", "Synthetic station 1", PriceSentSummary(goal, coins, null, mission(1, 350.0), 9, next))
+
+    @Test fun aSentPriceCelebratesOnlyWhatIsKnown() {
+        var next = 0
+        var done = 0
+        val price = mutableStateOf(sent(SentCoins.Pending(20), SentGoal.HalfReached(CityGoal(city, 48, 6, 12))))
+        show { PriceSentScreen(price.value, { next++ }, { done++ }, {}) }
+        compose.onNodeWithText(context.getString(R.string.coins_goal_half, "Sorriso")).assertExists()
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.coins_a11y_pending, 20, 20).replace("20", "+20")).assertExists()
+        compose.onNodeWithText(context.getString(R.string.coins_next_mission_go)).performClick()
+        assertEquals(1, next)
+        compose.runOnIdle { price.value = sent(SentCoins.None(NoCoinsYet.NO_LOCATION), next = null) }
+        // Without a goal read there is no ring, and without another mission no way to it.
+        compose.onNodeWithText(context.getString(R.string.coins_sent_thanks)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.coins_sent_no_location)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.coins_next_mission_go)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.coins_done)).performClick()
+        assertEquals(1, done)
+    }
+
+    private fun mapState(vararg missions: CommunityMission, selected: Int = 0, sent: SentStation? = null) = MissionsMapUiState(
+        MissionBoard.of(MissionList(20, missions.toList())), missions.getOrNull(selected), sent, DayUse(1, 3), loading = false, today = today,
+    )
+
+    @Test fun theMapListIsTheWayWithoutTheMarkers() {
+        val chosen = mutableListOf<String>()
+        var route = 0
+        var price: String? = null
+        val actions = MissionsMapActions(onSelect = chosen::add, onRoute = { route++ }, onInformPrice = { price = it })
+        val state = mapState(mission(1, 350.0), mission(2, 800.0))
+        show { MissionsMapContent(state, mapReady = true, actions = actions) }
+        compose.onNodeWithText(context.getString(R.string.coins_route)).performClick()
+        compose.onNodeWithText(context.getString(R.string.community_hero_cta)).performClick()
+        assertEquals(1, route)
+        assertEquals(mission(1, null).stationId, price)
+        compose.onNodeWithText("Synthetic Station 2", substring = true, ignoreCase = true).performScrollTo().performClick()
+        assertEquals(listOf(mission(2, null).stationId), chosen)
+    }
+
+    @Test fun aStationWithoutAPointHasNoRoute() {
+        show { MissionsMapContent(mapState(mission(1, 350.0).copy(latitude = null, longitude = null)), mapReady = true, actions = MissionsMapActions()) }
+        compose.onNodeWithText(context.getString(R.string.coins_no_point)).assertExists()
+        compose.onNodeWithText(DistanceFormatter.format(350.0, context.resources.configuration.locales[0]), substring = true).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.coins_route)).assertDoesNotExist()
+    }
+
+    @Test fun theMarkerSaysItsStationAndIsChosen() {
+        val chosen = mutableListOf<String>()
+        val first = mission(1, 350.0)
+        val second = mission(2, 800.0).copy(latitude = -12.6)
+        val at = mapOf(first.pin!! to MapPixel(300.0, 400.0), second.pin!! to MapPixel(300.0, 700.0))
+        show { MissionMarkers(mapState(first, second), { at }, IntRect(0, 0, 2_000, 2_000), chosen::add) }
+        val worth = context.resources.getQuantityString(R.plurals.coins_worth, 20, 20)
+        compose.onNodeWithContentDescription("Synthetic Station 2, $worth", ignoreCase = true).performClick()
+        assertEquals(listOf(second.stationId), chosen)
+    }
+
+    @Test fun afterAPriceTheNextMissionIsOneTapAway() {
+        var done = 0
+        val route = mutableListOf<String>()
+        val state = mapState(mission(2, 800.0), sent = SentStation(mission(1, null).stationId, SentCoins.Checking, mission(1, 350.0)))
+        show(dark = true) { MissionsMapContent(state, mapReady = true, actions = MissionsMapActions(onRoute = { route += it.stationId }, onDone = { done++ })) }
+        compose.onNodeWithText(context.getString(R.string.coins_sent_checking)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.coins_next_go)).performClick()
+        compose.onNodeWithText(context.getString(R.string.coins_done)).performClick()
+        assertEquals(listOf(mission(2, null).stationId), route)
+        assertEquals(1, done)
+    }
+
+    @Test fun aPriceOnTheMapInvitesWhoDidNotJoin() {
+        var joins = 0
+        val coins = mutableStateOf<SentCoins>(SentCoins.None(NoCoinsYet.NOT_JOINED))
+        show {
+            val state = mapState(mission(2, 800.0), sent = SentStation(mission(1, null).stationId, coins.value, mission(1, 350.0)))
+            MissionsMapContent(state, mapReady = true, actions = MissionsMapActions(onJoin = { joins++ }))
+        }
+        compose.onNodeWithText(context.getString(R.string.coins_room_join)).assertHasClickAction().performClick()
+        assertEquals(1, joins)
+        compose.runOnIdle { coins.value = SentCoins.None(NoCoinsYet.DAY_FULL) }
+        compose.onNodeWithText(context.getString(R.string.coins_room_day_full)).assertHasNoClickAction()
+    }
+
+    @Test fun theRankingKeepsTheTabsOfTheApp() {
+        val tabs = mutableListOf<String>()
+        show(font = 2f) { MonthlyRankingContent(DriversState(DriverArea.CITY), YearMonth.of(2026, 12), city, MonthlyRankingActions(onTab = tabs::add)) { _, _, _ -> } }
+        compose.onNodeWithContentDescription(context.getString(R.string.nav_community)).assertIsSelected().performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.nav_map)).performClick()
+        assertEquals(listOf(Routes.COMMUNITY, Routes.MAP), tabs)
+    }
+
+    @Test fun thePodiumAndTheRowsOpenProfiles() {
+        val month = YearMonth.of(2026, 12)
+        fun board(people: Int, place: Int?): RankingBoard {
+            val drivers = (1..people).map { MonthlyDriver(it, 30 - it, DriverProfile("aaaa-bbbb-%04d".format(it), 1, false, "Person $it")) }
+            val own = OwnStanding(month, AreaStanding(place, if (place == null) 0 else 1, null), AreaStanding(null, null), AreaStanding(null, null), emptyList())
+            return RankingBoard.of(MonthlyRanking(month, drivers), DriverArea.CITY, null, own)
+        }
+        val opened = mutableListOf<String?>()
+        var mine = 0
+        val state = mutableStateOf(DriversState(DriverArea.CITY, board = board(20, 37)))
+        val actions = MonthlyRankingActions(onDriver = { opened += it.publicName }, onMine = { mine++ })
+        show { MonthlyRankingContent(state.value, month, city, actions) { _, _, _ -> } }
+        compose.onNodeWithContentDescription("Person 1,", substring = true).performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Person 4"))
+        compose.onNodeWithText("Person 4").performClick()
+        assertEquals(listOf<String?>("Person 1", "Person 4"), opened)
+        val you = context.getString(R.string.coins_you)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(you))
+        compose.onNodeWithText(you).performClick()
+        assertEquals(1, mine)
+        compose.runOnIdle { state.value = DriversState(DriverArea.CITY, board = board(0, null)) }
+        compose.onNodeWithText(context.getString(R.string.coins_ranking_empty)).assertExists()
+        compose.onNodeWithText(you).assertDoesNotExist()
     }
 }

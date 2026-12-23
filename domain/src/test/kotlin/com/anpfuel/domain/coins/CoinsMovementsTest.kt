@@ -51,6 +51,7 @@ class CoinsMovementsTest {
         assertTrue(CoinsProgram.NotJoined(true, wallet(joined = false)).hasWallet)
         assertFalse(CoinsProgram.NotJoined(true, wallet(joined = false, balance = 0).copy(pendingCoins = 0)).hasWallet)
         assertFalse(CoinsProgram.NotJoined(false).hasWallet)
+        assertTrue(CoinsProgram.NotJoined(true, balance = 80, lastKnownAt = NOW).hasWallet, "offline after a restart")
         assertFalse(CoinsProgram.Unavailable.hasWallet)
     }
 }

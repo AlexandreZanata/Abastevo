@@ -93,6 +93,22 @@ interface CoinsSnapshotStore {
     fun clear()
 }
 
+/** One exchange that was asked for. [operationId] makes a repetition return the first result (B-BR-COIN-16). */
+data class CoinsExchange(val accountId: String, val offerId: String, val operationId: String) {
+    init {
+        require(accountId.isNotBlank() && offerId.isNotBlank() && operationId.isNotBlank())
+    }
+}
+
+/** Keeps the exchange without a clear answer until there is one, also when the app closes meanwhile. */
+interface CoinsExchangeStore {
+    fun load(): CoinsExchange?
+
+    /** True only when it is on disk. */
+    fun save(exchange: CoinsExchange): Boolean
+    fun clear()
+}
+
 /** Whether the account joined, as far as this phone knows. Unknown counts as no. */
 fun CoinsSnapshotStore.joined(accountId: String?): Boolean =
     accountId != null && load(accountId)?.let { it.enabled && it.joined } == true

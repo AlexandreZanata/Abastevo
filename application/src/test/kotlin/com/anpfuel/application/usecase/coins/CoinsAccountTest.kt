@@ -1,7 +1,9 @@
 package com.anpfuel.application.usecase.coins
 
 import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.domain.coins.CoinsExchange
 import com.anpfuel.domain.coins.CoinsExchangeReason
+import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CoinsFirstExchange
 import com.anpfuel.domain.coins.CoinsGateway
@@ -46,6 +48,12 @@ internal class Snapshots(var kept: CoinsSnapshot? = null) : CoinsSnapshotStore {
     override fun clear() { kept = null }
 }
 
+internal class Exchanges(var open: CoinsExchange? = null, var writes: Boolean = true) : CoinsExchangeStore {
+    override fun load() = open
+    override fun save(exchange: CoinsExchange) = writes.also { if (it) open = exchange }
+    override fun clear() { open = null }
+}
+
 internal fun wallet(joined: Boolean = true, balance: Int = 65) = CoinsWallet(
     true, "terms-1", CoinsMembership(joined), balance, 20, CoinsLimits(1, 3, null, 45, 100, null),
     CoinsFirstExchange(true, null, 5, 5, 3, 3),
@@ -62,7 +70,9 @@ class CoinsAccountTest {
         override fun forJoining(): String? { installationsAsked++; return installationId }
     }
     private var ids = 0
-    private val account = CoinsAccount(gateway, snapshots, installation, sessions, { NOW }, { "op-${++ids}" })
+    private val exchanges = Exchanges()
+    private fun process() = CoinsAccount(gateway, snapshots, exchanges, installation, sessions, { NOW }, { "op-${++ids}" })
+    private val account = process()
 
     @Test
     fun `wallet is kept and marked as last known when the network fails`() = runTest {
@@ -74,7 +84,7 @@ class CoinsAccountTest {
             coEvery { gateway.wallet("a") } returns CoinsResult.Failed(failure)
             assertEquals(CoinsWalletView.LastKnown(snapshots.kept!!, wallet(), failure), account.wallet())
         }
-        val restarted = CoinsAccount(gateway, snapshots, installation, sessions, { NOW })
+        val restarted = process()
         assertEquals(CoinsWalletView.LastKnown(snapshots.kept!!, null, CoinsFailure.UNAVAILABLE), restarted.wallet())
         assertEquals(65, restarted.lastKnown()?.snapshot?.balance)
         assertEquals(0, installationsAsked)
@@ -202,6 +212,35 @@ class CoinsAccountTest {
         assertEquals(listOf("op-1", "op-1"), operations)
         account.redeem("premium-7d")
         assertEquals("op-2", operations.last())
+    }
+
+    @Test
+    fun `an exchange without an answer survives the process and a program that is off`() = runTest {
+        val operations = mutableListOf<String>()
+        val answers = ArrayDeque(
+            listOf(
+                CoinsResult.Failed(CoinsFailure.OFFLINE), CoinsResult.Failed(CoinsFailure.OFF), CoinsResult.Ok(CoinsRedemption(0, NOW)),
+                CoinsResult.Failed(CoinsFailure.OFF),
+            ),
+        )
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } answers { answers.removeFirst() }
+        coEvery { gateway.wallet("a") } returns CoinsResult.Failed(CoinsFailure.OFF)
+        account.redeem("premium-7d")
+        assertEquals(CoinsExchange("a", "premium-7d", "op-1"), exchanges.open)
+        process().wallet()
+        // Off refuses before it looks for the earlier exchange, so nothing is known yet.
+        assertEquals(CoinsResult.Failed(CoinsFailure.UNAVAILABLE), process().redeem("premium-7d"))
+        assertEquals(CoinsResult.Ok(CoinsRedemption(0, NOW)), process().redeem("premium-7d"))
+        assertNull(exchanges.open)
+        assertEquals(CoinsResult.Failed(CoinsFailure.OFF), process().redeem("premium-7d"))
+        assertEquals(listOf("op-1", "op-1", "op-1", "op-2"), operations)
+    }
+
+    @Test
+    fun `an exchange that the phone cannot remember is not sent`() = runTest {
+        exchanges.writes = false
+        assertEquals(CoinsResult.Failed(CoinsFailure.UNAVAILABLE), account.redeem("premium-7d"))
+        coVerify(exactly = 0) { gateway.redeem(any(), any(), any()) }
     }
 
     @Test

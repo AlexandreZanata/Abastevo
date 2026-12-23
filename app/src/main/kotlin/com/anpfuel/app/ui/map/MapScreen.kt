@@ -797,4 +797,4 @@ fun MapScreen(
 }
 
 /** Gap between the bottom sheet and the round map controls, and between the controls. */
-private val MAP_CONTROL_GAP = 10.dp
+internal val MAP_CONTROL_GAP = 10.dp

@@ -1,6 +1,8 @@
 package com.anpfuel.application.usecase.coins
 
 import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.domain.coins.CoinsExchange
+import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsInstallation
@@ -20,12 +22,14 @@ import kotlinx.coroutines.sync.withLock
 /**
  * The signed-in person's side of Abastevo Coins: wallet, joining, leaving,
  * guardian title and exchange. Keep one instance per process: it remembers
- * the wallet for a moment without network and the operation of an exchange
- * whose answer got lost, so that a second tap never spends twice.
+ * the wallet for a moment without network. The operation of an exchange whose
+ * answer got lost is on disk, so that a second try never spends twice, also
+ * after the app closed.
  */
 class CoinsAccount(
     private val gateway: CoinsGateway,
     private val snapshots: CoinsSnapshotStore,
+    private val exchanges: CoinsExchangeStore,
     private val installation: CoinsInstallation,
     private val sessions: AuthSessionStore,
     private val clock: () -> Instant = Instant::now,
@@ -33,14 +37,13 @@ class CoinsAccount(
 ) {
     private data class Read(val owner: String, val wallet: CoinsWallet)
 
-    /** [asked] is set once a request left without a clear answer yet: the server may have done it. */
-    private data class Exchange(val owner: String, val offerId: String, val operationId: String, val asked: Boolean = false)
-
     private val exchangeLock = Mutex()
     @Volatile private var read: Read? = null
-    private var open: Exchange? = null
 
     val signedIn: Boolean get() = owner() != null
+
+    /** The account that the next call speaks for; what a screen keeps belongs to it alone. */
+    fun owner(): String? = sessions.load()?.accountId?.takeIf { it.isNotBlank() }
 
     /** What the phone already knows, for the first frame. */
     fun lastKnown(): CoinsWalletView.LastKnown? = owner()?.let { lastKnown(it, CoinsFailure.OFFLINE) }
@@ -58,7 +61,10 @@ class CoinsAccount(
             }
             is CoinsResult.Failed -> {
                 // A server without the program has no member, so no photo carries a position either.
-                if (answer.failure == CoinsFailure.OFF) forget()
+                if (answer.failure == CoinsFailure.OFF) {
+                    read = null
+                    snapshots.clear()
+                }
                 lastKnown(owner, answer.failure)?.takeIf { answer.failure.transient } ?: CoinsWalletView.Failed(answer.failure)
             }
         }
@@ -79,24 +85,20 @@ class CoinsAccount(
     /** B-BR-COIN-16. An exchange without a clear answer repeats the same operation on the next call. */
     suspend fun redeem(offerId: String): CoinsResult<CoinsRedemption> = exchangeLock.withLock {
         asOwner { owner ->
-            val exchange = open?.takeIf { it.owner == owner && it.offerId == offerId } ?: Exchange(owner, offerId, newId())
-            open = exchange.copy(asked = true)
+            val unanswered = exchanges.load()?.takeIf { it.accountId == owner && it.offerId == offerId }
+            val exchange = unanswered ?: CoinsExchange(owner, offerId, newId())
+            // An operation that a closed app would forget is not sent at all.
+            if (!exchanges.save(exchange)) return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
             val answer = gateway.redeem(owner, offerId, exchange.operationId)
             // A closed program refuses before it looks for an earlier exchange, so it says nothing about that one.
-            if (exchange.asked && answer == CoinsResult.Failed(CoinsFailure.OFF)) return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
-            if (answer !is CoinsResult.Failed || !answer.failure.uncertain) open = null
+            if (unanswered != null && answer == CoinsResult.Failed(CoinsFailure.OFF)) return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
+            if (answer !is CoinsResult.Failed || !answer.failure.uncertain) exchanges.clear()
             if (answer is CoinsResult.Ok && owner() == owner) {
                 read = null
                 snapshots.load(owner)?.let { snapshots.save(it.copy(balance = answer.value.balance, savedAt = clock())) }
             }
             answer
         }
-    }
-
-    /** Call it when the account leaves the phone. */
-    fun forget() {
-        read = null
-        snapshots.clear()
     }
 
     private suspend fun membership(call: suspend (String) -> CoinsResult<CoinsMembership>): CoinsResult<CoinsMembership> =
@@ -118,8 +120,6 @@ class CoinsAccount(
 
     private fun lastKnown(owner: String, failure: CoinsFailure): CoinsWalletView.LastKnown? =
         snapshots.load(owner)?.let { CoinsWalletView.LastKnown(it, read?.takeIf { kept -> kept.owner == owner }?.wallet, failure) }
-
-    private fun owner(): String? = sessions.load()?.accountId?.takeIf { it.isNotBlank() }
 
     /** The server may have done it. */
     private val CoinsFailure.uncertain: Boolean get() = transient || this == CoinsFailure.SESSION_REQUIRED

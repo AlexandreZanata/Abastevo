@@ -30,8 +30,8 @@
     <string name="coins_room_suspended">Your earnings are suspended.</string>
     <string name="coins_room_join">Join to earn coins for these visits.</string>
     <plurals name="coins_balance">
-        <item quantity="one">%d coin</item>
-        <item quantity="other">%d coins</item>
+        <item quantity="one">%,d coin</item>
+        <item quantity="other">%,d coins</item>
     </plurals>
     <string name="coins_premium_with">Premium with %1$d</string>
     <string name="coins_can_exchange">Ready to exchange</string>
@@ -53,7 +53,7 @@
 
     <!-- Wallet -->
     <string name="coins_balance_label">Your balance</string>
-    <string name="coins_pending">%1$s to be released within 48 h</string>
+    <string name="coins_pending">%1$s to be released within 48 h, if approved</string>
     <plurals name="coins_premium_days">
         <item quantity="one">%d day of Premium</item>
         <item quantity="other">%d days of Premium</item>
@@ -67,8 +67,8 @@
     <string name="coins_exchange">Exchange %1$d coins</string>
     <string name="coins_inform_price">Report a price</string>
     <string name="coins_step_account">First exchange from %1$s</string>
-    <string name="coins_step_visits">%1$d of %2$d paid visits</string>
-    <string name="coins_step_days">%1$d of %2$d different days</string>
+    <string name="coins_step_visits">%1$d of %2$d visits that earned coins</string>
+    <string name="coins_step_days">Visits on %1$d of %2$d different days</string>
     <string name="coins_step_premium_active">You already have Premium. Exchange when it ends.</string>
     <string name="coins_step_bank_full">You already saved the maximum number of days.</string>
     <string name="coins_step_suspended">Earning and exchanging are suspended.</string>
@@ -94,12 +94,12 @@
         <item quantity="other">%d coins to be released</item>
     </plurals>
     <plurals name="coins_a11y_gained">
-        <item quantity="one">%d coin received</item>
-        <item quantity="other">%d coins received</item>
+        <item quantity="one">%,d coin received</item>
+        <item quantity="other">%,d coins received</item>
     </plurals>
     <plurals name="coins_a11y_spent">
-        <item quantity="one">%d coin less</item>
-        <item quantity="other">%d coins less</item>
+        <item quantity="one">%,d coin less</item>
+        <item quantity="other">%,d coins less</item>
     </plurals>
     <string name="coins_reason_checking">checking the prices</string>
     <string name="coins_reason_in_review">photo being checked by the team</string>
@@ -124,7 +124,7 @@
     <string name="coins_reason_unknown">no coins for this visit</string>
     <string name="coins_reason_open_unknown">update the app to see the details</string>
     <string name="coins_guardian_switch">Appear as guardian</string>
-    <string name="coins_guardian_switch_hint">If you visit a station the most, your public name shows on it.</string>
+    <string name="coins_guardian_switch_hint">Allows your public name to show as the guardian of the station you visit most.</string>
     <string name="coins_location_needed">Without precise location, your visits earn no coins.</string>
     <string name="coins_location_allow">Allow location</string>
     <string name="coins_left_title">You left the program</string>
@@ -138,8 +138,8 @@
     <string name="coins_leave_confirm">Leave</string>
     <string name="coins_exchange_title">Exchange %1$d coins?</string>
     <plurals name="coins_exchange_body">
-        <item quantity="one">You get %1$d day of Premium. Your balance becomes %2$d. This cannot be undone.</item>
-        <item quantity="other">You get %1$d days of Premium. Your balance becomes %2$d. This cannot be undone.</item>
+        <item quantity="one">You get %1$d day of Premium. Your balance becomes %2$,d. This cannot be undone.</item>
+        <item quantity="other">You get %1$d days of Premium. Your balance becomes %2$,d. This cannot be undone.</item>
     </plurals>
     <string name="coins_exchange_confirm">Exchange</string>
     <string name="coins_exchange_done">Done! Premium until %1$s.</string>
@@ -186,9 +186,60 @@
     <string name="coins_rules_review_title">Check and release</string>
     <string name="coins_rules_review">The team checks your first 5 visits and some others. Coins enter the balance within 48 hours, or earlier if another driver confirms. A price under dispute waits for the answer.</string>
     <string name="coins_rules_exchange_title">Exchange</string>
-    <string name="coins_rules_exchange">100 coins are worth 7 days of Premium. The first exchange needs an account of 14 days and 5 paid visits on 3 different days. If you already have Premium, exchange when it ends.</string>
+    <string name="coins_rules_exchange">100 coins are worth 7 days of Premium. The first exchange needs an account of 14 days and 5 visits that earned coins, on 3 different days. If you already have Premium, exchange when it ends.</string>
     <string name="coins_rules_money_title">Coins are not money</string>
     <string name="coins_rules_money">They are never sold, transferred or exchanged for cash. They do not change trust, prices or the ranking, and the ranking gives no prize. They do not expire under these rules. The team may end the program with notice.</string>
     <string name="coins_rules_account_title">Your account</string>
     <string name="coins_rules_account">One account per phone. You can leave whenever you want and the balance is kept. Deleting the account erases everything. A fake or repeated photo can clear the balance and suspend earnings.</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">%1$s ranking</string>
+    <string name="coins_you">You</string>
+    <plurals name="coins_visits">
+        <item quantity="one">%d visit</item>
+        <item quantity="other">%d visits</item>
+    </plurals>
+    <string name="coins_ranking_note">One visit counts per station and day. Coins do not change the position and the ranking gives no prize.</string>
+    <string name="coins_ranking_empty">No visits this month yet.</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">Missions near you</string>
+    <string name="coins_route">Route</string>
+    <string name="coins_map_empty">No station here needs a price now.</string>
+    <string name="coins_no_point">Station without a point on the map</string>
+    <string name="coins_sent_marker">Sent</string>
+    <string name="coins_next_mission">Next mission</string>
+    <string name="coins_next_go">Go to the next one</string>
+    <string name="coins_done">Done</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">Price sent</string>
+    <string name="coins_sent_thanks">Thank you! Your price was sent.</string>
+    <string name="coins_goal_half">You took %1$s halfway to its goal</string>
+    <string name="coins_goal_complete">You completed the goal of %1$s</string>
+    <string name="coins_goal_progress">%1$s has %2$d of the %3$d stations of its weekly goal</string>
+    <plurals name="coins_ring_of">
+        <item quantity="one">of %d station</item>
+        <item quantity="other">of %d stations</item>
+    </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="one">station, goal of %d reached</item>
+        <item quantity="other">stations, goal of %d reached</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="one">%1$s had no price for %2$d day.</item>
+        <item quantity="other">%1$s had no price for %2$d days.</item>
+    </plurals>
+    <string name="coins_sent_was_new">%1$s had never had a price.</string>
+    <string name="coins_sent_release">Within 48 h, if the visit is approved. Sooner if another driver confirms.</string>
+    <string name="coins_sent_release_long">They enter your balance within 48 h, if the visit is approved. Sooner if another driver confirms.</string>
+    <string name="coins_sent_checking">Your visit is being checked</string>
+    <string name="coins_sent_checking_hint">The result appears in your coins.</string>
+    <string name="coins_sent_none">This visit earns no coins</string>
+    <string name="coins_sent_no_location">This photo went without precise location. A visit needs it to earn coins.</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="one">%1$d more to reach No. %2$d</item>
+        <item quantity="other">%1$d more to reach No. %2$d</item>
+    </plurals>
+    <string name="coins_next_mission_go">Go to the next mission</string>
 </resources>

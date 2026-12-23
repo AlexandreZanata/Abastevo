@@ -83,6 +83,8 @@ class CoinsWalletViewModel @Inject constructor(
     val state = mutable.asStateFlow()
     internal var now: () -> Instant = Instant::now
 
+    /** The account that everything below belongs to. */
+    private var owner: String? = null
     private var view: CoinsWalletView? = null
     private var entries: List<CoinsLedgerEntry> = emptyList()
     private var reading: Job? = null
@@ -95,6 +97,13 @@ class CoinsWalletViewModel @Inject constructor(
     }
 
     private suspend fun read() {
+        val asked = account.owner()
+        if (asked != owner) {
+            // The screen outlives a sign-in: nothing of one account may stay for the next.
+            owner = asked
+            entries = emptyList()
+            mutable.update { CoinsWalletUiState(busy = it.busy, preciseLocation = it.preciseLocation, today = it.today) }
+        }
         view = account.wallet()
         publish()
         if (mutable.value.content !is CoinsWalletContent.Wallet) return
@@ -184,14 +193,14 @@ class CoinsWalletViewModel @Inject constructor(
             }
         }
         val stale = view as? CoinsWalletView.LastKnown
-        val details = when (program) {
-            is CoinsProgram.Joined -> program.wallet
-            is CoinsProgram.NotJoined -> program.wallet
-            CoinsProgram.Unavailable -> null
+        val (details, balance, pendingCoins) = when (program) {
+            is CoinsProgram.Joined -> Triple(program.wallet, program.balance, program.pendingCoins)
+            is CoinsProgram.NotJoined -> Triple(program.wallet, program.balance, program.pendingCoins)
+            CoinsProgram.Unavailable -> Triple(null, 0, 0)
         }
         return CoinsWalletContent.Wallet(
-            balance = (program as? CoinsProgram.Joined)?.balance ?: details?.balance ?: 0,
-            pendingCoins = (program as? CoinsProgram.Joined)?.pendingCoins ?: details?.pendingCoins ?: 0,
+            balance = balance,
+            pendingCoins = pendingCoins,
             joined = program is CoinsProgram.Joined,
             details = details,
             exchange = details?.let { ExchangeCard.of(it, now()) },

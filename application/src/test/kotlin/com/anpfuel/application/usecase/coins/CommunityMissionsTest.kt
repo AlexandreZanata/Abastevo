@@ -8,6 +8,8 @@ import com.anpfuel.domain.coins.CommunityMissionsGateway
 import com.anpfuel.domain.coins.MissionList
 import com.anpfuel.domain.coins.MissionQuery
 import com.anpfuel.domain.coins.OwnStanding
+import com.anpfuel.domain.coins.SentCoins
+import com.anpfuel.domain.coins.SentStation
 import com.anpfuel.domain.community.FeedCity
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DeviceLocation
@@ -62,6 +64,17 @@ class CommunityMissionsTest {
         assertEquals(setOf("s"), missions.sent())
         now = now.plus(Duration.ofSeconds(1))
         assertEquals(emptySet<String>(), missions.sent())
+    }
+
+    @Test
+    fun `the last sent station keeps what was said about it for the same hour`() {
+        val sent = SentStation("s", SentCoins.Pending(20), list.missions.first())
+        missions.markSent(sent)
+        assertEquals(setOf("s"), missions.sent())
+        assertEquals(sent, missions.lastSent("s"))
+        assertNull(missions.lastSent("other"))
+        now = NOW.plus(CommunityMissions.SENT_VALID).plusSeconds(1)
+        assertNull(missions.lastSent("s"))
     }
 
     @Test

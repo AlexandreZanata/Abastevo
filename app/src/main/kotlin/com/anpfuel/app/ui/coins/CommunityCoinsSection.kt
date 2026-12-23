@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.navigation.Routes
@@ -76,7 +77,7 @@ internal fun headerCoins(program: CoinsProgram, onNavigate: (String) -> Unit) =
 /** The balance to show; null invites to join. */
 private fun balanceOf(program: CoinsProgram): Int? = when (program) {
     is CoinsProgram.Joined -> program.balance
-    is CoinsProgram.NotJoined -> program.wallet?.balance?.takeIf { program.hasWallet }
+    is CoinsProgram.NotJoined -> program.balance.takeIf { program.hasWallet }
     CoinsProgram.Unavailable -> null
 }
 
@@ -159,6 +160,7 @@ internal fun MissionHeroCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
         ) {
+            val large = isLargeText
             Row(horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md)) {
                 Column(Modifier.weight(1f).padding(start = 2.dp, top = 2.dp)) {
                     Text(
@@ -173,7 +175,9 @@ internal fun MissionHeroCard(
                     )
                     Text(
                         text = stationDisplayText(mission.stationName),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineSmall.growingUpTo(HEADING_TEXT),
+                        maxLines = NAME_LINES,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(vertical = 2.dp).semantics { heading() },
                     )
                     distance?.let {
@@ -181,11 +185,11 @@ internal fun MissionHeroCard(
                     }
                     Text(missionAge(mission, today).capitalized(appLocale), style = CoinsType.support, color = CommunityHeroSubtitle)
                 }
-                Column(
+                if (!large) Column(
                     Modifier.clearAndSetSemantics { contentDescription = worth },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Coin(if (isLargeText) 56.dp else 78.dp)
+                    Coin(78.dp)
                     Text(
                         "+$coins",
                         style = CoinsType.number,
@@ -194,6 +198,7 @@ internal fun MissionHeroCard(
                     )
                 }
             }
+            if (large) WorthBelow(coins, worth)
             Button(
                 onClick = onContribute,
                 modifier = Modifier.fillMaxWidth(),
@@ -204,6 +209,22 @@ internal fun MissionHeroCard(
                 Text(stringResource(R.string.community_hero_cta))
             }
         }
+    }
+}
+
+/** The most lines of a station name; the longest official names would push the actions away. */
+internal const val NAME_LINES = 4
+
+/** Large text: the coin goes below, so that the name keeps the whole width. */
+@Composable
+internal fun WorthBelow(coins: Int, worth: String) {
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = worth },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+    ) {
+        Coin(48.dp)
+        Text("+$coins", style = CoinsType.number.growingUpTo(HEADING_TEXT), maxLines = 1, softWrap = false)
     }
 }
 

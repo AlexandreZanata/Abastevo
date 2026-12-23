@@ -9,6 +9,7 @@ import com.anpfuel.domain.coins.MissionList
 import com.anpfuel.domain.coins.MissionQuery
 import com.anpfuel.domain.coins.MonthlyRanking
 import com.anpfuel.domain.coins.OwnStanding
+import com.anpfuel.domain.coins.SentStation
 import com.anpfuel.domain.coins.StationGuardian
 import com.anpfuel.domain.community.DriverRanking
 import com.anpfuel.domain.community.FeedCity
@@ -32,6 +33,7 @@ class CommunityMissions(
     private val lock = Any()
     private var read: Read? = null
     private val sentAt = mutableMapOf<String, Instant>()
+    private var lastSent: SentStation? = null
 
     /** Near [position] when there is one, else in the chosen [city]; null when there is neither. */
     suspend fun missions(position: DeviceLocation?, city: FeedCity?): CoinsResult<MissionList>? {
@@ -50,6 +52,16 @@ class CommunityMissions(
 
     /** A price of this phone was accepted for the station. */
     fun markSent(stationId: String) = synchronized(lock) { sentAt[stationId] = clock() }
+
+    /** Same, with what the "price sent" screen told the person about the visit. */
+    fun markSent(station: SentStation) = synchronized(lock) {
+        lastSent = station
+        markSent(station.stationId)
+    }
+
+    /** The last station sent, while it is still one of [sent]. */
+    fun lastSent(stationId: String): SentStation? =
+        synchronized(lock) { lastSent?.takeIf { it.stationId == stationId && stationId in sent() } }
 
     /** Stations sent just now, which the server may still list. */
     fun sent(): Set<String> = synchronized(lock) {
@@ -73,7 +85,7 @@ class CommunityMissions(
     private fun owner(): String? = sessions.load()?.accountId?.takeIf { it.isNotBlank() }
 
     companion object {
-        val MISSIONS_VALID: Duration = Duration.ofMinutes(10)
+        val MISSIONS_VALID: Duration = MissionList.VALID
         val SENT_VALID: Duration = Duration.ofHours(1)
     }
 }

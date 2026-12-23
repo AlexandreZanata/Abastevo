@@ -1,5 +1,6 @@
 package com.anpfuel.domain.coins
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -19,7 +20,18 @@ data class PriceSentFacts(
     val goalAfter: CityGoal?,
     val standingAfter: OwnStanding?,
     val now: Instant,
-)
+    /** When the facts of "just before the send" were read; a review may stay open for hours. */
+    val readAt: Instant = now,
+    /** The server has the price and did not finish its validation, without which there is no visit. */
+    val stillValidating: Boolean = false,
+) {
+    /** Program, missions and goal still tell what was true just before the send. */
+    val fresh: Boolean
+        get() = Duration.between(readAt, now) in Duration.ZERO..MissionList.VALID && coinDay(readAt) == coinDay(now)
+
+    /** The mission of this station just before the send. */
+    val mission: CommunityMission? get() = missionsBefore?.missions?.firstOrNull { it.stationId == stationId }?.takeIf { fresh }
+}
 
 /** Why the visit will not earn, known before the server decides. */
 enum class NoCoinsYet { NOT_JOINED, NO_LOCATION, DAY_FULL, WEEK_FULL, SUSPENDED }
@@ -42,7 +54,8 @@ sealed interface SentCoins {
         }
 
         private fun decide(program: CoinsProgram.Joined, facts: PriceSentFacts): SentCoins {
-            val wallet = program.wallet?.takeIf { program.lastKnownAt == null } ?: return Checking
+            // Limits and missions of an hour or a day ago say nothing about this visit.
+            val wallet = program.wallet?.takeIf { program.lastKnownAt == null && facts.fresh } ?: return Checking
             when (EarningRoom.of(wallet)) {
                 EarningRoom.Suspended -> return None(NoCoinsYet.SUSPENDED)
                 is EarningRoom.DayFull -> return None(NoCoinsYet.DAY_FULL)
@@ -50,15 +63,18 @@ sealed interface SentCoins {
                 is EarningRoom.Open -> Unit
             }
             val coins = facts.missionsBefore?.coins ?: return Checking
-            val mission = facts.missionsBefore.missions.firstOrNull { it.stationId == facts.stationId } ?: return Checking
+            val mission = facts.mission ?: return Checking
             // Visits that the server still settles do not count in the limits yet.
-            val settling = wallet.visits.count { it.state == CoinVisitState.OPEN && coinDay(it.receivedAt) == coinDay(facts.now) }
-            val certain = mission.hasPin && !facts.externalCamera &&
+            val settling = wallet.settlingVisits(facts.now)
+            val certain = mission.hasPin && !mission.surelyTooFar && !facts.externalCamera && !facts.stillValidating &&
                 wallet.limits.dayVisitsLeft > settling && wallet.limits.weekCoinsLeft >= coins * (settling + 1)
             return if (certain) Pending(coins) else Checking
         }
     }
 }
+
+/** A station that just got a price from this phone: what the missions map still says about it. */
+data class SentStation(val stationId: String, val coins: SentCoins, val mission: CommunityMission?)
 
 /** The sentence about the city goal; the ring needs a goal read after the send. */
 sealed interface SentGoal {
@@ -119,10 +135,10 @@ data class PriceSentSummary(
         /** Null while the program is unavailable: the usual feedback stays. */
         fun of(facts: PriceSentFacts, sent: Set<String> = emptySet()): PriceSentSummary? {
             val coins = SentCoins.of(facts) ?: return null
-            val mission = facts.missionsBefore?.missions?.firstOrNull { it.stationId == facts.stationId }
+            val mission = facts.mission
             val today: LocalDate = coinDay(facts.now)
             return PriceSentSummary(
-                goal = SentGoal.of(facts.goalBefore, facts.goalAfter),
+                goal = SentGoal.of(facts.goalBefore.takeIf { facts.fresh }, facts.goalAfter),
                 coins = coins,
                 visits = SentVisits.of(facts.standingAfter),
                 mission = mission,

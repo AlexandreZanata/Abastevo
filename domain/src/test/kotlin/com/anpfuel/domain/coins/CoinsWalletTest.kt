@@ -74,7 +74,7 @@ class CoinsWalletTest {
             Case("turned off with a balance", true, current(wallet(enabled = false)), off, CoinsProgram.Unavailable),
             Case("signed in, not joined", true, current(left), on, CoinsProgram.NotJoined(true, left)),
             Case("offline, joined before", true, last(true, true), offline, CoinsProgram.Joined(65, 20, null, NOW)),
-            Case("offline, not joined before", true, last(true, false), offline, CoinsProgram.NotJoined(true)),
+            Case("offline, not joined before", true, last(true, false), offline, CoinsProgram.NotJoined(true, null, 65, 20, NOW)),
             Case("offline, off before", true, last(false, true), offline, CoinsProgram.Unavailable),
             Case("wallet route missing", true, CoinsWalletView.Failed(CoinsFailure.OFF), on, CoinsProgram.Unavailable),
             Case("membership unknown", true, CoinsWalletView.Failed(CoinsFailure.OFFLINE), on, CoinsProgram.Unavailable),
@@ -93,6 +93,17 @@ class CoinsWalletTest {
             wallet(dayVisits = 3, weekCoins = 100) to EarningRoom.WeekFull(NOW.plusSeconds(7200)),
             wallet(weekCoins = 130, suspended = true) to EarningRoom.Suspended,
         ).forEach { (wallet, expected) -> assertEquals(expected, EarningRoom.of(wallet)) }
+    }
+
+    @Test
+    fun `stations of today include the ones still settling and stop at the limit`() {
+        val open = visit(CoinVisitState.OPEN)
+        val yesterday = visit(CoinVisitState.OPEN, at = NOW.minus(Duration.ofDays(1)))
+        listOf(
+            wallet() to 1,
+            wallet(dayVisits = 0, visits = listOf(open, yesterday, visit())) to 1,
+            wallet(dayVisits = 2, visits = listOf(open, open)) to 3,
+        ).forEach { (wallet, expected) -> assertEquals(expected, wallet.stationsToday(NOW)) }
     }
 
     @Test

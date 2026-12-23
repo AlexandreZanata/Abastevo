@@ -87,6 +87,28 @@ class CoinsJoinViewModelTest {
         assertEquals(CoinsJoinStep.JOINED, vm.step)
     }
 
+    @Test fun `a session that ended goes to sign-in and never in a circle`() = runTest(dispatcher) {
+        phone.server.failure = CoinsFailure.SESSION_REQUIRED
+        val vm = model()
+        vm.participate()
+        runCurrent()
+        assertEquals(CoinsJoinStep.SIGN_IN, vm.step)
+        vm.onSignInOpened()
+        vm.onResumed()
+        runCurrent()
+        assertEquals(CoinsJoinUiState(error = CoinsFailure.SESSION_REQUIRED), vm.state.value)
+    }
+
+    @Test fun `the permission is not asked for a joining that cannot work`() = runTest(dispatcher) {
+        listOf(CoinsFailure.OFFLINE, CoinsFailure.UNAVAILABLE, CoinsFailure.OFF).forEach { failure ->
+            phone.server.failure = failure
+            val vm = model()
+            vm.participate()
+            runCurrent()
+            assertEquals(CoinsJoinUiState(error = failure), vm.state.value)
+        }
+    }
+
     @Test fun `refusals stay on the screen and can be tried again`() = runTest(dispatcher) {
         phone.allowLocation()
         assertTrue(phone.server.join("other", "phone", "coins-terms-v1") is com.anpfuel.domain.coins.CoinsResult.Ok)

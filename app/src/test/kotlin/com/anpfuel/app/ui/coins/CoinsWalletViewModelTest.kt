@@ -172,6 +172,71 @@ class CoinsWalletViewModelTest {
         assertEquals(true, vm.wallet.details?.membership?.showGuardian)
     }
 
+    @Test fun `the next account never sees the movements of the first one`() = runTest(dispatcher) {
+        fun entry(sequence: Long) = CoinsLedgerEntry(sequence, CoinsLedgerKind.REDEEM, -100, 10, null, null, phone.now)
+        val perOwner = object : CoinsGateway by phone.server {
+            override suspend fun ledger(owner: String, before: Long?): CoinsResult<CoinsLedgerPage> =
+                if (owner == "a") CoinsResult.Ok(CoinsLedgerPage(listOf(entry(9)), 9)) else CoinsResult.Failed(CoinsFailure.OFFLINE)
+        }
+        phone.server.visits = emptyList()
+        val vm = model(perOwner)
+        vm.load()
+        runCurrent()
+        assertEquals(1, vm.wallet.movements.size)
+        // The screen offers sign-in and comes back with another account, over the same model.
+        phone.accountId = null
+        vm.load()
+        runCurrent()
+        phone.accountId = "b"
+        vm.load()
+        runCurrent()
+        assertEquals(emptyList<CoinsMovement>(), vm.wallet.movements)
+        assertNull(vm.state.value.moreBefore)
+        // Without a sign-out in between, too; and someone who never joined is invited, not sent back.
+        phone.accountId = "a"
+        vm.load()
+        runCurrent()
+        phone.accountId = "c"
+        phone.server.membership = CoinsMembership(joined = false)
+        phone.server.balance = 0
+        phone.server.pendingCoins = 0
+        vm.load()
+        runCurrent()
+        assertEquals(CoinsWalletContent.Invite(left = false), vm.state.value.content)
+    }
+
+    @Test fun `someone who left with coins sees them offline after a restart`() = runTest(dispatcher) {
+        phone.server.membership = CoinsMembership(joined = false)
+        phone.account().wallet()
+        phone.server.failure = CoinsFailure.OFFLINE
+        val vm = model()
+        vm.load()
+        runCurrent()
+        assertEquals(65, vm.wallet.balance)
+        assertEquals(20, vm.wallet.pendingCoins)
+        assertFalse(vm.wallet.joined)
+        assertEquals(phone.now, vm.wallet.lastKnownAt)
+    }
+
+    @Test fun `an exchange whose answer got lost is not made again by another process`() = runTest(dispatcher) {
+        phone.server.balance = 250
+        var lost = true
+        val lossy = object : CoinsGateway by phone.server {
+            override suspend fun redeem(owner: String, offerId: String, operationId: String): CoinsResult<CoinsRedemption> {
+                val answer = phone.server.redeem(owner, offerId, operationId)
+                return if (lost) CoinsResult.Failed(CoinsFailure.OFFLINE).also { lost = false } else answer
+            }
+        }
+        repeat(2) {
+            val vm = model(lossy)
+            vm.load()
+            runCurrent()
+            vm.exchange()
+            runCurrent()
+        }
+        assertEquals(150, phone.server.balance)
+    }
+
     @Test fun `see more adds the older page and stops at the last`() = runTest(dispatcher) {
         fun entry(sequence: Long) = CoinsLedgerEntry(sequence, CoinsLedgerKind.EARN, 10, 10, "old-$sequence", null, phone.now.minus(Duration.ofDays(100 - sequence)))
         val paged = object : CoinsGateway by phone.server {

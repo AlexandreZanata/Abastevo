@@ -90,7 +90,7 @@ import java.util.Locale
 @Composable
 fun CommunityScreen(darkTheme: Boolean, onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier, viewModel: CommunityFeedViewModel = hiltViewModel(),
-    coinsViewModel: CommunityCoinsViewModel = hiltViewModel()) {
+    coinsViewModel: CommunityCoinsViewModel = hiltViewModel(), onTab: (String) -> Unit = onNavigate) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val coins by coinsViewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -102,7 +102,7 @@ fun CommunityScreen(darkTheme: Boolean, onNavigate: (String) -> Unit,
         onDispose { lifecycle.removeObserver(observer); show(false) }
     }
     CommunityFeedContent(state, darkTheme, onNavigate, viewModel::selectFuel,
-        viewModel::selectSort, { viewModel.refresh(); coinsViewModel.refresh() }, viewModel::loadMore, modifier, coins)
+        viewModel::selectSort, { viewModel.refresh(); coinsViewModel.refresh() }, viewModel::loadMore, modifier, coins, onTab)
 }
 
 /** Home's native surfaces/icons with bounded, source-labelled price activity. */
@@ -111,7 +111,7 @@ fun CommunityScreen(darkTheme: Boolean, onNavigate: (String) -> Unit,
 internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolean,
     onNavigate: (String) -> Unit, onFuel: (FuelProduct) -> Unit, onSort: (FeedSort) -> Unit,
     onRefresh: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier,
-    coins: CommunityCoinsUiState = CommunityCoinsUiState()) {
+    coins: CommunityCoinsUiState = CommunityCoinsUiState(), onTab: (String) -> Unit = onNavigate) {
     val withCoins = coins.tab as? CommunityTab.WithCoins
     var showRules by remember { mutableStateOf(false) }
     var showDrivers by rememberSaveable { mutableStateOf(false) }
@@ -122,6 +122,10 @@ internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolea
             onNavigate = { route ->
                 showDrivers = false
                 onNavigate(route)
+            },
+            onTab = { route ->
+                showDrivers = false
+                onTab(route)
             },
         )
     }

@@ -1,5 +1,6 @@
 package com.anpfuel.data.coins
 
+import com.anpfuel.domain.coins.CoinsExchange
 import com.anpfuel.domain.coins.CoinsSnapshot
 import java.time.Instant
 import java.util.UUID
@@ -51,6 +52,25 @@ class CoinsLocalStoreTest {
         }
         assertNull(CoinsSnapshotPreferences({ error("disk") }, { error("disk") }).apply { save(snapshot); clear() }.load("a"))
         store.clear()
+        assertNull(value)
+    }
+
+    @Test
+    fun `the open exchange outlives the process and is only kept when it is on disk`() {
+        var value: String? = null
+        fun store(disk: Boolean = true) = CoinsExchangePreferences({ value }, { if (disk) value = it; disk })
+        assertNull(store().load())
+        val exchange = CoinsExchange("a", "premium-7d", "operation")
+        assertEquals(false, store(disk = false).save(exchange))
+        assertEquals(true, store().save(exchange))
+        assertEquals(exchange, store().load())
+        listOf("{", "{}", """{"account":"a","offer":"premium-7d","operation":""}""").forEach { damaged ->
+            assertNull(CoinsExchangePreferences({ damaged }, { true }).load())
+        }
+        val broken = CoinsExchangePreferences({ error("disk") }, { error("disk") })
+        assertEquals(false, broken.save(exchange))
+        assertNull(broken.apply { clear() }.load())
+        store().clear()
         assertNull(value)
     }
 }

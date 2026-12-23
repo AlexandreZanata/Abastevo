@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -47,7 +48,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -81,6 +84,7 @@ internal fun CommunityDriversDialog(
     onClose: () -> Unit,
     onNavigate: (String) -> Unit,
     mine: Boolean = false,
+    onTab: (String) -> Unit = onNavigate,
     viewModel: CommunityDriversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -110,6 +114,27 @@ internal fun CommunityDriversDialog(
             DriverPage.PREVIEW -> R.string.drivers_preview
             DriverPage.REMOVE -> R.string.drivers_remove
             DriverPage.REPORT -> R.string.drivers_report
+        }
+        val month = state.month?.takeIf { list }
+        if (month != null) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                MonthlyRankingContent(
+                    state, month, city,
+                    MonthlyRankingActions(
+                        onBack = back,
+                        onArea = viewModel::ranking,
+                        onChooseCity = { navigate(Routes.LOCATION) },
+                        onDriver = viewModel::profile,
+                        onMine = { viewModel.profile(null) },
+                        onRetry = viewModel::retry,
+                        onTab = { route ->
+                            viewModel.close()
+                            if (route == Routes.COMMUNITY) onClose() else onTab(route)
+                        },
+                    ),
+                ) { driver, size, initials -> Avatar(driver, true, viewModel, size, initials) }
+            }
+            return@Dialog
         }
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -206,9 +231,16 @@ internal fun CommunityDriversDialog(
     }
 }
 
+/** City, state and Brazil; without a chosen city the first two ask for one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (DriverArea) -> Unit, onCity: () -> Unit) {
+internal fun DriverAreaChips(
+    city: FeedCity?,
+    selected: DriverArea,
+    onSelect: (DriverArea) -> Unit,
+    onCity: () -> Unit,
+    colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (area in DriverArea.entries) {
@@ -221,6 +253,7 @@ private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (Drive
                     selected = selected == area,
                     onClick = { if (area != DriverArea.BRAZIL && city == null) onCity() else onSelect(area) },
                     label = { Text(stringResource(label)) },
+                    colors = colors,
                 )
             }
         }
@@ -228,7 +261,15 @@ private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (Drive
             OutlinedButton(onClick = onCity, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.feed_choose_city))
             }
-        } else {
+        }
+    }
+}
+
+@Composable
+private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (DriverArea) -> Unit, onCity: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DriverAreaChips(city, selected, onSelect, onCity)
+        if (city != null) {
             val name = when (selected) {
                 DriverArea.CITY -> "${city.name}, ${city.state.abbreviation}"
                 DriverArea.STATE -> city.state.displayName
@@ -295,8 +336,17 @@ private fun PublicDriver(driver: DriverProfile, viewModel: CommunityDriversViewM
     }
 }
 
+private const val INITIALS_SHARE = 0.29f
+private const val PERSON_SHARE = 0.5f
+
 @Composable
-private fun Avatar(driver: DriverProfile, thumbnail: Boolean, viewModel: CommunityDriversViewModel) {
+private fun Avatar(
+    driver: DriverProfile,
+    thumbnail: Boolean,
+    viewModel: CommunityDriversViewModel,
+    size: Dp = if (thumbnail) 44.dp else 132.dp,
+    initials: Boolean = false,
+) {
     var bitmap by remember(driver.alias, driver.hasPhoto, thumbnail) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(driver.alias, driver.hasPhoto, thumbnail) {
         if (driver.hasPhoto) bitmap = try {
@@ -307,12 +357,19 @@ private fun Avatar(driver: DriverProfile, thumbnail: Boolean, viewModel: Communi
             null
         }
     }
-    val size = if (thumbnail) 44.dp else 132.dp
     val modifier = Modifier.size(size).clip(CircleShape)
+    val letters = if (initials) initialsOf(driver) else null
     bitmap?.let {
         Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop)
     } ?: Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-        Icon(Icons.Default.Person, null, Modifier.size(size / 2), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        val color = MaterialTheme.colorScheme.onSecondaryContainer
+        if (letters != null) {
+            // Letters of a drawing: they follow the circle, not the text size.
+            val letter = with(LocalDensity.current) { (size * INITIALS_SHARE).toSp() }
+            Text(letters, style = MaterialTheme.typography.titleMedium.copy(fontSize = letter, fontWeight = FontWeight.Bold), color = color)
+        } else {
+            Icon(Icons.Default.Person, null, Modifier.size(size * PERSON_SHARE), tint = color)
+        }
     }
 }
 
