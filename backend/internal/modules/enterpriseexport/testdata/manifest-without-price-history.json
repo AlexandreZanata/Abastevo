@@ -1,0 +1,73 @@
+{
+  "schema_version": "enterprise-export-v1",
+  "content_version": "1",
+  "public_field_policy": "esp-02",
+  "built_at": "2026-10-24T12:00:00Z",
+  "scope": {
+    "from_survey": "2026-10-01",
+    "to_survey": "2026-10-31",
+    "page_size": 2,
+    "max_stations": 100000,
+    "max_revisions": 2000,
+    "max_prices": 5000000
+  },
+  "sources": {
+    "directory": {
+      "source": "S-ESP-01",
+      "kind": "directory",
+      "database_snapshot": "test-snapshot",
+      "station_statuses": {
+        "active": 1,
+        "revoked": 1,
+        "suspended": 1
+      }
+    },
+    "official": [
+      {
+        "revision_id": "00000000-0000-4000-8000-000000000011",
+        "survey_start": "2026-10-04",
+        "survey_end": "2026-10-10",
+        "published_at": "2026-10-11T12:00:00Z",
+        "source_url": "https://example.test/w1.xlsx",
+        "source_checksum": "sha256:w1",
+        "parser_version": "anp-v1"
+      },
+      {
+        "revision_id": "00000000-0000-4000-8000-000000000012",
+        "survey_start": "2026-10-11",
+        "survey_end": "2026-10-17",
+        "published_at": "2026-10-18T12:00:00Z",
+        "supersedes_revision_id": "00000000-0000-4000-8000-000000000011",
+        "source_url": "https://example.test/w2.xlsx",
+        "source_checksum": "sha256:w2",
+        "parser_version": "anp-v1"
+      }
+    ]
+  },
+  "counts": {
+    "stations": 3,
+    "revisions": 2,
+    "prices": 3
+  },
+  "files": [
+    {
+      "name": "stations.jsonl",
+      "sha256": "sha256:42bcc52970d94b941b38355a63a5b6db80344d3a339d217ad63f836d8f52ad09",
+      "bytes": 573,
+      "rows": 3
+    },
+    {
+      "name": "revisions.jsonl",
+      "sha256": "sha256:5379a486a8821ea9beed07bad35c166698c04f303e530be67bfc2410773291d0",
+      "bytes": 558,
+      "rows": 2
+    },
+    {
+      "name": "prices.jsonl",
+      "sha256": "sha256:6cdb6ec5b1cdf0b94345a4db41b17afdb7efad3eee06d6bfb5d704454cc1cfcb",
+      "bytes": 804,
+      "rows": 3
+    }
+  ],
+  "content_sha256": "sha256:c4c3daf849c7fd26c5e25f3eb0eb86be8d1b2e5cad712662485f8f1eebbfbdd5"
+}

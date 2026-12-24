@@ -59,15 +59,19 @@ type ForumSource interface {
 }
 
 type Builder struct {
-	Stations      StationSource
-	Prices        PriceSource
-	Forum         ForumSource
+	Stations StationSource
+	Prices   PriceSource
+	Forum    ForumSource
+	// History is the two-year series (B-BR-HIST-17); nil leaves it out.
+	History       PriceHistorySource
 	Now           func() time.Time
 	PageSize      int
 	MaxStations   int
 	MaxRevisions  int
 	MaxPrices     int
 	MaxForumPosts int
+	// MaxHistoryPoints bounds the weekly points of the price history.
+	MaxHistoryPoints int
 }
 
 type Options struct {
@@ -116,6 +120,8 @@ type Sources struct {
 	Directory DirectoryPin  `json:"directory"`
 	Official  []RevisionPin `json:"official"`
 	Forum     *ForumPin     `json:"forum,omitempty"`
+	// PriceHistory is absent in a snapshot without the series.
+	PriceHistory *PriceHistoryPin `json:"price_history,omitempty"`
 }
 
 type Counts struct {
@@ -475,6 +481,13 @@ func (b Builder) Build(ctx context.Context, opts Options) (Manifest, error) {
 		counts.ForumPosts = pin.Posts
 		forumPin = &pin
 	}
+	historyDigest, historyPin, err := b.writePriceHistory(ctx, tmp, opts.ToSurvey)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if historyPin != nil {
+		files = append(files, historyDigest)
+	}
 	scope := Scope{
 		FromSurvey: opts.FromSurvey, ToSurvey: opts.ToSurvey,
 		PageSize: b.pageSize(), MaxStations: b.maxStations(),
@@ -491,8 +504,9 @@ func (b Builder) Build(ctx context.Context, opts Options) (Manifest, error) {
 				DatabaseSnapshot: opts.DatabaseSnapshot,
 				StationStatuses:  statusCounts,
 			},
-			Official: revisionPins,
-			Forum:    forumPin,
+			Official:     revisionPins,
+			Forum:        forumPin,
+			PriceHistory: historyPin,
 		},
 		Counts: counts,
 		Files:  files,
@@ -671,8 +685,9 @@ type contentSources struct {
 		Kind            string         `json:"kind"`
 		StationStatuses map[string]int `json:"station_statuses"`
 	} `json:"directory"`
-	Official []RevisionPin `json:"official"`
-	Forum    *ForumPin     `json:"forum,omitempty"`
+	Official     []RevisionPin    `json:"official"`
+	Forum        *ForumPin        `json:"forum,omitempty"`
+	PriceHistory *PriceHistoryPin `json:"price_history,omitempty"`
 }
 
 type contentScope struct {
@@ -704,6 +719,7 @@ func contentDigest(manifest Manifest) (string, error) {
 	descriptor.Sources.Directory.StationStatuses = manifest.Sources.Directory.StationStatuses
 	descriptor.Sources.Official = manifest.Sources.Official
 	descriptor.Sources.Forum = manifest.Sources.Forum
+	descriptor.Sources.PriceHistory = manifest.Sources.PriceHistory
 	descriptor.Counts = manifest.Counts
 	descriptor.Files = manifest.Files
 	encoded, err := json.Marshal(descriptor)

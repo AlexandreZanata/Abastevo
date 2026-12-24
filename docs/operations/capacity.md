@@ -222,6 +222,24 @@ Progressive photos are refused: a single-scan file passed every check and cost
 | Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
 | Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
 
+A national-size build (45,700 stations, 152,000 pages, the production export
+window of 12 weeks, 299,520 prices) measured on 2026-12-24 on a loaded
+development machine with one processor, `GOMEMLIMIT=640MiB` and a 1 GiB limit,
+twice with and twice without the two-year price history:
+
+| Step | With the history | Without |
+| --- | --- | --- |
+| Export, processor time | 5.0 and 5.1 s | 4.7 and 5.3 s |
+| Export, unreclaimable memory | 637 MiB | 637 MiB |
+| Portal refresh, processor time | 185 and 246 s | 179 and 198 s |
+| Portal refresh, unreclaimable memory | 637 MiB | 669 and 719 MiB |
+
+No run was killed. The history adds 159 pages and 14 MB; its processor cost is
+smaller than the spread between runs. The page cache filled the whole limit
+in every run, so the memory figure to judge is the unreclaimable one, at most
+70% of the limit here. Run it again with `history_measure_test.go` (build tag
+`measure`, in the enterprise export jobs).
+
 The deploy agent changes images only: apply a new limit with `kubectl patch`.
 The namespace quota (8 CPU, 8 GiB of limits) must hold the old and the new API
 pod together, 2 CPU and 1 GiB each. When it does not, the agent refuses the

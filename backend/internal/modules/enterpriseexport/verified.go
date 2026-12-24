@@ -8,12 +8,17 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os"
 )
 
 var ErrUnverifiedSnapshot = errors.New("export: snapshot integrity check failed")
+
+// ErrSnapshotHasExtraSection tells an operator that a sound export is simply
+// not a core one: it was built with the forum or the price history.
+var ErrSnapshotHasExtraSection = fmt.Errorf("%w: not a core export, build it with the forum and the price history off", ErrUnverifiedSnapshot)
 
 const verifiedRecordLimit = 1 << 20
 
@@ -37,8 +42,13 @@ func ReadVerifiedCore(ctx context.Context, dir, expected string, admit func(Mani
 		return Manifest{}, Snapshot{}, ErrUnverifiedSnapshot
 	}
 	var m Manifest
-	if strictRecord(raw, &m) != nil || m.ContentSHA256 != expected || m.Sources.Forum != nil ||
-		m.Counts.ForumPosts != 0 || len(m.Files) != 3 || admit == nil {
+	if strictRecord(raw, &m) != nil || m.ContentSHA256 != expected || admit == nil {
+		return Manifest{}, Snapshot{}, ErrUnverifiedSnapshot
+	}
+	if m.Sources.Forum != nil || m.Sources.PriceHistory != nil {
+		return Manifest{}, Snapshot{}, ErrSnapshotHasExtraSection
+	}
+	if m.Counts.ForumPosts != 0 || len(m.Files) != 3 {
 		return Manifest{}, Snapshot{}, ErrUnverifiedSnapshot
 	}
 	actual, err := contentDigest(m)

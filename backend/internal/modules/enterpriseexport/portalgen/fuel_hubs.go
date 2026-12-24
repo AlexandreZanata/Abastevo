@@ -45,6 +45,7 @@ type fuelHubPage struct {
 	Cities     []fuelGeoRow
 	Others     []fuelHubLink
 	Comparison *comparisonView
+	Trend      *trendView
 	// WeekSummary and FAQ are the dated answers of B-BR-SEO-09.
 	WeekSummary string
 	FAQ         []faqItem
@@ -190,6 +191,7 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 			Code: hub.Code, Label: hub.Label, H1: "Preço " + words.Article + " " + words.Name + " no Brasil",
 			UnitLabel: unitLabel(hub.Unit), Synonym: words.Synonym, National: national, States: states, Cities: cities, Others: others,
 			Comparison: g.comparison(summaries, analytics.LevelNational, "BR", hub.Code),
+			Trend:      g.trend(g.locales[defaultPortalLocale], trendBrazil, "Brasil", hub.Code),
 		}
 		if len(national) == 1 {
 			facts := fuelFacts{Code: hub.Code, States: len(states), Row: national[0], Comparison: data.Comparison}
@@ -206,11 +208,13 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 		if hub.Code == parityGasoline {
 			modules = append(modules, g.bulletinModule())
 		}
-		data.Modules = append(modules, g.landingModule(
-			moduleLink{Label: "Calcule o consumo médio do seu carro", Href: "/ferramentas/consumo-medio/"},
-			moduleLink{Label: "Calcule o custo por quilômetro rodado", Href: "/ferramentas/custo-por-km/"},
-			moduleLink{Label: "Como ler os preços da pesquisa ANP", Href: "/guias/como-ler-precos/"},
-		))
+		modules = append(modules, g.historyModule(hub.Label+": histórico de preços", hub.Code,
+			append([]string{trendBrazil}, g.historyStates(hub.Code)...)...))
+		data.Modules = append(modules, g.landingModule(guideLinks([]moduleLink{
+			{Label: "Calcule o consumo médio do seu carro", Href: "/ferramentas/consumo-medio/"},
+			{Label: "Calcule o custo por quilômetro rodado", Href: "/ferramentas/custo-por-km/"},
+			{Label: "Como ler os preços da pesquisa ANP", Href: "/guias/como-ler-precos/"},
+		}, []string{hub.Code})...))
 		var err error
 		if data.pageBase, err = g.collectionBase(data.pageBase, items); err != nil {
 			return err

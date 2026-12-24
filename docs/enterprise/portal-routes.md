@@ -17,10 +17,12 @@ labelled synthetic data and is not part of the landing build or `dist/`.
 | `/precos/{fuel-slug}/` | Fuel hub: national summary, table by state, cities with that fuel (SEO-07) | indexable when the current survey has the fuel | Official current revisions |
 | `/precos/etanol-ou-gasolina/` | Ratio between the sample means of hydrous ethanol and regular gasoline for Brazil, each state and each city, beside the general 70% reference (B-BR-SEO-12) | indexable; the page exists only when the national ratio exists | Official current revisions |
 | `/precos/boletim-gasolina/` | Gasoline bulletin for the press: per state, the city with the lowest and the highest regular gasoline sample mean, plus the Brazil lists and how to cite (B-BR-SEO-13) | indexable; the page exists only when Brazil has a mean and at least 2 cities rank | Official current revisions |
+| `/precos/boletim-gasolina/{date}/` | The gasoline bulletin of one survey week of the export window, addressed by its end date (B-BR-SEO-69) | always `noindex,follow`, never in a sitemap | Official revisions in the export window |
 | `/precos/{fuel-slug}/{uf}/` | One fuel in one state: summary, comparison with the previous survey, history by survey week, cities and the state ranking for that fuel (B-BR-SEO-11) | indexable; the page exists only when the state has that fuel in the current survey | Official revisions in the export window |
 | `/precos/{fuel-slug}/{uf}/{cidade-slug}/` | One fuel in one city: summary, comparison, every station with that fuel in the current survey (with its bairro and collection date), history by survey week, and the same fuel in the state and in Brazil (B-BR-SEO-11) | indexable; the page exists only when the city has at least 5 stations with that fuel in the current survey | Official revisions in the export window |
 | `/precos/{uf}/` | State summary and municipalities (lowercase UF, D-SEO-01) | indexable when the state has observations in the current survey; otherwise honest no-data page `noindex,follow` | Official current revisions + Directory geography |
 | `/precos/{uf}/{cidade-slug}/` | Municipality summary and cheapest-in-sample list (D-SEO-01) | indexable when the municipality has observations in the current survey (small samples keep the no-ranking state); otherwise honest no-data page `noindex,follow` | Official current revisions + Directory geography |
+| `/precos/{fuel}/historico/`, `/precos/{fuel}/historico/{uf}/` | Monthly tables of up to 104 weeks of one fuel in Brazil or a state, Portuguese only (B-BR-HIST-19) | indexable with at least 26 shown weeks; otherwise `noindex,follow` | ANP series |
 | `/fiscalizacao/` | Source-reported official events, event-level | first page indexable when the official slice is present; pagination self-canonical `noindex,follow`; record pages always `noindex,follow` (D-SEO-03) | FQ-07/FQ-08 frozen export; FQ-06 still gated |
 | `/curiosidades/` | Approved deterministic data questions | indexable | ESP-04 metrics; official-record questions remain blocked by ESP-11 |
 | `/dados/` | Bounded CSV downloads and download manifest | indexable | Latest ESP-03/04 snapshot |
@@ -297,7 +299,9 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   maximum and mean appears only when `analytics.CompareSummaries` reports the
   two station samples as the same; otherwise the row says the sample changed
   and shows the previous figures without a variation. A fuel with no summary
-  in the previous survey has no row, and a page with no row has no block.
+  in the previous survey has no row, and a page with no row has no block. The
+  price history series is the one exception to the same-stations condition
+  (B-BR-HIST-16).
 - **B-BR-SEO-11 Fuel by area pages.** `/precos/{fuel}/{uf}/` exists when the
   state has a summary for that fuel, in the fuel's canonical unit, in the
   current survey. `/precos/{fuel}/{uf}/{cidade}/` exists when the municipality
@@ -363,6 +367,90 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   and indexable under the global switch. `/precos/`, the regular gasoline
   hub, the regular gasoline state pages and the ratio page link it. Sending it to newsrooms is a manual owner
   routine ([press bulletin](../operations/press-bulletin.md)).
+- **B-BR-SEO-68 Guide links per fuel family.** `/precos/`, state, city, fuel
+  hub, fuel by state, fuel by city and history pages link the landing guides of
+  the fuels they show:
+  regular or additive gasoline (the regular or additive guide), any gasoline
+  (how the price is formed), gasoline, ethanol or diesel (ICMS), regular
+  gasoline or ethanol (ethanol or gasoline), diesel (S10 or S500) and CNG
+  (whether CNG pays off). Each of these pages also links the guide on why
+  prices differ between cities. LPG has no guide of its own. A translated page
+  links the guide of its own language, labelled with that guide's title. A
+  build without the landing links none. Station pages keep their one guide.
+- **B-BR-SEO-69 Dated bulletin archive.** While the bulletin of B-BR-SEO-13
+  exists, each survey week of the export window that meets its rule (a Brazil
+  mean and at least 2 ranked cities) also has
+  `/precos/boletim-gasolina/{date}/`, where `{date}` is the last day of the
+  survey as `YYYY-MM-DD`. It applies the rules of B-BR-SEO-13 to that week only
+  and names its period. A state or city links its page only when this build has
+  it. It holds no written editorial text and no comparison to share. It is
+  always `noindex,follow` and in no sitemap, and the verifier refuses an
+  indexable one. Its citation line gives the permanent address of the bulletin
+  with the survey period, and says that the dated address expires. The bulletin
+  and each dated page link the other dates. A week
+  that leaves the export window loses its page. Portuguese only.
+
+## Price history series
+
+Rules of the two-year series behind the history charts and history pages. They
+continue the weekly price history rules of
+[ANP ingestion](../backend/anp-ingestion.md#weekly-price-history).
+
+- **B-BR-HIST-12.** The series counts every seller of the ANP sheet placed in a
+  city (B-BR-HIST-04), from the city averages of the current published revision
+  of each week. A replaced, unpublished or superseded revision counts for
+  nothing. It does not count directory stations.
+- **B-BR-HIST-13.** It covers up to 104 calendar weeks ending at the newest week
+  of the export. One week is one start date; if two current windows start on the
+  same day, the one that ends last counts. A week without figures is a gap:
+  never zero, never interpolated, and a chart line does not cross it.
+- **B-BR-HIST-14.** A state and Brazil are the sums of their cities: sellers,
+  summed prices, lowest of the lows and highest of the highs. The mean is the
+  summed price divided by the sellers, rounded half up, never a mean of city
+  means. A seller whose city is not known is in no city, so also in no state and
+  not in Brazil. Units are never mixed.
+- **B-BR-HIST-15.** A mean, low or high is shown only with at least five
+  sellers, for a city, a state and Brazil alike. With fewer the week is a gap
+  for that place.
+- **B-BR-HIST-16.** The series says what it counts: the sellers surveyed by ANP
+  with a known city, as an Abastevo calculation. It has its own labelled block.
+  It is never mixed in one table or chart with the 12-week figures, which count
+  directory stations. ANP does not survey the same stations every week: unlike
+  the comparison with the previous survey (B-BR-SEO-10), the series shows the
+  difference between means when the sample changes. The chart block, the table
+  of changes and the methodology page say that this difference is not the price
+  change of the same stations.
+- **B-BR-HIST-17.** The private export carries the series in its own optional
+  file, `price-history.jsonl`, bound by the manifest: one line per place, fuel
+  and unit, only the weeks that B-BR-HIST-15 shows, read one row at a time.
+  The export is rebuilt when a week of the series appears, is replaced or
+  leaves. It is on by default; the worker setting
+  `ANPFUEL_ENTERPRISE_EXPORT_PRICE_HISTORY=false` turns it off. Off, or with no
+  city figures, the export is the same as without the series.
+- **B-BR-HIST-18.** A page of one fuel in Brazil, a state or a city shows the
+  series of the newest 52 calendar weeks of the export, in every locale the page
+  has: a chart made on the server, without script or inline style, and the same
+  figures in text. The chart and text give the weekly mean of B-BR-HIST-14 for
+  the fuel in its page unit; the line breaks at every gap. The block says what
+  it counts (B-BR-HIST-16) and that it is not to be compared with the station
+  tables of the page. A place with fewer than two shown weeks in the window has
+  no block. Without the series section the pages are unchanged.
+- **B-BR-HIST-19.** `/precos/{fuel}/historico/` (Brazil) and
+  `/precos/{fuel}/historico/{uf}/` (a state), in Portuguese only, show the
+  series of up to 104 calendar weeks, in the fuel's page unit. A page exists
+  where the fuel page of the place exists and the place has at least two shown
+  weeks. It has the change of the weekly mean from 4, 12 and 52 weeks before the
+  newest shown week of the place (a week without figures is stated as such,
+  never replaced by a neighbour) and one table of months per year, newest
+  first. A week belongs to the month in which its survey starts. A month is the
+  sellers and summed prices of its shown weeks (mean as in B-BR-HIST-14, never
+  a mean of weekly means), with the lowest and highest price; a month without a
+  shown week is a gap. The page is `noindex,follow` and out of the sitemap with
+  fewer than 26 shown weeks; the verifier refuses an indexable one. The fuel,
+  fuel by state and fuel by city pages link to them. Without the series section
+  there are no such pages. No history or dated bulletin address matches an App
+  Link pattern of the Android manifest, so installed apps leave them to the
+  browser.
 
 ## Page fields (public allowlist)
 

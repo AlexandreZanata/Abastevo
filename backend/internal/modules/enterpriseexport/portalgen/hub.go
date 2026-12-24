@@ -55,6 +55,8 @@ type metodologiaPage struct {
 	// Fiscal is the published enforcement edition, nil when there is none.
 	Fiscal *officialPin
 	Index  docIndex
+	// History is true when the build shows the price history series.
+	History bool
 }
 
 func methodologyIndex(title string, labels [6]string) docIndex {

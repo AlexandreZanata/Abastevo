@@ -198,7 +198,7 @@ test and link-graph check.
 - **SEO-46 Price series and history (L, three steps).**
   1. Export a compact weekly series per area and fuel (count, minimum, maximum, sum) for every week in the database. Render 52 weeks on the fuel × area pages.
   2. Add an importer for the ANP semester historical files, with the same append-only rules as the weekly ingestion.
-  3. Add `/precos/{fuel}/historico/` and `/precos/{fuel}/{uf}/historico/`, with yearly and monthly tables, and add a history CSV to `/dados/`.
+  3. Add `/precos/{fuel}/historico/` and `/precos/{fuel}/historico/{uf}/`, with yearly and monthly tables, and add a history CSV to `/dados/`.
 - **SEO-47 ANP official weekly summary (M).** Add a summary job kind that discovery enqueues for `resumo_semanal` files, parse them into `official_summary_prices`, export them, and show "preço médio (ANP)" as the official figure beside the sample numbers. Until this lands, SEO-43 is the only mean on the page.
 - **SEO-14 Weekly bulletin (M, contract).** Reuse the per-state means of `forum-official-mean-v1`. Still `noindex` until an editor adds the summary.
 - **SEO-48 EV charging pages (L).**
