@@ -127,11 +127,12 @@ estimates of what the pump charges today.
   beyond 85.06 or longitude beyond 180) is never believed, applied or stored.
   Cameras stored by versions that could believe it are not read.
 - Without the server, the camera of a chosen city comes from its saved
-  stations.
+  stations; stations of other cities do not frame it.
 - While it starts, the engine also reports views on the way to the asked one.
   A camera is owed until the engine is seen showing it: meanwhile the engine's
   report is neither believed nor stored, and the camera is sent again for up to
-  eight seconds. A touch on the map, a station or a route ends the debt.
+  eight seconds. A touch on the map, a station, a route or a map that follows
+  the person ends the debt.
 - Tests: `MapOpensWhereAskedTest`, `CameraKeeperTest` and
   `MapDiscoveryViewModelTest`.
 

@@ -15,6 +15,7 @@ class CameraKeeperTest {
     private class Engine(private val restored: MapCamera) {
         var view: MapCamera? = null
         var dropsAfterStart = 0
+        var following = false
         private val timers = mutableListOf<Pair<Long, () -> Unit>>()
         private var now = 0L
         val keeper = CameraKeeper(
@@ -27,6 +28,7 @@ class CameraKeeperTest {
             },
             shown = { view },
             later = { delay, run -> timers += (now + delay) to run },
+            follows = { following },
         )
 
         fun createSurface() { view = restored }
@@ -90,6 +92,18 @@ class CameraKeeperTest {
         engine.elapse(10_000)
         assertEquals(lastRun, engine.view)
         assertEquals(lastRun, engine.keeper.believe(engine.view))
+    }
+
+    @Test fun `a map that follows the person is not pulled back`() {
+        val engine = Engine(lastRun).apply { createSurface() }
+        engine.keeper.ask(city)
+        val person = city.copy(latitude = -12.60)
+        engine.following = true
+        engine.view = person
+        engine.elapse(10_000)
+        assertEquals(person, engine.view)
+        assertEquals(person, engine.keeper.believe(engine.view))
+        assertNull(engine.keeper.pending)
     }
 
     @Test fun `a newer camera replaces an owed one`() {

@@ -106,6 +106,7 @@ class ComapsMapEngine(
         send = ::sendCamera,
         shown = ::shownCamera,
         later = { delayMillis, run -> Handler(Looper.getMainLooper()).postDelayed({ run() }, delayMillis) },
+        follows = ::followsPerson,
     )
     private var lastReadyRequest: NativeRouteRequest? = null
     private var guidanceRequest: NativeRouteRequest? = null
@@ -226,6 +227,11 @@ class ComapsMapEngine(
         lastViewport = camera
         cameraEpoch++
         if (initialized) cameraKeeper.ask(camera)
+    }
+
+    private fun followsPerson(): Boolean {
+        val mode = runCatching { LocationState.getMode() }.getOrNull()
+        return mode == LocationState.FOLLOW || mode == LocationState.FOLLOW_AND_ROTATE
     }
 
     private fun sendCamera(camera: MapCamera) {

@@ -392,8 +392,9 @@ class MapDiscoveryViewModel @Inject constructor(
                 }
                 // Without the server, the last known stations still say where the
                 // city is (B-BR-MAP-OPEN-01).
-                if (moveViewport && _ui.value.searchFocus == null) {
-                    val pinned = cached.bestPinnedStation()
+                if (moveViewport && _ui.value.searchFocus == null && _ui.value.municipalityCode == code) {
+                    // A browsed neighbourhood is saved under the chosen city too.
+                    val pinned = cached.filter { it.municipalityCode == code }.bestPinnedStation()
                     if (pinned != null) {
                         moveCameraToCity(checkNotNull(pinned.latitude), checkNotNull(pinned.longitude))
                     } else {

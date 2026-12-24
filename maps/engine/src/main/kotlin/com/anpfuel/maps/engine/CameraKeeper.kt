@@ -11,6 +11,7 @@ internal class CameraKeeper(
     private val send: (MapCamera) -> Unit,
     private val shown: () -> MapCamera?,
     private val later: (delayMillis: Long, run: () -> Unit) -> Unit,
+    private val follows: () -> Boolean = { false },
 ) {
     private var wanted: MapCamera? = null
     private var round = 0
@@ -33,6 +34,8 @@ internal class CameraKeeper(
     /** What to believe when the engine reports [report]. */
     fun believe(report: MapCamera?): MapCamera? {
         val target = wanted ?: return report
+        // A map that follows the person moves on its own; sending would fight it.
+        if (follows()) return report.also { release() }
         if (report == null || !report.shows(target)) return target
         release()
         return report
