@@ -117,6 +117,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.forbidden': 'Seu cargo não permite esta ação.',
   'admin.code-required': 'Informe o código do seu autenticador.',
   'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
+  'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',

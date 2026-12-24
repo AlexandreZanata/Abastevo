@@ -18,7 +18,10 @@ export class SecurityView {
   private busy = false;
 
   constructor(private readonly api: AdminApi) {
-    node('security-start').addEventListener('click', () => void this.start());
+    node('security-start-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      void this.start();
+    });
     node('security-code-form').addEventListener('submit', (event) => {
       event.preventDefault();
       void this.submit();
@@ -42,11 +45,12 @@ export class SecurityView {
   leave(): void {
     ++this.generation;
     this.enrolling = false;
+    this.input('security-key').value = '';
     this.input('security-secret').value = '';
     this.input('security-code').value = '';
     node('security-link').setAttribute('href', '#');
     for (const id of ['security-status', 'security-error', 'security-recovery']) node(id).textContent = '';
-    for (const id of ['security-start', 'security-enrolment', 'security-code-form', 'security-codes']) node(id).hidden = true;
+    for (const id of ['security-start-form', 'security-enrolment', 'security-code-form', 'security-codes']) node(id).hidden = true;
   }
 
   async load(): Promise<void> {
@@ -61,20 +65,23 @@ export class SecurityView {
     node('security-status').textContent = active
       ? `Ativada. Restam ${factor.recovery_codes_left} códigos de recuperação. Para desativar, informe um código.`
       : 'Desativada. A sua chave sozinha abre o painel.';
-    node('security-start').hidden = active;
+    node('security-start-form').hidden = active;
     node('security-code-form').hidden = !active;
     node('security-submit').textContent = 'Desativar';
   }
 
   private async start(): Promise<void> {
+    const key = this.input('security-key').value;
+    if (key.trim() === '') return;
     await this.run(async (current) => {
-      const enrolment = await this.api.send<Enrolment>(FACTOR, {}, crypto.randomUUID());
+      this.input('security-key').value = '';
+      const enrolment = await this.api.send<Enrolment>(FACTOR, { key }, crypto.randomUUID());
       if (!current()) return;
       this.enrolling = true;
       this.input('security-secret').value = enrolment.secret.replace(/(.{4})(?=.)/g, '$1 ');
       node('security-link').setAttribute('href', enrolment.otpauth_uri);
       node('security-status').textContent = 'Adicione a chave no autenticador e confirme com o código que ele mostrar.';
-      node('security-start').hidden = true;
+      node('security-start-form').hidden = true;
       node('security-enrolment').hidden = false;
       node('security-code-form').hidden = false;
       node('security-submit').textContent = 'Confirmar';

@@ -650,6 +650,8 @@ func writeAdminServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	// Never 401: the panel reads that as a lost session.
 	case errors.Is(err, domain.ErrCodeRefused):
 		writeAdminError(w, r, http.StatusForbidden, "admin.code-refused")
+	case errors.Is(err, domain.ErrKeyRefused):
+		writeAdminError(w, r, http.StatusForbidden, "admin.key-refused")
 	case errors.Is(err, domain.ErrCodeRequired):
 		writeAdminError(w, r, http.StatusForbidden, "admin.code-required")
 	case errors.Is(err, domain.ErrForbidden):

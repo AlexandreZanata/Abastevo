@@ -721,7 +721,13 @@
         <h2 id="security-title">Verificação em duas etapas</h2>
         <p id="security-status" role="status"></p>
         <p id="security-error" class="error" role="alert"></p>
-        <button class="btn-dark" id="security-start" type="button" hidden>Começar</button>
+        <form class="admin-form" id="security-start-form" method="post" action="#" hidden>
+          <label class="admin-control" for="security-key">
+            Sua chave de administração, de novo
+            <input id="security-key" type="password" autocomplete="off" spellcheck="false" maxlength="256" required>
+          </label>
+          <button class="btn-dark" id="security-start" type="submit">Começar</button>
+        </form>
         <div class="admin-form" id="security-enrolment" hidden>
           <p>Adicione esta chave no seu aplicativo autenticador. Ela aparece só agora.</p>
           <label class="admin-control" for="security-secret">

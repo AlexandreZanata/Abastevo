@@ -22,10 +22,24 @@ import (
 type factorHarness struct {
 	*teamHarness
 	now time.Time
+	// keys are the personal keys by member id; the owner has no id.
+	keys map[string]string
+}
+
+func (h *factorHarness) member(name string, roles ...string) (string, string) {
+	h.t.Helper()
+	id, key := h.teamHarness.member(name, roles...)
+	h.keys[id] = key
+	return id, key
+}
+
+// start is one new enrolment with the person's key typed again.
+func (h *factorHarness) start(session app.Session) (app.Enrolment, error) {
+	return h.store.BeginSecondFactor(context.Background(), h.at(session), h.service.KeyProof(h.keys[session.MemberID]), "synthetic")
 }
 
 func newFactor(t *testing.T) *factorHarness {
-	h := &factorHarness{teamHarness: newTeam(t), now: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)}
+	h := &factorHarness{teamHarness: newTeam(t), now: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC), keys: map[string]string{"": syntheticKey('o')}}
 	h.store.Sealer = sealer(t, 1)
 	return h
 }
@@ -55,7 +69,7 @@ func (h *factorHarness) later(d time.Duration) { h.now = h.now.Add(d) }
 
 func (h *factorHarness) begin(session app.Session) []byte {
 	h.t.Helper()
-	enrolment, err := h.store.BeginSecondFactor(context.Background(), h.at(session), "synthetic")
+	enrolment, err := h.start(session)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -150,7 +164,7 @@ func TestSecondFactorEnrolment(t *testing.T) {
 	if asked, ok, err := h.check("", confirmation); !asked || ok || err != nil {
 		t.Fatalf("the confirmation code was accepted again: %v %v %v", asked, ok, err)
 	}
-	if _, err := h.store.BeginSecondFactor(ctx, h.at(h.owner), "synthetic"); !errors.Is(err, domain.ErrState) {
+	if _, err := h.start(h.owner); !errors.Is(err, domain.ErrState) {
 		t.Fatalf("start over a confirmed factor: %v", err)
 	}
 	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), confirmation); !errors.Is(err, domain.ErrState) {
@@ -191,7 +205,7 @@ func TestSecondFactorOffWithoutKey(t *testing.T) {
 	if _, err := h.store.SecondFactorStatus(ctx, ""); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("status: %v", err)
 	}
-	if _, err := h.store.BeginSecondFactor(ctx, h.at(h.owner), "synthetic"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := h.start(h.owner); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("begin: %v", err)
 	}
 	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.Is(err, domain.ErrNotFound) {
@@ -356,7 +370,7 @@ func TestSecondFactorDisableResetAndRemoval(t *testing.T) {
 		t.Fatal("removal must delete the factor and its codes")
 	}
 	// A removed person's session can start nothing.
-	if _, err := h.store.BeginSecondFactor(ctx, h.at(second), "synthetic"); !errors.Is(err, domain.ErrUnauthorized) {
+	if _, err := h.start(second); !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("removed person: %v", err)
 	}
 }
@@ -409,7 +423,7 @@ func TestSecondFactorUnderRuntimeGrants(t *testing.T) {
 	team := &teamHarness{t: t, pool: pool, store: store, service: &app.Service{Store: store, Team: store, NewID: newUUID,
 		Keys: []domain.ConfiguredKey{{Hash: domain.HashKey(key), Fingerprint: domain.Fingerprint(domain.HashKey(key))}}}}
 	team.owner = team.login(key)
-	h := &factorHarness{teamHarness: team, now: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)}
+	h := &factorHarness{teamHarness: team, now: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC), keys: map[string]string{"": key}}
 	ctx := context.Background()
 
 	totp, codes := h.enrol(h.owner)
@@ -530,5 +544,44 @@ func TestSecondFactorConfirmEndsTheOtherSessions(t *testing.T) {
 	h.enrol(h.owner)
 	if !live(h.owner) || live(ownerStale) || !live(mine) || !live(bystander) {
 		t.Fatal("the owner's confirmation must end the owner's other sessions only")
+	}
+}
+
+// B-BR-BO-43: a session alone starts nothing. The person's own key is typed
+// again, and a wrong one counts against the login limits of the address.
+func TestSecondFactorStartAsksThePersonsKey(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	role := h.role("Synthetic reader", string(domain.AuditRead))
+	_, key := h.member("Synthetic One", role)
+	_, otherKey := h.member("Synthetic Two", role)
+	mine := h.login(key)
+	ownerKey := h.keys[""]
+	secret := h.begin(mine)
+
+	refused := 0
+	for _, tc := range []struct {
+		session app.Session
+		typed   string
+	}{{mine, ""}, {mine, "wrong"}, {mine, otherKey}, {mine, ownerKey}, {h.owner, key}} {
+		_, err := h.store.BeginSecondFactor(ctx, h.at(tc.session), h.service.KeyProof(tc.typed), "synthetic")
+		if errors.Is(err, domain.ErrKeyRefused) {
+			refused++
+		}
+	}
+	if refused != domain.SecondFactorFailureLimit {
+		t.Fatalf("refused=%d", refused)
+	}
+	if h.count("SELECT COALESCE(sum(failures),0)::int FROM admin_login_attempts WHERE scope='ip'") != 5 {
+		t.Fatal("a wrong key must count against the address")
+	}
+	var limited *domain.RateLimitedError
+	if _, err := h.start(mine); !errors.As(err, &limited) {
+		t.Fatalf("a right key from a limited address: %v", err)
+	}
+	// The pending enrolment of the real person was never replaced.
+	h.later(time.Hour)
+	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(mine), h.code(secret)); err != nil {
+		t.Fatalf("confirm: %v", err)
 	}
 }

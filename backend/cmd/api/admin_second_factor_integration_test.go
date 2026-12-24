@@ -73,7 +73,8 @@ func TestAdminSecondFactorInTheRunningAPI(t *testing.T) {
 	if got := session.call(http.MethodGet, "/v1/admin/second-factor", "", 200); got["state"] != "NONE" {
 		t.Fatalf("state %v", got)
 	}
-	enrolment := session.call(http.MethodPost, "/v1/admin/second-factor", `{}`, 201)
+	session.call(http.MethodPost, "/v1/admin/second-factor", `{"key":"wrong"}`, 403)
+	enrolment := session.call(http.MethodPost, "/v1/admin/second-factor", keyOnly, 201)
 	secret, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(enrolment["secret"].(string))
 	if err != nil {
 		t.Fatal(err)

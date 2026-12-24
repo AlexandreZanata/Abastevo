@@ -16,6 +16,7 @@ type fakeFactors struct {
 	err     error
 	account string
 	code    string
+	proof   app.KeyProof
 	need    domain.Permission
 }
 
@@ -23,8 +24,8 @@ func (f *fakeFactors) SecondFactorStatus(context.Context, string) (app.SecondFac
 	return app.SecondFactor{State: app.SecondFactorActive, RecoveryLeft: 9}, f.err
 }
 
-func (f *fakeFactors) BeginSecondFactor(_ context.Context, m app.Mutation, account string) (app.Enrolment, error) {
-	f.account, f.need = account, m.Need
+func (f *fakeFactors) BeginSecondFactor(_ context.Context, m app.Mutation, proof app.KeyProof, account string) (app.Enrolment, error) {
+	f.account, f.need, f.proof = account, m.Need, proof
 	if m.Now.IsZero() {
 		return app.Enrolment{}, domain.ErrInvalid
 	}
@@ -76,9 +77,13 @@ func TestSecondFactorRoutes(t *testing.T) {
 		}
 	}
 	want(sessionRequest(http.MethodGet, factorPath, ""), 200, `{"state":"ACTIVE","recovery_codes_left":9}`)
-	want(sessionRequest(http.MethodPost, factorPath, `{}`), 201, `{"secret":"SYNTHETIC","otpauth_uri":"otpauth://totp/synthetic"}`)
-	if factors.account != "owner" || factors.need != domain.OwnSession {
+	start := `{"key":"` + testKey + `"}`
+	want(sessionRequest(http.MethodPost, factorPath, start), 201, `{"secret":"SYNTHETIC","otpauth_uri":"otpauth://totp/synthetic"}`)
+	if factors.account != "owner" || factors.need != domain.OwnSession || factors.proof.PresentedHash != domain.HashKey(testKey) || !factors.proof.Verify() {
 		t.Errorf("begin got %q %q", factors.account, factors.need)
+	}
+	for _, body := range []string{`{}`, `{"key":""}`, `{"key":"` + strings.Repeat("k", 257) + `"}`} {
+		want(sessionRequest(http.MethodPost, factorPath, body), 400, "admin.invalid")
 	}
 	want(sessionRequest(http.MethodPost, factorPath+"/confirm", `{"code":" 123456 "}`), 200, `{"recovery_codes":["aaaa-bbbb-cccc-dddd"]}`)
 	if factors.code != "123456" {
@@ -103,6 +108,7 @@ func TestSecondFactorRoutes(t *testing.T) {
 	}{
 		{domain.ErrCodeRefused, 403, "admin.code-refused"},
 		{domain.ErrCodeRequired, 403, "admin.code-required"},
+		{domain.ErrKeyRefused, 403, "admin.key-refused"},
 		{domain.ErrState, 409, "team.state"},
 		{&domain.RateLimitedError{RetryAfter: time.Minute}, 429, "admin.rate-limited"},
 	} {

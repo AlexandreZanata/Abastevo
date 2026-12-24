@@ -14436,7 +14436,7 @@ paths:
       - admin
       summary: Start or restart a pending enrolment
       description: >
-        Answers the secret once and it is never stored in this form. A confirmed enrolment answers 409 (B-BR-BO-43). No answer is replayed for a repeated Idempotency-Key.
+        Takes the person's own key again, checked under the login limits, so a session alone cannot enrol; a wrong one is 403 admin.key-refused. Answers the secret once and it is never stored in this form. A confirmed enrolment answers 409 (B-BR-BO-43). No answer is replayed for a repeated Idempotency-Key.
       operationId: adminSecondFactorBegin
       x-implementation-status: source-local-done
       parameters:
@@ -14453,7 +14453,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminEmptyRequest'
+              $ref: '#/components/schemas/AdminSecondFactorStart'
       responses:
         '201':
           description: Secret for the authenticator application.
@@ -55671,6 +55671,12 @@ components:
     AdminEmptyRequest:
       type: object
       additionalProperties: false
+    AdminSecondFactorStart:
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 256}
     AdminSecondFactorCode:
       type: object
       additionalProperties: false

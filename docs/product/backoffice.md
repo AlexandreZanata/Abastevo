@@ -150,6 +150,9 @@ its sealing key.
 - **BO-43** An enrolment is pending until a valid code confirms it; a pending
   one is never asked at login and a new start replaces it. A confirmed one is
   replaced only after it is disabled or reset. A person acts only on their own.
+  Starting asks for the person's own key again, so a session alone cannot bind
+  an authenticator. A wrong one is `403 admin.key-refused`, counts against the
+  login limits and starts nothing.
 - **BO-44** Confirming gives 10 recovery codes of 80 random bits, shown once,
   stored as SHA-256 and each usable once in place of the authenticator code.
   Confirming also ends every other session of the same person in the same

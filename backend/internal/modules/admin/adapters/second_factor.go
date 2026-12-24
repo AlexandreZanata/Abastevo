@@ -53,36 +53,76 @@ func (s *Store) SecondFactorStatus(ctx context.Context, member string) (app.Seco
 }
 
 // BeginSecondFactor starts the enrolment of the person of the session
-// (B-BR-BO-43).
-func (s *Store) BeginSecondFactor(ctx context.Context, m app.Mutation, account string) (app.Enrolment, error) {
-	secret := make([]byte, domain.TOTPSecretBytes)
+// (B-BR-BO-43). The person types their key again, under the login limits, so a
+// session alone cannot bind an authenticator.
+func (s *Store) BeginSecondFactor(ctx context.Context, m app.Mutation, proof app.KeyProof, account string) (app.Enrolment, error) {
 	var out app.Enrolment
-	err := s.ownFactor(ctx, m, func(q *qadmin.Queries, member string) error {
+	if err := s.ownReady(m); err != nil {
+		return out, err
+	}
+	if !domain.ValidHash(proof.PresentedHash) || proof.Verify == nil {
+		return out, domain.ErrInvalid
+	}
+	secret := make([]byte, domain.TOTPSecretBytes)
+	err := s.attempt(ctx, m.ClientIPHash, m.RequestID, m.Now, func(q *qadmin.Queries) (bool, error) {
+		m.Need = domain.OwnSession
+		if err := confirmLive(ctx, q, m); err != nil {
+			return false, err
+		}
+		actor, err := q.MutationActor(ctx, uid(m.SessionID))
+		if err != nil {
+			return false, domain.ErrUnavailable
+		}
+		member := idstr(actor)
+		if ok, err := ownKey(ctx, q, member, proof, m.Now); err != nil || !ok {
+			return false, err
+		}
 		if _, err := io.ReadFull(s.Random, secret); err != nil {
-			return domain.ErrUnavailable
+			return false, domain.ErrUnavailable
 		}
 		sealed, err := s.Sealer.Seal(s.Random, member, secret)
 		if err != nil {
-			return err
+			return false, err
 		}
 		id, err := s.NewID()
 		if err != nil {
-			return domain.ErrUnavailable
+			return false, domain.ErrUnavailable
 		}
-		n, err := q.StartSecondFactor(ctx, qadmin.StartSecondFactorParams{ID: uid(id), MemberID: uid(member), SealedSecret: sealed, CreatedAt: stamp(m.Now)})
+		n, err := q.StartSecondFactor(ctx, qadmin.StartSecondFactorParams{ID: uid(id), MemberID: actor, SealedSecret: sealed, CreatedAt: stamp(m.Now)})
 		if err != nil {
-			return domain.ErrUnavailable
+			return false, domain.ErrUnavailable
 		}
 		if n != 1 {
-			return domain.ErrState
+			return false, domain.ErrState
 		}
 		out = app.Enrolment{Secret: domain.EncodeTOTPSecret(secret), URI: domain.TOTPURI(secret, account)}
-		return factorAudit(ctx, q, auditFactorBegin, proofOf(m, member, ""), m.Reason)
+		return true, factorAudit(ctx, q, auditFactorBegin, proofOf(m, member, ""), m.Reason)
 	})
+	// The limiter answers a wrong key as a refused login, which the panel
+	// would read as a lost session.
+	if errors.Is(err, domain.ErrDenied) {
+		err = domain.ErrKeyRefused
+	}
 	if err != nil {
 		return app.Enrolment{}, err
 	}
 	return out, nil
+}
+
+// ownKey reports whether the typed key is the one of the person of the session.
+func ownKey(ctx context.Context, q *qadmin.Queries, member string, proof app.KeyProof, now time.Time) (bool, error) {
+	owner := proof.Verify()
+	if member == "" || owner || !proof.MemberKey {
+		return member == "" && owner, nil
+	}
+	row, err := q.MemberByKey(ctx, qadmin.MemberByKeyParams{KeyHash: text(proof.PresentedHash), Now: stamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, domain.ErrUnavailable
+	}
+	return idstr(row.ID) == member, nil
 }
 
 // ConfirmSecondFactor turns a pending enrolment on with a valid code and
@@ -263,14 +303,8 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 // session. It does not use the idempotency table: a refused code must commit
 // its count, and no stored answer may carry a secret.
 func (s *Store) ownFactor(ctx context.Context, m app.Mutation, fn func(*qadmin.Queries, string) error) error {
-	if s == nil || s.Pool == nil || s.NewID == nil || s.Random == nil {
-		return domain.ErrUnavailable
-	}
-	if s.Sealer == nil {
-		return domain.ErrNotFound
-	}
-	if !domain.ValidUUID(m.SessionID) || m.Now.IsZero() {
-		return domain.ErrInvalid
+	if err := s.ownReady(m); err != nil {
+		return err
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
@@ -291,6 +325,20 @@ func (s *Store) ownFactor(ctx context.Context, m app.Mutation, fn func(*qadmin.Q
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return domain.ErrUnavailable
+	}
+	return nil
+}
+
+// ownReady refuses a change that cannot run at all.
+func (s *Store) ownReady(m app.Mutation) error {
+	if s == nil || s.Pool == nil || s.NewID == nil || s.Random == nil {
+		return domain.ErrUnavailable
+	}
+	if s.Sealer == nil {
+		return domain.ErrNotFound
+	}
+	if !domain.ValidUUID(m.SessionID) || m.Now.IsZero() {
+		return domain.ErrInvalid
 	}
 	return nil
 }

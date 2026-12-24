@@ -36,6 +36,12 @@ async function openSecurity(page) {
   await settle();
 }
 
+async function start(page, key = 'right-key') {
+  page.byId('security-key').value = key;
+  page.byId('security-start-form').dispatch('submit');
+  await settle();
+}
+
 const sent = (page) => page.calls.filter((call) => call.method === 'POST').map((call) => [call.input, call.body]);
 
 test('login: an enrolled person is asked for the code and keeps the typed key', async () => {
@@ -88,10 +94,10 @@ test('security: enrolment shows the secret, then the recovery codes once', async
   }));
   await openSecurity(page);
   assert.equal(page.byId('view-security').hidden, false);
-  assert.equal(page.byId('security-start').hidden, false);
+  assert.equal(page.byId('security-start-form').hidden, false);
   assert.equal(page.byId('security-code-form').hidden, true);
-  page.byId('security-start').dispatch('click');
-  await settle();
+  await start(page);
+  assert.equal(page.byId('security-key').value, '', 'the typed key is not kept');
   assert.equal(page.byId('security-secret').value, 'ABCD EFGH');
   assert.equal(page.byId('security-link').getAttribute('href'), 'otpauth://totp/x?secret=ABCDEFGH');
   page.byId('security-code').value = '123456';
@@ -99,7 +105,7 @@ test('security: enrolment shows the secret, then the recovery codes once', async
   await settle();
   assert.match(page.byId('security-recovery').textContent, /aaaa-bbbb-cccc-dddd\neeee-ffff-gggg-hhhh/);
   assert.equal(page.byId('security-secret').value, '');
-  assert.deepEqual(sent(page).slice(1), [[PATH, {}], [`${PATH}/confirm`, { code: '123456' }]]);
+  assert.deepEqual(sent(page).slice(1), [[PATH, { key: 'right-key' }], [`${PATH}/confirm`, { code: '123456' }]]);
   page.window.popTo('/admin/overview/');
   await settle();
   assert.equal(page.byId('security-recovery').textContent, '', 'codes leave with the view');
@@ -112,7 +118,7 @@ test('security: disabling asks for a code and a refused one changes nothing', as
   }));
   await openSecurity(page);
   assert.match(page.byId('security-status').textContent, /Ativada. Restam 8 códigos/);
-  assert.equal(page.byId('security-start').hidden, true);
+  assert.equal(page.byId('security-start-form').hidden, true);
   page.byId('security-code').value = '000000';
   page.byId('security-code-form').dispatch('submit');
   await settle();
@@ -123,4 +129,16 @@ test('security: disabling asks for a code and a refused one changes nothing', as
   page.byId('security-code-form').dispatch('submit');
   await settle();
   assert.equal(page.byId('security-code').value, '');
+});
+
+test('security: starting asks for the key again and a wrong one shows why', async () => {
+  const page = await mount(server('NONE', { [PATH]: () => refused(403, 'admin.key-refused') }));
+  await openSecurity(page);
+  page.byId('security-start-form').dispatch('submit');
+  await settle();
+  assert.equal(sent(page).length, 1, 'nothing is sent without a key');
+  await start(page, 'other-key');
+  assert.equal(page.window.location.pathname, '/admin/security/', 'not signed out');
+  assert.match(page.byId('security-error').textContent, /Chave recusada/);
+  assert.equal(page.byId('security-enrolment').hidden, true);
 });

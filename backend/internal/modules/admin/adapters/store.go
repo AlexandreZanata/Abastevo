@@ -350,7 +350,10 @@ func known(raw []string) []domain.Permission {
 // the person still holds the power (B-BR-BO-03). The shared lock on the person
 // makes a concurrent removal wait or win.
 func confirmActor(ctx context.Context, tx pgx.Tx, m app.Mutation) error {
-	q := qadmin.New(tx)
+	return confirmLive(ctx, qadmin.New(tx), m)
+}
+
+func confirmLive(ctx context.Context, q *qadmin.Queries, m app.Mutation) error {
 	member, err := q.MutationActor(ctx, uid(m.SessionID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrUnauthorized

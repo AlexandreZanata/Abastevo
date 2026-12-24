@@ -42,6 +42,9 @@ var (
 	// ErrCodeRequired is a right key of an enrolled person with no code. It
 	// opens nothing and counts nothing.
 	ErrCodeRequired = errors.New("admin: code required")
+	// ErrKeyRefused is a key typed again that is not the one of the person of
+	// the session.
+	ErrKeyRefused = errors.New("admin: key refused")
 )
 
 var unpadded = base32.StdEncoding.WithPadding(base32.NoPadding)

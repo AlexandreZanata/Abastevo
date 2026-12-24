@@ -33,7 +33,7 @@ the right value the panel shows **Segurança** in the menu after a login.
 
 1. Log in to the panel and open **Segurança** (`/admin/security/`). If the menu
    entry is missing, the server that answered has no key.
-2. **Começar**, then add the shown key to the authenticator application (SHA-1,
+2. Type your own backoffice key again and **Começar**, then add the shown key to the authenticator application (SHA-1,
    6 digits, 30 seconds, the usual defaults). The key is shown once.
 3. Type the current code and **Confirmar**.
 4. Save the 10 recovery codes in the password manager. They are shown once and

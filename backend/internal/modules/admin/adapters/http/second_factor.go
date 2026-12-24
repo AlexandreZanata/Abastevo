@@ -15,6 +15,7 @@ import (
 const (
 	secondFactorTarget = "backoffice_second_factor"
 	maxCodeBytes       = 64
+	maxKeyBytes        = 256
 )
 
 func (h Handler) registerSecondFactor(r chi.Router) {
@@ -67,16 +68,22 @@ func (h Handler) beginSecondFactor(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
 		return
 	}
-	var dto struct{}
+	var dto struct {
+		Key string `json:"key"`
+	}
 	m, ok := h.PrepareMutation(w, r, session, "admin.second_factor.begin", secondFactorTarget, "", &dto)
 	if !ok {
+		return
+	}
+	if dto.Key == "" || len(dto.Key) > maxKeyBytes {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
 	account := session.MemberName
 	if session.Owner() {
 		account = "owner"
 	}
-	enrolment, err := h.Service.BeginSecondFactor(r.Context(), m, account)
+	enrolment, err := h.Service.BeginSecondFactor(r.Context(), m, dto.Key, account)
 	h.finishSecondFactor(w, r, http.StatusCreated, enrolment, err)
 }
 
