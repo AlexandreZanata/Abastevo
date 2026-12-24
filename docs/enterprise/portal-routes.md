@@ -17,6 +17,7 @@ labelled synthetic data and is not part of the landing build or `dist/`.
 | `/precos/{fuel-slug}/` | Fuel hub: national summary, table by state, cities with that fuel (SEO-07) | indexable when the current survey has the fuel | Official current revisions |
 | `/precos/etanol-ou-gasolina/` | Ratio between the sample means of hydrous ethanol and regular gasoline for Brazil, each state and each city, beside the general 70% reference (B-BR-SEO-12) | indexable; the page exists only when the national ratio exists | Official current revisions |
 | `/precos/boletim-gasolina/` | Gasoline bulletin for the press: per state, the city with the lowest and the highest regular gasoline sample mean, plus the Brazil lists and how to cite (B-BR-SEO-13) | indexable; the page exists only when Brazil has a mean and at least 2 cities rank | Official current revisions |
+| `/precos/boletim-gasolina/{date}/` | The gasoline bulletin of one survey week of the export window, addressed by its end date (B-BR-SEO-69) | always `noindex,follow`, never in a sitemap | Official revisions in the export window |
 | `/precos/{fuel-slug}/{uf}/` | One fuel in one state: summary, comparison with the previous survey, history by survey week, cities and the state ranking for that fuel (B-BR-SEO-11) | indexable; the page exists only when the state has that fuel in the current survey | Official revisions in the export window |
 | `/precos/{fuel-slug}/{uf}/{cidade-slug}/` | One fuel in one city: summary, comparison, every station with that fuel in the current survey (with its bairro and collection date), history by survey week, and the same fuel in the state and in Brazil (B-BR-SEO-11) | indexable; the page exists only when the city has at least 5 stations with that fuel in the current survey | Official revisions in the export window |
 | `/precos/{uf}/` | State summary and municipalities (lowercase UF, D-SEO-01) | indexable when the state has observations in the current survey; otherwise honest no-data page `noindex,follow` | Official current revisions + Directory geography |
@@ -374,6 +375,16 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   prices differ between cities. LPG has no guide of its own. A translated page
   links the guide of its own language, labelled with that guide's title. A
   build without the landing links none. Station pages keep their one guide.
+- **B-BR-SEO-69 Dated bulletin archive.** While the bulletin of B-BR-SEO-13
+  exists, each survey week of the export window that meets its rule (a Brazil
+  mean and at least 2 ranked cities) also has
+  `/precos/boletim-gasolina/{date}/`, where `{date}` is the last day of the
+  survey as `YYYY-MM-DD`. It applies the rules of B-BR-SEO-13 to that week only
+  and names its period. A state or city links its page only when this build has
+  it. It holds no written editorial text and no comparison to share. It is
+  always `noindex,follow` and in no sitemap, and the verifier refuses an
+  indexable one. The bulletin and each dated page link the other dates. A week
+  that leaves the export window loses its page. Portuguese only.
 
 ## Price history series
 

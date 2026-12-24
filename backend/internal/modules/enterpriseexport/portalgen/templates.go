@@ -200,14 +200,14 @@ const templates = `
 {{define "bulletinCities"}}<div class="table-wrap"><table>
     <caption>Gasolina comum, média da amostra por litro; só cidades com pelo menos 5 postos</caption>
     <thead><tr><th scope="col" class="num">Posição</th><th scope="col">Cidade</th><th scope="col" class="num">Média da amostra</th><th scope="col" class="num">Postos</th></tr></thead>
-    <tbody>{{range .}}<tr><td class="num">{{.Position}}</td><td><a href="{{.Href}}">{{.Label}}</a></td><td class="num">{{brl .Mean}}</td><td class="num">{{.Stations}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .}}<tr><td class="num">{{.Position}}</td><td>{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</td><td class="num">{{brl .Mean}}</td><td class="num">{{.Stations}}</td></tr>{{end}}</tbody>
   </table></div>{{end}}
 
-{{define "bulletinCity"}}{{with .}}<a href="{{.Href}}">{{.Name}}</a> — {{brl .Mean}}{{else}}—{{end}}{{end}}
+{{define "bulletinCity"}}{{with .}}{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}} — {{brl .Mean}}{{else}}—{{end}}{{end}}
 
 {{define "bulletin"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
-  <h1>Boletim da gasolina: menor e maior média por estado</h1>
+  <h1>{{.Heading}}</h1>
   <p class="lead">{{.Lead}}</p>
   <h2>Brasil</h2>
   <p>Média da amostra da gasolina comum no Brasil: <strong>{{brl .NationalMean}}</strong> em {{.NationalStations}} postos.</p>
@@ -219,7 +219,7 @@ const templates = `
   <div class="table-wrap"><table>
     <caption>Gasolina comum, média da amostra por litro. Menor e maior média só com pelo menos 2 cidades comparadas</caption>
     <thead><tr><th scope="col">Estado</th><th scope="col" class="num">Média do estado</th><th scope="col" class="num">Postos</th><th scope="col" class="num">Cidades comparadas</th><th scope="col">Menor média</th><th scope="col">Maior média</th></tr></thead>
-    <tbody>{{range .States}}<tr><td><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num">{{.Stations}}</td><td class="num">{{.Ranked}}</td><td>{{template "bulletinCity" .Lowest}}</td><td>{{template "bulletinCity" .Highest}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .States}}<tr><td>{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td class="num">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num">{{.Stations}}</td><td class="num">{{.Ranked}}</td><td>{{template "bulletinCity" .Lowest}}</td><td>{{template "bulletinCity" .Highest}}</td></tr>{{end}}</tbody>
   </table></div>
   {{with .Regional}}<h2>Comparativo da Grande Cuiabá</h2><p>{{.}}</p>{{end}}
   <h2>Como citar</h2>

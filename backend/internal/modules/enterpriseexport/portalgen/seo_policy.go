@@ -18,23 +18,25 @@ const stationRecentSurveyWeeks = 8
 type pageFamily string
 
 const (
-	familyHub           pageFamily = "hub"
-	familyFiscalHub     pageFamily = "fiscal-hub"
-	familyFiscalPage    pageFamily = "fiscal-page"
-	familyFiscalRecord  pageFamily = "fiscal-record"
-	familyFuel          pageFamily = "fuel"
-	familyState         pageFamily = "state"
-	familyCity          pageFamily = "city"
-	familyFuelState     pageFamily = "fuel-state"
-	familyFuelCity      pageFamily = "fuel-city"
-	familyParity        pageFamily = "parity"
-	familyBulletin      pageFamily = "bulletin"
-	familyHistory       pageFamily = "history"
-	familyStation       pageFamily = "station"
-	familyForumHub      pageFamily = "forum-hub"
-	familyForumCategory pageFamily = "forum-category"
-	familyForumPost     pageFamily = "forum-post"
-	familyNotFound      pageFamily = "not-found"
+	familyHub          pageFamily = "hub"
+	familyFiscalHub    pageFamily = "fiscal-hub"
+	familyFiscalPage   pageFamily = "fiscal-page"
+	familyFiscalRecord pageFamily = "fiscal-record"
+	familyFuel         pageFamily = "fuel"
+	familyState        pageFamily = "state"
+	familyCity         pageFamily = "city"
+	familyFuelState    pageFamily = "fuel-state"
+	familyFuelCity     pageFamily = "fuel-city"
+	familyParity       pageFamily = "parity"
+	familyBulletin     pageFamily = "bulletin"
+	familyHistory      pageFamily = "history"
+	// familyBulletinArchive is never indexable (B-BR-SEO-69).
+	familyBulletinArchive pageFamily = "bulletin-archive"
+	familyStation         pageFamily = "station"
+	familyForumHub        pageFamily = "forum-hub"
+	familyForumCategory   pageFamily = "forum-category"
+	familyForumPost       pageFamily = "forum-post"
+	familyNotFound        pageFamily = "not-found"
 )
 
 // indexFacts are the data facts the indexation policy reads.

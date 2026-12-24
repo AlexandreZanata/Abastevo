@@ -47,6 +47,7 @@ type bulletinPlan struct {
 type bulletinPage struct {
 	Regional string
 	pageBase
+	Heading          string
 	Lead             string
 	NationalMean     int64
 	NationalStations int
@@ -97,7 +98,13 @@ func bulletinExtremes(ranked []bulletinCity) (bulletinCity, bulletinCity) {
 // planBulletin decides, before any page is written, whether this build has
 // the bulletin, so /precos/ and the gasoline pages can link it.
 func (g *generator) planBulletin(summaries []analytics.Summary) {
-	g.bulletin = nil
+	g.bulletin = g.bulletinOf(summaries, true)
+}
+
+// bulletinOf ranks one survey, or returns nil when it does not meet the
+// bulletin rule. The current bulletin lists only what has a page in this build;
+// a dated one (current false) names a state or city without a page unlinked.
+func (g *generator) bulletinOf(summaries []analytics.Summary, current bool) *bulletinPlan {
 	plan := &bulletinPlan{byState: map[string][]bulletinCity{}}
 	hasNational := false
 	for _, summary := range summaries {
@@ -111,7 +118,7 @@ func (g *generator) planBulletin(summaries []analytics.Summary) {
 				plan.nationalStations = summary.StationCount
 			}
 		case analytics.LevelState:
-			if g.fuelStateHref(parityGasoline, summary.Geography.Code) != "" {
+			if !current || g.fuelStateHref(parityGasoline, summary.Geography.Code) != "" {
 				plan.states = append(plan.states, summary)
 			}
 		case analytics.LevelMunicipality:
@@ -119,7 +126,7 @@ func (g *generator) planBulletin(summaries []analytics.Summary) {
 			mean, ok := summaryMean(summary)
 			city := g.cities[code]
 			href := g.fuelCityHref(parityGasoline, code)
-			if !ok || city == nil || href == "" {
+			if !ok || city == nil || (current && href == "") {
 				continue
 			}
 			row := bulletinCity{Code: code, Name: city.Name, Label: placeLabel(city.Name, city.UF), Href: href, Mean: mean, Stations: summary.StationCount}
@@ -128,14 +135,14 @@ func (g *generator) planBulletin(summaries []analytics.Summary) {
 		}
 	}
 	if !hasNational || len(plan.ranked) < 2 {
-		return
+		return nil
 	}
 	plan.ranked = rankBulletinCities(plan.ranked)
 	for uf, cities := range plan.byState {
 		plan.byState[uf] = rankBulletinCities(cities)
 	}
 	sort.Slice(plan.states, func(i, j int) bool { return plan.states[i].Geography.Code < plan.states[j].Geography.Code })
-	g.bulletin = plan
+	return plan
 }
 
 func (g *generator) hasBulletinPage() bool { return g.bulletin != nil }
@@ -154,6 +161,32 @@ func (g *generator) generateBulletin() error {
 	if plan == nil {
 		return nil
 	}
+	title := bulletinLabel
+	description := composeDescription(
+		"Cidade com a menor e com a maior média da gasolina comum em cada estado, na pesquisa ANP "+g.periodPhrase()+".",
+		"Brasil: "+brl(plan.nationalMean)+" por litro.")
+	base := g.newBase(pageSpec{
+		Route: bulletinRoute, Facts: indexFacts{Family: familyBulletin, HasCurrentData: true},
+		Title: title, HeadTitle: fitTitle(title+" – ANP "+g.surveyDate, title), Description: description, Active: "precos",
+		Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Boletim da gasolina", Current: true}}, LastMod: g.dataDate,
+	})
+	base.Modules = g.bulletinModules()
+	data := g.bulletinContent(plan, base, g.period, bulletinRoute)
+	data.Heading = "Boletim da gasolina: menor e maior média por estado"
+	data.Regional = driverComparison(plan.byState["MT"], g.period)
+	items := make([]listItem, 0, len(data.Lowest)+len(data.Highest))
+	for _, row := range append(append([]bulletinCity{}, data.Lowest...), data.Highest...) {
+		items = append(items, listItem{Name: "Gasolina comum em " + row.Label, Href: row.Href})
+	}
+	var err error
+	if data.pageBase, err = g.collectionBase(data.pageBase, items); err != nil {
+		return err
+	}
+	return g.writeRoute("bulletin", data)
+}
+
+// bulletinContent is the data of one survey week's bulletin.
+func (g *generator) bulletinContent(plan *bulletinPlan, base pageBase, period, route string) bulletinPage {
 	states := make([]bulletinState, 0, len(plan.states))
 	for _, summary := range plan.states {
 		uf := summary.Geography.Code
@@ -175,42 +208,25 @@ func (g *generator) generateBulletin() error {
 	for i := range highest {
 		highest[i].Position = i + 1
 	}
-
-	title := bulletinLabel
-	description := composeDescription(
-		"Cidade com a menor e com a maior média da gasolina comum em cada estado, na pesquisa ANP "+g.periodPhrase()+".",
-		"Brasil: "+brl(plan.nationalMean)+" por litro.")
-	base := g.newBase(pageSpec{
-		Route: bulletinRoute, Facts: indexFacts{Family: familyBulletin, HasCurrentData: true},
-		Title: title, HeadTitle: fitTitle(title+" – ANP "+g.surveyDate, title), Description: description, Active: "precos",
-		Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Boletim da gasolina", Current: true}}, LastMod: g.dataDate,
-	})
-	base.Modules = []linkModule{g.hubModule(bulletinRoute)}
 	lead := "Média da amostra da gasolina comum por litro na pesquisa da ANP"
 	citation := "Fonte: ANP, Levantamento de Preços de Combustíveis"
-	if g.period != "" {
-		lead += " de " + g.period
-		citation += ", pesquisa de " + g.period
+	if period != "" {
+		lead += " de " + period
+		citation += ", pesquisa de " + period
 	}
-	data := bulletinPage{
-		Regional: driverComparison(plan.byState["MT"], g.period),
+	gasoline := ""
+	if hub, ok := g.fuelHubs[parityGasoline]; ok {
+		gasoline = hub.Href
+	}
+	return bulletinPage{
 		pageBase: base,
 		Lead: lead + ": em cada estado, a cidade com a menor e a com a maior média. Só entram cidades com pelo menos 5 postos na amostra." +
 			" Não é preço ao vivo nem estatística oficial da ANP.",
 		NationalMean: plan.nationalMean, NationalStations: plan.nationalStations,
 		Lowest: lowest, Highest: highest, States: states,
-		Citation:     citation + ". Médias da amostra calculadas pelo Abastevo: " + g.siteURL + bulletinRoute,
-		GasolineHref: g.fuelHubs[parityGasoline].Href,
+		Citation:     citation + ". Médias da amostra calculadas pelo Abastevo: " + g.siteURL + route,
+		GasolineHref: gasoline,
 	}
-	items := make([]listItem, 0, len(lowest)+len(highest))
-	for _, row := range append(append([]bulletinCity{}, lowest...), highest...) {
-		items = append(items, listItem{Name: "Gasolina comum em " + row.Label, Href: row.Href})
-	}
-	var err error
-	if data.pageBase, err = g.collectionBase(data.pageBase, items); err != nil {
-		return err
-	}
-	return g.writeRoute("bulletin", data)
 }
 
 // Both cities must qualify independently in this single survey.

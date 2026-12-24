@@ -938,6 +938,9 @@ func (s *contentScan) checkPage(path string, body []byte) error {
 	if err := checkHistoryPage(path, body); err != nil {
 		return err
 	}
+	if err := checkBulletinArchive(path, body); err != nil {
+		return err
+	}
 	if err := checkStructuredData(path, body); err != nil {
 		return err
 	}

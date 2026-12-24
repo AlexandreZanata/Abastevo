@@ -245,6 +245,8 @@ func routeFamily(route string) string {
 			return "paridade"
 		case route == bulletinRoute:
 			return "boletim"
+		case strings.HasPrefix(route, bulletinRoute):
+			return "boletim-arquivo"
 		case parts[len(parts)-1] == "historico" && isFuelSlug(parts[0]):
 			return "historico"
 		case len(parts) == 1 && len(parts[0]) == 2:
