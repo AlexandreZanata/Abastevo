@@ -176,7 +176,8 @@ moderation decision or a ranking. The program is off until
 - **B-BR-COIN-19 — Off by default.** With `ANPFUEL_COINS_ENABLED` unset or
   false, the wallet answers `enabled: false`, join and exchange answer `503
   coins.off`, no band is stored and no visit is created. Turning the program off
-  stops new visits; visits already pending still finish and the balance stays.
+  stops new visits; visits already pending, and one of an earlier price that is
+  still being recorded, finish and the balance stays.
   The app then shows nothing about coins, except to who has a balance, pending
   coins or a membership: one quiet row of Comunidade opens the wallet, where the
   balance and the movements can be read, exchanges are paused and the person can
@@ -341,5 +342,11 @@ Reviews need the permission `coins.review`; account state and suspension need
 
 The visit is recorded inside the transaction that validates the price, in a
 savepoint. When it fails, the price is still validated and a `coins-visit` job
-of the same transaction records the visit later. A `coins-sweep` job every
-minute settles, releases and forgets up to 100 visits of each step.
+of the same transaction records the visit later. It tries for almost 20 hours,
+in the end once an hour, also when the program is switched off meanwhile. A
+fault should still be repaired soon: nobody can review a visit that is recorded
+after the time limit of its photo, and one flagged by B-BR-COIN-04, -05 or -06
+then closes with zero coins (B-BR-COIN-11). A driver who left, an account that is not active and a receipt
+already deleted give no visit. The log `coins.visit-recorded` says whether one was
+created. A `coins-sweep` job every minute settles, releases and forgets up to
+100 visits of each step.

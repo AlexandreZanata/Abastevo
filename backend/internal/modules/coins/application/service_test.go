@@ -150,6 +150,9 @@ func TestProgramOffStillFinishes(t *testing.T) {
 	if created, err := service.RecordValidated(ctx, anyTx{}, idA); created || err != nil || len(store.calls) != 0 {
 		t.Fatalf("visit while off: %v %v %v", created, err, store.calls)
 	}
+	if _, err := service.RecordPostponed(ctx, anyTx{}, idA); err != nil || len(store.calls) != 1 {
+		t.Fatalf("a visit of before was dropped: %v %v", err, store.calls)
+	}
 	if wallet, err := service.Wallet(ctx, signed); err != nil || wallet.TermsVersion != "coins-terms-v1" {
 		t.Fatalf("wallet while off: %+v %v", wallet, err)
 	}
@@ -165,7 +168,7 @@ func TestProgramOffStillFinishes(t *testing.T) {
 	if err := service.SetSuspension(ctx, anyTx{}, SuspensionChange{AccountID: idA, Lift: true}); err != nil {
 		t.Fatal(err)
 	}
-	if len(store.calls) != 5 {
+	if len(store.calls) != 6 {
 		t.Fatalf("calls: %v", store.calls)
 	}
 }

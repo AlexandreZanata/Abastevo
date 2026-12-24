@@ -3,9 +3,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +35,7 @@ type coinsWorker struct {
 	coins      *coinsapp.Service
 	store      *communityadapters.Store
 	dispatcher *jobs.Dispatcher
+	log        *bytes.Buffer
 }
 
 func newCoinsWorker(t *testing.T, enabled bool) *coinsWorker {
@@ -42,14 +45,14 @@ func newCoinsWorker(t *testing.T, enabled bool) *coinsWorker {
 
 func coinsWorkerOn(t *testing.T, pool *pgxpool.Pool, enabled bool) *coinsWorker {
 	t.Helper()
-	logger, _ := testLogger(t)
-	w := &coinsWorker{T: t, pool: pool, coins: newCoins(pool, subscriptionadapters.NewStore(pool), enabled), store: communityadapters.NewStore(pool)}
+	logger, out := testLogger(t)
+	w := &coinsWorker{T: t, pool: pool, log: out, coins: newCoins(pool, subscriptionadapters.NewStore(pool), enabled), store: communityadapters.NewStore(pool)}
 	w.store.Decided = decided(coinsVisits(w.coins, enqueueCoinsVisit, logger),
 		contributionNotices(contributionProducers(pool, identityadapters.NewRegistrar(pool), accountadapters.NewPGStore(pool))))
 	w.dispatcher = &jobs.Dispatcher{
 		Queue: jobs.NewQueue(pool), WorkerID: "coins-test", LeaseTTL: time.Minute, RetryDelay: time.Millisecond, Log: logger,
 		Handlers: map[string]jobs.Handler{
-			coinsjobs.SweepKind: coinsSweepHandler(w.coins, logger), coinsjobs.VisitKind: coinsVisitHandler(w.coins, pool),
+			coinsjobs.SweepKind: coinsSweepHandler(w.coins, logger), coinsjobs.VisitKind: coinsVisitHandler(w.coins, pool, logger),
 		},
 	}
 	return w
@@ -133,6 +136,20 @@ func (w *coinsWorker) run() {
 	}
 }
 
+// logged checks the line of an ended job, which names nobody.
+func (w *coinsWorker) logged(created bool, secrets ...string) {
+	w.Helper()
+	out := w.log.String()
+	if !strings.Contains(out, fmt.Sprintf(`"created":%t`, created)) {
+		w.Fatalf("log: %s", out)
+	}
+	for _, secret := range secrets {
+		if strings.Contains(out, secret) {
+			w.Fatalf("the log names %s: %s", secret, out)
+		}
+	}
+}
+
 const validated = `community_observation_decisions WHERE observation_id=$1 AND to_state='VALIDATED'`
 
 // B-BR-COIN-08, -19: a validated price creates its visit in the same
@@ -167,30 +184,65 @@ func TestCoinsVisitOfAValidatedPrice(t *testing.T) {
 }
 
 // A failure inside the coins tables keeps the price and its notice, and the
-// visit is created later by a job of the same transaction.
-func TestCoinsFailureNeverLosesAPrice(t *testing.T) {
+// visit is created later by a job of the same transaction, also when the
+// program was switched off meanwhile (B-BR-COIN-19).
+func TestCoinsFailureNeverLosesAPriceOrItsVisit(t *testing.T) {
+	for name, enabled := range map[string]bool{"program on": true, "switched off meanwhile": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newCoinsWorker(t, true)
+			account, contributor := w.driver()
+			capture, prices := w.board(contributor, "GASOLINE_REGULAR")
+			w.exec(`CREATE FUNCTION break_visits() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic failure'; END $$`)
+			w.exec(`CREATE TRIGGER break_visits BEFORE INSERT ON coin_visits FOR EACH ROW EXECUTE FUNCTION break_visits()`)
+			if err := w.admit(prices[0]); err != nil {
+				t.Fatalf("the price was refused: %v", err)
+			}
+			if decided, notices, queued := w.count(validated, prices[0]), w.count(`account_notifications WHERE account_id=$1`, account),
+				w.count(`job_queue WHERE kind='coins-visit' AND status='queued'`); decided != 1 || notices != 1 || queued != 1 {
+				t.Fatalf("decisions %d, notices %d, jobs %d", decided, notices, queued)
+			}
+			w.coins.Enabled = enabled
+			// Five tries were the whole life of this job once, and they ended
+			// within minutes. The receipt lives for a day.
+			for attempt := range 5 {
+				w.run()
+				if waits := w.count(`job_queue WHERE kind='coins-visit' AND status='queued' AND attempts=$1
+					AND not_before > now() + interval '50 seconds'`, attempt+1); waits != 1 {
+					t.Fatalf("failed attempt %d does not wait for the next one", attempt+1)
+				}
+				w.exec(`UPDATE job_queue SET not_before=now() WHERE kind='coins-visit'`)
+			}
+			w.exec(`DROP TRIGGER break_visits ON coin_visits`)
+			w.run()
+			if visits, waiting := w.count(`coin_visits WHERE capture_id=$1`, capture), w.count(`job_queue WHERE kind='coins-visit' AND status<>'done'`); visits != 1 || waiting != 0 {
+				t.Fatalf("visits %d, unfinished jobs %d", visits, waiting)
+			}
+			w.logged(true, prices[0], capture, account)
+		})
+	}
+}
+
+// B-BR-COIN-01: a driver who left while the visit waited gets none, and the
+// log says so.
+func TestAPostponedVisitOfADriverWhoLeft(t *testing.T) {
 	w := newCoinsWorker(t, true)
 	account, contributor := w.driver()
-	capture, prices := w.board(contributor, "GASOLINE_REGULAR")
-	w.exec(`CREATE FUNCTION break_visits() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic failure'; END $$`)
-	w.exec(`CREATE TRIGGER break_visits BEFORE INSERT ON coin_visits FOR EACH ROW EXECUTE FUNCTION break_visits()`)
-	if err := w.admit(prices[0]); err != nil {
-		t.Fatalf("the price was refused: %v", err)
+	_, prices := w.board(contributor, "GASOLINE_REGULAR")
+	payload, dedupe, err := coinsjobs.VisitJob(prices[0])
+	if err != nil {
+		t.Fatal(err)
 	}
-	if decided, notices, queued := w.count(validated, prices[0]), w.count(`account_notifications WHERE account_id=$1`, account),
-		w.count(`job_queue WHERE kind='coins-visit' AND status='queued'`); decided != 1 || notices != 1 || queued != 1 {
-		t.Fatalf("decisions %d, notices %d, jobs %d", decided, notices, queued)
+	w.exec(`UPDATE coin_accounts SET left_at=now() WHERE account_id=$1`, account)
+	if err := pgx.BeginFunc(context.Background(), w.pool, func(tx pgx.Tx) error {
+		return enqueueCoinsVisit(context.Background(), tx, coinsjobs.VisitKind, payload, dedupe)
+	}); err != nil {
+		t.Fatal(err)
 	}
 	w.run()
-	if failed := w.count(`job_queue WHERE kind='coins-visit' AND status IN ('failed','queued') AND attempts=1`); failed != 1 {
-		t.Fatalf("the failed attempt does not wait for a retry: %d", failed)
-	}
-	w.exec(`DROP TRIGGER break_visits ON coin_visits`)
-	time.Sleep(20 * time.Millisecond)
-	w.run()
-	if visits, waiting := w.count(`coin_visits WHERE capture_id=$1`, capture), w.count(`job_queue WHERE kind='coins-visit' AND status<>'done'`); visits != 1 || waiting != 0 {
+	if visits, waiting := w.count(`coin_visits`), w.count(`job_queue WHERE status<>'done'`); visits != 0 || waiting != 0 {
 		t.Fatalf("visits %d, unfinished jobs %d", visits, waiting)
 	}
+	w.logged(false, prices[0], account)
 }
 
 // When not even the job can be stored nothing commits, so the validation job
