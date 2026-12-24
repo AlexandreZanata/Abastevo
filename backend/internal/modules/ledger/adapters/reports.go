@@ -63,7 +63,7 @@ func (s *Store) BuildReport(ctx context.Context, accountID string, year, month i
 		}
 	}
 	query := q.New(tx)
-	if err = lockLedgerOwner(ctx, tx, accountID); err != nil {
+	if err = lockActiveLedgerOwner(ctx, tx, accountID); err != nil {
 		return application.Report{}, err
 	}
 	lockKey := fmt.Sprintf("%s|%d|%d|%s", accountID, year, month, timezone)

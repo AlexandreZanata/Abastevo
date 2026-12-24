@@ -24,7 +24,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_login_attempts TO :"runtime_r
 GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.alert_inbox TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.alert_operations TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.alert_push_tokens TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.alert_push_tokens TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.alert_rules TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.anp_week_notices TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.backoffice_member_roles TO :"runtime_role";

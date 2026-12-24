@@ -28,7 +28,7 @@ func (s *Store) OpenSegment(ctx context.Context, accountID, vehicleID, reason st
 	}
 	defer rollback(tx)
 	query := q.New(tx)
-	if err = lockLedgerOwner(ctx, tx, accountID); err != nil {
+	if err = lockActiveLedgerOwner(ctx, tx, accountID); err != nil {
 		return 0, err
 	}
 	if _, err = query.LedgerVehicle(ctx, q.LedgerVehicleParams{AccountID: uid(accountID), ID: uid(vehicleID)}); err != nil {
@@ -71,7 +71,7 @@ func (s *Store) DeclareGap(ctx context.Context, accountID, vehicleID, gapID, aft
 	}
 	defer rollback(tx)
 	query := q.New(tx)
-	if err = lockLedgerOwner(ctx, tx, accountID); err != nil {
+	if err = lockActiveLedgerOwner(ctx, tx, accountID); err != nil {
 		return "", err
 	}
 	if _, err = query.LedgerVehicle(ctx, q.LedgerVehicleParams{AccountID: uid(accountID), ID: uid(vehicleID)}); err != nil {
