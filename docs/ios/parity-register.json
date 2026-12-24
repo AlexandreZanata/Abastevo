@@ -62,12 +62,7 @@
         "AnpFuelShell/OpenPages",
         "AnpFuelShell/CardPage",
         "AnpFuelCore/PageStack"
-      ],
-      "reviewed": {
-        "change": "c90441f9fe9e",
-        "as": "pending",
-        "why": "The coins button in the header of the home page."
-      }
+      ]
     },
     "design": {
       "android": [
@@ -78,12 +73,7 @@
         "AnpFuelShell/AbastevoStyle",
         "AnpFuelShell/DesignSystem",
         "AnpFuelShell/HeroLook"
-      ],
-      "reviewed": {
-        "change": "85d74f91ee39",
-        "as": "pending",
-        "why": "The gold colors of the coins."
-      }
+      ]
     },
     "shared-parts": {
       "android": [
@@ -162,12 +152,7 @@
         "StationPageState",
         "StationFeedbackJourney"
       ],
-      "acceptance": "Fontes ANP e comunidade, preço vencido, avaliação e resposta.",
-      "reviewed": {
-        "change": "976d5fcaedcb",
-        "as": "pending",
-        "why": "The guardian of the station under the community prices."
-      }
+      "acceptance": "Fontes ANP e comunidade, preço vencido, avaliação e resposta."
     },
     "station-profile": {
       "android": [
@@ -220,12 +205,7 @@
         "PortableLocation",
         "LocationSignals"
       ],
-      "acceptance": "Cidade manual, localização negada e mudança de cidade.",
-      "reviewed": {
-        "change": "6b6363a50ef7",
-        "as": "not for iOS",
-        "why": "Only the photo receipt asks for this position; it is pending under contribution"
-      }
+      "acceptance": "Cidade manual, localização negada e mudança de cidade."
     },
     "weeks": {
       "android": [
@@ -347,12 +327,7 @@
         "DriverRankingActions",
         "ObservationActions"
       ],
-      "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
-      "reviewed": {
-        "change": "1dbd0fdc8931",
-        "as": "pending",
-        "why": "The ranking of the month with its podium and the dialog with all drivers, while the coins program is on."
-      }
+      "acceptance": "Ranking, voto repetido, publicação própria e denúncia."
     },
     "contribution": {
       "android": [
@@ -379,12 +354,7 @@
         "PortableOcrAndFraming",
         "PortablePhotoFlow"
       ],
-      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
-      "reviewed": {
-        "change": "e022c55c9fff",
-        "as": "pending",
-        "why": "The photo receipt of a member of the coins program carries the position of the phone, looked for while the camera is open."
-      }
+      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio."
     },
     "my-contributions": {
       "android": [
@@ -543,12 +513,7 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
-      "reviewed": {
-        "change": "773b4fc9d684",
-        "as": "not for iOS",
-        "why": "Only the missions map takes the pins and the camera; it comes with the coins"
-      }
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
     },
     "navigation": {
       "android": [
@@ -1596,12 +1561,7 @@
         "PortableIdTime",
         "PublicName",
         "SignedRequestTransport"
-      ],
-      "reviewed": {
-        "change": "2271efadc094",
-        "as": "pending",
-        "why": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
-      }
+      ]
     },
     "rules-privacy": {
       "android": [
@@ -1650,12 +1610,7 @@
         "PremiumPresentation",
         "PremiumStoreBilling",
         "AdReward"
-      ],
-      "reviewed": {
-        "change": "0c59f6e31b53",
-        "as": "pending",
-        "why": "Premium earned with coins (source `coins`) is not a purchase: the subscription offer stays open. iOS knows only the source `ads`."
-      }
+      ]
     },
     "rules-ledger": {
       "android": [
@@ -2454,7 +2409,7 @@
       "state": "pending",
       "risk": "high",
       "since": "5b6b9df0a",
-      "what": "The whole coins program: join, wallet, missions map, price sent, monthly missions and the photo with its place. The program is still off on the server.",
+      "what": "The whole coins program: join, wallet, missions map, price sent, monthly missions and the photo with its place. Missions show no amount when the day or the week is full, the markers of the missions stand on the map only while it rests (B-BR-MAP-MISSION-01), and the page of a sent price waits up to five seconds for the validation. The program is still off on the server.",
       "texts": [
         "coins_*"
       ]
@@ -2910,7 +2865,7 @@
       "state": "pending",
       "risk": "high",
       "since": "5b6b9df0a",
-      "what": "Rules, requests and answers of the coins program.",
+      "what": "Rules, requests and answers of the coins program. Several photos of one station take one place of the day.",
       "fixtures": [
         "api/coins-*"
       ]
