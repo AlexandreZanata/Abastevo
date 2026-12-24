@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radar_title">价格雷达</string>
+    <string name="radar_intro">选择城市、燃油和最高价格。当ANP调查或社区显示有加油站不超过该价格时，应用会通知你。</string>
+    <string name="radar_free_note">雷达属于高级版功能。ANP调查和每周通知仍然免费。</string>
+    <string name="radar_create">创建雷达</string>
+    <string name="radar_edit">编辑雷达</string>
+    <string name="radar_remove">删除雷达</string>
+    <string name="radar_save">保存雷达</string>
+    <string name="radar_full">你已有%1$d个雷达，已达上限。删除一个后才能新建。</string>
+    <string name="radar_rule">%1$s 不超过%2$s</string>
+    <string name="radar_paused">雷达已暂停。高级版生效后会恢复。你仍可删除它们。</string>
+    <string name="radar_price_cubic">最高价格（R$/m³）</string>
+    <string name="radar_price_cylinder">最高价格（每13公斤气瓶R$）</string>
+    <string name="radar_price_invalid">请输入不超过1000雷亚尔的价格，例如5.99。</string>
+    <string name="radar_coverage_loading">正在读取ANP调查…</string>
+    <string name="radar_coverage_found">ANP调查：%1$s至%2$s。有此燃油的加油站：%3$d家。最低价：%4$s。</string>
+    <string name="radar_coverage_none">最新的ANP调查没有%1$s此燃油的价格。雷达仍可通知社区价格。</string>
+    <string name="radar_coverage_failed">无法加载ANP调查。</string>
+    <string name="radar_save_failed">雷达未保存。请检查网络和高级版状态后重试。</string>
+    <string name="radar_view_premium">查看高级版</string>
+    <string name="radar_needs_permission">通知会保留在“通知”中。如需在手机屏幕上接收，请允许通知。</string>
+    <string name="radar_official_title">%3$s：%1$s 不超过%2$s</string>
+    <string name="radar_official_title_many">%1$s：有价格在你的上限以内</string>
+    <string name="radar_official_body">%1$s。ANP调查：%2$s至%3$s。</string>
+    <string name="radar_community_title">%1$s：社区价格</string>
+    <string name="radar_community_body">%1$s。由司机提供，最新时间：%2$s。</string>
+    <string name="radar_station_price">%1$s：%2$s</string>
+    <string name="radar_official_heading">ANP · 价格雷达</string>
+    <string name="radar_community_heading">社区 · 价格雷达</string>
+    <string name="radar_official_note">ANP在所示日期采集的价格。此后加油站可能已调整价格。</string>
+    <string name="radar_community_note">价格由司机提供，并非ANP数据。加油前请在加油站确认。</string>
+    <string name="radar_visited">采集日期：%1$s</string>
+    <string name="radar_reported">提供时间：%1$s</string>
+    <string name="radar_open_station">打开%1$s</string>
+    <string name="premium_benefit_radar_title">城市价格雷达</string>
+    <string name="premium_benefit_radar_detail">当城市内有加油站不超过你的上限时通知你。</string>
+</resources>

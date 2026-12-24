@@ -6,7 +6,7 @@
     <string name="premium_vehicle_benefit_detail">Acompanhe os gastos com combustível de cada veículo. O primeiro é grátis.</string>
     <string name="premium_vehicle_benefit_short">O primeiro veículo é grátis.</string>
     <string name="premium_benefit_alerts_title">Alertas de preço</string>
-    <string name="premium_benefit_alerts_detail">Receba avisos sobre o preço do combustível.</string>
+    <string name="premium_benefit_alerts_detail">Preço-alvo para seus postos salvos.</string>
     <string name="premium_benefit_report_title">Relatório mensal</string>
     <string name="premium_benefit_report_detail">Veja os gastos de todos os veículos.</string>
     <string name="premium_plan_price_suffix_week">/semana</string>

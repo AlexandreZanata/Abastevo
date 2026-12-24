@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radar_title">Radar de precios</string>
+    <string name="radar_intro">Elige la ciudad, el combustible y el precio máximo. La app avisa cuando la encuesta de la ANP o la comunidad muestre una estación dentro del límite.</string>
+    <string name="radar_free_note">El radar forma parte de Premium. La encuesta de la ANP y los avisos semanales siguen siendo gratis.</string>
+    <string name="radar_create">Crear radar</string>
+    <string name="radar_edit">Editar radar</string>
+    <string name="radar_remove">Eliminar radar</string>
+    <string name="radar_save">Guardar radar</string>
+    <string name="radar_full">Ya tienes %1$d radares, el máximo. Elimina uno para crear otro.</string>
+    <string name="radar_rule">%1$s hasta %2$s</string>
+    <string name="radar_paused">Radares en pausa. Vuelven cuando Premium esté activo. Aún puedes eliminarlos.</string>
+    <string name="radar_price_cubic">Precio máximo (R$/m³)</string>
+    <string name="radar_price_cylinder">Precio máximo (R$ por bombona de 13 kg)</string>
+    <string name="radar_price_invalid">Escribe un precio de hasta R$ 1.000, como 5,99.</string>
+    <string name="radar_coverage_loading">Consultando la encuesta de la ANP…</string>
+    <string name="radar_coverage_found">Encuesta de la ANP del %1$s al %2$s. Estaciones con este combustible: %3$d. Precio más bajo: %4$s.</string>
+    <string name="radar_coverage_none">La última encuesta de la ANP no tiene precio de este combustible en %1$s. El radar aún puede avisar de precios de la comunidad.</string>
+    <string name="radar_coverage_failed">No se pudo cargar la encuesta de la ANP.</string>
+    <string name="radar_save_failed">El radar no se guardó. Revisa la conexión y Premium e inténtalo de nuevo.</string>
+    <string name="radar_view_premium">Ver Premium</string>
+    <string name="radar_needs_permission">Los avisos quedan en Notificaciones. Para verlos también en la pantalla del teléfono, permite las notificaciones.</string>
+    <string name="radar_official_title">%1$s hasta %2$s en %3$s</string>
+    <string name="radar_official_title_many">Precios dentro de tu límite en %1$s</string>
+    <string name="radar_official_body">%1$s. Encuesta de la ANP del %2$s al %3$s.</string>
+    <string name="radar_community_title">Precio de la comunidad en %1$s</string>
+    <string name="radar_community_body">%1$s. Informado por conductores, el más reciente el %2$s.</string>
+    <string name="radar_station_price">%1$s: %2$s</string>
+    <string name="radar_official_heading">ANP · Radar de precios</string>
+    <string name="radar_community_heading">Comunidad · Radar de precios</string>
+    <string name="radar_official_note">Precios recogidos por la ANP en la fecha indicada. La estación puede haber cambiado el precio desde entonces.</string>
+    <string name="radar_community_note">Precios informados por conductores, no por la ANP. Compruébalos en la estación antes de repostar.</string>
+    <string name="radar_visited">Recogido el %1$s</string>
+    <string name="radar_reported">Informado el %1$s</string>
+    <string name="radar_open_station">Abrir %1$s</string>
+    <string name="premium_benefit_radar_title">Radar de precios de la ciudad</string>
+    <string name="premium_benefit_radar_detail">Entérate cuando una estación de la ciudad esté dentro de tu límite.</string>
+</resources>

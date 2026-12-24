@@ -1,0 +1,41 @@
+# rule | input | expected (B-BR-NOTIF-11). Prices in thousandths of a real, times in seconds. Ids are in the order shown, or none.
+# radar-official | limit;today;survey end;last survey announced for the city or none;id:amount rows as the server sent them
+radar-official | 5990;2026-12-24;2026-12-19;none;a:5490 b:5590 c:5990 d:6090 | a b c
+radar-official | 5990;2026-12-24;2026-12-19;none;b:5590 a:5590 c:5490 | c b a
+radar-official | 5489;2026-12-24;2026-12-19;none;a:5490 b:5590 | none
+radar-official | 5990;2026-12-24;2026-12-19;none; | none
+radar-official | 5990;2026-12-24;2026-12-19;2026-12-12;a:5490 | a
+radar-official | 5990;2026-12-24;2026-12-19;2026-12-19;a:5490 | none
+radar-official | 5990;2026-12-24;2026-12-12;2026-12-19;a:5490 | none
+radar-official | 5990;2026-12-18;2026-12-19;none;a:5490 | a
+radar-official | 5990;2027-01-02;2026-12-19;none;a:5490 | a
+radar-official | 5990;2027-01-03;2026-12-19;none;a:5490 | none
+radar-official | 5990;2026-12-24;2026-12-19;none;a:0 b:-1 c:5000 | c
+radar-official | 9000;2026-12-24;2026-12-19;none;a:1 b:2 c:3 d:4 e:5 f:6 g:7 h:8 i:9 j:10 k:11 | a b c d e f g h i j
+# radar-community | limit;now;prices announced in the last 30 days as id:amount;id:amount:reported at:expires at rows
+radar-community | 5990;1000;;a:5790:900:2000 b:5990:950:2000 c:5991:950:2000 | a b
+radar-community | 5990;1000;;b:5890:900:2000 a:5690:900:2000 | a b
+radar-community | 5990;1000;a:5790;a:5790:900:2000 b:5890:900:2000 | b
+radar-community | 5990;1000;a:5790;a:5690:900:2000 | a
+radar-community | 5990;1000;a:5690;a:5790:900:2000 | a
+radar-community | 5990;1000;;a:5790:1000:2000 | a
+radar-community | 5990;1000;;a:5790:1001:2000 | none
+radar-community | 5990;1000;;a:5790:900:1000 | none
+radar-community | 5990;1000;;a:0:900:2000 | none
+radar-community | 5990;1000;; | none
+# radar-limit | typed maximum price | thousandths or none
+radar-limit | 5,99 | 5990
+radar-limit | 5.999 | 5999
+radar-limit | 120 | 120000
+radar-limit | 1000 | 1000000
+radar-limit | 1000,01 | none
+radar-limit | 0 | none
+radar-limit | 5,9999 | none
+radar-limit | -5 | none
+radar-limit |  | none
+limit | radar.most-saved | 5
+limit | radar.survey-days | 14
+limit | radar.notice-stations | 3
+limit | radar.detail-stations | 10
+limit | radar.repeat-days | 30
+limit | radar.period-hours | 3

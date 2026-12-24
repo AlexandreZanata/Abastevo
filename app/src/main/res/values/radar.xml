@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radar_title">Price radar</string>
+    <string name="radar_intro">Choose a city, a fuel and your maximum price. The app tells you when the ANP survey or the community shows a station within it.</string>
+    <string name="radar_free_note">The radar is part of Premium. The ANP survey and the weekly notices stay free.</string>
+    <string name="radar_create">Create radar</string>
+    <string name="radar_edit">Edit radar</string>
+    <string name="radar_remove">Remove radar</string>
+    <string name="radar_save">Save radar</string>
+    <string name="radar_full">You have %1$d radars, the maximum. Remove one to create another.</string>
+    <string name="radar_rule">%1$s up to %2$s</string>
+    <string name="radar_paused">Radars paused. They start again when Premium is active. You can still remove them.</string>
+    <string name="radar_price_cubic">Maximum price (R$/m³)</string>
+    <string name="radar_price_cylinder">Maximum price (R$ per 13 kg cylinder)</string>
+    <string name="radar_price_invalid">Type a price up to R$ 1,000, such as 5.99.</string>
+    <string name="radar_coverage_loading">Reading the ANP survey…</string>
+    <string name="radar_coverage_found">ANP survey from %1$s to %2$s. Stations with this fuel: %3$d. Lowest price: %4$s.</string>
+    <string name="radar_coverage_none">The latest ANP survey has no price of this fuel in %1$s. The radar can still tell you about community prices.</string>
+    <string name="radar_coverage_failed">The ANP survey did not load.</string>
+    <string name="radar_save_failed">The radar was not saved. Check your connection and Premium, then try again.</string>
+    <string name="radar_view_premium">View Premium</string>
+    <string name="radar_needs_permission">The notices are kept in Notifications. To get them on the phone’s screen too, allow notifications.</string>
+    <string name="radar_official_title">%1$s up to %2$s in %3$s</string>
+    <string name="radar_official_title_many">Prices within your limit in %1$s</string>
+    <string name="radar_official_body">%1$s. ANP survey from %2$s to %3$s.</string>
+    <string name="radar_community_title">Community price in %1$s</string>
+    <string name="radar_community_body">%1$s. Reported by drivers, latest on %2$s.</string>
+    <string name="radar_station_price">%1$s: %2$s</string>
+    <string name="radar_official_heading">ANP · Price radar</string>
+    <string name="radar_community_heading">Community · Price radar</string>
+    <string name="radar_official_note">Prices collected by the ANP on the date shown. The station may have changed its price since then.</string>
+    <string name="radar_community_note">Prices reported by drivers, not by the ANP. Check at the station before you fill up.</string>
+    <string name="radar_visited">Collected on %1$s</string>
+    <string name="radar_reported">Reported on %1$s</string>
+    <string name="radar_open_station">Open %1$s</string>
+    <string name="premium_benefit_radar_title">City price radar</string>
+    <string name="premium_benefit_radar_detail">Know when a station in the city is within your limit.</string>
+</resources>

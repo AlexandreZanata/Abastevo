@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radar_title">Радар цен</string>
+    <string name="radar_intro">Выберите город, топливо и максимальную цену. Приложение сообщит, когда опрос ANP или сообщество покажет заправку в пределах лимита.</string>
+    <string name="radar_free_note">Радар входит в Premium. Опрос ANP и еженедельные уведомления остаются бесплатными.</string>
+    <string name="radar_create">Создать радар</string>
+    <string name="radar_edit">Изменить радар</string>
+    <string name="radar_remove">Удалить радар</string>
+    <string name="radar_save">Сохранить радар</string>
+    <string name="radar_full">У вас уже %1$d радаров, это максимум. Удалите один, чтобы создать новый.</string>
+    <string name="radar_rule">%1$s до %2$s</string>
+    <string name="radar_paused">Радары приостановлены. Они заработают, когда Premium будет активен. Удалить их можно и сейчас.</string>
+    <string name="radar_price_cubic">Максимальная цена (R$/м³)</string>
+    <string name="radar_price_cylinder">Максимальная цена (R$ за баллон 13 кг)</string>
+    <string name="radar_price_invalid">Введите цену до 1000 R$, например 5,99.</string>
+    <string name="radar_coverage_loading">Читаем опрос ANP…</string>
+    <string name="radar_coverage_found">Опрос ANP с %1$s по %2$s. Заправок с этим топливом: %3$d. Самая низкая цена: %4$s.</string>
+    <string name="radar_coverage_none">В последнем опросе ANP нет цены на это топливо в городе %1$s. Радар всё равно может сообщать о ценах сообщества.</string>
+    <string name="radar_coverage_failed">Не удалось загрузить опрос ANP.</string>
+    <string name="radar_save_failed">Радар не сохранён. Проверьте подключение и Premium и попробуйте снова.</string>
+    <string name="radar_view_premium">Посмотреть Premium</string>
+    <string name="radar_needs_permission">Уведомления хранятся в разделе уведомлений. Чтобы видеть их на экране телефона, разрешите уведомления.</string>
+    <string name="radar_official_title">%1$s до %2$s: %3$s</string>
+    <string name="radar_official_title_many">Цены в пределах вашего лимита: %1$s</string>
+    <string name="radar_official_body">%1$s. Опрос ANP с %2$s по %3$s.</string>
+    <string name="radar_community_title">Цена от сообщества: %1$s</string>
+    <string name="radar_community_body">%1$s. Сообщили водители, последнее: %2$s.</string>
+    <string name="radar_station_price">%1$s: %2$s</string>
+    <string name="radar_official_heading">ANP · Радар цен</string>
+    <string name="radar_community_heading">Сообщество · Радар цен</string>
+    <string name="radar_official_note">Цены собраны ANP в указанный день. С тех пор заправка могла изменить цену.</string>
+    <string name="radar_community_note">Цены сообщили водители, а не ANP. Проверьте цену на заправке перед оплатой.</string>
+    <string name="radar_visited">Собрано %1$s</string>
+    <string name="radar_reported">Сообщено %1$s</string>
+    <string name="radar_open_station">Открыть %1$s</string>
+    <string name="premium_benefit_radar_title">Радар цен в городе</string>
+    <string name="premium_benefit_radar_detail">Узнайте, когда заправка в городе укладывается в ваш лимит.</string>
+</resources>
