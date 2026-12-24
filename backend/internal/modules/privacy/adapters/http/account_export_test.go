@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -136,5 +137,36 @@ func TestAccountExportDownloadReadsOnePartPerWrite(t *testing.T) {
 	exportRoutes(store, 0).ServeHTTP(w, request)
 	if len(store.reads) != 2 || w.writes != 2 {
 		t.Fatal("parts read ahead of the client", store.reads, w.writes)
+	}
+}
+
+// A write blocks until the client has drained a good part of the send buffer,
+// which on a weak link takes far longer than one part alone needs. A client
+// that is slow but still there gets the whole document (B-BR-EXP-11).
+func TestAccountExportDownloadWaitsForASlowClient(t *testing.T) {
+	store := readyExport(64)
+	server := httptest.NewServer(exportRoutes(store, 0))
+	defer server.Close()
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+		conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+		if tcp, ok := conn.(*net.TCPConn); ok {
+			err = tcp.SetReadBuffer(64 << 10)
+		}
+		return conn, err
+	}}}
+	response, err := client.Post(server.URL+AccountExportDownloadPath, "application/json", strings.NewReader(downloadBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	first, err := io.CopyN(io.Discard, response.Body, 1<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Longer than the old limit of one part, far below the present one.
+	time.Sleep(12 * time.Second)
+	rest, err := io.Copy(io.Discard, response.Body)
+	if err != nil || first+rest != response.ContentLength {
+		t.Fatal("slow client cut off", first+rest, response.ContentLength, err)
 	}
 }

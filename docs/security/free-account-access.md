@@ -334,8 +334,9 @@ off, the routes do not exist. The signed contributor export of BUC-007
 - **EXP-10** Each list holds at most 20 000 entries and the document at most
   32 MiB. A list cut by a limit is named in `capped`. Data the document does
   not carry is named in `not_included` and can be asked from support.
-- **EXP-11** A download is not cut by the request time limit: the client has
-  10 seconds for each part. If the bytes are removed or the account is deleted
+- **EXP-11** A download is not cut by the request time limit: a write may wait
+  up to 2 minutes for the client, enough to drain a full send buffer on a slow
+  link, and each part is read within 10 seconds. If the bytes are removed or the account is deleted
   meanwhile, the answer ends shorter than its declared length, so it is never
   taken for a complete document.
 

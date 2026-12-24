@@ -20,8 +20,14 @@ import (
 // AccountExportDownloadPath is the only route whose answer can be large.
 const AccountExportDownloadPath = "/v1/accounts/exports/download"
 
-// accountExportPartDeadline bounds how long a client may take for one part.
-const accountExportPartDeadline = 10 * time.Second
+const (
+	// accountExportWriteDeadline bounds one blocked write. Once the send
+	// buffer is full (up to 4 MB) a write returns only after a large share of
+	// it has drained, so this is far longer than one part needs by itself.
+	accountExportWriteDeadline = 2 * time.Minute
+	// accountExportReadTimeout bounds the database read of one later part.
+	accountExportReadTimeout = 10 * time.Second
+)
 
 // AccountExportHandler serves the account data export of a session owner
 // (B-BR-EXP-01, EXP-07).
@@ -183,7 +189,7 @@ func (h AccountExportHandler) download(w http.ResponseWriter, r *http.Request) {
 	control := http.NewResponseController(w)
 	for seq := 0; ; {
 		// Unsupported by some writers, which then keep the server's deadline.
-		_ = control.SetWriteDeadline(time.Now().Add(accountExportPartDeadline))
+		_ = control.SetWriteDeadline(time.Now().Add(accountExportWriteDeadline))
 		if _, err := w.Write(part); err != nil {
 			return
 		}
@@ -199,7 +205,7 @@ func (h AccountExportHandler) download(w http.ResponseWriter, r *http.Request) {
 // nextPart reads one later part. A client that went away is noticed by the
 // next write, not by this context.
 func (h AccountExportHandler) nextPart(ctx context.Context, e privacydomain.AccountExport, seq int) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accountExportPartDeadline)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accountExportReadTimeout)
 	defer cancel()
 	return h.Ports.Store.Chunk(ctx, e, seq)
 }
