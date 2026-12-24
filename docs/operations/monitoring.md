@@ -323,6 +323,9 @@ counts from zero, and the first run of a new installation only remembers.
   `http.slow` before any room or pool is made larger.
 - `client`: one reader, or many behind one carrier address. It needs no action
   while the site answers the others.
+- `client/accounts` is the exception: it counts sign-in, recovery, session and
+  e-mail code requests, not reading. Repeated attempts from one address can be
+  an attack on accounts: look for the source and read the account logs.
 
 A release does not install the host check. After a change to
 `host-check.py`, [copy it to each server by hand](../../infra/deploy/agent/README.md#install-and-rbac).

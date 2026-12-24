@@ -459,27 +459,39 @@ class ReadersRefused(Base):
         before = self.before({BUSY: 9000})
         self.assertIsNone(self.after(before, {BUSY: 9019}))
         finding = self.after(before, {BUSY: 9020})
-        self.assertEqual((finding["severity"], finding["key"]), ("warning", "busy/community"))
+        self.assertEqual((finding["severity"], finding["key"]), ("warning", "busy"))
         self.assertIn("20 busy/community", finding["detail"])
         self.assertIn("10 min", finding["detail"])
 
     def test_a_cause_that_refused_for_the_first_time_counts_in_full(self):
         before = self.before()
-        self.assertEqual(self.after(before, {BUSY: 25})["key"], "busy/community")
+        self.assertEqual(self.after(before, {BUSY: 25})["key"], "busy")
 
     def test_one_address_over_its_allowance_needs_far_more(self):
         before = self.before()
         self.assertIsNone(self.after(before, {CLIENT: 499}))
-        self.assertEqual(self.after(before, {CLIENT: 500})["key"], "client/screens")
+        self.assertEqual(self.after(before, {CLIENT: 500})["key"], "client")
 
     def test_each_cause_and_kind_is_counted_alone(self):
         before = self.before()
         small = {("busy", kind): 15 for kind in ("community", "stations", "nearby")}
         self.assertIsNone(self.after(before, small))
         finding = self.after(before, {("busy", "stations"): 40, BUSY: 90, CLIENT: 700, ("busy", "nearby"): 3})
-        self.assertEqual(finding["key"], "busy/community,busy/stations,client/screens")
+        self.assertEqual(finding["key"], "busy,client")
         self.assertLess(finding["detail"].index("90 busy/community"), finding["detail"].index("40 busy/stations"))
         self.assertNotIn("nearby", finding["detail"])
+
+    def test_a_kind_that_comes_and_goes_does_not_repeat_the_notice(self):
+        sent = []
+        self.send = lambda title, *_: sent.append(title)
+        totals = {BUSY: 0, ("busy", "stations"): 0}
+        for run in range(7):
+            totals[BUSY] += 60
+            totals[("busy", "stations")] += 25 if run % 2 else 10
+            self.host.exposition = exposition(served=1000 * (run + 1), refused=dict(totals))
+            self.assertEqual(self.run_main(minutes=10 * run), 0)
+        self.assertEqual([title for title in sent if "readers_refused" in title],
+                         ["abastevo host: readers_refused (warning)"])
 
     def test_a_new_pod_starts_from_zero(self):
         before = self.before({BUSY: 100})
@@ -498,8 +510,8 @@ class ReadersRefused(Base):
     def test_the_minimums_are_settings(self):
         with mock.patch.dict(os.environ, {"HOST_CHECK_MIN_BUSY_REFUSALS": "1", "HOST_CHECK_MIN_CLIENT_REFUSALS": "2"}):
             before = self.before()
-            self.assertEqual(self.after(before, {BUSY: 1, CLIENT: 1})["key"], "busy/community")
-            self.assertEqual(self.after(before, {CLIENT: 2})["key"], "client/screens")
+            self.assertEqual(self.after(before, {BUSY: 1, CLIENT: 1})["key"], "busy")
+            self.assertEqual(self.after(before, {CLIENT: 2})["key"], "client")
             self.assertIsNone(self.after(before, {}))
 
     def test_one_reading_serves_both_rules(self):

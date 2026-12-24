@@ -613,7 +613,10 @@ class Checker:
             return
         minutes = (self.now.timestamp() - previous["at"]) / 60
         shown = ", ".join(f"{over[series]} {series}" for series in sorted(over, key=lambda s: (-over[s], s)))
-        self.add("readers_refused", "warning", ",".join(sorted(over)),
+        # Keyed by cause alone: a kind that hovers around its minimum must not
+        # send the notice again in every run.
+        causes = sorted({series.partition("/")[0] for series in over})
+        self.add("readers_refused", "warning", ",".join(causes),
                  f"readers refused in {minutes:.0f} min: {shown} (busy: 503, the room is full; "
                  "client: 429, one address over its allowance)")
 
