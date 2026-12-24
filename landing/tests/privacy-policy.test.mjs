@@ -100,7 +100,7 @@ test('the policy tells which marks of a sent photo stay',()=>{
  // What a coins visit keeps for the life of the account.
  const forget=code('backend/db/queries/coins/coins.sql').match(/-- name: ForgetVisits[\s\S]*?SET ([\s\S]*?)\nWHERE/)[1];
  assert.deepEqual([...forget.matchAll(/(\w+) = NULL/g)].map(([,column])=>column).sort(),['capture_id','station_id']);
- for(const [route,facts] of [['privacidade',['se a foto veio da câmera do app, os motivos e o resultado da conferência, quem decidiu']],['en/privacy',['whether the photo came from the app’s camera, the reasons for a check, its result, who decided']],['es/privacidad',['si la foto vino de la cámara de la aplicación, los motivos y el resultado de la revisión, quién decidió']]])
+ for(const [route,facts] of [['privacidade',['o motivo quando o valor é zero, se a foto veio da câmera do app, os motivos e o resultado da conferência, quem decidiu, se você','as moedas, o motivo quando o valor é zero, se a foto veio da câmera do app, os motivos e o resultado da conferência, quem decidiu e']],['en/privacy',['the reason when the amount is zero, whether the photo came from the app’s camera, the reasons for a check, its result, who decided, and','the coins, the reason when the amount is zero, whether the photo came from the app’s camera, the reasons for a check, its result, who decided and']],['es/privacidad',['el motivo cuando el valor es cero, si la foto vino de la cámara de la aplicación, los motivos y el resultado de la revisión, quién decidió, si','las monedas, el motivo cuando el valor es cero, si la foto vino de la cámara de la aplicación, los motivos y el resultado de la revisión, quién decidió y']]])
   for(const fact of facts) assert.ok(main(read(route)).includes(fact),`${route}: ${fact}`);
 });
 
