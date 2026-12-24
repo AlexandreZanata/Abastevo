@@ -72,7 +72,8 @@
       "ios": [
         "AnpFuelShell/AbastevoStyle",
         "AnpFuelShell/DesignSystem",
-        "AnpFuelShell/HeroLook"
+        "AnpFuelShell/HeroLook",
+        "AnpFuelShell/CoinsStyle"
       ]
     },
     "shared-parts": {
@@ -146,7 +147,8 @@
         "AnpFuelShell/StationPageViews",
         "AnpFuelShell/StationFeedbackCard",
         "AnpFuelShell/StationDossierModel",
-        "AnpFuelShell/StationDossierViews"
+        "AnpFuelShell/StationDossierViews",
+        "AnpFuelShell/StationGuardianRow"
       ],
       "suites": [
         "StationPageState",
@@ -318,7 +320,8 @@
         "AnpFuelShell/DriverPhotoEditor",
         "AnpFuelShell/CommunityPriceActionsRow",
         "AnpFuelShell/CommunityPricesModel",
-        "AnpFuelShell/MyContributionsViews"
+        "AnpFuelShell/MyContributionsViews",
+        "AnpFuelShell/MonthlyRankingView"
       ],
       "suites": [
         "CommunityFeedRules",
@@ -386,7 +389,27 @@
         "MissionsMap",
         "PriceSent"
       ],
-      "ios": []
+      "ios": [
+        "AnpFuelShell/CoinsCenter",
+        "AnpFuelShell/CoinsJoinView",
+        "AnpFuelShell/CoinsLocation",
+        "AnpFuelShell/CoinsStyle",
+        "AnpFuelShell/CoinsText",
+        "AnpFuelShell/CoinsWalletScreen",
+        "AnpFuelShell/CommunityCoinsViews",
+        "AnpFuelShell/MissionsMapView",
+        "AnpFuelShell/MonthlyRankingView",
+        "AnpFuelShell/PriceSentView",
+        "AnpFuelShell/StationGuardianRow"
+      ],
+      "suites": [
+        "CoinsModels",
+        "CoinsAccount",
+        "CoinsRules",
+        "CoinsClient",
+        "ContributionFlow"
+      ],
+      "acceptance": "Conta, permissão de localização, participação e recusa. Saldo, troca confirmada, limites, extrato, saída e programa pausado. Missão mais próxima, lista, rota, dia cheio e próxima missão. Meta da cidade, moedas a liberar, visitas do mês e aviso tardio."
     },
     "forum": {
       "android": [
@@ -878,7 +901,12 @@
         "AccountDataExport",
         "PublishedDocuments"
       ],
-      "acceptance": "Exportação parcial, revogação e exclusão."
+      "acceptance": "Exportação parcial, revogação e exclusão.",
+      "reviewed": {
+        "change": "c0880acecf60",
+        "as": "equivalent",
+        "why": "CoinsText.termsAddress opens the same terms from the join page and from the rules"
+      }
     },
     "settings": {
       "android": [
@@ -1586,7 +1614,12 @@
       "suites": [
         "TrainingConsent",
         "PublishedDocuments"
-      ]
+      ],
+      "reviewed": {
+        "change": "bfa3e359dd8c",
+        "as": "equivalent",
+        "why": "TermsAcceptance.currentPrivacy in IosLocalStore.swift is 1.4 too, with the same documents in PublishedDocuments.json"
+      }
     },
     "rules-premium": {
       "android": [
@@ -1927,7 +1960,29 @@
         "data/src/main/kotlin/com/anpfuel/data/coins/**",
         "data/src/main/kotlin/com/anpfuel/data/remote/coins/**"
       ],
-      "ios": []
+      "ios": [
+        "AnpFuelCore/CoinsAccount",
+        "AnpFuelCore/CoinsClient",
+        "AnpFuelCore/CoinsJoinModel",
+        "AnpFuelCore/CoinsPresence",
+        "AnpFuelCore/CoinsProgram",
+        "AnpFuelCore/CoinsWallet",
+        "AnpFuelCore/CoinsWalletModel",
+        "AnpFuelCore/CoinsWire",
+        "AnpFuelCore/CommunityCoinsModel",
+        "AnpFuelCore/CommunityMissions",
+        "AnpFuelCore/InMemoryCoins",
+        "AnpFuelCore/InterfaceTestCoins",
+        "AnpFuelCore/MissionsMapModel",
+        "AnpFuelCore/PriceSent",
+        "AnpFuelCore/PriceSentModel"
+      ],
+      "suites": [
+        "CoinsModels",
+        "CoinsAccount",
+        "CoinsRules",
+        "CoinsClient"
+      ]
     },
     "network": {
       "android": [
@@ -2211,26 +2266,12 @@
     },
     {
       "unit": "header-and-tabs",
-      "state": "pending",
-      "risk": "low",
-      "since": "94d00dd00",
-      "what": "The coins button in the header of the home page."
-    },
-    {
-      "unit": "header-and-tabs",
       "state": "different",
       "what": "Pages that open over a tab have the arrow of the system and return to the page that asked for them.",
       "why": "iOS navigation",
       "texts": [
         "map_unavailable"
       ]
-    },
-    {
-      "unit": "design",
-      "state": "pending",
-      "what": "The gold colors of the coins.",
-      "risk": "low",
-      "since": "5b6b9df0a"
     },
     {
       "unit": "shared-parts",
@@ -2252,7 +2293,7 @@
       "state": "pending",
       "risk": "low",
       "since": "94d00dd00",
-      "what": "The home page opens the coins program and gives the update notice its place before the rating card."
+      "what": "The home page gives the update notice its place before the rating card."
     },
     {
       "unit": "home",
@@ -2270,16 +2311,6 @@
       "why": "Same choice, other place",
       "ios_texts": [
         "android.map_sheet_price_source"
-      ]
-    },
-    {
-      "unit": "station-page",
-      "state": "pending",
-      "risk": "low",
-      "since": "74bc0b488",
-      "what": "The guardian of the station under the community prices.",
-      "fixtures": [
-        "api/community-guardian-valid.json"
       ]
     },
     {
@@ -2362,17 +2393,6 @@
     },
     {
       "unit": "community",
-      "state": "pending",
-      "risk": "medium",
-      "since": "861de2df6",
-      "what": "The ranking of the month with its podium and the dialog with all drivers, while the coins program is on.",
-      "fixtures": [
-        "api/community-monthly-valid.json",
-        "api/community-standing-valid.json"
-      ]
-    },
-    {
-      "unit": "community",
       "state": "different",
       "what": "The reasons of a report appear in the sheet of the system.",
       "why": "System action sheet",
@@ -2384,11 +2404,18 @@
       ]
     },
     {
-      "unit": "contribution",
-      "state": "pending",
-      "risk": "medium",
-      "since": "07c61ce73",
-      "what": "The photo receipt of a member of the coins program carries the position of the phone, looked for while the camera is open."
+      "unit": "coins",
+      "state": "different",
+      "what": "Sentences with two numbers are put together from two texts (`coins.*` in the catalog), and the name of the program stands in the code.",
+      "why": "A plural of the String Catalog counts one number, and the name is the same in all eight languages",
+      "texts": [
+        "coins_exchange_body",
+        "coins_offer_missing",
+        "coins_sent_missing",
+        "coins_sent_was_stale",
+        "coins_visits_in_month",
+        "coins_title"
+      ]
     },
     {
       "unit": "contribution",
@@ -2407,16 +2434,6 @@
       "why": "The number helps nobody",
       "texts": [
         "profile_contributions_*"
-      ]
-    },
-    {
-      "unit": "coins",
-      "state": "pending",
-      "risk": "high",
-      "since": "5b6b9df0a",
-      "what": "The whole coins program: join, wallet, missions map, price sent, monthly missions and the photo with its place. Missions show no amount when the day or the week is full, the markers of the missions stand on the map only while it rests (B-BR-MAP-MISSION-01), and the page of a sent price waits up to five seconds for the validation. The program is still off on the server.",
-      "texts": [
-        "coins_*"
       ]
     },
     {
@@ -2582,13 +2599,6 @@
     },
     {
       "unit": "account",
-      "state": "pending",
-      "risk": "low",
-      "since": "165d0575a",
-      "what": "The confirmation of a deletion says that the coins are erased too."
-    },
-    {
-      "unit": "account",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
       "why": "The system shows them",
@@ -2610,13 +2620,6 @@
         "auth_error_too_many_minutes",
         "auth_working"
       ]
-    },
-    {
-      "unit": "sign-in",
-      "state": "pending",
-      "what": "The confirmation of a deletion says that the coins are erased too.",
-      "risk": "low",
-      "since": "165d0575a"
     },
     {
       "unit": "sign-in",
@@ -2842,38 +2845,11 @@
       ]
     },
     {
-      "unit": "rules-contribution",
-      "state": "pending",
-      "risk": "medium",
-      "since": "07c61ce73",
-      "what": "The photo receipt sends the position of the phone, and a refused position never costs the photo."
-    },
-    {
       "unit": "rules-account",
       "state": "pending",
       "risk": "high",
       "since": "d1c5b0d69",
       "what": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
-    },
-    {
-      "unit": "rules-premium",
-      "state": "pending",
-      "risk": "high",
-      "since": "dbfa13197",
-      "what": "Premium earned with coins (source `coins`) is not a purchase: the subscription offer stays open. iOS knows only the source `ads`.",
-      "fixtures": [
-        "parity/premium-coins-v1.psv"
-      ]
-    },
-    {
-      "unit": "rules-coins",
-      "state": "pending",
-      "risk": "high",
-      "since": "5b6b9df0a",
-      "what": "Rules, requests and answers of the coins program. Several photos of one station take one place of the day.",
-      "fixtures": [
-        "api/coins-*"
-      ]
     }
   ],
   "look": {

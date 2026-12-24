@@ -6,7 +6,7 @@ import XCTest
 /// item of `docs/ios/parity-register.json`.
 final class SharedRulesTests: XCTestCase {
     private static let files = [
-        "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "limits-v1",
+        "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "premium-coins-v1", "limits-v1",
         "format-v1", "account-input-v1", "invitation-code-v1",
     ]
 
@@ -61,7 +61,7 @@ final class SharedRulesTests: XCTestCase {
             return "\(PortablePhoto.isSupportedIntentMime(input))"
         case "premium":
             let status = try premium(parts)
-            return "\(status.isPremiumActive);\(status.onlyAdEarned)"
+            return "\(status.isPremiumActive);\(status.onlyEarned)"
         case "limit":
             return "\(try XCTUnwrap(limits[input], input))"
         case "brl":
