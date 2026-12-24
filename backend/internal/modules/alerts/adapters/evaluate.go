@@ -186,11 +186,21 @@ type inboxState struct {
 	Ended  bool      `json:"ended"`
 }
 
+type delivery struct{ at, seen time.Time }
+
+// news tells whether the report was made after that delivery and after what it
+// covered; anything is news if there was none.
+func (d delivery) news(report time.Time) bool {
+	return report.After(d.at) && report.After(d.seen)
+}
+
 // said is the latest inbox item of one amount of a community price series.
 type said struct {
 	inboxState
 	inboxID, status string
 	dispatched      time.Time // zero while it was never delivered
+	// delivered is the last delivery of the series and amount by any item.
+	delivered delivery
 }
 
 // news tells whether the report was made after everything the item stands for.
@@ -207,7 +217,8 @@ func (s *Store) changes(ctx context.Context, query *q.Queries, found *matches, n
 	status := map[string]string{}
 	series := map[string][]*said{}
 	for _, row := range rows {
-		item := &said{inboxID: idString(row.InboxID), status: row.Status, dispatched: row.DispatchedAt.Time}
+		item := &said{inboxID: idString(row.InboxID), status: row.Status, dispatched: row.DispatchedAt.Time,
+			delivered: delivery{at: row.DeliveredAt.Time, seen: row.DeliveredSeen.Time}}
 		status[item.inboxID] = row.Status
 		// An unreadable timestamp leaves the other fields usable.
 		_ = json.Unmarshal(row.Payload, &item.inboxState)
@@ -268,13 +279,14 @@ func (s *Store) changes(ctx context.Context, query *q.Queries, found *matches, n
 		case item == nil:
 			fresh()
 		case item.status == "dropped":
-			// Never delivered: the same item returns.
-			if !found.cooling {
+			// Never delivered: the same item returns, unless an earlier item
+			// already delivered this report.
+			if !found.cooling && item.delivered.news(price.Price.At) {
 				add(item.inboxID, name+"|"+amount)
 			}
 		case item.status == "evaluated":
 			// It still waits: it stands for the price again.
-			if item.Ended || price.Expires.After(item.Until) {
+			if (item.Ended && item.delivered.news(price.Price.At)) || (!item.Ended && price.Expires.After(item.Until)) {
 				patch(item.inboxID, map[string]any{"ended": false, "until": price.Expires, "seen": price.Price.At,
 					"price_id": price.ID, "at": payload["at"]})
 			}

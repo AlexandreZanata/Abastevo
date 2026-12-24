@@ -82,3 +82,51 @@ func TestSwitchingOffAndOnKeepsTheWaitingCandidate(t *testing.T) {
 		})
 	}
 }
+
+// B-BR-PR33: an item that was never delivered does not return for a report
+// that an earlier item of the same amount already delivered.
+func TestDeliveredReportDoesNotReturnThroughAnUndeliveredItem(t *testing.T) {
+	for name, dropped := range map[string]bool{"dropped item": true, "waiting item": false} {
+		t.Run(name, func(t *testing.T) {
+			pool := freshDB(t)
+			owner := newAccount(t, pool)
+			a, b := newStation(t, pool), newStation(t, pool)
+			store := NewStore(pool)
+			now := alertEvaluationTime()
+			hour := func(h int) time.Time { return now.Add(time.Duration(h) * time.Hour) }
+			report := func(station string, milli int64, h int) string {
+				return insertCommunityPrice(t, pool, station, "ETHANOL", "L", milli, "STANDARD", hour(h), true)
+			}
+			rule := saveRule(t, store, owner, 3, []string{a, b}, threshold("community", "STANDARD", 6200))
+			first := report(b, 6000, 0)
+			pass(t, store, owner, rule, hour(0))
+			report(b, 7000, 7)
+			pass(t, store, owner, rule, hour(7))
+			report(a, 6000, 8)
+			report(b, 6000, 8)
+			if _, err := store.Evaluate(context.Background(), owner, rule, "", 100, hour(8)); err != nil {
+				t.Fatal(err)
+			}
+			// Station A is delivered first and the item of B waits.
+			execute(t, pool, "UPDATE alert_inbox SET due_at=$2 WHERE status='evaluated' AND payload->>'station_id'=$1", b, hour(8).Add(time.Minute))
+			dispatchAt(t, store, hour(8), 1, application.DispatchResult{Dispatched: 1})
+			report(b, 7100, 9)
+			pass(t, store, owner, rule, hour(9))
+			if dropped {
+				pass(t, store, owner, rule, hour(11))
+			}
+			show(t, pool, first)
+			for _, h := range []int{15, 16} {
+				pass(t, store, owner, rule, hour(h))
+			}
+			if got := delivered(t, store, rule, b, 6000); got != 1 {
+				t.Fatalf("delivered %d of the same report", got)
+			}
+			report(b, 6000, 20)
+			pass(t, store, owner, rule, hour(20))
+			if got := delivered(t, store, rule, b, 6000); got != 2 {
+				t.Fatalf("delivered %d after a new report", got)
+			}
+		})
+	}
+}

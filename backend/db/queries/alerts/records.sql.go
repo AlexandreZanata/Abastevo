@@ -805,8 +805,12 @@ func (q *Queries) RevokePushToken(ctx context.Context, arg RevokePushTokenParams
 }
 
 const ruleItems = `-- name: RuleItems :many
-SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text),payload->>'milli') inbox_id,status,payload,dispatched_at FROM alert_inbox
+SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text),payload->>'milli') inbox_id,status,payload,dispatched_at,
+ (max(dispatched_at) OVER same)::timestamptz AS delivered_at,
+ (max((payload->>'seen')::timestamptz) FILTER (WHERE dispatched_at IS NOT NULL) OVER same)::timestamptz AS delivered_seen
+FROM alert_inbox
 WHERE account_id=$1 AND rule_id=$2
+WINDOW same AS (PARTITION BY COALESCE(payload->>'series',inbox_id::text),payload->>'milli')
 ORDER BY COALESCE(payload->>'series',inbox_id::text),payload->>'milli',created_at DESC,inbox_id DESC
 `
 
@@ -816,14 +820,17 @@ type RuleItemsParams struct {
 }
 
 type RuleItemsRow struct {
-	InboxID      pgtype.UUID        `json:"inbox_id"`
-	Status       string             `json:"status"`
-	Payload      []byte             `json:"payload"`
-	DispatchedAt pgtype.Timestamptz `json:"dispatched_at"`
+	InboxID       pgtype.UUID        `json:"inbox_id"`
+	Status        string             `json:"status"`
+	Payload       []byte             `json:"payload"`
+	DispatchedAt  pgtype.Timestamptz `json:"dispatched_at"`
+	DeliveredAt   pgtype.Timestamptz `json:"delivered_at"`
+	DeliveredSeen pgtype.Timestamptz `json:"delivered_seen"`
 }
 
 // What the rule already said (B-BR-PR33): every official item and the latest
-// community item of each price series and amount. Retention bounds it to 30 days.
+// community item of each price series and amount, with the last delivery of
+// that series and amount by any item. Retention bounds it to 30 days.
 func (q *Queries) RuleItems(ctx context.Context, arg RuleItemsParams) ([]RuleItemsRow, error) {
 	rows, err := q.db.Query(ctx, ruleItems, arg.AccountID, arg.RuleID)
 	if err != nil {
@@ -838,6 +845,8 @@ func (q *Queries) RuleItems(ctx context.Context, arg RuleItemsParams) ([]RuleIte
 			&i.Status,
 			&i.Payload,
 			&i.DispatchedAt,
+			&i.DeliveredAt,
+			&i.DeliveredSeen,
 		); err != nil {
 			return nil, err
 		}
