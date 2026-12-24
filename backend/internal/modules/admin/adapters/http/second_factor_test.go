@@ -25,6 +25,9 @@ func (f *fakeFactors) SecondFactorStatus(context.Context, string) (app.SecondFac
 
 func (f *fakeFactors) BeginSecondFactor(_ context.Context, m app.Mutation, account string) (app.Enrolment, error) {
 	f.account, f.need = account, m.Need
+	if m.Now.IsZero() {
+		return app.Enrolment{}, domain.ErrInvalid
+	}
 	return app.Enrolment{Secret: "SYNTHETIC", URI: "otpauth://totp/synthetic"}, f.err
 }
 

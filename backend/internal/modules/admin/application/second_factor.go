@@ -39,3 +39,20 @@ type SecondFactorStore interface {
 	ConfirmSecondFactor(ctx context.Context, m Mutation, code string) ([]string, error)
 	DisableSecondFactor(ctx context.Context, m Mutation, code string) error
 }
+
+// The three changes take their time from the service clock, like every other
+// administrative command.
+func (s *Service) BeginSecondFactor(ctx context.Context, m Mutation, account string) (Enrolment, error) {
+	m.Now = s.now()
+	return s.Factors.BeginSecondFactor(ctx, m, account)
+}
+
+func (s *Service) ConfirmSecondFactor(ctx context.Context, m Mutation, code string) ([]string, error) {
+	m.Now = s.now()
+	return s.Factors.ConfirmSecondFactor(ctx, m, code)
+}
+
+func (s *Service) DisableSecondFactor(ctx context.Context, m Mutation, code string) error {
+	m.Now = s.now()
+	return s.Factors.DisableSecondFactor(ctx, m, code)
+}

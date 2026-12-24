@@ -76,7 +76,7 @@ func (h Handler) beginSecondFactor(w http.ResponseWriter, r *http.Request) {
 	if session.Owner() {
 		account = "owner"
 	}
-	enrolment, err := h.Service.Factors.BeginSecondFactor(r.Context(), m, account)
+	enrolment, err := h.Service.BeginSecondFactor(r.Context(), m, account)
 	h.finishSecondFactor(w, r, http.StatusCreated, enrolment, err)
 }
 
@@ -85,7 +85,7 @@ func (h Handler) confirmSecondFactor(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	codes, err := h.Service.Factors.ConfirmSecondFactor(r.Context(), m, code)
+	codes, err := h.Service.ConfirmSecondFactor(r.Context(), m, code)
 	h.finishSecondFactor(w, r, http.StatusOK, map[string][]string{"recovery_codes": codes}, err)
 }
 
@@ -94,7 +94,7 @@ func (h Handler) disableSecondFactor(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := h.Service.Factors.DisableSecondFactor(r.Context(), m, code)
+	err := h.Service.DisableSecondFactor(r.Context(), m, code)
 	h.FinishMutation(w, r, app.MutationResult{Status: http.StatusNoContent}, err, false)
 }
 
