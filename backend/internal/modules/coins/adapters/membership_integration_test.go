@@ -225,3 +225,39 @@ func TestTheEndOfTheProgramKeepsTheBalance(t *testing.T) {
 	}
 	w.audit()
 }
+
+// An identity that changes hands between the photo and its validation takes no
+// visit to the new holder: neither the coins nor the station of somebody else
+// (B-BR-COIN-01, B-BR-EXP-08).
+func TestAVisitOfTheEarlierHolderNeverGoesToTheNextOne(t *testing.T) {
+	w := newWorld(t)
+	first, second := w.member(), w.member()
+	station := w.station()
+	board := w.store(shot{who: first, station: station})
+	w.at(w.now().Add(time.Second))
+	w.unbind(first.AccountID, first.ContributorID)
+	w.bind(second.AccountID, first.ContributorID)
+	for _, observation := range board.prices {
+		if created, err := w.record(observation); err != nil || created {
+			t.Error("a price of the earlier holder became a visit:", created, err)
+		}
+	}
+	if visits := read[int](w, `SELECT count(*) FROM coin_visits WHERE account_id=$1`, second.AccountID); visits != 0 {
+		t.Error("visits of the new holder:", visits)
+	}
+	// The same holder may let its identity go and take it back.
+	own := w.store(shot{who: second, station: station})
+	w.unbind(second.AccountID, second.ContributorID)
+	w.bind(second.AccountID, second.ContributorID)
+	for _, observation := range own.prices {
+		if created, err := w.record(observation); err != nil || !created {
+			t.Error("the holder lost an own visit:", created, err)
+		}
+	}
+	// What the new holder photographs with the taken identity counts.
+	w.at(w.now().Add(3 * time.Minute))
+	second.ContributorID, second.KeyID = first.ContributorID, first.KeyID
+	if id := w.visit(shot{who: second, station: w.station()}); id == "" {
+		t.Error("the visit of the new holder is missing")
+	}
+}

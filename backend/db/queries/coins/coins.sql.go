@@ -835,6 +835,9 @@ JOIN coin_accounts m ON m.account_id = b.account_id
 WHERE o.id = $2::uuid
   AND c.policy_version <> 'photo-capture-ui-test-v1'
   AND c.issued_at >= m.joined_at AND m.left_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM account_binding_audit h
+      WHERE h.contributor_id = b.contributor_id AND h.account_id <> b.account_id
+        AND h.occurred_at + interval '1 second' > c.issued_at)
 `
 
 type ReceiptOfObservationParams struct {
@@ -856,7 +859,9 @@ type ReceiptOfObservationRow struct {
 // joined when the receipt was issued and did not leave since (B-BR-COIN-01).
 // The receipt of the development preview is not an on-site capture. A review
 // ends when the evidence cleanup starts to delete the photo, whose life begins
-// with the upload and not with the receipt (B-BR-COIN-11).
+// with the upload and not with the receipt (B-BR-COIN-11). An identity that was
+// another account's when the receipt was issued pays nobody: the binding of
+// today does not say who took the photo. The audit holds whole seconds.
 func (q *Queries) ReceiptOfObservation(ctx context.Context, arg ReceiptOfObservationParams) (ReceiptOfObservationRow, error) {
 	row := q.db.QueryRow(ctx, receiptOfObservation, arg.CleanupMargin, arg.ObservationID)
 	var i ReceiptOfObservationRow

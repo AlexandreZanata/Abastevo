@@ -40,7 +40,8 @@ moderation decision or a ranking. The program is off until
   once and keeps the balance: a price that is validated after leaving makes no
   visit, also when its receipt is older, while a visit already recorded still
   finishes. Joining again starts a new period: only a receipt issued in the
-  current period can become a visit.
+  current period can become a visit. A receipt issued while another account held
+  the device identity pays nobody.
   The complete terms are the public page
   [`/regulamento-abastevo-coins/`](../../../landing/static/regulamento-abastevo-coins/index.html),
   in Portuguese, linked from the joining screen, the rules inside the app and
