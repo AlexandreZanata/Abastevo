@@ -52,6 +52,11 @@ The shadow run has these limits:
 - It runs after the v2 projection is saved, on the same votes and clock. It writes nothing, and its failure or timeout (2 s) never fails or retries the recomputation.
 - It logs only counts since the worker started, under the code `community.consensus_shadow`: `evaluated`, `would_change`, `would_dispute`, `would_lower_confidence` and `failed`. No station, price, contributor or observation appears. A price key recomputed again is counted again, so these are evaluations, not distinct prices. The line is written on the first evaluation, then at most once an hour, and when the worker stops.
 
+The counts do not show everything v3 would change. Do not read small numbers as proof that publishing it is harmless:
+
+- `would_lower_confidence` stays 0 while nothing promotes contributors to `ESTABLISHED`: HIGH needs two of them, and today no job or operator action writes that tier.
+- `would_dispute` misses cases. A case is counted only when its price is recomputed after an operator sets `IN_REVIEW`. That action queues no recomputation and the timed boundary job has no schedule, so the price is evaluated again only when somebody else confirms, sends or disputes it.
+
 ## Trust policy `trust-v1`
 
 New identity starts NEW. ESTABLISHED requires account-key age ≥14 days and ≥10 independently reviewed successful observations across ≥5 days with no upheld abuse decision. Ordinary consensus success alone does not promote trust: circular reinforcement would let colluding identities train their own reputation. Moderator review or independently validated pilot labels establish outcomes. Store contributing case IDs and policy version.

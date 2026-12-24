@@ -65,6 +65,34 @@ func TestShadowCountsAndNeverChangesThePublishedVerdict(t *testing.T) {
 	}
 }
 
+// Two photo keys one bit apart are two photographs for v2 and one for v3.
+func TestShadowCountsNearDuplicatePhotosAsLowerConfidence(t *testing.T) {
+	f, now := shadowFixture()
+	third := recomputeObs("aaaaaaaa-0000-0000-0000-000000000003", "ref-3", now.Add(-time.Hour))
+	f.anchors = append(f.anchors, third)
+	second := &f.anchors[1]
+	second.EvidenceID = "bbbbbbbb-0000-0000-0000-000000000002"
+	f.photos[second.EvidenceID] = PhotoInfo{Found: true, Validated: true, MediaKey: "f0f0f0f0f0f0f0f1"}
+	f.tiers["ref-1"], f.tiers["ref-2"] = "ESTABLISHED", "ESTABLISHED"
+	var logged []ShadowCounts
+	shadow := &Shadow{
+		Clock:      func() time.Time { return now },
+		Moderation: func(context.Context, []string, []string) (bool, error) { return false, nil },
+		Log:        func(c ShadowCounts) { logged = append(logged, c) },
+	}
+	ports := recomputePorts(f, now)
+	ports.Shadow = shadow.Observe
+	if _, err := RecomputeKey(context.Background(), ports, priceKeyOf(f.obs["aaaaaaaa-0000-0000-0000-000000000001"])); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.saved) != 1 || f.saved[0].result.Confidence != domain.ConfHigh {
+		t.Fatalf("saved = %+v, want the v2 verdict as HIGH", f.saved)
+	}
+	if len(logged) != 1 || logged[0] != (ShadowCounts{Evaluated: 1, WouldChange: 1, WouldLowerConfidence: 1}) {
+		t.Fatalf("logged = %+v", logged)
+	}
+}
+
 func TestShadowFailureNeverFailsTheRecomputation(t *testing.T) {
 	f, now := shadowFixture()
 	var logged []ShadowCounts
