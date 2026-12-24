@@ -173,4 +173,10 @@ func TestPGDeleteDropsBindings(t *testing.T) {
 	if _, found, _ := f.svc.Store.FindBindingOwner(ctx, "contrib-6"); found {
 		t.Error("deleted bindings must be gone")
 	}
+	// The deletion is when the identity was released (B-BR-A04).
+	audit, err := f.svc.Store.ListBindingAudit(ctx, accID)
+	if err != nil || len(audit) != 2 || audit[1].Action != domain.BindingActionUnbind ||
+		audit[1].ContributorID != "contrib-6" || audit[1].OccurredAt != f.clock.NowUnix() {
+		t.Errorf("deletion must audit the unbind, got %+v err=%v", audit, err)
+	}
 }

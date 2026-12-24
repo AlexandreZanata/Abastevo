@@ -35,6 +35,25 @@ func (q *Queries) ActiveQualityOwners(ctx context.Context, ids []pgtype.UUID) ([
 	return items, nil
 }
 
+const auditAccountUnbinds = `-- name: AuditAccountUnbinds :exec
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at)
+SELECT gen_random_uuid(), b.account_id, b.contributor_id, 'unbind', $1::timestamptz
+FROM account_contributor_bindings b
+WHERE b.account_id = $2
+`
+
+type AuditAccountUnbindsParams struct {
+	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
+	AccountID  pgtype.UUID        `json:"account_id"`
+}
+
+// The deletion releases every identity of the account, which is when the next
+// holder's history starts (B-BR-A04, B-BR-EXP-08).
+func (q *Queries) AuditAccountUnbinds(ctx context.Context, arg AuditAccountUnbindsParams) error {
+	_, err := q.db.Exec(ctx, auditAccountUnbinds, arg.OccurredAt, arg.AccountID)
+	return err
+}
+
 const consumeCode = `-- name: ConsumeCode :exec
 UPDATE account_email_codes SET consumed_at = $1 WHERE id = $2
 `

@@ -224,6 +224,14 @@ INSERT INTO account_binding_audit
     (id, account_id, contributor_id, action, occurred_at)
 VALUES (@id, @account_id, @contributor_id, @action, @occurred_at);
 
+-- The deletion releases every identity of the account, which is when the next
+-- holder's history starts (B-BR-A04, B-BR-EXP-08).
+-- name: AuditAccountUnbinds :exec
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at)
+SELECT gen_random_uuid(), b.account_id, b.contributor_id, 'unbind', sqlc.arg(occurred_at)::timestamptz
+FROM account_contributor_bindings b
+WHERE b.account_id = @account_id;
+
 -- name: ListBindingAudit :many
 SELECT id, account_id, contributor_id, action, occurred_at
 FROM account_binding_audit

@@ -1138,6 +1138,9 @@ func (s *PGStore) DeleteAccount(ctx context.Context, accountID string, nowUnix i
 	if err := q.DeleteAccountKeys(ctx, id); err != nil {
 		return nil, err
 	}
+	if err := q.AuditAccountUnbinds(ctx, account.AuditAccountUnbindsParams{AccountID: id, OccurredAt: stamp(nowUnix)}); err != nil {
+		return nil, err
+	}
 	if err := q.DeleteAccountBindings(ctx, id); err != nil {
 		return nil, err
 	}
