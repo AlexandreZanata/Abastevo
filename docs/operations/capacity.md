@@ -195,11 +195,30 @@ disk, because the page cache counts against the limit. It has 1 GiB and
 `GOMEMLIMIT=640MiB` since 2026-12-22.
 
 Photo checks run in a [lane of their own](monitoring.md#worker-process), still
-one at a time, so one can now run while a long general job does. What it adds:
+one at a time, so one can now run while a long general job does. Memory of the
+jobs that can run at the same moment, each measured alone on 2026-12-23 on a
+development computer with `GOMAXPROCS=1` and `GOMEMLIMIT=640MiB`:
+
+| Job | Peak |
+|---|---|
+| Photo check, worst accepted file (12 megapixels, four colour channels) | 229 MiB allocated, up to 184 MiB of heap at once. A 12 megapixel phone photo allocates about 38 MiB |
+| Portal rebuild, national size (152 000 pages, no price history series) | 636 MiB anonymous; the container also reached 1 GiB with page cache, without a kill |
+| Export build, same size | 323 MiB anonymous |
+| ANP history import | 83 MiB |
+| Weekly ANP import | not measured |
+
+The total was **not** measured. The separate peaks add up to 1 226 MiB without
+the weekly import, more than the 1 GiB limit; the rebuild and the export could
+already meet before, and the photo check could already meet either. New is a
+photo check beside a general job. After the release, watch the memory of the
+worker container and its restart count; an `OOMKilled` worker means the limit
+has to go up.
+
+Progressive photos are refused: a single-scan file passed every check and cost
+595 MiB of allocation and 320 MiB of heap.
 
 | Resource | Sum |
 |---|---|
-| Memory | One check allocates about 38 MiB for a 12 megapixel phone photo, 72 MiB without colour subsampling and 233 MiB for the worst accepted file (four colour channels), measured on 2026-12-23. That is at most what it adds beside the other jobs, under the 1 GiB limit and `GOMEMLIMIT=640MiB` |
 | Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
 | Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
 
