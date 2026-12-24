@@ -21,6 +21,7 @@ const all = (choices: Record<string, string>) => ({ '': 'Todos', ...choices });
 const auditLabel = (action: string): string => {
   switch (action) {
     case 'rpt.export.requested': return 'Exportação solicitada';
+    case 'rpt.schedule.saved': return 'Agendamento de relatório alterado';
     case 'export.access.issued': return 'Acesso à exportação autorizado';
     case 'export.content.accessed': return 'Arquivo de exportação entregue';
     case 'document.access.issued': return 'Acesso ao documento autorizado';
@@ -247,7 +248,8 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     }
     for (const panel of [audit, reports]) {
       for (const element of panel.section.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>('input,button,select')) {
-        element.disabled = !!busy || (create.contains(element) && c.retryable);
+        // The schedules inside this section lock their own controls.
+        if (!element.closest('#schedules-panel')) element.disabled = !!busy || (create.contains(element) && c.retryable);
       }
     }
   }

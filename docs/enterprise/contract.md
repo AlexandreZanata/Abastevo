@@ -11339,6 +11339,13 @@ operator path; it does not enable anything by itself.
   when the export is `READY`, after their rights are checked once more. A failed
   or expired export tells nobody that it is ready. A scheduled file expires 24
   hours after it is ready.
+- **B-BR-EMP-861 — The schedules live in Exports.** A member with
+  `rpt.export.run` consults them there; nothing is read before that. The panel
+  offers only the kinds whose data the member reads for the whole company and
+  only the recipients the server listed for the chosen kind. While schedules are
+  off it says so and offers no creation or resumption. Pause and end are offered
+  on every listed schedule that is not ended; resume and confirmation only to its
+  owner.
 - **BUC-EMP-426 — The summary every Monday.** Ana schedules the weekly period
   summary for herself and for Bruno of finance. On Monday at 06:00 two files are
   produced; each of them is told when their own is ready and downloads it in
