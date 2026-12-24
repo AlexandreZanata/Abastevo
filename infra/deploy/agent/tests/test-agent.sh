@@ -415,7 +415,7 @@ prepare_landing() {
 }
 
 run_agent_apply() {
-    local dir="$1"
+    local dir="$1" status=0
     (
         export PATH="$STUB_BIN:$PATH"
         export ORAS_FIXTURE_DIR="$dir"
@@ -468,7 +468,13 @@ run_agent_apply() {
         export KUBECTL_BACKUP_BAD_HASH="${KUBECTL_BACKUP_BAD_HASH:-0}"
         mkdir -p "$KUBECTL_JOBS_DIR" "$dir/state"
         bash -c 'export KILL_AGENT_PID=$$; exec "$@"' _ "$AGENT" "${@:2}"
-    ) >"$dir/stdout.log" 2>"$dir/stderr.log"
+    ) >"$dir/stdout.log" 2>"$dir/stderr.log" || status=$?
+    # The stand-in that killed the agent outlives it for a moment and still holds
+    # the lock it inherited. A run started before it ends would only defer.
+    if (( status == 137 )); then
+        flock -w 30 "$dir/state/apply.lock" true || failed "the lock of the killed agent stays held"
+    fi
+    return "$status"
 }
 
 run_agent_baseline() {
