@@ -36,13 +36,19 @@ class FollowDeviceCityUseCaseTest {
     private val sorriso = FeedCity("5107925", BrazilianState.MATO_GROSSO, "SORRISO")
     private val sinop = FeedCity("5107909", BrazilianState.MATO_GROSSO, "SINOP")
 
-    private fun station(id: Int, distance: Double, code: String = sorriso.code, state: String = "MT") =
+    private fun station(
+        id: Int,
+        distance: Double,
+        code: String = sorriso.code,
+        state: String = "MT",
+        latitude: Double = -12.55,
+    ) =
         NearbyServerStation(
             station = ServerStation.create(
                 stationId = "00000000-0000-4000-8000-%012d".format(id),
                 displayName = "Posto $id",
                 locationQuality = StationLocationQuality.REVIEWED,
-                latitude = -12.55,
+                latitude = latitude,
                 longitude = -55.72,
                 cnpjNormalized = null,
                 municipalityCode = code,
@@ -78,6 +84,19 @@ class FollowDeviceCityUseCaseTest {
         coVerify(exactly = 1) {
             nearby(fix.latitude, fix.longitude, DeviceProximityRule.LOOKUP_RADIUS_METERS, DeviceProximityRule.LOOKUP_LIMIT)
         }
+    }
+
+    @Test
+    fun `surroundings pass over a lone station of another city and keep it in the list`() = runTest {
+        givenCatalog()
+        val stray = station(1, 40.0, code = sinop.code)
+        val local = (2..4).map { station(it, it * 100.0, latitude = -12.55 - it / 1_000.0) }
+        coEvery { nearby(any(), any(), any(), any()) } returns NearbyServerStationsOutcome.Fresh(listOf(stray) + local)
+
+        val surroundings = useCase.surroundings(fix)!!
+
+        assertEquals(sorriso, surroundings.city)
+        assertEquals(listOf(stray) + local, surroundings.stations)
     }
 
     @Test

@@ -93,6 +93,51 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertEqual(choices.around.map(\.stationId), [branch.stationId, other.stationId, far.stationId])
     }
 
+    func testStationsMisplacedInTheCentreDoNotNameTheCity() throws {
+        // The same cases as DeviceProximityRuleTest on Android, from real pages of 2026-12-24.
+        let names = ["3543402": "RIBEIRAO PRETO", "3201308": "CARIACICA", "3550308": "SAO PAULO", "3552809": "TABOAO DA SERRA",
+                     "3556206": "VALINHOS", "3526902": "LIMEIRA", "5208707": "GOIANIA"]
+        func state(_ code: String) -> BrazilianState { code.hasPrefix("52") ? .GO : code.hasPrefix("32") ? .ES : .SP }
+        func matches(_ rows: [(Double, String)], sameSpot: Bool = false) throws -> [NearbyStationMatch] {
+            let items = rows.enumerated().map { index, row in
+                """
+                {"station_id":"00000000-0000-4000-8000-\(String(format: "%012d", index + (sameSpot ? 500 : 0)))",
+                "display_name":"Fixture","location_quality":"anp-reported",
+                "coordinates":{"lat":\(sameSpot ? -23.0 : -23.5 - Double(index) / 1000),"lon":-46.6},
+                "state":"\(state(row.1).rawValue)","municipality_code":"\(row.1)","distance_m":\(row.0)}
+                """
+            }
+            return try AbastevoHttpClient.decodeNearby(Data("{\"items\":[\(items.joined(separator: ","))]}".utf8))
+        }
+        func city(_ matches: [NearbyStationMatch]) -> String? {
+            DeviceCityRule.city(matches) { match in
+                match.municipalityCode.flatMap { code in
+                    names[code].map { Municipality(ibgeCode: code, name: $0, state: state(code)) }
+                }
+            }?.ibgeCode
+        }
+        let paulo = "3550308"
+        let centre = try matches([
+            (240, "3543402"), (392, "3201308"), (501, paulo), (507, paulo), (535, paulo), (657, paulo), (719, paulo),
+        ])
+        XCTAssertEqual(city(centre), paulo)
+        XCTAssertEqual(city(centre.reversed()), paulo)
+        XCTAssertEqual(city(try matches([(164, "3526902"), (231, "5208707"), (266, "5208707"), (299, "5208707")])), "5208707")
+        // A second station of the nearest city keeps it, also beside a larger one.
+        XCTAssertEqual(city(try matches([(30, "3552809"), (276, paulo), (536, paulo), (564, "3552809"), (758, paulo)])), "3552809")
+        // The only station of a town: the larger city has to be within 3 km to contradict it.
+        XCTAssertEqual(city(try matches([(300, "3556206"), (5000, paulo), (5100, paulo), (5200, paulo)])), "3556206")
+        XCTAssertEqual(city(try matches([(300, "3556206"), (900, paulo), (3000, paulo), (3001, paulo)])), "3556206")
+        XCTAssertEqual(city(try matches([(300, "3556206"), (900, paulo), (950, paulo), (3000, paulo)])), paulo)
+        // Stations on the same coordinates count once, for the city and against it.
+        XCTAssertEqual(city(try matches([(10, "3543402"), (10, "3543402")], sameSpot: true) + centre.filter { $0.municipalityCode == paulo }), paulo)
+        XCTAssertEqual(city(try matches([(10, "3543402")]) + matches([(700, paulo), (700, paulo), (700, paulo)], sameSpot: true)), "3543402")
+        XCTAssertEqual(city(try matches([(100, "3543402"), (200, "3201308")])), "3543402")
+        // A station whose city is not in the catalog neither names a city nor contradicts one.
+        XCTAssertEqual(city(try matches([(10, "9999999"), (20, "3543402")])), "3543402")
+        XCTAssertNil(city([]))
+    }
+
     private func average(_ product: FuelProduct, avg: Int64?, min: Int64? = nil, municipality: String = "SORRISO") -> AnpMunicipalityAverage {
         AnpMunicipalityAverage(state: .MT, municipality: municipality, product: product, stationCount: 5, unit: "R$/l", averageMilli: avg, minimumMilli: min, maximumMilli: nil)
     }
