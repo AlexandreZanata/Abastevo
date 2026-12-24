@@ -1,4 +1,4 @@
-# Handoff do Abastevo — 24/12/2026, 07:40 (horário local, UTC-4)
+# Handoff do Abastevo — 24/12/2026, atualizado às 07:45 (horário local, UTC-4)
 
 Para a IA que vai continuar. Leia primeiro `AGENTS.md` na raiz do repositório.
 Este ramo (`handoff/2026-12-24`) só guarda notas. **Nunca faça merge dele.**
@@ -11,7 +11,7 @@ commits e pull requests em inglês.
 | Trabalho | Onde está | Situação |
 |---|---|---|
 | Primeira parte da noite (exclusão de conta, histórico de preços, comunidade) | PR 351, na `main` (`cbac6b587`) | No ar nos 2 servidores e na Google Play. **Falta conferir as páginas de histórico** |
-| Segunda parte (alertas, trabalhos agendados das empresas, exportação dos dados da pessoa) | PR 357, ramo `night/release2-coins`, `f759eca7c` | Código pronto e desligado por padrão. **Faltam uma revisão, os testes do GitHub e o merge** |
+| Segunda parte (alertas, trabalhos agendados das empresas, exportação dos dados da pessoa) | PR 357, ramo `night/release2-coins`, `02271a88b` (inclui o conserto das visitas das Moedas, `d81e96fe4`) | Código pronto e desligado por padrão. **Faltam uma revisão, os testes do GitHub e o merge** |
 | Conserto de testes que falhavam por acaso (sessão `93249cef-1351-4365-84a3-6a7559e15d82`) | Ramo `claude/modest-mahavira-921034`, `0e3deeabf`, sem PR | Pronto e testado. **Falta entrar na `main`** |
 | Segundo fator do painel de administração | PR 352, rascunho, ramo `night/secondfactor`, `85eaba07a` | **Não publicar** sem o dono presente |
 
@@ -97,6 +97,11 @@ Pontos a provar:
   nenhuma resposta aos apps instalados;
 - as três linhas `DiscardExports` continuam em `backend/cmd/api/main.go`.
 
+Depois disso entrou `d81e96fe4`, a pedido da sessão das Moedas: uma visita cuja
+gravação falhou passa de 5 tentativas em minutos para 24 em quase 20 horas, e é
+gravada mesmo se o programa for desligado no meio. Mexe em 9 arquivos, sem
+migração nem mudança de API. Aquela sessão informou duas revisões independentes.
+
 ### Passo 4 — Testes e merge do PR 357
 
 1. Se a `main` andou, juntar `origin/main` no ramo e enviar.
@@ -121,18 +126,22 @@ Entregar ao dono a lista da seção 5.
 ## 4. O que foi testado e o que não foi
 
 **PR 357**
-- Passou no commit final: `scripts/check-backend-fast.sh` (compilação,
+- Passou no commit final, `02271a88b`: `scripts/check-backend-fast.sh` (compilação,
   análise, todos os testes de unidade, contrato da API, busca de segredos).
+- Passou também nele, com banco real e `-race`: Moedas, conta e permissões do
+  banco. O teste de conta que tinha falhado por computador sobrecarregado
+  (`TestTheCountryCreatesMoreThanAHundredAccountsAnHour`) agora passa.
+- `cmd/worker` com banco: 5 testes não rodam neste computador porque faltam os
+  programas em Rust que o GitHub compila (`tools/station-prep`). Os demais passam.
 - Passou com banco real e `-race` antes da junção (`9469b3ca8`): diário, cópia
   na nuvem, privacidade, permissões do banco, painel, assinatura e pagamentos.
-- Conta: um teste falhou, `TestTheCountryCreatesMoreThanAHundredAccountsAnHour`,
-  porque o banco não respondeu a tempo com o computador sobrecarregado
-  (`migrate: ping: context deadline exceeded`). **Não foi repetido.**
 - Empresas (`organization/adapters`): passou dos 12 minutos e **não terminou**.
   Outra execução falhou por faltar o armazenamento de teste
   (`ANPFUEL_TEST_STORAGE_ENDPOINT`). **Sem resultado válido depois da junção.**
 - Não rodaram depois das cinco correções: os testes de integração de `cmd/api`.
-- Quem resolve essas lacunas são os testes do GitHub, abertos às 07:37 no 357.
+- Quem resolve essas lacunas são os testes do GitHub no 357. Eles recomeçaram
+  com `02271a88b`; no commit anterior, 12 tinham passado, 15 rodavam e nenhum
+  tinha falhado.
 - A primeira revisão da junção achou um ponto grave e três menores; todos já
   tinham correção em `night/release2` e entraram em `f759eca7c`. A segunda
   revisão foi interrompida sem parecer.
@@ -183,6 +192,10 @@ neste mesmo computador).
 - `bin/watch-release <sha completo>` acompanha a instalação nos dois servidores.
 - `reports/` tem o relatório de cada unidade e `DECISOES.md` as dúvidas.
 - O ramo dos testes está em `.claude/worktrees/modest-mahavira-921034`.
+
+Erro antigo de documento, não corrigido: `docs/operations/monitoring.md` diz que
+`verify-evidence` espera 1, 4, 15 e 40 minutos; o código
+(`evidence/adapters/jobs/verify.go`) usa 1, 4, 10 e 30.
 
 Defeito antigo, não causado por este trabalho: com
 `ANPFUEL_TEST_RUNTIME_GRANTS=script`, testes de `organization`, `orgexport`,
