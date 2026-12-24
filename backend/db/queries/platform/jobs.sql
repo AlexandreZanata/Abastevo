@@ -121,6 +121,13 @@ SELECT (SELECT COUNT(*) FROM job_queue WHERE status = 'queued')::bigint AS queue
         WHERE a.job_id = j.id AND a.lease_token = j.lease_token))::bigint AS dead,
     (SELECT MIN(created_at) FROM job_queue WHERE status = 'queued')::timestamptz AS oldest_queued;
 
+-- name: CountRetryingJobs :one
+-- Jobs of one kind that failed at least so many times and wait for the next
+-- try. The alert evaluator runs it with a login that reads only the kind, the
+-- status and the attempts.
+SELECT COUNT(*) FROM job_queue
+WHERE kind = @kind AND status = 'queued' AND attempts >= @min_attempts::integer;
+
 -- name: PurgeFinishedSchedules :execrows
 -- Bounded retention of finished scheduled runs. Their period has passed, so
 -- the scheduler can never enqueue the same key again.
