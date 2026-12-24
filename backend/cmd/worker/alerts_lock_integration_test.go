@@ -139,7 +139,7 @@ func TestAlertScanEntitlementTakesNoAccountLock(t *testing.T) {
 	premium := subscriptionadapters.NewStore(pool)
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	for name, check := range map[string]capabilityCheck{"admin": premium.PeekAdminCapability, "paid": premium.PeekCapability} {
+	for name, check := range map[string]capabilityCheck{"own": premium.PeekOwnGrant, "paid": premium.PeekCapability} {
 		tx, err := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 		if err != nil {
 			t.Fatal(err)

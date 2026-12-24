@@ -29,23 +29,13 @@ func (s *Store) PeekCapability(ctx context.Context, tx pgx.Tx, owner, capability
 	return s.grantedCapability(ctx, tx, owner, capability)
 }
 
-// PeekAdminCapability reads admin grants without the account lock.
-func (s *Store) PeekAdminCapability(ctx context.Context, tx pgx.Tx, owner, capability string) error {
+// PeekOwnGrant is RequireOwnGrant without the account lock, under the same
+// rule.
+func (s *Store) PeekOwnGrant(ctx context.Context, tx pgx.Tx, owner, capability string) error {
 	if err := activeAccount(ctx, tx, owner); err != nil {
 		return err
 	}
-	return adminCapability(ctx, tx, owner, capability)
-}
-
-func adminCapability(ctx context.Context, tx pgx.Tx, owner, capability string) error {
-	adminCapabilities, _, _, err := adminGrants(ctx, tx, owner, time.Now())
-	if err != nil {
-		return domain.ErrUnavailable
-	}
-	if !slices.Contains(adminCapabilities, capability) {
-		return domain.ErrDenied
-	}
-	return nil
+	return s.ownGrant(ctx, tx, owner, capability)
 }
 
 func activeAccount(ctx context.Context, tx pgx.Tx, owner string) error {

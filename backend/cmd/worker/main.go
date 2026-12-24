@@ -1230,7 +1230,7 @@ func run() error {
 		nativeKinds = append(nativeKinds, handler.Kind())
 	}
 	// B-BR-PR37: saved price alerts, on their own slots while switched on.
-	alertCapability, alertPeek := premiumStore.RequireOwnGrant, premiumStore.PeekAdminCapability
+	alertCapability, alertPeek := premiumStore.RequireOwnGrant, premiumStore.PeekOwnGrant
 	if premiumService.Configured() {
 		alertCapability, alertPeek = premiumStore.RequireCapability, premiumStore.PeekCapability
 	}

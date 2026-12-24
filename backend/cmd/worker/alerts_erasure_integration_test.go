@@ -39,7 +39,7 @@ SELECT station_id,fuel_product,unit,condition_kind,qualifier_key,amount_milli_br
 	premium := subscriptionadapters.NewStore(pool)
 	store := alertsadapters.NewStore(pool)
 	store.Paid = alertEntitlement(premium.RequireOwnGrant)
-	store.Entitled = alertEntitlement(premium.PeekAdminCapability)
+	store.Entitled = alertEntitlement(premium.PeekOwnGrant)
 	for _, account := range []string{gone, kept} {
 		exec("INSERT INTO accounts(id,alias,status) VALUES($1::uuid,'synthetic-'||$1,'active')", account)
 		exec(`INSERT INTO entitlement_grants(id,account_id,tier,state,policy_version,start_at,reason)
