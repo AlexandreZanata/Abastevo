@@ -10,7 +10,14 @@ var ErrErasurePending = errors.New("account: erasure has remaining scopes")
 
 // ErasureClaim is one session-independent repair unit. One contributor per
 // claim bounds expansion even if historical accounts exceed binding limits.
-type ErasureClaim struct{ AccountID, ContributorID, Nonce string }
+type ErasureClaim struct {
+	AccountID, ContributorID, Nonce string
+	// RequestedAt is when the account was deleted.
+	RequestedAt time.Time
+	// ContributorErased records that the claimed contributor is done although
+	// another scope keeps the request open.
+	ContributorErased bool
+}
 type ErasureRecoveryStore interface {
 	ClaimErasure(context.Context, string, int64) (ErasureClaim, bool, error)
 	FinishErasure(context.Context, ErasureClaim, bool, int64) error
@@ -21,6 +28,9 @@ type ErasureRecovery struct {
 	Now              func() time.Time
 	EraseFeedback    func(context.Context, string) error
 	EraseContributor func(context.Context, string, string) error
+	// ErasePrivate is the account's private data scope. It runs whatever the
+	// other scopes answer, and none of them waits for it. Optional.
+	ErasePrivate func(context.Context, ErasureClaim) error
 }
 
 // Reconcile repairs one account with a one-minute execution budget, below
@@ -42,6 +52,10 @@ func (r ErasureRecovery) Reconcile(ctx context.Context) error {
 	err = r.EraseFeedback(work, claim.AccountID)
 	if err == nil && claim.ContributorID != "" {
 		err = r.EraseContributor(work, claim.AccountID, claim.ContributorID)
+		claim.ContributorErased = err == nil
+	}
+	if r.ErasePrivate != nil {
+		err = joinScopes(err, r.ErasePrivate(work, claim))
 	}
 	cancel()
 	// A bounded acknowledgement survives cancellation of execution. Lost
@@ -49,5 +63,19 @@ func (r ErasureRecovery) Reconcile(ctx context.Context) error {
 	ack, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer stop()
 	finish := r.Store.FinishErasure(ack, claim, err == nil, r.Now().Unix())
-	return errors.Join(err, finish)
+	return joinScopes(err, finish)
+}
+
+// joinScopes joins two results. ErrErasurePending means only unfinished work,
+// so it never travels with a real failure, which a caller must not overlook.
+func joinScopes(first, second error) error {
+	switch {
+	case second == nil:
+		return first
+	case first == nil || errors.Is(first, ErrErasurePending):
+		return second
+	case errors.Is(second, ErrErasurePending):
+		return first
+	}
+	return errors.Join(first, second)
 }

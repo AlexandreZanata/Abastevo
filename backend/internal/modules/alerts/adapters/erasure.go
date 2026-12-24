@@ -85,7 +85,7 @@ func (s *Store) ContentAccounts(ctx context.Context, accountIDs []string) ([]str
 	}
 	rows, err := q.New(s.Pool).AlertContentAccounts(ctx, ids)
 	if err != nil {
-		return nil, errUnavailable()
+		return nil, fmt.Errorf("alerts: count content: %w", err)
 	}
 	found := make([]string, len(rows))
 	for i, id := range rows {

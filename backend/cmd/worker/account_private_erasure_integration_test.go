@@ -219,6 +219,18 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	if passed() {
 		t.Fatalf("completed while data is left: %v", privateHeld(t, pool, privateDeleted))
 	}
+	// Unfinished work is not a failed attempt, or the job would die waiting.
+	await("end of the first job", func() bool {
+		var done, failed int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE status='done'), count(*) FILTER (WHERE last_error IS NOT NULL AND last_error<>'')
+			FROM job_queue WHERE kind='account-erasure-reconcile'`).Scan(&done, &failed); err != nil {
+			t.Fatal(err)
+		}
+		if failed != 0 {
+			t.Fatalf("a pending pass failed its job\n%s", log())
+		}
+		return done > 0
+	})
 	if held := privateHeld(t, pool, privateDeleted); held["ledger_records"] == 0 || held["ledger_records"] >= 25_000 {
 		t.Fatalf("one pass must erase a bounded part: %v", held)
 	}
@@ -255,6 +267,59 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 			if after[table] != n {
 				t.Fatalf("account %s lost %s: %v", account, table, after)
 			}
+		}
+	}
+}
+
+// A deletion requested before B-BR-PR12a whose request is still open ends
+// without touching the ledger or the alerts: that erasure is the owner's
+// decision. The daily line reports it, also on a day whose retention run
+// already happened under the previous release.
+func TestWorkerLeavesTheDataOfADeletionOlderThanTheRule(t *testing.T) {
+	pool := freshNativeWorkerDB(t)
+	ctx := t.Context()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seedPrivateData(t, pool, privateOld, "deleted", 3)
+	before := privateHeld(t, pool, privateOld)
+	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at) VALUES($1,'2026-06-01T00:00:00Z','2000-01-01')`, privateOld)
+	exec(`INSERT INTO accounts(id,alias,status) VALUES($1,'synthetic-waiting','deleted')`, privateKept)
+	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at) VALUES($1,'2026-07-01T00:00:00Z','2100-01-01')`, privateKept)
+	if _, err := jobs.Enqueue(ctx, pool, "privacy-retention", []byte(`{"version":1}`),
+		"schedule:privacy-retention-daily:"+jobs.Period(24*time.Hour, time.Now()), 1, time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+
+	log := startWorker(t, workerLogin(t, pool))
+	for deadline := time.Now().Add(60 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		var completed bool
+		if err := pool.QueryRow(ctx, `SELECT completed_at IS NOT NULL FROM account_erasure_requests WHERE account_id=$1`, privateOld).Scan(&completed); err != nil {
+			t.Fatal(err)
+		}
+		if completed && bytes.Contains(log(), []byte(`"account-erasure.survivors"`)) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("completed=%v\n%s", completed, log())
+		}
+	}
+	after := privateHeld(t, pool, privateOld)
+	for table, n := range before {
+		if after[table] != n {
+			t.Fatalf("an old deletion lost %s: %v", table, after)
+		}
+	}
+	logger, output := testLogger(t)
+	if err := (erasedAccountSurvivors{pool: pool, logger: logger}).Handle(ctx, jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"accounts_with_data":1`, `"open_requests":1`, `"open_before_rule":1`, `"oldest_open_hours":`} {
+		if !strings.Contains(output.String(), want) {
+			t.Fatalf("no %s in %s", want, output.String())
 		}
 	}
 }
