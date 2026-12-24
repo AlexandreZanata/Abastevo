@@ -33,14 +33,19 @@ const boundContributor = `b.account_id = $1::uuid`
 
 // sentWhileHeld keeps out what an earlier holder of a bound identity sent: once
 // another account appears in its audit, only what arrived since this account
-// took it over counts, which is its first bind after the last entry of another
-// account. bound_at does not say that: every later bind rewrites it.
+// took it over counts, which is its first bind at or after the last entry of
+// another account. bound_at does not say that: every later bind rewrites it.
+// The audit holds whole seconds, so the order inside one second is unknown and
+// nothing counts before the second after that last entry. One aggregate, so the
+// cost does not grow with the square of the number of binds. Without such a
+// bind both aggregates are null and nothing counts.
 const sentWhileHeld = boundContributor + ` AND (NOT EXISTS (
 	SELECT 1 FROM account_binding_audit h WHERE h.contributor_id = b.contributor_id AND h.account_id <> $1::uuid)
-	OR o.received_at >= (SELECT min(m.occurred_at) FROM account_binding_audit m
-		WHERE m.contributor_id = b.contributor_id AND m.account_id = $1::uuid AND m.action = 'bind' AND NOT EXISTS (
-			SELECT 1 FROM account_binding_audit n WHERE n.contributor_id = m.contributor_id
-				AND n.account_id <> $1::uuid AND n.occurred_at >= m.occurred_at)))`
+	OR o.received_at >= (SELECT GREATEST(min(m.occurred_at), max(last.at) + interval '1 second')
+		FROM (SELECT max(n.occurred_at) AS at FROM account_binding_audit n
+				WHERE n.contributor_id = b.contributor_id AND n.account_id <> $1::uuid) last
+		JOIN account_binding_audit m ON m.contributor_id = b.contributor_id AND m.account_id = $1::uuid
+			AND m.action = 'bind' AND m.occurred_at >= last.at))`
 
 var accountLists = []accountList{
 	{"profile", "account", `'account_id', id, 'alias', alias, 'public_name', display_name, 'status', status, 'created_at', created_at`,

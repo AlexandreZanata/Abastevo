@@ -580,6 +580,37 @@ INSERT INTO community_observations (id, contributor_ref, client_submission_id, s
 	}
 }
 
+// The audit holds whole seconds, so a bind in the second of the earlier
+// holder's last entry is a takeover, counted from the next second on: what the
+// shared second holds may be the earlier holder's (B-BR-EXP-08).
+func TestAccountExportOfAContributorReboundInTheSameSecond(t *testing.T) {
+	_, pool := freshStore(t)
+	first, second := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+	if _, err := pool.Exec(context.Background(), strings.NewReplacer(
+		"{A}", first, "{B}", second, "{C}", exportID(1, 2), "{U}", exportID(3, 1),
+		"{V}", exportID(3, 2), "{W}", exportID(3, 3), "{S}", exportID(1, 5),
+		"{T}", "(date_trunc('second', now()) - interval '1 hour')",
+	).Replace(`
+UPDATE community_observations SET received_at = {T} + interval '500 milliseconds' WHERE contributor_ref = 'mine-1-ref';
+UPDATE account_binding_audit SET occurred_at = {T} - interval '1 hour' WHERE account_id = '{A}';
+DELETE FROM account_contributor_bindings WHERE account_id = '{A}';
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{U}', '{A}', '{C}', 'unbind', {T});
+INSERT INTO account_contributor_bindings (account_id, contributor_id, key_fingerprint, bound_at) VALUES ('{B}', '{C}', 'SECRET-fingerprint-1', {T});
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{V}', '{B}', '{C}', 'bind', {T});
+INSERT INTO community_observations (id, contributor_ref, client_submission_id, station_id, fuel_product, unit, amount_milli_brl, condition_kind, qualifier_key, policy_version, received_at)
+ VALUES ('{W}', 'mine-1-ref', 'SECRET-later', '{S}', 'GASOLINE_REGULAR', 'L', 6000, 'REGULAR', '', 'p', {T} + interval '1 second');`),
+		pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+	_, raw := buildExport(t, exportPorts(pool), second)
+	if !strings.Contains(string(raw), exportID(3, 3)) {
+		t.Error("an own observation is missing after a takeover in the same second")
+	}
+	if strings.Contains(string(raw), exportID(1, 8)) {
+		t.Error("the new account holds a price of the shared second")
+	}
+}
+
 // A build that never finished reads as failed after one hour, is not built any
 // more and does not use up the daily limit (B-BR-EXP-02, EXP-03).
 func TestAccountExportAbandonedRequestsFailAndCostNothing(t *testing.T) {
