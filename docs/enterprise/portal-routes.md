@@ -419,6 +419,28 @@ continue the weekly price history rules of
   leaves. It is on by default; the worker setting
   `ANPFUEL_ENTERPRISE_EXPORT_PRICE_HISTORY=false` turns it off. Off, or with no
   city figures, the export is the same as without the series.
+- **B-BR-HIST-18.** A page of one fuel in Brazil, a state or a city shows the
+  series of the newest 52 calendar weeks of the export, in every locale the page
+  has: a chart made on the server, without script or inline style, and the same
+  figures in text. The chart and text give the weekly mean of B-BR-HIST-14 for
+  the fuel in its page unit; the line breaks at every gap. The block says what
+  it counts (B-BR-HIST-16) and that it is not to be compared with the station
+  tables of the page. A place with fewer than two shown weeks in the window has
+  no block. Without the series section the pages are unchanged.
+- **B-BR-HIST-19.** `/precos/{fuel}/historico/` (Brazil) and
+  `/precos/{fuel}/{uf}/historico/` (a state), in Portuguese only, show the
+  series of up to 104 calendar weeks, in the fuel's page unit. A page exists
+  where the fuel page of the place exists and the place has at least two shown
+  weeks. It has the change of the weekly mean from 4, 12 and 52 weeks before the
+  newest shown week of the place (a week without figures is stated as such,
+  never replaced by a neighbour) and one table of months per year, newest
+  first. A week belongs to the month in which its survey starts. A month is the
+  sellers and summed prices of its shown weeks (mean as in B-BR-HIST-14, never
+  a mean of weekly means), with the lowest and highest price; a month without a
+  shown week is a gap. The page is `noindex,follow` and out of the sitemap with
+  fewer than 26 shown weeks; the verifier refuses an indexable one. The fuel,
+  fuel by state and fuel by city pages link to them. Without the series section
+  there are no such pages.
 
 ## Page fields (public allowlist)
 
@@ -522,25 +544,3 @@ continue the weekly price history rules of
 The prototype is isolated under `landing/prototype/` and is not part of
 `landing/scripts/build.mjs` or `dist/`. Removing it leaves the existing landing,
 guides, legal pages and store state untouched.
-- **B-BR-HIST-18.** A page of one fuel in Brazil, a state or a city shows the
-  series of the newest 52 calendar weeks of the export, in every locale the page
-  has: a chart made on the server, without script or inline style, and the same
-  figures in text. The chart and text give the weekly mean of B-BR-HIST-14 for
-  the fuel in its page unit; the line breaks at every gap. The block says what
-  it counts (B-BR-HIST-16) and that it is not to be compared with the station
-  tables of the page. A place with fewer than two shown weeks in the window has
-  no block. Without the series section the pages are unchanged.
-- **B-BR-HIST-19.** `/precos/{fuel}/historico/` (Brazil) and
-  `/precos/{fuel}/{uf}/historico/` (a state), in Portuguese only, show the
-  series of up to 104 calendar weeks, in the fuel's page unit. A page exists
-  where the fuel page of the place exists and the place has at least two shown
-  weeks. It has the change of the weekly mean from 4, 12 and 52 weeks before the
-  newest shown week of the place (a week without figures is stated as such,
-  never replaced by a neighbour) and one table of months per year, newest
-  first. A week belongs to the month in which its survey starts. A month is the
-  sellers and summed prices of its shown weeks (mean as in B-BR-HIST-14, never
-  a mean of weekly means), with the lowest and highest price; a month without a
-  shown week is a gap. The page is `noindex,follow` and out of the sitemap with
-  fewer than 26 shown weeks; the verifier refuses an indexable one. The fuel,
-  fuel by state and fuel by city pages link to them. Without the series section
-  there are no such pages.
