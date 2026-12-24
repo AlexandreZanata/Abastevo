@@ -33,36 +33,58 @@ the right value the panel shows **Segurança** in the menu after a login.
 
 1. Log in to the panel and open **Segurança** (`/admin/security/`). If the menu
    entry is missing, the server that answered has no key.
-2. Type your own backoffice key again and **Começar**, then add the shown key to the authenticator application (SHA-1,
-   6 digits, 30 seconds, the usual defaults). The key is shown once.
-3. Type the current code and **Confirmar**.
-4. Save the 10 recovery codes in the password manager. They are shown once and
-   each works once.
+2. Type your own backoffice key again and **Começar**. The page shows the
+   authenticator key and 10 recovery codes, both only now.
+3. Save the recovery codes in the password manager. They work after the
+   confirmation, each once.
+4. Add the shown key to the authenticator application (SHA-1, 6 digits, 30
+   seconds, the usual defaults), type the current code and **Confirmar**. If the
+   connection drops here, open **Segurança** again: it says whether the factor
+   is on.
 5. Before closing this tab, log in again in a private window: key, then code.
 
 Each person enrols only themselves. The owner's enrolment stays when the owner
-key is rotated. Sessions opened before the enrolment continue until they
-expire; **revoke all sessions** ends them.
+key is rotated. Confirming ends every other session of the same person, so
+whoever was logged in with the key alone is out.
 
 ## Day to day
 
 - Login asks for the key, then for the code. A recovery code works in the same
   field.
 - Five refused codes in 15 minutes block that person, a right code included,
-  until the oldest one leaves the window.
+  until the oldest one leaves the window. An unused recovery code still logs
+  in. Refusals at **Desativar** are counted apart and do not block login.
+- A code works once. Sending it again is refused without counting.
 - To turn it off for yourself: **Segurança**, type a code, **Desativar**.
 - `ops admin` commands need the code as a second line of the same pipe:
-  `printf '%s\n%s\n' "$ADMIN_KEY" "$CODE" | ... ops admin grants`.
+  `printf '%s\n%s\n' "$ADMIN_KEY" "$CODE" | ... ops admin grants`. Each command
+  logs in, so wait for a new code before the next one, or use a recovery code.
+  `abastevo` on the VPS asks for the code after the key.
 - Any script that logs in with a key alone stops working for an enrolled
   person, the staging validation script and publishing helpers included.
 - The audit shows `admin.second_factor.begin`, `.confirm`, `.refused`,
-  `.recovery_used`, `.disable` and `.reset`. Unexplained `.refused` rows mean
-  that someone has the key: rotate it.
+  `.required`, `.replayed`, `.recovery_used`, `.disable` and `.reset`.
+  `.required` is a right key sent without a code and `.replayed` a used code
+  sent again, each recorded once per address in 15 minutes. A normal login in
+  the panel writes `.required` too, so look for an address or a time that is not
+  yours. A wrong key typed at **Começar** is `admin.login.failed`.
+
+### A leaked key, or an enrolment that nobody recognises
+
+`.refused` rows, or `.required` from an unknown address, mean that someone has
+that person's key. Do both:
+
+1. Change the key: rotate the owner key, or issue a new invitation to a team
+   member. Both end that person's sessions.
+2. Remove the factor with `ops second-factor reset` (section 3), because it
+   survives a key change and may be the intruder's. It ends the sessions too.
+   Then enrol again.
 
 ## 3. Reset one person
 
-For a lost authenticator with no recovery codes left. It needs server access,
-not the server key, and removes the secret and the recovery codes.
+For a lost authenticator with no recovery codes left, or an enrolment that the
+person did not make. It needs server access, not the server key, removes the
+secret and the recovery codes and ends that person's sessions.
 
 ```sh
 kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
@@ -77,7 +99,7 @@ SELECT id, name, state FROM backoffice_members ORDER BY name;
 ```
 
 The key alone logs that person in until they enrol again. If the reset follows
-a lost or stolen device, also rotate that person's key and revoke all sessions.
+a lost or stolen device, also change that person's key.
 
 ## 4. Rollback
 
