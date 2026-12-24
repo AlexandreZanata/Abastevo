@@ -10,9 +10,30 @@ data class MapSearchResult(val name: String, val latitude: Double, val longitude
 
 data class MapRouteInfo(val distance: Double, val unit: String, val seconds: Int)
 
-data class MapCenter(val latitude: Double, val longitude: Double)
+data class MapCenter(val latitude: Double, val longitude: Double) {
+    /**
+     * A point that the map can show (B-BR-MAP-OPEN-01). Web Mercator ends at
+     * 85.06°. Before its first frame the native view is centred outside of it,
+     * at 88.26, 320.
+     */
+    val isOnMap: Boolean get() = latitude in -MAX_LATITUDE..MAX_LATITUDE && longitude in -180.0..180.0
 
-data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Int)
+    private companion object {
+        const val MAX_LATITUDE = 85.06
+    }
+}
+
+data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Int) {
+    val isOnMap: Boolean get() = MapCenter(latitude, longitude).isOnMap
+}
+
+/** The centre in an engine answer, or null while the engine has no real view. */
+internal fun readableCenter(answer: DoubleArray?): MapCenter? {
+    if (answer == null || answer.size != 2) return null
+    val center = MapCenter(answer[0], answer[1])
+    val unset = kotlin.math.abs(center.latitude) <= 1e-6 && kotlin.math.abs(center.longitude) <= 1e-6
+    return center.takeIf { it.isOnMap && !unset }
+}
 
 enum class GuidanceCameraAction { RECENTER, ORIENTATION, OVERVIEW, ZOOM_IN, ZOOM_OUT }
 

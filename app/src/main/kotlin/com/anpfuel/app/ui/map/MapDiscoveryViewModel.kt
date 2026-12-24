@@ -390,6 +390,18 @@ class MapDiscoveryViewModel @Inject constructor(
                 if (cached.isNotEmpty()) {
                     _ui.update { it.copy(cityLatitude = cityPoint?.latitude, cityLongitude = cityPoint?.longitude) }
                 }
+                // Without the server, the last known stations still say where the
+                // city is (B-BR-MAP-OPEN-01).
+                if (moveViewport && _ui.value.searchFocus == null && _ui.value.municipalityCode == code) {
+                    // A browsed neighbourhood is saved under the chosen city too.
+                    val pinned = cached.filter { it.municipalityCode == code }.bestPinnedStation()
+                    if (pinned != null) {
+                        moveCameraToCity(checkNotNull(pinned.latitude), checkNotNull(pinned.longitude))
+                    } else {
+                        // Nothing to show yet: choosing the city again may move.
+                        lastViewportCityCode = null
+                    }
+                }
                 // Pins and loading state belong to the newest fetch only.
                 if (gen != generation) return@launch
                 if (cached.isNotEmpty()) {
