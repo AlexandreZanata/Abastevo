@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
@@ -131,6 +132,14 @@ func TestAccountExportRunsUnderTheRuntimeRole(t *testing.T) {
 	if err := privacyapp.BuildAccountExport(context.Background(), ports, opened.Export.ID); err != nil {
 		t.Fatal("build under the runtime role:", err)
 	}
+
+	// The owner's erasure removes the ready copy under the runtime role.
+	ledger := ledgeradapters.NewStore(pool)
+	ledger.DiscardExports = privacyadapters.DiscardAccountExports
+	if err := ledger.EraseAll(context.Background(), mine.ID); err != nil {
+		t.Fatal("erasure under the runtime role:", err)
+	}
+	send("/v1/accounts/exports/download", mine, opened.Export.ID, http.StatusGone)
 
 	// Deleting the account removes the export under the runtime role.
 	raw := fmt.Appendf(nil, `{"family_id":%q,"access_token":%q}`, mine.FamilyID, mine.Access)

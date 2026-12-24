@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
+	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
 	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
@@ -766,5 +767,75 @@ func TestAccountExportLeavesOutInternalReportKeys(t *testing.T) {
 	_, raw := buildExport(t, exportPorts(pool), account)
 	if strings.Contains(string(raw), `"_`) {
 		t.Error("the document holds an internal key")
+	}
+}
+
+// The owner's own erasures leave no copy of what they removed: a ready export
+// answers 410, an open one fails and still counts for the daily limit, and
+// another account's export stays (B-BR-EXP-06).
+func TestAccountExportIsDiscardedByTheOwnersErasures(t *testing.T) {
+	for name, erase := range map[string]func(context.Context, *pgxpool.Pool, string) error{
+		"ledger": func(ctx context.Context, pool *pgxpool.Pool, account string) error {
+			store := ledgeradapters.NewStore(pool)
+			store.DiscardExports = DiscardAccountExports
+			return store.EraseAll(ctx, account)
+		},
+		"alerts": func(ctx context.Context, pool *pgxpool.Pool, account string) error {
+			store := alertsadapters.NewStore(pool)
+			store.DiscardExports = DiscardAccountExports
+			return store.EraseAll(ctx, account)
+		},
+		"contributor": func(ctx context.Context, pool *pgxpool.Pool, _ string) error {
+			id, err := jobs.NewUUIDv4()
+			if err != nil {
+				return err
+			}
+			_, _, err = NewStore(pool).RequestDeletion(ctx, domain.Request{
+				ID: id, ContributorID: exportID(1, 2), ContributorRef: "mine-1-ref", ClientSubmissionID: id,
+				Type: domain.TypeDeletion, Status: domain.StatusRequested, RequestedAt: time.Now(), PolicyVersion: "p",
+			}, "test", func(context.Context, pgx.Tx, string, []byte, string) error { return nil })
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, pool := freshStore(t)
+			ctx := context.Background()
+			mine, other := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+			p := exportPorts(pool)
+			ready, _ := buildExport(t, p, mine)
+			theirs, _ := buildExport(t, p, other)
+			open, _, err := application.RequestAccountExport(ctx, p, mine)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := erase(ctx, pool, mine); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := application.OpenAccountExport(ctx, p, mine, ready.ID); !errors.Is(err, domain.ErrExpired) {
+				t.Error("the ready export is still downloadable:", err)
+			}
+			if got, _, err := application.AccountExportStatus(ctx, p, mine, open.ID); err != nil || got.Status != "FAILED" {
+				t.Error("the open export goes on:", got.Status, err)
+			}
+			if err := application.BuildAccountExport(ctx, p, open.ID); err != nil {
+				t.Error("the job of a cancelled export fails:", err)
+			}
+			if _, parts := storedParts(t, pool, mine); parts != 0 {
+				t.Error("parts are left:", parts)
+			}
+			if _, err := application.OpenAccountExport(ctx, p, other, theirs.ID); err != nil {
+				t.Error("the export of another account was touched:", err)
+			}
+			if _, _, err := application.RequestAccountExport(ctx, p, mine); err != nil {
+				t.Fatal(err)
+			}
+			if err := erase(ctx, pool, mine); err != nil {
+				t.Fatal(err)
+			}
+			var limit domain.ExportLimitError
+			if _, _, err := application.RequestAccountExport(ctx, p, mine); !errors.As(err, &limit) {
+				t.Error("cancelled exports do not count:", err)
+			}
+		})
 	}
 }

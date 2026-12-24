@@ -1401,6 +1401,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}.RegisterRoutes(router)
 	ledgerStore := ledgeradapters.NewStore(pool.Underlying())
+	ledgerStore.DiscardExports = privacyadapters.DiscardAccountExports
 	ledgerStore.Paid = func(ctx context.Context, tx pgx.Tx, owner string) error {
 		if err := requireCapability(ctx, tx, owner, "professional.write"); err != nil {
 			if errors.Is(err, subscriptiondomain.ErrUnauthorized) {
@@ -1437,6 +1438,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}.RegisterRoutes(router)
 	alertsStore := alertsadapters.NewStore(pool.Underlying())
+	alertsStore.DiscardExports = privacyadapters.DiscardAccountExports
 	alertsStore.Paid = func(ctx context.Context, tx pgx.Tx, owner string) error {
 		if err := requireCapability(ctx, tx, owner, "professional.write"); err != nil {
 			if errors.Is(err, subscriptiondomain.ErrUnauthorized) {

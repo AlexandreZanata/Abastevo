@@ -23,6 +23,9 @@ const maxRules = 20
 type Store struct {
 	Pool *pgxpool.Pool
 	Paid func(context.Context, pgx.Tx, string) error
+	// DiscardExports removes, in the erasure's own transaction, the account
+	// export copies of what EraseAll erases; nil keeps none to remove.
+	DiscardExports func(context.Context, pgx.Tx, string) error
 	// Entitled is Paid without row locks, which the scan asks once per account
 	// before it reads the rules; nil falls back to Paid.
 	Entitled func(context.Context, pgx.Tx, string) error
@@ -337,6 +340,11 @@ func (s *Store) EraseAll(ctx context.Context, accountID string) error {
 	}
 	if err = query.PurgeAlertPushTokens(ctx, uid(accountID)); err != nil {
 		return errUnavailable()
+	}
+	if s.DiscardExports != nil {
+		if err = s.DiscardExports(ctx, tx, accountID); err != nil {
+			return errUnavailable()
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return errUnavailable()

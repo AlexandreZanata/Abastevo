@@ -97,6 +97,11 @@ func (s *Store) EraseAll(ctx context.Context, accountID string) error {
 	if _, err = query.SetLedgerConsent(ctx, q.SetLedgerConsentParams{AccountID: uid(accountID), Enabled: false, Mask: 7}); err != nil {
 		return errUnavailable()
 	}
+	if s.DiscardExports != nil {
+		if err = s.DiscardExports(ctx, tx, accountID); err != nil {
+			return errUnavailable()
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return errUnavailable()
 	}

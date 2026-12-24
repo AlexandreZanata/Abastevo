@@ -108,7 +108,14 @@ func (s *Store) RequestExport(ctx context.Context, r domain.Request, enqueue fun
 // job in a single transaction, converging retries like exports. The
 // reason travels in the job payload for the ledger rows.
 func (s *Store) RequestDeletion(ctx context.Context, r domain.Request, reason string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, bool, error) {
-	return s.requestIntent(ctx, r, "privacy-erasure", erasurePayload(r.ID, reason), "privacy-erasure:"+r.ID, enqueue)
+	return s.requestIntent(ctx, r, "privacy-erasure", erasurePayload(r.ID, reason), "privacy-erasure:"+r.ID,
+		func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
+			// A ready account export must not outlive the data (B-BR-EXP-06).
+			if err := discardBoundExports(ctx, tx, r.ContributorID); err != nil {
+				return err
+			}
+			return enqueue(ctx, tx, kind, payload, dedupe)
+		})
 }
 
 func (s *Store) requestIntent(ctx context.Context, r domain.Request, kind string, payload []byte, dedupe string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, bool, error) {
