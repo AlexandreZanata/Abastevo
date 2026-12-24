@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import cli
+from texts import node, renewed, unequal, value
 
 HOME = "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
 SWIFT = "iosApp/Sources/AnpFuelShell/HomeView.swift"
@@ -301,6 +302,29 @@ class Texts(Repository):
         self.passes()
         self.texts({**TEXTS, "home_open": ("%1$d stations", "%1$d postos")}, {**TEXTS, "home_open": ("%2$@ stations", "%2$@ postos")})
         self.fails("home_open")
+
+    def test_a_number_with_separators_is_the_same_text_and_swift_gets_a_format_that_it_knows(self):
+        self.texts({**TEXTS, "home_open": ("%,d stations of %2$,d", "%,d postos de %2$,d")},
+                   {**TEXTS, "home_open": ("%lld stations of %2$lld", "%lld postos de %2$lld")})
+        self.passes()
+        self.texts({**TEXTS, "home_open": ("%,d places", "%,d lugares")}, {**TEXTS, "home_open": ("%lld stations", "%lld postos")})
+        self.fails("home_open")
+        self.run_tool("texts", "--write")
+        found = json.loads((self.root / "iosApp/Sources/AnpFuelShell/Localizable.xcstrings").read_text())["strings"]
+        self.assertEqual("%lld lugares", found["android.home_open"]["localizations"]["pt-BR"]["stringUnit"]["value"])
+        self.passes()
+
+    def test_ios_may_say_zero_with_the_words_that_android_uses_for_many(self):
+        # Portuguese counts zero as one, so Android asks for "other" in code and iOS needs the form "zero".
+        android = {"one": "%lld moeda", "other": "%lld moedas"}
+        self.assertEqual({}, unequal({"coins": {"pt-BR": android}}, {"android.coins": {"pt-BR": {"zero": "%lld moedas", **android}}}))
+        self.assertEqual({"coins": ["pt-BR"]}, unequal({"coins": {"pt-BR": android}}, {"android.coins": {"pt-BR": {"zero": "nada", **android}}}))
+        self.assertEqual({"coins": ["pt-BR"]}, unequal({"coins": {"pt-BR": android}}, {"android.coins": {"pt-BR": {"zero": "%lld moedas"}}}))
+        before = node({"zero": "%lld moedas", "one": "%lld moeda", "other": "%lld moedas"})
+        self.assertEqual({"zero": "%lld pontos", "one": "%lld ponto", "other": "%lld pontos"},
+                         value(node(renewed(before, {"one": "%lld ponto", "other": "%lld pontos"}))))
+        self.assertEqual("%lld pontos", renewed(before, "%lld pontos"))
+        self.assertEqual(android, renewed(None, android))
 
     def test_a_text_that_swift_starts_to_use_is_copied_in_every_language(self):
         self.texts(TEXTS | {"home_new": ("%1$d new", "%1$d novos")}, ios=TEXTS)

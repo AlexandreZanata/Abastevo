@@ -18,7 +18,8 @@ def plain(text):
         text = re.sub(r"\s*\n\s*", " ", text)
     text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), text)
     text = re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m[1], m[1]), text)
-    return re.sub(r"%(\d+\$)?([sd])", lambda m: "%" + (m[1] or "") + ("@" if m[2] == "s" else "lld"), text)
+    # Java groups the digits with a comma in the format; Swift has no such flag and groups the number itself.
+    return re.sub(r"%(\d+\$)?(s|,?d)", lambda m: "%" + (m[1] or "") + ("@" if m[2] == "s" else "lld"), text)
 
 
 def android(tree, languages):
@@ -80,13 +81,28 @@ def places(text):
     return text and re.sub(r"%(\d+\$)?(lld|@)", r"%\1@", text)
 
 
+def without_zero(entry, text):
+    """Android has no form for zero in most languages. iOS may add one with the words of "other"."""
+    if isinstance(entry, dict) and isinstance(text, dict) and "zero" not in text and entry.get("zero") == entry.get("other"):
+        return {quantity: part for quantity, part in entry.items() if quantity != "zero"}
+    return entry
+
+
+def renewed(before, text):
+    """The Android text for the catalog, with the form for zero that iOS had."""
+    kept = value(before) if before else None
+    if isinstance(kept, dict) and "zero" in kept and isinstance(text, dict) and "other" in text:
+        return {"zero": text["other"], **text}
+    return text
+
+
 def unequal(resources, catalog):
     """{name: languages} of the iOS copies that no longer hold the Android text."""
     found = {}
     for key, entry in catalog.items():
         name = key.removeprefix(KEY)
         if key.startswith(KEY) and name in resources:
-            languages = [x for x, text in resources[name].items() if places(entry.get(x)) != places(text)]
+            languages = [x for x, text in resources[name].items() if places(without_zero(entry.get(x), text)) != places(text)]
             if languages:
                 found[name] = languages
     return found
@@ -121,6 +137,7 @@ def copy(root, resources, names):
                 rows.insert(list(strings).index(max(before)) + 1 if before else 0, (KEY + name, {"extractionState": "manual", "localizations": {}}))
                 strings.clear()
                 strings.update(rows)
-            strings[KEY + name]["localizations"].update({x: node(text) for x, text in resources[name].items()})
+            localizations = strings[KEY + name]["localizations"]
+            localizations.update({x: node(renewed(localizations.get(x), text)) for x, text in resources[name].items()})
         if chosen:
             file.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
