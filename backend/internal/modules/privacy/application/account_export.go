@@ -131,12 +131,17 @@ func BuildAccountExport(ctx context.Context, p AccountExportPorts, id string) er
 	if err == nil {
 		return nil
 	}
-	discard := p.Store.Discard(ctx, id, attempt)
+	// A cancelled build still removes its own parts.
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), accountCleanupTimeout)
+	defer cancel()
+	discard := p.Store.Discard(cleanup, id, attempt)
 	if errors.Is(err, domain.ErrExportGone) {
 		return discard
 	}
 	return errors.Join(err, discard)
 }
+
+const accountCleanupTimeout = 5 * time.Second
 
 // accountTrailerBytes is kept free for the closing lists.
 const accountTrailerBytes = 8 << 10

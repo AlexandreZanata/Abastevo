@@ -301,7 +301,7 @@ never to make a failing test pass. Executable mirror:
   login route has an explicit retirement verdict. Legacy key sign-up and
   existing provider linking remain compatible.
 
-## Server account data export (B-BR-EXP-01…10 / BUC-A04)
+## Server account data export (B-BR-EXP-01…11 / BUC-A04)
 
 The server can produce one JSON document with the data of one account (LGPD
 access right). It is off unless `ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`; while
@@ -334,6 +334,10 @@ off, the routes do not exist. The signed contributor export of BUC-007
 - **EXP-10** Each list holds at most 20 000 entries and the document at most
   32 MiB. A list cut by a limit is named in `capped`. Data the document does
   not carry is named in `not_included` and can be asked from support.
+- **EXP-11** A download is not cut by the request time limit: the client has
+  10 seconds for each part. If the bytes are removed or the account is deleted
+  meanwhile, the answer ends shorter than its declared length, so it is never
+  taken for a complete document.
 
 ## Native iOS account data export
 

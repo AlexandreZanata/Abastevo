@@ -22,7 +22,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
-// registerAccountExport mounts the account data export (B-BR-EXP-01…10).
+// registerAccountExport mounts the account data export (B-BR-EXP-01…11).
 // Off by default: the routes then do not exist.
 func registerAccountExport(r chi.Router, cfg config.Config, pool *pgxpool.Pool, accounts *account.Service) {
 	if !cfg.AccountExportEnabled {

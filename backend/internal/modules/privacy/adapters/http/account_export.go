@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"mime"
@@ -145,7 +146,9 @@ func (h AccountExportHandler) status(w http.ResponseWriter, r *http.Request) {
 
 // download sends the stored parts one at a time, so neither memory nor a
 // database connection is held while a slow client reads. A part that is gone
-// midway leaves the answer shorter than its declared length.
+// midway leaves the answer shorter than its declared length. After the first
+// part the request time limit no longer applies; each part has its own
+// (B-BR-EXP-11).
 func (h AccountExportHandler) download(w http.ResponseWriter, r *http.Request) {
 	account, dto, ok := h.owner(w, r)
 	if !ok {
@@ -187,8 +190,16 @@ func (h AccountExportHandler) download(w http.ResponseWriter, r *http.Request) {
 		if seq++; seq == got.Chunks {
 			return
 		}
-		if part, err = h.Ports.Store.Chunk(r.Context(), got, seq); err != nil {
+		if part, err = h.nextPart(r.Context(), got, seq); err != nil {
 			return
 		}
 	}
+}
+
+// nextPart reads one later part. A client that went away is noticed by the
+// next write, not by this context.
+func (h AccountExportHandler) nextPart(ctx context.Context, e privacydomain.AccountExport, seq int) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accountExportPartDeadline)
+	defer cancel()
+	return h.Ports.Store.Chunk(ctx, e, seq)
 }

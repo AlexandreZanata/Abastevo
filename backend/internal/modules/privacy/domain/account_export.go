@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Account data export (B-BR-EXP-01…10): the document of one account, built in
+// Account data export (B-BR-EXP-01…11): the document of one account, built in
 // parts and downloadable for DownloadTTL. It is a record of its own; the
 // signed contributor export of BUC-007 keeps privacy_requests.
 const (

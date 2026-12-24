@@ -47,7 +47,10 @@ func (f *fakeAccountExports) Finish(_ context.Context, r domain.AccountExport) e
 	f.request, f.finished = r, true
 	return nil
 }
-func (f *fakeAccountExports) Discard(context.Context, string, string) error {
+func (f *fakeAccountExports) Discard(ctx context.Context, _, _ string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	f.chunks = nil
 	return nil
 }
@@ -150,6 +153,41 @@ func TestBuildAccountExportStopsWhenTheAccountIsGone(t *testing.T) {
 	if store.finished || len(store.chunks) != 0 {
 		t.Fatal("bytes survived the erasure")
 	}
+}
+
+// A worker that stops mid-build still removes what it wrote, and the job stays
+// failed so another delivery builds again.
+func TestBuildAccountExportDropsItsPartsWhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store := &fakeAccountExports{request: domain.AccountExport{ID: "export-1", AccountID: "account-1", Status: domain.StatusRequested}}
+	source := &fakeSource{size: 200, rows: map[string]int{"ledger.records": 4000}}
+	p := AccountExportPorts{NewID: func() (string, error) { return "attempt-1", nil }, Store: store,
+		Source: cancellingSource{source, func() {
+			if len(store.chunks) > 0 {
+				cancel()
+			}
+		}}}
+	if err := BuildAccountExport(ctx, p, "export-1"); !errors.Is(err, context.Canceled) {
+		t.Fatal("cancelled build", err)
+	}
+	if store.finished || len(store.chunks) != 0 {
+		t.Fatal("parts left behind", len(store.chunks))
+	}
+}
+
+// cancellingSource runs a hook before each page and then honors the context.
+type cancellingSource struct {
+	*fakeSource
+	before func()
+}
+
+func (s cancellingSource) Page(ctx context.Context, account, section, list string, after []string, limit int) ([]json.RawMessage, []string, error) {
+	s.before()
+	if ctx.Err() != nil {
+		return nil, nil, ctx.Err()
+	}
+	return s.fakeSource.Page(ctx, account, section, list, after, limit)
 }
 
 func TestOpenAccountExportRefusesWhatIsNotReady(t *testing.T) {
