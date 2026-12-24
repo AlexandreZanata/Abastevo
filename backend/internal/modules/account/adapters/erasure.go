@@ -3,10 +3,11 @@ package adapters
 import (
 	"context"
 	"errors"
+	"time"
+
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/account"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/jackc/pgx/v5"
-	"time"
 )
 
 func (s *PGStore) ClaimErasure(ctx context.Context, nonce string, now int64) (application.ErasureClaim, bool, error) {
