@@ -334,7 +334,8 @@ The signed contributor export of BUC-007
   the documents already made in that transaction: a ready one answers `410` and
   its bytes are removed, an open one is `FAILED` and counts for EXP-03. The end
   of the identity's erasure does it again, for a document made in between. Both
-  reach every account that holds or held the identity. This
+  reach the account that holds the identity and, for what it asked for before it
+  let the identity go, each earlier holder. This
   also happens with the switch off. A single cloud record erased stays in a
   ready copy for its 24 hours.
 - **EXP-07** Every answer is `no-store`.
@@ -347,8 +348,9 @@ The signed contributor export of BUC-007
   account's last entry, because the audit holds whole seconds. Where an earlier
   holder has no recorded release, only what arrived since this account's latest
   bind is certain. Such an identity shows neither its first day nor its trust.
-  What it sent while no account held it counts as this account's: the server
-  cannot know who used the device without an account.
+  What it sent between two holders is in nobody's document. If no other account
+  ever held the identity, what it sent before the first bind counts as this
+  account's.
   `coins` gives what the program keeps about the account
   ([B-BR-COIN-20](../product/community/coins.md)): the membership with the
   balance, the time each installation was first seen, the ledger and the visits

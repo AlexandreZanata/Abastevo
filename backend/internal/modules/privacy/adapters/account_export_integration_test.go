@@ -1051,6 +1051,28 @@ func TestAccountExportDoesNotOutliveTheErasureOfAnIdentity(t *testing.T) {
 	}
 }
 
+// A document asked for after the account let the identity go has nothing of it,
+// so the erasure by a later holder neither removes it nor spends the daily
+// limit of the earlier one (B-BR-EXP-03, B-BR-EXP-06).
+func TestErasureOfAnIdentitySparesTheLaterExportsOfAnEarlierHolder(t *testing.T) {
+	_, pool := freshStore(t)
+	ctx, store, p := context.Background(), NewStore(pool), exportPorts(pool)
+	mine := seedExportOwner(t, pool, 1)
+	if _, err := pool.Exec(ctx, `UPDATE account_binding_audit SET occurred_at = now() - interval '2 hours' WHERE account_id = $1`, mine); err != nil {
+		t.Fatal(err)
+	}
+	if err := accountadapters.NewPGStore(pool).UnbindContributor(ctx, mine, exportID(1, 2), exportID(3, 1), time.Now().Add(-time.Hour).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	ready, _ := buildExport(t, p, mine)
+	if _, err := store.PurgeOwnerArchives(ctx, exportID(1, 2)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := application.OpenAccountExport(ctx, p, mine, ready.ID); err != nil {
+		t.Error("the later document of the earlier holder is gone:", err)
+	}
+}
+
 // The first day and the trust of an identity that another account also held
 // tell about that account, so they stay out (B-BR-EXP-08, B-BR-EXP-09).
 func TestAccountExportOfATakenIdentityTellsNothingAboutTheEarlierHolder(t *testing.T) {
