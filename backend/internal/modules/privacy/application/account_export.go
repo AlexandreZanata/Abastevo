@@ -57,6 +57,8 @@ var accountDataNotIncluded = []string{
 	"station_ratings_and_comments", "public_contributor_and_driver_profiles", "driver_private_records",
 	"station_claims_and_representations", "charging_contributions", "quality_reports", "safety_blocks_and_reports",
 	"notifications", "organization_records", "payments_and_product_billing", "evidence_photos", "training_consent",
+	"station_corrections_and_suggestions", "price_report_votes", "revendas_publications", "commercial_api_workspaces",
+	"trust_history", "contributor_privacy_requests", "staff_records",
 }
 
 func (p AccountExportPorts) now() time.Time {

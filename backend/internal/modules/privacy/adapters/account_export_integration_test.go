@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -605,4 +606,112 @@ func TestAccountExportAbandonedRequestsFailAndCostNothing(t *testing.T) {
 			t.Fatal("an abandoned request was built", parts)
 		}
 	}
+}
+
+// Every table that points at an account or a contributor is carried by the
+// document, named as not included, or listed here as holding no data a person
+// wrote or did (B-BR-EXP-10). A new table has to be placed in one of the three.
+func TestAccountExportAccountsForEveryOwnerTable(t *testing.T) {
+	_, pool := freshStore(t)
+	account := seedExportOwner(t, pool, 1)
+	_, raw := buildExport(t, exportPorts(pool), account)
+	var document struct {
+		Missing []string `json:"not_included"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatal(err)
+	}
+	exported := map[string]bool{}
+	for _, list := range accountLists {
+		fields := strings.Fields(list.from)
+		for i, word := range fields {
+			if i == 0 || fields[i-1] == "JOIN" {
+				exported[word] = true
+			}
+		}
+	}
+	rows, err := pool.Query(context.Background(), `SELECT DISTINCT table_name::text FROM information_schema.columns c
+		JOIN information_schema.tables t USING (table_schema, table_name)
+		WHERE t.table_type = 'BASE TABLE' AND table_schema = 'public' AND column_name ~ 'account|contributor' ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(tables) == 0 {
+		t.Fatal(err)
+	}
+	for _, table := range tables {
+		group, named := notIncludedGroup(table)
+		switch {
+		case exported[table] || technicalOwnerTables[table] != "":
+		case !named:
+			t.Errorf("%s: neither exported, named as not included nor classed as technical", table)
+		case !slices.Contains(document.Missing, group):
+			t.Errorf("%s: not_included does not name %q", table, group)
+		}
+	}
+}
+
+// technicalOwnerTables hold credentials, which never leave, or bookkeeping of
+// the server about records that are exported or named.
+var technicalOwnerTables = map[string]string{
+	"account_erasure_intents": "erasure queue", "account_erasure_requests": "erasure queue",
+	"account_export_requests": "the export itself", "account_provider_grants": "provider secrets",
+	"alert_operations": "idempotency receipts", "ledger_operations": "idempotency receipts",
+	"cloud_changes": "sync log", "cloud_device_revocations": "sync log", "cloud_erased_ids": "sync tombstones",
+	"cloud_operations": "idempotency receipts", "cloud_restores": "sync bookkeeping",
+	"forum_changes": "change feed", "identity_idempotency": "idempotency receipts", "identity_keys": "device keys",
+	"subscription_operations": "idempotency receipts", "subscription_retired_tokens": "token digests",
+	"subscription_verification_slots": "rate window",
+}
+
+var notIncludedTables = map[string]string{
+	"account_notifications": "notifications",
+	"backoffice_members":    "staff_records", "staff_assignments": "staff_records",
+	"charging_helpfulness_votes": "charging_contributions", "charging_observation_commands": "charging_contributions",
+	"charging_observation_reports": "charging_contributions", "charging_observations": "charging_contributions",
+	"commercial_api_checkouts": "commercial_api_workspaces", "commercial_api_terms_acceptances": "commercial_api_workspaces",
+	"commercial_api_workspaces": "commercial_api_workspaces",
+	"community_confirmations":   "price_report_votes", "community_disputes": "price_report_votes",
+	"community_helpfulness_votes":     "price_report_votes",
+	"community_driver_aliases":        "public_contributor_and_driver_profiles",
+	"community_driver_photo_removals": "public_contributor_and_driver_profiles",
+	"community_driver_photos":         "public_contributor_and_driver_profiles",
+	"contributor_claims":              "public_contributor_and_driver_profiles",
+	"contributor_github_links":        "public_contributor_and_driver_profiles",
+	"contributor_links":               "public_contributor_and_driver_profiles",
+	"contributor_profile_edits":       "public_contributor_and_driver_profiles",
+	"contributor_profiles":            "public_contributor_and_driver_profiles",
+	"community_driver_photo_reports":  "safety_blocks_and_reports",
+	"community_user_blocks":           "safety_blocks_and_reports", "community_user_reports": "safety_blocks_and_reports",
+	"community_photo_captures": "evidence_photos", "evidence_sessions": "evidence_photos",
+	"company_web_sessions": "organization_records",
+	"feedback_comments":    "station_ratings_and_comments", "feedback_ratings": "station_ratings_and_comments",
+	"feedback_votes":  "station_ratings_and_comments",
+	"pauta_checkouts": "payments_and_product_billing", "pauta_selections": "payments_and_product_billing",
+	"premium_ad_tickets":      "payments_and_product_billing",
+	"privacy_deletion_ledger": "contributor_privacy_requests", "privacy_requests": "contributor_privacy_requests",
+	"profile_claims": "station_claims_and_representations", "representation_grants": "station_claims_and_representations",
+	"station_announced_prices": "station_claims_and_representations", "station_promotions": "station_claims_and_representations",
+	"quality_report_commands": "quality_reports", "quality_reports": "quality_reports",
+	"revendas_brands": "revendas_publications", "revendas_checkouts": "payments_and_product_billing",
+	"revendas_proposals":  "revendas_publications",
+	"station_corrections": "station_corrections_and_suggestions",
+	"station_suggestions": "station_corrections_and_suggestions",
+	"trust_decisions":     "trust_history",
+}
+
+func notIncludedGroup(table string) (string, bool) {
+	if group, ok := notIncludedTables[table]; ok {
+		return group, true
+	}
+	for prefix, group := range map[string]string{
+		"driver_": "driver_private_records", "org_": "organization_records", "payment_": "payments_and_product_billing",
+		"privacy_training_": "training_consent",
+	} {
+		if strings.HasPrefix(table, prefix) {
+			return group, true
+		}
+	}
+	return "", false
 }
