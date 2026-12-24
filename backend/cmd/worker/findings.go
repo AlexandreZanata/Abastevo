@@ -11,10 +11,29 @@ import (
 )
 
 // findingWorkerHandlers composes the detection of operational findings
-// (B-BR-EMP-661) with the enterprise switch; it needs only the ordinary
-// runtime pool and runs on the general dispatcher.
+// (B-BR-EMP-661) and the escalation of the overdue ones (B-BR-EMP-851) with the
+// enterprise switch; both need only the ordinary runtime pool and run on the
+// general dispatcher.
 func findingWorkerHandlers(enabled bool, pool *pgxpool.Pool) ([]jobs.Handler, error) {
-	return enterprisesuite.FindingHandlers(enterprisesuite.Options{Enabled: enabled, Pool: pool})
+	o := enterprisesuite.Options{Enabled: enabled, Pool: pool}
+	detection, err := enterprisesuite.FindingHandlers(o)
+	if err != nil {
+		return nil, err
+	}
+	escalation, err := enterprisesuite.FindingEscalationHandlers(o)
+	if err != nil {
+		return nil, err
+	}
+	return append(detection, escalation...), nil
+}
+
+// findingEscalationSchedule looks once a day for findings that nobody took.
+func findingEscalationSchedule(enabled bool) jobs.Schedule {
+	return jobs.Schedule{
+		Name: "org-finding-escalation-daily", Kind: intelpg.FindingEscalationKind, Version: 1,
+		Interval: 24 * time.Hour, Enabled: enabled, Reason: "unattended company work disabled by configuration",
+		Build: func(string) map[string]any { return map[string]any{"version": 1} },
+	}
 }
 
 // findingDetectionSchedule looks every hour for companies whose fuelings or

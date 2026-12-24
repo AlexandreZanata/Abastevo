@@ -77,8 +77,15 @@ func (w FindingDetector) Handle(ctx context.Context, job jobs.Job) error {
 	if httpapi.DecodeJSON(job.Payload, &payload) != nil || payload.Version != 1 {
 		return app.ErrInvalid
 	}
+	return eachActiveCompany(ctx, w.Pool, w.company)
+}
+
+// eachActiveCompany runs one unit of work per active company. One company's
+// failure never holds back the others; the retry finds nothing new in the ones
+// that finished.
+func eachActiveCompany(ctx context.Context, pool *pgxpool.Pool, work func(context.Context, kernel.OrgScope) error) error {
 	// organizations is hidden from an unscoped role; the index is not.
-	rows, err := w.Pool.Query(ctx, `SELECT org_id::text FROM org_platform_index WHERE state='ACTIVE' ORDER BY org_id`)
+	rows, err := pool.Query(ctx, `SELECT org_id::text FROM org_platform_index WHERE state='ACTIVE' ORDER BY org_id`)
 	if err != nil {
 		return app.ErrUnavailable
 	}
@@ -88,24 +95,23 @@ func (w FindingDetector) Handle(ctx context.Context, job jobs.Job) error {
 	}
 	var failed error
 	for _, raw := range companies {
-		// One company's failure never holds back the others; the retry finds
-		// nothing new in the ones that finished.
-		if err := w.company(ctx, raw); err != nil {
+		id, err := kernel.ParseOrgID(raw)
+		if err != nil {
+			return app.ErrInvalid
+		}
+		scope, err := kernel.NewOrgScope(id)
+		if err != nil {
+			return app.ErrInvalid
+		}
+		if err := work(ctx, scope); err != nil {
 			failed = errors.Join(failed, err)
 		}
 	}
 	return failed
 }
 
-func (w FindingDetector) company(ctx context.Context, raw string) error {
-	id, err := kernel.ParseOrgID(raw)
-	if err != nil {
-		return app.ErrInvalid
-	}
-	scope, err := kernel.NewOrgScope(id)
-	if err != nil {
-		return app.ErrInvalid
-	}
+func (w FindingDetector) company(ctx context.Context, scope kernel.OrgScope) error {
+	raw := scope.OrgID().String()
 	return database.WithOrgTx(ctx, w.Pool, scope, func(tx pgx.Tx) error {
 		q, now := intelligence.New(tx), w.Now().UTC()
 		last, err := q.LastFindingRun(ctx, raw)
@@ -143,8 +149,7 @@ func (w FindingDetector) company(ctx context.Context, raw string) error {
 }
 
 // tell writes one audit event for the run and asks for one notice per person
-// who decides findings. The audit log has no system actor (EDR-193): the event
-// carries the first of those people and an action that only this job uses.
+// who decides findings.
 func (w FindingDetector) tell(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, run string, raised int) error {
 	people, err := intelligence.New(tx).FindingResponsibles(ctx, intelligence.FindingResponsiblesParams{OrgID: scope.OrgID().String(), Roles: w.Roles})
 	if err != nil {
@@ -153,23 +158,38 @@ func (w FindingDetector) tell(ctx context.Context, tx pgx.Tx, scope kernel.OrgSc
 	if len(people) == 0 {
 		return nil
 	}
+	return announcement{batch: run, count: raised, name: findingsNotice, action: findingRunAudit, targetType: "findingrun", targetID: run,
+		key: "findings", digest: "intelligence.finding-run.v1"}.send(ctx, tx, scope, w.Audit, w.Notices, people)
+}
+
+// announcement is one batch of findings told to people, with its audit event.
+type announcement struct {
+	batch, name, action, targetType, targetID, key, digest string
+	count                                                  int
+}
+
+// send writes the audit event and the notices in the caller's transaction. The
+// audit log has no system actor (EDR-193): the event carries the first of the
+// people and an action that only its job uses.
+func (a announcement) send(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, trail findingAudit, notices findingNotices, people []intelligence.FindingResponsiblesRow) error {
 	members := make([]string, len(people))
 	for i, p := range people {
 		members[i] = p.MembershipID
 	}
-	sum := sha256.Sum256([]byte("intelligence.finding-run.v1:" + scope.OrgID().String() + ":" + run + ":" + strconv.Itoa(raised)))
-	record := audit.Event{OperationID: run, ActorID: people[0].AccountID, Action: findingRunAudit, TargetType: "findingrun", TargetID: run, RequestHash: hex.EncodeToString(sum[:])}
-	source := event.Event{ID: run, Name: findingsNotice, TargetType: "findingrun", TargetID: run, Revision: 1}
-	_, err = w.Audit.RecordChangeTx(ctx, tx, scope, record, func(ctx context.Context, tx pgx.Tx) error {
+	count := strconv.Itoa(a.count)
+	sum := sha256.Sum256([]byte(a.digest + ":" + scope.OrgID().String() + ":" + a.batch + ":" + count))
+	record := audit.Event{OperationID: a.batch, ActorID: people[0].AccountID, Action: a.action, TargetType: a.targetType, TargetID: a.targetID, RequestHash: hex.EncodeToString(sum[:])}
+	source := event.Event{ID: a.batch, Name: a.name, TargetType: a.targetType, TargetID: a.targetID, Revision: 1}
+	_, err := trail.RecordChangeTx(ctx, tx, scope, record, func(ctx context.Context, tx pgx.Tx) error {
 		var requests []notice.Request
 		for recipients := range slices.Chunk(members, notice.MaxRecipients) {
-			requests = append(requests, notice.Request{Key: "findings:" + run + ":" + strconv.Itoa(len(requests)), Kind: findingsNotice, Template: findingsNotice,
-				Params: map[string]string{"count": strconv.Itoa(raised)}, Recipients: recipients})
+			requests = append(requests, notice.Request{Key: a.key + ":" + a.batch + ":" + strconv.Itoa(len(requests)), Kind: a.name, Template: a.name,
+				Params: map[string]string{"count": count}, Recipients: recipients})
 		}
-		if _, err := w.Notices.RequestTx(ctx, tx, scope, source, requests); err != nil {
+		if _, err := notices.RequestTx(ctx, tx, scope, source, requests); err != nil {
 			return err
 		}
-		return w.Notices.Dispatch(ctx, scope, tx, source)
+		return notices.Dispatch(ctx, scope, tx, source)
 	})
 	return err
 }

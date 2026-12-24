@@ -142,6 +142,9 @@ type Options struct {
 	// with identity quotas (SEC02-B). Per-client network budgets bill the
 	// address it resolves; empty trusts nothing and bills the socket peer.
 	TrustedProxies []netip.Prefix
+	// ScheduledWork offers the notice kinds of the unattended company work
+	// (B-BR-EMP-850).
+	ScheduledWork bool
 }
 
 // CapabilityCodes are the organization capabilities this composition
@@ -804,6 +807,9 @@ func Register(router chi.Router, o Options) error {
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
 	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
+	if o.ScheduledWork {
+		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
+	}
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())
 	}
