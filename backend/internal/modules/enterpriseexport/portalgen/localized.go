@@ -269,6 +269,7 @@ type localizedPage struct {
 	NoPrices          bool
 	Insights          bool
 	Tables            []localizedTable
+	Trend             *trendView
 	Notes             []localizedNote
 	Lead              string
 	Reading           string
@@ -457,6 +458,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		if len(page.National) > 0 {
 			p.addFuelReading(&data, page.National[0], p.text("data.country"), len(page.States), page.Comparison)
 		}
+		data.Trend = p.trend(p.portalLocale, trendBrazil, p.text("data.country"), page.Code)
 		data.addTable(p.prices(page.National, "", ""))
 		data.addTable(p.geo("section.states", page.States))
 		data.addTable(p.geo("section.cities", page.Cities))
@@ -465,6 +467,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		if module := p.parityModule(page.Code); len(module.Links) > 0 {
 			data.appendModule(p.text("section.related"), p.localizedLink(p.text("ratio.link"), module.Links[0].Href))
 		}
+		p.addFamilyGuides(&data, []string{page.Code})
 	case statePage:
 		data.Lead = p.text("price.stateLead", "place", placeLabel(page.Name, page.UF))
 		data.addRankings(p, page.Rankings, "ranking.emptyState")
@@ -474,18 +477,24 @@ func (p localizedPortal) write(source localizedSource) error {
 		p.addMunicipalities(&data, page.Municipalities, page.NoDataCities)
 		data.NoPrices = len(page.Summaries) == 0
 		p.addDirectory(&data, false)
+		p.addFamilyGuides(&data, rowFuels(page.Summaries))
 	case municipalityPage:
 		p.addCity(&data, page)
+		p.addFamilyGuides(&data, rowFuels(page.Summaries))
 	case fuelAreaPage:
 		if len(page.Summary) > 0 {
 			p.addFuelReading(&data, page.Summary[0], ufName(strings.ToUpper(source.area)), 0, page.Comparison)
 		}
 		data.addRankings(p, page.Rankings, "")
+		if uf := strings.ToUpper(source.area); len(page.Summary) > 0 {
+			data.Trend = p.trend(p.portalLocale, uf, ufName(uf), page.Summary[0].Code)
+		}
 		data.addTable(p.prices(page.Summary, "", ""))
 		data.addTable(p.geo("section.cities", page.Cities))
 		data.addTable(p.history(page.History))
 		data.addTable(p.priorSurvey(page.Summary, analytics.LevelState, strings.ToUpper(source.area)))
 		p.addFuelStateLinks(&data, source)
+		p.addFamilyGuides(&data, rowFuels(page.Summary))
 	case dadosPage:
 		node = p.downloads(&data, page)
 		p.addDirectory(&data, true)

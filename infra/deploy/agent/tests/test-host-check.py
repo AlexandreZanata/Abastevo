@@ -42,8 +42,11 @@ def pod(name="abastevo-temp-api-7d9f-x2x", app="abastevo-temp-api", owner="Repli
                        "containerStatuses": [{"name": container, "state": state, "lastState": last}]}}
 
 
-def exposition(served=0, failed=0, probes=0, dealer=0):
+def exposition(served=0, failed=0, probes=0, dealer=0, refused=None):
+    """refused: {(cause, kind): total}; a series appears with its first refusal."""
     return "\n".join((
+        *(f'http_refused_total{{cause="{cause}",kind="{kind}"}} {count}'
+          for (cause, kind), count in (refused or {}).items()),
         "# TYPE http_requests_total counter",
         f'http_requests_total{{class="2xx",method="GET",route="/v1/stations"}} {served}',
         f'http_requests_total{{class="5xx",method="GET",route="/v1/stations/{{id}}"}} {failed}',
@@ -303,7 +306,7 @@ class Rules(Base):
         self.host.kubectl_code = 1
         self.write("proc/mounts", "/dev/sda1 / ext4 rw,discard 0 0\n")
         rules = self.rules()
-        self.assertEqual(rules["check_failed"]["key"], "cronjobs,pods,api_errors")
+        self.assertEqual(rules["check_failed"]["key"], "cronjobs,pods,api_errors,readers_refused")
         self.assertIn("root_discard", rules)
 
 
@@ -431,6 +434,103 @@ server.serve_forever()
         silent.chmod(0o755)
         with self.assertRaises(RuntimeError):
             host_check.pod_metrics([str(silent)], "abastevo-temp", "serving")
+
+
+BUSY = ("busy", "community")
+CLIENT = ("client", "screens")
+
+
+class ReadersRefused(Base):
+    def before(self, refused=None):
+        self.host.exposition = exposition(served=1000, refused=refused)
+        self.rules()
+        self.counters["refused"]["at"] = (NOW - timedelta(minutes=10)).timestamp()
+        return self.counters
+
+    def after(self, before, refused, served=2000):
+        self.host.exposition = exposition(served=served, refused=refused)
+        return self.rules(before).get("readers_refused")
+
+    def test_first_reading_only_remembers(self):
+        self.host.exposition = exposition(served=10, refused={BUSY: 5000, CLIENT: 50000})
+        self.assertNotIn("readers_refused", self.rules())
+
+    def test_only_the_refusals_since_the_last_run_count(self):
+        before = self.before({BUSY: 9000})
+        self.assertIsNone(self.after(before, {BUSY: 9019}))
+        finding = self.after(before, {BUSY: 9020})
+        self.assertEqual((finding["severity"], finding["key"]), ("warning", "busy"))
+        self.assertIn("20 busy/community", finding["detail"])
+        self.assertIn("10 min", finding["detail"])
+
+    def test_a_cause_that_refused_for_the_first_time_counts_in_full(self):
+        before = self.before()
+        self.assertEqual(self.after(before, {BUSY: 25})["key"], "busy")
+
+    def test_one_address_over_its_allowance_needs_far_more(self):
+        before = self.before()
+        self.assertIsNone(self.after(before, {CLIENT: 499}))
+        self.assertEqual(self.after(before, {CLIENT: 500})["key"], "client")
+
+    def test_each_cause_and_kind_is_counted_alone(self):
+        before = self.before()
+        small = {("busy", kind): 15 for kind in ("community", "stations", "nearby")}
+        self.assertIsNone(self.after(before, small))
+        finding = self.after(before, {("busy", "stations"): 40, BUSY: 90, CLIENT: 700, ("busy", "nearby"): 3})
+        self.assertEqual(finding["key"], "busy,client")
+        self.assertLess(finding["detail"].index("90 busy/community"), finding["detail"].index("40 busy/stations"))
+        self.assertNotIn("nearby", finding["detail"])
+
+    def test_a_kind_that_comes_and_goes_does_not_repeat_the_notice(self):
+        sent = []
+        self.send = lambda title, *_: sent.append(title)
+        totals = {BUSY: 0, ("busy", "stations"): 0}
+        for run in range(7):
+            totals[BUSY] += 60
+            totals[("busy", "stations")] += 25 if run % 2 else 10
+            self.host.exposition = exposition(served=1000 * (run + 1), refused=dict(totals))
+            self.assertEqual(self.run_main(minutes=10 * run), 0)
+        self.assertEqual([title for title in sent if "readers_refused" in title],
+                         ["abastevo host: readers_refused (warning)"])
+
+    def test_a_new_pod_starts_from_zero(self):
+        before = self.before({BUSY: 100})
+        self.host.pods = [pod(name="abastevo-temp-api-new")]
+        self.assertIn("110 busy/community", self.after(before, {BUSY: 110})["detail"])
+
+    def test_a_restarted_container_starts_from_zero(self):
+        # Same pod name, but the counters went back.
+        before = self.before({BUSY: 100, CLIENT: 100})
+        finding = self.after(before, {BUSY: 130, CLIENT: 20})
+        self.assertIn("130 busy/community", finding["detail"])
+        before = self.before({BUSY: 100})
+        self.assertIn("30 busy/community", self.after(before, {BUSY: 30}, served=40)["detail"])
+        self.assertIn("120 busy/community", self.after(before, {BUSY: 120}, served=40)["detail"])
+
+    def test_the_minimums_are_settings(self):
+        with mock.patch.dict(os.environ, {"HOST_CHECK_MIN_BUSY_REFUSALS": "1", "HOST_CHECK_MIN_CLIENT_REFUSALS": "2"}):
+            before = self.before()
+            self.assertEqual(self.after(before, {BUSY: 1, CLIENT: 1})["key"], "busy")
+            self.assertEqual(self.after(before, {CLIENT: 2})["key"], "client")
+            self.assertIsNone(self.after(before, {}))
+
+    def test_one_reading_serves_both_rules(self):
+        reads = []
+        self.host.metrics = lambda name: reads.append(name) or exposition(served=1)
+        self.rules()
+        self.assertEqual(len(reads), 1)
+
+    def test_an_unreadable_pod_is_unknown_and_keeps_the_last_reading(self):
+        before = self.before({BUSY: 100})
+        reads = []
+        def broken(name):
+            reads.append(name)
+            raise RuntimeError("no answer")
+        self.host.metrics = broken
+        finding = self.rules(before)["check_failed"]
+        self.assertEqual(finding["key"], "api_errors,readers_refused")
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(self.counters["refused"], before["refused"])
 
 
 class PublicSite(Base):

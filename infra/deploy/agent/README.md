@@ -164,6 +164,15 @@ adds `ReadWritePaths=` for the landing and backup roots. Upgrade an active host
 by staging a complete versioned bundle and switching it under the service lock;
 never install partial libraries while a run can source them.
 
+The host check is also installed by hand: a merge does not change it. On each
+server, as root, from a checkout of the released commit:
+
+```sh
+install -m 0755 infra/deploy/agent/host-check.py /usr/local/lib/abastevo-deploy-agent/host-check.py
+systemctl start abastevo-host-check.service
+journalctl -u abastevo-host-check.service -n 5
+```
+
 `infra/k8s/staging/rbac/deploy-agent-rbac.yaml` grants the agent's
 ServiceAccount only: Deployments get/list/watch/patch, ReplicaSets read, Jobs
 create/get/list/watch/delete, Pods and pod logs read, ResourceQuotas read. No
@@ -213,6 +222,7 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `deploy_hold` | critical | an incomplete rollback holds every release |
 | `pod_unhealthy` | critical | a service container ended in the last 12 min (a kill by the liveness probe ends with code 0), cannot start (`CrashLoopBackOff`, image or config errors), or its pod is not ready for 5 min; Job pods are left out |
 | `api_errors` | warning, critical from 50% | at least 20 API answers and 5% of all since the last run are 5xx (health probes left out); names the worst route. Read from the pod's private metrics through a port-forward |
+| `readers_refused` | warning | since the last run the API refused at least 20 requests of one kind because its room was full (503), or 500 because addresses passed their allowance (429); names each cause and kind. Same private metrics as `api_errors` |
 | `edge_down` | critical | the host's `caddy.service` is not active |
 | `public_site_down` | critical | `https://abastevo.com.br/` or its `/health/ready` gives no 200 in three attempts 20 s apart, through DNS and Cloudflare |
 | `peer_down` | critical on the follower, warning on the primary | the other server gives no 200 at `HOST_CHECK_PEER_URL` in three attempts |

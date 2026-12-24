@@ -44,6 +44,9 @@ type State struct {
 	// Forum is the editorial forum fingerprint the candidate was built from;
 	// nil when the build had no forum source (B-BR-SEO-08).
 	Forum *ForumState `json:"forum,omitempty"`
+	// PriceHistory is the key of the series weeks in the candidate; empty
+	// without the series (B-BR-HIST-17).
+	PriceHistory string `json:"price_history,omitempty"`
 }
 
 // Valid checks that the state points at a complete candidate payload.

@@ -2,7 +2,9 @@ package domain
 
 import (
 	"errors"
+	"math/bits"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -12,6 +14,10 @@ import (
 // reinterpretation: unknown versions fail loudly for replay safety.
 const ConsensusV1 = "consensus-v1"
 const ConsensusCommunity = "consensus-community-v2"
+
+// ConsensusShadow is measured beside v2 and never published: v2 plus
+// near-duplicate photos (the moderation flag comes from the caller).
+const ConsensusShadow = "consensus-community-v3"
 
 // ConsensusWindow bounds input eligibility and projection expiry: 48 h.
 // Recency factors by vote age at evaluation time T.
@@ -38,6 +44,9 @@ const (
 	highEstablished      = 2
 	highPhotos           = 2
 	highPhotoWindowHours = 6
+	// nearDuplicateBits is the largest difference-hash distance that v3
+	// treats as the same photograph. Uncalibrated, shadow only.
+	nearDuplicateBits = 4
 )
 
 // Verdicts and confidence/freshness classes.
@@ -151,7 +160,7 @@ type Result struct {
 // gates. Same facts, clock and version always produce the same result,
 // independent of input order.
 func Compute(key PriceKey, votes []Vote, now time.Time, opts Options) (Result, error) {
-	if opts.Version != ConsensusV1 && opts.Version != ConsensusCommunity {
+	if opts.Version != ConsensusV1 && opts.Version != ConsensusCommunity && opts.Version != ConsensusShadow {
 		return Result{}, ErrUnknownVersion
 	}
 	if strings.TrimSpace(key.StationID) == "" || strings.TrimSpace(key.Product) == "" ||
@@ -165,6 +174,10 @@ func Compute(key PriceKey, votes []Vote, now time.Time, opts Options) (Result, e
 	if err != nil {
 		return Result{}, err
 	}
+	// Exclusion reasons follow input order in v1 and v2; v3 sorts them.
+	if opts.Version == ConsensusShadow {
+		sort.Strings(reasons)
+	}
 	if len(eligible) == 0 {
 		return Result{
 			Verdict: VerdictUnknown, Freshness: FreshUnknown,
@@ -172,7 +185,7 @@ func Compute(key PriceKey, votes []Vote, now time.Time, opts Options) (Result, e
 		}, nil
 	}
 	reduced := reducePerContributor(eligible)
-	groups := groupByAmount(reduced, opts.Version == ConsensusCommunity)
+	groups := groupByAmount(reduced, opts.Version != ConsensusV1)
 	if len(groups) == 0 {
 		return Result{
 			Verdict: VerdictUnknown, Freshness: FreshUnknown,
@@ -188,7 +201,7 @@ func Compute(key PriceKey, votes []Vote, now time.Time, opts Options) (Result, e
 			AlgorithmVersion: opts.Version,
 		}, nil
 	}
-	if opts.Version == ConsensusCommunity {
+	if opts.Version != ConsensusV1 {
 		// Contributor reduction can remove an author's old anchor while
 		// leaving other people's confirmations of it. Such a group cannot
 		// recommend a price or manufacture a runner-up conflict. Keep v1
@@ -229,7 +242,7 @@ func Compute(key PriceKey, votes []Vote, now time.Time, opts Options) (Result, e
 		}, nil
 	}
 
-	confidence, confReasons := confidenceFor(leader, runner, hasRunner, now)
+	confidence, confReasons := confidenceFor(leader, runner, hasRunner, now, opts.Version == ConsensusShadow)
 	out := Result{
 		Verdict: VerdictPrice, AmountMilli: leader.amount,
 		Confidence: confidence, Freshness: freshness, ExpiresAt: expires,
@@ -483,12 +496,12 @@ func freshnessAt(now, freshest time.Time) string {
 // confidenceFor applies the MEDIUM and HIGH gates to the leading group:
 // unique validated photos with acceptable proximity, established depth
 // and a weak runner-up. Anything below MEDIUM stays an honest LOW.
-func confidenceFor(leader, runner amountGroup, hasRunner bool, now time.Time) (string, []string) {
+func confidenceFor(leader, runner amountGroup, hasRunner bool, now time.Time, nearDuplicates bool) (string, []string) {
 	if leader.supporters < mediumSupporters || len(distinctPhotos(leader.photos, now, 0)) < 1 {
 		return ConfLow, []string{ReasonPhotoGate}
 	}
 	if leader.supporters < highSupporters || leader.established < highEstablished ||
-		len(distinctPhotos(leader.photos, now, highPhotoWindowHours*time.Hour)) < highPhotos {
+		independentPhotos(leader.photos, now, highPhotoWindowHours*time.Hour, nearDuplicates) < highPhotos {
 		return ConfMedium, nil
 	}
 	if hasRunner && !(runner.weight*100 < leader.weight*runnerHighRatio) {
@@ -514,4 +527,45 @@ func distinctPhotos(photos []photoAnchor, now time.Time, within time.Duration) [
 		out = append(out, p)
 	}
 	return out
+}
+
+// independentPhotos counts the photographs behind the distinct media keys.
+// With nearDuplicates, keys linked by a small hash distance, directly or
+// through others, are one photograph.
+func independentPhotos(photos []photoAnchor, now time.Time, within time.Duration, nearDuplicates bool) int {
+	distinct := distinctPhotos(photos, now, within)
+	if !nearDuplicates {
+		return len(distinct)
+	}
+	group := make([]int, len(distinct))
+	for i := range group {
+		group[i] = i
+	}
+	count := len(distinct)
+	root := func(i int) int {
+		for group[i] != i {
+			i = group[i]
+		}
+		return i
+	}
+	for i := range distinct {
+		for j := i + 1; j < len(distinct); j++ {
+			if a, b := root(i), root(j); a != b && nearDuplicate(distinct[i].mediaKey, distinct[j].mediaKey) {
+				group[b] = a
+				count--
+			}
+		}
+	}
+	return count
+}
+
+// nearDuplicate compares two 16-digit difference hashes. Any other key
+// is only equal to itself.
+func nearDuplicate(a, b string) bool {
+	if len(a) != 16 || len(b) != 16 {
+		return false
+	}
+	x, errA := strconv.ParseUint(a, 16, 64)
+	y, errB := strconv.ParseUint(b, 16, 64)
+	return errA == nil && errB == nil && bits.OnesCount64(x^y) <= nearDuplicateBits
 }

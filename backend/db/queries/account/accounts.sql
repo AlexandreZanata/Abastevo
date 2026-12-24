@@ -164,6 +164,11 @@ WHERE account_id = @account_id AND contributor_id = @contributor_id FOR SHARE;
 -- name: SetAccountStatus :exec
 UPDATE accounts SET status = @status WHERE id = @id;
 
+-- Suspension and reactivation never write over a deletion committed since the
+-- status was read: deletion is terminal.
+-- name: SetLiveAccountStatus :execrows
+UPDATE accounts SET status = @status WHERE id = @id AND status <> 'deleted';
+
 -- name: DeleteAccountAddresses :exec
 DELETE FROM account_addresses WHERE account_id = @account_id;
 

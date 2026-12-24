@@ -84,6 +84,9 @@ func (p localizedPortal) methodologyDoc(data *localizedPage) *localizedDoc {
 		{Blocks: []localizedDocBlock{{Body: p.text("fiscal.limits")}, block("limits")}},
 		{Blocks: []localizedDocBlock{block("revisions"), block("privacy")}},
 	}
+	if p.hasPriceHistory() {
+		sections[3].Blocks = append(sections[3].Blocks, block("history"))
+	}
 	index := methodologyIndex(p.text("hub.method.onthispage"), labels)
 	for i := range sections {
 		sections[i].ID, sections[i].Title = index.Links[i].Href[1:], labels[i]
