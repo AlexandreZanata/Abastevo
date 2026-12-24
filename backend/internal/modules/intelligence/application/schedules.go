@@ -16,6 +16,8 @@ import (
 var (
 	// ErrReportRights: a member does not hold what the report needs now.
 	ErrReportRights = errors.New("intelligence: report rights missing")
+	// ErrReportCompanyOff: the company may not ask for new files now.
+	ErrReportCompanyOff = errors.New("intelligence: company may not produce reports")
 	// ErrReportQueueFull: a member has no room for another export.
 	ErrReportQueueFull = errors.New("intelligence: report queue full")
 )
@@ -27,6 +29,16 @@ func ReportSchedulePolicy(write bool) access.Policy {
 		effect = access.ConfigurationWrite
 	}
 	return access.Policy{Permission: permissions.Permission("rpt.export.run"), Capability: "organizations", Effect: effect, Fresh: true}
+}
+
+// ReportScheduleStopPolicy guards pause and end. They only reduce work, so a
+// company whose capability is off or whose plan ended can still use them
+// (B-BR-EMP-858). It is also the gate of the save route, whose transaction
+// applies the write policy to create and resume.
+func ReportScheduleStopPolicy() access.Policy {
+	p := ReportSchedulePolicy(true)
+	p.Effect = access.ReduceAccess
+	return p
 }
 
 // ReportMember is who a file is produced for.
@@ -42,6 +54,9 @@ type ReportFile struct {
 // ReportExports is the export module as a report schedule needs it. Every call
 // runs in the caller's scoped transaction and without a session.
 type ReportExports interface {
+	// CheckCompanyTx guards a new file as an interactive export request does.
+	// It locks the entitlement, so it comes before the organization root.
+	CheckCompanyTx(context.Context, pgx.Tx, kernel.OrgScope) error
 	CheckRightsTx(context.Context, pgx.Tx, kernel.OrgScope, ReportMember, intel.Report) error
 	QueueTx(context.Context, pgx.Tx, kernel.OrgScope, ReportMember, intel.Report, []byte) (string, error)
 	StateTx(context.Context, pgx.Tx, kernel.OrgScope, string, string) (ReportFile, error)

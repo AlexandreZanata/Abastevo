@@ -21,6 +21,9 @@ import (
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	billpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/adapters"
+	cappg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/adapters"
+	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	exportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
 	exportapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/application"
 	exportdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
@@ -39,6 +42,7 @@ type reportExports struct {
 	store     *exportpg.Store
 	authority *orgpg.ExportAuthority
 	formats   exportapp.Registry
+	company   *cappg.Store
 }
 
 var _ intelapp.ReportExports = reportExports{}
@@ -53,6 +57,14 @@ func reportError(err error) error {
 		return intelapp.ErrReportRights
 	case errors.Is(err, exportapp.ErrQueueFull):
 		return intelapp.ErrReportQueueFull
+	}
+	return err
+}
+
+func (e reportExports) CheckCompanyTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) error {
+	err := e.company.GuardRetainedExport(ctx, tx, scope, exportapp.Policy(exportapp.ActionRequest).Capability)
+	if errors.Is(err, capability.ErrEntitlementRequired) {
+		return intelapp.ErrReportCompanyOff
 	}
 	return err
 }
@@ -105,7 +117,15 @@ func newReportExports(o Options, authority *orgpg.ExportAuthority, trail *auditp
 	if err != nil {
 		return reportExports{}, err
 	}
-	return reportExports{store: &exportpg.Store{Pool: o.Pool, Authority: authority, Audit: trail}, authority: authority, formats: formats}, nil
+	codes, err := capability.NewCatalog(CapabilityCodes())
+	if err != nil {
+		return reportExports{}, err
+	}
+	flags := cappg.NewStore(o.Pool, codes, nil)
+	if o.BillingEnabled {
+		flags.PlanWrites = billpg.EntitlementStore{Pool: o.Pool, Capabilities: codes, Now: time.Now}
+	}
+	return reportExports{store: &exportpg.Store{Pool: o.Pool, Authority: authority, Audit: trail}, authority: authority, formats: formats, company: flags}, nil
 }
 
 // reportGrants maps each role to what it gives for the whole company: the

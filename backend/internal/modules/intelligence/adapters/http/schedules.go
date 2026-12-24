@@ -66,7 +66,7 @@ func RegisterSchedules(router chi.Router, repository app.ScheduleRepository, coo
 	}); err != nil {
 		return err
 	}
-	return guarded.Register(owned, ReportSchedulesSavePath, gateway, writeRule(app.ReportSchedulePolicy(true), false), authorization, app.ReportSchedulePolicy(true), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, _ access.Decision, in scheduleSaveRequest) (any, error) {
+	return guarded.Register(owned, ReportSchedulesSavePath, gateway, writeRule(app.ReportScheduleStopPolicy(), false), authorization, app.ReportScheduleStopPolicy(), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, _ access.Decision, in scheduleSaveRequest) (any, error) {
 		actor, err := managementActor(ctx)
 		if err != nil {
 			return nil, mappedError(err)

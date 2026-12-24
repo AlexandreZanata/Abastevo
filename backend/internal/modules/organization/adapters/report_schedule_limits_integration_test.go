@@ -31,3 +31,33 @@ func TestReportScheduleReadersDoNotCrowdCandidates(t *testing.T) {
 		t.Fatal("candidates", len(offered), out["candidates"])
 	}
 }
+
+// capability turns the organizations capability of the company on or off.
+func (x *scheduleState) capability(t *testing.T, enabled bool) {
+	t.Helper()
+	x.asCompany(t, x.scope.OrgID().String(), `UPDATE org_capabilities SET enabled=$2,revision=revision+1 WHERE org_id=$1 AND capability='organizations'`,
+		x.scope.OrgID().String(), enabled)
+}
+
+// B-BR-EMP-858, 859: a company whose organizations capability is off asks for no
+// file, and may still pause and end what it has.
+func TestReportScheduleFollowsTheCapability(t *testing.T) {
+	x := scheduleFixture(t)
+	id := x.create(t, x.owner.member)
+	other := x.create(t, x.owner.member)
+	x.capability(t, false)
+	x.run(t)
+	if got := x.runs(t) + x.jobsOf(t) + " " + x.schedule(t, id); got != "0 ACTIVE//true/1" {
+		t.Fatal("ran without the capability", got)
+	}
+	x.call(t, x.router, x.owner, "save", createBody(t, "WEEKLY", x.owner.member), 403, "ENTITLEMENT_REQUIRED", "")
+	x.call(t, x.router, x.owner, "save", x.change(t, "PAUSE", id, 1), 200, "", "")
+	x.call(t, x.router, x.owner, "save", x.change(t, "RESUME", id, 2), 403, "ENTITLEMENT_REQUIRED", "")
+	x.call(t, x.router, x.owner, "save", x.change(t, "END", id, 2), 200, "", "")
+	// Turned on again, the one still running gives one report.
+	x.capability(t, true)
+	x.run(t)
+	if got := x.jobsOf(t) + " " + x.schedule(t, other); got != "1 ACTIVE//true/1" {
+		t.Fatal("after the capability returns", got)
+	}
+}

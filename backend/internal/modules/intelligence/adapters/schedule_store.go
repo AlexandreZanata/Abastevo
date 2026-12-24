@@ -252,7 +252,11 @@ func (s *ScheduleStore) SaveSchedule(ctx context.Context, scope kernel.OrgScope,
 		if err := lockAccounts(ctx, tx, org, accounts, true); err != nil {
 			return err
 		}
-		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.ReportSchedulePolicy(true), false); err != nil {
+		policy := app.ReportSchedulePolicy(true)
+		if in.Action == app.SchedulePause || in.Action == app.ScheduleEnd {
+			policy = app.ReportScheduleStopPolicy()
+		}
+		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, policy, false); err != nil {
 			return err
 		}
 		if raw, hit, err := commandCheck(ctx, tx, org, scheduleCommands, in.OperationID, hash); err != nil {

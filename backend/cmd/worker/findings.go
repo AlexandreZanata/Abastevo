@@ -14,8 +14,8 @@ import (
 // (B-BR-EMP-661) and the escalation of the overdue ones (B-BR-EMP-851) with the
 // enterprise switch; both need only the ordinary runtime pool and run on the
 // general dispatcher.
-func findingWorkerHandlers(enabled bool, pool *pgxpool.Pool) ([]jobs.Handler, error) {
-	o := enterprisesuite.Options{Enabled: enabled, Pool: pool}
+func findingWorkerHandlers(enabled, billing bool, pool *pgxpool.Pool) ([]jobs.Handler, error) {
+	o := enterprisesuite.Options{Enabled: enabled, BillingEnabled: billing, Pool: pool}
 	detection, err := enterprisesuite.FindingHandlers(o)
 	if err != nil {
 		return nil, err

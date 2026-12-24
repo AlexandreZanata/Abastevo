@@ -272,7 +272,18 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 	if err != nil {
 		return 0, app.ErrUnavailable
 	}
-	active, zone, err := lockCompany(ctx, tx, org, append(slices.Clone(before.RecipientIDs), before.OwnerID))
+	members := append(slices.Clone(before.RecipientIDs), before.OwnerID)
+	if err := lockAccounts(ctx, tx, org, members, false); err != nil {
+		return 0, err
+	}
+	// Without the capability or the plan an interactive export is refused too.
+	// The schedule stays due: nothing is asked for and nothing is caught up.
+	if err := w.Exports.CheckCompanyTx(ctx, tx, scope); errors.Is(err, app.ErrReportCompanyOff) {
+		return 0, nil
+	} else if err != nil {
+		return 0, err
+	}
+	active, zone, err := lockCompany(ctx, tx, org, members)
 	if err != nil || !active {
 		return 0, err
 	}

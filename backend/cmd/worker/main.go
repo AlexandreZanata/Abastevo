@@ -1152,7 +1152,7 @@ func run() error {
 	for _, handler := range fleetHandlers {
 		handlers[handler.Kind()] = handler
 	}
-	findingHandlers, err := findingWorkerHandlers(cfg.EnterpriseEnabled, raw)
+	findingHandlers, err := findingWorkerHandlers(cfg.EnterpriseEnabled, cfg.EnterpriseBillingEnabled, raw)
 	if err != nil {
 		return err
 	}
