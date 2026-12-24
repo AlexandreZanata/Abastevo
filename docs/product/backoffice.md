@@ -155,6 +155,8 @@ its sealing key.
 - **BO-45** At most 5 refused codes per person in any 15 minutes, from any
   address. Then every code, a right one included, is refused until the oldest
   of them leaves the window. Starting again does not clear the count.
+  A missing code is not a refused one and counts nothing. Refused codes count
+  against the person, not against the login limit of the address.
 - **BO-46** Disabling asks for an authenticator or recovery code. It deletes
   the secret and the recovery codes.
 - **BO-47** Start, confirmation, refused code, recovery code used, disabling
@@ -162,6 +164,12 @@ its sealing key.
   secret or a code.
 - **BO-48** An operator with server access can reset one person, with a reason.
   Removing a person deletes their second factor.
+
+At login the code is judged only after a right key: without a code the answer
+is `403 admin.code-required`, with a refused one `403 admin.code-refused`, and
+no session is opened. The person's own state and changes are under
+`/v1/admin/second-factor`; steps in
+[the runbook](../operations/backoffice-second-factor.md).
 
 ## 3. Use cases
 
