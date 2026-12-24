@@ -55,7 +55,7 @@ function notice(raw: unknown) {
   } else if (v.kind === skipped) {
     const left = params.count;
     check(Object.keys(params).length === 1 && typeof left === 'string' && /^[1-9]\d{0,8}$/.test(left));
-    text = (left === '1' ? 'Um destinatário ficou' : left + ' destinatários ficaram') + ' sem o relatório agendado. Confira os acessos em Exportações.';
+    text = (left === '1' ? 'Um destinatário ficou' : left + ' destinatários ficaram') + ' sem o relatório agendado. Confira o agendamento em Exportações.';
   } else if (v.kind === reimbursed) {
     check(Object.keys(params).length === 1 && (params.change === 'PAYMENT' || params.change === 'REVERSAL'));
     text = params.change === 'PAYMENT' ? 'A empresa registrou um reembolso para você. Confira em Reembolsos.' :

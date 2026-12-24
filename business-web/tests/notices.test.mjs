@@ -192,7 +192,7 @@ test('report schedules say which report is ready, paused or skipped',async()=>{
  const said=async(kind,params)=>{const {box}=fixture(()=>page([of(kind,params)]));await box.list();return box.state.items[0]?.text;};
  assert.equal(await said('rpt.report.ready',{report:'TRIP_LOGBOOK'}),'O relatório agendado Diário de viagens está pronto. Baixe em Exportações em até 24 horas.');
  assert.equal(await said('rpt.schedule.paused',{report:'PERIOD_SUMMARY'}),'O agendamento de Resumo do período foi pausado porque o responsável perdeu o acesso. Confira em Exportações.');
- assert.equal(await said('rpt.schedule.skipped',{count:'1'}),'Um destinatário ficou sem o relatório agendado. Confira os acessos em Exportações.');
+ assert.equal(await said('rpt.schedule.skipped',{count:'1'}),'Um destinatário ficou sem o relatório agendado. Confira o agendamento em Exportações.');
  assert.match(await said('rpt.schedule.skipped',{count:'3'}),/^3 destinatários ficaram sem/);
  for(const [kind,bad] of [['rpt.report.ready',{}],['rpt.report.ready',{report:'OTHER'}],['rpt.schedule.paused',{report:'TRIP_LOGBOOK',x:'1'}],['rpt.schedule.skipped',{count:'0'}]])
   assert.equal(await said(kind,bad),undefined);

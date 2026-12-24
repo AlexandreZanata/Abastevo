@@ -53,7 +53,7 @@ export function mountSchedules(doc: Document, browser: Window, api: CompanyTrans
     make(text, 'p', '', 'Responsável: ' + name(schedule.owner) + '. Destinatários: ' + (schedule.recipients.map(name).join(', ') || 'nenhum') + '.');
     if (schedule.state === 'PAUSED' && known(PAUSES, schedule.reason)) make(text, 'p', '', PAUSES[schedule.reason]);
     if (schedule.state === 'ACTIVE') make(text, 'p', '', schedule.next ? 'Próximo envio: ' + dateTime(schedule.next) : 'Aguarda a confirmação de quem é responsável.');
-    if (schedule.last) make(text, 'p', '', 'Último envio: ' + moment(schedule.last));
+    if (schedule.last) make(text, 'p', '', 'Última execução: ' + moment(schedule.last));
     for (const action of c.actions(schedule)) {
       const label = action === 'RESUME' && schedule.state === 'ACTIVE' ? 'Confirmar' : ACTIONS[action];
       const act = button(item, action.toLowerCase() + '-' + schedule.id, label, () => {
