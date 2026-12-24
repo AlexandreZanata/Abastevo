@@ -261,7 +261,12 @@
       "suites": [
         "ExploreQuestions"
       ],
-      "acceptance": "Dúvidas com e sem semana ou cidade disponível."
+      "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
+      "reviewed": {
+        "change": "f64b596d1810",
+        "as": "different",
+        "why": "The card of a question about the total cost of charging does not name its parts, such as the charging time and the session fee."
+      }
     },
     "occurrences": {
       "android": [
@@ -2383,6 +2388,16 @@
       ]
     },
     {
+      "unit": "questions",
+      "state": "different",
+      "what": "The card of a question about the total cost of charging does not name its parts, such as the charging time and the session fee.",
+      "why": "The iPhone reads that question without separating its parts, and neither app can answer it yet",
+      "texts": [
+        "master_explore_charging_time",
+        "master_explore_session_fee"
+      ]
+    },
+    {
       "unit": "occurrences",
       "state": "different",
       "what": "The filter of the period and the note about the company stay on the page.",
@@ -2413,20 +2428,6 @@
       ]
     },
     {
-      "unit": "coins",
-      "state": "different",
-      "what": "Sentences with two numbers are put together from two texts (`coins.*` in the catalog), and the name of the program stands in the code.",
-      "why": "A plural of the String Catalog counts one number, and the name is the same in all eight languages",
-      "texts": [
-        "coins_exchange_body",
-        "coins_offer_missing",
-        "coins_sent_missing",
-        "coins_sent_was_stale",
-        "coins_visits_in_month",
-        "coins_title"
-      ]
-    },
-    {
       "unit": "contribution",
       "state": "pending",
       "risk": "low",
@@ -2443,6 +2444,20 @@
       "why": "The number helps nobody",
       "texts": [
         "profile_contributions_*"
+      ]
+    },
+    {
+      "unit": "coins",
+      "state": "different",
+      "what": "Sentences with two numbers are put together from two texts (`coins.*` in the catalog), and the name of the program stands in the code.",
+      "why": "A plural of the String Catalog counts one number, and the name is the same in all eight languages",
+      "texts": [
+        "coins_exchange_body",
+        "coins_offer_missing",
+        "coins_sent_missing",
+        "coins_sent_was_stale",
+        "coins_visits_in_month",
+        "coins_title"
       ]
     },
     {
