@@ -52,7 +52,7 @@ test('every amount, limit and period of the terms is the one of the server', () 
     `${go('CoinsNewPrice')} moedas`,
     `${go('CoinsConfirmation')} moedas`,
     `nos últimos ${days('StationStaleAfter')} dias`,
-    `há mais de ${go('FuelStaleAfter')} horas`,
+    `não teve preço daquele combustível nas últimas ${go('FuelStaleAfter')} horas`,
     `até ${go('DailyVisits')} visitas por dia`,
     `até ${go('WeeklyCoins')} moedas por semana`,
     `${go('ReviewedVisits')} visitas aprovadas`,

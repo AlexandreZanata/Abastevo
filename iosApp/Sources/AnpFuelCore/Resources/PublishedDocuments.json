@@ -481,11 +481,11 @@
       },
       {
         "kind": "dd",
-        "text": "Quando você entra no programa, guardamos a data, a versão do regulamento que você aceitou e um resumo criptográfico (hash) de um identificador aleatório que o app cria. Ele serve para aceitar uma só conta por celular e não descreve o seu aparelho. Para cada visita com foto, guardamos o posto, o horário, as moedas, o motivo quando o valor é zero, se a foto veio da câmera do app, o resultado da conferência e se você estava perto do posto, longe ou se não foi possível saber. Também guardamos o saldo, os movimentos, até quando vale o Premium trocado e uma eventual suspensão. O cálculo é automático e segue o regulamento. Pessoas autorizadas da equipe podem abrir a foto para comparar com os preços, e cada abertura fica registrada. Elas também podem ver o saldo, a contagem de visitas e a suspensão de uma conta, para atender e para evitar fraude. Se você ligar a opção de aparecer como guardião, seu nome público, sua foto pública e o número de dias com visita aparecem na página do posto. Essa opção começa desligada. Não usamos esses dados para publicidade.",
+        "text": "Quando você entra no programa, guardamos a data, a versão do regulamento que você aceitou e um resumo criptográfico (hash) de um identificador aleatório que o app cria. Ele serve para aceitar uma só conta por celular e não descreve o seu aparelho. Para cada visita com foto, guardamos o posto, o horário, as moedas, o motivo quando o valor é zero, se a foto veio da câmera do app, os motivos e o resultado da conferência e se você estava perto do posto, longe ou se não foi possível saber. Também guardamos o saldo, os movimentos, até quando vale o Premium trocado e uma eventual suspensão. O cálculo é automático e segue o regulamento. Pessoas autorizadas da equipe podem abrir a foto para comparar com os preços, e cada abertura fica registrada. Elas também podem ver o saldo, a contagem de visitas e a suspensão de uma conta, para atender e para evitar fraude. Se você ligar a opção de aparecer como guardião, seu nome público, sua foto pública e o número de dias com visita aparecem na página do posto. Essa opção começa desligada. Não usamos esses dados para publicidade.",
         "links": [
           {
             "title": "regulamento",
-            "offset": 611,
+            "offset": 624,
             "url": "https://abastevo.com.br/regulamento-abastevo-coins/"
           }
         ]
@@ -612,7 +612,7 @@
       },
       {
         "kind": "p",
-        "text": "Foto repetida: para reconhecer a mesma foto enviada de novo, guardamos por até 90 dias um resumo numérico da imagem. Ele não permite ver a foto.",
+        "text": "Foto repetida: para reconhecer a mesma foto enviada de novo, guardamos por até 90 dias um resumo numérico da imagem. O registro do envio guarda também um código calculado a partir do arquivo (hash), sem prazo fixo. Nenhum dos dois permite ver a foto.",
         "links": []
       },
       {
@@ -858,7 +858,7 @@
       },
       {
         "kind": "dd",
-        "text": "A foto segue a janela de até 24 horas descrita acima. Depois de 90 dias, a visita deixa de guardar o posto e a ligação com a foto. Continuam a data, as moedas, o resultado e a indicação de perto ou longe. Essas informações, o saldo, os movimentos e a participação ficam guardados enquanto a conta existir, mesmo que você saia do programa. Excluir a conta apaga todos eles e o tempo de Premium trocado, na mesma operação. O registro interno das decisões sobre fotos permanece, sem o posto e sem a sua conta. O registro de uma suspensão mantém só o identificador interno da conta, o motivo escrito pela equipe e a data.",
+        "text": "A foto segue a janela de até 24 horas descrita acima. Depois de 90 dias, a visita deixa de guardar o posto e a ligação com a foto. Continuam a data, as moedas, se a foto veio da câmera do app, os motivos e o resultado da conferência, quem decidiu e a indicação de perto ou longe. Essas informações, o saldo, os movimentos e a participação ficam guardados enquanto a conta existir, mesmo que você saia do programa. Excluir a conta apaga todos eles e o tempo de Premium trocado, na mesma operação. O registro interno das decisões sobre fotos permanece, sem o posto e sem a sua conta. O registro de uma suspensão mantém só o identificador interno da conta, o motivo escrito pela equipe e a data.",
         "links": []
       },
       {

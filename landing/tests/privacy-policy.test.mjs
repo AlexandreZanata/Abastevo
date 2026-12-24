@@ -70,6 +70,40 @@ test('company pilot describes approval, company data, personal separation and li
  assert.match(privacy,/histórico operacional e de auditoria/);
 });
 
+test('the published legal documents carry one day',()=>{
+ const landing=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
+ const day=landing('static/privacidade/index.html').match(/data-policy-version="(\d{4}-\d\d-\d\d)-v/)[1];
+ const [year,month,date]=day.split('-').map(Number);
+ const written=(language)=>new Intl.DateTimeFormat(language,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(year,month-1,date)));
+ const pages={
+  'static/privacidade/index.html':'pt-BR','static/excluir-conta/index.html':'pt-BR',
+  'content/translations/en/legais/privacy.md':'en-US','content/translations/en/legais/terms.md':'en-US','content/translations/en/legais/delete-account.md':'en-US',
+  'content/translations/es/legais/privacidad.md':'es-ES','content/translations/es/legais/terminos.md':'es-ES','content/translations/es/legais/eliminar-cuenta.md':'es-ES',
+ };
+ for(const [name,language] of Object.entries(pages)) {
+  const page=landing(name);
+  assert.ok(page.includes(written(language)),`${name} must show ${written(language)}`);
+  for(const [,found] of page.matchAll(/(?:<time datetime="|^(?:dateModified|sourceRevision|reviewedAt): )(\d{4}-\d\d-\d\d)/gm)) assert.equal(found,day,name);
+ }
+ const {staticPages}=JSON.parse(landing('content/manifest.json'));
+ for(const route of ['/privacidade/','/excluir-conta/','/termos/']) assert.equal(staticPages.find(item=>item.route===route).lastmod,day,route);
+});
+
+test('the policy tells which marks of a sent photo stay',()=>{
+ const repo=new URL('../../',import.meta.url);
+ const code=name=>fs.readFileSync(new URL(name,repo),'utf8');
+ // The retention job deletes only the row with the numeric digest. The upload session and the output registry keep the SHA-256.
+ const evidence=code('backend/db/queries/evidence/evidence.sql');
+ assert.match(evidence,/DELETE FROM evidence_objects/);
+ assert.doesNotMatch(evidence,/DELETE FROM evidence_(?:sessions|final_outputs)/,'with a deletion the policy must give its period');
+ for(const [route,sentence] of [['privacidade','código calculado a partir do arquivo (hash), sem prazo fixo'],['en/privacy','code calculated from the file (hash), without a fixed period'],['es/privacidad','código calculado a partir del archivo (hash), sin plazo fijo']]) assert.ok(main(read(route)).includes(sentence),route);
+ // What a coins visit keeps for the life of the account.
+ const forget=code('backend/db/queries/coins/coins.sql').match(/-- name: ForgetVisits[\s\S]*?SET ([\s\S]*?)\nWHERE/)[1];
+ assert.deepEqual([...forget.matchAll(/(\w+) = NULL/g)].map(([,column])=>column).sort(),['capture_id','station_id']);
+ for(const [route,facts] of [['privacidade',['se a foto veio da câmera do app, os motivos e o resultado da conferência, quem decidiu']],['en/privacy',['whether the photo came from the app’s camera, the reasons for a check, its result, who decided']],['es/privacidad',['si la foto vino de la cámara de la aplicación, los motivos y el resultado de la revisión, quién decidió']]])
+  for(const fact of facts) assert.ok(main(read(route)).includes(fact),`${route}: ${fact}`);
+});
+
 test('Abastevo Coins is described with what the code keeps, for how long and who sees it', () => {
  const repo = new URL('../../', import.meta.url);
  const code = name => fs.readFileSync(new URL(name, repo), 'utf8');

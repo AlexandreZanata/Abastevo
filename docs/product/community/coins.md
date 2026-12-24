@@ -25,7 +25,7 @@ moderation decision or a ranking. The program is off until
 | Visit | Coins |
 |---|---:|
 | The station had no community price in the last 7 days | 20 |
-| A price changed, or the last one for that fuel is more than 24 hours old | 10 |
+| A price changed, or the station had no price for that fuel in the last 24 hours | 10 |
 | First independent confirmation: same price, another account, own photo | 5 |
 | Anything else, including a tap on "confirm" without a photo | 0 |
 
