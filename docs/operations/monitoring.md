@@ -94,9 +94,10 @@ jobs_dead
 |---|---|---|---|
 | `db_down` | critical | `db_up == 0` (pool ping fails) | Writes already 503 with readiness false; restore connectivity/disk per the failure-mode runbook; never pretend writes stored |
 | `jobs_dead` | critical | unacknowledged dead jobs > 0 (`dead=N`) | [Dead-job review](#dead-job-review): fix the cause, replay only a job that can now succeed, otherwise acknowledge it; never delete |
-| `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week, and a price history plan queues its weeks one minute apart: look for `jobs.finished` with `retry` and for waiting `anp-history-import` jobs first. A waiting `coins-visit` is a fault of the coins to repair now: it retries for almost twenty hours before `jobs_dead` tells, and visits lose their review meanwhile. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
+| `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week, and a price history plan queues its weeks one minute apart: look for `jobs.finished` with `retry` and for waiting `anp-history-import` jobs first. A `coins-visit` that keeps failing has its own rule, `coin_visits_waiting`. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
 | `pilots_waiting` | warning | companies that asked for the pilot in the last 14 days and are not approved (`waiting=N`) | Open "Empresas" in the administration panel, confirm the company and approve it; `ops enterprise pending` prints the same list. Reminds once a day |
 | `coin_reviews_due` | warning | photos of [coin visits](../product/community/coins.md) that nobody decided and that expire within six hours (`due=N`) | Open "Moedas" in the administration panel and compare the first photos. A flagged visit without a decision closes with zero coins (B-BR-COIN-11) |
+| `coin_visits_waiting` | warning | queued `coins-visit` jobs with three or more failed attempts (`waiting=N`) | [Waiting coin visits](#waiting-coin-visits): repair the coins now, before the photos expire |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -107,6 +108,36 @@ scheduled runs notify a rule when it starts firing, when the `jobs_dead`
 or `pilots_waiting` count changes, again every `--repeat` (default 4 h) while it keeps firing,
 and once with a resolved notice when it stops. Without `--state`, a
 15-minute cooldown lives in the process only.
+
+### Waiting coin visits
+
+A price is validated even when its coin visit cannot be stored; a `coins-visit`
+job then creates the visit later ([worker](../product/community/coins.md#worker)).
+`coin_visits_waiting` fires when such a job failed three times, about six minutes
+after its first try. It exists because the other two rules are too late or too
+quiet: `jobs_dead` tells only after almost twenty hours, and `jobs_stuck` may
+already fire for another job. The photo can be reviewed for 22 hours only, so
+visits lose their review meanwhile, and a flagged one closes with zero coins
+(B-BR-COIN-11).
+
+1. Read why it fails. The full text is in `job_queue.last_error`:
+
+   ```sh
+   kubectl -n abastevo-temp logs deploy/abastevo-temp-api -c worker --since=2h | grep '"coins-visit"'
+   ```
+
+2. Repair the cause, for example a missing grant on the coin tables or a fault
+   of the last release. Turning the program off does not help: the waiting
+   visits are still created.
+3. Replay nothing. Each job tries again by itself within an hour, and the log
+   `coins.visit-recorded` tells that it ended.
+4. Then open "Moedas" in the administration panel: the visits arrive late, so
+   their photos have little time left.
+
+More waiting visits do not notify again before the next reminder. The resolved
+notice means that no visit waits after three failures; when `jobs_dead` fires in
+the same run, the visits died instead: follow the [dead-job review](#dead-job-review)
+and replay them within 24 hours of the photo.
 
 ## Notification route
 
@@ -144,7 +175,7 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, status, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
@@ -206,10 +237,12 @@ Operate:
 - Rotate the topic: rebuild the Secret the same way with `kubectl replace -f -`
   (not `apply`, which would copy the data into an annotation) and give the
   owner the new topic.
-- `coin_reviews_due` came after the first provisioning: before the coin program
-  is turned on, re-apply the role script, which now also grants the two columns
-  of `coin_visits`, and then re-pin the image. In the other order the new rule
-  raises `eval_failed`; it is the last one, so the others keep working.
+- `coin_reviews_due` and `coin_visits_waiting` came after the first
+  provisioning: before the coin program is turned on, re-apply the role script,
+  which now also grants the two columns of `coin_visits` and the columns `kind`
+  and `attempts` of `job_queue`, and then re-pin the image. In the other order
+  the first of them without its grant raises `eval_failed`; they are the last
+  two, so the rules before them keep working.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
   `org_platform_index` or `coin_visits`, re-apply the role script before re-pinning the image;
   `eval_failed` names a missing grant.

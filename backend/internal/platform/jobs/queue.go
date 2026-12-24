@@ -435,6 +435,13 @@ func (q *Queue) Backlog(ctx context.Context) (queued, dead int64, oldest time.Ti
 	return row.Queued, row.Dead, oldest, nil
 }
 
+// Retrying counts the queued jobs of one kind that already failed minAttempts
+// times or more, for alerts on a kind whose retries last for hours. A running,
+// finished or dead job does not count.
+func (q *Queue) Retrying(ctx context.Context, kind string, minAttempts int32) (int64, error) {
+	return platform.New(q.pool).CountRetryingJobs(ctx, platform.CountRetryingJobsParams{Kind: kind, MinAttempts: minAttempts})
+}
+
 func mapJob(id pgtype.UUID, kind string, payload []byte, dedupe pgtype.Text, status string, attempts, maxAttempts int32, token int64, worker, lastErr string, created pgtype.Timestamptz) Job {
 	return Job{
 		ID: idString(id), Kind: kind, Payload: payload,
