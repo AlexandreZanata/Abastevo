@@ -299,7 +299,9 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   maximum and mean appears only when `analytics.CompareSummaries` reports the
   two station samples as the same; otherwise the row says the sample changed
   and shows the previous figures without a variation. A fuel with no summary
-  in the previous survey has no row, and a page with no row has no block.
+  in the previous survey has no row, and a page with no row has no block. The
+  price history series is the one exception to the same-stations condition
+  (B-BR-HIST-16).
 - **B-BR-SEO-11 Fuel by area pages.** `/precos/{fuel}/{uf}/` exists when the
   state has a summary for that fuel, in the fuel's canonical unit, in the
   current survey. `/precos/{fuel}/{uf}/{cidade}/` exists when the municipality
@@ -411,7 +413,11 @@ continue the weekly price history rules of
 - **B-BR-HIST-16.** The series says what it counts: the sellers surveyed by ANP
   with a known city, as an Abastevo calculation. It has its own labelled block.
   It is never mixed in one table or chart with the 12-week figures, which count
-  directory stations.
+  directory stations. ANP does not survey the same stations every week: unlike
+  the comparison with the previous survey (B-BR-SEO-10), the series shows the
+  difference between means when the sample changes. The chart block, the table
+  of changes and the methodology page say that this difference is not the price
+  change of the same stations.
 - **B-BR-HIST-17.** The private export carries the series in its own optional
   file, `price-history.jsonl`, bound by the manifest: one line per place, fuel
   and unit, only the weeks that B-BR-HIST-15 shows, read one row at a time.

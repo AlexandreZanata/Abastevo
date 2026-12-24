@@ -264,7 +264,7 @@ const historyTemplate = `{{define "priceHistory"}}{{template "head" .}}{{templat
   <p class="lead">{{.Latest}}</p>
   <h2>Variação da média semanal</h2>
   <div class="table-wrap"><table>
-    <caption>Semana mais recente comparada com semanas anteriores; uma semana sem dado não é substituída</caption>
+    <caption>Semana mais recente comparada com semanas anteriores; uma semana sem dado não é substituída. A ANP não pesquisa sempre os mesmos postos: a diferença entre duas médias não é a variação de preço dos mesmos postos</caption>
     <thead><tr><th scope="col">Comparação</th><th scope="col">Semana</th><th scope="col" class="num">Média</th><th scope="col" class="num">Diferença até a mais recente</th></tr></thead>
     <tbody>{{range .Changes}}<tr><td>{{.Label}}</td><td>{{.Date}}</td><td class="num">{{.Mean}}</td><td class="num">{{.Delta}}</td></tr>{{end}}</tbody>
   </table></div>

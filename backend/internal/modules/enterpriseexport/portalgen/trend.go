@@ -142,6 +142,10 @@ func (g *generator) loadTrends(manifest enterpriseexport.Manifest) (trendData, e
 	return data, err
 }
 
+// hasPriceHistory reports whether this build shows the series, so that the
+// methodology describes it only then.
+func (g *generator) hasPriceHistory() bool { return len(g.trends.series)+len(g.trends.years) > 0 }
+
 // trend builds the block of one place and fuel in one language; nil without a
 // series.
 func (g *generator) trend(locale portalLocale, area, place, fuel string) *trendView {
