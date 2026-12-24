@@ -107,9 +107,11 @@ fun CoinsWalletScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Android does not ask again. The next tap leads to the settings; the answer itself never leaves the app.
+    var locationInSettings by rememberSaveable { mutableStateOf(false) }
     val askLocation = rememberLocationPermissionRequest { _, canAskAgain ->
+        locationInSettings = !canAskAgain
         viewModel.load()
-        if (!canAskAgain && !viewModel.state.value.preciseLocation) context.openAppSettings()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
     LaunchedEffect(state.content) {
@@ -127,16 +129,22 @@ fun CoinsWalletScreen(
             exchange = viewModel::exchange,
             leave = viewModel::leave,
             showGuardian = viewModel::showGuardian,
-            allowLocation = askLocation,
+            allowLocation = { if (locationInSettings) context.openAppSettings() else askLocation() },
             messageShown = viewModel::onMessageShown,
         ),
         modifier,
+        locationInSettings,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CoinsWalletContentScreen(state: CoinsWalletUiState, actions: CoinsWalletActions, modifier: Modifier = Modifier) {
+internal fun CoinsWalletContentScreen(
+    state: CoinsWalletUiState,
+    actions: CoinsWalletActions,
+    modifier: Modifier = Modifier,
+    locationInSettings: Boolean = false,
+) {
     var showRules by rememberSaveable { mutableStateOf(false) }
     if (showRules) CoinsRulesDialog(onDismiss = { showRules = false })
     val snackbar = remember { SnackbarHostState() }
@@ -183,7 +191,7 @@ internal fun CoinsWalletContentScreen(state: CoinsWalletUiState, actions: CoinsW
                         onAction = actions.retry,
                     )
                 }
-                is CoinsWalletContent.Wallet -> walletItems(state, content, actions, onRules = { showRules = true })
+                is CoinsWalletContent.Wallet -> walletItems(state, content, actions, locationInSettings, onRules = { showRules = true })
             }
         }
     }
@@ -193,6 +201,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
     state: CoinsWalletUiState,
     wallet: CoinsWalletContent.Wallet,
     actions: CoinsWalletActions,
+    locationInSettings: Boolean,
     onRules: () -> Unit,
 ) {
     wallet.lastKnownAt?.let { at ->
@@ -223,7 +232,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
     } else if (!state.preciseLocation) {
         item(key = "location") {
             NoticeCard(stringResource(R.string.coins_location_needed)) {
-                NoticeAction(stringResource(R.string.coins_location_allow), actions.allowLocation)
+                val action = if (locationInSettings) R.string.capture_open_location_settings else R.string.coins_location_allow
+                NoticeAction(stringResource(action), actions.allowLocation)
             }
         }
     }

@@ -232,6 +232,18 @@ class CoinsScreensTest {
         compose.onNodeWithText(row).assertIsDisplayed()
     }
 
+    @Test fun theLocationNoticeLeadsToTheSettingsOnlyWhenAndroidAsksNoMore() {
+        var taps = 0
+        val settings = mutableStateOf(false)
+        val state = walletState(wallet()).copy(preciseLocation = false)
+        show { CoinsWalletContentScreen(state, CoinsWalletActions(allowLocation = { taps++ }), locationInSettings = settings.value) }
+        compose.onNodeWithText(context.getString(R.string.coins_location_allow)).performClick()
+        compose.runOnIdle { settings.value = true }
+        compose.onNodeWithText(context.getString(R.string.coins_location_allow)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.capture_open_location_settings)).performClick()
+        assertEquals(2, taps)
+    }
+
     @Test fun someoneWhoLeftIsInvitedAndNotSentToTheCamera() {
         var joins = 0
         val left = mutableStateOf(walletState(wallet(joined = false)))
