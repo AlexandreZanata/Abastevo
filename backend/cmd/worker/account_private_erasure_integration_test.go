@@ -163,7 +163,8 @@ func startWorker(t *testing.T, dsn string) func() []byte {
 // The real worker erases the ledger and the alerts of a deleted account
 // (B-BR-PR12a): a large account takes more than one pass, a failure keeps the
 // request pending, a rerun ends it, another account is untouched and an account
-// deleted before is only counted.
+// whose deletion an earlier release completed is only counted, apart from the
+// older ones when it was requested since the rule.
 func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	pool := freshNativeWorkerDB(t)
 	ctx := t.Context()
@@ -176,7 +177,7 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	seedPrivateData(t, pool, privateDeleted, "deleted", 25_000)
 	seedPrivateData(t, pool, privateKept, "active", 3)
 	seedPrivateData(t, pool, privateOld, "deleted", 3)
-	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at,completed_at) VALUES($1,now(),now(),now())`, privateOld)
+	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at,completed_at) VALUES($1,'2026-12-24T10:00:00Z',now(),now())`, privateOld)
 	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at) VALUES($1,now(),'2000-01-01')`, privateDeleted)
 	exec(`CREATE FUNCTION synthetic_refusal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'`)
 	exec(`CREATE TRIGGER synthetic_refusal BEFORE DELETE ON alert_push_tokens FOR EACH STATEMENT EXECUTE FUNCTION synthetic_refusal()`)
@@ -251,7 +252,7 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	await("count of old deleted accounts", func() bool { return bytes.Contains(log(), []byte("account-erasure.survivors")) })
 	for _, line := range bytes.Split(log(), []byte("\n")) {
 		if bytes.Contains(line, []byte("account-erasure.survivors")) {
-			for _, want := range []string{`"accounts_with_data":1`, `"with_ledger":1`, `"with_alerts":1`, `"complete":true`} {
+			for _, want := range []string{`"accounts_with_data":1`, `"with_ledger":1`, `"with_alerts":1`, `"complete":true`, `"completed_since_rule":1`} {
 				if !bytes.Contains(line, []byte(want)) {
 					t.Fatalf("no %s in %s", want, line)
 				}
@@ -317,7 +318,7 @@ func TestWorkerLeavesTheDataOfADeletionOlderThanTheRule(t *testing.T) {
 	if err := (erasedAccountSurvivors{pool: pool, logger: logger}).Handle(ctx, jobs.Job{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"accounts_with_data":1`, `"open_requests":1`, `"open_before_rule":1`, `"oldest_open_hours":`} {
+	for _, want := range []string{`"accounts_with_data":1`, `"open_requests":1`, `"open_before_rule":1`, `"oldest_open_hours":`, `"completed_since_rule":0`} {
 		if !strings.Contains(output.String(), want) {
 			t.Fatalf("no %s in %s", want, output.String())
 		}

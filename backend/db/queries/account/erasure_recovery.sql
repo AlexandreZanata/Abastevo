@@ -40,6 +40,13 @@ WHERE a.status='deleted' AND a.id > @after_id::uuid
  AND NOT EXISTS (SELECT 1 FROM account_erasure_requests r WHERE r.account_id=a.id AND r.completed_at IS NULL)
 ORDER BY a.id LIMIT @page_size::int;
 
+-- Of these accounts, those whose deletion was requested since the rule and is
+-- completed: the request ended without erasing what they still hold.
+-- name: CountCompletedErasuresSince :one
+SELECT count(*)::int FROM account_erasure_requests
+WHERE account_id = ANY(@account_ids::uuid[]) AND completed_at IS NOT NULL
+ AND requested_at >= @rule_since::timestamptz;
+
 -- Requests still open, counted for the worker log: numbers and the oldest age.
 -- name: OpenErasureRequests :one
 WITH pending AS (
