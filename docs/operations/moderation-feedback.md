@@ -108,9 +108,10 @@ answers are cached for 60 seconds.
 
 ## Abuse limits
 
-- Report quota per reporter/operation (shared limiter config);
-  429 answers carry `Retry-After`, and denials never reveal
-  whether the target exists beyond the 404 shape.
+- Report quota per reporter: 200 comment reports an hour, the write
+  allowance of the shared limiter, counted apart from the other writes
+  of the account; 429 answers carry `Retry-After`, and denials never
+  reveal whether the target exists beyond the 404 shape.
 - Reports never grant moderation power: filing against another
   author's comment changes nothing but the case queue.
 - Reporter account deletion cannot cascade: cases store no
