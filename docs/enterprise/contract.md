@@ -11265,3 +11265,27 @@ operator path; it does not enable anything by itself.
   wrong litres. She undoes the batch and writes "Planilha errada". Its lines leave the
   consumption and the months, João's fuelings stay as they were, and she imports the
   right sheet. Both batches stay in the list, one of them undone.
+- **B-BR-EMP-850 — One switch for unattended company work.** The escalation of
+  overdue findings and the run of report schedules start only with
+  `ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED=true` beside the enterprise switch.
+  It is off when absent. While it is off nothing is queued, nothing is marked and
+  no new notice kind is offered in the preferences.
+- **B-BR-EMP-851 — A finding that nobody took is told once.** Once a day the
+  worker marks, per `ACTIVE` company, the findings that are `OPEN`, have no
+  responsible member and were raised 15 days ago or more, at most 500 in one
+  run, oldest first. A finding is marked once and never told again, also after a
+  member takes and releases it, and with two runs at once.
+- **B-BR-EMP-852 — Who is told about the overdue ones.** The findings marked in
+  one run make one batch: one audit event (`find.escalation.notified`) and one
+  `find.finding.overdue` notice with only their number to every active member who
+  holds the `OWNER` or `ADMIN` role for the whole company, or received it by
+  delegation. The notice can be muted and asks nobody to decide on their own
+  record (BR-FIND-007). A company without such a member keeps its findings
+  unmarked, so they are told later.
+- **B-BR-EMP-853 — A stored schedule waits for a confirmation.** A report
+  schedule runs only when it has a next due instant. Schedules stored before
+  this release have none and stay idle; an ended schedule never has one.
+- **BUC-EMP-424 — The question nobody answered.** A fueling of truck 12 looks
+  repeated. Fifteen days later nobody took it. Carla, the owner, finds one notice
+  saying that one finding waits without a responsible member, opens the findings
+  and takes it. The next day nothing is sent again.

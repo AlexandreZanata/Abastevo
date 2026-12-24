@@ -263,6 +263,15 @@ steps 0, 1 and 3 under the agent lock whenever `git diff <SHA> <new SHA> --
 infra/db/runtime-role.sql` removes a grant, then repeat the `permission denied`
 check. The password and the secret do not change.
 
+## Unattended company work (off by default)
+
+`ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED=true` on the `api` and `worker`
+containers, beside the enterprise switch, starts the daily escalation of
+findings that nobody took (B-BR-EMP-850..852). Turn it on only after the served
+panel knows the `find.finding.overdue` notice. The first run tells, per company,
+at most 500 findings that already are 15 days old or older. Rollback: remove the
+entry from both containers; marks and sent notices stay.
+
 ## Owed before real organizations
 
 Scheduling of `identity_rate_windows` cleanup (EMP-PLAT-014);
