@@ -272,6 +272,14 @@ panel knows the `find.finding.overdue` notice. The first run tells, per company,
 at most 500 findings that already are 15 days old or older. Rollback: remove the
 entry from both containers; marks and sent notices stay.
 
+With private storage configured the same switch also lets companies create and
+resume report schedules and starts the `org-report-schedule` job every 15
+minutes (B-BR-EMP-857..860). Schedules stored before this release stay idle
+until their owner resumes them. Turn it on only after the served panel knows
+the `rpt.report.ready`, `rpt.schedule.paused` and `rpt.schedule.skipped`
+notices. Rollback: with the switch off nothing runs or is resumed; schedules,
+the run ledger and already requested files stay.
+
 ## Owed before real organizations
 
 Scheduling of `identity_rate_windows` cleanup (EMP-PLAT-014);
