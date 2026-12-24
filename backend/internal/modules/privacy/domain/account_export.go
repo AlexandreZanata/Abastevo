@@ -13,7 +13,7 @@ const (
 
 	// Bounds of one document. Parts and pages keep memory flat.
 	AccountExportChunkBytes = 256 << 10
-	AccountExportPageSize   = 500
+	AccountExportPageSize   = 200
 	AccountExportMaxRows    = 20_000
 	AccountExportMaxBytes   = 32 << 20
 

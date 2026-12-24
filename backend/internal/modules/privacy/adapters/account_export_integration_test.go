@@ -347,7 +347,12 @@ func TestAccountExportOfALargeAccountStaysInBoundedMemory(t *testing.T) {
 	_, pool := freshStore(t)
 	account := seedExportOwner(t, pool, 1)
 	seedLargeLedger(t, pool, account, domain.AccountExportMaxRows+500)
-	if _, err := pool.Exec(context.Background(), `ANALYZE ledger_records`); err != nil {
+	// The widest rows an owner can write: forum posts of 16 000 bytes.
+	if _, err := pool.Exec(context.Background(), `INSERT INTO forum_posts (id, kind, category, title, body_text, author_account_id, public_alias)
+		SELECT gen_random_uuid(), 'TOPIC', 'FUELS', 'wide', repeat(U&'\+01D11E', 4000), $1, 'alias' FROM generate_series(1, 1200)`, account); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `ANALYZE ledger_records, forum_posts`); err != nil {
 		t.Fatal(err)
 	}
 	p := exportPorts(pool)
@@ -413,8 +418,87 @@ func TestAccountExportOfALargeAccountStaysInBoundedMemory(t *testing.T) {
 	}
 }
 
-// Every list reaches its owner's rows through an index: with sequential scans
-// priced out, a list without one would still show a sequential scan.
+// Another person replying to, reacting to and reporting the owner's content,
+// and a contributor identity the owner gave up, stay out of the export.
+func TestAccountExportLeavesOutWhatOthersDidOnTheOwnersContent(t *testing.T) {
+	_, pool := freshStore(t)
+	mine := seedExportOwner(t, pool, 1)
+	other := seedExportOwner(t, pool, 2)
+	if _, err := pool.Exec(context.Background(), strings.NewReplacer(
+		"{B}", other, "{P}", exportID(1, 6), "{M}", exportID(1, 7), "{R}", exportID(3, 1), "{T}", exportID(3, 2),
+	).Replace(`
+INSERT INTO forum_comments (id, post_id, parent_id, depth, author_account_id, sequence, body_text, create_operation_id)
+ VALUES ('{R}', '{P}', '{M}', 1, '{B}', 2, 'mine-2 reply', '{R}');
+INSERT INTO forum_post_reactions (post_id, account_id, value) VALUES ('{P}', '{B}', -1);
+INSERT INTO forum_comment_reactions (comment_id, post_id, account_id, value) VALUES ('{M}', '{P}', '{B}', -1);
+INSERT INTO forum_reports (id, account_id, target_type, target_id, reason, detail) VALUES ('{T}', '{B}', 'FORUM_POST', '{P}', 'SPAM', 'mine-2 complaint');
+DELETE FROM account_contributor_bindings WHERE account_id = '{B}';`), pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+	p := exportPorts(pool)
+	_, raw := buildExport(t, p, mine)
+	for _, foreign := range []string{"mine-2", other, exportID(3, 1), exportID(3, 2)} {
+		if strings.Contains(string(raw), foreign) {
+			t.Errorf("the owner's document holds %q", foreign)
+		}
+	}
+	_, raw = buildExport(t, p, other)
+	var document struct {
+		Sections map[string]map[string][]map[string]any `json:"sections"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatal(err)
+	}
+	links := document.Sections["contributor_links"]
+	if len(links["bindings"]) != 0 || len(links["observations"]) != 0 || len(links["binding_events"]) != 1 {
+		t.Fatal("observations of an identity no longer bound", links)
+	}
+	if strings.Contains(string(raw), "mine-1") {
+		t.Error("the replier's document holds the post it replied to")
+	}
+}
+
+// Deletion that runs at the same time as the build neither deadlocks nor
+// leaves bytes, whichever commits first.
+func TestAccountExportRacesAccountDeletion(t *testing.T) {
+	_, pool := freshStore(t)
+	p := exportPorts(pool)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	accounts := accountadapters.NewPGStore(pool)
+	for n := 1; n <= 6; n++ {
+		account := seedExportOwner(t, pool, n)
+		seedLargeLedger(t, pool, account, 1500)
+		r, _, err := application.RequestAccountExport(ctx, p, account)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			if err := application.BuildAccountExport(ctx, p, r.ID); err != nil {
+				t.Error("build", err)
+			}
+		})
+		wg.Go(func() {
+			time.Sleep(time.Duration(n-1) * 10 * time.Millisecond)
+			if _, err := accounts.DeleteAccount(ctx, account, time.Now().Unix()); err != nil {
+				t.Error("delete", err)
+			}
+		})
+		wg.Wait()
+		if requests, parts := storedParts(t, pool, account); requests+parts != 0 {
+			t.Fatal("round", n, "left", requests, parts)
+		}
+	}
+	var orphans int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM account_export_chunks`).Scan(&orphans); err != nil || orphans != 0 {
+		t.Fatal("parts without a request", orphans, err)
+	}
+}
+
+// Every list reaches its owner's rows through an index condition on the owner:
+// with sequential scans priced out, a list without one would read a whole
+// table or a whole index and filter.
 func TestAccountExportListsHaveAnOwnerIndex(t *testing.T) {
 	_, pool := freshStore(t)
 	account := seedExportOwner(t, pool, 1)
@@ -437,8 +521,12 @@ func TestAccountExportListsHaveAnOwnerIndex(t *testing.T) {
 		if _, err := pgx.ForEachRow(rows, []any{&line}, func() error { plan += line + "\n"; return nil }); err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(plan, "Seq Scan") {
-			t.Errorf("%s.%s scans a table:\n%s", list.section, list.name, plan)
+		ownerCondition := false
+		for _, line := range strings.Split(plan, "\n") {
+			ownerCondition = ownerCondition || strings.Contains(line, "Index Cond") && strings.Contains(line, account)
+		}
+		if strings.Contains(plan, "Seq Scan") || !ownerCondition {
+			t.Errorf("%s.%s does not reach the owner by index:\n%s", list.section, list.name, plan)
 		}
 	}
 }

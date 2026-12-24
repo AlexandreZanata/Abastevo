@@ -119,8 +119,17 @@ func TestAccountExportRunsUnderTheRuntimeRole(t *testing.T) {
 	}
 	send("/v1/accounts/exports/download", mine, id, http.StatusTooManyRequests)
 
-	if _, _, err := (privacyadapters.AccountExportStore{Pool: pool}).PurgeAccountExports(context.Background(), time.Now(), 100); err != nil {
-		t.Fatal("retention under the runtime role:", err)
+	// Retention fails abandoned builds, drops expired bytes and old rows.
+	store := privacyadapters.AccountExportStore{Pool: pool}
+	for _, after := range []time.Duration{25 * time.Hour, 31 * 24 * time.Hour} {
+		purged, _, err := store.PurgeAccountExports(context.Background(), time.Now().Add(after), 100)
+		if err != nil || purged != 1 {
+			t.Fatal("retention under the runtime role:", after, purged, err)
+		}
+	}
+	read(send("/v1/accounts/exports", mine, "", http.StatusAccepted))
+	if err := privacyapp.BuildAccountExport(context.Background(), ports, opened.Export.ID); err != nil {
+		t.Fatal("build under the runtime role:", err)
 	}
 
 	// Deleting the account removes the export under the runtime role.
