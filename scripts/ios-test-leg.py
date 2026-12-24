@@ -13,12 +13,13 @@ WALKS = "AnpFuelUITests/FirstLaunchUITests/"
 LEGS = {
     "company": (
         "testCompanyTripPagesForVisualReview", "testCompanyCostPagesForVisualReview", "testCompanyRecordPagesForVisualReview",
-        "testEveryTabOpensWithAccessibilityTextInTheDarkTheme",
+        "testEveryTabOpensWithAccessibilityTextInTheDarkTheme", "testVehiclePagesForVisualReview",
     ),
     "inner": (
         "testFirstRunReachesEveryTabInPortuguese",
         "testInnerPagesForVisualReview", "testInnerProfilePagesForVisualReview", "testInnerMapPagesForVisualReview",
         "testMainScreensWithPricesForVisualReview",
+        "testCoinsForVisualReview", "testCoinsInvitationAndPauseForVisualReview",
     ),
 }
 
