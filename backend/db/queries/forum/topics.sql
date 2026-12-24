@@ -117,9 +117,8 @@ SELECT EXISTS (
 );
 
 -- Signs again, with the alias or with nothing when it is empty, the topics of
--- one author that carry a removed public
--- name, ignoring case and repeated spaces (B-BR-BO-40). The author index
--- bounds the rows to that account.
+-- one author that carry a removed public name, ignoring case and repeated
+-- spaces (B-BR-BO-40). The author index bounds the rows to that account.
 -- name: ResignTopics :exec
 UPDATE forum_posts
 SET public_alias = NULLIF(@alias::text, ''), revision = revision + 1, local_updated_at = now()
