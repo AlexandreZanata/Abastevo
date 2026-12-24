@@ -1310,6 +1310,25 @@ func (q *Queries) SetAccountStatus(ctx context.Context, arg SetAccountStatusPara
 	return err
 }
 
+const setLiveAccountStatus = `-- name: SetLiveAccountStatus :execrows
+UPDATE accounts SET status = $1 WHERE id = $2 AND status <> 'deleted'
+`
+
+type SetLiveAccountStatusParams struct {
+	Status string      `json:"status"`
+	ID     pgtype.UUID `json:"id"`
+}
+
+// Suspension and reactivation never write over a deletion committed since the
+// status was read: deletion is terminal.
+func (q *Queries) SetLiveAccountStatus(ctx context.Context, arg SetLiveAccountStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setLiveAccountStatus, arg.Status, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const spendLiveCodeAttempts = `-- name: SpendLiveCodeAttempts :exec
 
 UPDATE account_email_codes SET attempts = attempts + 1

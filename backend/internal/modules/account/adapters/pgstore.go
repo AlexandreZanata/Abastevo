@@ -1008,11 +1008,15 @@ func (s *PGStore) SuspendAccount(ctx context.Context, accountID string, nowUnix 
 		}
 		return err
 	}
-	if err := q.SetAccountStatus(ctx, account.SetAccountStatusParams{
+	changed, err := q.SetLiveAccountStatus(ctx, account.SetLiveAccountStatusParams{
 		Status: domain.StatusSuspended,
 		ID:     id,
-	}); err != nil {
+	})
+	if err != nil {
 		return enterpriseRefusal(err)
+	}
+	if changed == 0 {
+		return domain.ErrAccountDeleted
 	}
 	if err := q.RevokeAccountFamilies(ctx, account.RevokeAccountFamiliesParams{
 		Now:       stamp(nowUnix),
@@ -1057,10 +1061,17 @@ func (s *PGStore) ReactivateAccount(ctx context.Context, accountID string) error
 	if row.Status == domain.StatusDeleted {
 		return domain.ErrAccountDeleted
 	}
-	return account.New(s.pool).SetAccountStatus(ctx, account.SetAccountStatusParams{
+	changed, err := account.New(s.pool).SetLiveAccountStatus(ctx, account.SetLiveAccountStatusParams{
 		Status: domain.StatusActive,
 		ID:     id,
 	})
+	if err != nil {
+		return err
+	}
+	if changed == 0 {
+		return domain.ErrAccountDeleted
+	}
+	return nil
 }
 
 // DeleteAccount marks the account deleted, revokes every session family,
