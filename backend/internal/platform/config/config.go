@@ -299,6 +299,8 @@ type Config struct {
 	AdminKeyHashes    []string
 	AdminOrigin       string
 	AdminAllowedCIDRs []netip.Prefix
+	// AdminTOTPKey seals the backoffice second factor; nil keeps it off.
+	AdminTOTPKey []byte
 	// GitHubRepo is owner/repo for contributor snapshots. GitHubToken is
 	// optional and never logged. PublicWebOrigins is the CORS allowlist for
 	// GET /v1/contributors only.
@@ -830,6 +832,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.AdminKeyHashes = adminHashes
 	cfg.AdminOrigin = adminOrigin
 	cfg.AdminAllowedCIDRs = adminCIDRs
+	if cfg.AdminTOTPKey, err = loadAdminTOTPKey(getenv); err != nil {
+		return Config{}, err
+	}
 	githubRepo, githubToken, publicOrigins, err := loadContributor(getenv)
 	if err != nil {
 		return Config{}, err
