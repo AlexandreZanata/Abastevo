@@ -502,7 +502,7 @@ type ResignTopicsParams struct {
 
 // Signs again, with the alias or with nothing when it is empty, the topics of
 // one author that carry a removed public name, ignoring case and repeated
-// spaces (B-BR-BO-40). The author index bounds the rows to that account.
+// spaces (B-BR-BO-45). The author index bounds the rows to that account.
 func (q *Queries) ResignTopics(ctx context.Context, arg ResignTopicsParams) error {
 	_, err := q.db.Exec(ctx, resignTopics, arg.Alias, arg.AuthorAccountID, arg.RemovedName)
 	return err

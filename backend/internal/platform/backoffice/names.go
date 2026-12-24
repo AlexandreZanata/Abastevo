@@ -22,7 +22,7 @@ func (s Suite) registerNames(r chi.Router) {
 }
 
 // resetPublicName removes an app account's public name, takes it off its forum
-// topics and audits it in one mutation (B-BR-BO-40..43). The removed
+// topics and audits it in one mutation (B-BR-BO-45..48). The removed
 // name is never stored or answered.
 func (s Suite) resetPublicName(w http.ResponseWriter, r *http.Request) {
 	var dto struct {

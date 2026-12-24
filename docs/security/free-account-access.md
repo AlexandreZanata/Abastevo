@@ -64,7 +64,7 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
   account keep the generic verdict and use the same attempt budget as other
   guesses. Deleted accounts have no bound address or public display name.
 - A moderator can remove a public name ([backoffice](../product/backoffice.md),
-  B-BR-BO-40). The alias shows again and the person may choose another name.
+  B-BR-BO-45). The alias shows again and the person may choose another name.
 - An active session can change the public name. Adding or replacing the
   single recovery address requires a login family at most 600 seconds old
   and a valid email code. A bound address owned by another account cannot

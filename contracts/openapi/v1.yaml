@@ -14447,7 +14447,7 @@ paths:
         Public lines fall back to the account alias. Forum topics signed with the removed
         name take a generated alias, or no signature when the alias is a chosen
         username. No notice, block or sign-out. The removed name is never
-        answered or audited (B-BR-BO-40..44).
+        answered or audited (B-BR-BO-45..49).
       operationId: adminResetAccountPublicName
       parameters:
       - name: id

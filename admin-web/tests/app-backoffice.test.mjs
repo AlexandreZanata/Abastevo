@@ -320,7 +320,7 @@ test('a part of the first screen that fails says so and the rest stays', async (
   assert.equal(page.byId('overview-visits').textContent, '—');
 });
 
-// BO-40, BO-42: a moderator removes a public name from the account page.
+// BO-45, BO-47: a moderator removes a public name from the account page.
 const named = (extra) => ({ account_id: id(8), alias: 'aaaa-1111-aaaa', status: 'active', created_at: '2026-12-16T12:00:00Z', ...extra });
 
 async function openAccount(permissions, sent) {

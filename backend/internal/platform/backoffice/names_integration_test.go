@@ -84,7 +84,7 @@ func TestPublicName_BO40_BO42_ResetFallsBackToTheAliasEverywhere(t *testing.T) {
 		t.Fatalf("another account lost its name: %q", got)
 	}
 
-	// The removed name is not copied into the append-only records (BO-42).
+	// The removed name is not copied into the append-only records (BO-47).
 	records := p.scan(`SELECT COALESCE(string_agg(to_jsonb(a)::text,''),'') FROM admin_audit_events a`) +
 		p.scan(`SELECT COALESCE(string_agg(convert_from(response_body,'UTF8'),''),'') FROM admin_idempotency WHERE action='admin.account.public-name-reset'`)
 	if strings.Contains(strings.ToLower(records), "rude") {
@@ -95,7 +95,7 @@ func TestPublicName_BO40_BO42_ResetFallsBackToTheAliasEverywhere(t *testing.T) {
 		t.Fatalf("audit %q", got)
 	}
 
-	// The same command answers again without a second effect (BO-43).
+	// The same command answers again without a second effect (BO-48).
 	p.exec(`UPDATE accounts SET display_name='Fresh Name' WHERE id=$1`, namedAccount)
 	if again := p.call(moderator, "POST", resetPath(namedAccount), body, 200); again["alias"] != first["alias"] {
 		t.Fatalf("replay %v", again)
@@ -178,7 +178,7 @@ func TestPublicName_BO43_ConcurrentResetsChangeOnce(t *testing.T) {
 }
 
 // An account made by username sign-up has that login as its alias. The reset
-// never puts it on a forum topic: the topic keeps no signature (B-BR-BO-40).
+// never puts it on a forum topic: the topic keeps no signature (B-BR-BO-45).
 func TestPublicName_BO40_ResetNeverSignsTopicsWithAChosenLogin(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seedNames()

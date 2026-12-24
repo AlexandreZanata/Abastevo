@@ -10,7 +10,7 @@ import (
 
 // ResignTopics replaces a removed public name on the author's topics with the
 // alias, or with no signature when alias is empty, inside the caller's
-// transaction (B-BR-BO-40).
+// transaction (B-BR-BO-45).
 func ResignTopics(ctx context.Context, tx pgx.Tx, accountID, removedName, alias string) error {
 	id, err := mustUUID(accountID)
 	if err != nil {

@@ -1,6 +1,6 @@
 // Package backoffice composes the admin screens that cross modules: moderation
 // (B-BR-BO-20..23), station requests (B-BR-BO-30..37), the company list
-// (B-BR-EMP-686..689), the public-name reset (B-BR-BO-40..44) and the pending
+// (B-BR-EMP-686..689), the public-name reset (B-BR-BO-45..49) and the pending
 // counts.
 // Permissions, sessions and audit belong to the admin module.
 package backoffice

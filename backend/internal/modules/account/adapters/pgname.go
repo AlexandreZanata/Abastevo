@@ -12,7 +12,7 @@ import (
 )
 
 // ResetPublicName removes the public name inside the caller's transaction and
-// gives the removed name and the alias that shows instead (B-BR-BO-40). The
+// gives the removed name and the alias that shows instead (B-BR-BO-45). The
 // row lock orders it with the owner's own change and with account deletion.
 func ResetPublicName(ctx context.Context, tx pgx.Tx, accountID string) (removed, alias string, err error) {
 	id, err := mustUUID(accountID)
