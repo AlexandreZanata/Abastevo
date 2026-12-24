@@ -165,6 +165,15 @@ The worker rebuilds the public station pages when their data changes. With a
 disk, because the page cache counts against the limit. It has 1 GiB and
 `GOMEMLIMIT=640MiB` since 2026-12-22.
 
+Photo checks run in a [lane of their own](monitoring.md#worker-process), still
+one at a time, so one can now run while a long general job does. What it adds:
+
+| Resource | Sum |
+|---|---|
+| Memory | One check allocates about 38 MiB for a 12 megapixel phone photo, 72 MiB without colour subsampling and 233 MiB for the worst accepted file (four colour channels), measured on 2026-12-23. That is at most what it adds beside the other jobs, under the 1 GiB limit and `GOMEMLIMIT=640MiB` |
+| Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
+| Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
+
 The deploy agent changes images only: apply a new limit with `kubectl patch`.
 The namespace quota (8 CPU, 8 GiB of limits) must hold the old and the new API
 pod together, 2 CPU and 1 GiB each. When it does not, the agent refuses the

@@ -216,6 +216,10 @@ worker that exits also takes the public API out of the Service. The worker
 therefore exits only on a signal, on a configuration that cannot work, or when
 the schema is not the one it was built for.
 
+- **Job lanes.** Each lane runs one job at a time. Photo checks
+  (`verify-evidence`) have their own lane, so a long import or cleanup in the
+  general lane never delays a photo, and the general lane never takes a photo
+  check. A worker that starts without the photo check handler refuses to start.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,
