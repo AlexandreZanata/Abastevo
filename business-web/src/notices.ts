@@ -11,7 +11,11 @@ const advanced = 'exp.advance.changed';
 const delegated = 'auth.delegation.changed';
 const decided = 'appr.record.decided';
 const overdue = 'find.finding.overdue';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável' };
+const ready = 'rpt.report.ready';
+const paused = 'rpt.schedule.paused';
+const skipped = 'rpt.schedule.skipped';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues' };
+const REPORTS = { PERIOD_SUMMARY: 'Resumo do período', TRIP_LOGBOOK: 'Diário de viagens', FUELING_STATEMENT: 'Extrato de abastecimentos' };
 const ADVANCE = {
   GIVEN: 'A empresa registrou um adiantamento entregue a você.', SETTLEMENT: 'A empresa acertou uma despesa sua com um adiantamento.',
   RETURN: 'A empresa registrou a devolução de um adiantamento seu.', REVERSAL: 'A empresa estornou um registro de um adiantamento seu.',
@@ -44,6 +48,14 @@ function notice(raw: unknown) {
     const waiting = params.count;
     check(Object.keys(params).length === 1 && typeof waiting === 'string' && /^[1-9]\d{0,8}$/.test(waiting));
     text = waiting + (waiting === '1' ? ' achado está' : ' achados estão') + ' há 15 dias ou mais sem responsável. Confira em Achados operacionais.';
+  } else if (v.kind === ready || v.kind === paused) {
+    check(Object.keys(params).length === 1 && known(REPORTS, params.report));
+    text = v.kind === ready ? 'O relatório agendado ' + REPORTS[params.report] + ' está pronto. Baixe em Exportações em até 24 horas.' :
+      'O agendamento de ' + REPORTS[params.report] + ' foi pausado porque o responsável perdeu o acesso. Confira em Exportações.';
+  } else if (v.kind === skipped) {
+    const left = params.count;
+    check(Object.keys(params).length === 1 && typeof left === 'string' && /^[1-9]\d{0,8}$/.test(left));
+    text = (left === '1' ? 'Um destinatário ficou' : left + ' destinatários ficaram') + ' sem o relatório agendado. Confira os acessos em Exportações.';
   } else if (v.kind === reimbursed) {
     check(Object.keys(params).length === 1 && (params.change === 'PAYMENT' || params.change === 'REVERSAL'));
     text = params.change === 'PAYMENT' ? 'A empresa registrou um reembolso para você. Confira em Reembolsos.' :
