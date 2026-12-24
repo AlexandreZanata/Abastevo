@@ -360,6 +360,17 @@ class StagingManifests(unittest.TestCase):
             names.append((age,name))
         return names
 
+    def test_backups_leave_out_account_export_documents(self):
+        # B-BR-EXP-05: a document promised for 24 hours is not kept in dumps.
+        flag="--exclude-table-data=public.account_export_chunks"
+        infra=Path(__file__).resolve().parents[2]
+        for name in ("k8s/staging/daily-backup-cronjob.yaml","scripts/backup.sh","deploy/agent/runtime/k8s.sh"):
+            dumps=[line for line in (infra/name).read_text().replace("\\n","\n").splitlines()
+                   if re.search(r"\bpg_dump\b.* -Fc",line)]
+            self.assertTrue(dumps,name)
+            for line in dumps:
+                self.assertIn(flag,line,name)
+
     def test_daily_backup_verifies_then_keeps_7_daily_and_4_sundays(self):
         with tempfile.TemporaryDirectory() as directory:
             backup=Path(directory)/"backup"

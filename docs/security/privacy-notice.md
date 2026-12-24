@@ -56,7 +56,7 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Recovery and recovery-email audit | Account security and accountability | 180 days | Restricted backend operations | Minute account sweeper; only ID, account ID, action and timestamp |
 | Sign in with Apple grant (sealed refresh token) | Revoke the app's Apple authorization when the account is deleted (App Store 5.1.1(v)) | While the account lives; after deletion until Apple accepts the revocation, at most 30 days | Server only; AES-256-GCM, key outside the database | Moved to the revocation queue with the deletion; row deleted on revocation or at 30 days |
 | Export archives | Rights access | 24 h download window | Owner only | Bytes purged on expiry/erasure; receipts stay |
-| Account data export (off by default) | Rights access for the account | 24 h download window; request rows 30 days | Account session only | Bytes purged on expiry or replacement; rows and bytes removed with the account |
+| Account data export (off by default) | Rights access for the account | 24 h download window; request rows 30 days | Account session only | Bytes purged on expiry or replacement and left out of backups; rows and bytes removed with the account |
 | Deletion ledger | Restore-safe replay | Backup horizon (35 days) | Restricted operators | Aged out by retention; never payload |
 | Operational logs | Diagnosis | 14 days trace data; 12-month aggregates without individual labels | Operators | Rotation (no sensitive bodies/tokens/URLs ever logged) |
 | Encrypted backups | Disaster recovery | 7 daily + 4 weekly (35 days max) | Recovery credentials only | Expiry; transient tables excluded so short retention survives backup |

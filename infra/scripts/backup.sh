@@ -72,7 +72,7 @@ cmd_run() {
     enc="$dump.enc"
     manifest="$OUTBOX/$base.sha256.json"
     log "dumping $DB_NAME"
-    if ! db_exec pg_dump -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -Fc >"$dump" 2>/dev/null; then
+    if ! db_exec pg_dump -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -Fc --exclude-table-data=public.account_export_chunks >"$dump" 2>/dev/null; then
         rm -f "$dump"
         echo "REFUSED: pg_dump failed (check credentials and database)" >&2
         exit 1
