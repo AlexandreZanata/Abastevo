@@ -21,8 +21,8 @@ func (s Suite) registerNames(r chi.Router) {
 	r.Post("/v1/admin/accounts/{id}/public-name/reset", s.resetPublicName)
 }
 
-// resetPublicName removes an app account's public name, signs its forum topics
-// with the alias and audits it in one mutation (B-BR-BO-40..43). The removed
+// resetPublicName removes an app account's public name, takes it off its forum
+// topics and audits it in one mutation (B-BR-BO-40..43). The removed
 // name is never stored or answered.
 func (s Suite) resetPublicName(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
@@ -41,7 +41,13 @@ func (s Suite) resetPublicName(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
-		if err := forumpg.ResignTopics(ctx, tx, m.TargetID, removed, alias); err != nil {
+		// Topics never received the alias before, and it may be a chosen
+		// login: only an opaque one signs them.
+		signature := ""
+		if accountdomain.IsGeneratedAlias(alias) {
+			signature = alias
+		}
+		if err := forumpg.ResignTopics(ctx, tx, m.TargetID, removed, signature); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 		body, err := json.Marshal(map[string]string{"account_id": m.TargetID, "alias": alias})

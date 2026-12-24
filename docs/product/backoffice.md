@@ -137,8 +137,9 @@ message: the company sees the notice in its own panel, so tell the owner.
   account that is not deleted, with a reason. The stored name is removed and
   every public line that carried it shows the account alias: station comments
   read it live, and the forum topics of that account signed with exactly that
-  name (ignoring case and repeated spaces) are signed with the alias in the
-  same transaction.
+  name (ignoring case and repeated spaces) are signed again in the same
+  transaction: with the alias when it is a generated one, and with no signature
+  when it is a username the person chose, which topics never showed.
 - **BO-41** A reset is not a sanction. It sends no notice, blocks nothing and
   does not end a session: the person may choose a name again, under the usual
   [name rules](../security/free-account-access.md).

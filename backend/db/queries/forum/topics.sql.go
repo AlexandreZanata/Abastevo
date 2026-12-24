@@ -487,7 +487,7 @@ func (q *Queries) RemoveTopicTombstone(ctx context.Context, arg RemoveTopicTombs
 
 const resignTopics = `-- name: ResignTopics :exec
 UPDATE forum_posts
-SET public_alias = $1::text, revision = revision + 1, local_updated_at = now()
+SET public_alias = NULLIF($1::text, ''), revision = revision + 1, local_updated_at = now()
 WHERE author_account_id = $2
   AND kind = 'TOPIC'
   AND lower(regexp_replace(normalize(public_alias, NFC), '[[:space:]]+', ' ', 'g'))
@@ -500,7 +500,8 @@ type ResignTopicsParams struct {
 	RemovedName     string      `json:"removed_name"`
 }
 
-// Signs with the alias the topics of one author that carry a removed public
+// Signs again, with the alias or with nothing when it is empty, the topics of
+// one author that carry a removed public
 // name, ignoring case and repeated spaces (B-BR-BO-40). The author index
 // bounds the rows to that account.
 func (q *Queries) ResignTopics(ctx context.Context, arg ResignTopicsParams) error {

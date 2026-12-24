@@ -176,3 +176,20 @@ func TestPublicName_BO43_ConcurrentResetsChangeOnce(t *testing.T) {
 		t.Fatalf("codes %v, audit rows %s", codes, p.resets())
 	}
 }
+
+// An account made by username sign-up has that login as its alias. The reset
+// never puts it on a forum topic: the topic keeps no signature (B-BR-BO-40).
+func TestPublicName_BO40_ResetNeverSignsTopicsWithAChosenLogin(t *testing.T) {
+	p := newPanel(t, nil)
+	p.seedNames()
+	p.exec(`UPDATE accounts SET alias='syntheticlogin84' WHERE id=$1`, namedAccount)
+	p.call(p.owner, "POST", resetPath(namedAccount), map[string]any{"reason": "synthetic offensive name"}, 200)
+	for _, title := range []string{"same", "other-spelling"} {
+		if got := p.scan(`SELECT COALESCE(public_alias,'(none)') || ' ' || revision::text FROM forum_posts WHERE title=$1`, title); got != "(none) 2" {
+			t.Errorf("topic %s signed %q", title, got)
+		}
+	}
+	if got := p.signature("another"); got != "Another Signature 1" {
+		t.Errorf("another signature changed: %q", got)
+	}
+}

@@ -14444,8 +14444,9 @@ paths:
       summary: Remove the public name of an app account
       description: >-
         Needs `accounts.names`, X-Admin-CSRF, exact Origin, a reason and Idempotency-Key.
-        Public lines fall back to the account alias, including forum topics signed with
-        the removed name. No notice, block or sign-out. The removed name is never
+        Public lines fall back to the account alias. Forum topics signed with the removed
+        name take a generated alias, or no signature when the alias is a chosen
+        username. No notice, block or sign-out. The removed name is never
         answered or audited (B-BR-BO-40..44).
       operationId: adminResetAccountPublicName
       parameters:
