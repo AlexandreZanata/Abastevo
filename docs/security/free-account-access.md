@@ -340,9 +340,11 @@ The signed contributor export of BUC-007
   `forum`, `ledger`, `cloud`, `subscription`, `alerts`. Every query filters by
   the owner. Fields are listed one by one. A contributor identity that another
   account also held gives only the observations received since this account
-  took it over: its first bind at or after the last entry of another account,
-  and never earlier than one second after that entry, because the audit holds
-  whole seconds.
+  took it over: its first bind at or after the last release by another account
+  (unbind or account deletion), and never earlier than one second after that
+  account's last entry, because the audit holds whole seconds. Where an earlier
+  holder has no recorded release, only what arrived since this account's latest
+  bind is certain.
 - **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
   provider grants, push tokens, purchase tokens, key fingerprints, private
   object keys, precise location and the data of other people.

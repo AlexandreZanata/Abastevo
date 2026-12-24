@@ -31,21 +31,42 @@ const ownerColumn = `account_id = $1::uuid`
 // to the account.
 const boundContributor = `b.account_id = $1::uuid`
 
-// sentWhileHeld keeps out what an earlier holder of a bound identity sent: once
-// another account appears in its audit, only what arrived since this account
-// took it over counts, which is its first bind at or after the last entry of
-// another account. bound_at does not say that: every later bind rewrites it.
-// The audit holds whole seconds, so the order inside one second is unknown and
-// nothing counts before the second after that last entry. One aggregate, so the
-// cost does not grow with the square of the number of binds. Without such a
-// bind both aggregates are null and nothing counts.
-const sentWhileHeld = boundContributor + ` AND (NOT EXISTS (
-	SELECT 1 FROM account_binding_audit h WHERE h.contributor_id = b.contributor_id AND h.account_id <> $1::uuid)
-	OR o.received_at >= (SELECT GREATEST(min(m.occurred_at), max(last.at) + interval '1 second')
-		FROM (SELECT max(n.occurred_at) AS at FROM account_binding_audit n
-				WHERE n.contributor_id = b.contributor_id AND n.account_id <> $1::uuid) last
-		JOIN account_binding_audit m ON m.contributor_id = b.contributor_id AND m.account_id = $1::uuid
-			AND m.action = 'bind' AND m.occurred_at >= last.at))`
+// heldBindings lists the identities bound to the account, each with the moment
+// from which what it sent is this account's: an earlier holder's prices stay
+// out. It is computed once per binding, not once per observation.
+//
+// With no other account in the audit that moment is the beginning. Otherwise
+// it is this account's first bind at or after the last release by another one;
+// the deletion of an account releases too, and before it wrote an audit row
+// only its erasure intent tells when. bound_at does not say any of that: every
+// later bind rewrites it. Where an earlier holder has no recorded release at
+// all, only this account's latest bind is certain. The audit holds whole
+// seconds, so the order inside one second is unknown and nothing counts before
+// the second after the other account's last entry. Without a qualifying bind
+// there is no moment and nothing counts.
+const heldBindings = `(WITH held AS MATERIALIZED (
+	SELECT b.contributor_id, c.attribution_token, CASE WHEN others.last IS NULL THEN '-infinity'::timestamptz ELSE (
+		SELECT GREATEST(CASE WHEN others.unknown THEN max(m.occurred_at) ELSE min(m.occurred_at) END,
+				others.last + interval '1 second')
+		FROM account_binding_audit m
+		WHERE m.contributor_id = b.contributor_id AND m.account_id = $1::uuid AND m.action = 'bind'
+			AND m.occurred_at >= others.last
+		HAVING count(*) > 0) END AS since
+	FROM account_contributor_bindings b
+	JOIN identity_contributors c ON c.id = CASE WHEN b.contributor_id ~ '^[0-9a-f-]{36}$' THEN b.contributor_id::uuid END
+	CROSS JOIN LATERAL (
+		SELECT max(GREATEST(h.seen, i.created_at)) AS last,
+			bool_or(i.created_at IS NULL AND h.bound IS NOT NULL AND (h.released IS NULL OR h.released <= h.bound)) AS unknown
+		FROM (SELECT a.account_id, max(a.occurred_at) AS seen,
+				max(a.occurred_at) FILTER (WHERE a.action = 'bind') AS bound,
+				max(a.occurred_at) FILTER (WHERE a.action = 'unbind') AS released
+			FROM account_binding_audit a
+			WHERE a.contributor_id = b.contributor_id AND a.account_id <> $1::uuid
+			GROUP BY a.account_id) h
+		LEFT JOIN account_erasure_intents i ON i.account_id = h.account_id AND i.contributor_id = b.contributor_id
+	) others
+	WHERE b.account_id = $1::uuid
+) SELECT * FROM held) b`
 
 var accountLists = []accountList{
 	{"profile", "account", `'account_id', id, 'alias', alias, 'public_name', display_name, 'status', status, 'created_at', created_at`,
@@ -72,9 +93,8 @@ var accountLists = []accountList{
 		'product', o.fuel_product, 'unit', o.unit, 'amount_milli_brl', o.amount_milli_brl, 'condition', o.condition_kind,
 		'validation_state', COALESCE((SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id ORDER BY d.sequence DESC LIMIT 1), 'RECEIVED'),
 		'received_at', o.received_at, 'hidden', o.hidden_at IS NOT NULL, 'deleted', o.deleted_at IS NOT NULL`,
-		`account_contributor_bindings b
-		JOIN identity_contributors c ON c.id = CASE WHEN b.contributor_id ~ '^[0-9a-f-]{36}$' THEN b.contributor_id::uuid END
-		JOIN community_observations o ON o.contributor_ref = c.attribution_token`, sentWhileHeld,
+		heldBindings + `
+		JOIN community_observations o ON o.contributor_ref = b.attribution_token`, `o.received_at >= b.since`,
 		[]string{"o.received_at::timestamptz", "o.id::uuid"}},
 
 	{"forum", "posts", `'id', id, 'kind', kind, 'category', category, 'title', title, 'body', body_text, 'signature', public_alias,
