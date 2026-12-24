@@ -1030,6 +1030,19 @@ func (q *Queries) LockAddressCodes(ctx context.Context, addressHash string) ([]A
 	return items, nil
 }
 
+const lockBindingAccount = `-- name: LockBindingAccount :one
+SELECT status FROM accounts WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// Binding and unbinding lock the account before the binding, the order of
+// every signed write; the other order deadlocks (B-BR-A04).
+func (q *Queries) LockBindingAccount(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockBindingAccount, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const lockFamily = `-- name: LockFamily :one
 SELECT f.id, f.account_id, f.refresh_salt, f.refresh_hash, f.access_salt,
     f.access_hash, f.access_expires, f.issued_at, f.revoked_at,

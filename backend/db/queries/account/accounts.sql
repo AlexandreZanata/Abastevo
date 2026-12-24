@@ -202,6 +202,11 @@ SELECT account_id, contributor_id, key_fingerprint, bound_at
 FROM account_contributor_bindings
 WHERE contributor_id = @contributor_id;
 
+-- Binding and unbinding lock the account before the binding, the order of
+-- every signed write; the other order deadlocks (B-BR-A04).
+-- name: LockBindingAccount :one
+SELECT status FROM accounts WHERE id = @id FOR NO KEY UPDATE;
+
 -- name: InsertBinding :exec
 INSERT INTO account_contributor_bindings
     (account_id, contributor_id, key_fingerprint, bound_at)
