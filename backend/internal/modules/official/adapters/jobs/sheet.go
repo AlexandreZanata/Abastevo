@@ -1,10 +1,29 @@
 package jobs
 
 import (
+	"context"
+	"time"
+
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
 	odomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
+
+// Seller is what a sheet says about one seller. The municipality code and the
+// state are empty when the sheet names no known city.
+type Seller struct {
+	CNPJ             string
+	LegalName        string
+	TradeName        string
+	MunicipalityCode string
+	State            string
+}
+
+// Describe gives the sellers of the survey week that starts on a day their name
+// and city in the directory (B-BR-STATION-SURVEY-01 to 06). It must accept the
+// same sheet twice, and an older one after a newer one.
+type Describe func(ctx context.Context, surveyStart time.Time, sellers []Seller) error
 
 // weekSheet is one station workbook with its valid rows and what was refused.
 type weekSheet struct {
@@ -36,6 +55,38 @@ func (w *weekSheet) cnpjs() []string {
 		}
 	}
 	return out
+}
+
+// sellers lists each seller of the sheet once, with the city that the sheet names.
+func (w *weekSheet) sellers() []Seller {
+	at := map[string]int{}
+	var out []Seller
+	for _, row := range w.rows {
+		i, seen := at[row.CNPJ]
+		if !seen {
+			i = len(out)
+			at[row.CNPJ] = i
+			out = append(out, Seller{CNPJ: row.CNPJ, LegalName: row.Legal, TradeName: row.Trade})
+		}
+		if row.City != "" {
+			city, _ := municipalities.ByCode(row.City)
+			out[i].MunicipalityCode, out[i].State = row.City, city.UF
+		}
+	}
+	return out
+}
+
+// describe hands the sellers over when this sheet is the current one of its week:
+// one that waits for review or was replaced describes nobody.
+func (w *weekSheet) describe(ctx context.Context, importer *adapters.Importer, describe Describe, start, end time.Time, checksum string) error {
+	if describe == nil {
+		return nil
+	}
+	current, err := importer.IsCurrentSheet(ctx, start, end, checksum)
+	if err != nil || !current {
+		return err
+	}
+	return describe(ctx, start, w.sellers())
 }
 
 // place gives each row its station. missing answers for a CNPJ that known does

@@ -739,3 +739,11 @@ func (im *Importer) CurrentRevision(ctx context.Context, surveyStart, surveyEnd 
 	}
 	return uuidString(rev), nil
 }
+
+// IsCurrentSheet reports whether the published prices of a survey week came from
+// the sheet with this checksum. One that waits for review or was replaced did not.
+func (im *Importer) IsCurrentSheet(ctx context.Context, surveyStart, surveyEnd time.Time, checksum string) (bool, error) {
+	return official.New(im.pool).IsCurrentSheet(ctx, official.IsCurrentSheetParams{
+		SurveyStart: pgDate(surveyStart), SurveyEnd: pgDate(surveyEnd), SourceChecksum: checksum,
+	})
+}

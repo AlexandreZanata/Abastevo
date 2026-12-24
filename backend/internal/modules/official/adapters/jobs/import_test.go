@@ -96,3 +96,25 @@ func TestNormalizeRowStillQuarantinesRealOverPrecision(t *testing.T) {
 		t.Fatalf("over-precision not quarantined: %+v", tally)
 	}
 }
+
+func TestNormalizeRowReadsBothSpellingsOfTheNames(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cells        map[string]string
+		legal, trade string
+	}{
+		"weekly sheet":    {map[string]string{"RAZAO": "GAS UM LTDA", "FANTASIA": "GAS DO CENTRO"}, "GAS UM LTDA", "GAS DO CENTRO"},
+		"long spelling":   {map[string]string{"RAZAO SOCIAL": "GAS UM LTDA", "NOME FANTASIA": "GAS DO CENTRO"}, "GAS UM LTDA", "GAS DO CENTRO"},
+		"no trade name":   {map[string]string{"RAZAO": "GAS UM LTDA", "FANTASIA": " "}, "GAS UM LTDA", ""},
+		"cell with error": {map[string]string{"RAZAO": "GAS UM LTDA", "FANTASIA": anp.ErrorMark + "#N/A"}, "GAS UM LTDA", ""},
+		"no names":        {nil, "", ""},
+	} {
+		cells := map[string]string{"PRODUTO": "GLP", "PRECO": "105.5", "CNPJ": "04.218.406/0001-04", "DATA": "2026-10-20"}
+		for title, value := range tc.cells {
+			cells[title] = value
+		}
+		var tally odomain.QuarantineTally
+		if out, ok := normalizeRow(anp.Row{Number: 11, Cells: cells}, &tally); !ok || out.Legal != tc.legal || out.Trade != tc.trade {
+			t.Errorf("%s: %v %q / %q", name, ok, out.Legal, out.Trade)
+		}
+	}
+}
