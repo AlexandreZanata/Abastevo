@@ -663,6 +663,7 @@ sql:
       - db/migrations/000141_entitlement_grants.sql
       - db/migrations/000302_account_recovery_profile.sql
       - db/migrations/000335_backoffice_team.sql
+      - db/migrations/000430_admin_second_factor.sql
     gen:
       go:
         package: admin

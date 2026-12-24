@@ -54,6 +54,8 @@ type LoginInput struct {
 	// MemberKey says that the presented value has the shape of a personal
 	// key, so the store looks for the person who holds it.
 	MemberKey bool
+	// Code is the one-time or recovery code of an enrolled person.
+	Code string
 }
 
 // Mutation is one audited command. Need is the power of the route; the store
@@ -157,9 +159,11 @@ type Service struct {
 	Store  Store
 	Team   TeamStore
 	Grants GrantsPort
-	Keys   []domain.ConfiguredKey
-	Clock  func() time.Time
-	NewID  func() (string, error)
+	// Factors is nil while the second factor does not exist (B-BR-BO-40).
+	Factors SecondFactorStore
+	Keys    []domain.ConfiguredKey
+	Clock   func() time.Time
+	NewID   func() (string, error)
 }
 
 func (s *Service) Enabled() bool { return s != nil && s.Store != nil && len(s.Keys) > 0 }
@@ -175,6 +179,11 @@ func (s *Service) now() time.Time {
 // enforces limits before invoking Verify, so even a malformed key consumes
 // the same failure accounting.
 func (s *Service) Login(ctx context.Context, rawKey, ipHash, requestID string) (LoginResult, error) {
+	return s.LoginWithCode(ctx, rawKey, "", ipHash, requestID)
+}
+
+// LoginWithCode is Login for a person who confirmed a second factor.
+func (s *Service) LoginWithCode(ctx context.Context, rawKey, code, ipHash, requestID string) (LoginResult, error) {
 	if !s.Enabled() {
 		return LoginResult{}, domain.ErrDenied
 	}
@@ -184,6 +193,7 @@ func (s *Service) Login(ctx context.Context, rawKey, ipHash, requestID string) (
 	presented := domain.HashKey(rawKey)
 	return s.Store.Login(ctx, LoginInput{
 		PresentedHash: presented,
+		Code:          code,
 		IPHash:        ipHash,
 		RequestID:     requestID,
 		Now:           s.now(),

@@ -31,6 +31,7 @@ const GROUPS = [
   ] },
   { label: 'Administração', links: [
     link('team', 'Equipe', 'team', { find: 'funcionário acesso cargo convite chave convidar pessoa' }),
+    link('security', 'Segurança', 'key', { find: 'segurança código autenticador dois fatores recuperação', hidden: true }),
     link('audit', 'Auditoria', 'list', { find: 'histórico registro log quem fez' }),
   ] },
 ];

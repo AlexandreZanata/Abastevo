@@ -40,6 +40,9 @@ type Store struct {
 	Pool   *pgxpool.Pool
 	NewID  func() (string, error)
 	Random io.Reader
+	// Sealer holds the server key of the second factor. Nil means that the
+	// feature does not exist (B-BR-BO-40).
+	Sealer *domain.SecretSealer
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
@@ -93,6 +96,7 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 		return app.LoginResult{}, domain.ErrInvalid
 	}
 	var out app.LoginResult
+	var refused error
 	err := s.attempt(ctx, in.IPHash, in.RequestID, in.Now, func(q *qadmin.Queries) (bool, error) {
 		fingerprint, ok := in.Verify()
 		var member pgtype.UUID
@@ -102,19 +106,40 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 				return false, domain.ErrUnavailable
 			}
 			if err == nil {
-				if err := q.RecordMemberLogin(ctx, qadmin.RecordMemberLoginParams{Now: stamp(in.Now), ID: row.ID}); err != nil {
-					return false, domain.ErrUnavailable
-				}
 				fingerprint, member, ok = domain.Fingerprint(in.PresentedHash), row.ID, true
 			}
 		}
 		if !ok {
 			return false, nil
 		}
-		var err error
+		// The key is right. A refused code has its own limit per person and
+		// must commit its count, so it is not a failure of the address.
+		proof := app.SecondFactorProof{MemberID: idstr(member), Code: in.Code, RequestID: in.RequestID, IPHash: in.IPHash}
+		asked, passed, err := s.checkSecondFactor(ctx, q, proof, in.Now)
+		// A right key with no code proves that the key works, so it is
+		// recorded, and committed like a refused code.
+		if errors.Is(err, domain.ErrCodeRequired) {
+			refused = err
+			return true, auditOnce(ctx, q, auditFactorRequired, proof)
+		}
+		if err != nil {
+			return false, err
+		}
+		if asked && !passed {
+			refused = domain.ErrCodeRefused
+			return true, nil
+		}
+		if member.Valid {
+			if err := q.RecordMemberLogin(ctx, qadmin.RecordMemberLoginParams{Now: stamp(in.Now), ID: member}); err != nil {
+				return false, domain.ErrUnavailable
+			}
+		}
 		out, err = s.openSession(ctx, q, in, fingerprint, member)
 		return err == nil, err
 	})
+	if err == nil {
+		err = refused
+	}
 	if err != nil {
 		return app.LoginResult{}, err
 	}
@@ -330,7 +355,10 @@ func known(raw []string) []domain.Permission {
 // the person still holds the power (B-BR-BO-03). The shared lock on the person
 // makes a concurrent removal wait or win.
 func confirmActor(ctx context.Context, tx pgx.Tx, m app.Mutation) error {
-	q := qadmin.New(tx)
+	return confirmLive(ctx, qadmin.New(tx), m)
+}
+
+func confirmLive(ctx context.Context, q *qadmin.Queries, m app.Mutation) error {
 	member, err := q.MutationActor(ctx, uid(m.SessionID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrUnauthorized

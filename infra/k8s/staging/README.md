@@ -87,6 +87,8 @@ the files, so they appear as live only.
   there and the edge answers `/v1/admin/*` only on that host. The optional
   `ANPFUEL_ADMIN_ALLOWED_CIDRS` fence holds the operator's own network (kept
   out of Git); when that address changes, patch it and restart the API.
+  The optional second factor has its own key and
+  [steps](../../../docs/operations/backoffice-second-factor.md).
 - Client IPs: Caddy reaches the API through the loopback NodePort, which k3s
   source-NATs to the CNI gateway, so the API sees every request from that one
   address (default `10.42.0.1`). Set `ANPFUEL_TRUSTED_PROXIES` to exactly that

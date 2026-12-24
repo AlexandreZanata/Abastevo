@@ -115,7 +115,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.too-large': 'Pedido grande demais.',
   'admin.conflict': 'Os dados mudaram ou já existem. Atualize e tente de novo.',
   'admin.forbidden': 'Seu cargo não permite esta ação.',
+  'admin.code-required': 'Informe o código do seu autenticador.',
+  'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
+  'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
+  'team.state': 'A situação mudou. Atualize a página e confira.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
   'entitlement.account-ineligible': 'Conta suspensa, excluída ou inexistente.',
@@ -199,11 +203,12 @@ export class AdminApi {
     this.csrfToken = null;
   }
 
-  async login(key: string): Promise<{ expiresAt: string }> {
+  // The code goes only when the server asked for it (B-BR-BO-41).
+  async login(key: string, code = ''): Promise<{ expiresAt: string }> {
     const body = await this.request<{ csrf_token: string; expires_at: string }>(
       'POST',
       '/v1/admin/session',
-      { body: { key }, mutate: true, allowAnonymous: true },
+      { body: code === '' ? { key } : { key, code }, mutate: true, allowAnonymous: true },
     );
     if (typeof body.csrf_token !== 'string' || body.csrf_token === '') {
       throw new ApiError(500, 'admin.unavailable', 'Resposta de login inválida.');

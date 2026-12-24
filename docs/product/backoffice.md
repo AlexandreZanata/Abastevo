@@ -130,6 +130,59 @@ BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
 `companies.read`; the commands need `companies.manage`. A suspension sends no
 message: the company sees the notice in its own panel, so tell the owner.
 
+### Second factor (optional one-time code)
+
+A person of the backoffice, the owner included, may protect their login with a
+code from an authenticator application. Nobody is made to enrol. The code is
+asked only of someone who confirmed an enrolment, and only while the server has
+its sealing key.
+
+- **BO-40** The feature exists only with `ANPFUEL_ADMIN_TOTP_KEY` (32 random
+  bytes in base64). Without it there is no enrolment and login is exactly as in
+  B-BR-BO-07, also for a person who enrolled before. A malformed key stops the
+  server at start.
+- **BO-41** The code is RFC 6238: SHA-1, 6 digits, 30 seconds, one step of
+  clock difference each way. A time step is accepted once: the same code, or an
+  older one, is refused afterwards, the confirmation code included.
+- **BO-42** The secret is 20 random bytes, stored sealed with AES-256-GCM and
+  bound to the person, so a row copied to another person opens nothing. It is
+  shown only in the answer that starts the enrolment.
+- **BO-43** An enrolment is pending until a valid code confirms it; a pending
+  one is never asked at login and a new start replaces it. A confirmed one is
+  replaced only after it is disabled or reset. A person acts only on their own.
+  Starting asks for the person's own key again, so a session alone cannot bind
+  an authenticator. A wrong one is `403 admin.key-refused`, counts against the
+  login limits and starts nothing.
+- **BO-44** Starting gives 10 recovery codes of 80 random bits with the secret,
+  shown once, stored as SHA-256 and each usable once in place of the
+  authenticator code after the confirmation. They come before activation so
+  that a lost answer to the confirmation locks nobody out. A new start replaces
+  them. Confirming also ends every other session of the same person in the same
+  transaction, so a session opened with the key alone does not outlive it.
+- **BO-45** At most 5 refused codes per person in any 15 minutes, from any
+  address. Then every code, a right one included, is refused until the oldest
+  of them leaves the window, except an unused recovery code, which cannot be
+  guessed. Starting again does not clear the count. Disabling has its own count
+  of 5, so a session alone cannot lock the person out of login. A missing code
+  is not a refused one and counts nothing, and neither is a right code whose
+  time step was already used: it is refused and counts nothing. Refused codes
+  count against the person, not against the login limit of the address.
+- **BO-46** Disabling asks for an authenticator or recovery code. It deletes
+  the secret and the recovery codes.
+- **BO-47** Start, confirmation, refused code, recovery code used, disabling
+  and reset write the append-only audit in the same transaction, never with the
+  secret or a code. A right key sent without a code at login, and a used code
+  sent again, are audited once per person and address in 15 minutes.
+- **BO-48** An operator with server access can reset one person, with a reason.
+  The reset ends every session of that person in the same transaction.
+  Removing a person deletes their second factor.
+
+At login the code is judged only after a right key: without a code the answer
+is `403 admin.code-required`, with a refused one `403 admin.code-refused`, and
+no session is opened. The person's own state and changes are under
+`/v1/admin/second-factor`; steps in
+[the runbook](../operations/backoffice-second-factor.md).
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
@@ -140,4 +193,7 @@ message: the company sees the notice in its own panel, so tell the owner.
 | BUC-BO-04 | Moderator | Opens a case, reads the content, decides | missing permission 403, closed case 409 |
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
+| BUC-BO-08 | Anyone in the team | Starts an enrolment with their key, keeps the recovery codes, adds the secret to the authenticator, confirms with a code | wrong code refused, too many 429 |
+| BUC-BO-09 | Anyone in the team | Disables their own second factor with a code | wrong code refused |
+| BUC-BO-10 | Operator | Resets the second factor of a person who lost the authenticator and the recovery codes | nobody enrolled: nothing changes |
 | BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |

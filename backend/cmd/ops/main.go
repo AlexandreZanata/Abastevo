@@ -58,6 +58,8 @@ func run(args []string, getenv func(string) string) error {
 		return runOverview(args[1:], getenv, os.Stdin, os.Stdout)
 	case "admin":
 		return runAdmin(args[1:], os.Stdout)
+	case "second-factor":
+		return runSecondFactor(args[1:], getenv, os.Stdout)
 	case "meter":
 		return runMeter(args[1:], getenv)
 	case "revendas":
@@ -99,6 +101,7 @@ const usage = `usage:
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
   ops evidence-url --case <id> --evidence-id <id> [--operator <id>]
   ops admin help|keygen|accounts|account|grants|grant|revoke|audit|overview|usage|affiliates
+  ops second-factor reset (--owner | --member <uuid>) --reason <text> [--operator <id>]
   ops overview show [--days 30] --operator <id>
   ops overview play-sync --month YYYYMM --bucket <play-bucket> --operator <id>
   ops overview play-import --month YYYYMM --operator <id> (overview CSV on stdin)

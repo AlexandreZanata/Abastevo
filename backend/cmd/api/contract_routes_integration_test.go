@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -185,7 +186,8 @@ func TestEveryContractOperationAnswersAsDocumented(t *testing.T) {
 	login := newRuntimeLogin(t, owner)
 	applyRuntimeScript(t, owner, login)
 	h, _ := startAPIProcess(t, login.dsn(t, ownerDSN), "ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true",
-		"ANPFUEL_ADMIN_KEY_SHA256="+strings.Repeat("ab", 32), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN=https://admin.test.invalid")
+		"ANPFUEL_ADMIN_KEY_SHA256="+strings.Repeat("ab", 32), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN=https://admin.test.invalid",
+		"ANPFUEL_ADMIN_TOTP_KEY="+base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	document := contractDocument(t)
 
 	checked, absent := 0, []string{}

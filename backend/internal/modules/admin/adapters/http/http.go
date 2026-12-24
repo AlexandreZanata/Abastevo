@@ -68,6 +68,9 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 			if h.Service.Team != nil {
 				h.registerTeam(auth)
 			}
+			if h.Service.Factors != nil {
+				h.registerSecondFactor(auth)
+			}
 		})
 	})
 }
@@ -161,10 +164,8 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusForbidden, "admin.csrf")
 		return
 	}
-	var dto struct {
-		Key string `json:"key"`
-	}
-	if err := readAdminJSON(r, &dto); err != nil {
+	key, code, err := h.readLogin(r)
+	if err != nil {
 		writeBodyError(w, r, err)
 		return
 	}
@@ -173,7 +174,7 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
-	result, err := h.Service.Login(r.Context(), dto.Key, hashIP(rawIP), r.Header.Get("X-Request-ID"))
+	result, err := h.Service.LoginWithCode(r.Context(), key, code, hashIP(rawIP), r.Header.Get("X-Request-ID"))
 	if err != nil {
 		writeAdminServiceError(w, r, err)
 		return
@@ -646,6 +647,13 @@ func writeAdminServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeAdminError(w, r, http.StatusTooManyRequests, "admin.rate-limited")
 	case errors.Is(err, domain.ErrDenied), errors.Is(err, domain.ErrUnauthorized):
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
+	// Never 401: the panel reads that as a lost session.
+	case errors.Is(err, domain.ErrCodeRefused):
+		writeAdminError(w, r, http.StatusForbidden, "admin.code-refused")
+	case errors.Is(err, domain.ErrKeyRefused):
+		writeAdminError(w, r, http.StatusForbidden, "admin.key-refused")
+	case errors.Is(err, domain.ErrCodeRequired):
+		writeAdminError(w, r, http.StatusForbidden, "admin.code-required")
 	case errors.Is(err, domain.ErrForbidden):
 		writeAdminError(w, r, http.StatusForbidden, "admin.forbidden")
 	case errors.Is(err, domain.ErrNameTaken):
