@@ -17,8 +17,12 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
-// AccountExportDownloadPath is the only route whose answer can be large.
-const AccountExportDownloadPath = "/v1/accounts/exports/download"
+// The two reads of an export. The download is the only route whose answer can
+// be large.
+const (
+	AccountExportStatusPath   = "/v1/accounts/exports/status"
+	AccountExportDownloadPath = "/v1/accounts/exports/download"
+)
 
 const (
 	// accountExportWriteDeadline bounds one blocked write. Once the send
@@ -43,7 +47,7 @@ type AccountExportHandler struct {
 // RegisterRoutes mounts the three account export paths.
 func (h AccountExportHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/v1/accounts/exports", h.request)
-	r.Post("/v1/accounts/exports/status", h.status)
+	r.Post(AccountExportStatusPath, h.status)
 	r.Post(AccountExportDownloadPath, h.download)
 }
 

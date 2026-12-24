@@ -45,6 +45,7 @@ func TestOnlyWritesWithoutAReaderKeepTheSharedAnswers(t *testing.T) {
 		"/v1/usage/web": true, "/v1/identity/challenges": true, "/v1/accounts/sessions/refresh": true,
 		"/v1/observations": false, "/v1/forum/posts": false, "/v1/accounts": false, "/v1/accounts/deletion": false,
 		"/v1/community/drivers/me/photo": false, "/v1/admin/forum/posts": false, "/v1/usage/web/": false,
+		"/v1/accounts/exports/status": true, "/v1/accounts/exports/download": true, "/v1/accounts/exports/other": false,
 	} {
 		if got := unseenWrite(path); got != want {
 			t.Errorf("%s: unseen=%v", path, got)
