@@ -86,7 +86,7 @@ INSERT INTO admin_audit_events (session_id, action, target_type, target_id, requ
 SELECT $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text
 WHERE NOT EXISTS (
     SELECT 1 FROM admin_audit_events e
-    WHERE e.action = $2::text AND e.at > clock_timestamp() - interval '15 minutes'
+    WHERE e.action = $2::text AND e.at > now() - interval '15 minutes'
       AND e.target_id = $4::text AND e.client_ip_hash = $6::text)
 `
 
@@ -101,7 +101,8 @@ type InsertAuditOnceParams struct {
 
 // One row per person and address in 15 minutes, for events that anyone holding
 // the key could otherwise repeat without end. The audit sets its own time, so
-// the window is measured by the database clock.
+// the window is measured by the database clock. now() is stable, so the
+// (action, at) index bounds the search; clock_timestamp() would not.
 func (q *Queries) InsertAuditOnce(ctx context.Context, arg InsertAuditOnceParams) error {
 	_, err := q.db.Exec(ctx, insertAuditOnce,
 		arg.SessionID,

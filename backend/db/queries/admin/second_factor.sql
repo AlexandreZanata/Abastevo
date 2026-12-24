@@ -48,13 +48,14 @@ WHERE id = @id;
 
 -- One row per person and address in 15 minutes, for events that anyone holding
 -- the key could otherwise repeat without end. The audit sets its own time, so
--- the window is measured by the database clock.
+-- the window is measured by the database clock. now() is stable, so the
+-- (action, at) index bounds the search; clock_timestamp() would not.
 -- name: InsertAuditOnce :exec
 INSERT INTO admin_audit_events (session_id, action, target_type, target_id, request_id, client_ip_hash)
 SELECT sqlc.narg('session_id')::uuid, @action::text, @target_type::text, @target_id::text, @request_id::text, @client_ip_hash::text
 WHERE NOT EXISTS (
     SELECT 1 FROM admin_audit_events e
-    WHERE e.action = @action::text AND e.at > clock_timestamp() - interval '15 minutes'
+    WHERE e.action = @action::text AND e.at > now() - interval '15 minutes'
       AND e.target_id = @target_id::text AND e.client_ip_hash = @client_ip_hash::text);
 
 -- name: AddRecoveryCodes :exec
