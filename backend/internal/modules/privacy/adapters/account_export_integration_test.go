@@ -241,38 +241,38 @@ func TestAccountExportOpenLimitReplacementAndRetention(t *testing.T) {
 		t.Fatal("older bytes stored", parts)
 	}
 
-	// An abandoned build stops blocking after an hour, and counts.
+	// An abandoned build stops blocking after an hour, and costs nothing.
 	third, _, err := application.RequestAccountExport(ctx, p, account)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var limit domain.ExportLimitError
 	now = now.Add(domain.AccountExportStale)
-	if _, _, err := application.RequestAccountExport(ctx, p, account); !errors.As(err, &limit) || limit.RetryAfter != 23*time.Hour {
-		t.Fatal("daily limit", err)
-	}
-	// The refusal rolled back, so the retention run fails the abandoned build.
 	store := AccountExportStore{Pool: pool}
 	if _, _, err := store.PurgeAccountExports(ctx, now, 1); err != nil {
 		t.Fatal(err)
 	}
-	if r, _, err := application.AccountExportStatus(ctx, p, account, third.ID); err != nil || r.Status != domain.StatusFailed {
+	if r, err := store.Load(ctx, third.ID); err != nil || r.Status != domain.StatusFailed {
 		t.Fatal("abandoned build", r.Status, err)
+	}
+	latest, _ := buildExport(t, p, account)
+	var limit domain.ExportLimitError
+	if _, _, err := application.RequestAccountExport(ctx, p, account); !errors.As(err, &limit) || limit.RetryAfter != 23*time.Hour {
+		t.Fatal("daily limit", err)
 	}
 
 	// Expiry refuses first and the retention run removes bytes, then rows.
-	now = second.ExpiresAt
-	if _, err := application.OpenAccountExport(ctx, p, account, second.ID); !errors.Is(err, domain.ErrExpired) {
+	now = latest.ExpiresAt
+	if _, err := application.OpenAccountExport(ctx, p, account, latest.ID); !errors.Is(err, domain.ErrExpired) {
 		t.Fatal("expired", err)
 	}
-	if _, expired, err := application.AccountExportStatus(ctx, p, account, second.ID); err != nil || !expired {
+	if _, expired, err := application.AccountExportStatus(ctx, p, account, latest.ID); err != nil || !expired {
 		t.Fatal("expired status", expired, err)
 	}
 	purged, oldest, err := store.PurgeAccountExports(ctx, now, 1)
-	if err != nil || purged != 1 || !oldest.Equal(second.ExpiresAt) {
+	if err != nil || purged != 1 || !oldest.Equal(latest.ExpiresAt) {
 		t.Fatal("purge", purged, oldest, err)
 	}
-	if requests, parts := storedParts(t, pool, account); requests != 3 || parts != 0 {
+	if requests, parts := storedParts(t, pool, account); requests != 4 || parts != 0 {
 		t.Fatal("after expiry", requests, parts)
 	}
 	if _, _, err := store.PurgeAccountExports(ctx, now.Add(domain.AccountExportRowTTL), 1); err != nil {
@@ -572,5 +572,37 @@ INSERT INTO community_observations (id, contributor_ref, client_submission_id, s
 				}
 			}
 		})
+	}
+}
+
+// A build that never finished reads as failed after one hour, is not built any
+// more and does not use up the daily limit (B-BR-EXP-02, EXP-03).
+func TestAccountExportAbandonedRequestsFailAndCostNothing(t *testing.T) {
+	_, pool := freshStore(t)
+	account := seedExportOwner(t, pool, 1)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 24, 1, 0, 0, 0, time.UTC)
+	p := exportPorts(pool)
+	p.Clock = func() time.Time { return now }
+	for range domain.AccountExportDailyLimit + 1 {
+		r, replayed, err := application.RequestAccountExport(ctx, p, account)
+		if err != nil || replayed {
+			t.Fatal("request after an abandoned one", replayed, err)
+		}
+		now = now.Add(domain.AccountExportStale - time.Second)
+		if got, _, err := application.AccountExportStatus(ctx, p, account, r.ID); err != nil || got.Status != domain.StatusRequested {
+			t.Fatal("status before the hour", got.Status, err)
+		}
+		now = now.Add(time.Second)
+		if got, _, err := application.AccountExportStatus(ctx, p, account, r.ID); err != nil || got.Status != "FAILED" {
+			t.Fatal("status after the hour", got.Status, err)
+		}
+		// A late delivery of its job does not bring it back.
+		if err := application.BuildAccountExport(ctx, p, r.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, parts := storedParts(t, pool, account); parts != 0 {
+			t.Fatal("an abandoned request was built", parts)
+		}
 	}
 }

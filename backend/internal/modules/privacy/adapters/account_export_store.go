@@ -74,7 +74,7 @@ func (s AccountExportStore) Create(ctx context.Context, r domain.AccountExport, 
 		var count int
 		var oldest *time.Time
 		if err := tx.QueryRow(ctx, `SELECT count(*), min(requested_at) FROM account_export_requests
-			WHERE account_id = $1 AND requested_at > $2`, r.AccountID, now.Add(-domain.AccountExportWindow)).Scan(&count, &oldest); err != nil {
+			WHERE account_id = $1 AND requested_at > $2 AND status <> 'FAILED'`, r.AccountID, now.Add(-domain.AccountExportWindow)).Scan(&count, &oldest); err != nil {
 			return err
 		}
 		if count >= domain.AccountExportDailyLimit {

@@ -17,7 +17,8 @@ const (
 	AccountExportMaxRows    = 20_000
 	AccountExportMaxBytes   = 32 << 20
 
-	// AccountExportDailyLimit counts the requests created in any window.
+	// AccountExportDailyLimit counts the requests created in any window that
+	// did not fail.
 	AccountExportDailyLimit = 3
 	AccountExportWindow     = 24 * time.Hour
 	// AccountExportStale ends a build that never finished, so it stops
@@ -61,4 +62,10 @@ func (e AccountExport) Downloadable(now time.Time) error {
 		return ErrExpired
 	}
 	return nil
+}
+
+// Abandoned says whether an open request has outlived its build (EXP-02). It
+// reads as failed from then on, before anything rewrites the row.
+func (e AccountExport) Abandoned(now time.Time) bool {
+	return e.Status == StatusRequested && !now.Before(e.RequestedAt.Add(AccountExportStale))
 }

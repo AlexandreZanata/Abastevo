@@ -89,7 +89,11 @@ func AccountExportStatus(ctx context.Context, p AccountExportPorts, accountID, i
 	if err != nil {
 		return domain.AccountExport{}, false, err
 	}
-	return r, errors.Is(r.Downloadable(p.now()), domain.ErrExpired), nil
+	now := p.now()
+	if r.Abandoned(now) {
+		r.Status = domain.StatusFailed
+	}
+	return r, errors.Is(r.Downloadable(now), domain.ErrExpired), nil
 }
 
 // OpenAccountExport returns an export whose parts may be sent to its owner.
@@ -105,14 +109,14 @@ func OpenAccountExport(ctx context.Context, p AccountExportPorts, accountID, id 
 }
 
 // BuildAccountExport writes the document of one open request part by part.
-// Finished, removed and erased requests end without an error, so duplicate
+// Finished, abandoned, removed and erased requests end without an error, so duplicate
 // deliveries converge; a read or write failure is retried by the job.
 func BuildAccountExport(ctx context.Context, p AccountExportPorts, id string) error {
 	r, err := p.Store.Load(ctx, id)
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil
 	}
-	if err != nil || r.Status != domain.StatusRequested {
+	if err != nil || r.Status != domain.StatusRequested || r.Abandoned(p.now()) {
 		return err
 	}
 	attempt, err := p.NewID()

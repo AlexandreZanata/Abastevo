@@ -144,8 +144,12 @@ func TestBuildAccountExportNamesCappedLists(t *testing.T) {
 	}
 }
 
+func openRequest() domain.AccountExport {
+	return domain.AccountExport{ID: "export-1", AccountID: "account-1", Status: domain.StatusRequested, RequestedAt: time.Now()}
+}
+
 func TestBuildAccountExportStopsWhenTheAccountIsGone(t *testing.T) {
-	store := &fakeAccountExports{gone: 1, request: domain.AccountExport{ID: "export-1", AccountID: "account-1", Status: domain.StatusRequested}}
+	store := &fakeAccountExports{gone: 1, request: openRequest()}
 	p := AccountExportPorts{NewID: func() (string, error) { return "attempt-1", nil }, Store: store, Source: &fakeSource{size: 200, rows: map[string]int{"ledger.records": 4000}}}
 	if err := BuildAccountExport(context.Background(), p, "export-1"); err != nil {
 		t.Fatal("an erased account must end the job", err)
@@ -160,7 +164,7 @@ func TestBuildAccountExportStopsWhenTheAccountIsGone(t *testing.T) {
 func TestBuildAccountExportDropsItsPartsWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	store := &fakeAccountExports{request: domain.AccountExport{ID: "export-1", AccountID: "account-1", Status: domain.StatusRequested}}
+	store := &fakeAccountExports{request: openRequest()}
 	source := &fakeSource{size: 200, rows: map[string]int{"ledger.records": 4000}}
 	p := AccountExportPorts{NewID: func() (string, error) { return "attempt-1", nil }, Store: store,
 		Source: cancellingSource{source, func() {

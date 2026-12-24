@@ -313,9 +313,11 @@ off, the routes do not exist. The signed contributor export of BUC-007
   missing export and another account's export give the same `404`.
 - **EXP-02** An account has at most one open (`REQUESTED`) export. A request
   while one is open returns it. A request open for more than one hour is
-  `FAILED` and no longer blocks a new one.
+  `FAILED`: the status says so from then on, it is not built any more and it no
+  longer blocks a new one.
 - **EXP-03** An account can create at most 3 exports in any 24 hours (`429
-  account.export-limit`, `Retry-After`). Downloads have their own allowance.
+  account.export-limit`, `Retry-After`). A `FAILED` one does not count: only the
+  server can fail a build. Downloads have their own allowance.
 - **EXP-04** A worker job builds the document in pages and stores it in parts.
   Memory does not grow with the size of the account.
 - **EXP-05** A ready document can be downloaded for 24 hours, then `410`. A
