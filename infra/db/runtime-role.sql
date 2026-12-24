@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000390. Relations: 536 granted, 6 without access.
+-- Schema version: 000420. Relations: 538 granted, 6 without access.
 -- Sequences: 7. Explicit functions: 14.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000390' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000390 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000420' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000420 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -73,6 +73,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_contributor_binding
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_email_codes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_intents TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_requests TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_chunks TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_requests TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_admission_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_credentials TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_notifications TO :"runtime_role";

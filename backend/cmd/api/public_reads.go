@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
@@ -185,6 +186,7 @@ func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
 			r.Method == http.MethodPost && (path == "/v1/community/drivers/me/photo" ||
+				path == privacyhttp.AccountExportDownloadPath ||
 				strings.HasPrefix(path, "/v1/profile/claims/") && strings.HasSuffix(path, "/proof") ||
 				strings.HasPrefix(path, "/v1/orgs/") && strings.HasSuffix(path, "/content/upload")) {
 			return 30 * time.Second

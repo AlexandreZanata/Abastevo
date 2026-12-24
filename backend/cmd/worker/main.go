@@ -510,6 +510,7 @@ func run() error {
 			purged, oldest, err := privacyStore.PurgeExpiredArchives(ctx, time.Now(), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: purged, OldestOverdue: oldest}, err
 		}},
+		accountExportPurge(pool.Underlying()),
 		{Name: "privacy-ledger", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			purged, oldest, err := privacyStore.PurgeOldLedger(ctx, time.Now().Add(-privacyapp.LedgerHorizon), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: purged, OldestOverdue: oldest}, err
@@ -926,6 +927,7 @@ func run() error {
 				return privacyapp.Build(ctx, privacyPorts, requestID)
 			},
 		},
+		privacyjobs.AccountExportKind: accountExportBuild(pool.Underlying()),
 		// Owner erasure (P07-T04): durable deletion requests revoke and
 		// purge scope by scope with ledger rows; terminal replays
 		// converge and scope failures park for audited retry.

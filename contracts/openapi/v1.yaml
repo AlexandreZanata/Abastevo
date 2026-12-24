@@ -10294,6 +10294,131 @@ paths:
           $ref: '#/components/responses/Gone'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/accounts/exports:
+    post:
+      summary: Request the data export of the caller account.
+      operationId: requestAccountExport
+      tags: [accounts]
+      security: []
+      description: >
+        Live account session in the JSON body. At most one export is open per
+        account: a request while one is open returns it with replayed true. At
+        most 3 exports are created in any 24 hours. The routes exist only when
+        the account export is switched on (B-BR-EXP-01 to EXP-10).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string}
+      responses:
+        '202':
+          description: The open export.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExportAnswer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/accounts/exports/status:
+    post:
+      summary: Read one export of the caller account.
+      operationId: accountExportStatus
+      tags: [accounts]
+      security: []
+      description: >
+        Without export_id the latest export is returned. A missing export and
+        another account's export give the same 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string}
+                export_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The export.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExportAnswer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/accounts/exports/download:
+    post:
+      summary: Download one ready export of the caller account.
+      operationId: downloadAccountExport
+      tags: [accounts]
+      security: []
+      description: >
+        The answer is the JSON document, sent in parts, with its length and
+        its SHA-256 in X-Content-SHA256. An answer shorter than its length is
+        incomplete. Available for 24 hours after it is ready.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token, export_id]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string}
+                export_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The account data document.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExportDocument'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings:
     post:
       summary: Rate a station/fuel with 1-5 personal stars.
@@ -58757,6 +58882,60 @@ components:
       properties:
         provider_link:
           $ref: '#/components/schemas/ProviderLink'
+    AccountExportAnswer:
+      type: object
+      additionalProperties: false
+      required: [export, replayed]
+      properties:
+        export:
+          type: object
+          additionalProperties: false
+          required: [id, status, format, requested_at]
+          properties:
+            id: {type: string, format: uuid}
+            status: {type: string, enum: [REQUESTED, READY, FAILED, EXPIRED]}
+            format: {type: string, enum: [account-export-v1]}
+            requested_at: {type: string, format: date-time}
+            ready_at: {type: string, format: date-time}
+            expires_at: {type: string, format: date-time}
+            size_bytes: {type: integer, format: int64, minimum: 1, maximum: 33554432}
+            sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        replayed: {type: boolean}
+    AccountExportDocument:
+      type: object
+      additionalProperties: false
+      description: >
+        Each section holds named lists of at most 20000 entries. capped names
+        the lists that a bound cut; not_included names the personal data that
+        this format does not carry.
+      required: [format, account_id, generated_at, sections, capped, not_included]
+      properties:
+        format: {type: string, enum: [account-export-v1]}
+        account_id: {type: string, format: uuid}
+        generated_at: {type: string, format: date-time}
+        sections:
+          type: object
+          additionalProperties: false
+          required: [profile, sign_in_methods, contributor_links, forum, ledger, cloud, subscription, alerts]
+          properties:
+            profile: {$ref: '#/components/schemas/AccountExportSection'}
+            sign_in_methods: {$ref: '#/components/schemas/AccountExportSection'}
+            contributor_links: {$ref: '#/components/schemas/AccountExportSection'}
+            forum: {$ref: '#/components/schemas/AccountExportSection'}
+            ledger: {$ref: '#/components/schemas/AccountExportSection'}
+            cloud: {$ref: '#/components/schemas/AccountExportSection'}
+            subscription: {$ref: '#/components/schemas/AccountExportSection'}
+            alerts: {$ref: '#/components/schemas/AccountExportSection'}
+        capped: {type: array, items: {type: string}}
+        not_included: {type: array, items: {type: string}}
+    AccountExportSection:
+      type: object
+      additionalProperties:
+        type: array
+        maxItems: 20000
+        items:
+          type: object
+          additionalProperties: true
     ContributorBinding:
       description: Device contributor bound to a FREE account with dual proof (A04).
       type: object
