@@ -11289,3 +11289,24 @@ operator path; it does not enable anything by itself.
   repeated. Fifteen days later nobody took it. Carla, the owner, finds one notice
   saying that one finding waits without a responsible member, opens the findings
   and takes it. The next day nothing is sent again.
+- **B-BR-EMP-854 — The unread count is one's own and capped.** The self route
+  `notifications/self/count` answers how many notices of the caller's own current
+  membership are unread: a number from 0 to 99 and whether there are more. It has
+  the admission and the refusals of the inbox (B-BR-EMP-218), reads no notice
+  content and never looks at more than 100 rows. A muted notice is not delivered,
+  so it is not counted.
+- **B-BR-EMP-855 — The count in the menu never gets in the way.** The panel asks
+  for it when the company is opened, after the inbox is consulted and after a
+  notice is marked read; never by a timer. It is shown beside "Minhas
+  notificações" and on the closed menu group around it, as "99+" above 99. Zero,
+  a failed request or a malformed answer shows nothing. An ended session returns
+  to the sign-in like any other request.
+- **B-BR-EMP-856 — A newer kind of notice does not break the panel.** A notice
+  whose kind the open panel does not know is listed as "Aviso", asks the person
+  to reload the page, can be marked read and never follows a link. Its preference
+  is left out. A known kind with an unexpected shape is still refused. The server
+  offers a new kind only after the served panel knows it.
+- **BUC-EMP-425 — Something is waiting.** Carla opens Vitória and sees 2 beside
+  "Minhas notificações". She reads one and marks it; the menu shows 1. Her tab
+  from yesterday receives a notice of a kind added today: it says "Aviso" and the
+  other notices are still there.
