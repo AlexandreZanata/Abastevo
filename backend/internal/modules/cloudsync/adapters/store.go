@@ -22,6 +22,9 @@ type Store struct {
 	Paid             func(context.Context, pgx.Tx, string) error
 	MultipleVehicles func(context.Context, pgx.Tx, string) error
 	Objects          app.SnapshotObjectStore
+	// DiscardExports removes, in the erasure's own transaction, the account
+	// export copies of what Erase removes; nil keeps none to remove.
+	DiscardExports func(context.Context, pgx.Tx, string) error
 }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }

@@ -329,11 +329,12 @@ The signed contributor export of BUC-007
   older than 30 days.
 - **EXP-06** Deleting the account removes its export requests and bytes in the
   same transaction. A build that is running then writes nothing more.
-  Erasing all ledger data or all alerts, and asking for the erasure of a linked
-  contributor identity, do the same to the documents already made in that
-  transaction: a ready one answers `410` and its bytes are removed, an open one
-  is `FAILED` and counts for EXP-03. This also happens with the switch off. A
-  single cloud record erased stays in a ready copy for its 24 hours.
+  Erasing all ledger data, all alerts, a whole cloud dataset or all cloud data,
+  and asking for the erasure of a linked contributor identity, do the same to
+  the documents already made in that transaction: a ready one answers `410` and
+  its bytes are removed, an open one is `FAILED` and counts for EXP-03. This
+  also happens with the switch off. A single cloud record erased stays in a
+  ready copy for its 24 hours.
 - **EXP-07** Every answer is `no-store`.
 - **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
   `forum`, `ledger`, `cloud`, `subscription`, `alerts`. Every query filters by

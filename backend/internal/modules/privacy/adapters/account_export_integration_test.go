@@ -19,6 +19,8 @@ import (
 
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
+	cloudadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/adapters"
+	cloudapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/application"
 	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
@@ -770,6 +772,20 @@ func TestAccountExportLeavesOutInternalReportKeys(t *testing.T) {
 	}
 }
 
+// eraseCloud is the owner's signed erasure of a whole cloud dataset or of all.
+func eraseCloud(dataset string) func(context.Context, *pgxpool.Pool, string) error {
+	return func(ctx context.Context, pool *pgxpool.Pool, account string) error {
+		if _, err := pool.Exec(ctx, `UPDATE account_session_families SET access_expires = now() + interval '1 hour' WHERE account_id = $1`, account); err != nil {
+			return err
+		}
+		store := cloudadapters.NewStore(pool)
+		store.DiscardExports = DiscardAccountExports
+		_, err := store.Erase(ctx, cloudapp.Principal{AccountID: account, FamilyID: exportID(1, 4),
+			ContributorID: exportID(1, 2), KeyID: exportID(1, 3)}, dataset, "")
+		return err
+	}
+}
+
 // The owner's own erasures leave no copy of what they removed: a ready export
 // answers 410, an open one fails and still counts for the daily limit, and
 // another account's export stays (B-BR-EXP-06).
@@ -785,6 +801,8 @@ func TestAccountExportIsDiscardedByTheOwnersErasures(t *testing.T) {
 			store.DiscardExports = DiscardAccountExports
 			return store.EraseAll(ctx, account)
 		},
+		"cloud all":     eraseCloud("all"),
+		"cloud dataset": eraseCloud("vehicles"),
 		"contributor": func(ctx context.Context, pool *pgxpool.Pool, _ string) error {
 			id, err := jobs.NewUUIDv4()
 			if err != nil {
@@ -831,6 +849,13 @@ func TestAccountExportIsDiscardedByTheOwnersErasures(t *testing.T) {
 			}
 			if err := erase(ctx, pool, mine); err != nil {
 				t.Fatal(err)
+			}
+			// Also when the erasure finds nothing left to remove.
+			if _, parts := storedParts(t, pool, mine); parts != 0 {
+				t.Error("parts are left after the second erasure:", parts)
+			}
+			if got, _, err := application.AccountExportStatus(ctx, p, mine, ""); err != nil || got.Status != "FAILED" {
+				t.Error("the second erasure left an export open:", got.Status, err)
 			}
 			var limit domain.ExportLimitError
 			if _, _, err := application.RequestAccountExport(ctx, p, mine); !errors.As(err, &limit) {

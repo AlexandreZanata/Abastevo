@@ -1359,6 +1359,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	cloudStore := cloudadapters.NewStore(pool.Underlying())
 	cloudStore.Origin = cfg.CanonicalHost
 	cloudStore.Station = stations.ActiveReference
+	cloudStore.DiscardExports = privacyadapters.DiscardAccountExports
 	mapCloudError := func(err error) error {
 		if err == nil {
 			return nil
