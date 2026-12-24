@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Abastevo Coins (docs/product/community/coins.md). The rules text belongs to CoinsPolicyV1.TERMS_VERSION. -->
+<resources>
+
+    <!-- Header, Comunidade tab -->
+    <string name="coins_pill_join">参加</string>
+    <string name="coins_pill_open">%1$s。打开 Abastevo Coins</string>
+    <string name="coins_pill_join_description">参加 Abastevo Coins</string>
+    <string name="coins_mission_nearest">最近的任务</string>
+    <string name="coins_mission_in_city">%1$s的任务</string>
+    <string name="coins_distance_from_here">距此 %1$s</string>
+    <plurals name="coins_days_without_price">
+        <item quantity="other">%d 天没有价格</item>
+    </plurals>
+    <string name="coins_never_priced">从未有过价格</string>
+    <string name="coins_missions_title">可赚金币的加油站</string>
+    <string name="coins_missions_map">在地图上查看任务</string>
+    <plurals name="coins_worth">
+        <item quantity="other">可得 %d 金币</item>
+    </plurals>
+    <plurals name="coins_room_open">
+        <item quantity="other">今天还可以在 %d 个加油站赚金币。</item>
+    </plurals>
+    <string name="coins_room_day_full">今天已达上限，明天继续。</string>
+    <string name="coins_room_week_full">本周金币已达上限。</string>
+    <string name="coins_room_suspended">您的金币收入已暂停。</string>
+    <string name="coins_room_join">参加后，这些到访可赚金币。</string>
+    <plurals name="coins_balance">
+        <item quantity="other">%,d 金币</item>
+    </plurals>
+    <string name="coins_premium_with">%1$d 金币换 Premium</string>
+    <string name="coins_can_exchange">可以兑换</string>
+    <string name="coins_tile_join">赚金币</string>
+    <string name="coins_tile_join_hint">%1$d 金币可换 Premium</string>
+    <string name="coins_place">第 %1$d 名</string>
+    <plurals name="coins_visits_in_month">
+        <item quantity="other">%2$s到访 %1$d 次</item>
+    </plurals>
+    <string name="coins_ranking_tile">排名</string>
+    <string name="coins_ranking_tile_hint">本市司机</string>
+    <string name="coins_guardian_of">%1$s守护者</string>
+    <string name="coins_station_guardian">加油站守护者</string>
+    <plurals name="coins_guardian_days">
+        <item quantity="other">30 天内到访 %d 天</item>
+    </plurals>
+    <string name="coins_open_station">打开加油站</string>
+
+    <!-- Wallet -->
+    <string name="coins_balance_label">您的余额</string>
+    <string name="coins_pending">%1$s 若通过审核，将在 48 小时内到账</string>
+    <plurals name="coins_premium_days">
+        <item quantity="other">%d 天 Premium</item>
+    </plurals>
+    <plurals name="coins_offer_missing">
+        <item quantity="other">需要 %1$d 金币，还差 %2$d。</item>
+    </plurals>
+    <string name="coins_offer_ready">需要 %1$d 金币，现在即可兑换。</string>
+    <string name="coins_offer_price">需要 %1$d 金币。</string>
+    <string name="coins_exchange">兑换 %1$d 金币</string>
+    <string name="coins_inform_price">上报价格</string>
+    <string name="coins_step_account">首次兑换：%1$s起</string>
+    <string name="coins_step_visits">获得金币的到访 %1$d / %2$d</string>
+    <string name="coins_step_days">到访的不同日期 %1$d / %2$d</string>
+    <string name="coins_step_premium_active">您已有 Premium，到期后再兑换。</string>
+    <string name="coins_step_bank_full">已达到可累积的最多天数。</string>
+    <string name="coins_step_suspended">赚取和兑换已暂停。</string>
+    <string name="coins_step_suspended_until">赚取和兑换暂停至 %1$s。</string>
+    <string name="coins_step_off">兑换已暂停。</string>
+    <string name="coins_step_unknown">目前无法兑换。</string>
+    <string name="coins_premium_until">金币兑换的 Premium 至 %1$s</string>
+    <string name="coins_today">今天</string>
+    <string name="coins_yesterday">昨天</string>
+    <string name="coins_this_week">本周</string>
+    <string name="coins_day_use">%1$d / %2$d 个加油站</string>
+    <string name="coins_week_use">%1$d / %2$d 金币</string>
+    <string name="coins_movements">明细</string>
+    <string name="coins_movements_empty">还没有到访记录</string>
+    <string name="coins_movements_empty_hint">拍摄加油站的价格牌即可赚金币。</string>
+    <string name="coins_movements_more">查看更多</string>
+    <string name="coins_station_unnamed">加油站到访</string>
+    <string name="coins_row_exchange">兑换 Premium</string>
+    <string name="coins_row_taken_back">金币已收回</string>
+    <string name="coins_row_other">余额变动</string>
+    <plurals name="coins_a11y_pending">
+        <item quantity="other">%d 金币待到账</item>
+    </plurals>
+    <plurals name="coins_a11y_gained">
+        <item quantity="other">已获得 %,d 金币</item>
+    </plurals>
+    <plurals name="coins_a11y_spent">
+        <item quantity="other">减少 %,d 金币</item>
+    </plurals>
+    <string name="coins_reason_checking">正在核对价格</string>
+    <string name="coins_reason_in_review">团队正在核对照片</string>
+    <string name="coins_reason_held">仍在审核中</string>
+    <string name="coins_reason_stale">加油站此前没有近期价格</string>
+    <string name="coins_reason_updated">价格已更新</string>
+    <string name="coins_reason_confirmed">确认了其他司机的价格</string>
+    <string name="coins_reason_partial">因每周上限而减少</string>
+    <string name="coins_reason_price_removed">价格已被移除</string>
+    <string name="coins_reason_suspended">当时收入已暂停</string>
+    <string name="coins_reason_blocked">此账户不能赚金币</string>
+    <string name="coins_reason_own_station">您代表的加油站</string>
+    <string name="coins_reason_too_far">拍照地点离加油站太远</string>
+    <string name="coins_reason_no_location">照片没有位置信息</string>
+    <string name="coins_reason_recent_price">价格已是最新</string>
+    <string name="coins_reason_daily_limit">已达每日上限</string>
+    <string name="coins_reason_station_limit">已达该站上限</string>
+    <string name="coins_reason_weekly_limit">已达每周上限</string>
+    <string name="coins_reason_review_expired">照片在核对前已过期</string>
+    <string name="coins_reason_rejected">照片与价格不符</string>
+    <string name="coins_reason_fraud">被团队拒绝</string>
+    <string name="coins_reason_expired">已超过期限</string>
+    <string name="coins_reason_unknown">此次到访没有金币</string>
+    <string name="coins_reason_open_unknown">更新应用以查看详情</string>
+    <string name="coins_guardian_switch">显示为守护者</string>
+    <string name="coins_guardian_switch_hint">成为加油站守护者后，所有人都能在该站页面看到您的公开名称和照片。</string>
+    <string name="coins_location_needed">没有精确位置，到访不会获得金币。</string>
+    <string name="coins_location_allow">允许位置权限</string>
+    <string name="coins_left_title">您已退出计划</string>
+    <string name="coins_left_hint">余额仍保留。重新参加即可继续赚取。</string>
+    <string name="coins_stale_offline">无网络连接。数据截至 %1$s。</string>
+    <string name="coins_stale">无法更新。数据截至 %1$s。</string>
+    <string name="coins_sign_in_needed">登录后查看您的金币</string>
+    <string name="coins_leave">退出计划</string>
+    <string name="coins_leave_title">退出 Abastevo Coins？</string>
+    <string name="coins_leave_body">将立即停止赚取金币。余额会保留，您可以再次参加。</string>
+    <string name="coins_leave_confirm">退出</string>
+    <string name="coins_delete_note">您的金币及用其兑换的 Premium 也会被删除。</string>
+    <string name="coins_exchange_title">兑换 %1$d 金币？</string>
+    <plurals name="coins_exchange_body">
+        <item quantity="other">您将获得 %1$d 天 Premium，余额变为 %2$,d。兑换后无法撤销。</item>
+    </plurals>
+    <string name="coins_exchange_confirm">兑换</string>
+    <string name="coins_exchange_done">完成！Premium 有效期至 %1$s。</string>
+    <string name="coins_exchange_uncertain">无法确认兑换。请重试：金币绝不会被重复扣除。</string>
+
+    <!-- Joining -->
+    <string name="coins_join_title">拍价格照片，赚金币</string>
+    <string name="coins_join_value">%1$d 金币可换 %2$d 天 Premium。</string>
+    <string name="coins_join_photo">在加油站拍摄价格牌</string>
+    <string name="coins_join_photo_hint">在 %2$d 天没有价格的加油站可得 %1$d 金币</string>
+    <string name="coins_join_update">更新价格</string>
+    <string name="coins_join_update_hint">价格有变或超过 24 小时可得 %1$d 金币</string>
+    <string name="coins_join_confirm">拍照确认</string>
+    <string name="coins_join_confirm_hint">首次确认可得 %1$d 金币</string>
+    <string name="coins_join_location">仅在拍照时读取位置</string>
+    <string name="coins_join_location_hint">我们只保存您离加油站是近还是远</string>
+    <plurals name="coins_join_limits">
+        <item quantity="other">每天最多 %d 个加油站</item>
+    </plurals>
+    <string name="coins_join_limits_hint">每周最多 %1$d 金币</string>
+    <string name="coins_join_action">参加</string>
+    <string name="coins_see_rules">查看规则</string>
+
+    <!-- Failures -->
+    <string name="coins_error_device">此手机已用另一个账户参加。请登录该账户使用金币。您仍可继续上报价格，但没有金币。</string>
+    <string name="coins_error_terms">规则已更改。请更新应用后参加。</string>
+    <string name="coins_error_off">Abastevo Coins 目前暂停。</string>
+    <string name="coins_error_offline">无网络连接。请检查网络后重试。</string>
+    <string name="coins_error_session">请重新登录以继续。</string>
+    <string name="coins_error_balance">余额不足，无法兑换。</string>
+    <string name="coins_error_first">首次兑换还需要更多时间或到访。</string>
+    <string name="coins_error_generic">出了点问题，请重试。</string>
+
+    <!-- Rules -->
+    <string name="coins_rules_title">计划规则</string>
+    <string name="coins_rules_close">知道了</string>
+    <string name="coins_rules_worth_title">每次到访的金币</string>
+    <string name="coins_rules_worth">20 金币：7 天没有社区价格的加油站。10 金币：价格有变或超过 24 小时。5 金币：用自己的照片首次确认其他司机的价格。没有照片的确认不计金币。</string>
+    <string name="coins_rules_limits_title">上限</string>
+    <string name="coins_rules_limits">每天最多 3 次到访，每周最多 100 金币。同一加油站每天一次、每周两次。您代表的加油站不计金币。</string>
+    <string name="coins_rules_location_title">照片与位置</string>
+    <string name="coins_rules_location">照片必须是新的，并在加油站附近拍摄。仅在拍照时读取位置。我们只保存“近”或“远”，绝不保存地点。没有位置，价格仍有帮助，但不计金币。</string>
+    <string name="coins_rules_review_title">核对与到账</string>
+    <string name="coins_rules_review">团队会核对您的前 5 次到访和部分其他到访。金币在 48 小时内到账，若其他司机确认则更早。有争议的价格需等待处理。</string>
+    <string name="coins_rules_exchange_title">兑换</string>
+    <string name="coins_rules_exchange">100 金币可换 7 天 Premium。首次兑换需账户满 14 天，并在 3 个不同日期有 5 次获得金币的到访。若已有 Premium，到期后再兑换。</string>
+    <string name="coins_rules_money_title">金币不是钱</string>
+    <string name="coins_rules_money">不出售、不转让、不兑换现金。不影响信任度、价格或排名，排名也没有奖品。在本规则有效期内不会过期。团队可在通知后结束计划。</string>
+    <string name="coins_rules_account_title">您的账户</string>
+    <string name="coins_rules_account">每部手机一个账户。您可随时退出，余额会保留。删除账户会清除所有数据。虚假或重复的照片可能导致余额清零并暂停收入。</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">%1$s排行榜</string>
+    <string name="coins_you">您</string>
+    <plurals name="coins_visits">
+        <item quantity="other">%d 次</item>
+    </plurals>
+    <string name="coins_ranking_note">每个加油站每天计一次到访。金币不影响名次，排行榜也没有奖品。</string>
+    <string name="coins_ranking_empty">本月还没有到访。</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">附近的任务</string>
+    <string name="coins_route">路线</string>
+    <string name="coins_map_empty">这里目前没有需要价格的加油站。</string>
+    <string name="coins_no_point">加油站在地图上没有位置</string>
+    <string name="coins_sent_marker">已发送</string>
+    <string name="coins_next_mission">下一个任务</string>
+    <string name="coins_next_go">前往下一个</string>
+    <string name="coins_done">完成</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">价格已发送</string>
+    <string name="coins_sent_thanks">谢谢！您的价格已发送。</string>
+    <string name="coins_goal_half">您让%1$s达到了目标的一半</string>
+    <string name="coins_goal_complete">您完成了%1$s的目标</string>
+    <string name="coins_goal_progress">%1$s本周目标 %3$d 个加油站，已有 %2$d 个</string>
+    <plurals name="coins_ring_of">
+        <item quantity="other">/ %d 个加油站</item>
+    </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="other">个加油站，已达成目标 %d</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="other">%1$s已有 %2$d 天没有价格。</item>
+    </plurals>
+    <string name="coins_sent_was_new">%1$s此前从未有过价格。</string>
+    <string name="coins_sent_release">若到访通过审核，48 小时内到账；若有其他司机确认则更早</string>
+    <string name="coins_sent_release_long">若到访通过审核，48 小时内计入余额；若有其他司机确认则更早。</string>
+    <string name="coins_sent_checking">正在核对您的到访</string>
+    <string name="coins_sent_checking_hint">结果会显示在您的金币页面。</string>
+    <string name="coins_sent_none">此次到访不获得金币</string>
+    <string name="coins_sent_no_location">这张照片发送时没有精确位置，到访需要它才能获得金币。</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="other">再 %1$d 次即可达到第 %2$d 名</item>
+    </plurals>
+    <string name="coins_next_mission_go">前往下一个任务</string>
+</resources>

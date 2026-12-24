@@ -57,11 +57,11 @@ func (q *Queries) ErasePhotoCaptures(ctx context.Context, contributorRef string)
 
 const insertPhotoCapture = `-- name: InsertPhotoCapture :one
 INSERT INTO community_photo_captures
-(id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+(id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version, presence_band)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
 ON CONFLICT (contributor_ref, client_capture_id) DO UPDATE SET client_capture_id = EXCLUDED.client_capture_id
 WHERE community_photo_captures.key_id = EXCLUDED.key_id AND community_photo_captures.station_id = EXCLUDED.station_id
-RETURNING id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version, evidence_session_id, captured_at
+RETURNING id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version, evidence_session_id, captured_at, presence_band
 `
 
 type InsertPhotoCaptureParams struct {
@@ -74,6 +74,7 @@ type InsertPhotoCaptureParams struct {
 	CameraExpiresAt pgtype.Timestamptz `json:"camera_expires_at"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 	PolicyVersion   string             `json:"policy_version"`
+	PresenceBand    pgtype.Text        `json:"presence_band"`
 }
 
 func (q *Queries) InsertPhotoCapture(ctx context.Context, arg InsertPhotoCaptureParams) (CommunityPhotoCapture, error) {
@@ -87,6 +88,7 @@ func (q *Queries) InsertPhotoCapture(ctx context.Context, arg InsertPhotoCapture
 		arg.CameraExpiresAt,
 		arg.ExpiresAt,
 		arg.PolicyVersion,
+		arg.PresenceBand,
 	)
 	var i CommunityPhotoCapture
 	err := row.Scan(
@@ -101,12 +103,13 @@ func (q *Queries) InsertPhotoCapture(ctx context.Context, arg InsertPhotoCapture
 		&i.PolicyVersion,
 		&i.EvidenceSessionID,
 		&i.CapturedAt,
+		&i.PresenceBand,
 	)
 	return i, err
 }
 
 const ownedPhotoCapture = `-- name: OwnedPhotoCapture :one
-SELECT id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version, evidence_session_id, captured_at FROM community_photo_captures WHERE id = $1 AND contributor_ref = $2
+SELECT id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version, evidence_session_id, captured_at, presence_band FROM community_photo_captures WHERE id = $1 AND contributor_ref = $2
 `
 
 type OwnedPhotoCaptureParams struct {
@@ -129,6 +132,7 @@ func (q *Queries) OwnedPhotoCapture(ctx context.Context, arg OwnedPhotoCapturePa
 		&i.PolicyVersion,
 		&i.EvidenceSessionID,
 		&i.CapturedAt,
+		&i.PresenceBand,
 	)
 	return i, err
 }

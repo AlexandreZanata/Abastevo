@@ -124,6 +124,10 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = automatedVersionCode?.toInt() ?: 4
         versionName = automatedVersionName ?: "3.1.0"
+        // B-BR-LOCALE-01: the languages of SupportedLocale.kt. Libraries bring about 90 more, which the app never shows,
+        // and resources.arsc is stored without compression: docs/android/release.md#apk-size. zh-rTW is not offered, but
+        // Android needs a resource in it to put Traditional Chinese first, which opens the app in Chinese.
+        resourceConfigurations += setOf("en", "pt-rBR", "es", "fr", "de", "ja", "ru", "zh-rCN", "zh-rTW")
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
         buildConfigField("boolean", "PLAY_STORE_BUILD", (androidDistribution == "play").toString())
         buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
@@ -267,7 +271,13 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("txt", "bin", "html", "png", "json", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj")
+        // The map engine reads its assets in place from the APK, so they must be stored. JSON goes by the names that the
+        // engine has: the app reads its own, such as the municipality catalog, as streams, and it compresses seven times.
+        noCompress += listOf("txt", "bin", "html", "png", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj")
+        noCompress += fileTree("$resolvedSdkDir/assets") {
+            include("**/*.json")
+            exclude("abastevo-map-licenses/**")
+        }.map { it.name }.toSet()
     }
 
     // B-BR-LOCALE-01: Settings switches among all eight languages without

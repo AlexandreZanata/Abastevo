@@ -129,6 +129,7 @@ const (
 	keyPublicWebOrigins            = "ANPFUEL_PUBLIC_WEB_ORIGINS"
 	keyDriverEnabled               = "ANPFUEL_DRIVER_ENABLED"
 	keyForumEnabled                = "ANPFUEL_FORUM_ENABLED"
+	keyCoinsEnabled                = "ANPFUEL_COINS_ENABLED"
 	keyEnterpriseBillingEnabled    = "ANPFUEL_ENTERPRISE_BILLING_ENABLED"
 	keyEnterpriseEnabled           = "ANPFUEL_ENTERPRISE_ENABLED"
 	keyStationClaimsEnabled        = "ANPFUEL_STATION_CLAIMS_ENABLED"
@@ -197,6 +198,9 @@ type Config struct {
 	StationClaimsEnabled bool
 	// ForumEnabled gates forum read endpoints, news collection and admin surface.
 	ForumEnabled bool
+	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
+	// (B-BR-COIN-19). Default off; off still finishes pending visits.
+	CoinsEnabled bool
 	// EnterpriseEnabled gates private organization surfaces; default off.
 	EnterpriseEnabled bool
 	// EnterpriseBillingEnabled adds the organization's plan capability provider.
@@ -328,6 +332,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("usage_db_configured", c.UsageDatabaseURL != ""),
 		slog.Bool("admin_configured", len(c.AdminKeyHashes) > 0),
 		slog.Bool("forum_enabled", c.ForumEnabled),
+		slog.Bool("coins_enabled", c.CoinsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
@@ -515,6 +520,14 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_FORUM_ENABLED must be boolean")
 		}
 		cfg.ForumEnabled = enabled
+	}
+
+	if raw, present := getenv(keyCoinsEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_COINS_ENABLED must be boolean")
+		}
+		cfg.CoinsEnabled = enabled
 	}
 
 	if raw, present := getenv(keyStationClaimsEnabled); present {

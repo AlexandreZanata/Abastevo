@@ -561,11 +561,16 @@ class CaptureOcrViewModel @Inject constructor(
     private val _reviewUri = MutableStateFlow<String?>(savedState["reviewUri"])
     val reviewUri = _reviewUri.asStateFlow()
     private var receipt: PhotoCapturePermission? = savedState.get<ArrayList<String>>("receipt")?.let { values ->
-        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true") }.getOrNull()
+        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true", values.getOrNull(8) == "true") }.getOrNull()
     }
     private var pendingReceipt: PhotoCapturePermission? = savedState.get<ArrayList<String>>("pendingReceipt")?.let { values ->
-        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true") }.getOrNull()
+        runCatching { PhotoCapturePermission(values[0], values[1], values[2].toLong(), values[3].toLong(), values[4].toLong(), values[5], values[6], values.getOrNull(7) == "true", values.getOrNull(8) == "true") }.getOrNull()
     }
+    /** Location evidence went with the receipt of the reviewed photo (B-BR-COIN-03). */
+    val photoCarriesLocation: Boolean get() = receipt?.locationSent == true
+
+    /** The phone's own camera app took the reviewed photo. */
+    val photoFromSystemCamera: Boolean get() = receipt?.forSystemCamera == true
     var pendingCaptureStartedAtMillis: Long = savedState.get<Long>("pendingCapturedAt") ?: 0L
         private set
     var originalCapturedAtMillis: Long = savedState.get<Long>("capturedAt") ?: 0L
@@ -609,6 +614,7 @@ class CaptureOcrViewModel @Inject constructor(
             permission.captureId, permission.stationId, permission.issuedAtMillis.toString(),
             permission.cameraExpiresAtMillis.toString(), permission.expiresAtMillis.toString(),
             permission.ownerScope, permission.origin, permission.developmentPreview.toString(),
+            permission.locationSent.toString(),
         )
     }
 
@@ -633,11 +639,24 @@ class CaptureOcrViewModel @Inject constructor(
         try {
             if (!stillHere() || !captureGate.isCurrent(previous)) return refused("photo.permission-expired")
             val renew = system || previous.cameraExpiresAtMillis - captureClock() <= 10_000
-            val permission = if (renew) {
+            suspend fun next(): PhotoCapturePermission {
                 val key = java.util.UUID.randomUUID().toString()
-                if (system) captureGate.authorizeSystemCamera(station, key)
-                else captureGate.authorizeCommunity(station, key)
-            } else previous
+                return if (system) captureGate.authorizeSystemCamera(station, key) else captureGate.authorizeCommunity(station, key)
+            }
+            val permission = when {
+                renew -> next()
+                // The first position came after the camera opened (B-BR-LOC-05). It never costs the photo.
+                !previous.locationSent -> try {
+                    kotlinx.coroutines.withTimeoutOrNull(LOCATED_RECEIPT_WAIT_MILLIS) {
+                        if (captureGate.locationReady()) next() else previous
+                    } ?: previous
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    previous
+                }
+                else -> previous
+            }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             // A phone slightly behind the issuer must never submit a pre-issuance timestamp.
             val ahead = permission.issuedAtMillis - captureClock()
@@ -1113,6 +1132,7 @@ class CaptureOcrViewModel @Inject constructor(
     companion object {
         const val MIN_STATION_AREA_METERS: Double = 150.0
         const val DEFAULT_CONDITION: String = "STANDARD"
+        private const val LOCATED_RECEIPT_WAIT_MILLIS = 3_000L
 
         fun isInsideStationArea(distanceMeters: Double?): Boolean =
             distanceMeters != null && distanceMeters.isFinite() && distanceMeters in 0.0..MIN_STATION_AREA_METERS
@@ -1126,8 +1146,9 @@ class CaptureOcrViewModel @Inject constructor(
      * has a server receipt or rejection. Receipt is distinct from validation.
      * Survives process death without resubmitting the review.
      */
-    private var submittedIds: List<String> =
+    internal var submittedIds: List<String> =
         savedState.get<ArrayList<String>>("submittedIds")?.toList() ?: emptyList()
+        private set
     private var statusPoller: kotlinx.coroutines.Job? = null
 
     init {

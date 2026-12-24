@@ -5,12 +5,14 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import app.organicmaps.sdk.util.Config
 import app.organicmaps.sdk.Framework
+import app.organicmaps.sdk.Map as NativeMap
 import app.organicmaps.sdk.MapViewHelper
 import app.organicmaps.sdk.OrganicMaps
 import app.organicmaps.sdk.PlacePageActivationListener
@@ -95,6 +97,7 @@ class ComapsMapEngine(
     private var lastOverlayMarkers: List<MapOverlayMarker> = emptyList()
     private var highlightListener: DataChangedListener? = null
     private var firstFixListener: LocationListener? = null
+    private var firstFixCenters = false
     private val readyCallbacks = MapReadyCallbacks()
     private var searchGeneration = 0L
     @Volatile
@@ -191,12 +194,18 @@ class ComapsMapEngine(
 
     override fun liveView(): MapLiveView? {
         val center = liveScreenCenter() ?: return null
-        val scale = try {
-            Framework.nativeGetDrawScale()
+        return try {
+            val mode = LocationState.getMode()
+            MapLiveView(
+                center,
+                Framework.nativeGetDrawScale(),
+                cameraEpoch,
+                follows = mode == LocationState.FOLLOW || mode == LocationState.FOLLOW_AND_ROTATE,
+                waits = mode == LocationState.PENDING_POSITION,
+            )
         } catch (_: Exception) {
-            return null
+            null
         }
-        return MapLiveView(center, scale, cameraEpoch)
     }
 
     override fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?) {
@@ -232,8 +241,17 @@ class ComapsMapEngine(
         if (initialized && renderingReady) applyStationFrame(frame)
     }
 
+    override fun scrollDown(pixels: Double) {
+        if (guiding || !initialized || !renderingReady) return
+        NativeMap.onScroll(0.0, pixels)
+        // A scroll that arrives as the render thread goes to sleep waits there; a message always wakes it.
+        Framework.nativeStopLocationFollow()
+    }
+
     private fun applyStationFrame(frame: StationViewport) {
         if (guiding) return
+        // A station chosen after the recenter tap keeps the camera; the late first fix only shows where the person is.
+        if (frame.center != null) firstFixCenters = false
         val rect = frame.bounds
         Framework.nativeSetVisibleRect(rect.left, rect.top, rect.right, rect.bottom)
         // CoMaps matches the requested point to the visible rectangle's
@@ -304,8 +322,25 @@ class ComapsMapEngine(
     override fun recenter(): Boolean {
         if (!initialized) return false
         val position = organicMaps?.locationHelper?.myPosition ?: return false
-        setViewport(position.lat, position.lon, 15)
+        firstFixCenters = true
+        showPerson(position.lat, position.lon)
         return true
+    }
+
+    /**
+     * Goes to where the person is, unless a station was chosen meanwhile. The new
+     * epoch takes the markers that the app draws off the screen
+     * (B-BR-MAP-MISSION-01); the map jumps after they left.
+     */
+    private fun showPerson(latitude: Double, longitude: Double) {
+        cameraEpoch++
+        afterFrames(if (surfaceTouchObserver == null) 0 else MARKERS_LEAVE_FRAMES) {
+            if (firstFixCenters) setViewport(latitude, longitude, 15)
+        }
+    }
+
+    private fun afterFrames(frames: Int, run: () -> Unit) {
+        if (frames == 0) run() else Choreographer.getInstance().postFrameCallback { afterFrames(frames - 1, run) }
     }
 
     override fun startMyLocation(onFix: (MapCenter) -> Unit): Boolean {
@@ -323,11 +358,12 @@ class ComapsMapEngine(
                     override fun onLocationUpdated(location: Location) {
                         helper.removeListener(this)
                         if (firstFixListener === this) firstFixListener = null
-                        setViewport(location.latitude, location.longitude, 15)
+                        if (firstFixCenters) showPerson(location.latitude, location.longitude)
                         onFix(MapCenter(location.latitude, location.longitude))
                     }
                 }
                 firstFixListener = listener
+                firstFixCenters = true
                 helper.addListener(listener)
                 if (!helper.isActive) helper.start()
             } catch (_: SecurityException) {

@@ -23,6 +23,7 @@ import { STATIONS_PATH, StationLookup } from './stations.js';
 import { CompaniesView, PILOTS_PATH } from './companies.js';
 import { MODERATION_PATH, ModerationView } from './moderation.js';
 import { ClaimsView } from './claims.js';
+import { COINS_PATH, CoinsView } from './coins.js';
 import { TEAM_PATH, TeamView } from './team.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
@@ -64,6 +65,7 @@ const stationLookup = new StationLookup(api);
 const companiesView = new CompaniesView(api, allows);
 const moderationView = new ModerationView(api);
 const claimsView = new ClaimsView(api, allows);
+const coinsView = new CoinsView(api, allows);
 const teamView = new TeamView(api);
 const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
@@ -74,12 +76,13 @@ const clearAccounts = bindAccounts(api, () => access.owner);
 // What the session may open. The server decides; the panel only hides what
 // would be refused. "owner" is not a permission of any role.
 let access: { owner: boolean; permissions: string[] } = { owner: false, permissions: [] };
-const ROUTE_NEEDS: Record<string, string> = {
+const ROUTE_NEEDS: Record<string, string | string[]> = {
   [ACCOUNTS_PATH]: 'accounts.read',
   [CONTRIBUTORS_PATH]: 'contributors.read',
   [FORUM_PATH]: 'forum.read',
   [AGENDA_PATH]: 'forum.read',
   [MODERATION_PATH]: 'moderation.read',
+  [COINS_PATH]: ['coins.review', 'coins.manage'],
   [PILOTS_PATH]: 'companies.read',
   [SUPPORT_PATH]: 'companies.support',
   [AUDIT_PATH]: 'audit.read',
@@ -97,6 +100,9 @@ const SECTION_NEEDS: Record<string, string> = {
   'forum-comments-card': 'forum.comments',
   'claims-section': 'claims.read',
   'representations-section': 'claims.read',
+  'coins-review-section': 'coins.review',
+  'coins-account-section': 'coins.manage',
+  'coins-program-section': 'coins.review',
   'account-all': 'owner',
 };
 
@@ -104,9 +110,16 @@ function allows(permission: string | undefined): boolean {
   return permission === undefined || access.owner || access.permissions.includes(permission);
 }
 
+// A page with more than one need opens with any of them; its parts ask for theirs.
+function opens(path: string): boolean {
+  const needs = ROUTE_NEEDS[path];
+  return Array.isArray(needs) ? needs.some(allows) : allows(needs);
+}
+
 const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [OVERVIEW_PATH]: ['view-overview', () => void overviewView.load()],
   [MODERATION_PATH]: ['view-moderation', () => moderationView.load()],
+  [COINS_PATH]: ['view-coins', () => coinsView.load()],
   [TEAM_PATH]: ['view-team', () => void teamView.load()],
   [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
   [SUPPORT_PATH]: ['view-support'],
@@ -143,7 +156,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -165,7 +178,7 @@ function showAuthed(viewId: string): void {
   for (const link of nav.querySelectorAll<HTMLElement>('a[data-route]')) {
     const target = link.getAttribute('data-route') ?? '';
     link.setAttribute('aria-current', target === path ? 'page' : 'false');
-    link.hidden = !allows(ROUTE_NEEDS[target]);
+    link.hidden = !opens(target);
   }
   for (const [id, permission] of Object.entries(SECTION_NEEDS)) {
     const section = el<HTMLElement>(id);
@@ -181,9 +194,9 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView, indicatorsView, affiliateView, agendaView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, teamView, overviewView, indicatorsView, affiliateView, agendaView]) view.leave();
   clearAccounts();
-  if (api.hasSession() && !allows(ROUTE_NEEDS[window.location.pathname])) {
+  if (api.hasSession() && !opens(window.location.pathname)) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
   }
   const path = window.location.pathname;

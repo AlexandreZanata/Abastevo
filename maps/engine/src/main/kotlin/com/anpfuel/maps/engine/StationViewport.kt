@@ -87,6 +87,9 @@ fun stationAnchor(marker: MapOverlayMarker, visible: IntRect, surface: IntSize):
 interface LiveMapCamera {
     fun liveView(): MapLiveView?
     fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?)
+
+    /** Takes the middle of the surface to the place that is [pixels] below it, for [MarkerTracker]. */
+    fun scrollDown(pixels: Double) = Unit
 }
 
 /** Polls for camera commands while nothing touches the map. */

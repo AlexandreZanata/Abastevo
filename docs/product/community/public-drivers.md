@@ -90,8 +90,10 @@ runs by itself afterwards. Profiles offer no block action.
 
 ## HTTP API
 
-The [OpenAPI contract](../../../contracts/openapi/v1.yaml) defines all seven
-routes under `/v1/community/drivers`. Responses use `no-store`.
+The [OpenAPI contract](../../../contracts/openapi/v1.yaml) defines the
+routes under `/v1/community/drivers`. Responses use `no-store`. The monthly
+ranking (`/monthly`) and the own place (`/standing`) follow B-BR-COIN-23 and
+B-BR-COIN-25 of [Abastevo Coins](coins.md).
 
 | Method and suffix | Result |
 | --- | --- |

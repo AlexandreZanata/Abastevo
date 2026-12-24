@@ -31,6 +31,7 @@ import (
 	accountjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/jobs"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	coinsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/adapters/jobs"
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
 	communityjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters/jobs"
 	communityapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
@@ -234,6 +235,8 @@ func run() error {
 		}
 		return jobs.Enqueue(ctx, raw, enterprisejobs.RefreshKind, encoded, dedupe, 3, time.Time{})
 	}
+	premiumStore := subscriptionadapters.NewStore(raw)
+	coins := newCoins(raw, premiumStore, cfg.CoinsEnabled)
 	communityStore := communityadapters.NewStore(raw)
 	privacyStore := privacyadapters.NewStore(raw)
 	modStore := moderationadapters.NewStore(raw)
@@ -241,8 +244,9 @@ func run() error {
 	identityRegistrar := identityadapters.NewRegistrar(raw)
 	// exportInventory assembles one owner's export sections from the
 	// real ledgers (P07-T03): identity profile, owned observations with
-	// derived validation states, and the current trust tier. Every row
-	// is read through the owner's attribution token; evidence object
+	// derived validation states, the current trust tier and the Abastevo
+	// Coins data of the account. Every row is read through the owner's
+	// attribution token or the account bound to it; evidence object
 	// metadata joins with the erasure inventory in P07-T04, which needs
 	// the same owner listing. Reads page bounded (100/page, 5000 cap)
 	// so one export stays a bounded archive.
@@ -299,7 +303,8 @@ func run() error {
 			return privacyapp.RawInventory{}, err
 		}
 		out.Trust = privacyapp.RawTrust{OwnerRef: contributorRef, Tier: tier}
-		return out, nil
+		out.Coins, err = coinsExport(ctx, coins, contributorID, contributorRef)
+		return out, err
 	}
 	privacyPorts := privacyapp.Ports{
 		Clock: time.Now,
@@ -396,7 +401,10 @@ func run() error {
 	safetyStore := safetyadapters.NewStore(pool.Underlying())
 	accountStore := accountadapters.NewPGStore(raw)
 	notificationsStore := notificationsadapters.NewStore(raw)
-	contributionDecided := contributionNotices(contributionProducers(raw, identityRegistrar, accountStore))
+	// Coins come first: they lock the account row, and a notification that
+	// already references it would make two boards of one driver deadlock.
+	contributionDecided := decided(coinsVisits(coins, enqueueCoinsVisit, logger),
+		contributionNotices(contributionProducers(raw, identityRegistrar, accountStore)))
 	accountRecovery := accountapp.ErasureRecovery{
 		Store: accountStore, NewNonce: jobs.NewUUIDv4, Now: time.Now,
 		EraseFeedback: func(ctx context.Context, id string) error {
@@ -602,7 +610,6 @@ func run() error {
 	// PAY-19: verified payment runtime on its own serial slot. Provider
 	// clients exist only for maintenance-ready channels; pending events
 	// are preserved, never dropped, while unconfigured.
-	premiumStore := subscriptionadapters.NewStore(raw)
 	premiumService := subscriptionadapters.NewStorefront(premiumStore, storeChannels(cfg.StoreBilling), time.Now).Storefront
 	bulletinGenerator := forumapp.BulletinGenerator{
 		Official: forumapp.BulletinReaderFunc(func(ctx context.Context, q officialapp.BulletinQuery) (officialapp.BulletinSet, error) {
@@ -655,6 +662,8 @@ func run() error {
 	handlers := map[string]jobs.Handler{
 		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
 		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
+		coinsjobs.SweepKind:           coinsSweepHandler(coins, logger),
+		coinsjobs.VisitKind:           coinsVisitHandler(coins, raw),
 		"payment-inbox":               composePaymentInbox(cfg, raw, time.Now),
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		"anp-discovery": officialjobs.Discovery{
@@ -1305,6 +1314,7 @@ func run() error {
 		},
 		evidenceSweepSchedule(),
 		erasedAccountSurvivorsSchedule(),
+		coinsjobs.SweepSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		{Name: "account-erasure-every-minute", Kind: "account-erasure-reconcile", Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},

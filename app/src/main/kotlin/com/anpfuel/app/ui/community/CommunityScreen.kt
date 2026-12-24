@@ -57,6 +57,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.navigation.Routes
+import com.anpfuel.app.ui.coins.CommunityCoinsUiState
+import com.anpfuel.app.ui.coins.CommunityCoinsViewModel
+import com.anpfuel.app.ui.coins.ForumEntryRow
+import com.anpfuel.app.ui.coins.PausedCoinsRow
+import com.anpfuel.app.ui.coins.communityCoins
+import com.anpfuel.app.ui.coins.headerCoins
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.BouncyToggleIcon
 import com.anpfuel.app.ui.components.CommunityConfirmationBadge
@@ -72,6 +78,7 @@ import com.anpfuel.app.ui.header.AbastevoHeader
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.FuelProductTint
+import com.anpfuel.domain.coins.CommunityTab
 import com.anpfuel.domain.community.CommunityFeedItem
 import com.anpfuel.domain.community.FeedSort
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -83,17 +90,23 @@ import java.util.Locale
 
 @Composable
 fun CommunityScreen(darkTheme: Boolean, onNavigate: (String) -> Unit,
-    modifier: Modifier = Modifier, viewModel: CommunityFeedViewModel = hiltViewModel()) {
+    modifier: Modifier = Modifier, viewModel: CommunityFeedViewModel = hiltViewModel(),
+    coinsViewModel: CommunityCoinsViewModel = hiltViewModel(), onTab: (String) -> Unit = onNavigate) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val coins by coinsViewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, viewModel) {
-        val observer = LifecycleEventObserver { _, _ -> viewModel.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(lifecycle, viewModel, coinsViewModel) {
+        fun show(visible: Boolean) { viewModel.setForeground(visible); coinsViewModel.setForeground(visible) }
+        val observer = LifecycleEventObserver { _, event ->
+            show(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            if (event == Lifecycle.Event.ON_RESUME) coinsViewModel.onResumed()
+        }
         lifecycle.addObserver(observer)
-        viewModel.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        onDispose { lifecycle.removeObserver(observer); viewModel.setForeground(false) }
+        show(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        onDispose { lifecycle.removeObserver(observer); show(false) }
     }
     CommunityFeedContent(state, darkTheme, onNavigate, viewModel::selectFuel,
-        viewModel::selectSort, viewModel::refresh, viewModel::loadMore, modifier)
+        viewModel::selectSort, { viewModel.refresh(); coinsViewModel.refresh() }, viewModel::loadMore, modifier, coins, onTab)
 }
 
 /** Home's native surfaces/icons with bounded, source-labelled price activity. */
@@ -101,16 +114,23 @@ fun CommunityScreen(darkTheme: Boolean, onNavigate: (String) -> Unit,
 @Composable
 internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolean,
     onNavigate: (String) -> Unit, onFuel: (FuelProduct) -> Unit, onSort: (FeedSort) -> Unit,
-    onRefresh: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
+    onRefresh: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier,
+    coins: CommunityCoinsUiState = CommunityCoinsUiState(), onTab: (String) -> Unit = onNavigate) {
+    val withCoins = coins.tab as? CommunityTab.WithCoins
     var showRules by remember { mutableStateOf(false) }
     var showDrivers by rememberSaveable { mutableStateOf(false) }
     if (showDrivers) {
         CommunityDriversDialog(
             city = state.city,
+            month = withCoins != null,
             onClose = { showDrivers = false },
             onNavigate = { route ->
                 showDrivers = false
                 onNavigate(route)
+            },
+            onTab = { route ->
+                showDrivers = false
+                onTab(route)
             },
         )
     }
@@ -122,22 +142,29 @@ internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolea
                 ?: stringResource(R.string.feed_choose_city),
             onLocationClick = { onNavigate(Routes.LOCATION) },
             onWeekChanged = {},
+            coins = withCoins?.let { headerCoins(it.program, onNavigate) },
         )
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // B-BR-FOR-01: contributing a price always comes first, the forum second.
-            item {
-                ContributePriceCard(onContribute = { onNavigate(Routes.CAPTURE) })
-            }
-            if (state.forumEnabled) item {
-                ForumCommunityCard(onExplore = { onNavigate(Routes.FORUM_FEED) })
-            }
-            item {
-                OutlinedButton(onClick = { showDrivers = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.EmojiEvents, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.drivers_ranking))
+            if (withCoins != null) {
+                communityCoins(withCoins, coins.missionsLoading, coins.today, state.city?.name, onNavigate, onRanking = { showDrivers = true })
+                if (state.forumEnabled) item { ForumEntryRow(onClick = { onNavigate(Routes.FORUM_FEED) }) }
+            } else {
+                item {
+                    ContributePriceCard(onContribute = { onNavigate(Routes.CAPTURE) })
+                }
+                coins.paused?.let { paused -> item(key = "coins-paused") { PausedCoinsRow(paused) { onNavigate(Routes.COINS_WALLET) } } }
+                if (state.forumEnabled) item {
+                    ForumCommunityCard(onExplore = { onNavigate(Routes.FORUM_FEED) })
+                }
+                item {
+                    OutlinedButton(onClick = { showDrivers = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.EmojiEvents, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.drivers_ranking))
+                    }
                 }
             }
             item {
@@ -331,17 +358,18 @@ private fun FeedPriceCard(item: CommunityFeedItem, darkTheme: Boolean, onOpen: (
     }
 }
 
-private val CommunityHeroBgStart = Color(0xFF06100D)
+internal val CommunityHeroBgStart = Color(0xFF06100D)
 private val CommunityHeroBgMid = Color(0xFF071A13)
 private val CommunityHeroBgEnd = Color(0xFF022A19)
-private val CommunityHeroBorder = Color(0xFF1A382A)
-private val CommunityHeroAccent = Color(0xFF51F898)
-private val CommunityHeroOnAccent = Color(0xFF071A10)
-private val CommunityHeroSubtitle = Color(0xFFC7D1CC)
+internal val CommunityHeroBorder = Color(0xFF1A382A)
+internal val CommunityHeroAccent = Color(0xFF51F898)
+internal val CommunityHeroOnAccent = Color(0xFF071A10)
+internal val CommunityHeroSubtitle = Color(0xFFC7D1CC)
 private val CommunityHeroContour = CommunityHeroAccent.copy(alpha = 0.09f)
 private val CommunityHeroTrail = CommunityHeroAccent.copy(alpha = 0.65f)
 
-private fun Modifier.communityHeroBackground(): Modifier = drawWithCache {
+/** [relief] draws the map lines behind the pump; a hero with other artwork leaves them out. */
+internal fun Modifier.communityHeroBackground(relief: Boolean = true): Modifier = drawWithCache {
     val w = size.width
     val h = size.height
     val gradient = Brush.linearGradient(
@@ -385,6 +413,7 @@ private fun Modifier.communityHeroBackground(): Modifier = drawWithCache {
     )
     onDrawBehind {
         drawRect(gradient)
+        if (!relief) return@onDrawBehind
         contours.forEach { path ->
             drawPath(path = path, color = CommunityHeroContour, style = contourStroke)
         }

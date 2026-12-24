@@ -29,6 +29,45 @@ type PhotoCapture struct {
 	PolicyVersion     string    `json:"policy_version"`
 	EvidenceSessionID string    `json:"-"`
 	CapturedAt        time.Time `json:"-"`
+	// PresenceBand is empty unless Ports.Presence gave one. It stays out of
+	// the response and of its stored replay.
+	PresenceBand string `json:"-"`
+}
+
+// PresenceCheck is one accepted location for Ports.Presence. It is used in
+// memory and never stored or logged.
+type PresenceCheck struct {
+	ContributorID, StationID string
+	// Verified: the server's own verdict for the fix is VERIFIED.
+	Verified                       bool
+	Latitude, Longitude, AccuracyM float64
+}
+
+// presenceTimeout bounds what a slow band may add to the receipt.
+const presenceTimeout = 2 * time.Second
+
+// presenceBand asks the optional port for the band of an accepted location
+// (B-BR-COIN-03). The receipt never depends on the answer: anything but a
+// known band stores nothing.
+func presenceBand(ctx context.Context, p Ports, contributorID, stationID string, loc *LocationEvidence, fix VerifiedFix, now time.Time) string {
+	if p.Presence == nil || loc == nil {
+		return ""
+	}
+	check := PresenceCheck{ContributorID: contributorID, StationID: stationID}
+	// A fix from the future by less than a second truncates to a zero age.
+	if fix.AllowsClaim && loc.CapturedAt != nil && !loc.CapturedAt.After(now) &&
+		loc.Latitude != nil && loc.Longitude != nil && loc.AccuracyMeters != nil &&
+		finite(*loc.Latitude) && math.Abs(*loc.Latitude) <= 90 && finite(*loc.Longitude) && math.Abs(*loc.Longitude) <= 180 {
+		check.Verified, check.Latitude, check.Longitude, check.AccuracyM = true, *loc.Latitude, *loc.Longitude, *loc.AccuracyMeters
+	}
+	ctx, cancel := context.WithTimeout(ctx, presenceTimeout)
+	defer cancel()
+	switch band := p.Presence(ctx, check); band {
+	case "NEAR", "FAR", "UNKNOWN", "NO_PIN":
+		return band
+	default:
+		return ""
+	}
 }
 
 type PhotoCaptureStore interface {
@@ -105,7 +144,7 @@ func AuthorizePhotoCapture(ctx context.Context, p Ports, store PhotoCaptureStore
 		if now.IsZero() {
 			return Outcome{}, ErrPhotoCaptureIneligible
 		}
-		policy := CommunityPhotoCapturePolicy
+		policy, band := CommunityPhotoCapturePolicy, ""
 		if in.DevelopmentPreview {
 			if p.DevelopmentPhotoPreviewUntil.IsZero() || !now.Before(p.DevelopmentPhotoPreviewUntil) || p.CheckDevelopmentStation == nil {
 				return Outcome{}, ErrPhotoCaptureIneligible
@@ -124,7 +163,7 @@ func AuthorizePhotoCapture(ctx context.Context, p Ports, store PhotoCaptureStore
 			}
 			if in.Location != nil {
 				loc := in.Location
-				_, err := VerifyDeviceFix(DeviceFix{
+				fix, err := VerifyDeviceFix(DeviceFix{
 					ClaimedVerdict: loc.ClaimedVerdict, PermissionGranted: loc.PermissionGranted,
 					HasFix: loc.HasFix, SourceInfoPresent: loc.SourceInfoPresent, Simulated: loc.Simulated,
 					AccuracyMeters: loc.AccuracyMeters, ClockSkewSeconds: loc.ClockSkewSeconds,
@@ -133,6 +172,7 @@ func AuthorizePhotoCapture(ctx context.Context, p Ports, store PhotoCaptureStore
 				if err != nil {
 					return Outcome{}, ErrLocationForged
 				}
+				band = presenceBand(ctx, p, caller.ContributorID, in.StationID, loc, fix, now)
 			}
 		}
 		id, err := p.NewID()
@@ -147,7 +187,7 @@ func AuthorizePhotoCapture(ctx context.Context, p Ports, store PhotoCaptureStore
 		receipt, err := store.InsertPhotoCapture(ctx, PhotoCapture{
 			ID: id, ContributorRef: caller.Token, KeyID: caller.KeyID, ClientCaptureID: in.ClientCaptureID,
 			StationID: in.StationID, IssuedAt: now, CameraExpiresAt: now.Add(cameraWindow),
-			ExpiresAt: now.Add(24 * time.Hour), PolicyVersion: policy,
+			ExpiresAt: now.Add(24 * time.Hour), PolicyVersion: policy, PresenceBand: band,
 		})
 		if err != nil {
 			return Outcome{}, err

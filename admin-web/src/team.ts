@@ -27,6 +27,8 @@ const PERMISSIONS: Record<string, string> = {
   'companies.read': 'Empresas: ver quem aguarda',
   'companies.manage': 'Empresas: liberar, suspender e reativar',
   'companies.support': 'Empresas: suporte autorizado',
+  'coins.review': 'Moedas: analisar visitas e abrir fotos',
+  'coins.manage': 'Moedas: ver e suspender contas',
   'usage.read': 'Uso: consultar',
   'audit.read': 'Auditoria: consultar',
 };

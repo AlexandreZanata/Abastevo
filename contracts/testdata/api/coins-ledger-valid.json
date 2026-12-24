@@ -1,0 +1,37 @@
+{
+  "id": "coins-ledger-valid",
+  "version": 1,
+  "schema": "CoinsLedgerPage",
+  "valid": true,
+  "provenance": "B-BR-COIN-13, -16; one entry of each kind; synthetic",
+  "value": {
+    "items": [
+      {
+        "sequence": 9,
+        "kind": "REVERSAL",
+        "coins": -10,
+        "balance_after": 0,
+        "visit_id": "c0000000-0000-4000-8000-000000000003",
+        "at": "2026-12-22T13:00:00Z"
+      },
+      {
+        "sequence": 7,
+        "kind": "REDEEM",
+        "coins": -100,
+        "balance_after": 10,
+        "offer": "premium-7d",
+        "premium_until": "2026-12-29T12:00:00Z",
+        "at": "2026-12-22T12:00:00Z"
+      },
+      {
+        "sequence": 4,
+        "kind": "EARN",
+        "coins": 10,
+        "balance_after": 110,
+        "visit_id": "c0000000-0000-4000-8000-000000000003",
+        "at": "2026-12-21T12:00:05Z"
+      }
+    ],
+    "next_before": 4
+  }
+}

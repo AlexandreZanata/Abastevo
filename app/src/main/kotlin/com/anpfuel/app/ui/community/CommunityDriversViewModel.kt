@@ -4,9 +4,13 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.community.CommunityDrivers
 import com.anpfuel.data.local.media.DriverPhotoCodec
 import com.anpfuel.data.local.media.DriverPhotoSource
+import com.anpfuel.domain.coins.RankingBoard
+import com.anpfuel.domain.coins.coinDay
+import com.anpfuel.domain.coins.valueOrNull
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverOwner
 import com.anpfuel.domain.community.DriverPhoto
@@ -19,6 +23,8 @@ import com.anpfuel.domain.community.DriverRanking
 import com.anpfuel.domain.community.DriverSessionRequired
 import com.anpfuel.domain.community.FeedCity
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -34,6 +40,10 @@ internal data class DriversState(
     val area: DriverArea = DriverArea.BRAZIL,
     val page: DriverPage = DriverPage.RANKING,
     val rows: List<DriverProfile> = emptyList(),
+    /** The ranking of the month (B-BR-COIN-23); null shows [rows], the ranking of all contributions. */
+    val board: RankingBoard? = null,
+    /** Set while the monthly ranking is the one on the screen, also between two reads of it. */
+    val month: YearMonth? = null,
     val profile: DriverProfile? = null,
     val owner: DriverOwner? = null,
     val preview: DriverPhoto? = null,
@@ -54,35 +64,61 @@ internal data class DriversState(
 class CommunityDriversViewModel @Inject constructor(
     private val drivers: CommunityDrivers,
     private val codec: DriverPhotoCodec,
+    private val community: CommunityMissions?,
 ) : ViewModel() {
+    constructor(drivers: CommunityDrivers, codec: DriverPhotoCodec) : this(drivers, codec, null)
+
     private val mutable = MutableStateFlow(DriversState())
     internal val state = mutable.asStateFlow()
     private var city: FeedCity? = null
     private var task: Job? = null
     private var opened = false
+    private var byMonth = false
     private var pickerOwner: DriverOwner? = null
-    /** Opened from Profile or Manage account: My public profile is the first page, and Back from it closes. */
-    private var mineOnly = false
+    /** The first page when it is not the ranking: a profile opened from another screen. Back from it closes. */
+    private var only: DriverPage? = null
 
-    internal fun open(locality: FeedCity?) {
-        if (opened && city == locality) return
+    /** [month] while the coins program runs (B-BR-COIN-19, -23); the server gives the month also without it. */
+    internal fun open(locality: FeedCity?, month: Boolean = false) {
+        if (opened && city == locality && byMonth == month) return
         city = locality
+        byMonth = month
         opened = true
-        mineOnly = false
+        only = null
+        mutable.value = if (month) DriversState(month = YearMonth.from(coinDay(Instant.now()))) else DriversState()
         ranking(if (city == null) DriverArea.BRAZIL else DriverArea.CITY)
     }
 
     internal fun openMine() {
-        if (opened && mineOnly) return
+        if (!opened || only != DriverPage.MINE) openOnly(null)
+    }
+
+    internal fun openDriver(driver: DriverProfile) {
+        if (!opened || only != DriverPage.PROFILE || state.value.selected?.alias != driver.alias) openOnly(driver)
+    }
+
+    private fun openOnly(driver: DriverProfile?) {
         city = null
         opened = true
-        mineOnly = true
-        profile(null)
+        only = if (driver == null) DriverPage.MINE else DriverPage.PROFILE
+        profile(driver)
     }
 
     internal fun ranking(area: DriverArea) {
         val query = DriverRanking(area, city)
-        load(DriversState(area)) { it.copy(rows = drivers.ranking(query)) }
+        load(DriversState(area, month = state.value.month)) {
+            val board = monthly(area, query)
+            if (board != null) it.copy(board = board, month = board.month)
+            else it.copy(rows = drivers.ranking(query), month = null)
+        }
+    }
+
+    /** Null when the server has no monthly ranking to give now. */
+    private suspend fun monthly(area: DriverArea, query: DriverRanking): RankingBoard? {
+        if (!byMonth) return null
+        val ranking = community?.monthlyRanking(query)?.valueOrNull() ?: return null
+        val standing = city?.let { community.standing(it).valueOrNull() }
+        return RankingBoard.of(ranking, area, ownAlias = null, standing)
     }
 
     internal fun profile(driver: DriverProfile?) {
@@ -90,6 +126,7 @@ class CommunityDriversViewModel @Inject constructor(
             area = state.value.area,
             page = if (driver == null) DriverPage.MINE else DriverPage.PROFILE,
             selected = driver,
+            month = state.value.month,
         )
         load(next) {
             if (driver == null) {
@@ -191,7 +228,7 @@ class CommunityDriversViewModel @Inject constructor(
                 DriverPage.REMOVE -> drivers.remove(owner, confirmed = true)
                 else -> error("drivers.unexpected-page")
             }
-            DriversState(area = it.area, page = DriverPage.MINE, owner = updated, profile = updated.profile)
+            DriversState(area = it.area, month = it.month, page = DriverPage.MINE, owner = updated, profile = updated.profile)
         }
     }
 
@@ -211,7 +248,7 @@ class CommunityDriversViewModel @Inject constructor(
             current.report == DriverPhotoReport.GONE -> profile(current.selected)
             current.page == DriverPage.REPORT ->
                 mutable.value = current.copy(page = DriverPage.PROFILE, reason = null, report = null, issue = null)
-            current.page == DriverPage.MINE && mineOnly -> {
+            current.page == only -> {
                 close()
                 return false
             }
@@ -228,7 +265,7 @@ class CommunityDriversViewModel @Inject constructor(
         task?.cancel()
         pickerOwner = null
         opened = false
-        mineOnly = false
+        only = null
         city = null
         mutable.value = DriversState()
     }
@@ -258,7 +295,7 @@ class CommunityDriversViewModel @Inject constructor(
                     error is DriverPhotoRemoved ->
                         start.copy(page = DriverPage.MINE, preview = null, source = null, issue = DriverIssue.REMOVED)
                     // A failed command can already have reached the service. Re-read before another edit.
-                    start.confirming -> DriversState(area = start.area, page = DriverPage.MINE, issue = issue)
+                    start.confirming -> DriversState(area = start.area, month = start.month, page = DriverPage.MINE, issue = issue)
                     else -> start.copy(issue = issue)
                 }
             }

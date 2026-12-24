@@ -22,6 +22,7 @@ these permissions that the owner creates and edits.
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
 | `claims.read`, `claims.documents`, `claims.decide`, `claims.authority` | Station requests; opening the PDFs; deciding; suspending or ending a representation |
 | `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |
+| `coins.review`, `coins.manage` | [Coin](community/coins.md) totals, review queue, photos and decisions; program state and suspension of one account |
 | `usage.read` | Usage funnel |
 | `audit.read` | Audit |
 
@@ -130,6 +131,37 @@ BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
 `companies.read`; the commands need `companies.manage`. A suspension sends no
 message: the company sees the notice in its own panel, so tell the owner.
 
+### Coin visits
+
+The rules are B-BR-COIN-10 to -13 of [Abastevo Coins](community/coins.md). The
+routes under `/v1/admin/coins` work with the program on or off, because visits
+already made still need a decision. The page is **Moedas** (`/admin/coins/`).
+
+- **BO-40** The queue has only visits that can still be approved, the first
+  photo to expire first. The detail shows the prices sent, the flags and what
+  the team decided before about the driver, under the public alias. The account
+  ID needs `coins.manage`.
+- **BO-41** A photo opens like a station document (BO-31, BO-32): audited before
+  the first byte, checked against the stored SHA-256, `no-store`, sandboxed,
+  one key for one photo. It opens while the visit is pending and the photo has
+  not expired; after that it is `404`. `photo_until` is when the evidence cleanup
+  may delete the photo, 22 hours after its upload began. Without the stored photo
+  a visit cannot be approved, only rejected or marked as fraud.
+- **BO-42** Nobody decides a visit, or changes the suspension, of the app
+  account linked to them. Fraud states the days of the suspension, or 0 for no
+  end. A lifted suspension stays in the answer with `active: false` and the time
+  it ended, because it still covers the visits made during it.
+- **BO-43** The page opens with `coins.review` or `coins.manage`, and each part
+  needs its own: queue, detail and totals the first, the account view the second.
+  Whether the program is on is shown as information; nothing in the panel changes
+  it.
+- **BO-44** The panel draws the photo inside the visit, without an address to
+  copy or open again. It leaves the page with the visit, with the page and at
+  `photo_until`. The panel offers the approval only after the photo was opened
+  there, because the review is that comparison (B-BR-COIN-10). An approval without
+  a written reason is audited as "Preços conferidos com a foto"; the other
+  decisions need one. Every decision asks for a confirmation that says its effect.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
@@ -141,3 +173,5 @@ message: the company sees the notice in its own panel, so tell the owner.
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
 | BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |
+| BUC-BO-08 | Reviewer | Opens a coin visit, compares the photo with the prices, decides | expired photo 404, own visit 403, already closed 409 |
+| BUC-BO-09 | Manager | Finds an account by its ID or from a visit, reads its balance and visits, suspends it or lifts the suspension | never joined 404, own account 403 |

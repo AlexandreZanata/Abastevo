@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/driverphotos"
 	drivers "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
@@ -18,7 +19,13 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
-func registerDriverProfiles(r chi.Router, d safetyDeps, cfg *config.R2Config) {
+// newMonthlyVisits is the one count of a month that the ranking and the own place
+// share in this process (B-BR-COIN-23, -25).
+func newMonthlyVisits(pool *pgxpool.Pool) *drivers.Tally {
+	return drivers.NewTally(drivers.CountMonth(pool), time.Now)
+}
+
+func registerDriverProfiles(r chi.Router, d safetyDeps, cfg *config.R2Config, visits *drivers.Tally) {
 	open := moderationCaseOpener(d.Moderation)
 	drivers.Handler{
 		// Six photos at once, then one every five minutes per account.
@@ -46,6 +53,15 @@ func registerDriverProfiles(r chi.Router, d safetyDeps, cfg *config.R2Config) {
 				return driverAuthError(identityadapters.RequireQualitySigningKeyTx(ctx, tx, contributor, key))
 			}}, nil
 		},
+	}.RegisterRoutes(r)
+	drivers.StandingHandler{
+		Pool: d.Pool, Now: time.Now, Count: visits.Month,
+		Session: func(ctx context.Context, family, access string) (string, error) {
+			owner, err := d.Accounts.ValidateAccess(ctx, family, access)
+			return owner, driverAuthError(err)
+		},
+		// Thirty screens at once, then one every ten seconds per account.
+		Reads: readlimit.NewAllowance[string](30, 10*time.Second, nil),
 	}.RegisterRoutes(r)
 }
 

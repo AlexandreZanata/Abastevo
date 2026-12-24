@@ -1,0 +1,32 @@
+{
+  "id": "community-standing-valid",
+  "version": 1,
+  "schema": "CommunityOwnStanding",
+  "valid": true,
+  "provenance": "B-BR-COIN-25; synthetic",
+  "value": {
+    "month": "2026-12",
+    "city": {
+      "place": 1,
+      "visits": 9,
+      "visits_above": null
+    },
+    "state": {
+      "place": 4,
+      "visits": 9,
+      "visits_above": 11
+    },
+    "brazil": {
+      "place": null,
+      "visits": 9,
+      "visits_above": null
+    },
+    "guardian_of": [
+      {
+        "station_id": "a0000000-0000-4000-8000-000000000005",
+        "station_name": "Posto Central",
+        "days": 4
+      }
+    ]
+  }
+}

@@ -34,6 +34,8 @@ const (
 	CompaniesRead      Permission = "companies.read"
 	CompaniesManage    Permission = "companies.manage"
 	CompaniesSupport   Permission = "companies.support"
+	CoinsReview        Permission = "coins.review"
+	CoinsManage        Permission = "coins.manage"
 	UsageRead          Permission = "usage.read"
 	AuditRead          Permission = "audit.read"
 
@@ -48,7 +50,7 @@ var Permissions = []Permission{
 	AccountsRead, AccountsBenefits, AccountsBadges, ContributorsRead, ContributorsManage,
 	ForumRead, ForumPublish, ForumComments, ModerationRead, ModerationDecide, ModerationBlock,
 	ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
-	CompaniesRead, CompaniesManage, CompaniesSupport, UsageRead, AuditRead,
+	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, AuditRead,
 }
 
 // routePermissions names the power of every administrative route. A route that
@@ -120,6 +122,13 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/organizations/{org_id}/reactivate":        CompaniesManage,
 	"POST /v1/admin/organizations/{org_id}/support/request":   CompaniesSupport,
 	"POST /v1/admin/organizations/{org_id}/support/read":      CompaniesSupport,
+	"GET /v1/admin/coins/overview":                            CoinsReview,
+	"GET /v1/admin/coins/reviews":                             CoinsReview,
+	"GET /v1/admin/coins/reviews/{id}":                        CoinsReview,
+	"POST /v1/admin/coins/reviews/{id}/photo":                 CoinsReview,
+	"POST /v1/admin/coins/reviews/{id}/decide":                CoinsReview,
+	"GET /v1/admin/coins/accounts/{id}":                       CoinsManage,
+	"POST /v1/admin/coins/accounts/{id}/suspension":           CoinsManage,
 }
 
 // Routes lists every route of the table.

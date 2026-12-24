@@ -109,4 +109,14 @@ class RoutesTest {
             Routes.stationPage("../auth", FuelProduct.ETHANOL)
         }
     }
+
+    @Test
+    fun coinsRoutesCarryOnlyThePublicStation() {
+        val station = "00000000-0000-4000-8000-000000000001"
+        assertEquals("map/missions", Routes.missionsMap())
+        assertEquals("map/missions?stationId=$station", Routes.missionsMap(station))
+        assertEquals("capture?stationId=$station", Routes.capture(station))
+        assertFalse(Routes.COINS_WALLET.contains("{"))
+        assertFalse(Routes.COINS_JOIN.contains("{"))
+    }
 }
