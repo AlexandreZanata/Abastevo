@@ -213,6 +213,8 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_APPLE_{TEAM_ID,KEY_ID,PRIVATE_KEY_FILE,GRANT_KEY_FILE}` (all or
   none, absolute file paths, read by API and worker at start) enable Apple
   token revocation on account deletion.
+  `ANPFUEL_ACCOUNT_EXPORT_ENABLED` (default false; API only) mounts the
+  [account data export](../docs/security/free-account-access.md#server-account-data-export-b-br-exp-0110--buc-a04).
 - Push (worker): `ANPFUEL_FCM_SERVICE_ACCOUNT_FILE` or
   `ANPFUEL_FCM_SERVICE_ACCOUNT_BASE64` (one of them; the FCM sender's
   service account JSON key with a `project_id`). Unset keeps the 15-minute
