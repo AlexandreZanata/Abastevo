@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"time"
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/account"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/jackc/pgx/v5"
@@ -71,4 +72,27 @@ func (s *PGStore) FinishErasure(ctx context.Context, claim application.ErasureCl
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// ErasedAccounts pages, by id, the accounts already deleted whose erasure has
+// nothing left to run. An empty after starts at the first one.
+func (s *PGStore) ErasedAccounts(ctx context.Context, after string, limit int) ([]string, error) {
+	if after == "" {
+		after = "00000000-0000-0000-0000-000000000000"
+	}
+	id, err := mustUUID(after)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	rows, err := account.New(s.pool).ListErasedAccounts(ctx, account.ListErasedAccountsParams{AfterID: id, PageSize: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(rows))
+	for i, row := range rows {
+		out[i] = uuidString(row)
+	}
+	return out, nil
 }

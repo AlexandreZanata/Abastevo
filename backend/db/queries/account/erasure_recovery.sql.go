@@ -94,6 +94,39 @@ func (q *Queries) InsertAccountErasureRequest(ctx context.Context, arg InsertAcc
 	return err
 }
 
+const listErasedAccounts = `-- name: ListErasedAccounts :many
+SELECT a.id FROM accounts a
+WHERE a.status='deleted' AND a.id > $1::uuid
+ AND NOT EXISTS (SELECT 1 FROM account_erasure_requests r WHERE r.account_id=a.id AND r.completed_at IS NULL)
+ORDER BY a.id LIMIT $2::int
+`
+
+type ListErasedAccountsParams struct {
+	AfterID  pgtype.UUID `json:"after_id"`
+	PageSize int32       `json:"page_size"`
+}
+
+// Accounts already deleted with no erasure still to run, one keyset page.
+func (q *Queries) ListErasedAccounts(ctx context.Context, arg ListErasedAccountsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listErasedAccounts, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAccountErasureLease = `-- name: LockAccountErasureLease :one
 SELECT account_id FROM account_erasure_requests WHERE account_id = $1
 AND lease_nonce = $2 AND lease_until > $3 AND completed_at IS NULL FOR UPDATE

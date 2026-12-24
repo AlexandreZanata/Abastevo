@@ -446,7 +446,8 @@ func run() error {
 			if !notificationsDone {
 				return accountapp.ErrErasurePending
 			}
-			return nil
+			// B-BR-PR12a: the synced ledger and the alerts.
+			return eraseAccountPrivateData(ctx, raw, id)
 		},
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
 			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
@@ -482,6 +483,7 @@ func run() error {
 	// check only replaces its own subject's window. Evidence media purges
 	// on its hourly sweeper.
 	retentionPurges := []privacyapp.NamedPurge{
+		erasedAccountDataCount(raw, logger),
 		{Name: "company-web-sessions", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			count, oldest, err := (&companysession.Store{Pool: raw}).PurgeExpired(ctx, time.Now(), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: count, OldestOverdue: oldest}, err

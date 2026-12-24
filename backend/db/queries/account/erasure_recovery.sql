@@ -32,3 +32,10 @@ completed_at = CASE WHEN @succeeded::boolean AND NOT EXISTS (
  SELECT 1 FROM account_erasure_intents i WHERE i.account_id = r.account_id AND i.completed_at IS NULL
 ) THEN @at::timestamptz ELSE NULL END
 WHERE r.account_id = @account_id AND lease_nonce = @nonce AND lease_until > @at;
+
+-- Accounts already deleted with no erasure still to run, one keyset page.
+-- name: ListErasedAccounts :many
+SELECT a.id FROM accounts a
+WHERE a.status='deleted' AND a.id > @after_id::uuid
+ AND NOT EXISTS (SELECT 1 FROM account_erasure_requests r WHERE r.account_id=a.id AND r.completed_at IS NULL)
+ORDER BY a.id LIMIT @page_size::int;
