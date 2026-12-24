@@ -364,6 +364,16 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   and indexable under the global switch. `/precos/`, the regular gasoline
   hub, the regular gasoline state pages and the ratio page link it. Sending it to newsrooms is a manual owner
   routine ([press bulletin](../operations/press-bulletin.md)).
+- **B-BR-SEO-68 Guide links per fuel family.** `/precos/`, state, city, fuel
+  hub, fuel by state, fuel by city and history pages link the landing guides of
+  the fuels they show:
+  regular or additive gasoline (the regular or additive guide), any gasoline
+  (how the price is formed), gasoline, ethanol or diesel (ICMS), regular
+  gasoline or ethanol (ethanol or gasoline), diesel (S10 or S500) and CNG
+  (whether CNG pays off). Each of these pages also links the guide on why
+  prices differ between cities. LPG has no guide of its own. A translated page
+  links the guide of its own language, labelled with that guide's title. A
+  build without the landing links none. Station pages keep their one guide.
 
 ## Price history series
 

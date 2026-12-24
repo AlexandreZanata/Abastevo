@@ -210,11 +210,11 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 		}
 		modules = append(modules, g.historyModule(hub.Label+": histórico de preços", hub.Code,
 			append([]string{trendBrazil}, g.historyStates(hub.Code)...)...))
-		data.Modules = append(modules, g.landingModule(
-			moduleLink{Label: "Calcule o consumo médio do seu carro", Href: "/ferramentas/consumo-medio/"},
-			moduleLink{Label: "Calcule o custo por quilômetro rodado", Href: "/ferramentas/custo-por-km/"},
-			moduleLink{Label: "Como ler os preços da pesquisa ANP", Href: "/guias/como-ler-precos/"},
-		))
+		data.Modules = append(modules, g.landingModule(guideLinks([]moduleLink{
+			{Label: "Calcule o consumo médio do seu carro", Href: "/ferramentas/consumo-medio/"},
+			{Label: "Calcule o custo por quilômetro rodado", Href: "/ferramentas/custo-por-km/"},
+			{Label: "Como ler os preços da pesquisa ANP", Href: "/guias/como-ler-precos/"},
+		}, []string{hub.Code})...))
 		var err error
 		if data.pageBase, err = g.collectionBase(data.pageBase, items); err != nil {
 			return err

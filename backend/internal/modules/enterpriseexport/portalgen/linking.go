@@ -293,7 +293,7 @@ func (g *generator) priceGuides(place string, codes []string) linkModule {
 		moduleLink{Label: "Como funciona a pesquisa semanal da ANP", Href: "/guias/pesquisa-anp/"},
 		moduleLink{Label: "Quanto custa encher o tanque", Href: "/ferramentas/encher-o-tanque/"},
 		moduleLink{Label: "Calcule o custo de uma viagem de carro", Href: "/ferramentas/custo-de-viagem/"})
-	return g.landingModule(links...)
+	return g.landingModule(guideLinks(links, codes)...)
 }
 
 // stationGuides picks landing links for a station page.

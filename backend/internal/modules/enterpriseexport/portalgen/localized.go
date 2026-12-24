@@ -467,6 +467,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		if module := p.parityModule(page.Code); len(module.Links) > 0 {
 			data.appendModule(p.text("section.related"), p.localizedLink(p.text("ratio.link"), module.Links[0].Href))
 		}
+		p.addFamilyGuides(&data, []string{page.Code})
 	case statePage:
 		data.Lead = p.text("price.stateLead", "place", placeLabel(page.Name, page.UF))
 		data.addRankings(p, page.Rankings, "ranking.emptyState")
@@ -476,8 +477,10 @@ func (p localizedPortal) write(source localizedSource) error {
 		p.addMunicipalities(&data, page.Municipalities, page.NoDataCities)
 		data.NoPrices = len(page.Summaries) == 0
 		p.addDirectory(&data, false)
+		p.addFamilyGuides(&data, rowFuels(page.Summaries))
 	case municipalityPage:
 		p.addCity(&data, page)
+		p.addFamilyGuides(&data, rowFuels(page.Summaries))
 	case fuelAreaPage:
 		if len(page.Summary) > 0 {
 			p.addFuelReading(&data, page.Summary[0], ufName(strings.ToUpper(source.area)), 0, page.Comparison)
@@ -491,6 +494,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		data.addTable(p.history(page.History))
 		data.addTable(p.priorSurvey(page.Summary, analytics.LevelState, strings.ToUpper(source.area)))
 		p.addFuelStateLinks(&data, source)
+		p.addFamilyGuides(&data, rowFuels(page.Summary))
 	case dadosPage:
 		node = p.downloads(&data, page)
 		p.addDirectory(&data, true)
