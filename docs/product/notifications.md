@@ -270,7 +270,9 @@ community report. The weekly notices of B-BR-NOTIF-05 stay free and unchanged.
   the limit, the account or any location. It verifies the entitlement before the
   lookup and again, with the account and the radar, before the notice. A saved
   radar is checked at once, but only after the person has answered the question
-  about notifications.
+  about notifications. A check in which a reading failed does not wait for the
+  next period: Android tries it twice more within about two minutes, and the
+  iPhone the next time it looks at the radars, at least one minute later.
 - **ANP notice.** At most one per city and survey. It joins every radar of the
   city and names up to 3 stations, the cheapest first, with the survey dates. The
   detail lists up to 10 stations per fuel, each with the day it was visited. Only

@@ -664,12 +664,12 @@ extension PersonalInboxModel {
         guard await holdsPremium(host, run.owner, run.token) else { return false }
         for city in cities {
             let asked = radars.of(city)
-            await tellSurvey(of: city, on: host, run)
-            await tellCommunityPrices(of: city, on: host, run)
+            let survey = await tellSurvey(of: city, on: host, run)
+            let community = await tellCommunityPrices(of: city, on: host, run)
             guard current(host, run.token) else { return false }
             // A radar saved in the meantime is still to be checked.
             guard radars.of(city) == asked else { continue }
-            guard changeRadars({ $0.checked(city, now: now) }) else { return false }
+            guard changeRadars({ $0.checked(city, complete: survey && community, now: now) }) else { return false }
         }
         return true
     }
@@ -682,38 +682,46 @@ extension PersonalInboxModel {
         return proof.permits(Self.entitlement, at: now)
     }
 
-    private func tellSurvey(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async {
+    /// The two sources answer false when a reading failed.
+    private func tellSurvey(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async -> Bool {
         let asked = radars.of(city)
         var surveys: [FuelProduct: RadarSurvey] = [:]
         for radar in asked {
             // One notice speaks for every fuel of the city, so a fuel that did not load leaves all of them for the next check.
             guard current(host, run.token),
-                  let survey = try? await run.client.latestSurvey(of: radar.fuel, in: city) else { return }
+                  let survey = try? await run.client.latestSurvey(of: radar.fuel, in: city) else { return false }
             surveys[radar.fuel] = survey
         }
+        // A new survey may be published between two answers.
+        guard Set(surveys.values.map(\.week.endIso)).count <= 1 else { return false }
         guard current(host, run.token),
-              let found = radars.official(in: city, surveys: surveys, today: AnpCalendar.localTodayIso()),
-              await holdsPremium(host, run.owner, run.token), radars.of(city) == asked else { return }
+              let found = radars.official(in: city, surveys: surveys, today: AnpCalendar.localTodayIso()) else { return true }
+        guard await holdsPremium(host, run.owner, run.token) else { return false }
+        guard radars.of(city) == asked else { return true }
         await tell(host, { state, now in state.recordRadar(found.notice, survey: found.week, now: now) }) { radars, _ in
             radars.told(found.week, in: city)
         }
+        return !storageError
     }
 
-    private func tellCommunityPrices(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async {
+    private func tellCommunityPrices(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async -> Bool {
         let asked = radars.of(city)
         var prices: [FuelProduct: [CachedCommunityItem]] = [:]
         for radar in asked {
-            guard current(host, run.token) else { return }
+            guard current(host, run.token) else { return false }
             // Each report stands alone, so a fuel that did not load does not hold the others.
             prices[radar.fuel] = try? await run.client.fetchCommunityFeedItems(
                 state: city.state, municipalityCode: city.ibgeCode, fuel: radar.fuel, sort: .cheapest
             )
         }
-        guard current(host, run.token), let found = radars.community(in: city, prices: prices, now: now),
-              await holdsPremium(host, run.owner, run.token), radars.of(city) == asked else { return }
+        let complete = prices.count == asked.count
+        guard current(host, run.token), let found = radars.community(in: city, prices: prices, now: now) else { return complete }
+        guard await holdsPremium(host, run.owner, run.token) else { return false }
+        guard radars.of(city) == asked else { return complete }
         await tell(host, { state, now in state.recordCommunityRadar(found.notice, now: now) }) { radars, now in
             radars.told(found.told, now: now)
         }
+        return complete && !storageError
     }
 
     /// Keeps the notice, then remembers it, and only then lets it ring: a check that stops here never rings again for a survey.

@@ -30,6 +30,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -173,14 +174,14 @@ class CheckPriceRadarsUseCaseTest {
         save(ethanol, gasoline)
         survey(ethanol, anp(alfa, 3_790))
         surveys[cuiaba to FuelProduct.GASOLINE_REGULAR] = { throw IOException("offline") }
-        check()
+        assertFalse(check())
         survey(gasoline, of = nextWeek)
-        check()
+        assertFalse(check())
         assertTrue(inbox.items.isEmpty())
         assertTrue(radars.surveys.isEmpty())
 
         survey(gasoline)
-        check()
+        assertTrue(check())
         assertEquals(listOf(FuelProduct.ETHANOL), (inbox.items.single().content as RadarSurveyPrices).fuels.map { it.fuel })
     }
 
@@ -193,12 +194,29 @@ class CheckPriceRadarsUseCaseTest {
         survey(far, anp(beta, 3_890))
         feeds[sinop to FuelProduct.ETHANOL] = { throw IllegalArgumentException("corrupt") }
 
-        check()
+        assertFalse(check())
 
         assertEquals(
             setOf("local.price_radar_community:5103403:${now.toEpochMilli()}", "local.price_radar:5107909:2026-12-19"),
             inbox.items.map { it.id }.toSet(),
         )
+    }
+
+    @Test
+    fun `a look again after a failure tells only what is new`() = runTest {
+        save(ethanol, gasoline)
+        survey(ethanol, anp(alfa, 3_790))
+        reports(ethanol, report(alfa, 3_790))
+        feeds[cuiaba to FuelProduct.GASOLINE_REGULAR] = { throw IOException("offline") }
+        assertFalse(check())
+        assertEquals(2, inbox.items.size)
+
+        reports(gasoline, report(beta, 5_890, FuelProduct.GASOLINE_REGULAR))
+        now = now.plusSeconds(30)
+        assertTrue(check())
+
+        assertEquals(3, inbox.items.size)
+        assertEquals(listOf(FuelProduct.GASOLINE_REGULAR), (inbox.items.last().content as RadarCommunityPrices).fuels.map { it.fuel })
     }
 
     @Test

@@ -106,6 +106,16 @@ final class PriceRadarTests: XCTestCase {
         XCTAssertEqual(state.due(now: now + 60_000), [sinop], "a new radar does not check the other cities again")
     }
 
+    func testACityWithAFailedReadingIsDueAgainAMinuteLater() throws {
+        var state = saved(try radar(.ethanol), try radar(.ethanol, in: sinop))
+        state.checked(sorriso, complete: false, now: now)
+        state.checked(sinop, now: now)
+        XCTAssertEqual(state.due(now: now + 59_999), [], "the same check does not ask again in a loop")
+        XCTAssertEqual(state.due(now: now + 60_000), [sorriso])
+        state.checked(sorriso, now: now + 60_000)
+        XCTAssertEqual(state.due(now: now + 60_000), [])
+    }
+
     func testTheCityThatWaitsLongestIsCheckedFirst() throws {
         var state = saved(try radar(.ethanol), try radar(.ethanol, in: sinop))
         let period = PriceRadar.periodHours * 3_600_000

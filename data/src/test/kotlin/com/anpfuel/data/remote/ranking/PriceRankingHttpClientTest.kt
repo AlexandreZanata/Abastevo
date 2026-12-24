@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -74,6 +75,17 @@ class PriceRankingHttpClientTest {
             assertThrows(PriceRankingUnavailable::class.java) { runBlocking { api.rank(params("repeat")) } }
             server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":"bad-filter"}"""))
             assertThrows(PriceRankingUnavailable::class.java) { runBlocking { api.rank(params()) } }
+        }
+    }
+
+    @Test fun `a kept connection that the server closed does not lose the next question`() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(page()).setSocketPolicy(SocketPolicy.DISCONNECT_AT_END))
+            server.enqueue(MockResponse().setBody(page()))
+            val api = PriceRankingHttpClient(OkHttpClient(), server.url("/").toString())
+            api.rank(params())
+            Thread.sleep(200)
+            assertEquals(1, api.rank(params()).stations.size)
         }
     }
 

@@ -47,25 +47,28 @@ class CheckPriceRadarsUseCase(
     // The periodic check and the one after a save may overlap: the second must see what the first announced.
     private val oneAtATime = Mutex()
 
-    /** Throws only when the entitlement cannot be verified; no price is read then. */
-    suspend operator fun invoke() = withContext(Dispatchers.IO) {
+    /**
+     * False when a reading failed, so the caller looks again soon. Throws only when the entitlement
+     * cannot be verified; no price is read then.
+     */
+    suspend operator fun invoke(): Boolean = withContext(Dispatchers.IO) {
         oneAtATime.withLock {
-            val owner = account.current() ?: return@withLock
+            val owner = account.current() ?: return@withLock true
             val saved = store.radars(owner)
-            if (saved.isEmpty() || !account.permitted(owner)) return@withLock
-            saved.groupBy { it.city.code }.values.forEach { radars ->
-                separately { announceSurvey(owner, radars) }
-                separately { announceReports(owner, radars) }
-            }
+            if (saved.isEmpty() || !account.permitted(owner)) return@withLock true
+            saved.groupBy { it.city.code }.values.flatMap { radars ->
+                listOf(separately { announceSurvey(owner, radars) }, separately { announceReports(owner, radars) })
+            }.all { it }
         }
     }
 
-    private suspend fun announceSurvey(owner: SavedOwner, radars: List<PriceRadar>) {
-        if (!unchanged(owner, radars)) return
+    /** The two parts answer false when a reading failed. */
+    private suspend fun announceSurvey(owner: SavedOwner, radars: List<PriceRadar>): Boolean {
+        if (!unchanged(owner, radars)) return true
         val city = radars.first().city
         val readings = radars.map { it to surveys.latest(city, it.fuel) }
         // A new survey may be published between two answers.
-        val week = readings.map { (_, survey) -> survey.week }.distinct().singleOrNull() ?: return
+        val week = readings.map { (_, survey) -> survey.week }.distinct().singleOrNull() ?: return false
         val instant = now()
         val lastAnnounced = store.announcedSurvey(owner, city.code)
         val fuels = readings.mapNotNull { (radar, survey) ->
@@ -73,20 +76,26 @@ class CheckPriceRadarsUseCase(
                 PriceRadarRule.official(radar.limitMilliBrl, instant.atZone(zone).toLocalDate(), week.endDate, lastAnnounced, survey.prices),
             )
         }
-        if (fuels.isEmpty() || !stillWanted(owner, radars)) return
+        if (fuels.isEmpty() || !stillWanted(owner, radars)) return true
         announce(
             id = "local.price_radar:${city.code}:${week.endDate}",
             content = AppNotificationContent.RadarSurveyPrices(city.name, city.state.abbreviation, week, fuels),
             at = instant,
         ) { store.rememberSurvey(owner, city.code, week.endDate) }
+        return true
     }
 
-    private suspend fun announceReports(owner: SavedOwner, radars: List<PriceRadar>) {
-        if (!unchanged(owner, radars)) return
+    private suspend fun announceReports(owner: SavedOwner, radars: List<PriceRadar>): Boolean {
+        if (!unchanged(owner, radars)) return true
         val city = radars.first().city
         // Unlike a survey, each report stands alone: a fuel that did not load does not hold the others.
         val readings = mutableListOf<Pair<PriceRadar, CommunityFeedPage>>()
-        radars.forEach { separately { readings += it to feed.read(FeedQuery(city, it.fuel, FeedSort.CHEAPEST)) } }
+        val complete = radars.map { radar ->
+            separately {
+                readings += radar to feed.read(FeedQuery(city, radar.fuel, FeedSort.CHEAPEST))
+                true
+            }
+        }.all { it }
         val instant = now()
         val announced = store.announcedReports(owner).filter { PriceRadarRule.stillAnnounced(it, instant) }
         val news = readings.map { (radar, page) ->
@@ -97,7 +106,7 @@ class CheckPriceRadarsUseCase(
             )
         }
         val fuels = news.mapNotNull { (radar, reports) -> radar.fuelPrices(reports.take(PriceRadarRule.DETAIL_STATIONS)) }
-        if (fuels.isEmpty() || !stillWanted(owner, radars)) return
+        if (fuels.isEmpty() || !stillWanted(owner, radars)) return complete
         announce(
             id = "local.price_radar_community:${city.code}:${instant.toEpochMilli()}",
             content = AppNotificationContent.RadarCommunityPrices(city.name, city.state.abbreviation, fuels),
@@ -107,6 +116,7 @@ class CheckPriceRadarsUseCase(
             val told = news.flatMap { (radar, reports) -> reports.map { AnnouncedReport(it.stationId, radar.fuel, it.amountMilliBrl, instant) } }
             store.saveAnnouncedReports(owner, (announced + told).takeLast(PriceRadarRule.MOST_REMEMBERED))
         }
+        return complete
     }
 
     /**
@@ -131,13 +141,12 @@ class CheckPriceRadarsUseCase(
     private fun <P : RadarPrice> PriceRadar.fuelPrices(stations: List<P>): RadarFuelPrices<P>? =
         if (stations.isEmpty()) null else RadarFuelPrices(fuel, limitMilliBrl, stations)
 
-    private suspend fun separately(part: suspend () -> Unit) {
-        try {
-            part()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // Nothing was remembered, so the next run looks again.
-        }
+    private suspend fun separately(part: suspend () -> Boolean): Boolean = try {
+        part()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // Nothing was remembered, so the next run looks again.
+        false
     }
 }

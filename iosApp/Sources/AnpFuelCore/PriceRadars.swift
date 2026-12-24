@@ -49,7 +49,10 @@ public struct PriceRadars: Codable, Equatable, Sendable {
             .map(\.element)
     }
 
-    public mutating func checked(_ city: Municipality, now: Int64) { checks[city.ibgeCode] = now }
+    /// A city with a failed reading does not wait the whole period: it is due again a minute later.
+    public mutating func checked(_ city: Municipality, complete: Bool = true, now: Int64) {
+        checks[city.ibgeCode] = complete ? now : now - PriceRadar.periodHours * 3_600_000 + 60_000
+    }
 
     /// The ANP notice of a city, or nil. A fuel that did not load, or answers from two surveys, leave the city for the next run.
     public func official(

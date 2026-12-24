@@ -1241,9 +1241,9 @@
         "AmountHeadline"
       ],
       "reviewed": {
-        "change": "e99c071a29a4",
+        "change": "04502a4c57c0",
         "as": "equivalent",
-        "why": "ExploreQuestions and RadarSurvey read the same station name, coverage and survey of a price ranking."
+        "why": "URLSession repeats by itself a GET whose kept connection the server had closed; only Android turned that off"
       }
     },
     "rules-savings": {

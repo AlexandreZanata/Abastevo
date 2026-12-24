@@ -74,13 +74,14 @@ data class PriceRankingPage(
  * Bounded, anonymous typed price ranking reads over MEX-29.
  * Strict typed parsing with server order preserved (stable ties are
  * never re-sorted client-side); corrupt, oversize or foreign bodies
- * fail closed without disclosure. Cancellable, no redirects/retry, no
- * response cache. A repeated cursor fails closed instead of looping.
+ * fail closed without disclosure. Cancellable, no redirects, no response
+ * cache. A request repeats only when the connection failed, as a kept one that
+ * the server closed. A repeated cursor fails closed instead of looping.
  */
 class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
     private val origin = baseUrl.toHttpUrl()
     private val client = http.newBuilder().followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).callTimeout(20, TimeUnit.SECONDS).build()
+        .callTimeout(20, TimeUnit.SECONDS).build()
 
     suspend fun rank(params: PriceRankingParams): PriceRankingPage {
         validate(params)

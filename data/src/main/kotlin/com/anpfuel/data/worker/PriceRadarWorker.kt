@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 
-/** B-BR-NOTIF-11 — looks for prices within the radars of the account. Failures wait for the next period. */
+/** B-BR-NOTIF-11 — looks for prices within the radars of the account, and soon again when a reading failed. */
 @HiltWorker
 class PriceRadarWorker @AssistedInject constructor(
     @Assisted appContext: Context,
@@ -31,16 +31,24 @@ class PriceRadarWorker @AssistedInject constructor(
     private val check: CheckPriceRadarsUseCase,
 ) : CoroutineWorker(appContext, params) {
 
-    override suspend fun doWork(): Result = try {
-        check()
-        Result.success()
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        Result.success()
+    override suspend fun doWork(): Result {
+        val complete = try {
+            check()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        return resultOf(complete, runAttemptCount)
     }
 
     companion object {
+        private const val MOST_ATTEMPTS = 3
+
+        /** What was already told is remembered, so another attempt never tells it twice. */
+        internal fun resultOf(complete: Boolean, earlierAttempts: Int): Result =
+            if (complete || earlierAttempts + 1 >= MOST_ATTEMPTS) Result.success() else Result.retry()
+
         /** Saving a radar already checks once, so the first period starts after it. */
         internal fun periodic(): PeriodicWorkRequest =
             PeriodicWorkRequestBuilder<PriceRadarWorker>(PriceRadarRule.PERIOD_HOURS, TimeUnit.HOURS)
