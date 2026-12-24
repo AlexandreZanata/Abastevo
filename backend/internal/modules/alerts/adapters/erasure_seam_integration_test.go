@@ -133,13 +133,14 @@ func TestEraseAccountBatchSeesWhatIsLeft(t *testing.T) {
 	store := NewStore(pool)
 	ctx := t.Context()
 	owner := newAccount(t, pool)
-	for range 3 {
-		if _, err := pool.Exec(ctx, "INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload) VALUES($1,$2,$2,'{}')", owner, newid(t)); err != nil {
+	// Ascending ids, so that any plan of the batch reaches the first one first.
+	for _, id := range []string{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"} {
+		if _, err := pool.Exec(ctx, "INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload) VALUES($1,$2,$2,'{}')", owner, id); err != nil {
 			t.Fatal(err)
 		}
 	}
 	deleteAccount(t, pool, owner)
-	purge := holdTx(t, pool, "DELETE FROM alert_inbox WHERE inbox_id=(SELECT inbox_id FROM alert_inbox WHERE account_id=$1 LIMIT 1)", owner)
+	purge := holdTx(t, pool, "DELETE FROM alert_inbox WHERE inbox_id=(SELECT inbox_id FROM alert_inbox WHERE account_id=$1 ORDER BY inbox_id LIMIT 1)", owner)
 	type answer struct {
 		done bool
 		err  error
