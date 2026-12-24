@@ -42,6 +42,9 @@ const sentWhileHeld = boundContributor + ` AND (NOT EXISTS (
 			SELECT 1 FROM account_binding_audit n WHERE n.contributor_id = m.contributor_id
 				AND n.account_id <> $1::uuid AND n.occurred_at >= m.occurred_at)))`
 
+// suspensionInForce is the coin suspension that still holds.
+const suspensionInForce = `(suspended_at IS NOT NULL AND (suspended_until IS NULL OR suspended_until > now()))`
+
 var accountLists = []accountList{
 	{"profile", "account", `'account_id', id, 'alias', alias, 'public_name', display_name, 'status', status, 'created_at', created_at`,
 		`accounts`, `id = $1::uuid`, []string{"id::uuid"}},
@@ -113,6 +116,8 @@ var accountLists = []accountList{
 		`entitlement_grants`, ownerColumn, []string{"id::uuid"}},
 	{"subscription", "ad_balance", `'valid_until', valid_until, 'updated_at', updated_at`,
 		`premium_ad_balances`, ownerColumn, []string{"account_id::uuid"}},
+	{"subscription", "coin_balance", `'valid_until', valid_until, 'updated_at', updated_at`,
+		`premium_coin_balances`, ownerColumn, []string{"account_id::uuid"}},
 
 	{"alerts", "rules", `'id', rule_id, 'revision', revision, 'enabled', enabled, 'deleted', deleted, 'updated_at', updated_at, 'rule', payload`,
 		`alert_rules`, ownerColumn, []string{"rule_id::uuid"}},
@@ -120,6 +125,25 @@ var accountLists = []accountList{
 		`alert_inbox`, ownerColumn, []string{"inbox_id::uuid"}},
 	{"alerts", "push_registrations", `'created_at', created_at, 'revoked_at', revoked_at`,
 		`alert_push_tokens`, ownerColumn, []string{"token::text"}},
+
+	// B-BR-COIN-20: what the coins export of a contributor gives, so no
+	// installation digest, review flag or reviewer. The digest orders the
+	// installations and stays on the server.
+	{"coins", "membership", `'joined_at', CASE WHEN left_at IS NULL THEN joined_at END, 'left_at', left_at,
+		'terms_version', terms_version, 'terms_accepted_at', terms_accepted_at, 'show_guardian', show_guardian, 'balance', balance,
+		'suspended', ` + suspensionInForce + `, 'suspended_until', CASE WHEN ` + suspensionInForce + ` THEN suspended_until END`,
+		`coin_accounts`, ownerColumn, []string{"account_id::uuid"}},
+	{"coins", "installations", `'first_seen_at', first_seen_at`,
+		`coin_installations`, ownerColumn, []string{"installation_digest::text"}},
+	{"coins", "ledger", `'sequence', sequence, 'kind', kind, 'coins', coins, 'balance_after', balance_after, 'visit_id', visit_id,
+		'offer', offer, 'premium_until', premium_until, 'at', created_at`,
+		`coin_ledger`, ownerColumn, []string{"sequence::bigint"}},
+	{"coins", "visits", `'id', v.id, 'station_id', v.station_id, 'station_name', s.display_name, 'received_at', v.received_at,
+		'state', v.state, 'coins', v.coins, 'reason', v.reason, 'in_review', v.review_state = 'WAITING',
+		'release_at', CASE WHEN v.state = 'PENDING' THEN v.release_at END, 'closed_at', v.closed_at,
+		'presence', v.presence, 'external_camera', v.external_camera`,
+		`coin_visits v LEFT JOIN directory_stations s ON s.id = v.station_id`, `v.account_id = $1::uuid`,
+		[]string{"v.received_at::timestamptz", "v.id::uuid"}},
 }
 
 // AccountSource reads the export lists of one account in keyset pages.

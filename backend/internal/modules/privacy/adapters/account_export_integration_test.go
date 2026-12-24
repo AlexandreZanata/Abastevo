@@ -72,6 +72,12 @@ INSERT INTO subscription_purchases (token_digest, account_id, environment, packa
  VALUES ('{H}', '{A}', 'test', 'pkg', '{mine}-product', 'monthly', 'ACTIVE', now(), 'SECRET-cipher');
 INSERT INTO entitlement_grants (id, account_id, tier, policy_version, state, start_at, reason) VALUES ('{X}', '{A}', 'PRO', 1, 'ACTIVE', now(), 'SECRET operator note');
 INSERT INTO premium_ad_balances (account_id, valid_until, updated_at) VALUES ('{A}', now(), now());
+INSERT INTO coin_accounts (account_id, joined_at, terms_version, terms_accepted_at, balance, updated_at) VALUES ('{A}', now(), '{mine}', now(), 1, now());
+INSERT INTO coin_installations (installation_digest, account_id, first_seen_at) VALUES ('{H}', '{A}', now());
+INSERT INTO coin_visits (id, account_id, capture_id, station_id, received_at, coin_day, coin_week, presence, external_camera, state, coins, flags, review_state, review_deadline, decided_by, decided_at, settle_after, settled_at, release_at, closed_at)
+ VALUES ('{X}', '{A}', '{X}', '{S}', now(), '2026-12-21', '2026-12-21', 'NEAR', false, 'CREDITED', 1, ARRAY['sample'], 'APPROVED', now(), 'SECRET-reviewer', now(), now(), now(), now() + interval '1 hour', now());
+INSERT INTO coin_ledger (account_id, sequence, kind, coins, balance_after, visit_id, created_at) VALUES ('{A}', 1, 'EARN', 1, 1, '{X}', now());
+INSERT INTO premium_coin_balances (account_id, valid_until, updated_at) VALUES ('{A}', now(), now());
 INSERT INTO alert_rules (account_id, rule_id, payload) VALUES ('{A}', '{X}', '{"title":"{mine} rule"}');
 INSERT INTO alert_inbox (account_id, inbox_id, rule_id, payload) VALUES ('{A}', '{X}', '{X}', '{"title":"{mine} alert"}');
 INSERT INTO alert_operations (account_id, operation_id, payload_hash, receipt) VALUES ('{A}', '{X}', '{H}', '{"SECRET":1}');
@@ -146,7 +152,7 @@ func TestAccountExportCarriesOnlyTheOwnerInEveryList(t *testing.T) {
 		if err := json.Unmarshal(raw, &document); err != nil {
 			t.Fatal(err)
 		}
-		if len(document.Sections) != 8 || len(document.Capped) != 0 {
+		if len(document.Sections) != 9 || len(document.Capped) != 0 {
 			t.Fatalf("sections %d capped %v", len(document.Sections), document.Capped)
 		}
 		for _, section := range p.Source.Sections() {
@@ -161,7 +167,7 @@ func TestAccountExportCarriesOnlyTheOwnerInEveryList(t *testing.T) {
 				}
 			}
 		}
-		for _, forbidden := range []string{"SECRET", owner.foreign, owner.marker + "-ref", strings.Repeat(fmt.Sprint(owner.n), 64), "latitude", "longitude"} {
+		for _, forbidden := range []string{"SECRET", owner.foreign, owner.marker + "-ref", strings.Repeat(fmt.Sprint(owner.n), 64), "latitude", "longitude", "installation_digest", "sample", "flags", "decided_by"} {
 			if strings.Contains(string(raw), forbidden) {
 				t.Errorf("owner %d document holds %q", owner.n, forbidden)
 			}

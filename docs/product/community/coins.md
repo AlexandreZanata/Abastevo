@@ -193,7 +193,9 @@ moderation decision or a ranking. The program is off until
   account's data export includes the membership, the balance, the ledger and the
   visits with their band, at most the latest 1,000 of each, and says when a list
   was cut. It leaves out the installation digest and the reasons of a review,
-  which would show how the sample of B-BR-COIN-10 is drawn.
+  which would show how the sample of B-BR-COIN-10 is drawn. The
+  [account data export](../../security/free-account-access.md#server-account-data-export-b-br-exp-0110--buc-a04)
+  carries the same program data and follows its own list limits (B-BR-EXP-10).
 
 ## Community reads
 

@@ -60195,7 +60195,7 @@ components:
         sections:
           type: object
           additionalProperties: false
-          required: [profile, sign_in_methods, contributor_links, forum, ledger, cloud, subscription, alerts]
+          required: [profile, sign_in_methods, contributor_links, forum, ledger, cloud, subscription, alerts, coins]
           properties:
             profile: {$ref: '#/components/schemas/AccountExportSection'}
             sign_in_methods: {$ref: '#/components/schemas/AccountExportSection'}
@@ -60205,6 +60205,7 @@ components:
             cloud: {$ref: '#/components/schemas/AccountExportSection'}
             subscription: {$ref: '#/components/schemas/AccountExportSection'}
             alerts: {$ref: '#/components/schemas/AccountExportSection'}
+            coins: {$ref: '#/components/schemas/AccountExportSection'}
         capped: {type: array, items: {type: string}}
         not_included: {type: array, items: {type: string}}
     AccountExportSection:

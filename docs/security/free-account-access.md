@@ -336,10 +336,15 @@ The signed contributor export of BUC-007
   single cloud record erased stays in a ready copy for its 24 hours.
 - **EXP-07** Every answer is `no-store`.
 - **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
-  `forum`, `ledger`, `cloud`, `subscription`, `alerts`. Every query filters by
-  the owner. Fields are listed one by one. A contributor identity that another
+  `forum`, `ledger`, `cloud`, `subscription`, `alerts`, `coins`. Every query
+  filters by the owner. Fields are listed one by one. A contributor identity that another
   account also held gives only the observations received since this account
   took it over (its first bind after the last entry of another account).
+  `coins` gives what the program keeps about the account
+  ([B-BR-COIN-20](../product/community/coins.md)): the membership with the
+  balance, the time each installation was first seen, the ledger and the visits
+  with their location band, with no installation digest, review flag or
+  reviewer. The Premium end earned with coins is in `subscription`.
 - **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
   provider grants, push tokens, purchase tokens, key fingerprints, private
   object keys, precise location and the data of other people.
