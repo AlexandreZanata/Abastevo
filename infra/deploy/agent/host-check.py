@@ -42,6 +42,7 @@ REPLICA_STATE = """SELECT pg_is_in_recovery(), slot.active,
 STUCK_REASONS = ("CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "ErrImageNeverPull",
                  "CreateContainerConfigError", "CreateContainerError", "InvalidImageName")
 REQUESTS_TOTAL = re.compile(r'^http_requests_total\{(.*)\} (\S+)$')  # route templates hold braces
+REFUSED_TOTAL = re.compile(r'^http_refused_total\{(.*)\} (\S+)$')
 LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 
 
@@ -82,6 +83,10 @@ class Settings:
         self.unready_minutes = env_number("HOST_CHECK_UNREADY_MINUTES", 5)
         self.min_api_errors = env_number("HOST_CHECK_MIN_API_ERRORS", 20)
         self.max_api_error_pct = env_number("HOST_CHECK_MAX_API_ERROR_PCT", 5)
+        # Refused since the last run, per cause and kind. One address over its
+        # own allowance makes many 429 alone, so they need far more.
+        self.min_busy_refusals = env_number("HOST_CHECK_MIN_BUSY_REFUSALS", 20)
+        self.min_client_refusals = env_number("HOST_CHECK_MIN_CLIENT_REFUSALS", 500)
         self.public_urls = os.environ.get("HOST_CHECK_PUBLIC_URLS", "https://abastevo.com.br/health/ready "
                                           "https://abastevo.com.br/").split()
         self.public_retry_seconds = env_number("HOST_CHECK_PUBLIC_RETRY_SECONDS", 20)
@@ -162,6 +167,17 @@ def request_counts(exposition):
     return total, errors
 
 
+def refusal_counts(exposition):
+    """Requests that the API refused before any work, per cause/kind."""
+    refused = {}
+    for line in exposition.splitlines():
+        match = REFUSED_TOTAL.match(line)
+        if match:
+            labels = dict(LABEL.findall(match.group(1)))
+            refused[f"{labels.get('cause', '')}/{labels.get('kind', '')}"] = int(float(match.group(2)))
+    return refused
+
+
 def parse_time(value):
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
@@ -185,6 +201,7 @@ class Checker:
         self.counters = dict(counters or {})
         self.now = now or datetime.now(timezone.utc)
         self.follower = False
+        self.reading = None
         self.findings = []
         self.failed_checks = []
 
@@ -199,7 +216,8 @@ class Checker:
             else (self.cronjobs, self.backup, self.replica)
         for check in (self.discard, self.fstrim, self.timers, self.failed_units, self.sync_user,
                       self.memory, self.io_pressure, self.disk, *own,
-                      self.release, self.pods, self.api_errors, self.edge, self.sites):
+                      self.release, self.pods, self.api_errors, self.readers_refused,
+                      self.edge, self.sites):
             self.attempt(check)
         if self.failed_checks:
             names = ",".join(self.failed_checks)
@@ -522,15 +540,37 @@ class Checker:
             shown = ", ".join(sorted(set(troubles)))
             self.add("pod_unhealthy", "critical", shown, "containers that died or cannot serve: " + shown)
 
-    def api_errors(self):
+    def api_reading(self):
+        """(pod, metrics) of the serving API pod, or None without one.
+
+        Read once per run for the rules that need it.
+        """
+        if self.reading is None:
+            try:
+                self.reading = (self.read_api(), None)
+            except Exception as error:
+                self.reading = (None, error)
+        value, error = self.reading
+        if error:
+            raise error
+        return value
+
+    def read_api(self):
         serving = [p["metadata"]["name"] for p in self.service_pods()
                    if p["metadata"].get("labels", {}).get("app") == API_APP
                    and not p["metadata"].get("deletionTimestamp")
                    and self.ready_condition(p).get("status") == "True"]
         if not serving:
-            return  # pod_unhealthy and public_site_down own that case
+            return None
         pod = sorted(serving)[-1]
-        total, errors = request_counts(self.metrics(pod))
+        return pod, self.metrics(pod)
+
+    def api_errors(self):
+        reading = self.api_reading()
+        if reading is None:
+            return  # pod_unhealthy and public_site_down own that case
+        pod, exposition = reading
+        total, errors = request_counts(exposition)
         previous = self.counters.get("api")
         self.counters["api"] = {"pod": pod, "at": self.now.timestamp(), "total": total, "errors": errors}
         if previous is None:
@@ -548,6 +588,34 @@ class Checker:
         minutes = (self.now.timestamp() - previous["at"]) / 60
         self.add("api_errors", severity, severity,
                  f"{failed} of {requests} API requests answered 5xx in {minutes:.0f} min, most on {worst}")
+
+    def readers_refused(self):
+        reading = self.api_reading()
+        if reading is None:
+            return
+        pod, exposition = reading
+        total, _ = request_counts(exposition)
+        refused = refusal_counts(exposition)
+        previous = self.counters.get("refused")
+        self.counters["refused"] = {"pod": pod, "at": self.now.timestamp(), "total": total, "series": refused}
+        if previous is None:
+            return
+        # Counters start again with every pod and every restart of its
+        # container, which shows as a total that went back.
+        same = previous["pod"] == pod and previous["total"] <= total \
+            and all(refused.get(series, 0) >= count for series, count in previous["series"].items())
+        base = previous["series"] if same else {}
+        fresh = {series: count - base.get(series, 0) for series, count in refused.items()}
+        minimum = {"busy": self.s.min_busy_refusals, "client": self.s.min_client_refusals}
+        over = {series: count for series, count in fresh.items()
+                if count and count >= minimum.get(series.partition("/")[0], self.s.min_busy_refusals)}
+        if not over:
+            return
+        minutes = (self.now.timestamp() - previous["at"]) / 60
+        shown = ", ".join(f"{over[series]} {series}" for series in sorted(over, key=lambda s: (-over[s], s)))
+        self.add("readers_refused", "warning", ",".join(sorted(over)),
+                 f"readers refused in {minutes:.0f} min: {shown} (busy: 503, the room is full; "
+                 "client: 429, one address over its allowance)")
 
     def edge(self):
         # Shared by every site of the host and without Restart= in its unit.

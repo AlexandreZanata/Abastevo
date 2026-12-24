@@ -304,13 +304,28 @@ disk, the freshness of the registry, monitoring and daily backup CronJobs,
 the newest verified daily backup and the last off-host pull. It also watches what
 users feel: a refused release (`release_rejected`), containers that die or cannot
 serve (`pod_unhealthy`), the share of 5xx answers since the last run
-(`api_errors`), the host's Caddy (`edge_down`) and the public site through DNS
+(`api_errors`), the readers that the API turns away
+(`readers_refused`), the host's Caddy (`edge_down`) and the public site through DNS
 and Cloudflare (`public_site_down`). It pushes to the same ntfy topic, so it also
 notices when this evaluator stops (`monitoring_stale`).
 
 `api_errors` counts a 503 that the API answers to protect itself as an error.
 Refusals with 429 fall into the class `4xx` together with ordinary client
-mistakes, so the check cannot tell them apart.
+mistakes, so `readers_refused` reads `http_refused_total` instead. It warns when,
+since the last run, one cause and kind reached its minimum: 20 for `busy` (503,
+the [room](edge-cache.md#rooms-for-anonymous-reads) of that kind is full) or 500
+for `client` (429, an address over its allowance, which one address alone can
+cause). Set `HOST_CHECK_MIN_BUSY_REFUSALS` or `HOST_CHECK_MIN_CLIENT_REFUSALS`
+in a drop-in of the service to change them. A new pod or a restarted container
+counts from zero, and the first run of a new installation only remembers.
+
+- `busy`: look at `public_cache_reads_total`, `db_pool_wait_seconds_total` and
+  `http.slow` before any room or pool is made larger.
+- `client`: one reader, or many behind one carrier address. It needs no action
+  while the site answers the others.
+
+A release does not install the host check. After a change to
+`host-check.py`, [copy it to each server by hand](../../infra/deploy/agent/README.md#install-and-rbac).
 
 ## Outside check
 
