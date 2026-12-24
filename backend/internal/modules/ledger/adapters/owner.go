@@ -25,8 +25,14 @@ func lockActiveLedgerOwner(ctx context.Context, tx pgx.Tx, accountID string) err
 // Owner-local lock order is shared by commands, projections, gaps, reads and
 // erasure: the account, then the consent row. Creating the row references the
 // account, so taking it first deadlocks with a write holding the account.
-// A deleted account has no row to share and no writer to race.
+// A deleted account has no row to share and no writer to race. With the consent
+// row in place nothing is created, so a read waits only for ledger work.
 func lockLedgerOwner(ctx context.Context, tx pgx.Tx, accountID string) error {
+	if _, err := q.New(tx).LockLedgerOwner(ctx, uid(accountID)); err == nil {
+		return nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return errUnavailable()
+	}
 	if _, err := q.New(tx).LockLiveAccount(ctx, uid(accountID)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return errUnavailable()
 	}

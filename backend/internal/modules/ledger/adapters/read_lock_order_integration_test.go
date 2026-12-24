@@ -68,3 +68,31 @@ func TestLedgerReadsRacePaidWriteWithoutConsentRow(t *testing.T) {
 		}
 	}
 }
+
+// With the consent row there is nothing to create, so a read does not wait for
+// another request that holds the account, such as a cloud push.
+func TestLedgerReadsDoNotWaitForTheAccountWithAConsentRow(t *testing.T) {
+	pool := freshDB(t)
+	owner := newAccount(t, pool)
+	vehicle := newVehicle(t, pool, owner)
+	store := NewStore(pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "INSERT INTO ledger_consent(account_id) VALUES($1)", owner); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(ctx) }()
+	if _, err := holder.Exec(ctx, "SELECT 1 FROM accounts WHERE id=$1 FOR UPDATE", owner); err != nil {
+		t.Fatal(err)
+	}
+	// A read that waits ends as unavailable at its own deadline.
+	if _, err := store.GetReport(ctx, owner, 2026, 3, "UTC"); !errors.Is(err, errNotFound()) {
+		t.Error("report:", err)
+	}
+	if _, err := store.ConsumptionRows(ctx, owner, vehicle, "2026-01-01T00:00:00Z", "2026-12-01T00:00:00Z", 10); err != nil {
+		t.Error("consumption:", err)
+	}
+}
