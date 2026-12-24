@@ -146,11 +146,11 @@ ON CONFLICT(account_id,inbox_id) DO UPDATE SET status='evaluated',payload=EXCLUD
 WHERE alert_inbox.status='dropped';
 
 -- What the rule already said (B-BR-PR33): every official item and the latest
--- community item of each price series. Retention bounds it to 30 days.
+-- community item of each price series and amount. Retention bounds it to 30 days.
 -- name: RuleItems :many
-SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text)) inbox_id,status,payload FROM alert_inbox
+SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text),payload->>'milli') inbox_id,status,payload,dispatched_at FROM alert_inbox
 WHERE account_id=$1 AND rule_id=$2
-ORDER BY COALESCE(payload->>'series',inbox_id::text),created_at DESC,inbox_id DESC;
+ORDER BY COALESCE(payload->>'series',inbox_id::text),payload->>'milli',created_at DESC,inbox_id DESC;
 
 -- name: PatchInbox :exec
 UPDATE alert_inbox SET payload=payload||sqlc.arg(patch)::jsonb WHERE account_id=sqlc.arg(account_id)::uuid AND inbox_id=sqlc.arg(inbox_id)::uuid;

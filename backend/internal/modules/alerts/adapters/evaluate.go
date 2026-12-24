@@ -175,8 +175,22 @@ type change struct {
 type inboxState struct {
 	Series string    `json:"series"`
 	Milli  int64     `json:"milli"`
+	At     time.Time `json:"at"`
+	Seen   time.Time `json:"seen"` // the newest report the item covers
 	Until  time.Time `json:"until"`
 	Ended  bool      `json:"ended"`
+}
+
+// said is the latest inbox item of one amount of a community price series.
+type said struct {
+	inboxState
+	inboxID, status string
+	dispatched      time.Time // zero while it was never delivered
+}
+
+// news tells whether the report was made after everything the item stands for.
+func (i *said) news(report time.Time) bool {
+	return report.After(i.dispatched) && report.After(i.Seen) && report.After(i.At)
 }
 
 // changes compares the prices with what the rule already said (B-BR-PR33).
@@ -186,19 +200,30 @@ func (s *Store) changes(ctx context.Context, query *q.Queries, found *matches, n
 		return nil, errUnavailable()
 	}
 	status := map[string]string{}
-	latest := map[string]int{}
-	states := make([]inboxState, len(rows))
-	for i, row := range rows {
-		status[idString(row.InboxID)] = row.Status
-		if json.Unmarshal(row.Payload, &states[i]) == nil && states[i].Series != "" {
-			latest[states[i].Series] = i
+	series := map[string][]*said{}
+	for _, row := range rows {
+		item := &said{inboxID: idString(row.InboxID), status: row.Status, dispatched: row.DispatchedAt.Time}
+		status[item.inboxID] = row.Status
+		// An unreadable timestamp leaves the other fields usable.
+		_ = json.Unmarshal(row.Payload, &item.inboxState)
+		if item.Series != "" {
+			series[item.Series] = append(series[item.Series], item)
 		}
 	}
 	out := []change{}
+	patch := func(inboxID string, fields map[string]any) {
+		recorded, _ := json.Marshal(fields)
+		out = append(out, change{inboxID: inboxID, patch: recorded})
+	}
+	end := func(item *said) {
+		if !item.Ended {
+			patch(item.inboxID, map[string]any{"ended": true})
+		}
+	}
 	for _, m := range found.prices {
 		key, price := m.key, m.price
 		// The account is the key of the row and is not repeated in the payload.
-		series := strings.Join([]string{found.ruleID, strconv.FormatInt(found.content, 10), string(key.source), price.StationID, string(key.fuel), string(key.unit), string(key.condition), price.Qualifier}, "|")
+		name := strings.Join([]string{found.ruleID, strconv.FormatInt(found.content, 10), string(key.source), price.StationID, string(key.fuel), string(key.unit), string(key.condition), price.Qualifier}, "|")
 		amount := strconv.FormatInt(price.Price.Milli, 10)
 		payload := map[string]any{"rule_id": found.ruleID, "rule_revision": found.revision, "source": string(key.source), "station_id": price.StationID,
 			"fuel": string(key.fuel), "unit": string(key.unit), "condition": string(key.condition), "qualifier": price.Qualifier,
@@ -209,40 +234,63 @@ func (s *Store) changes(ctx context.Context, query *q.Queries, found *matches, n
 			out = append(out, change{inboxID: inboxID, candidate: recorded})
 		}
 		if key.source != alertsdomain.Community {
-			dedupe := series + "|" + price.Price.At.Format(time.DateOnly) + "|" + amount
+			dedupe := name + "|" + price.Price.At.Format(time.DateOnly) + "|" + amount
 			id := deterministicInboxID(dedupe)
 			if was, known := status[id]; (!known || was == "dropped") && !found.cooling {
 				add(id, dedupe)
 			}
 			continue
 		}
-		payload["series"], payload["until"] = series, price.Expires
-		i, said := latest[series]
-		var state inboxState
-		var inboxID string
-		if said {
-			state, inboxID = states[i], idString(rows[i].InboxID)
-		}
-		same := said && !state.Ended && state.Milli == price.Price.Milli
-		if same && now.After(state.Until) {
-			if same, err = s.stayedCurrent(ctx, query, key, price, state.Until, now); err != nil {
-				return nil, err
+		payload["series"], payload["until"], payload["seen"] = name, price.Expires, price.Price.At
+		var item *said
+		for _, other := range series[name] {
+			if other.Milli == price.Price.Milli {
+				item = other
+			} else {
+				end(other)
 			}
 		}
-		if said && !state.Ended && (!same || !m.matched) {
-			out = append(out, change{inboxID: inboxID, patch: []byte(`{"ended":true}`)})
+		fresh := func() {
+			if !found.cooling {
+				add(deterministicInboxID(name+"|"+amount+"|"+now.Format(time.RFC3339Nano)), name+"|"+amount)
+			}
 		}
 		switch {
 		case !m.matched:
-		case same && rows[i].Status == "dropped" && !found.cooling:
-			add(inboxID, series+"|"+amount)
-		case same:
-			if price.Expires.After(state.Until) {
-				patch, _ := json.Marshal(map[string]any{"until": price.Expires})
-				out = append(out, change{inboxID: inboxID, patch: patch})
+			if item != nil {
+				end(item)
 			}
-		case !found.cooling:
-			add(deterministicInboxID(series+"|"+amount+"|"+now.Format(time.RFC3339Nano)), series+"|"+amount)
+		case item == nil:
+			fresh()
+		case item.status == "dropped":
+			// Never delivered: the same item returns.
+			if !found.cooling {
+				add(item.inboxID, name+"|"+amount)
+			}
+		case item.status == "evaluated":
+			// It still waits: it stands for the price again.
+			if item.Ended || price.Expires.After(item.Until) {
+				patch(item.inboxID, map[string]any{"ended": false, "until": price.Expires, "seen": price.Price.At,
+					"price_id": price.ID, "at": payload["at"]})
+			}
+		default:
+			current := !item.Ended
+			if current && now.After(item.Until) {
+				if current, err = s.stayedCurrent(ctx, query, key, price, item.Until, now); err != nil {
+					return nil, err
+				}
+			}
+			switch {
+			case current:
+				if price.Expires.After(item.Until) {
+					patch(item.inboxID, map[string]any{"until": price.Expires, "seen": price.Price.At})
+				}
+			default:
+				end(item)
+				if item.news(price.Price.At) {
+					fresh()
+				}
+			}
 		}
 	}
 	return out, nil

@@ -792,9 +792,9 @@ func (q *Queries) RevokePushToken(ctx context.Context, arg RevokePushTokenParams
 }
 
 const ruleItems = `-- name: RuleItems :many
-SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text)) inbox_id,status,payload FROM alert_inbox
+SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text),payload->>'milli') inbox_id,status,payload,dispatched_at FROM alert_inbox
 WHERE account_id=$1 AND rule_id=$2
-ORDER BY COALESCE(payload->>'series',inbox_id::text),created_at DESC,inbox_id DESC
+ORDER BY COALESCE(payload->>'series',inbox_id::text),payload->>'milli',created_at DESC,inbox_id DESC
 `
 
 type RuleItemsParams struct {
@@ -803,13 +803,14 @@ type RuleItemsParams struct {
 }
 
 type RuleItemsRow struct {
-	InboxID pgtype.UUID `json:"inbox_id"`
-	Status  string      `json:"status"`
-	Payload []byte      `json:"payload"`
+	InboxID      pgtype.UUID        `json:"inbox_id"`
+	Status       string             `json:"status"`
+	Payload      []byte             `json:"payload"`
+	DispatchedAt pgtype.Timestamptz `json:"dispatched_at"`
 }
 
 // What the rule already said (B-BR-PR33): every official item and the latest
-// community item of each price series. Retention bounds it to 30 days.
+// community item of each price series and amount. Retention bounds it to 30 days.
 func (q *Queries) RuleItems(ctx context.Context, arg RuleItemsParams) ([]RuleItemsRow, error) {
 	rows, err := q.db.Query(ctx, ruleItems, arg.AccountID, arg.RuleID)
 	if err != nil {
@@ -819,7 +820,12 @@ func (q *Queries) RuleItems(ctx context.Context, arg RuleItemsParams) ([]RuleIte
 	var items []RuleItemsRow
 	for rows.Next() {
 		var i RuleItemsRow
-		if err := rows.Scan(&i.InboxID, &i.Status, &i.Payload); err != nil {
+		if err := rows.Scan(
+			&i.InboxID,
+			&i.Status,
+			&i.Payload,
+			&i.DispatchedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -52,6 +52,7 @@ type dispatchCandidate struct {
 	Qualifier    string `json:"qualifier"`
 	Milli        int64  `json:"milli"`
 	At           string `json:"at"`
+	Ended        bool   `json:"ended"`
 }
 
 // lapsedRetry is how long a candidate of a lapsed subscription waits.
@@ -104,6 +105,9 @@ func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.D
 		return "", errUnavailable()
 	}
 	row := q.DueInboxRow(locked)
+	// Evaluation may have ended it since it was listed; this read is locked.
+	var current dispatchCandidate
+	ended := json.Unmarshal(row.Payload, &current) == nil && current.Ended
 	mark := func(status string) (string, error) {
 		return s.markInbox(ctx, query, row, status, now)
 	}
@@ -114,6 +118,8 @@ func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.D
 		return mark("dropped")
 	case !readable:
 		return mark("unknown")
+	case ended:
+		return mark("dropped")
 	case expired:
 		return "", nil
 	case !found || rule.Deleted || !rule.Enabled || candidate.RuleRevision != rule.Revision:
