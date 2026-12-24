@@ -22,6 +22,8 @@ const (
 	auditFactorReset    = "admin.second_factor.reset"
 	auditFactorRefused  = "admin.second_factor.refused"
 	auditFactorRecovery = "admin.second_factor.recovery_used"
+	auditFactorReplayed = "admin.second_factor.replayed"
+	auditFactorRequired = "admin.second_factor.required"
 )
 
 // factorSubject is the audit target of one person.
@@ -204,7 +206,9 @@ func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code st
 func (s *Store) DisableSecondFactor(ctx context.Context, m app.Mutation, code string) error {
 	refused := false
 	err := s.ownFactor(ctx, m, func(q *qadmin.Queries, member string) error {
-		asked, ok, err := s.checkSecondFactor(ctx, q, proofOf(m, member, code), m.Now)
+		proof := proofOf(m, member, code)
+		proof.Disabling = true
+		asked, ok, err := s.checkSecondFactor(ctx, q, proof, m.Now)
 		if err != nil {
 			return err
 		}
@@ -264,7 +268,8 @@ func (s *Store) ResetSecondFactor(ctx context.Context, member, reason string) (b
 // checkSecondFactor judges one code inside the caller's transaction, holding
 // the person's row. asked is false for a person with nothing confirmed, or
 // with the feature off. A refused code is counted and audited, so the caller
-// must commit also when ok is false.
+// must commit also when ok is false. Disable counts its refusals apart from
+// login (B-BR-BO-45).
 func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof app.SecondFactorProof, now time.Time) (asked, ok bool, err error) {
 	if s.Sealer == nil {
 		return false, false, nil
@@ -276,15 +281,18 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 	if err != nil {
 		return false, false, domain.ErrUnavailable
 	}
-	failures := times(row.FailedAt)
-	if retry, locked := domain.SecondFactorLocked(failures, now); locked {
-		return true, false, &domain.RateLimitedError{RetryAfter: retry}
-	}
+	// A missing code is no guess, so it is asked for also during a lock.
 	if proof.Code == "" {
 		return true, false, domain.ErrCodeRequired
 	}
+	failures := times(row.FailedAt)
+	if proof.Disabling {
+		failures = times(row.DisableFailedAt)
+	}
+	retry, locked := domain.SecondFactorLocked(failures, now)
 	// A recovery code needs no server key, so it still works after the key
-	// was replaced by mistake.
+	// was replaced by mistake. It cannot be guessed, so a lock does not stop
+	// an unused one.
 	if normalized, is := domain.NormalizeRecoveryCode(proof.Code); is {
 		n, err := q.UseRecoveryCode(ctx, qadmin.UseRecoveryCodeParams{UsedAt: stamp(now), FactorID: row.ID, CodeHash: domain.HashRecoveryCode(normalized)})
 		if err != nil {
@@ -296,7 +304,13 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 			}
 			return true, true, factorAudit(ctx, q, auditFactorRecovery, proof, "")
 		}
+		if locked {
+			return true, false, &domain.RateLimitedError{RetryAfter: retry}
+		}
 		return true, false, refuse(ctx, q, row.ID, failures, proof, now)
+	}
+	if locked {
+		return true, false, &domain.RateLimitedError{RetryAfter: retry}
 	}
 	secret, err := s.Sealer.Open(proof.MemberID, row.SealedSecret)
 	if err != nil {
@@ -304,6 +318,11 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 	}
 	step, matched := domain.MatchTOTP(secret, proof.Code, now, row.LastUsedStep)
 	if !matched {
+		// A right code whose step was used is no guess: one command after
+		// another sends it again.
+		if _, known := domain.MatchTOTP(secret, proof.Code, now, 0); known {
+			return true, false, auditOnce(ctx, q, auditFactorReplayed, proof)
+		}
 		return true, false, refuse(ctx, q, row.ID, failures, proof, now)
 	}
 	if err := q.AcceptSecondFactorCode(ctx, qadmin.AcceptSecondFactorCodeParams{LastUsedStep: step, ID: row.ID}); err != nil {
@@ -367,10 +386,27 @@ func refuse(ctx context.Context, q *qadmin.Queries, factor pgtype.UUID, failures
 	for i, at := range recent {
 		stored[i] = stamp(at)
 	}
-	if err := q.SetSecondFactorFailures(ctx, qadmin.SetSecondFactorFailuresParams{FailedAt: stored, ID: factor}); err != nil {
+	var err error
+	if proof.Disabling {
+		err = q.SetSecondFactorDisableFailures(ctx, qadmin.SetSecondFactorDisableFailuresParams{DisableFailedAt: stored, ID: factor})
+	} else {
+		err = q.SetSecondFactorFailures(ctx, qadmin.SetSecondFactorFailuresParams{FailedAt: stored, ID: factor})
+	}
+	if err != nil {
 		return domain.ErrUnavailable
 	}
 	return factorAudit(ctx, q, auditFactorRefused, proof, "")
+}
+
+// auditOnce records an event that may repeat, without one row for each time.
+func auditOnce(ctx context.Context, q *qadmin.Queries, action string, proof app.SecondFactorProof) error {
+	if err := q.InsertAuditOnce(ctx, qadmin.InsertAuditOnceParams{
+		SessionID: uid(proof.SessionID), Action: action, TargetType: factorTarget, TargetID: factorSubject(proof.MemberID),
+		RequestID: proof.RequestID, ClientIpHash: proof.IPHash,
+	}); err != nil {
+		return domain.ErrUnavailable
+	}
+	return nil
 }
 
 func factorAudit(ctx context.Context, q *qadmin.Queries, action string, proof app.SecondFactorProof, reason string) error {

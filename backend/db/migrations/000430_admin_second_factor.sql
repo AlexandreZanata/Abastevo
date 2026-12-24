@@ -10,8 +10,11 @@ CREATE TABLE admin_second_factors (
     created_at TIMESTAMPTZ NOT NULL,
     confirmed_at TIMESTAMPTZ,
     last_used_step BIGINT NOT NULL DEFAULT 0 CHECK (last_used_step >= 0),
-    -- Times of the refused codes that still count, at most the limit.
-    failed_at TIMESTAMPTZ[] NOT NULL DEFAULT '{}' CHECK (cardinality(failed_at) <= 5)
+    -- Times of the refused codes that still count, at most the limit: at login
+    -- and confirmation, and apart from them at disable, so that a session alone
+    -- cannot lock the person out of login.
+    failed_at TIMESTAMPTZ[] NOT NULL DEFAULT '{}' CHECK (cardinality(failed_at) <= 5),
+    disable_failed_at TIMESTAMPTZ[] NOT NULL DEFAULT '{}' CHECK (cardinality(disable_failed_at) <= 5)
 );
 CREATE UNIQUE INDEX admin_second_factors_person ON admin_second_factors (member_id) NULLS NOT DISTINCT;
 

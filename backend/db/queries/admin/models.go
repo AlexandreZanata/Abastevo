@@ -91,13 +91,14 @@ type AdminRecoveryCode struct {
 }
 
 type AdminSecondFactor struct {
-	ID           pgtype.UUID          `json:"id"`
-	MemberID     pgtype.UUID          `json:"member_id"`
-	SealedSecret []byte               `json:"sealed_secret"`
-	CreatedAt    pgtype.Timestamptz   `json:"created_at"`
-	ConfirmedAt  pgtype.Timestamptz   `json:"confirmed_at"`
-	LastUsedStep int64                `json:"last_used_step"`
-	FailedAt     []pgtype.Timestamptz `json:"failed_at"`
+	ID              pgtype.UUID          `json:"id"`
+	MemberID        pgtype.UUID          `json:"member_id"`
+	SealedSecret    []byte               `json:"sealed_secret"`
+	CreatedAt       pgtype.Timestamptz   `json:"created_at"`
+	ConfirmedAt     pgtype.Timestamptz   `json:"confirmed_at"`
+	LastUsedStep    int64                `json:"last_used_step"`
+	FailedAt        []pgtype.Timestamptz `json:"failed_at"`
+	DisableFailedAt []pgtype.Timestamptz `json:"disable_failed_at"`
 }
 
 type AdminSession struct {

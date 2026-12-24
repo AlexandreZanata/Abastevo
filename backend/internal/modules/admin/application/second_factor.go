@@ -35,6 +35,8 @@ type SecondFactorProof struct {
 	SessionID string
 	RequestID string
 	IPHash    string
+	// Disabling counts a refused code apart from those of login.
+	Disabling bool
 }
 
 // KeyProof is the key typed again to start an enrolment (B-BR-BO-43). Only

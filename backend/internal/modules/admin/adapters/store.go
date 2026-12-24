@@ -114,9 +114,14 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 		}
 		// The key is right. A refused code has its own limit per person and
 		// must commit its count, so it is not a failure of the address.
-		asked, passed, err := s.checkSecondFactor(ctx, q, app.SecondFactorProof{
-			MemberID: idstr(member), Code: in.Code, RequestID: in.RequestID, IPHash: in.IPHash,
-		}, in.Now)
+		proof := app.SecondFactorProof{MemberID: idstr(member), Code: in.Code, RequestID: in.RequestID, IPHash: in.IPHash}
+		asked, passed, err := s.checkSecondFactor(ctx, q, proof, in.Now)
+		// A right key with no code proves that the key works, so it is
+		// recorded, and committed like a refused code.
+		if errors.Is(err, domain.ErrCodeRequired) {
+			refused = err
+			return true, auditOnce(ctx, q, auditFactorRequired, proof)
+		}
 		if err != nil {
 			return false, err
 		}

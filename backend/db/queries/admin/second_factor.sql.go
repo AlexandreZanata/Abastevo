@@ -81,20 +81,54 @@ func (q *Queries) DeleteSecondFactor(ctx context.Context, memberID pgtype.UUID) 
 	return result.RowsAffected(), nil
 }
 
+const insertAuditOnce = `-- name: InsertAuditOnce :exec
+INSERT INTO admin_audit_events (session_id, action, target_type, target_id, request_id, client_ip_hash)
+SELECT $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text
+WHERE NOT EXISTS (
+    SELECT 1 FROM admin_audit_events e
+    WHERE e.action = $2::text AND e.at > clock_timestamp() - interval '15 minutes'
+      AND e.target_id = $4::text AND e.client_ip_hash = $6::text)
+`
+
+type InsertAuditOnceParams struct {
+	SessionID    pgtype.UUID `json:"session_id"`
+	Action       string      `json:"action"`
+	TargetType   string      `json:"target_type"`
+	TargetID     string      `json:"target_id"`
+	RequestID    string      `json:"request_id"`
+	ClientIpHash string      `json:"client_ip_hash"`
+}
+
+// One row per person and address in 15 minutes, for events that anyone holding
+// the key could otherwise repeat without end. The audit sets its own time, so
+// the window is measured by the database clock.
+func (q *Queries) InsertAuditOnce(ctx context.Context, arg InsertAuditOnceParams) error {
+	_, err := q.db.Exec(ctx, insertAuditOnce,
+		arg.SessionID,
+		arg.Action,
+		arg.TargetType,
+		arg.TargetID,
+		arg.RequestID,
+		arg.ClientIpHash,
+	)
+	return err
+}
+
 const lockSecondFactor = `-- name: LockSecondFactor :one
 
-SELECT id, sealed_secret, confirmed_at, last_used_step, failed_at
+SELECT id, sealed_secret, confirmed_at, last_used_step, failed_at, disable_failed_at
 FROM admin_second_factors
 WHERE member_id IS NOT DISTINCT FROM $1::uuid
 FOR UPDATE
 `
 
 type LockSecondFactorRow struct {
-	ID           pgtype.UUID          `json:"id"`
-	SealedSecret []byte               `json:"sealed_secret"`
-	ConfirmedAt  pgtype.Timestamptz   `json:"confirmed_at"`
-	LastUsedStep int64                `json:"last_used_step"`
-	FailedAt     []pgtype.Timestamptz `json:"failed_at"`
+	ID              pgtype.UUID          `json:"id"`
+	SealedSecret    []byte               `json:"sealed_secret"`
+	ConfirmedAt     pgtype.Timestamptz   `json:"confirmed_at"`
+	LastUsedStep    int64                `json:"last_used_step"`
+	FailedAt        []pgtype.Timestamptz `json:"failed_at"`
+	DisableFailedAt []pgtype.Timestamptz `json:"disable_failed_at"`
 }
 
 // Second factor of the backoffice (B-BR-BO-40..48). A null member is the
@@ -109,6 +143,7 @@ func (q *Queries) LockSecondFactor(ctx context.Context, memberID pgtype.UUID) (L
 		&i.ConfirmedAt,
 		&i.LastUsedStep,
 		&i.FailedAt,
+		&i.DisableFailedAt,
 	)
 	return i, err
 }
@@ -154,6 +189,21 @@ func (q *Queries) SecondFactorStatus(ctx context.Context, memberID pgtype.UUID) 
 	var i SecondFactorStatusRow
 	err := row.Scan(&i.ConfirmedAt, &i.RecoveryLeft)
 	return i, err
+}
+
+const setSecondFactorDisableFailures = `-- name: SetSecondFactorDisableFailures :exec
+UPDATE admin_second_factors SET disable_failed_at = $1::timestamptz[]
+WHERE id = $2
+`
+
+type SetSecondFactorDisableFailuresParams struct {
+	DisableFailedAt []pgtype.Timestamptz `json:"disable_failed_at"`
+	ID              pgtype.UUID          `json:"id"`
+}
+
+func (q *Queries) SetSecondFactorDisableFailures(ctx context.Context, arg SetSecondFactorDisableFailuresParams) error {
+	_, err := q.db.Exec(ctx, setSecondFactorDisableFailures, arg.DisableFailedAt, arg.ID)
+	return err
 }
 
 const setSecondFactorFailures = `-- name: SetSecondFactorFailures :exec

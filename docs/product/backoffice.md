@@ -161,14 +161,18 @@ its sealing key.
   transaction, so a session opened with the key alone does not outlive it.
 - **BO-45** At most 5 refused codes per person in any 15 minutes, from any
   address. Then every code, a right one included, is refused until the oldest
-  of them leaves the window. Starting again does not clear the count.
-  A missing code is not a refused one and counts nothing. Refused codes count
-  against the person, not against the login limit of the address.
+  of them leaves the window, except an unused recovery code, which cannot be
+  guessed. Starting again does not clear the count. Disabling has its own count
+  of 5, so a session alone cannot lock the person out of login. A missing code
+  is not a refused one and counts nothing, and neither is a right code whose
+  time step was already used: it is refused and counts nothing. Refused codes
+  count against the person, not against the login limit of the address.
 - **BO-46** Disabling asks for an authenticator or recovery code. It deletes
   the secret and the recovery codes.
 - **BO-47** Start, confirmation, refused code, recovery code used, disabling
   and reset write the append-only audit in the same transaction, never with the
-  secret or a code.
+  secret or a code. A right key sent without a code at login, and a used code
+  sent again, are audited once per person and address in 15 minutes.
 - **BO-48** An operator with server access can reset one person, with a reason.
   The reset ends every session of that person in the same transaction.
   Removing a person deletes their second factor.

@@ -3,7 +3,7 @@
 -- is accepted once and refused codes are counted exactly.
 
 -- name: LockSecondFactor :one
-SELECT id, sealed_secret, confirmed_at, last_used_step, failed_at
+SELECT id, sealed_secret, confirmed_at, last_used_step, failed_at, disable_failed_at
 FROM admin_second_factors
 WHERE member_id IS NOT DISTINCT FROM sqlc.narg('member_id')::uuid
 FOR UPDATE;
@@ -41,6 +41,21 @@ WHERE id = @id;
 -- name: SetSecondFactorFailures :exec
 UPDATE admin_second_factors SET failed_at = @failed_at::timestamptz[]
 WHERE id = @id;
+
+-- name: SetSecondFactorDisableFailures :exec
+UPDATE admin_second_factors SET disable_failed_at = @disable_failed_at::timestamptz[]
+WHERE id = @id;
+
+-- One row per person and address in 15 minutes, for events that anyone holding
+-- the key could otherwise repeat without end. The audit sets its own time, so
+-- the window is measured by the database clock.
+-- name: InsertAuditOnce :exec
+INSERT INTO admin_audit_events (session_id, action, target_type, target_id, request_id, client_ip_hash)
+SELECT sqlc.narg('session_id')::uuid, @action::text, @target_type::text, @target_id::text, @request_id::text, @client_ip_hash::text
+WHERE NOT EXISTS (
+    SELECT 1 FROM admin_audit_events e
+    WHERE e.action = @action::text AND e.at > clock_timestamp() - interval '15 minutes'
+      AND e.target_id = @target_id::text AND e.client_ip_hash = @client_ip_hash::text);
 
 -- name: AddRecoveryCodes :exec
 INSERT INTO admin_recovery_codes (factor_id, code_hash)

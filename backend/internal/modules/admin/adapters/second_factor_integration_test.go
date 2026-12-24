@@ -202,7 +202,7 @@ func TestSecondFactorEnrolment(t *testing.T) {
 			t.Fatal("the secret reached the audit")
 		}
 	}
-	if h.audits(auditFactorBegin) != 2 || h.audits(auditFactorConfirm) != 1 || h.audits(auditFactorRefused) != 2 {
+	if h.audits(auditFactorBegin) != 2 || h.audits(auditFactorConfirm) != 1 || h.audits(auditFactorRefused) != 1 || h.audits(auditFactorReplayed) != 1 {
 		t.Fatalf("audit begin=%d confirm=%d refused=%d", h.audits(auditFactorBegin), h.audits(auditFactorConfirm), h.audits(auditFactorRefused))
 	}
 }
@@ -265,7 +265,6 @@ func TestSecondFactorCodesAreSingleUse(t *testing.T) {
 // B-BR-BO-45.
 func TestSecondFactorLimitsRefusedCodes(t *testing.T) {
 	h := newFactor(t)
-	ctx := context.Background()
 	secret, codes := h.enrol(h.owner)
 	for range domain.SecondFactorFailureLimit {
 		if _, ok, err := h.check("", wrongCode(h.code(secret))); ok || err != nil {
@@ -274,16 +273,28 @@ func TestSecondFactorLimitsRefusedCodes(t *testing.T) {
 		h.later(time.Second)
 	}
 	var limited *domain.RateLimitedError
-	for _, code := range []string{h.code(secret), codes[0]} {
+	// Neither an authenticator code nor a wrong recovery code is judged.
+	for _, code := range []string{h.code(secret), "aaaa-aaaa-aaaa-aaaa"} {
 		if _, ok, err := h.check("", code); ok || !errors.As(err, &limited) || limited.RetryAfter <= 0 {
 			t.Fatalf("locked: ok=%v err=%v", ok, err)
 		}
 	}
-	if err := h.store.DisableSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.As(err, &limited) {
-		t.Fatalf("disable while locked: %v", err)
+	// A missing code is no guess, so it is asked for as usual.
+	if _, _, err := h.check("", ""); !errors.Is(err, domain.ErrCodeRequired) {
+		t.Fatalf("no code while locked: %v", err)
+	}
+	// An unused recovery code cannot be guessed and keeps the way in open.
+	if _, ok, err := h.check("", codes[0]); !ok || err != nil {
+		t.Fatalf("recovery while locked: ok=%v err=%v", ok, err)
 	}
 	if h.audits(auditFactorRefused) != domain.SecondFactorFailureLimit {
 		t.Fatal("refused codes are not audited once each")
+	}
+	for range domain.SecondFactorFailureLimit {
+		_, _, _ = h.check("", wrongCode(h.code(secret)))
+	}
+	if _, ok, err := h.check("", h.code(secret)); ok || !errors.As(err, &limited) {
+		t.Fatalf("locked again: ok=%v err=%v", ok, err)
 	}
 	h.later(domain.SecondFactorWindow)
 	if _, ok, err := h.check("", h.code(secret)); !ok || err != nil {
@@ -415,10 +426,18 @@ func TestSecondFactorConcurrentUse(t *testing.T) {
 		wg.Wait()
 		return okCount.Load(), limitedCount.Load()
 	}
-	for _, code := range []string{h.code(secret), codes[0]} {
-		accepted, limited := race(code)
-		if accepted != 1 || limited != 12-1-domain.SecondFactorFailureLimit {
-			t.Fatalf("accepted=%d limited=%d", accepted, limited)
+	// A used authenticator code is no guess; a used recovery code is, and so
+	// is a wrong code.
+	for _, tc := range []struct {
+		code              string
+		accepted, limited int32
+	}{
+		{h.code(secret), 1, 0},
+		{codes[0], 1, 12 - 1 - domain.SecondFactorFailureLimit},
+		{wrongCode(h.code(secret)), 0, 12 - domain.SecondFactorFailureLimit},
+	} {
+		if accepted, limited := race(tc.code); accepted != tc.accepted || limited != tc.limited {
+			t.Fatalf("accepted=%d limited=%d, want %d %d", accepted, limited, tc.accepted, tc.limited)
 		}
 		h.later(domain.SecondFactorWindow)
 	}
@@ -619,5 +638,77 @@ func TestSecondFactorResetEndsTheSessions(t *testing.T) {
 	}
 	if _, err := h.start(h.owner); !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("a reset session started again: %v", err)
+	}
+}
+
+// B-BR-BO-45: whoever holds only a session cannot keep the person out of login
+// by refusing codes at disable.
+func TestSecondFactorDisableHasItsOwnCount(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	secret, _ := h.enrol(h.owner)
+	var limited *domain.RateLimitedError
+	for range domain.SecondFactorFailureLimit {
+		if err := h.store.DisableSecondFactor(ctx, h.at(h.owner), wrongCode(h.code(secret))); !errors.Is(err, domain.ErrCodeRefused) {
+			t.Fatalf("disable: %v", err)
+		}
+	}
+	if err := h.store.DisableSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.As(err, &limited) {
+		t.Fatalf("disable past the limit: %v", err)
+	}
+	if _, ok, err := h.check("", h.code(secret)); !ok || err != nil {
+		t.Fatalf("login after refused disables: ok=%v err=%v", ok, err)
+	}
+}
+
+// B-BR-BO-41 and 45: a right code sent a second time is refused and is no
+// guess, so one command after another does not lock the person.
+func TestSecondFactorReplayIsNotCounted(t *testing.T) {
+	h := newFactor(t)
+	secret, _ := h.enrol(h.owner)
+	used := h.code(secret)
+	if _, ok, err := h.check("", used); !ok || err != nil {
+		t.Fatalf("first: %v %v", ok, err)
+	}
+	for range 2 * domain.SecondFactorFailureLimit {
+		if _, ok, err := h.check("", used); ok || err != nil {
+			t.Fatalf("replay: ok=%v err=%v", ok, err)
+		}
+	}
+	if h.audits(auditFactorRefused) != 0 || h.audits(auditFactorReplayed) != 1 {
+		t.Fatalf("refused=%d replayed=%d", h.audits(auditFactorRefused), h.audits(auditFactorReplayed))
+	}
+	h.later(time.Minute)
+	if _, ok, err := h.check("", h.code(secret)); !ok || err != nil {
+		t.Fatalf("the next code: ok=%v err=%v", ok, err)
+	}
+}
+
+// B-BR-BO-47: a right key with no code leaves a trace, once per address in 15
+// minutes, and counts nothing.
+func TestSecondFactorKeyWithoutCodeIsAudited(t *testing.T) {
+	h := newFactor(t)
+	_, key := h.member("Synthetic One", h.role("Synthetic reader", string(domain.AuditRead)))
+	h.enrol(h.login(key))
+	login := func(ip string) {
+		t.Helper()
+		_, err := h.store.Login(context.Background(), app.LoginInput{
+			PresentedHash: domain.HashKey(key), IPHash: hashIP(ip), Now: h.now, MemberKey: true,
+			Verify: func() (string, bool) { return "", false },
+		})
+		if !errors.Is(err, domain.ErrCodeRequired) {
+			t.Fatalf("without code: %v", err)
+		}
+	}
+	sessions := h.count("SELECT count(*) FROM admin_sessions")
+	for range 20 {
+		login("198.51.100.90")
+	}
+	login("198.51.100.91")
+	if got := h.audits(auditFactorRequired); got != 2 {
+		t.Fatalf("audit rows %d", got)
+	}
+	if h.count("SELECT count(*) FROM admin_sessions") != sessions || h.count("SELECT count(*) FROM admin_login_attempts WHERE failures > 0") != 0 {
+		t.Fatal("a missing code opened a session or was counted")
 	}
 }
