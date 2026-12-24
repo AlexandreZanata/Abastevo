@@ -115,7 +115,7 @@ func (s *Store) scanRules(ctx context.Context, after application.RuleCursor, now
 		parsed, _, err := parseRule(row.Payload)
 		if err != nil {
 			rule.broken = true
-		} else if dispatchWindow(parsed)(now) {
+		} else if _, due := dueAt(parsed, now); due {
 			rule.stations = parsed.Target.StationIDs
 			for _, station := range rule.stations {
 				stations = append(stations, uid(station))
@@ -138,3 +138,11 @@ func (s *Store) scanRules(ctx context.Context, after application.RuleCursor, now
 }
 
 var _ application.ScanStore = (*Store)(nil)
+
+// dueAt is the first instant from now at which the rule may deliver, if there
+// is one within the lookahead (B-BR-PR37).
+func dueAt(rule alertsdomain.Rule, now time.Time) (time.Time, bool) {
+	limit := now.Add(alertsdomain.DueLookahead)
+	at := nextOpen(dispatchWindow(rule), now, limit)
+	return at, at.Before(limit)
+}

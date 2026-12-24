@@ -4,7 +4,11 @@
 SELECT id FROM directory_stations WHERE id=$1;
 
 -- name: GetRule :one
-SELECT payload,revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2 FOR UPDATE;
+SELECT payload,revision,content_revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2 FOR UPDATE;
+
+-- Evaluation reads without a row lock and locks only to write (B-BR-PR37).
+-- name: ReadRule :one
+SELECT payload,revision,content_revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2;
 
 -- name: CountRules :one
 SELECT count(*) FROM alert_rules WHERE account_id=$1 AND NOT deleted;
@@ -12,7 +16,7 @@ SELECT count(*) FROM alert_rules WHERE account_id=$1 AND NOT deleted;
 -- name: SaveRule :one
 INSERT INTO alert_rules(account_id,rule_id,payload,enabled)
 VALUES(sqlc.arg(account_id)::uuid,sqlc.arg(rule_id)::uuid,sqlc.arg(payload)::jsonb,sqlc.arg(enabled)::boolean)
-ON CONFLICT(account_id,rule_id) DO UPDATE SET payload=EXCLUDED.payload,enabled=EXCLUDED.enabled,revision=alert_rules.revision+1,updated_at=clock_timestamp()
+ON CONFLICT(account_id,rule_id) DO UPDATE SET payload=EXCLUDED.payload,enabled=EXCLUDED.enabled,revision=alert_rules.revision+1,content_revision=alert_rules.revision+1,updated_at=clock_timestamp()
 WHERE NOT alert_rules.deleted
 RETURNING revision,enabled;
 
@@ -128,7 +132,35 @@ ORDER BY s.id;
 
 -- name: InsertInboxCandidate :execrows
 INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status,created_at,due_at)
-VALUES(sqlc.arg(account_id),sqlc.arg(inbox_id),sqlc.arg(rule_id),sqlc.arg(payload),'evaluated',sqlc.arg(now)::timestamptz,sqlc.arg(now)::timestamptz) ON CONFLICT DO NOTHING;
+VALUES(sqlc.arg(account_id),sqlc.arg(inbox_id),sqlc.arg(rule_id),sqlc.arg(payload),'evaluated',sqlc.arg(now)::timestamptz,sqlc.arg(now)::timestamptz)
+ON CONFLICT(account_id,inbox_id) DO UPDATE SET status='evaluated',payload=EXCLUDED.payload,created_at=EXCLUDED.created_at,due_at=EXCLUDED.due_at
+WHERE alert_inbox.status='dropped';
+
+-- What the rule already said (B-BR-PR33): every official item and the latest
+-- community item of each price series. Retention bounds it to 30 days.
+-- name: RuleItems :many
+SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text)) inbox_id,status,payload FROM alert_inbox
+WHERE account_id=$1 AND rule_id=$2
+ORDER BY COALESCE(payload->>'series',inbox_id::text),created_at DESC,inbox_id DESC;
+
+-- name: PatchInbox :exec
+UPDATE alert_inbox SET payload=payload||sqlc.arg(patch)::jsonb WHERE account_id=sqlc.arg(account_id)::uuid AND inbox_id=sqlc.arg(inbox_id)::uuid;
+
+-- Whether reports of the amount followed each other without a gap longer than
+-- the consensus window since the given one.
+-- name: PriceStayedCurrent :one
+WITH seen AS (
+ SELECT sqlc.arg(since)::timestamptz AS at
+ UNION ALL
+ SELECT h.received_at FROM community_observations h
+ WHERE h.station_id=sqlc.arg(station_id)::uuid AND h.fuel_product=sqlc.arg(fuel_product) AND h.unit=sqlc.arg(unit)
+  AND h.condition_kind=sqlc.arg(condition_kind) AND h.qualifier_key=sqlc.arg(qualifier_key) AND h.amount_milli_brl=sqlc.arg(amount_milli_brl)
+  AND h.received_at>sqlc.arg(since)::timestamptz AND h.received_at<=sqlc.arg(now)::timestamptz
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+)
+SELECT COALESCE(bool_and(COALESCE(g.gap<=make_interval(hours => sqlc.arg(window_hours)::int),true)),true)::boolean
+FROM (SELECT at-lag(at) OVER (ORDER BY at) AS gap FROM seen) g;
 
 -- name: EraseAlertRules :exec
 UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND NOT deleted;

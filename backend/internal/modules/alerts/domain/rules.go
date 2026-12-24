@@ -250,6 +250,10 @@ const (
 	OfficialBaselineSlack   = 14 * 24 * time.Hour
 )
 
+// DueLookahead is how long before its window opens a rule is evaluated, so a
+// window shorter than the time between passes is not missed (B-BR-PR37).
+const DueLookahead = time.Hour
+
 // Lifetimes of an inbox item (B-BR-PR33 and B-BR-PR34).
 const (
 	CandidateTTL   = 24 * time.Hour

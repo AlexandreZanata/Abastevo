@@ -292,7 +292,7 @@ func (q *Queries) GetPushToken(ctx context.Context, arg GetPushTokenParams) (pgt
 }
 
 const getRule = `-- name: GetRule :one
-SELECT payload,revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2 FOR UPDATE
+SELECT payload,revision,content_revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2 FOR UPDATE
 `
 
 type GetRuleParams struct {
@@ -301,10 +301,11 @@ type GetRuleParams struct {
 }
 
 type GetRuleRow struct {
-	Payload  []byte `json:"payload"`
-	Revision int64  `json:"revision"`
-	Enabled  bool   `json:"enabled"`
-	Deleted  bool   `json:"deleted"`
+	Payload         []byte `json:"payload"`
+	Revision        int64  `json:"revision"`
+	ContentRevision int64  `json:"content_revision"`
+	Enabled         bool   `json:"enabled"`
+	Deleted         bool   `json:"deleted"`
 }
 
 func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (GetRuleRow, error) {
@@ -313,6 +314,7 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (GetRuleRow, e
 	err := row.Scan(
 		&i.Payload,
 		&i.Revision,
+		&i.ContentRevision,
 		&i.Enabled,
 		&i.Deleted,
 	)
@@ -321,7 +323,9 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (GetRuleRow, e
 
 const insertInboxCandidate = `-- name: InsertInboxCandidate :execrows
 INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status,created_at,due_at)
-VALUES($1,$2,$3,$4,'evaluated',$5::timestamptz,$5::timestamptz) ON CONFLICT DO NOTHING
+VALUES($1,$2,$3,$4,'evaluated',$5::timestamptz,$5::timestamptz)
+ON CONFLICT(account_id,inbox_id) DO UPDATE SET status='evaluated',payload=EXCLUDED.payload,created_at=EXCLUDED.created_at,due_at=EXCLUDED.due_at
+WHERE alert_inbox.status='dropped'
 `
 
 type InsertInboxCandidateParams struct {
@@ -564,6 +568,67 @@ func (q *Queries) OfficialPrices(ctx context.Context, arg OfficialPricesParams) 
 	return items, nil
 }
 
+const patchInbox = `-- name: PatchInbox :exec
+UPDATE alert_inbox SET payload=payload||$1::jsonb WHERE account_id=$2::uuid AND inbox_id=$3::uuid
+`
+
+type PatchInboxParams struct {
+	Patch     []byte      `json:"patch"`
+	AccountID pgtype.UUID `json:"account_id"`
+	InboxID   pgtype.UUID `json:"inbox_id"`
+}
+
+func (q *Queries) PatchInbox(ctx context.Context, arg PatchInboxParams) error {
+	_, err := q.db.Exec(ctx, patchInbox, arg.Patch, arg.AccountID, arg.InboxID)
+	return err
+}
+
+const priceStayedCurrent = `-- name: PriceStayedCurrent :one
+WITH seen AS (
+ SELECT $2::timestamptz AS at
+ UNION ALL
+ SELECT h.received_at FROM community_observations h
+ WHERE h.station_id=$3::uuid AND h.fuel_product=$4 AND h.unit=$5
+  AND h.condition_kind=$6 AND h.qualifier_key=$7 AND h.amount_milli_brl=$8
+  AND h.received_at>$2::timestamptz AND h.received_at<=$9::timestamptz
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+)
+SELECT COALESCE(bool_and(COALESCE(g.gap<=make_interval(hours => $1::int),true)),true)::boolean
+FROM (SELECT at-lag(at) OVER (ORDER BY at) AS gap FROM seen) g
+`
+
+type PriceStayedCurrentParams struct {
+	WindowHours    int32              `json:"window_hours"`
+	Since          pgtype.Timestamptz `json:"since"`
+	StationID      pgtype.UUID        `json:"station_id"`
+	FuelProduct    string             `json:"fuel_product"`
+	Unit           string             `json:"unit"`
+	ConditionKind  string             `json:"condition_kind"`
+	QualifierKey   string             `json:"qualifier_key"`
+	AmountMilliBrl int64              `json:"amount_milli_brl"`
+	Now            pgtype.Timestamptz `json:"now"`
+}
+
+// Whether reports of the amount followed each other without a gap longer than
+// the consensus window since the given one.
+func (q *Queries) PriceStayedCurrent(ctx context.Context, arg PriceStayedCurrentParams) (bool, error) {
+	row := q.db.QueryRow(ctx, priceStayedCurrent,
+		arg.WindowHours,
+		arg.Since,
+		arg.StationID,
+		arg.FuelProduct,
+		arg.Unit,
+		arg.ConditionKind,
+		arg.QualifierKey,
+		arg.AmountMilliBrl,
+		arg.Now,
+	)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const pricedStations = `-- name: PricedStations :many
 SELECT s.id FROM directory_stations s
 WHERE s.id=ANY($1::uuid[]) AND COALESCE(
@@ -640,6 +705,37 @@ func (q *Queries) PurgeInbox(ctx context.Context, arg PurgeInboxParams) (PurgeIn
 	return i, err
 }
 
+const readRule = `-- name: ReadRule :one
+SELECT payload,revision,content_revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2
+`
+
+type ReadRuleParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RuleID    pgtype.UUID `json:"rule_id"`
+}
+
+type ReadRuleRow struct {
+	Payload         []byte `json:"payload"`
+	Revision        int64  `json:"revision"`
+	ContentRevision int64  `json:"content_revision"`
+	Enabled         bool   `json:"enabled"`
+	Deleted         bool   `json:"deleted"`
+}
+
+// Evaluation reads without a row lock and locks only to write (B-BR-PR37).
+func (q *Queries) ReadRule(ctx context.Context, arg ReadRuleParams) (ReadRuleRow, error) {
+	row := q.db.QueryRow(ctx, readRule, arg.AccountID, arg.RuleID)
+	var i ReadRuleRow
+	err := row.Scan(
+		&i.Payload,
+		&i.Revision,
+		&i.ContentRevision,
+		&i.Enabled,
+		&i.Deleted,
+	)
+	return i, err
+}
+
 const revokePushToken = `-- name: RevokePushToken :execrows
 UPDATE alert_push_tokens SET revoked_at=clock_timestamp() WHERE account_id=$1 AND token=$2 AND revoked_at IS NULL
 `
@@ -655,6 +751,45 @@ func (q *Queries) RevokePushToken(ctx context.Context, arg RevokePushTokenParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const ruleItems = `-- name: RuleItems :many
+SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text)) inbox_id,status,payload FROM alert_inbox
+WHERE account_id=$1 AND rule_id=$2
+ORDER BY COALESCE(payload->>'series',inbox_id::text),created_at DESC,inbox_id DESC
+`
+
+type RuleItemsParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RuleID    pgtype.UUID `json:"rule_id"`
+}
+
+type RuleItemsRow struct {
+	InboxID pgtype.UUID `json:"inbox_id"`
+	Status  string      `json:"status"`
+	Payload []byte      `json:"payload"`
+}
+
+// What the rule already said (B-BR-PR33): every official item and the latest
+// community item of each price series. Retention bounds it to 30 days.
+func (q *Queries) RuleItems(ctx context.Context, arg RuleItemsParams) ([]RuleItemsRow, error) {
+	rows, err := q.db.Query(ctx, ruleItems, arg.AccountID, arg.RuleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RuleItemsRow
+	for rows.Next() {
+		var i RuleItemsRow
+		if err := rows.Scan(&i.InboxID, &i.Status, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ruleStation = `-- name: RuleStation :one
@@ -694,7 +829,7 @@ func (q *Queries) SaveAlertOperation(ctx context.Context, arg SaveAlertOperation
 const saveRule = `-- name: SaveRule :one
 INSERT INTO alert_rules(account_id,rule_id,payload,enabled)
 VALUES($1::uuid,$2::uuid,$3::jsonb,$4::boolean)
-ON CONFLICT(account_id,rule_id) DO UPDATE SET payload=EXCLUDED.payload,enabled=EXCLUDED.enabled,revision=alert_rules.revision+1,updated_at=clock_timestamp()
+ON CONFLICT(account_id,rule_id) DO UPDATE SET payload=EXCLUDED.payload,enabled=EXCLUDED.enabled,revision=alert_rules.revision+1,content_revision=alert_rules.revision+1,updated_at=clock_timestamp()
 WHERE NOT alert_rules.deleted
 RETURNING revision,enabled
 `

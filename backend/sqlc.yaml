@@ -559,6 +559,7 @@ sql:
       - db/migrations/000089_alert_rules.sql
       - db/migrations/000090_alert_push_tokens.sql
       - db/migrations/000400_alert_delivery.sql
+      - db/migrations/000403_alert_rule_content.sql
     gen:
       go:
         package: alerts

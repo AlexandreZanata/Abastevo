@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/alerts"
@@ -37,62 +38,224 @@ func (s *Store) Evaluate(ctx context.Context, accountID, ruleID, afterStationID 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	tx, err := s.Pool.Begin(ctx)
+	found, next, err := s.readMatches(ctx, accountID, ruleID, afterStationID, limit, now)
+	if err != nil || found == nil {
+		return application.EvaluateResult{NextCursor: next}, err
+	}
+	candidates, err := s.record(ctx, found, now)
 	if err != nil {
-		return application.EvaluateResult{}, errUnavailable()
+		return application.EvaluateResult{}, err
+	}
+	return application.EvaluateResult{Candidates: candidates, NextCursor: next}, nil
+}
+
+// matches is what one evaluation read of a rule.
+type matches struct {
+	accountID, ruleID string
+	revision, content int64
+	cooling           bool
+	prices            []matchedPrice
+}
+
+type matchedPrice struct {
+	key     priceKey
+	price   *snapshotPrice
+	matched bool
+}
+
+// readMatches reads the rule, its prices and what it already said without any
+// row lock, and returns nil if there is nothing to record.
+func (s *Store) readMatches(ctx context.Context, accountID, ruleID, afterStationID string, limit int, now time.Time) (*matches, string, error) {
+	tx, err := s.Pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, "", errUnavailable()
 	}
 	defer rollback(tx)
-	if s.Paid != nil {
-		if err = s.Paid(ctx, tx, accountID); err != nil {
-			return application.EvaluateResult{}, err
-		}
-	}
 	query := q.New(tx)
-	stored, err := query.GetRule(ctx, q.GetRuleParams{AccountID: uid(accountID), RuleID: uid(ruleID)})
+	stored, err := query.ReadRule(ctx, q.ReadRuleParams{AccountID: uid(accountID), RuleID: uid(ruleID)})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return application.EvaluateResult{}, errNotFound()
+			return nil, "", errNotFound()
 		}
-		return application.EvaluateResult{}, errUnavailable()
+		return nil, "", errUnavailable()
 	}
 	if stored.Deleted || !stored.Enabled {
-		return application.EvaluateResult{}, errNotFound()
+		return nil, "", errNotFound()
 	}
 	rule, _, err := parseRule(stored.Payload)
 	if err != nil {
-		return application.EvaluateResult{}, errUnavailable()
+		return nil, "", errUnavailable()
 	}
-	if len(rule.Target.StationIDs) == 0 {
-		return application.EvaluateResult{}, nil
+	// The schedule is judged at the next instant the rule may deliver.
+	at, due := dueAt(rule, now)
+	if !due || len(rule.Target.StationIDs) == 0 {
+		return nil, "", nil
 	}
 	stationIDs, next := stationPage(rule.Target.StationIDs, afterStationID, limit)
-	candidates := 0
+	found := &matches{accountID: accountID, ruleID: ruleID, revision: stored.Revision, content: stored.ContentRevision}
+	cooled, err := s.cooledUntil(ctx, query, accountID, ruleID, rule)
+	if err != nil {
+		return nil, "", err
+	}
+	found.cooling = now.Before(cooled)
 	for _, key := range priceKeys(rule) {
 		prices, err := s.snapshotPrices(ctx, query, key, stationIDs, now)
 		if err != nil {
-			return application.EvaluateResult{}, err
+			return nil, "", err
 		}
 		for _, price := range prices {
-			matched, _ := alertsdomain.Evaluate(rule, price.Price, func(p alertsdomain.Predicate) *alertsdomain.Price { return price.Baselines[p.BaselineHours] }, now, nil)
-			if !matched {
-				continue
-			}
-			dedupe := accountID + "|" + ruleID + "|" + strconv.FormatInt(stored.Revision, 10) + "|" + string(key.source) + "|" + price.StationID + "|" + string(key.fuel) + "|" + string(key.unit) + "|" + string(key.condition) + "|" + price.ID
-			inboxID := deterministicInboxID(dedupe)
-			payload, _ := json.Marshal(map[string]any{"rule_id": ruleID, "rule_revision": stored.Revision, "source": string(key.source), "station_id": price.StationID, "price_id": price.ID, "milli": price.Price.Milli, "at": price.Price.At.Format(time.RFC3339), "dedupe": dedupe})
-			n, err := query.InsertInboxCandidate(ctx, q.InsertInboxCandidateParams{AccountID: uid(accountID), InboxID: uid(inboxID), RuleID: uid(ruleID), Payload: payload, Now: pgTimestamptz(now)})
-			if err != nil {
-				return application.EvaluateResult{}, errUnavailable()
-			}
-			if n > 0 {
-				candidates++
+			matched, _ := alertsdomain.Evaluate(rule, price.Price, price.baseline, at, nil)
+			// A community price is remembered also when it stops matching.
+			if matched || key.source == alertsdomain.Community {
+				found.prices = append(found.prices, matchedPrice{key: key, price: price, matched: matched})
 			}
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
-		return application.EvaluateResult{}, errUnavailable()
+	if len(found.prices) == 0 {
+		return nil, next, nil
 	}
-	return application.EvaluateResult{Candidates: candidates, NextCursor: next}, nil
+	changes, err := s.changes(ctx, query, found, now)
+	if err != nil || len(changes) == 0 {
+		return nil, next, err
+	}
+	return found, next, nil
+}
+
+// record writes what changed, locking the account and then the rule.
+func (s *Store) record(ctx context.Context, found *matches, now time.Time) (int, error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, errUnavailable()
+	}
+	defer rollback(tx)
+	if s.Paid != nil {
+		if err = s.Paid(ctx, tx, found.accountID); err != nil {
+			return 0, err
+		}
+	}
+	query := q.New(tx)
+	stored, err := query.GetRule(ctx, q.GetRuleParams{AccountID: uid(found.accountID), RuleID: uid(found.ruleID)})
+	if err != nil {
+		return 0, errUnavailable()
+	}
+	// Edited since it was read: the next pass evaluates the new rule.
+	if stored.Deleted || !stored.Enabled || stored.Revision != found.revision {
+		return 0, nil
+	}
+	changes, err := s.changes(ctx, query, found, now)
+	if err != nil {
+		return 0, err
+	}
+	candidates := 0
+	for _, c := range changes {
+		if c.patch != nil {
+			if err = query.PatchInbox(ctx, q.PatchInboxParams{AccountID: uid(found.accountID), InboxID: uid(c.inboxID), Patch: c.patch}); err != nil {
+				return 0, errUnavailable()
+			}
+			continue
+		}
+		n, err := query.InsertInboxCandidate(ctx, q.InsertInboxCandidateParams{AccountID: uid(found.accountID), InboxID: uid(c.inboxID), RuleID: uid(found.ruleID), Payload: c.candidate, Now: pgTimestamptz(now)})
+		if err != nil {
+			return 0, errUnavailable()
+		}
+		candidates += int(n)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return 0, errUnavailable()
+	}
+	return candidates, nil
+}
+
+// change is one write: a candidate to add or revive, or a patch of an item.
+type change struct {
+	inboxID          string
+	candidate, patch []byte
+}
+
+type inboxState struct {
+	Series string    `json:"series"`
+	Milli  int64     `json:"milli"`
+	Until  time.Time `json:"until"`
+	Ended  bool      `json:"ended"`
+}
+
+// changes compares the prices with what the rule already said (B-BR-PR33).
+func (s *Store) changes(ctx context.Context, query *q.Queries, found *matches, now time.Time) ([]change, error) {
+	rows, err := query.RuleItems(ctx, q.RuleItemsParams{AccountID: uid(found.accountID), RuleID: uid(found.ruleID)})
+	if err != nil {
+		return nil, errUnavailable()
+	}
+	status := map[string]string{}
+	latest := map[string]int{}
+	states := make([]inboxState, len(rows))
+	for i, row := range rows {
+		status[idString(row.InboxID)] = row.Status
+		if json.Unmarshal(row.Payload, &states[i]) == nil && states[i].Series != "" {
+			latest[states[i].Series] = i
+		}
+	}
+	out := []change{}
+	for _, m := range found.prices {
+		key, price := m.key, m.price
+		series := strings.Join([]string{found.accountID, found.ruleID, strconv.FormatInt(found.content, 10), string(key.source), price.StationID, string(key.fuel), string(key.unit), string(key.condition), price.Qualifier}, "|")
+		amount := strconv.FormatInt(price.Price.Milli, 10)
+		payload := map[string]any{"rule_id": found.ruleID, "rule_revision": found.revision, "source": string(key.source), "station_id": price.StationID,
+			"fuel": string(key.fuel), "unit": string(key.unit), "condition": string(key.condition), "qualifier": price.Qualifier,
+			"price_id": price.ID, "milli": price.Price.Milli, "at": price.Price.At.Format(time.RFC3339)}
+		add := func(inboxID, dedupe string) {
+			payload["dedupe"] = dedupe
+			recorded, _ := json.Marshal(payload)
+			out = append(out, change{inboxID: inboxID, candidate: recorded})
+		}
+		if key.source != alertsdomain.Community {
+			dedupe := series + "|" + price.Price.At.Format(time.DateOnly) + "|" + amount
+			id := deterministicInboxID(dedupe)
+			if was, known := status[id]; (!known || was == "dropped") && !found.cooling {
+				add(id, dedupe)
+			}
+			continue
+		}
+		payload["series"], payload["until"] = series, price.Expires
+		i, said := latest[series]
+		var state inboxState
+		var inboxID string
+		if said {
+			state, inboxID = states[i], idString(rows[i].InboxID)
+		}
+		same := said && !state.Ended && state.Milli == price.Price.Milli
+		if same && now.After(state.Until) {
+			if same, err = s.stayedCurrent(ctx, query, key, price, state.Until, now); err != nil {
+				return nil, err
+			}
+		}
+		if said && !state.Ended && (!same || !m.matched) {
+			out = append(out, change{inboxID: inboxID, patch: []byte(`{"ended":true}`)})
+		}
+		switch {
+		case !m.matched:
+		case same && rows[i].Status == "dropped" && !found.cooling:
+			add(inboxID, series+"|"+amount)
+		case same:
+			if price.Expires.After(state.Until) {
+				patch, _ := json.Marshal(map[string]any{"until": price.Expires})
+				out = append(out, change{inboxID: inboxID, patch: patch})
+			}
+		case !found.cooling:
+			add(deterministicInboxID(series+"|"+amount+"|"+now.Format(time.RFC3339Nano)), series+"|"+amount)
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) stayedCurrent(ctx context.Context, query *q.Queries, key priceKey, price *snapshotPrice, until, now time.Time) (bool, error) {
+	window := alertsdomain.CommunityBaselineWindow
+	stayed, err := query.PriceStayedCurrent(ctx, q.PriceStayedCurrentParams{StationID: uid(price.StationID), FuelProduct: string(key.fuel), Unit: string(key.unit),
+		ConditionKind: string(key.condition), QualifierKey: price.Qualifier, AmountMilliBrl: price.Price.Milli,
+		Since: pgTimestamptz(until.Add(-window)), Now: pgTimestamptz(now), WindowHours: int32(window / time.Hour)})
+	if err != nil {
+		return false, errUnavailable()
+	}
+	return stayed, nil
 }
 
 // stationPage returns at most limit stations of the rule after the cursor, in
@@ -143,7 +306,13 @@ type snapshotPrice struct {
 	ID        string
 	StationID string
 	Price     alertsdomain.Price
+	Qualifier string
+	Expires   time.Time                     // community prices only
 	Baselines map[int64]*alertsdomain.Price // by baseline_hours
+}
+
+func (p *snapshotPrice) baseline(predicate alertsdomain.Predicate) *alertsdomain.Price {
+	return p.Baselines[predicate.BaselineHours]
 }
 
 // priceRows bounds one read: ten stations with every payment qualifier.
@@ -160,7 +329,7 @@ func (s *Store) snapshotPrices(ctx context.Context, query *q.Queries, key priceK
 		if hours == 0 && len(key.hours) > 1 {
 			continue
 		}
-		add := func(id, station string, milli int64, at time.Time, baseMilli int64, baseAt time.Time) {
+		add := func(id, station string, milli int64, at time.Time, baseMilli int64, baseAt time.Time) *snapshotPrice {
 			found := byID[id]
 			if found == nil {
 				found = &snapshotPrice{ID: id, StationID: station, Baselines: map[int64]*alertsdomain.Price{},
@@ -173,6 +342,7 @@ func (s *Store) snapshotPrices(ctx context.Context, query *q.Queries, key priceK
 				base.Milli, base.At = baseMilli, baseAt
 				found.Baselines[hours] = &base
 			}
+			return found
 		}
 		if key.source == alertsdomain.Community {
 			rows, err := query.CommunityPrices(ctx, q.CommunityPricesParams{Stations: stations, FuelProduct: string(key.fuel), Unit: string(key.unit), ConditionKind: string(key.condition), Now: pgTimestamptz(now), BaselineHours: int32(hours), SlackHours: int32(alertsdomain.CommunityBaselineSlack / time.Hour), WindowHours: int32(alertsdomain.CommunityBaselineWindow / time.Hour), RowLimit: priceRows})
@@ -180,7 +350,8 @@ func (s *Store) snapshotPrices(ctx context.Context, query *q.Queries, key priceK
 				return nil, errUnavailable()
 			}
 			for _, row := range rows {
-				add(idString(row.ObservationID), idString(row.StationID), row.AmountMilliBrl, row.PricedAt.Time, row.BaselineMilliBrl, row.BaselineAt.Time)
+				price := add(idString(row.ObservationID), idString(row.StationID), row.AmountMilliBrl, row.PricedAt.Time, row.BaselineMilliBrl, row.BaselineAt.Time)
+				price.Qualifier, price.Expires = row.QualifierKey, row.ExpiresAt.Time
 			}
 			continue
 		}
