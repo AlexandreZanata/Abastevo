@@ -246,18 +246,23 @@ function wireLogin(): void {
   const keyInput = el<HTMLInputElement>('admin-key');
   const codeControl = el<HTMLElement>('login-code-control');
   const codeInput = el<HTMLInputElement>('login-code');
+  // A double click would send one code twice.
+  let signingIn = false;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (signingIn) return;
     setAlert('login-error', '');
     const key = keyInput.value;
     if (key.trim() === '') {
       setAlert('login-error', 'Informe a chave de administração.');
       return;
     }
+    signingIn = true;
     void (async () => {
       try {
         await api.login(key, codeInput.value.replace(/\s/g, ''));
       } catch (error) {
+        signingIn = false;
         // Including 401: a wrong key stays on this form with its message.
         setAlert('login-error', errorMessage(error));
         // An enrolled person keeps the typed key and adds the code.
@@ -268,6 +273,7 @@ function wireLogin(): void {
         else codeInput.focus();
         return;
       }
+      signingIn = false;
       keyInput.value = '';
       codeInput.value = '';
       codeControl.hidden = true;

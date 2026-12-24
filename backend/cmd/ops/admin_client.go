@@ -85,7 +85,7 @@ func (a *adminClient) request(method, path string, body []byte) ([]byte, error) 
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, fmt.Errorf("admin request failed (HTTP %d)", res.StatusCode)
+		return nil, fmt.Errorf("admin request failed (HTTP %d)%s", res.StatusCode, codeHint(res.Body))
 	}
 	if method == http.MethodDelete {
 		if res.StatusCode != http.StatusNoContent {
@@ -120,6 +120,26 @@ func (a *adminClient) request(method, path string, body []byte) ([]byte, error) 
 		return nil, unconfirmed
 	}
 	return raw, nil
+}
+
+// codeHint says what to do about a refusal of the second factor. Nothing from
+// the answer is repeated.
+func codeHint(body io.Reader) string {
+	var dto struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if json.NewDecoder(io.LimitReader(body, 4<<10)).Decode(&dto) != nil {
+		return ""
+	}
+	switch dto.Error.Code {
+	case "admin.code-required":
+		return ": this person has a second factor, send the code on the second line of the same pipe"
+	case "admin.code-refused":
+		return ": code refused, wait for the next code or use a recovery code"
+	}
+	return ""
 }
 
 func runAdminClient(args []string, getenv func(string) string, in io.Reader, out io.Writer) (err error) {

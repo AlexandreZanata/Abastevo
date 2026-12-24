@@ -173,3 +173,20 @@ test('security: a lost confirmation is read back instead of reported as a failur
   assert.equal(page.byId('security-secret').value, '');
   assert.match(page.byId('security-recovery').textContent, /aaaa-bbbb-cccc-dddd/);
 });
+
+test('login: a second submit while one is in flight sends nothing', async () => {
+  let finish;
+  const page = await mount((input, init) => {
+    if (input === '/v1/admin/session' && init.method === 'POST') {
+      return new Promise((resolve) => { finish = () => resolve(session()); });
+    }
+    return input === '/v1/admin/session' ? whoami() : refused(404, 'admin.not-found');
+  });
+  await signIn(page);
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  assert.equal(sent(page).length, 1);
+  finish();
+  await settle();
+  assert.equal(page.window.location.pathname, '/admin/overview/');
+});

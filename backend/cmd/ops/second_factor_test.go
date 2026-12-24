@@ -84,3 +84,21 @@ func TestAdminCLISendsTheSecondLineAsCode(t *testing.T) {
 		}
 	}
 }
+
+// A refusal about the code says what to do; the status alone does not.
+func TestAdminCLIExplainsTheCodeRefusals(t *testing.T) {
+	for code, want := range map[string]string{
+		"admin.code-required": "second line of the same pipe",
+		"admin.code-refused":  "wait for the next code",
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":{"code":"` + code + `"}}`))
+		}))
+		err := runAdminClient([]string{"grants"}, adminCLITestEnv(server.URL), strings.NewReader(syntheticAdminKey()+"\n"), &bytes.Buffer{})
+		server.Close()
+		if err == nil || !strings.Contains(err.Error(), "HTTP 403") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+}
