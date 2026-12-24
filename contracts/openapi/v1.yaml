@@ -10303,8 +10303,10 @@ paths:
       description: >
         Live account session in the JSON body. At most one export is open per
         account: a request while one is open returns it with replayed true. At
-        most 3 exports that did not fail are created in any 24 hours. The routes exist only when
-        the account export is switched on (B-BR-EXP-01 to EXP-11).
+        most 3 exports are created in any 24 hours; one that the server failed
+        does not count, one that the person's own erasure cancelled does. The
+        routes exist only when the account export is switched on (B-BR-EXP-01 to
+        EXP-11).
       requestBody:
         required: true
         content:
