@@ -47,7 +47,7 @@ const (
 	measureStations  = 45_700 // docs/architecture/sources/national-stations.md
 	measureCities    = 600    // cities with ANP figures
 	measureSellers   = 8      // surveyed stations of each of those cities
-	measureWeeks     = 5      // export window
+	measureWeeks     = 12     // export window of the production worker
 	measureSeries    = officialapp.MaxSeriesWeeks
 	measureCapital   = "3550308"
 	measureInCapital = 2_000
