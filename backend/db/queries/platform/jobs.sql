@@ -94,6 +94,15 @@ SELECT id, kind, payload, dedupe_key, status, attempts, max_attempts,
 FROM job_queue
 WHERE id = @id;
 
+-- name: LockJob :one
+-- Holds the row while an operator replay is decided, so one death is
+-- replayed once.
+SELECT id, kind, payload, dedupe_key, status, attempts, max_attempts,
+    lease_token, lease_expires_at, worker_id, not_before, last_error, created_at
+FROM job_queue
+WHERE id = @id
+FOR UPDATE;
+
 -- name: GetJobByDedupe :one
 SELECT id, status FROM job_queue WHERE dedupe_key = @dedupe_key;
 
@@ -125,7 +134,10 @@ WHERE id IN (
 );
 
 -- name: ListUnacknowledgedDeadJobs :many
-SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at
+-- org_id is filled only for the two kinds an operator replays per company.
+SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at,
+    COALESCE(CASE j.kind WHEN 'org.lifecycle.close' THEN j.payload->>'org_id'
+        WHEN 'org_data_watch' THEN j.payload->>'organization_id' END, '')::text AS org_id
 FROM job_queue AS j
 WHERE j.status = 'dead' AND NOT EXISTS (
     SELECT 1 FROM job_dead_acknowledgements AS a

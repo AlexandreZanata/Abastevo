@@ -250,6 +250,16 @@ func (s *Store) Dispatch(ctx context.Context, scope kernel.OrgScope, tx pgx.Tx, 
 	return nil
 }
 
+// EligibleTx says whether a member may receive what permission protects now,
+// for work that runs without the member's session.
+func (s *Store) EligibleTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member, permission string) (bool, error) {
+	stamp, err := q.New(tx).DatabaseNow(ctx)
+	if err != nil || !stamp.Valid {
+		return false, domain.ErrUnavailable
+	}
+	return s.eligible(ctx, tx, scope, member, permission, stamp.Time)
+}
+
 // eligible evaluates current AUTH-003 authority at dispatch (BR-AUTH-014).
 func (s *Store) eligible(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member, permission string, now time.Time) (bool, error) {
 	account, err := q.New(tx).MembershipAccount(ctx, q.MembershipAccountParams{OrgID: scope.OrgID().String(), MembershipID: member})

@@ -221,6 +221,8 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, agreepg.AuditDefinitions()...)
 	definitions = append(definitions, datapg.KeyAuditDefinitions()...)
 	definitions = append(definitions, datapg.WatchAuditDefinitions()...)
+	definitions = append(definitions, orgpg.ClosureReplayAuditDefinitions()...)
+	definitions = append(definitions, datapg.WatchReplayAuditDefinitions()...)
 	definitions = append(definitions, billpg.VehicleSelectionAuditDefinitions()...)
 	definitions = append(definitions, billpg.AdjustmentAuditDefinitions()...)
 	definitions = append(definitions, billpg.StationPlanAuditDefinitions()...)

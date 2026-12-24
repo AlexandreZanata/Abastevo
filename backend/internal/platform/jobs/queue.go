@@ -314,6 +314,47 @@ func (q *Queue) ReplayDead(ctx context.Context, id, reason string) error {
 	return nil
 }
 
+// ReplayReasons is the closed list an operator chooses from when a replay is
+// written to a company log, so no free text reaches it.
+var ReplayReasons = []string{"cause_fixed", "database_fixed", "config_fixed"}
+
+// LockTx reads one job and holds its row until tx ends.
+func LockTx(ctx context.Context, tx pgx.Tx, id string) (Job, error) {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return Job{}, err
+	}
+	r, err := platform.New(tx).LockJob(ctx, uid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Job{}, ErrNoJob
+	}
+	if err != nil {
+		return Job{}, err
+	}
+	return mapJob(r.ID, r.Kind, r.Payload, r.DedupeKey, r.Status, r.Attempts, r.MaxAttempts,
+		r.LeaseToken, r.WorkerID, r.LastError, r.CreatedAt), nil
+}
+
+// ReplayDeadTx is ReplayDead inside the caller's transaction, so the requeue
+// commits with the record of who asked for it.
+func ReplayDeadTx(ctx context.Context, tx pgx.Tx, id, reason string) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return err
+	}
+	if reason == "" {
+		return errors.New("jobs: replay needs an audited reason")
+	}
+	n, err := platform.New(tx).ReplayDeadJob(ctx, platform.ReplayDeadJobParams{ID: uid, Reason: reason})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotDead
+	}
+	return nil
+}
+
 // DeadJob is one dead job awaiting replay or acknowledgement.
 type DeadJob struct {
 	ID        string
@@ -321,6 +362,8 @@ type DeadJob struct {
 	Attempts  int32
 	LastError string
 	CreatedAt time.Time
+	// OrgID is set only for the kinds replayed per company.
+	OrgID string
 }
 
 // ListDead returns up to limit dead jobs whose current death has no
@@ -337,7 +380,7 @@ func (q *Queue) ListDead(ctx context.Context, limit int32) ([]DeadJob, error) {
 	for _, r := range rows {
 		out = append(out, DeadJob{
 			ID: idString(r.ID), Kind: r.Kind, Attempts: r.Attempts,
-			LastError: r.LastError, CreatedAt: r.CreatedAt.Time,
+			LastError: r.LastError, CreatedAt: r.CreatedAt.Time, OrgID: r.OrgID,
 		})
 	}
 	return out, nil
