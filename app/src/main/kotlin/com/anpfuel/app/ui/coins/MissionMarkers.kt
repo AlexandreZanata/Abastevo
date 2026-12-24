@@ -75,7 +75,7 @@ internal fun MissionMarkers(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val coins = state.board.coins ?: return
+    val coins = state.board.coins
     val missions = markedMissions(state)
     Layout(
         modifier = modifier.fillMaxSize(),
@@ -104,13 +104,13 @@ internal fun MissionMarkers(
 
 private val TIP = 6.dp
 
-/** Black pill with the coin and its amount; larger when selected, a green check after the price was sent. */
+/** Black pill with the coin and, while the person can earn it, its amount; larger when selected, a green check after the price was sent. */
 @Composable
-internal fun MissionMarker(mission: CommunityMission, coins: Int, selected: Boolean, sent: Boolean, onClick: () -> Unit) {
+internal fun MissionMarker(mission: CommunityMission, coins: Int?, selected: Boolean, sent: Boolean, onClick: () -> Unit) {
     val chrome = LocalAbastevoChromeColors.current
     val name = stationDisplayText(mission.stationName)
-    val label = if (sent) stringResource(R.string.coins_sent_marker) else "+$coins"
-    val description = "$name, " + if (sent) label else pluralStringResource(R.plurals.coins_worth, coins, coins)
+    val label = if (sent) stringResource(R.string.coins_sent_marker) else coins?.let { "+$it" }
+    val description = listOfNotNull(name, if (sent) label else coins?.let { pluralStringResource(R.plurals.coins_worth, it, it) }).joinToString()
     // On the dark map the black point needs the white line of the pill around it.
     val outlined = LocalAnpDarkTheme.current
     Box(
@@ -141,13 +141,13 @@ internal fun MissionMarker(mission: CommunityMission, coins: Int, selected: Bool
                 .background(chrome.container, CircleShape)
                 .border(2.dp, MARKER_BORDER, CircleShape)
                 .height(if (selected) 42.dp else 34.dp)
-                .padding(start = if (selected) 5.dp else 4.dp, end = if (selected) 13.dp else 10.dp),
+                .padding(start = if (selected) 5.dp else 4.dp, end = if (label == null) 4.dp else if (selected) 13.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (sent) 6.dp else AbastevoSpacing.xs),
         ) {
             if (sent) RoundBadge(Icons.Default.Check, size = 30.dp, container = AbastevoAccent.Light.accent, content = MARKER_BORDER)
             else Coin(if (selected) 32.dp else 26.dp)
-            Text(
+            if (label != null) Text(
                 label,
                 // A marker is part of the drawing of the map: it grows with the text only a little.
                 style = MaterialTheme.typography.titleSmall

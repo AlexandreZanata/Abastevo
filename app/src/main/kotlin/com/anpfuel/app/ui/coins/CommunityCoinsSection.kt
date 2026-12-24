@@ -105,7 +105,7 @@ internal fun LazyListScope.communityCoins(
     onRanking: () -> Unit,
 ) {
     val hero = tab.board.hero
-    val coins = tab.board.coins ?: CoinsPolicyV1.STALE_STATION_COINS
+    val coins = tab.board.coins
     item(key = "coins-hero") {
         when {
             hero != null -> MissionHeroCard(hero, coins, tab.board.heroIsNearest, cityName, today, onContribute = { onNavigate(Routes.capture(hero.stationId)) })
@@ -148,18 +148,18 @@ internal fun LazyListScope.communityCoins(
     }
 }
 
-/** The nearest station that pays, with the main action of the tab. */
+/** The nearest station that pays, with the main action of the tab. [coins] is null when this person earns no more now. */
 @Composable
 internal fun MissionHeroCard(
     mission: CommunityMission,
-    coins: Int,
+    coins: Int?,
     nearest: Boolean,
     cityName: String?,
     today: LocalDate,
     onContribute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val worth = pluralStringResource(R.plurals.coins_worth, coins, coins)
+    val worth = coins?.let { pluralStringResource(R.plurals.coins_worth, it, it) }
     val distance = missionDistance(mission)?.takeIf { nearest }
     Card(
         shape = MaterialTheme.shapes.large,
@@ -199,7 +199,7 @@ internal fun MissionHeroCard(
                     }
                     Text(missionAge(mission, today).capitalized(appLocale), style = CoinsType.support, color = CommunityHeroSubtitle)
                 }
-                if (!large) Column(
+                if (worth != null && !large) Column(
                     Modifier.clearAndSetSemantics { contentDescription = worth },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -212,7 +212,7 @@ internal fun MissionHeroCard(
                     )
                 }
             }
-            if (large) WorthBelow(coins, worth)
+            if (coins != null && worth != null && large) WorthBelow(coins, worth)
             Button(
                 onClick = onContribute,
                 modifier = Modifier.fillMaxWidth(),
@@ -276,9 +276,9 @@ internal fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(
     modifier = modifier.semantics { heading() },
 )
 
-/** One station that needs a price; opens it on the missions map. */
+/** One station that needs a price, with its [coins] while the person can earn them; opens it on the missions map. */
 @Composable
-internal fun MissionRow(mission: CommunityMission, coins: Int, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MissionRow(mission: CommunityMission, coins: Int?, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
@@ -293,7 +293,7 @@ internal fun MissionRow(mission: CommunityMission, coins: Int, today: LocalDate,
             listOfNotNull(missionDistance(mission), missionAge(mission, today)).joinToString(" · ").capitalized(appLocale),
             Modifier.weight(1f),
         )
-        CoinAmount("+$coins", pluralStringResource(R.plurals.coins_worth, coins, coins))
+        if (coins != null) CoinAmount("+$coins", pluralStringResource(R.plurals.coins_worth, coins, coins))
         RowChevron(muted = true)
     }
 }

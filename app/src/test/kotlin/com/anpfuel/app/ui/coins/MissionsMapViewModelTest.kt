@@ -132,6 +132,19 @@ class MissionsMapViewModelTest {
         assertEquals(1, vm.state.value.day?.stations)
     }
 
+    /** B-BR-COIN-09. */
+    @Test fun `a full day leaves the missions and takes the amount`() = runTest(dispatcher) {
+        val vm = model()
+        runCurrent()
+        assertEquals(20, vm.state.value.board.coins)
+        phone.server.limits = phone.server.limits.copy(dayVisits = 3)
+        vm.onResumed()
+        runCurrent()
+        assertNull(vm.state.value.board.coins)
+        assertEquals("Posto Avenida", vm.state.value.selected?.stationName)
+        assertEquals(DayUse(3, 3), vm.state.value.day)
+    }
+
     /** B-BR-COIN-19. */
     @Test fun `a member finds no missions while the program is off`() = runTest(dispatcher) {
         phone.server.enabled = false

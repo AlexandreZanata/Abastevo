@@ -432,7 +432,7 @@ private fun ColumnScope.MissionSheet(mission: CommunityMission, state: MissionsM
         if (coins != null && worth != null && large) WorthBelow(coins, worth)
         MissionActions(mission, actions)
         val rows = state.next
-        if (rows.isNotEmpty() && coins != null) MissionList(rows, coins, state, actions.onSelect)
+        if (rows.isNotEmpty()) MissionList(rows, coins, state, actions.onSelect)
     }
 }
 
@@ -467,7 +467,7 @@ private fun MissionActions(mission: CommunityMission, actions: MissionsMapAction
 }
 
 @Composable
-private fun MissionList(missions: List<CommunityMission>, coins: Int, state: MissionsMapUiState, onSelect: (String) -> Unit, border: BorderStroke? = null) {
+private fun MissionList(missions: List<CommunityMission>, coins: Int?, state: MissionsMapUiState, onSelect: (String) -> Unit, border: BorderStroke? = null) {
     CoinsCard(border = border) {
         missions.forEachIndexed { index, mission ->
             if (index > 0) CoinsDivider()
@@ -502,10 +502,9 @@ private fun ColumnScope.SentSheet(sent: SentStation, state: MissionsMapUiState, 
             if (join) RowChevron()
         }
         state.day?.let { DayCard(it) }
-        val coins = state.board.coins
-        if (next != null && coins != null) {
+        if (next != null) {
             SectionTitle(stringResource(R.string.coins_next_mission))
-            MissionList(listOf(next), coins, state, actions.onSelect, BorderStroke(2.dp, MaterialTheme.colorScheme.primary))
+            MissionList(listOf(next), state.board.coins, state, actions.onSelect, BorderStroke(2.dp, MaterialTheme.colorScheme.primary))
         }
     }
     PinnedActions(scroll, Modifier.navigationBarsPadding()) {
