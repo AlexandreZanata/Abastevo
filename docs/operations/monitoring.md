@@ -300,6 +300,12 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
   Reasons are `cause_fixed`, `database_fixed` and `config_fixed`. A refusal
   names what no longer holds and changes nothing. A cancelled closure or an
   ended watch is acknowledged instead.
+- After a rollback to a release without price alerts, scheduled company work
+  or the account export, acknowledge the dead `alerts-evaluate`,
+  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule` and
+  `account-export-build` jobs: the older worker parks them as `unknown kind`.
+  The first four are queued again by the next release, and an export request
+  left open reads as `FAILED` after one hour and no longer blocks a new one.
 - Always acknowledge a dead `moderation-applied` job. The kind has no handler
   and is no longer enqueued; the decision it names is already complete in
   `moderation_actions`.

@@ -11,7 +11,7 @@ periods.
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
 | `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
-| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo), expired export bytes (contributor and account exports; account export rows after 30 d), ledger horizon (35 d), observation-age metric |
+| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), observation-age metric |
 | `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
 
@@ -122,6 +122,11 @@ counts, timestamps and failure flags without account or address identifiers.
   The digest of an image moderation removed stays until its account is
   deleted, so the same account cannot publish it again. Account deletion
   erases both the digests and the reports the account filed.
+- Alert inbox items (`alert-inbox`): removed 30 days after they were created
+  (B-BR-PR34), 500 per batch and at most 100 batches a day, also with alert
+  evaluation off. A delivered community item whose amount still stands is kept
+  unlisted until it no longer does. Saved alert rules stay until the person
+  deletes them or the account.
 - Export bytes: only `READY` rows past the 24 h window; receipts stay
   for audit.
 - Ledger: only rows older than 35 days (no existing backup needs

@@ -305,7 +305,10 @@ never to make a failing test pass. Executable mirror:
 
 The server can produce one JSON document with the data of one account (LGPD
 access right). It is off unless `ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`; while
-off, the routes do not exist. The signed contributor export of BUC-007
+off, the routes do not exist. Before turning it on, the backup commands of both
+servers must be
+[updated by hand](../operations/backup.md#before-turning-the-account-export-on).
+The signed contributor export of BUC-007
 (`privacy_requests`) is a separate record and does not change.
 
 - **EXP-01** Request, status and download need a live account session
