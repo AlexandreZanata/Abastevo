@@ -1050,6 +1050,10 @@
    "boundary": "SELF_NOTICE"
   },
   {
+   "route": "POST /v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/count",
+   "boundary": "SELF_NOTICE"
+  },
+  {
    "route": "POST /v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/list",
    "boundary": "SELF_NOTICE"
   },

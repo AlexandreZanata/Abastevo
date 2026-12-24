@@ -32972,6 +32972,68 @@ paths:
         csrf: true
         binding: true
         success: 200
+  /v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/count:
+    post:
+      tags:
+      - enterprise-notifications
+      operationId: enterpriseSelfNoticeCount
+      summary: Count own unread notices, capped at 99
+      description: EMP-NOTIF-001 own in-app inbox. Private no-store response without ETag. Dedicated company cookie, exact Origin/Host and CSRF are mandatory; current AUTH-003 membership authority is reloaded in the scoped transaction. Only the account-bound current membership may be selected; this is not an organization permission grant. Notices carry only references, enumerated codes, counts, dates and a relative panel link that its own route re-authorizes when opened.
+      security:
+      - CompanySessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: membership_id
+        in: path
+        required: true
+        description: The caller's own current scoped membership identity.
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseNoticeCountRequest'
+            example: {}
+      responses:
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '200':
+          description: Current own result or the original committed acknowledgement of a replayed command.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseNoticeCount'
+              example:
+                unread: 3
+                more: false
+                data_mode: SYNTHETIC
+      x-abastevo-self-notice:
+        action: count
+        cookie: true
+        csrf: true
+        binding: true
+        success: 200
   /v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/{notice_id}/read:
     post:
       tags:
@@ -66479,6 +66541,37 @@ components:
         limit: 20
         unread_only: false
       description: Own inbox page; the cursor is bound to organization, account, membership, route, limit and filter.
+    EnterpriseNoticeCountRequest:
+      type: object
+      additionalProperties: false
+      properties: {}
+      required: []
+      example: {}
+      description: No selector or filter; the path names the caller's own membership.
+    EnterpriseNoticeCount:
+      type: object
+      additionalProperties: false
+      properties:
+        unread:
+          type: integer
+          minimum: 0
+          maximum: 99
+        more:
+          type: boolean
+          description: There are more unread notices than the number told.
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+      required:
+      - unread
+      - more
+      - data_mode
+      example:
+        unread: 99
+        more: true
+        data_mode: SYNTHETIC
+      description: Own unread notices (B-BR-EMP-854); no notice content.
     EnterpriseNoticeView:
       type: object
       additionalProperties: false

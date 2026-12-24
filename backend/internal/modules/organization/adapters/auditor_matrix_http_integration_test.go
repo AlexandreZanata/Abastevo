@@ -573,8 +573,10 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	member := base + "/memberships/"
 	matrixCall(t, fx, router, auditor, member+auditor.member+"/notifications/self/list", map[string]any{"limit": 20, "unread_only": false}, 200, "", "", nil)
 	matrixCall(t, fx, router, auditor, member+auditor.member+"/notification-preferences/self/read", map[string]any{}, 200, "", "", nil)
+	matrixCall(t, fx, router, auditor, member+auditor.member+"/notifications/self/count", map[string]any{}, 200, "", "", nil)
 	matrixCall(t, fx, router, auditor, member+target.member+"/notifications/self/list", map[string]any{"limit": 20, "unread_only": false}, 404, "NOT_FOUND", "", nil)
 	matrixCall(t, fx, router, auditor, member+target.member+"/notification-preferences/self/read", map[string]any{}, 404, "NOT_FOUND", "", nil)
+	matrixCall(t, fx, router, auditor, member+target.member+"/notifications/self/count", map[string]any{}, 404, "NOT_FOUND", "", nil)
 	matrixCall(t, fx, router, auditor, member+target.member+"/devices/self/list", map[string]any{"limit": 20}, 404, "NOT_FOUND", "", nil)
 	matrixCall(t, fx, router, auditor, member+target.member+"/leave/read", map[string]any{}, 404, "NOT_FOUND", "", nil)
 	t.Logf("AUDITOR over the actual composed HTTP entry: %d routed normal routes, %d documented positive (%d write-shaped: export request and own consent), %d FORBIDDEN (%d writes, %d reads) with unchanged private state; foreign records/organizations NOT_FOUND; personal boundaries confined to the own membership",

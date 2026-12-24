@@ -9,6 +9,11 @@ ALTER TABLE org_findings ADD COLUMN escalated_at TIMESTAMPTZ
 CREATE INDEX org_findings_overdue_idx ON org_findings (org_id, created_at, id)
     WHERE state = 'OPEN' AND assigned_membership_id IS NULL AND escalated_at IS NULL;
 
+-- The unread count reads only what is unread (B-BR-EMP-854), however long the
+-- read history of a member is.
+CREATE INDEX org_notification_notices_unread ON org_notification_notices (org_id, membership_id)
+    WHERE read_at IS NULL;
+
 -- A schedule runs only with a next due instant (B-BR-EMP-853). Stored ones
 -- have none and stay idle. An ended schedule keeps its history.
 ALTER TABLE org_report_schedules ADD COLUMN next_due_at TIMESTAMPTZ

@@ -85,6 +85,26 @@ func (q *Queries) ConsumeBudget(ctx context.Context, arg ConsumeBudgetParams) (i
 	return used, err
 }
 
+const countUnread = `-- name: CountUnread :one
+SELECT count(*)::bigint AS unread FROM (
+ SELECT 1 FROM org_notification_notices
+ WHERE org_id=CAST($1::text AS uuid) AND membership_id=CAST($2::text AS uuid) AND read_at IS NULL
+ LIMIT $3) AS capped
+`
+
+type CountUnreadParams struct {
+	OrgID        string `json:"org_id"`
+	MembershipID string `json:"membership_id"`
+	RowLimit     int32  `json:"row_limit"`
+}
+
+func (q *Queries) CountUnread(ctx context.Context, arg CountUnreadParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnread, arg.OrgID, arg.MembershipID, arg.RowLimit)
+	var unread int64
+	err := row.Scan(&unread)
+	return unread, err
+}
+
 const currentScope = `-- name: CurrentScope :one
 SELECT COALESCE(current_setting('anpfuel.org_id',true),'')::text AS org_id
 `

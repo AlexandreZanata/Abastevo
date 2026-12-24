@@ -384,6 +384,26 @@ func (s *Store) ListInbox(ctx context.Context, scope kernel.OrgScope, v app.Self
 	return page, nil
 }
 
+// CountUnread reads at most one row above the cap, on the unread index.
+func (s *Store) CountUnread(ctx context.Context, scope kernel.OrgScope, v app.Self) (app.UnreadCount, error) {
+	var out app.UnreadCount
+	err := s.run(ctx, scope, func(tx pgx.Tx) error {
+		if err := s.self(ctx, tx, scope, v); err != nil {
+			return err
+		}
+		n, err := q.New(tx).CountUnread(ctx, q.CountUnreadParams{OrgID: scope.OrgID().String(), MembershipID: v.MembershipID, RowLimit: app.MaxUnread + 1})
+		if err != nil {
+			return err
+		}
+		out = app.UnreadCount{Unread: int(min(n, app.MaxUnread)), More: n > app.MaxUnread}
+		return nil
+	})
+	if err != nil {
+		return app.UnreadCount{}, err
+	}
+	return out, nil
+}
+
 // reserve records the command receipt first; a committed receipt with the
 // same digest is a replay and any other content is a reused operation.
 func reserve(ctx context.Context, queries *q.Queries, org, operation, member, action, target, hash string) (bool, error) {
