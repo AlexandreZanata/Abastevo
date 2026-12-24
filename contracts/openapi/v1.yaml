@@ -12667,7 +12667,7 @@ paths:
       tags:
       - premium
       summary: Erase private alert data free of charge
-      description: Owner tombstones rules and clears inbox with receipts purged. Basic free notifications stay independent. All responses are no-store without ETags.
+      description: Owner tombstones rules and clears inbox with receipts purged. Push tokens are removed too, so a device must enroll again before it can be addressed. Basic free notifications stay independent. All responses are no-store without ETags.
       operationId: alertsErase
       x-implementation-status: source-local-done-payments-disabled
       requestBody:

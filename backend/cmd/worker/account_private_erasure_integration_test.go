@@ -32,7 +32,7 @@ const (
 // What an account still holds, table by table. Fences without content are not
 // counted (B-BR-PR12a).
 var privateContent = map[string]string{
-	"ledger_records":    "NOT deleted OR payload<>'{}'",
+	"ledger_records":    "NOT deleted OR payload<>'{}' OR occurred_at<>'epoch' OR vehicle_id<>'00000000-0000-0000-0000-000000000000'",
 	"ledger_operations": "true",
 	"ledger_segments":   "true",
 	"ledger_gaps":       "true",

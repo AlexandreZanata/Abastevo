@@ -222,3 +222,32 @@ func TestLedgerEraseAccountBatchRefusesALiveAccountAndNamesItsCause(t *testing.T
 		t.Fatal("cause hidden", err)
 	}
 }
+
+// What is left of an erased record says nothing about the person: no instant,
+// vehicle or odometer segment, also for records the owner had deleted before.
+func TestLedgerEraseAccountBatchLeavesNoActivityInTheFences(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	owner, _ := seedOwner(t, pool, store, 5)
+	if _, err := pool.Exec(ctx, `UPDATE ledger_records SET voided=true,segment_no=2 WHERE account_id=$1`, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE ledger_records SET payload='{}',deleted=true WHERE account_id=$1
+		AND id IN (SELECT id FROM ledger_records WHERE account_id=$1 LIMIT 3)`, owner); err != nil {
+		t.Fatal(err)
+	}
+	deleteAccountRow(t, pool, owner)
+	var err error
+	for done, batch := false, 0; !done; batch++ {
+		if done, err = store.EraseAccountBatch(ctx, owner, 2); err != nil || batch > 10 {
+			t.Fatal(done, batch, err)
+		}
+	}
+	var total, telling int
+	if err := pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE NOT deleted OR payload<>'{}' OR voided OR segment_no<>1
+		OR occurred_at<>'epoch' OR vehicle_id<>'00000000-0000-0000-0000-000000000000')
+		FROM ledger_records WHERE account_id=$1`, owner).Scan(&total, &telling); err != nil || total != 5 || telling != 0 {
+		t.Fatal("fences", total, telling, err)
+	}
+}

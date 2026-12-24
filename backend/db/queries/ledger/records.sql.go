@@ -196,9 +196,16 @@ func (q *Queries) EraseLedgerRecords(ctx context.Context, accountID pgtype.UUID)
 }
 
 const eraseLedgerRecordsBatch = `-- name: EraseLedgerRecordsBatch :execrows
-UPDATE ledger_records SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp()
+UPDATE ledger_records SET payload='{}',deleted=true,voided=false,segment_no=1,occurred_at='epoch',
+ vehicle_id='00000000-0000-0000-0000-000000000000',revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id=$1::uuid AND (dataset,id) IN (
- SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=$1::uuid AND NOT r.deleted ORDER BY r.dataset,r.id LIMIT $2::int)
+ SELECT t.dataset,t.id FROM (
+  (SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=$1::uuid AND NOT r.deleted
+   ORDER BY r.dataset,r.id LIMIT $2::int)
+  UNION
+  (SELECT f.dataset,f.id FROM ledger_records f WHERE f.account_id=$1::uuid
+   AND f.vehicle_id>'00000000-0000-0000-0000-000000000000' ORDER BY f.vehicle_id,f.occurred_at LIMIT $2::int)
+ ) t LIMIT $2::int)
 `
 
 type EraseLedgerRecordsBatchParams struct {
@@ -208,6 +215,8 @@ type EraseLedgerRecordsBatchParams struct {
 
 // The account erasure worker removes one bounded batch of each kind per
 // transaction.
+// The fence that remains holds only its identifiers: no instant, vehicle or
+// segment. Each branch walks an index that erased rows have left.
 func (q *Queries) EraseLedgerRecordsBatch(ctx context.Context, arg EraseLedgerRecordsBatchParams) (int64, error) {
 	result, err := q.db.Exec(ctx, eraseLedgerRecordsBatch, arg.AccountID, arg.RowLimit)
 	if err != nil {

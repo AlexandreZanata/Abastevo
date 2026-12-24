@@ -154,10 +154,19 @@ SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE;
 
 -- The account erasure worker removes one bounded batch of each kind per
 -- transaction.
+-- The fence that remains holds only its identifiers: no instant, vehicle or
+-- segment. Each branch walks an index that erased rows have left.
 -- name: EraseLedgerRecordsBatch :execrows
-UPDATE ledger_records SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp()
+UPDATE ledger_records SET payload='{}',deleted=true,voided=false,segment_no=1,occurred_at='epoch',
+ vehicle_id='00000000-0000-0000-0000-000000000000',revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id=sqlc.arg(account_id)::uuid AND (dataset,id) IN (
- SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=sqlc.arg(account_id)::uuid AND NOT r.deleted ORDER BY r.dataset,r.id LIMIT sqlc.arg(row_limit)::int);
+ SELECT t.dataset,t.id FROM (
+  (SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=sqlc.arg(account_id)::uuid AND NOT r.deleted
+   ORDER BY r.dataset,r.id LIMIT sqlc.arg(row_limit)::int)
+  UNION
+  (SELECT f.dataset,f.id FROM ledger_records f WHERE f.account_id=sqlc.arg(account_id)::uuid
+   AND f.vehicle_id>'00000000-0000-0000-0000-000000000000' ORDER BY f.vehicle_id,f.occurred_at LIMIT sqlc.arg(row_limit)::int)
+ ) t LIMIT sqlc.arg(row_limit)::int);
 
 -- name: PurgeLedgerOperationsBatch :execrows
 DELETE FROM ledger_operations WHERE account_id=sqlc.arg(account_id)::uuid AND operation_id IN (
