@@ -644,6 +644,13 @@
 		21E1BA582E2636822C58C5F9 /* PriceSentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F2C6344ECF2357229F250C /* PriceSentView.swift */; };
 		5F71BE576CD593B83AF01E1F /* StationGuardianRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D76258159D7AF0C65C546608 /* StationGuardianRow.swift */; };
 		910A4FB2EA89B91A665F7EFD /* CoinsWalletScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE659503DEA84CC586B2C5F /* CoinsWalletScreen.swift */; };
+		0788210F7340AE7252702FE6 /* coins-ledger-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = D517D0679C18B523B821390D /* coins-ledger-valid.json */; };
+		5E878E306EF5CFD3C34FD8A3 /* coins-membership-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = 9D585E87986D4ED3AA44E7D7 /* coins-membership-valid.json */; };
+		6FE2E07D79E9983C55A69B74 /* coins-redemption-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = E45CC13E9A174219A0E25F17 /* coins-redemption-valid.json */; };
+		4C3117AE3BD4BDEEBCEE8188 /* coins-wallet-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = CDD587A71EAC59C3AE23397C /* coins-wallet-valid.json */; };
+		E1D542CB36EF9A26304D0459 /* community-guardian-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = F4863C5172F791A452905EED /* community-guardian-valid.json */; };
+		D41D9965F49F12A2FF6C66AD /* community-monthly-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = C19F5C11490B6350A2F51593 /* community-monthly-valid.json */; };
+		6951E96F3F20586334226FB0 /* community-standing-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = 25EC973C01ECA4700617BEF4 /* community-standing-valid.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1322,6 +1329,13 @@
 		F0F2C6344ECF2357229F250C /* PriceSentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceSentView.swift; sourceTree = "<group>"; };
 		D76258159D7AF0C65C546608 /* StationGuardianRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationGuardianRow.swift; sourceTree = "<group>"; };
 		3BE659503DEA84CC586B2C5F /* CoinsWalletScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoinsWalletScreen.swift; sourceTree = "<group>"; };
+		D517D0679C18B523B821390D /* coins-ledger-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "coins-ledger-valid.json"; path = "../contracts/testdata/api/coins-ledger-valid.json"; sourceTree = SOURCE_ROOT; };
+		9D585E87986D4ED3AA44E7D7 /* coins-membership-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "coins-membership-valid.json"; path = "../contracts/testdata/api/coins-membership-valid.json"; sourceTree = SOURCE_ROOT; };
+		E45CC13E9A174219A0E25F17 /* coins-redemption-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "coins-redemption-valid.json"; path = "../contracts/testdata/api/coins-redemption-valid.json"; sourceTree = SOURCE_ROOT; };
+		CDD587A71EAC59C3AE23397C /* coins-wallet-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "coins-wallet-valid.json"; path = "../contracts/testdata/api/coins-wallet-valid.json"; sourceTree = SOURCE_ROOT; };
+		F4863C5172F791A452905EED /* community-guardian-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "community-guardian-valid.json"; path = "../contracts/testdata/api/community-guardian-valid.json"; sourceTree = SOURCE_ROOT; };
+		C19F5C11490B6350A2F51593 /* community-monthly-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "community-monthly-valid.json"; path = "../contracts/testdata/api/community-monthly-valid.json"; sourceTree = SOURCE_ROOT; };
+		25EC973C01ECA4700617BEF4 /* community-standing-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "community-standing-valid.json"; path = "../contracts/testdata/api/community-standing-valid.json"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2002,6 +2016,13 @@
 			54472D174F318DDA94D5787C,
 			C08EBAFD3E29D0D132D7B701,
 			D16343C0496AD4C75D78A85D,
+			D517D0679C18B523B821390D /* coins-ledger-valid.json */,
+			9D585E87986D4ED3AA44E7D7 /* coins-membership-valid.json */,
+			E45CC13E9A174219A0E25F17 /* coins-redemption-valid.json */,
+			CDD587A71EAC59C3AE23397C /* coins-wallet-valid.json */,
+			F4863C5172F791A452905EED /* community-guardian-valid.json */,
+			C19F5C11490B6350A2F51593 /* community-monthly-valid.json */,
+			25EC973C01ECA4700617BEF4 /* community-standing-valid.json */,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -2189,6 +2210,13 @@
 			6FE85F9C72166D9270797605 /* expected_public_reads.json in Resources */,
 			ED001D4B153262AEE07C1DB5 /* tolls.seed in Resources */,
 			48FD3D987DFD52C5A87A02BB /* operators.seed in Resources */,
+			0788210F7340AE7252702FE6 /* coins-ledger-valid.json in Resources */,
+			5E878E306EF5CFD3C34FD8A3 /* coins-membership-valid.json in Resources */,
+			6FE2E07D79E9983C55A69B74 /* coins-redemption-valid.json in Resources */,
+			4C3117AE3BD4BDEEBCEE8188 /* coins-wallet-valid.json in Resources */,
+			E1D542CB36EF9A26304D0459 /* community-guardian-valid.json in Resources */,
+			D41D9965F49F12A2FF6C66AD /* community-monthly-valid.json in Resources */,
+			6951E96F3F20586334226FB0 /* community-standing-valid.json in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		81B4DC0F6E7E97037B63B86E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 			1228440DDBCFF603473E79E6 /* Assets.xcassets in Resources */,

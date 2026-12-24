@@ -1037,14 +1037,15 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(price.waitForExistence(timeout: 10))
         reach(price, in: app)
         price.tap()
-        price.typeText("6199")
+        // The field keeps what is typed, as on Android: without the comma this is six thousand reais, which is refused.
+        price.typeText("6,199")
         app.swipeDown()
         let send = app.buttons["send-prices"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 10))
         send.tap()
         // The usual message waits a moment for the answer of the server, which never comes here.
         let leave = app.alerts.buttons[text("android.capture_back_community")].firstMatch
-        XCTAssertTrue(leave.waitForExistence(timeout: 30))
+        XCTAssertTrue(leave.waitForExistence(timeout: 30), "The usual message must tell that the price is kept")
         leave.tap()
         let done = app.buttons["coins.sent.done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 30), "Community must tell what the price did")
@@ -1079,7 +1080,13 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(understood.waitForNonExistence(timeout: 5))
         reach(join, in: invited)
         join.tap()
-        XCTAssertTrue(invited.staticTexts[text("android.coins_balance_label")].firstMatch.waitForExistence(timeout: 10))
+        // The system asks for the location before the joining, and "no" still joins (B-BR-COIN-01). It asks only once, so
+        // a simulator that answered before goes on without the question.
+        dismissSystemAlert(within: 10)
+        XCTAssertTrue(
+            invited.staticTexts[text("android.coins_balance_label")].firstMatch.waitForExistence(timeout: 10),
+            "Joining must open the wallet, whatever the answer about the location"
+        )
         capture(invited, "wallet-new")
 
         let full = try launchWithRecords(prefix: "dia-cheio", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestCoinsFullDay"])
