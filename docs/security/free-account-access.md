@@ -301,6 +301,40 @@ never to make a failing test pass. Executable mirror:
   login route has an explicit retirement verdict. Legacy key sign-up and
   existing provider linking remain compatible.
 
+## Server account data export (B-BR-EXP-01…10 / BUC-A04)
+
+The server can produce one JSON document with the data of one account (LGPD
+access right). It is off unless `ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`; while
+off, the routes do not exist. The signed contributor export of BUC-007
+(`privacy_requests`) is a separate record and does not change.
+
+- **EXP-01** Request, status and download need a live account session
+  (`family_id`, `access_token`). The owner always comes from the session. A
+  missing export and another account's export give the same `404`.
+- **EXP-02** An account has at most one open (`REQUESTED`) export. A request
+  while one is open returns it. A request open for more than one hour is
+  `FAILED` and no longer blocks a new one.
+- **EXP-03** An account can create at most 3 exports in any 24 hours (`429
+  account.export-limit`, `Retry-After`). Downloads have their own allowance.
+- **EXP-04** A worker job builds the document in pages and stores it in parts.
+  Memory does not grow with the size of the account.
+- **EXP-05** A ready document can be downloaded for 24 hours, then `410`. A
+  newer ready export removes the bytes of the older ones. The daily retention
+  run removes expired bytes, fails abandoned builds and removes request rows
+  older than 30 days.
+- **EXP-06** Deleting the account removes its export requests and bytes in the
+  same transaction. A build that is running then writes nothing more.
+- **EXP-07** Every answer is `no-store`.
+- **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
+  `forum`, `ledger`, `cloud`, `subscription`, `alerts`. Every query filters by
+  the owner. Fields are listed one by one.
+- **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
+  provider grants, push tokens, purchase tokens, key fingerprints, private
+  object keys, precise location and the data of other people.
+- **EXP-10** Each list holds at most 20 000 entries and the document at most
+  32 MiB. A list cut by a limit is named in `capped`. Data the document does
+  not carry is named in `not_included` and can be asked from support.
+
 ## Native iOS account data export
 
 The account export uses the active owner, session family and API origin. It gathers the available owner-scoped cloud, subscription, ledger, community, station, privacy and other private projections in one shareable JSON document. Each paginated route uses its server cursor. When a route is unavailable, incomplete or bounded before the end of the data, the export names that section and explains the limit. Fields are allowlisted and authentication credentials, proof material and precise capture data are excluded. The existing local JSON export remains available. The native share interface only receives data after the user requests the export.
