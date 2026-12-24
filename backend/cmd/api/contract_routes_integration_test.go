@@ -184,7 +184,7 @@ func TestEveryContractOperationAnswersAsDocumented(t *testing.T) {
 	ownerDSN, owner := migratedDatabase(t, "api_contract")
 	login := newRuntimeLogin(t, owner)
 	applyRuntimeScript(t, owner, login)
-	h, _ := startAPIProcess(t, login.dsn(t, ownerDSN), "ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true",
+	h, _ := startAPIProcess(t, login.dsn(t, ownerDSN), "ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_ACCOUNT_EXPORT_ENABLED=true",
 		"ANPFUEL_ADMIN_KEY_SHA256="+strings.Repeat("ab", 32), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN=https://admin.test.invalid")
 	document := contractDocument(t)
 

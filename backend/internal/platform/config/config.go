@@ -197,6 +197,8 @@ type Config struct {
 	StationClaimsEnabled bool
 	// ForumEnabled gates forum read endpoints, news collection and admin surface.
 	ForumEnabled bool
+	// AccountExportEnabled serves the account data export; default off.
+	AccountExportEnabled bool
 	// EnterpriseEnabled gates private organization surfaces; default off.
 	EnterpriseEnabled bool
 	// EnterpriseScheduledWorkEnabled: see enterprise_scheduled.go; default off.
@@ -334,6 +336,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("admin_configured", len(c.AdminKeyHashes) > 0),
 		slog.Bool("forum_enabled", c.ForumEnabled),
 		slog.Bool("alert_evaluation_enabled", c.AlertEvaluationEnabled),
+		slog.Bool("account_export_enabled", c.AccountExportEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
@@ -514,6 +517,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_DRIVER_ENABLED must be boolean")
 		}
 		cfg.DriverEnabled = enabled
+	}
+
+	if err := loadAccountExport(&cfg, getenv); err != nil {
+		return Config{}, err
 	}
 
 	if raw, present := getenv(keyForumEnabled); present {

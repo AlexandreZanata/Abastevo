@@ -12,6 +12,7 @@ const PERMISSIONS: Record<string, string> = {
   'accounts.read': 'Contas: consultar',
   'accounts.benefits': 'Contas: conceder e revogar benefícios',
   'accounts.badges': 'Contas: papéis públicos',
+  'accounts.names': 'Contas: redefinir nome público',
   'contributors.read': 'Contribuidores: consultar',
   'contributors.manage': 'Contribuidores: decidir e ocultar',
   'forum.read': 'Fórum: consultar',

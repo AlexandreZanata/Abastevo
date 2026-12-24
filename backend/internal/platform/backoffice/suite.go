@@ -1,6 +1,7 @@
 // Package backoffice composes the admin screens that cross modules: moderation
 // (B-BR-BO-20..23), station requests (B-BR-BO-30..37), the company list
-// (B-BR-EMP-686..689) and the pending counts.
+// (B-BR-EMP-686..689), the public-name reset (B-BR-BO-40..44) and the pending
+// counts.
 // Permissions, sessions and audit belong to the admin module.
 package backoffice
 
@@ -37,6 +38,7 @@ func (s Suite) RegisterRoutes(router chi.Router) {
 	router.Group(func(r chi.Router) {
 		r.Use(s.Admin.AdminMiddleware()...)
 		s.registerModeration(r)
+		s.registerNames(r)
 		s.registerStations(r)
 		if s.Companies {
 			s.registerCompanies(r)

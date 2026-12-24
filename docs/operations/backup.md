@@ -45,7 +45,8 @@ host's own disk:
 
 - **Daily:** CronJob [`abastevo-daily-backup`](../../infra/k8s/staging/daily-backup-cronjob.yaml)
   runs at 02:37 America/Cuiaba, before the registry sync. It writes
-  `pg_dump -Fc` of the database (owner DSN) and a tar of the private media
+  `pg_dump -Fc` of the database (owner DSN, without the account export documents
+  of `account_export_chunks`, which live 24 hours) and a tar of the private media
   hostPath into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
   dump with `pg_restore --list` and the tar with `tar -t`, writes and verifies
   `SHA256SUMS`, and only then renames it to `daily-<ts>`. Retention runs only

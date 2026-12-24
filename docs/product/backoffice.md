@@ -17,6 +17,7 @@ these permissions that the owner creates and edits.
 | `accounts.read` | [Account directory](admin-accounts.md), search and detail |
 | `accounts.benefits` | Granting and revoking tiers |
 | `accounts.badges` | Public staff badges |
+| `accounts.names` | Resetting the public name of an app account (BO-40) |
 | `contributors.read`, `contributors.manage` | Contributor queue; decisions, links and hiding |
 | `forum.read`, `forum.publish`, `forum.comments` | Editorial list and [agenda](forum/contract.md) (B-BR-FOR-20); writing, scheduling and publishing; pending comments |
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
@@ -130,6 +131,31 @@ BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
 `companies.read`; the commands need `companies.manage`. A suspension sends no
 message: the company sees the notice in its own panel, so tell the owner.
 
+### Public names
+
+- **BO-40** A person with `accounts.names` can reset the public name of an app
+  account that is not deleted, with a reason. The stored name is removed and
+  every public line that carried it shows the account alias: station comments
+  read it live, and the forum topics of that account signed with exactly that
+  name (ignoring case and repeated spaces) are signed again in the same
+  transaction: with the alias when it is a generated one, and with no signature
+  when it is a username the person chose, which topics never showed.
+- **BO-41** A reset is not a sanction. It sends no notice, blocks nothing and
+  does not end a session: the person may choose a name again, under the usual
+  [name rules](../security/free-account-access.md).
+- **BO-42** The removed name is personal data: the audit, the stored command
+  result and the answer never repeat it. The audit keeps who acted, the account,
+  the reason and that a name existed.
+- **BO-43** The reset, its forum lines and the audit commit together. A repeated
+  command returns the first answer; an account without a name, or a deleted one,
+  answers `409 account.no-public-name` and records nothing.
+- **BO-44** The command does not reach text the person typed elsewhere: a topic
+  signed with another name is moderated in the forum, and contributor and driver
+  profiles keep their own controls.
+
+`POST /v1/admin/accounts/{id}/public-name/reset` takes `{"reason": "..."}` and
+answers `{"account_id": "...", "alias": "..."}`.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
@@ -141,3 +167,4 @@ message: the company sees the notice in its own panel, so tell the owner.
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
 | BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |
+| BUC-BO-08 | Moderator | Opens an account, resets an offensive public name with a reason | missing permission 403, no name or deleted 409, unknown 404 |

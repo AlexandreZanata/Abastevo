@@ -10294,6 +10294,131 @@ paths:
           $ref: '#/components/responses/Gone'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/accounts/exports:
+    post:
+      summary: Request the data export of the caller account.
+      operationId: requestAccountExport
+      tags: [accounts]
+      security: []
+      description: >
+        Live account session in the JSON body. At most one export is open per
+        account: a request while one is open returns it with replayed true. At
+        most 3 exports that did not fail are created in any 24 hours. The routes exist only when
+        the account export is switched on (B-BR-EXP-01 to EXP-11).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string}
+      responses:
+        '202':
+          description: The open export.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExportAnswer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/accounts/exports/status:
+    post:
+      summary: Read one export of the caller account.
+      operationId: accountExportStatus
+      tags: [accounts]
+      security: []
+      description: >
+        Without export_id the latest export is returned. A missing export and
+        another account's export give the same 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string}
+                export_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The export.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExportAnswer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/accounts/exports/download:
+    post:
+      summary: Download one ready export of the caller account.
+      operationId: downloadAccountExport
+      tags: [accounts]
+      security: []
+      description: >
+        The answer is the JSON document, sent in parts, with its length and
+        its SHA-256 in X-Content-SHA256. An answer shorter than its length is
+        incomplete. Available for 24 hours after it is ready.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token, export_id]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string}
+                export_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The account data document.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExportDocument'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings:
     post:
       summary: Rate a station/fuel with 1-5 personal stars.
@@ -14312,6 +14437,69 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/admin/accounts/{id}/public-name/reset:
+    post:
+      tags:
+      - admin
+      summary: Remove the public name of an app account
+      description: >-
+        Needs `accounts.names`, X-Admin-CSRF, exact Origin, a reason and Idempotency-Key.
+        Public lines fall back to the account alias. Forum topics signed with the removed
+        name take a generated alias, or no signature when the alias is a chosen
+        username. No notice, block or sign-out. The removed name is never
+        answered or audited (B-BR-BO-40..44).
+      operationId: adminResetAccountPublicName
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '200':
+          description: The name was removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [account_id, alias]
+                properties:
+                  account_id: {type: string, format: uuid}
+                  alias: {type: string}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            `account.no-public-name` for a deleted account or one without a name;
+            `admin.conflict` for a reused Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/admin/role-assignments/{id}/revoke:
     post:
       tags:
@@ -15256,6 +15444,658 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/sources:
+    get:
+      tags:
+      - admin
+      summary: Publication sources and their collection state
+      description: >
+        Needs `forum.read`. The register of sources is small and is returned whole.
+      operationId: adminForumSources
+      responses:
+        '200':
+          description: Bounded answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumSourceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts:
+    get:
+      tags:
+      - admin
+      summary: Publications, newest first
+      description: >
+        Needs `forum.read`. Keyset paged by creation time; a limit above 50 is served as 50.
+      operationId: adminForumPosts
+      parameters:
+      - name: publication_state
+        in: query
+        schema: {$ref: '#/components/schemas/AdminForumPublicationState'}
+      - name: category
+        in: query
+        schema: {$ref: '#/components/schemas/ForumCategory'}
+      - name: kind
+        in: query
+        schema: {$ref: '#/components/schemas/ForumPostKind'}
+      - name: cursor
+        in: query
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Bounded answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPostPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+      - admin
+      summary: Write a draft
+      description: >
+        Needs `forum.publish`. Only an editorial text is written by hand. Draft and audit commit together; a repeated Idempotency-Key with the same body answers again without writing.
+      operationId: adminForumCreatePost
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumDraftRequest'
+      responses:
+        '201':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}:
+    get:
+      tags:
+      - admin
+      summary: One publication for review
+      description: >
+        Needs `forum.read`.
+      operationId: adminForumPost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Bounded answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPost'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}/edit:
+    post:
+      tags:
+      - admin
+      summary: Replace the text of a publication
+      description: >
+        Needs `forum.publish`. The body replaces every editable field: a field left out is cleared. The revision must still be the current one. A bulletin never changes.
+      operationId: adminForumEditPost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumEditRequest'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}/publish:
+    post:
+      tags:
+      - admin
+      summary: Publish the reviewed revision now
+      description: >
+        Needs `forum.publish`. Refused when the revision changed after review or the source may no longer be published.
+      operationId: adminForumPublishPost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumPublishRequest'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}/reject:
+    post:
+      tags:
+      - admin
+      summary: Reject a draft or candidate
+      description: >
+        Needs `forum.publish`. Also removes a waiting schedule.
+      operationId: adminForumRejectPost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumPostCommand'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}/hide:
+    post:
+      tags:
+      - admin
+      summary: Hide a publication
+      description: >
+        Needs `forum.publish`. `expected_revision` is accepted and not compared.
+      operationId: adminForumHidePost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumPostCommand'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}/unhide:
+    post:
+      tags:
+      - admin
+      summary: Show a hidden publication again
+      description: >
+        Needs `forum.publish`. `expected_revision` is accepted and not compared.
+      operationId: adminForumUnhidePost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumPostCommand'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/schedules:
+    get:
+      tags:
+      - admin
+      summary: Agenda of publications
+      description: >
+        Needs `forum.read` (B-BR-FOR-20). Every waiting or refused post, at most `limit`, and the latest 30 published ones.
+      operationId: adminForumAgenda
+      responses:
+        '200':
+          description: Bounded answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumAgenda'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}/schedule:
+    post:
+      tags:
+      - admin
+      summary: Approve a revision for a date
+      description: >
+        Needs `forum.publish` (B-BR-FOR-20). Also moves an existing date. The date is after now and at most one year ahead.
+      operationId: adminForumSchedulePost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumScheduleRequest'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumAgendaEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/posts/{id}/unschedule:
+    post:
+      tags:
+      - admin
+      summary: Take a publication off the agenda
+      description: >
+        Needs `forum.publish`. Answers `409 forum.not-scheduled` when nothing waits.
+      operationId: adminForumUnschedulePost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumDone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/comments:
+    get:
+      tags:
+      - admin
+      summary: Comments waiting for review, oldest first
+      description: >
+        Needs `forum.comments`. Never tells the account of the author.
+      operationId: adminForumPendingComments
+      parameters:
+      - name: cursor
+        in: query
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Bounded answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumCommentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/comments/{id}/publish:
+    post:
+      tags:
+      - admin
+      summary: Approve a comment
+      description: >
+        Needs `forum.comments`. The revision must still be the reviewed one.
+      operationId: adminForumPublishComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumCommentReview'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumComment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/forum/comments/{id}/reject:
+    post:
+      tags:
+      - admin
+      summary: Reject a comment
+      description: >
+        Needs `forum.comments`. The revision must still be the reviewed one.
+      operationId: adminForumRejectComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminForumCommentReview'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminForumComment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/driver/commands:
@@ -56327,7 +57167,7 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, usage.read, audit.read]}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, usage.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false
@@ -58235,6 +59075,60 @@ components:
       properties:
         provider_link:
           $ref: '#/components/schemas/ProviderLink'
+    AccountExportAnswer:
+      type: object
+      additionalProperties: false
+      required: [export, replayed]
+      properties:
+        export:
+          type: object
+          additionalProperties: false
+          required: [id, status, format, requested_at]
+          properties:
+            id: {type: string, format: uuid}
+            status: {type: string, enum: [REQUESTED, READY, FAILED, EXPIRED]}
+            format: {type: string, enum: [account-export-v1]}
+            requested_at: {type: string, format: date-time}
+            ready_at: {type: string, format: date-time}
+            expires_at: {type: string, format: date-time}
+            size_bytes: {type: integer, format: int64, minimum: 1, maximum: 33554432}
+            sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        replayed: {type: boolean}
+    AccountExportDocument:
+      type: object
+      additionalProperties: false
+      description: >
+        Each section holds named lists of at most 20000 entries. capped names
+        the lists that a bound cut; not_included names the personal data that
+        this format does not carry.
+      required: [format, account_id, generated_at, sections, capped, not_included]
+      properties:
+        format: {type: string, enum: [account-export-v1]}
+        account_id: {type: string, format: uuid}
+        generated_at: {type: string, format: date-time}
+        sections:
+          type: object
+          additionalProperties: false
+          required: [profile, sign_in_methods, contributor_links, forum, ledger, cloud, subscription, alerts]
+          properties:
+            profile: {$ref: '#/components/schemas/AccountExportSection'}
+            sign_in_methods: {$ref: '#/components/schemas/AccountExportSection'}
+            contributor_links: {$ref: '#/components/schemas/AccountExportSection'}
+            forum: {$ref: '#/components/schemas/AccountExportSection'}
+            ledger: {$ref: '#/components/schemas/AccountExportSection'}
+            cloud: {$ref: '#/components/schemas/AccountExportSection'}
+            subscription: {$ref: '#/components/schemas/AccountExportSection'}
+            alerts: {$ref: '#/components/schemas/AccountExportSection'}
+        capped: {type: array, items: {type: string}}
+        not_included: {type: array, items: {type: string}}
+    AccountExportSection:
+      type: object
+      additionalProperties:
+        type: array
+        maxItems: 20000
+        items:
+          type: object
+          additionalProperties: true
     ContributorBinding:
       description: Device contributor bound to a FREE account with dual proof (A04).
       type: object
@@ -59625,6 +60519,255 @@ components:
           items: {$ref: '#/components/schemas/PriceRankingArea'}
         next_cursor: {type: [string, 'null'], maxLength: 4096}
         generated_at: {type: string, format: date-time}
+    AdminForumPublicationState: {type: string, enum: [DRAFT, PENDING_REVIEW, PUBLISHED, REJECTED, REMOVED]}
+    AdminForumVisibility: {type: string, enum: [VISIBLE, HIDDEN]}
+    AdminForumRightsStatus: {type: string, enum: [PENDING, APPROVED, DENIED]}
+    AdminForumSourceKind: {type: string, enum: [ABASTEVO, GOVERNMENT, PUBLISHER, DATASET]}
+    AdminForumScheduleFormat: {type: string, enum: [NEWS, REPORT, ARTICLE]}
+    AdminForumPost:
+      description: The stored publication. Most names are capitalized, as the server has always sent them; `landing_route` is left out when empty.
+      type: object
+      additionalProperties: false
+      required: [ID, Kind, Category, Title, Excerpt, BodyText, SourceID, Source, SourceAttribution, CanonicalURL, ExternalID, AuthorAccountID, PublicAlias, SourcePublishedAt, SourceUpdatedAt, FirstPublishedAt, LocalCreatedAt, LocalUpdatedAt, FirstPublicationSeq, PublicationState, Visibility, Revision, CommentsEnabled, Correction, Region, FuelProduct, StationID, RightsSnapshot, LikeCount, DislikeCount, BulletinKey, BulletinGroupKey, BulletinProvenance, SupersedesPostID]
+      properties:
+        ID: {type: string, format: uuid}
+        Kind: {$ref: '#/components/schemas/ForumPostKind'}
+        Category: {$ref: '#/components/schemas/ForumCategory'}
+        Title: {type: string}
+        Excerpt: {type: string}
+        BodyText: {type: string}
+        SourceID: {type: string}
+        Source: {anyOf: [{$ref: '#/components/schemas/AdminForumPostSource'}, {type: 'null'}]}
+        SourceAttribution: {anyOf: [{$ref: '#/components/schemas/AdminForumPostAttribution'}, {type: 'null'}]}
+        CanonicalURL: {type: string}
+        ExternalID: {type: string}
+        AuthorAccountID: {type: string}
+        PublicAlias: {type: [string, 'null']}
+        SourcePublishedAt: {type: [string, 'null'], format: date-time}
+        SourceUpdatedAt: {type: [string, 'null'], format: date-time}
+        FirstPublishedAt: {type: [string, 'null'], format: date-time}
+        LocalCreatedAt: {type: string, format: date-time}
+        LocalUpdatedAt: {type: string, format: date-time}
+        FirstPublicationSeq: {type: integer, minimum: 0}
+        PublicationState: {$ref: '#/components/schemas/AdminForumPublicationState'}
+        Visibility: {$ref: '#/components/schemas/AdminForumVisibility'}
+        Revision: {type: integer, minimum: 1}
+        CommentsEnabled: {type: boolean}
+        Correction: {type: [string, 'null']}
+        Region: {anyOf: [{$ref: '#/components/schemas/AdminForumRegion'}, {type: 'null'}]}
+        FuelProduct: {type: [string, 'null']}
+        StationID: {type: [string, 'null']}
+        landing_route: {type: string}
+        RightsSnapshot: {type: [string, 'null']}
+        LikeCount: {type: integer, minimum: 0}
+        DislikeCount: {type: integer, minimum: 0}
+        BulletinKey: {type: [string, 'null']}
+        BulletinGroupKey: {type: [string, 'null']}
+        BulletinProvenance: {anyOf: [{$ref: '#/components/schemas/ForumBulletinProvenance'}, {type: 'null'}]}
+        SupersedesPostID: {type: [string, 'null'], format: uuid}
+    AdminForumPostSource:
+      type: object
+      additionalProperties: false
+      required: [ID, Code, Name, Kind, OriginURL, FetchURL, FetchFormat, CollectionEnabled, PublicationEnabled, RightsStatus, TitleAllowed, ExcerptAllowed, ImageAllowed, TermsURL, TermsSHA256, CheckedAt, ReviewExpiresAt, Attribution]
+      properties:
+        ID: {type: string, format: uuid}
+        Code: {type: string}
+        Name: {type: string}
+        Kind: {$ref: '#/components/schemas/AdminForumSourceKind'}
+        OriginURL: {type: string}
+        FetchURL: {type: string}
+        FetchFormat: {type: string}
+        CollectionEnabled: {type: boolean}
+        PublicationEnabled: {type: boolean}
+        RightsStatus: {$ref: '#/components/schemas/AdminForumRightsStatus'}
+        TitleAllowed: {type: boolean}
+        ExcerptAllowed: {type: boolean}
+        ImageAllowed: {type: boolean}
+        TermsURL: {type: string}
+        TermsSHA256: {type: string}
+        CheckedAt: {type: [string, 'null'], format: date-time}
+        ReviewExpiresAt: {type: [string, 'null'], format: date-time}
+        Attribution: {type: string}
+    AdminForumPostAttribution:
+      type: object
+      additionalProperties: false
+      required: [Name, URL, LicenseURL, Attribution]
+      properties:
+        Name: {type: string}
+        URL: {type: string}
+        LicenseURL: {type: [string, 'null']}
+        Attribution: {type: string}
+    AdminForumRegion:
+      type: object
+      additionalProperties: false
+      required: [UF, MunicipalityIBGE]
+      properties:
+        UF: {type: string}
+        MunicipalityIBGE: {type: [integer, 'null']}
+    AdminForumPostPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AdminForumPost'}}
+        next_cursor: {type: [string, 'null']}
+    AdminForumSource:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, kind, origin_url, collection_enabled, publication_enabled, rights_status, title_allowed, excerpt_allowed, image_allowed, terms_url, terms_sha256, attribution, checkpoint_failures]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name: {type: string}
+        kind: {$ref: '#/components/schemas/AdminForumSourceKind'}
+        origin_url: {type: string}
+        fetch_url: {type: string}
+        fetch_format: {type: string}
+        collection_enabled: {type: boolean}
+        publication_enabled: {type: boolean}
+        rights_status: {$ref: '#/components/schemas/AdminForumRightsStatus'}
+        title_allowed: {type: boolean}
+        excerpt_allowed: {type: boolean}
+        image_allowed: {type: boolean}
+        terms_url: {type: string}
+        terms_sha256: {type: string}
+        checked_at: {type: string, format: date-time}
+        review_expires_at: {type: string, format: date-time}
+        attribution: {type: string}
+        checkpoint_failures: {type: integer, minimum: 0}
+        checkpoint_etag: {type: string}
+        checkpoint_last_modified: {type: string}
+        checkpoint_last_status: {type: string}
+        checkpoint_last_success_at: {type: string, format: date-time}
+    AdminForumSourceList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AdminForumSource'}}
+    AdminForumAgendaEntry:
+      type: object
+      additionalProperties: false
+      required: [post_id, title, kind, category, landing_route, format, publish_at, state, failure_code, approved_revision, revision, publication_state, visibility, published_at]
+      properties:
+        post_id: {type: string, format: uuid}
+        title: {type: string}
+        kind: {$ref: '#/components/schemas/ForumPostKind'}
+        category: {$ref: '#/components/schemas/ForumCategory'}
+        landing_route: {type: string}
+        format: {$ref: '#/components/schemas/AdminForumScheduleFormat'}
+        publish_at: {type: string, format: date-time}
+        state: {type: string, enum: [SCHEDULED, PUBLISHED, FAILED]}
+        failure_code: {type: string}
+        approved_revision: {type: integer, minimum: 1}
+        revision: {type: integer, minimum: 1}
+        publication_state: {$ref: '#/components/schemas/AdminForumPublicationState'}
+        visibility: {$ref: '#/components/schemas/AdminForumVisibility'}
+        published_at: {type: [string, 'null'], format: date-time}
+    AdminForumAgenda:
+      type: object
+      additionalProperties: false
+      required: [waiting, published, limit]
+      properties:
+        waiting: {type: array, items: {$ref: '#/components/schemas/AdminForumAgendaEntry'}}
+        published: {type: array, items: {$ref: '#/components/schemas/AdminForumAgendaEntry'}}
+        limit: {type: integer, minimum: 1}
+    AdminForumComment:
+      type: object
+      additionalProperties: false
+      required: [id, post_id, public_alias, body_text, revision, publication_state, visibility, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        post_id: {type: string, format: uuid}
+        parent_id: {type: string, format: uuid}
+        public_alias: {type: string}
+        body_text: {type: string}
+        revision: {type: integer, minimum: 1}
+        publication_state: {$ref: '#/components/schemas/AdminForumPublicationState'}
+        visibility: {$ref: '#/components/schemas/AdminForumVisibility'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        published_at: {type: string, format: date-time}
+    AdminForumCommentPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AdminForumComment'}}
+        next_cursor: {type: [string, 'null']}
+    AdminForumDone:
+      type: object
+      additionalProperties: false
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+    AdminForumDraftRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, category, title, source_id, reason]
+      properties:
+        kind: {type: string, enum: [EDITORIAL]}
+        category: {$ref: '#/components/schemas/ForumCategory'}
+        title: {type: string, maxLength: 120, minLength: 1}
+        excerpt: {type: string, maxLength: 400}
+        body_text: {type: string, maxLength: 4000}
+        source_id: {type: string, format: uuid}
+        canonical_url: {type: string}
+        fuel_product: {type: [string, 'null']}
+        region_uf: {type: [string, 'null']}
+        region_municipality_ibge: {type: [integer, 'null']}
+        station_id: {type: [string, 'null']}
+        landing_route: {type: [string, 'null'], maxLength: 120}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminForumEditRequest:
+      type: object
+      additionalProperties: false
+      required: [title, category, expected_revision, reason]
+      properties:
+        title: {type: string, maxLength: 120, minLength: 1}
+        excerpt: {type: string, maxLength: 400}
+        body_text: {type: string, maxLength: 4000}
+        category: {$ref: '#/components/schemas/ForumCategory'}
+        expected_revision: {type: integer, minimum: 1}
+        comments_enabled: {type: boolean}
+        correction: {type: [string, 'null']}
+        fuel_product: {type: [string, 'null']}
+        region_uf: {type: [string, 'null']}
+        region_municipality_ibge: {type: [integer, 'null']}
+        station_id: {type: [string, 'null']}
+        landing_route: {type: [string, 'null'], maxLength: 120}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminForumPublishRequest:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, reason]
+      properties:
+        expected_revision: {type: integer, minimum: 1}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminForumPostCommand:
+      description: On reject, a revision above zero must still be the current one.
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        expected_revision: {type: integer, minimum: 0}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminForumCommentReview:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, reason]
+      properties:
+        expected_revision: {type: integer, minimum: 1}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminForumScheduleRequest:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, publish_at, format, reason]
+      properties:
+        expected_revision: {type: integer, minimum: 1}
+        publish_at: {type: string, format: date-time}
+        format: {$ref: '#/components/schemas/AdminForumScheduleFormat'}
+        reason: {type: string, minLength: 10, maxLength: 500}
     ForumCategory:
       type: string
       description: Primary editorial/topic category code.

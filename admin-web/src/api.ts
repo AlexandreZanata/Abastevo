@@ -116,6 +116,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.conflict': 'Os dados mudaram ou já existem. Atualize e tente de novo.',
   'admin.forbidden': 'Seu cargo não permite esta ação.',
   'admin.not-found': 'Recurso não encontrado.',
+  'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
   'entitlement.account-ineligible': 'Conta suspensa, excluída ou inexistente.',
@@ -269,6 +270,14 @@ export class AdminApi {
 
   async getAccount(accountId: string): Promise<AccountDetail> {
     return this.request<AccountDetail>('GET', `/v1/admin/accounts/${encodeURIComponent(accountId)}`);
+  }
+
+  async resetPublicName(accountId: string, reason: string): Promise<{ account_id: string; alias: string }> {
+    return this.request<{ account_id: string; alias: string }>(
+      'POST',
+      `/v1/admin/accounts/${encodeURIComponent(accountId)}/public-name/reset`,
+      { body: { reason } },
+    );
   }
 
   async createGrant(accountId: string, input: CreateGrantInput): Promise<GrantResult> {

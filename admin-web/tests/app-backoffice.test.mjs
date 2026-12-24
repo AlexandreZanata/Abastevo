@@ -319,3 +319,51 @@ test('a part of the first screen that fails says so and the rest stays', async (
   assert.notEqual(page.byId('overview-month-error').textContent, '');
   assert.equal(page.byId('overview-visits').textContent, '—');
 });
+
+// BO-40, BO-42: a moderator removes a public name from the account page.
+const named = (extra) => ({ account_id: id(8), alias: 'aaaa-1111-aaaa', status: 'active', created_at: '2026-12-16T12:00:00Z', ...extra });
+
+async function openAccount(permissions, sent) {
+  let name = 'Synthetic Rude Name';
+  const page = await open('/admin/accounts/', (input, init) => {
+    if (input.endsWith('/public-name/reset')) {
+      sent.push([input, init.method, JSON.parse(init.body)]);
+      name = '';
+      return jsonResponse(200, { account_id: id(8), alias: 'aaaa-1111-aaaa' });
+    }
+    const account = named(name === '' ? {} : { display_name: name });
+    return jsonResponse(200, input.endsWith(id(8)) ? { ...account, grants: [], paid: { state: 'NONE', valid_until: null } } : { items: [account], next_cursor: '' });
+  }, { who: { owner: false, member_name: 'Eva', permissions } });
+  page.byId('search-q').value = 'aaaa';
+  page.byId('search-form').dispatch('submit');
+  await settle();
+  await press(page.byId('results'), 'Synthetic Rude Name');
+  return page;
+}
+
+test('a public name is reset with a reason and the alias shows again', async () => {
+  const sent = [];
+  const page = await openAccount(['accounts.read', 'accounts.names'], sent);
+  assert.equal(page.byId('name-section').hidden, false);
+  assert.equal(page.byId('name-panel').hidden, false);
+  page.byId('name-reason').value = 'short';
+  page.byId('name-form').dispatch('submit');
+  await settle();
+  assert.match(page.byId('name-error').textContent, /10/);
+  assert.deepEqual(sent, []);
+  page.byId('name-reason').value = 'synthetic offensive name';
+  page.byId('name-form').dispatch('submit');
+  await settle();
+  assert.deepEqual(sent, [[`/v1/admin/accounts/${id(8)}/public-name/reset`, 'POST', { reason: 'synthetic offensive name' }]]);
+  assert.equal(page.byId('detail-alias').textContent, 'aaaa-1111-aaaa');
+  assert.equal(page.byId('name-panel').hidden, true);
+  assert.match(page.byId('name-success').textContent, /apelido/);
+  assert.equal(page.byId('name-reason').value, '');
+});
+
+test('without accounts.names the reset is not offered', async () => {
+  const sent = [];
+  const page = await openAccount(['accounts.read', 'accounts.badges'], sent);
+  assert.equal(page.byId('name-section').hidden, true);
+  assert.deepEqual(sent, []);
+});

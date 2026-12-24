@@ -63,6 +63,8 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
   consumption after a correct code. Wrong guesses against a suspended
   account keep the generic verdict and use the same attempt budget as other
   guesses. Deleted accounts have no bound address or public display name.
+- A moderator can remove a public name ([backoffice](../product/backoffice.md),
+  B-BR-BO-40). The alias shows again and the person may choose another name.
 - An active session can change the public name. Adding or replacing the
   single recovery address requires a login family at most 600 seconds old
   and a valid email code. A bound address owned by another account cannot
@@ -298,6 +300,49 @@ never to make a failing test pass. Executable mirror:
 - Versioning: new account routes and fields are additive. The old email
   login route has an explicit retirement verdict. Legacy key sign-up and
   existing provider linking remain compatible.
+
+## Server account data export (B-BR-EXP-01…11 / BUC-A04)
+
+The server can produce one JSON document with the data of one account (LGPD
+access right). It is off unless `ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`; while
+off, the routes do not exist. The signed contributor export of BUC-007
+(`privacy_requests`) is a separate record and does not change.
+
+- **EXP-01** Request, status and download need a live account session
+  (`family_id`, `access_token`). The owner always comes from the session. A
+  missing export and another account's export give the same `404`.
+- **EXP-02** An account has at most one open (`REQUESTED`) export. A request
+  while one is open returns it. A request open for more than one hour is
+  `FAILED`: the status says so from then on, it is not built any more and it no
+  longer blocks a new one.
+- **EXP-03** An account can create at most 3 exports in any 24 hours (`429
+  account.export-limit`, `Retry-After`). A `FAILED` one does not count: only the
+  server can fail a build. Downloads have their own allowance.
+- **EXP-04** A worker job builds the document in pages and stores it in parts.
+  Memory does not grow with the size of the account.
+- **EXP-05** A ready document can be downloaded for 24 hours, then `410`. A
+  newer ready export removes the bytes of the older ones. The daily retention
+  run removes expired bytes, fails abandoned builds and removes request rows
+  older than 30 days.
+- **EXP-06** Deleting the account removes its export requests and bytes in the
+  same transaction. A build that is running then writes nothing more.
+- **EXP-07** Every answer is `no-store`.
+- **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
+  `forum`, `ledger`, `cloud`, `subscription`, `alerts`. Every query filters by
+  the owner. Fields are listed one by one. A contributor identity that another
+  account also held gives only the observations received since this account
+  took it over.
+- **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
+  provider grants, push tokens, purchase tokens, key fingerprints, private
+  object keys, precise location and the data of other people.
+- **EXP-10** Each list holds at most 20 000 entries and the document at most
+  32 MiB. A list cut by a limit is named in `capped`. Data the document does
+  not carry is named in `not_included` and can be asked from support.
+- **EXP-11** A download is not cut by the request time limit: a write may wait
+  up to 2 minutes for the client, enough to drain a full send buffer on a slow
+  link, and each part is read within 10 seconds. If the bytes are removed or the account is deleted
+  meanwhile, the answer ends shorter than its declared length, so it is never
+  taken for a complete document.
 
 ## Native iOS account data export
 
