@@ -12,9 +12,10 @@ import (
 )
 
 // B-BR-COIN-18: only the program, its review, the Premium that it pays and the
-// owner's own data export (B-BR-COIN-20) read a coin. Trust, moderation, consensus, community and every ranking stay
-// without a query of the coin tables and without an import of this module. A
-// new reader fails here until somebody adds it on purpose.
+// owner's own data export (B-BR-COIN-20) read a coin. Trust, moderation,
+// consensus, community and every ranking stay without a query of the coin
+// tables and without an import of this module. A new reader fails here until
+// somebody adds it on purpose.
 func TestNobodyElseReadsACoin(t *testing.T) {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
