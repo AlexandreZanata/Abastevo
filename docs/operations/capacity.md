@@ -195,32 +195,8 @@ disk, because the page cache counts against the limit. It has 1 GiB and
 `GOMEMLIMIT=640MiB` since 2026-12-22.
 
 Photo checks run in a [lane of their own](monitoring.md#worker-process), still
-one at a time, so one can now run while a long general job does. Memory of the
-jobs that can run at the same moment, each measured alone on 2026-12-23 on a
-development computer with `GOMAXPROCS=1` and `GOMEMLIMIT=640MiB`:
-
-| Job | Peak |
-|---|---|
-| Photo check, worst accepted file (12 megapixels, four colour channels) | 229 MiB allocated, up to 184 MiB of heap at once. A 12 megapixel phone photo allocates about 38 MiB |
-| Portal rebuild, national size (152 000 pages, no price history series) | 636 MiB anonymous; the container also reached 1 GiB with page cache, without a kill |
-| Export build, same size | 323 MiB anonymous |
-| ANP history import | 83 MiB |
-| Weekly ANP import | not measured |
-
-The total was **not** measured. The separate peaks add up to 1 226 MiB without
-the weekly import, more than the 1 GiB limit; the rebuild and the export could
-already meet before, and the photo check could already meet either. New is a
-photo check beside a general job. After the release, watch the memory of the
-worker container and its restart count; an `OOMKilled` worker means the limit
-has to go up.
-
-Progressive photos are refused: a single-scan file passed every check and cost
-595 MiB of allocation and 320 MiB of heap.
-
-| Resource | Sum |
-|---|---|
-| Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
-| Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
+one at a time. So do the export build, the portal rebuild and the ANP history
+import, so all four can run at the same moment.
 
 A national-size build (45,700 stations, 152,000 pages, the production export
 window of 12 weeks, 299,520 prices) measured on 2026-12-24 on a loaded
@@ -239,6 +215,31 @@ smaller than the spread between runs. The page cache filled the whole limit
 in every run, so the memory figure to judge is the unreclaimable one, at most
 70% of the limit here. Run it again with `history_measure_test.go` (build tag
 `measure`, in the enterprise export jobs).
+
+Peak of each of those jobs, each measured alone with `GOMAXPROCS=1` and
+`GOMEMLIMIT=640MiB` on a development computer:
+
+| Job | Peak |
+|---|---|
+| Photo check, worst accepted file (12 megapixels, four colour channels) | 229 MiB allocated, up to 184 MiB of heap at once. A 12 megapixel phone photo allocates about 38 MiB |
+| Portal rebuild, national size (152 000 pages) | 637 to 719 MiB unreclaimable (table above); the container also reached 1 GiB with page cache, without a kill |
+| Export build, same size | 637 MiB unreclaimable (table above). An earlier figure of 323 MiB came from a window of 5 weeks; production exports 12 |
+| ANP history import | 83 MiB |
+| Weekly ANP import | not measured |
+
+The total was **not** measured. The separate peaks add up to 1 541 to 1 623 MiB
+without the weekly import, above the 1 GiB limit. One process shares one heap, so
+the real total can be lower than that sum, but nothing proves that it fits. After
+the release, watch the memory of the worker container and its restart count; an
+`OOMKilled` worker means the limit has to go up.
+
+Progressive photos are refused: a single-scan file passed every check and cost
+595 MiB of allocation and 320 MiB of heap.
+
+| Resource | Sum |
+|---|---|
+| Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
+| Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
 
 The deploy agent changes images only: apply a new limit with `kubectl patch`.
 The namespace quota (8 CPU, 8 GiB of limits) must hold the old and the new API
