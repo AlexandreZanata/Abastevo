@@ -80,7 +80,7 @@ func auditorRouter(t *testing.T, fx deviceFixtureState) (chi.Router, *jobs.Dispa
 	runtimeAccounts := *fx.accounts
 	runtimeAccounts.Store = accountpg.NewPGStore(fx.f.Runtime)
 	options := enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{67}, 32), Pool: fx.f.Runtime, Accounts: &runtimeAccounts,
-		DocumentStorage: &documents, ExportStorage: exportStorageConfig(t), ExportFormats: []exportapp.Format{syntheticExportRows{}, syntheticPlanRows{}}}
+		DocumentStorage: &documents, ScheduledWork: true, ExportStorage: exportStorageConfig(t), ExportFormats: []exportapp.Format{syntheticExportRows{}, syntheticPlanRows{}}}
 	router := chi.NewRouter()
 	if err := enterprisesuite.Register(router, options); err != nil {
 		t.Fatal(err)
@@ -273,6 +273,8 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/access",
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/content",
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/read",
+	"/v1/orgs/{org_id}/reports/schedules/list",
+	"/v1/orgs/{org_id}/reports/schedules/save",
 	"/v1/orgs/{org_id}/settings/history",
 	"/v1/orgs/{org_id}/settings/places/list",
 	"/v1/orgs/{org_id}/settings/read",
@@ -285,11 +287,13 @@ var auditorPositiveRoutes = []string{
 }
 
 // The only positive AUDITOR write routes: the export request (an audited
-// read-derived job) and the personal ownership consent (EDR-166).
+// read-derived job), its recurring form, the report schedule (B-BR-EMP-858,
+// EDR-453), and the personal ownership consent (EDR-166).
 var auditorPositiveWrites = []string{
 	"/v1/orgs/{org_id}/ownership-transfer/accept",
 	"/v1/orgs/{org_id}/ownership-transfer/cancel",
 	"/v1/orgs/{org_id}/reports/exports/request",
+	"/v1/orgs/{org_id}/reports/schedules/save",
 }
 
 // B-BR-EMP-247, BUC-EMP-126, EDR-166: the AUDITOR on every routed normal
@@ -477,6 +481,14 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if raw, err := base64.StdEncoding.DecodeString(file["content_base64"].(string)); err != nil || string(raw) != "row_id,value_centavos\n1,100\n2,200\n" {
 		t.Fatal("auditor export content", err)
 	}
+	// B-BR-EMP-858: a schedule is a recurring export under the same rights.
+	if scheduled := call("/v1/orgs/{org_id}/reports/schedules/save", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "CREATE",
+		"report_kind": "rpt.period_summary.pdf", "cadence": "WEEKLY", "recipient_membership_ids": []string{auditor.member}}, 200, "", ""); scheduled["schedule"].(map[string]any)["owner_membership_id"] != auditor.member {
+		t.Fatal("auditor schedule owner")
+	}
+	if mine := call("/v1/orgs/{org_id}/reports/schedules/list", map[string]any{}, 200, "", "")["schedules"].([]any); len(mine) != 1 {
+		t.Fatal("auditor schedule list", len(mine))
+	}
 	var issued, delivered int
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE stage='ISSUED'),count(*) FILTER(WHERE stage='SERVED') FROM org_sensitive_access_events WHERE category='EXPORT_FILE' AND membership_id=$1`, auditor.member).Scan(&issued, &delivered); err != nil || issued != 1 || delivered != 1 {
 		t.Fatal("auditor export download not recorded once per stage", issued, delivered)
@@ -545,7 +557,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 306 || positive != 50 || denied != 256 {
+	if len(routes) != 308 || positive != 52 || denied != 256 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

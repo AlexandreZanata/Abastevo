@@ -11320,7 +11320,8 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-858 — Who manages a schedule.** Creating one needs `rpt.export.run`
   and the read permission of the report, both for the whole company; the creator
   owns it. It has 1 to 10 recipients, active members who hold the same rights
-  now; a recipient without them refuses the whole request. A company keeps at
+  now; a recipient without them refuses the whole request. An `AUDITOR` holds
+  `rpt.export.run`, so may schedule what they may export. A company keeps at
   most 20 schedules that are not ended. `OWNER` and `ADMIN` see every schedule
   and may pause or end it; other members see and change their own; only its
   owner resumes it. While the switch of B-BR-EMP-850 is off, or private storage
