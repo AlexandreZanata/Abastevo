@@ -198,7 +198,7 @@ func (q *Queries) EraseLedgerRecords(ctx context.Context, accountID pgtype.UUID)
 const eraseLedgerRecordsBatch = `-- name: EraseLedgerRecordsBatch :execrows
 UPDATE ledger_records SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id=$1::uuid AND (dataset,id) IN (
- SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=$1::uuid AND NOT r.deleted LIMIT $2::int)
+ SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=$1::uuid AND NOT r.deleted ORDER BY r.dataset,r.id LIMIT $2::int)
 `
 
 type EraseLedgerRecordsBatchParams struct {

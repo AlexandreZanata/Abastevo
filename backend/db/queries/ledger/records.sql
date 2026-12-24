@@ -152,7 +152,7 @@ SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE;
 -- name: EraseLedgerRecordsBatch :execrows
 UPDATE ledger_records SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id=sqlc.arg(account_id)::uuid AND (dataset,id) IN (
- SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=sqlc.arg(account_id)::uuid AND NOT r.deleted LIMIT sqlc.arg(row_limit)::int);
+ SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=sqlc.arg(account_id)::uuid AND NOT r.deleted ORDER BY r.dataset,r.id LIMIT sqlc.arg(row_limit)::int);
 
 -- name: PurgeLedgerOperationsBatch :execrows
 DELETE FROM ledger_operations WHERE account_id=sqlc.arg(account_id)::uuid AND operation_id IN (
