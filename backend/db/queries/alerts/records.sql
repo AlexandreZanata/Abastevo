@@ -41,7 +41,7 @@ INSERT INTO alert_operations(account_id,operation_id,payload_hash,receipt) VALUE
 
 -- Delivered items only (B-BR-PR34).
 -- name: ListInbox :many
-SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND dispatched_at IS NOT NULL ORDER BY dispatched_at DESC,inbox_id DESC LIMIT $2;
+SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND dispatched_at IS NOT NULL AND NOT payload ? 'retired' ORDER BY dispatched_at DESC,inbox_id DESC LIMIT $2;
 
 -- name: ListRules :many
 SELECT rule_id,revision,enabled,payload FROM alert_rules WHERE account_id=$1 AND NOT deleted ORDER BY rule_id;
@@ -191,15 +191,31 @@ DELETE FROM alert_inbox WHERE account_id=$1;
 -- name: PurgeAlertOperations :exec
 DELETE FROM alert_operations WHERE account_id=$1;
 
--- Retention (B-BR-PR34): one batch of the oldest items past the horizon.
+-- Retention (B-BR-PR34): one batch of the oldest items past the horizon. A
+-- delivered community item whose price still stands stays as what was already
+-- said: out of the inbox and looked at again one retention later.
 -- name: PurgeInbox :one
 WITH doomed AS (
- SELECT account_id,inbox_id FROM alert_inbox WHERE created_at<=sqlc.arg(cutoff)::timestamptz
+ SELECT account_id,inbox_id,rule_id,payload,dispatched_at,created_at FROM alert_inbox WHERE created_at<=sqlc.arg(cutoff)::timestamptz
  ORDER BY created_at LIMIT sqlc.arg(row_limit)::int FOR UPDATE SKIP LOCKED
+), standing AS (
+ SELECT d.account_id,d.inbox_id FROM doomed d
+ JOIN alert_rules r ON r.account_id=d.account_id AND r.rule_id=d.rule_id AND NOT r.deleted
+  AND r.content_revision::text=split_part(d.payload->>'series','|',2)
+ WHERE d.dispatched_at IS NOT NULL AND d.payload->>'ended' IS DISTINCT FROM 'true'
+  AND ((d.payload->>'until')::timestamptz>sqlc.arg(now)::timestamptz OR EXISTS(
+   SELECT 1 FROM community_current_prices p WHERE p.station_id=(d.payload->>'station_id')::uuid
+    AND p.fuel_product=d.payload->>'fuel' AND p.unit=d.payload->>'unit' AND p.condition_kind=d.payload->>'condition'
+    AND p.qualifier_key=d.payload->>'qualifier' AND p.amount_milli_brl=(d.payload->>'milli')::bigint
+    AND p.availability='AVAILABLE' AND p.expires_at>sqlc.arg(now)::timestamptz))
+), kept AS (
+ UPDATE alert_inbox a SET created_at=sqlc.arg(now)::timestamptz,payload=a.payload||'{"retired":true}'
+ FROM standing s WHERE a.account_id=s.account_id AND a.inbox_id=s.inbox_id
 ), gone AS (
- DELETE FROM alert_inbox a USING doomed d WHERE a.account_id=d.account_id AND a.inbox_id=d.inbox_id RETURNING a.created_at
+ DELETE FROM alert_inbox a USING doomed d WHERE a.account_id=d.account_id AND a.inbox_id=d.inbox_id
+  AND NOT EXISTS(SELECT 1 FROM standing s WHERE s.account_id=d.account_id AND s.inbox_id=d.inbox_id)
 )
-SELECT count(*) AS purged, min(created_at)::timestamptz AS oldest FROM gone;
+SELECT count(*) AS purged, min(created_at)::timestamptz AS oldest FROM doomed;
 
 -- Fan-out (B-BR-PR37): one page of the enabled rules of every account.
 -- name: ScanRules :many

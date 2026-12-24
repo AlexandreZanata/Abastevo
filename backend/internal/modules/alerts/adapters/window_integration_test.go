@@ -130,3 +130,50 @@ func TestDeliveredReportDoesNotReturnThroughAnUndeliveredItem(t *testing.T) {
 		})
 	}
 }
+
+// B-BR-PR34: retention does not forget what was said of a price that stands.
+func TestRetentionDoesNotRepeatAStandingPrice(t *testing.T) {
+	for name, every := range map[string]int{"evaluated daily": 1, "evaluated after five weeks": 35} {
+		t.Run(name, func(t *testing.T) {
+			pool := freshDB(t)
+			owner, station := newAccount(t, pool), newStation(t, pool)
+			store := NewStore(pool)
+			now := alertEvaluationTime()
+			day := func(d int) time.Time { return now.AddDate(0, 0, d) }
+			rule := saveRule(t, store, owner, 0, []string{station}, threshold("community", "STANDARD", 6200))
+			purge := func(at time.Time) {
+				t.Helper()
+				if _, _, err := store.PurgeInbox(context.Background(), at, 500); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for d := range 71 {
+				insertCommunityPrice(t, pool, station, "ETHANOL", "L", 6000, "STANDARD", day(d), true)
+				if d%every == 0 {
+					pass(t, store, owner, rule, day(d))
+				}
+				purge(day(d))
+				if d == 31 {
+					if rows, err := store.ListInbox(context.Background(), owner, 100); err != nil || len(rows) != 0 {
+						t.Fatalf("listed after retention %+v %v", rows, err)
+					}
+				}
+			}
+			var items, dispatched int
+			count := func() {
+				t.Helper()
+				if err := pool.QueryRow(context.Background(), "SELECT count(*), count(*) FILTER (WHERE dispatched_at>$1) FROM alert_inbox", day(0)).Scan(&items, &dispatched); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if count(); items != 1 || dispatched != 0 {
+				t.Fatalf("items %d, repeated %d", items, dispatched)
+			}
+			// Once the price is gone, so is the item.
+			purge(day(110))
+			if count(); items != 0 {
+				t.Fatalf("items %d after the price lapsed", items)
+			}
+		})
+	}
+}
