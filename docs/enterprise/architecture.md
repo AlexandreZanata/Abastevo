@@ -887,9 +887,9 @@ distinct from unsupported content.
 
 Default budgets are image 5 MiB, PDF 10 MiB and XML 1 MiB. The configured
 synthetic C1 adapter reuses strict JPEG structure/dimension validation and
-full decode, without sanitizing or re-encoding the original. Full decodes run
-one at a time per process: a progressive four-component image at the 12 MP cap
-needs about 240 MB while it decodes. PNG, PDF and XML
+full decode, without sanitizing or re-encoding the original. Progressive frames
+are refused. Full decodes run one at a time per process: a four-component image
+at the 12 MP cap needs more than 100 MB while it decodes. PNG, PDF and XML
 are refused by that inspector. Their reviewed format/active-content inspectors
 and safety-job state remain in EMP-DOC-014; a declared MIME or READY flag
 alone never enables an unconfigured format.

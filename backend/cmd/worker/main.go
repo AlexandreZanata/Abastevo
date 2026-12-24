@@ -596,6 +596,9 @@ func run() error {
 			return false, nil
 		},
 	}
+	var flushConsensusShadow func()
+	recomputePorts.Shadow, flushConsensusShadow = consensusShadow(cfg.ConsensusShadow, modStore, logger)
+	defer flushConsensusShadow()
 	// PAY-19: verified payment runtime on its own serial slot. Provider
 	// clients exist only for maintenance-ready channels; pending events
 	// are preserved, never dropped, while unconfigured.
