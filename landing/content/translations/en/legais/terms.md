@@ -3,15 +3,15 @@ title: "Terms of Use and Moderation"
 description: "Read Abastevo’s purpose, contribution and community standards, human moderation, reporting and blocking options, and software and trademark terms."
 slug: terms
 datePublished: 2026-11-22
-dateModified: 2026-12-23
+dateModified: 2026-12-24
 translationOf: /termos/
-sourceRevision: 2026-12-23
+sourceRevision: 2026-12-24
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-23
+reviewedAt: 2026-12-24
 ---
 
-**Version 1.4 · December 23, 2026**
+**Version 1.4 · December 24, 2026**
 
 ## 1. Purpose of the project
 

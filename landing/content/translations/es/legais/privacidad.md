@@ -3,15 +3,15 @@ title: "Política de Privacidad de Abastevo"
 description: "Consulta qué datos usa Abastevo en el sitio y la aplicación, cómo funcionan los permisos y la retención, y cómo pedir acceso, corrección o eliminación en privado."
 slug: privacidad
 datePublished: 2026-11-22
-dateModified: 2026-12-23
+dateModified: 2026-12-24
 translationOf: /privacidade/
-sourceRevision: 2026-12-23
+sourceRevision: 2026-12-24
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-23
+reviewedAt: 2026-12-24
 ---
 
-**Versión 1.4 · Actualizada el 23 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Versión 1.4 · Actualizada el 24 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 Esta política explica qué datos se usan en el sitio y la aplicación, cuáles permanecen en tu dispositivo, cuándo se envía información al servicio y cómo ejercer tus derechos.
 
