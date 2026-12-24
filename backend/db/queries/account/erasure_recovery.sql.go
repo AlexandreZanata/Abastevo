@@ -19,7 +19,7 @@ WITH candidate AS (
  ORDER BY d.next_attempt_at, d.account_id LIMIT 1 FOR UPDATE SKIP LOCKED
 )
 UPDATE account_erasure_requests r SET lease_nonce = $1, lease_until = $2
-FROM candidate c WHERE r.account_id = c.account_id RETURNING r.account_id
+FROM candidate c WHERE r.account_id = c.account_id RETURNING r.account_id, r.requested_at
 `
 
 type ClaimAccountErasureParams struct {
@@ -28,11 +28,16 @@ type ClaimAccountErasureParams struct {
 	At         pgtype.Timestamptz `json:"at"`
 }
 
-func (q *Queries) ClaimAccountErasure(ctx context.Context, arg ClaimAccountErasureParams) (pgtype.UUID, error) {
+type ClaimAccountErasureRow struct {
+	AccountID   pgtype.UUID        `json:"account_id"`
+	RequestedAt pgtype.Timestamptz `json:"requested_at"`
+}
+
+func (q *Queries) ClaimAccountErasure(ctx context.Context, arg ClaimAccountErasureParams) (ClaimAccountErasureRow, error) {
 	row := q.db.QueryRow(ctx, claimAccountErasure, arg.Nonce, arg.LeaseUntil, arg.At)
-	var account_id pgtype.UUID
-	err := row.Scan(&account_id)
-	return account_id, err
+	var i ClaimAccountErasureRow
+	err := row.Scan(&i.AccountID, &i.RequestedAt)
+	return i, err
 }
 
 const completeAccountErasureContributor = `-- name: CompleteAccountErasureContributor :exec
@@ -94,6 +99,39 @@ func (q *Queries) InsertAccountErasureRequest(ctx context.Context, arg InsertAcc
 	return err
 }
 
+const listErasedAccounts = `-- name: ListErasedAccounts :many
+SELECT a.id FROM accounts a
+WHERE a.status='deleted' AND a.id > $1::uuid
+ AND NOT EXISTS (SELECT 1 FROM account_erasure_requests r WHERE r.account_id=a.id AND r.completed_at IS NULL)
+ORDER BY a.id LIMIT $2::int
+`
+
+type ListErasedAccountsParams struct {
+	AfterID  pgtype.UUID `json:"after_id"`
+	PageSize int32       `json:"page_size"`
+}
+
+// Accounts already deleted with no erasure still to run, one keyset page.
+func (q *Queries) ListErasedAccounts(ctx context.Context, arg ListErasedAccountsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listErasedAccounts, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAccountErasureLease = `-- name: LockAccountErasureLease :one
 SELECT account_id FROM account_erasure_requests WHERE account_id = $1
 AND lease_nonce = $2 AND lease_until > $3 AND completed_at IS NULL FOR UPDATE
@@ -110,6 +148,30 @@ func (q *Queries) LockAccountErasureLease(ctx context.Context, arg LockAccountEr
 	var account_id pgtype.UUID
 	err := row.Scan(&account_id)
 	return account_id, err
+}
+
+const openErasureRequests = `-- name: OpenErasureRequests :one
+WITH pending AS (
+ SELECT requested_at FROM account_erasure_requests WHERE completed_at IS NULL LIMIT 10000
+)
+SELECT count(*)::int AS open_requests,
+ count(*) FILTER (WHERE requested_at < $1::timestamptz)::int AS before_rule,
+ COALESCE(min(requested_at), clock_timestamp())::timestamptz AS oldest
+FROM pending
+`
+
+type OpenErasureRequestsRow struct {
+	OpenRequests int32              `json:"open_requests"`
+	BeforeRule   int32              `json:"before_rule"`
+	Oldest       pgtype.Timestamptz `json:"oldest"`
+}
+
+// Requests still open, counted for the worker log: numbers and the oldest age.
+func (q *Queries) OpenErasureRequests(ctx context.Context, ruleSince pgtype.Timestamptz) (OpenErasureRequestsRow, error) {
+	row := q.db.QueryRow(ctx, openErasureRequests, ruleSince)
+	var i OpenErasureRequestsRow
+	err := row.Scan(&i.OpenRequests, &i.BeforeRule, &i.Oldest)
+	return i, err
 }
 
 const pendingAccountErasureContributor = `-- name: PendingAccountErasureContributor :many

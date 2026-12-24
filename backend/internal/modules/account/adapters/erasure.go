@@ -3,6 +3,8 @@ package adapters
 import (
 	"context"
 	"errors"
+	"time"
+
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/account"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/jackc/pgx/v5"
@@ -19,18 +21,18 @@ func (s *PGStore) ClaimErasure(ctx context.Context, nonce string, now int64) (ap
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	id, err := q.ClaimAccountErasure(ctx, account.ClaimAccountErasureParams{Nonce: n, At: stamp(now), LeaseUntil: stamp(now + 120)})
+	claimed, err := q.ClaimAccountErasure(ctx, account.ClaimAccountErasureParams{Nonce: n, At: stamp(now), LeaseUntil: stamp(now + 120)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return application.ErasureClaim{}, false, nil
 	}
 	if err != nil {
 		return application.ErasureClaim{}, false, err
 	}
-	contributors, err := q.PendingAccountErasureContributor(ctx, id)
+	contributors, err := q.PendingAccountErasureContributor(ctx, claimed.AccountID)
 	if err != nil {
 		return application.ErasureClaim{}, false, err
 	}
-	claim := application.ErasureClaim{AccountID: uuidString(id), Nonce: nonce}
+	claim := application.ErasureClaim{AccountID: uuidString(claimed.AccountID), Nonce: nonce, RequestedAt: claimed.RequestedAt.Time}
 	if len(contributors) > 0 {
 		claim.ContributorID = contributors[0]
 	}
@@ -58,7 +60,7 @@ func (s *PGStore) FinishErasure(ctx context.Context, claim application.ErasureCl
 	if _, err := q.LockAccountErasureLease(ctx, account.LockAccountErasureLeaseParams{AccountID: id, Nonce: nonce, At: stamp(now)}); err != nil {
 		return err
 	}
-	if success && claim.ContributorID != "" {
+	if (success || claim.ContributorErased) && claim.ContributorID != "" {
 		if err := q.CompleteAccountErasureContributor(ctx, account.CompleteAccountErasureContributorParams{AccountID: id, ContributorID: claim.ContributorID, At: stamp(now)}); err != nil {
 			return err
 		}
@@ -71,4 +73,39 @@ func (s *PGStore) FinishErasure(ctx context.Context, claim application.ErasureCl
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// ErasedAccounts pages, by id, the accounts already deleted whose erasure has
+// nothing left to run. An empty after starts at the first one.
+func (s *PGStore) ErasedAccounts(ctx context.Context, after string, limit int) ([]string, error) {
+	if after == "" {
+		after = "00000000-0000-0000-0000-000000000000"
+	}
+	id, err := mustUUID(after)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	rows, err := account.New(s.pool).ListErasedAccounts(ctx, account.ListErasedAccountsParams{AfterID: id, PageSize: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(rows))
+	for i, row := range rows {
+		out[i] = uuidString(row)
+	}
+	return out, nil
+}
+
+// OpenErasureRequests counts the deletions still running, how many of them
+// were requested before ruleSince and when the oldest one was.
+func (s *PGStore) OpenErasureRequests(ctx context.Context, ruleSince time.Time) (open, beforeRule int, oldest time.Time, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	row, err := account.New(s.pool).OpenErasureRequests(ctx, stamp(ruleSince.Unix()))
+	if err != nil {
+		return 0, 0, time.Time{}, err
+	}
+	return int(row.OpenRequests), int(row.BeforeRule), row.Oldest.Time, nil
 }

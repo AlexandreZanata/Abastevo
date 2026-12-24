@@ -10,7 +10,7 @@ WITH candidate AS (
  ORDER BY d.next_attempt_at, d.account_id LIMIT 1 FOR UPDATE SKIP LOCKED
 )
 UPDATE account_erasure_requests r SET lease_nonce = @nonce, lease_until = @lease_until
-FROM candidate c WHERE r.account_id = c.account_id RETURNING r.account_id;
+FROM candidate c WHERE r.account_id = c.account_id RETURNING r.account_id, r.requested_at;
 
 -- name: PendingAccountErasureContributor :many
 SELECT contributor_id FROM account_erasure_intents
@@ -32,3 +32,20 @@ completed_at = CASE WHEN @succeeded::boolean AND NOT EXISTS (
  SELECT 1 FROM account_erasure_intents i WHERE i.account_id = r.account_id AND i.completed_at IS NULL
 ) THEN @at::timestamptz ELSE NULL END
 WHERE r.account_id = @account_id AND lease_nonce = @nonce AND lease_until > @at;
+
+-- Accounts already deleted with no erasure still to run, one keyset page.
+-- name: ListErasedAccounts :many
+SELECT a.id FROM accounts a
+WHERE a.status='deleted' AND a.id > @after_id::uuid
+ AND NOT EXISTS (SELECT 1 FROM account_erasure_requests r WHERE r.account_id=a.id AND r.completed_at IS NULL)
+ORDER BY a.id LIMIT @page_size::int;
+
+-- Requests still open, counted for the worker log: numbers and the oldest age.
+-- name: OpenErasureRequests :one
+WITH pending AS (
+ SELECT requested_at FROM account_erasure_requests WHERE completed_at IS NULL LIMIT 10000
+)
+SELECT count(*)::int AS open_requests,
+ count(*) FILTER (WHERE requested_at < @rule_since::timestamptz)::int AS before_rule,
+ COALESCE(min(requested_at), clock_timestamp())::timestamptz AS oldest
+FROM pending;

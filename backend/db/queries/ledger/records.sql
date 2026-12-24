@@ -140,3 +140,58 @@ SELECT dataset,id,vehicle_id,revision,voided,deleted,
  COALESCE(CASE WHEN dataset='expense' THEN payload->>'amount_centavos'
       ELSE payload->>'total_centavos' END,'')::text AS amount_text
 FROM ledger_records WHERE account_id=$1 AND id=$2 FOR SHARE;
+
+-- Writers share the account row while they insert, so nothing is accepted once
+-- the deletion is committed (B-BR-PR12a). Share mode: it is taken after the
+-- entitlement check, which already holds the row for update.
+-- name: LockLiveAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE;
+
+-- The batch erasure is irreversible: it starts only on a deleted account and
+-- holds the row, so the status cannot change under it.
+-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE;
+
+-- The account erasure worker removes one bounded batch of each kind per
+-- transaction.
+-- The fence that remains holds only its identifiers: no instant, vehicle or
+-- segment. Each branch walks an index that erased rows have left.
+-- name: EraseLedgerRecordsBatch :execrows
+UPDATE ledger_records SET payload='{}',deleted=true,voided=false,segment_no=1,occurred_at='epoch',
+ vehicle_id='00000000-0000-0000-0000-000000000000',revision=revision+1,updated_at=clock_timestamp()
+WHERE account_id=sqlc.arg(account_id)::uuid AND (dataset,id) IN (
+ SELECT t.dataset,t.id FROM (
+  (SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=sqlc.arg(account_id)::uuid AND NOT r.deleted
+   ORDER BY r.dataset,r.id LIMIT sqlc.arg(row_limit)::int)
+  UNION
+  (SELECT f.dataset,f.id FROM ledger_records f WHERE f.account_id=sqlc.arg(account_id)::uuid
+   AND f.vehicle_id>'00000000-0000-0000-0000-000000000000' ORDER BY f.vehicle_id,f.occurred_at LIMIT sqlc.arg(row_limit)::int)
+ ) t LIMIT sqlc.arg(row_limit)::int);
+
+-- name: PurgeLedgerOperationsBatch :execrows
+DELETE FROM ledger_operations WHERE account_id=sqlc.arg(account_id)::uuid AND operation_id IN (
+ SELECT o.operation_id FROM ledger_operations o WHERE o.account_id=sqlc.arg(account_id)::uuid LIMIT sqlc.arg(row_limit)::int);
+
+-- name: ClearLedgerGapsBatch :execrows
+DELETE FROM ledger_gaps WHERE account_id=sqlc.arg(account_id)::uuid AND gap_id IN (
+ SELECT g.gap_id FROM ledger_gaps g WHERE g.account_id=sqlc.arg(account_id)::uuid LIMIT sqlc.arg(row_limit)::int);
+
+-- name: ClearLedgerSegmentsBatch :execrows
+DELETE FROM ledger_segments WHERE account_id=sqlc.arg(account_id)::uuid AND (vehicle_id,segment_no) IN (
+ SELECT s.vehicle_id,s.segment_no FROM ledger_segments s WHERE s.account_id=sqlc.arg(account_id)::uuid LIMIT sqlc.arg(row_limit)::int);
+
+-- name: ClearLedgerReportsBatch :execrows
+DELETE FROM ledger_reports WHERE account_id=sqlc.arg(account_id)::uuid AND (year,month,timezone) IN (
+ SELECT p.year,p.month,p.timezone FROM ledger_reports p WHERE p.account_id=sqlc.arg(account_id)::uuid LIMIT sqlc.arg(row_limit)::int);
+
+-- name: ClearLedgerConsent :exec
+UPDATE ledger_consent SET mask=0,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND mask<>0;
+
+-- Which of these accounts still hold ledger content (counts only upstream).
+-- name: LedgerContentAccounts :many
+SELECT a.id::uuid AS id FROM unnest(sqlc.arg(account_ids)::uuid[]) AS a(id)
+WHERE EXISTS (SELECT 1 FROM ledger_records r WHERE r.account_id=a.id AND NOT r.deleted)
+ OR EXISTS (SELECT 1 FROM ledger_operations o WHERE o.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM ledger_gaps g WHERE g.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM ledger_segments s WHERE s.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM ledger_reports p WHERE p.account_id=a.id);

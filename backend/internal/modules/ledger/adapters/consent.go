@@ -42,7 +42,7 @@ func (s *Store) SetConsent(ctx context.Context, accountID string, datasets []str
 	}
 	defer rollback(tx)
 	query := q.New(tx)
-	if err = lockLedgerOwner(ctx, tx, accountID); err != nil {
+	if err = lockActiveLedgerOwner(ctx, tx, accountID); err != nil {
 		return application.ConsentStatus{}, err
 	}
 	if err = query.EnsureLedgerConsent(ctx, uid(accountID)); err != nil {

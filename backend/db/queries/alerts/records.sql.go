@@ -11,6 +11,35 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const alertContentAccounts = `-- name: AlertContentAccounts :many
+SELECT a.id::uuid AS id FROM unnest($1::uuid[]) AS a(id)
+WHERE EXISTS (SELECT 1 FROM alert_rules r WHERE r.account_id=a.id AND (NOT r.deleted OR r.payload<>'{}'))
+ OR EXISTS (SELECT 1 FROM alert_inbox i WHERE i.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM alert_operations o WHERE o.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM alert_push_tokens k WHERE k.account_id=a.id)
+`
+
+// Which of these accounts still hold alert content (counts only upstream).
+func (q *Queries) AlertContentAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, alertContentAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const communityBaseline = `-- name: CommunityBaseline :many
 SELECT DISTINCT ON (o.station_id) o.id,o.station_id,o.fuel_product,o.unit,o.amount_milli_brl,o.condition_kind,o.received_at FROM community_observations o
 WHERE o.station_id=ANY($1::uuid[]) AND o.fuel_product=$2 AND o.unit=$3 AND o.received_at<=$4
@@ -214,13 +243,52 @@ func (q *Queries) EraseAlertInbox(ctx context.Context, accountID pgtype.UUID) er
 	return err
 }
 
+const eraseAlertInboxBatch = `-- name: EraseAlertInboxBatch :execrows
+DELETE FROM alert_inbox WHERE account_id=$1::uuid AND inbox_id IN (
+ SELECT i.inbox_id FROM alert_inbox i WHERE i.account_id=$1::uuid LIMIT $2::int)
+`
+
+type EraseAlertInboxBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) EraseAlertInboxBatch(ctx context.Context, arg EraseAlertInboxBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAlertInboxBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const eraseAlertRules = `-- name: EraseAlertRules :exec
-UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND NOT deleted
+UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND (NOT deleted OR payload<>'{}')
 `
 
 func (q *Queries) EraseAlertRules(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, eraseAlertRules, accountID)
 	return err
+}
+
+const eraseAlertRulesBatch = `-- name: EraseAlertRulesBatch :execrows
+UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp()
+WHERE account_id=$1::uuid AND rule_id IN (
+ SELECT r.rule_id FROM alert_rules r WHERE r.account_id=$1::uuid AND (NOT r.deleted OR r.payload<>'{}') LIMIT $2::int)
+`
+
+type EraseAlertRulesBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+// The account erasure worker removes one bounded batch of each kind per
+// transaction.
+func (q *Queries) EraseAlertRulesBatch(ctx context.Context, arg EraseAlertRulesBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAlertRulesBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getAlertOperation = `-- name: GetAlertOperation :one
@@ -427,6 +495,33 @@ func (q *Queries) ListRules(ctx context.Context, accountID pgtype.UUID) ([]ListR
 	return items, nil
 }
 
+const lockDeletedAccount = `-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE
+`
+
+// The batch erasure is irreversible: it starts only on a deleted account and
+// holds the row, so the status cannot change under it.
+func (q *Queries) LockDeletedAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDeletedAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockLiveAccount = `-- name: LockLiveAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE
+`
+
+// Writers share the account row while they insert, so nothing is accepted once
+// the deletion is committed (B-BR-PR12a). Share mode: it is taken after the
+// entitlement check, which already holds the row for update.
+func (q *Queries) LockLiveAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockLiveAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const markInbox = `-- name: MarkInbox :execrows
 UPDATE alert_inbox SET status=$3,payload=$4 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated'
 `
@@ -584,6 +679,51 @@ DELETE FROM alert_operations WHERE account_id=$1
 func (q *Queries) PurgeAlertOperations(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, purgeAlertOperations, accountID)
 	return err
+}
+
+const purgeAlertOperationsBatch = `-- name: PurgeAlertOperationsBatch :execrows
+DELETE FROM alert_operations WHERE account_id=$1::uuid AND operation_id IN (
+ SELECT o.operation_id FROM alert_operations o WHERE o.account_id=$1::uuid LIMIT $2::int)
+`
+
+type PurgeAlertOperationsBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) PurgeAlertOperationsBatch(ctx context.Context, arg PurgeAlertOperationsBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeAlertOperationsBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeAlertPushTokens = `-- name: PurgeAlertPushTokens :exec
+DELETE FROM alert_push_tokens WHERE account_id=$1
+`
+
+func (q *Queries) PurgeAlertPushTokens(ctx context.Context, accountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeAlertPushTokens, accountID)
+	return err
+}
+
+const purgeAlertPushTokensBatch = `-- name: PurgeAlertPushTokensBatch :execrows
+DELETE FROM alert_push_tokens WHERE account_id=$1::uuid AND token IN (
+ SELECT k.token FROM alert_push_tokens k WHERE k.account_id=$1::uuid LIMIT $2::int)
+`
+
+type PurgeAlertPushTokensBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) PurgeAlertPushTokensBatch(ctx context.Context, arg PurgeAlertPushTokensBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeAlertPushTokensBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const revokePushToken = `-- name: RevokePushToken :execrows

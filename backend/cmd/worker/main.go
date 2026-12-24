@@ -448,6 +448,8 @@ func run() error {
 			}
 			return nil
 		},
+		// B-BR-PR12a: the synced ledger and the alerts.
+		ErasePrivate: eraseAccountPrivateData(raw),
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
 			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
 			return err
@@ -1015,6 +1017,7 @@ func run() error {
 		// bounded oldest-first with per-category metrics; evidence
 		// media keeps its own every-minute sweeper, and the 24-month
 		// observation horizon reports metrics only.
+		erasedAccountSurvivorsKind: erasedAccountSurvivors{pool: raw, logger: logger},
 		"privacy-retention": privacyjobs.Retention{
 			Run: func(ctx context.Context) (privacyapp.RetentionReport, error) {
 				_ = ctx
@@ -1296,6 +1299,7 @@ func run() error {
 			},
 		},
 		evidenceSweepSchedule(),
+		erasedAccountSurvivorsSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		{Name: "account-erasure-every-minute", Kind: "account-erasure-reconcile", Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
