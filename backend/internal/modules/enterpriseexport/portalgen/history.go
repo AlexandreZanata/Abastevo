@@ -3,6 +3,7 @@ package portalgen
 import (
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
@@ -41,12 +42,14 @@ type priceHistoryPage struct {
 	Years            []historyYear
 }
 
-// historyRoute is the history page of a fuel in Brazil or in a state.
+// historyRoute is the history page of a fuel in Brazil or in a state. The state
+// comes last: /precos/{fuel}/{uf}/historico/ would be a city to the App Links
+// of installed Android apps.
 func historyRoute(fuel, place string) string {
 	if place == trendBrazil {
 		return fuelRoute(fuel) + "historico/"
 	}
-	return fuelStateRoute(fuel, place) + "historico/"
+	return fuelRoute(fuel) + "historico/" + strings.ToLower(place) + "/"
 }
 
 // historyHref is the history page of a place when this build has it.

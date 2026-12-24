@@ -75,7 +75,7 @@ var (
 	assetRef              = regexp.MustCompile(`(?:href|src)="(/assets/[^"]+)"`)
 	metaRobots            = regexp.MustCompile(`<meta name="robots" content="([^"]+)">`)
 	canonicalLink         = regexp.MustCompile(`<link rel="canonical" href="([^"]+)">`)
-	historyPagePath       = regexp.MustCompile(`^precos/([a-z0-9-]+)/(?:[a-z]{2}/)?historico/index\.html$`)
+	historyPagePath       = regexp.MustCompile(`^precos/([a-z0-9-]+)/historico/(?:[a-z]{2}/)?index\.html$`)
 	observedWeeksMark     = regexp.MustCompile(`data-observed-weeks="([0-9]+)"`)
 	shaPrefixName         = regexp.MustCompile(`^portal\.([0-9a-f]{8})\.(css|js)$`)
 )

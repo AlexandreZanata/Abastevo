@@ -364,7 +364,7 @@ func measureSize(t *testing.T, root string) {
 			return nil
 		}
 		pages++
-		if strings.HasSuffix(filepath.Dir(path), "/historico") {
+		if strings.Contains(path, "/historico/") {
 			historyPages++
 		}
 		if strings.Contains(path, "/precos/") {

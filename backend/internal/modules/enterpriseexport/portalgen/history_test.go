@@ -10,7 +10,7 @@ import (
 
 const (
 	historyBrazilPage = "precos/gasolina-comum/historico/index.html"
-	historyStatePage  = "precos/gasolina-comum/mt/historico/index.html"
+	historyStatePage  = "precos/gasolina-comum/historico/mt/index.html"
 )
 
 // The calendar of 104 weeks ends on 2026-10-11 and starts on 2024-10-20; the
@@ -61,14 +61,14 @@ func TestHistoryPagesShowChangesAndMonths(t *testing.T) {
 		t.Error("no JSON-LD")
 	}
 	for _, link := range []string{
-		`href="/precos/gasolina-comum/"`, `href="/precos/gasolina-comum/mt/historico/"`, `href="/precos/gasolina-comum/sp/historico/"`,
+		`href="/precos/gasolina-comum/"`, `href="/precos/gasolina-comum/historico/mt/"`, `href="/precos/gasolina-comum/historico/sp/"`,
 	} {
 		if !strings.Contains(body, link) {
 			t.Errorf("Brazil history misses %s", link)
 		}
 	}
 	for _, path := range []string{"precos/gasolina-comum/index.html", "precos/gasolina-comum/mt/index.html", "precos/gasolina-comum/mt/cuiaba/index.html"} {
-		if !strings.Contains(pages[path], `/historico/"`) {
+		if !strings.Contains(pages[path], `/historico/`) {
 			t.Errorf("%s does not link a history page", path)
 		}
 	}
@@ -90,7 +90,7 @@ func TestHistoryGateIsTwentySixShownWeeks(t *testing.T) {
 	// MT shows 26 weeks, SP 25.
 	for path, want := range map[string]string{
 		historyStatePage: robotsIndexable,
-		"precos/gasolina-comum/sp/historico/index.html": "noindex,follow",
+		"precos/gasolina-comum/historico/sp/index.html": "noindex,follow",
 	} {
 		body, ok := pages[path]
 		if !ok {
@@ -100,7 +100,7 @@ func TestHistoryGateIsTwentySixShownWeeks(t *testing.T) {
 			t.Errorf("%s robots = %q, want %q", path, got, want)
 		}
 	}
-	if strings.Contains(readPortal(t, out, "sitemaps/portal-precos-pt-BR-1.xml"), "/sp/historico/") {
+	if strings.Contains(readPortal(t, out, "sitemaps/portal-precos-pt-BR-1.xml"), "/historico/sp/") {
 		t.Error("a gated page is in the sitemap")
 	}
 	// Weeks 78 to 103 of the state: nothing 52 weeks before, and months
@@ -125,7 +125,7 @@ func TestHistoryPagesNeedTheSeries(t *testing.T) {
 	t.Parallel()
 	_, pages := generateTrendPortal(t, 0)
 	for path, body := range pages {
-		if strings.Contains(path, "historico") || strings.Contains(body, `/historico/"`) {
+		if strings.Contains(path, "historico") || strings.Contains(body, `/historico/`) {
 			t.Errorf("%s has history without a series", path)
 		}
 	}
@@ -150,7 +150,7 @@ func TestVerifyRefusesAnIndexableHistoryBelowTheGate(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if err := checkHistoryPage("precos/mt/historico/index.html", nil); err != nil {
+	if err := checkHistoryPage("precos/mt/cuiaba/index.html", nil); err != nil {
 		t.Errorf("a city route is not a history page: %v", err)
 	}
 }
