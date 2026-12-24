@@ -4,6 +4,7 @@ import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.FeedCity
 import com.anpfuel.domain.valueobject.BrazilianState
+import java.time.Instant
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -78,6 +79,24 @@ class CommunityVisitsTest {
         assertNull(stale.room, "yesterday's limits promise nothing")
         assertEquals(35, stale.exchange?.missingCoins)
         assertNull(stale.board.hero ?: stale.guardian)
+    }
+
+    @Test
+    fun `B-BR-COIN-09 a mission names no amount to who can earn no more now`() {
+        fun coins(wallet: CoinsWallet, lastKnownAt: Instant? = null, unpaid: Set<String> = emptySet()) =
+            (CommunityTab.of(joined(wallet).copy(lastKnownAt = lastKnownAt), near, null, NOW, unpaid = unpaid) as CommunityTab.WithCoins).board
+                .also { assertEquals("a", it.hero?.stationId, "the station still needs its price") }.coins
+        val settling = List(2) { visit(CoinVisitState.OPEN, station = "s$it") }
+        listOf(
+            wallet() to 20,
+            wallet(dayVisits = 3) to null,
+            wallet(visits = settling) to null,
+            wallet(weekCoins = 100) to null,
+            wallet(suspended = true) to null,
+        ).forEach { (wallet, expected) -> assertEquals(expected, coins(wallet), "$wallet") }
+        assertEquals(20, coins(wallet(visits = settling), unpaid = setOf("s0")))
+        assertEquals(20, coins(wallet(dayVisits = 3), lastKnownAt = NOW), "the limits of an old answer are not those of now")
+        assertEquals(20, MissionBoard.of(near).coins)
     }
 
     @Test

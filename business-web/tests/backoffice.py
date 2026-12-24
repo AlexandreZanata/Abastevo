@@ -3,17 +3,18 @@
 who moderates a report and decides a station request with its document. A
 reviewer of Abastevo Coins compares the photos of visits with their prices. In
 a second run, with Abastevo Empresas on, the owner suspends a company and
-reactivates it.
+reactivates it. In a third one, with the forum on, the owner writes posts and
+schedules them.
 
 Uses the real API, a disposable PostGIS and a disposable loopback S3 (the
 ANPFUEL_TEST_STORAGE_* values). Build business-web and admin-web first.
 """
 import argparse
+from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 import re
 from pathlib import Path
-import re
 import secrets
 import subprocess
 import tempfile
@@ -584,22 +585,120 @@ def companies(origin, dsn, key):
         browser.close()
 
 
+def team(origin, dsn, key):
+    """The review of coins needs the employees of the first part."""
+    exercise(origin, dsn, key)
+    coins(origin, dsn, key)
+
+
+def agenda(origin, dsn, key):
+    admin = origin.replace("//localhost", "//admin.localhost")
+    brasilia = timezone(timedelta(hours=-3))
+    first, second = [(datetime.now(brasilia) + timedelta(days=days)).date() for days in (1, 3)]
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        # The computer is one hour behind Brasília: the agenda must not care.
+        owner = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+                                    timezone_id="America/Cuiaba").new_page()
+        owner.on("pageerror", lambda error: errors.append(str(error)))
+        owner.on("dialog", lambda dialog: dialog.accept())
+        login(owner, admin, key)
+        menu(owner, "Agenda do fórum")
+        expect(owner.locator("#agenda-status")).to_contain_text("Nenhum post agendado")
+        viewports(owner, "agenda-empty")
+        days, status, desk = owner.locator("#agenda-days"), owner.locator("#agenda-status"), owner.locator("#agenda-write")
+
+        def write(title, format_name, day, time):
+            owner.get_by_role("button", name="Escrever post").click()
+            expect(owner.locator("#agenda-write-title")).to_be_focused()
+            desk.get_by_label("Título", exact=True).fill(title)
+            desk.get_by_label("Resumo, para a lista do fórum").fill("O que mudou nos preços e o que isso significa para quem abastece toda semana.")
+            owner.locator("#agenda-body").fill("O que os números mostram\n\nA média da semana subiu. Os dados são sintéticos e servem só para o teste.\n\n"
+                                               "- Primeiro ponto da lista\n- Segundo ponto da lista\n\nFonte: dados sintéticos.")
+            desk.get_by_label("Formato").select_option(label=format_name)
+            desk.get_by_label("Guia ou ferramenta do site no fim do post").select_option("/guias/pesquisa-anp/")
+            desk.get_by_label("Dia", exact=True).fill(day.isoformat())
+            desk.get_by_label("Hora de Brasília").fill(time)
+
+        write("Relatório: o preço do etanol na semana", "Relatório estatístico", first, "09:00")
+        expect(owner.locator("#agenda-paper h5")).to_have_text("O que os números mostram")
+        expect(owner.locator("#agenda-paper li")).to_have_count(2)
+        expect(owner.locator("#agenda-date-text")).to_contain_text("às 09:00, no horário de Brasília")
+        viewports(owner, "agenda-write")
+        owner.get_by_role("button", name="Agendar post").click()
+        expect(status).to_contain_text("Agendado")
+        write("Como uma frota controla o gasto com diesel", "Artigo", second, "08:00")
+        owner.get_by_role("button", name="Agendar post").click()
+        expect(days.locator(".agenda-post")).to_have_count(2)
+        write("A nova regra do ICMS em fevereiro", "Notícia", second, "18:30")
+        owner.get_by_role("button", name="Agendar post").click()
+        expect(days.locator(".agenda-day")).to_have_count(2)
+        expect(owner.locator("#agenda-waiting")).to_have_text("3")
+        with psycopg.connect(dsn) as db:
+            assert db.execute("SELECT publish_at,format,state FROM forum_post_schedules ORDER BY publish_at").fetchall() == [
+                (datetime(day.year, day.month, day.day, hour, minute, tzinfo=brasilia), kind, "SCHEDULED")
+                for day, hour, minute, kind in ((first, 9, 0, "REPORT"), (second, 8, 0, "ARTICLE"), (second, 18, 30, "NEWS"))]
+            assert db.execute("SELECT DISTINCT kind,landing_route,comments_enabled,publication_state FROM forum_posts").fetchall() == [("EDITORIAL", "/guias/pesquisa-anp/", True, "DRAFT")]
+            # The text changes in another screen after the date was chosen.
+            db.execute("UPDATE forum_posts SET revision=revision+1 WHERE title LIKE 'A nova regra%'")
+        print("PASS: the owner writes three posts and each one gets its day and hour of Brasília")
+
+        menu(owner, "Fórum")
+        menu(owner, "Agenda do fórum")
+        changed = days.locator(".agenda-post", has_text="A nova regra")
+        expect(changed.locator(".error")).to_contain_text("O texto mudou depois do agendamento")
+        expect(owner.locator("#agenda-attention")).to_have_text("1")
+        viewports(owner, "agenda")
+        changed.get_by_role("button", name="Editar ou mudar a data").click()
+        expect(desk.get_by_label("Hora de Brasília")).to_have_value("18:30")
+        desk.get_by_label("Hora de Brasília").fill("19:00")
+        owner.get_by_role("button", name="Agendar post").click()
+        expect(changed.locator("time")).to_have_text("19:00")
+        expect(changed.locator(".error")).to_have_count(0)
+
+        days.locator(".agenda-post", has_text="Como uma frota").get_by_role("button", name="Tirar da agenda").click()
+        expect(status).to_contain_text("continua nos rascunhos")
+        expect(days.locator(".agenda-post")).to_have_count(2)
+        tab(owner, "Rascunhos")
+        expect(owner.locator("#agenda-drafts > li")).to_have_count(1)
+        viewports(owner, "agenda-drafts")
+        tab(owner, "Agendados")
+        days.locator(".agenda-post", has_text="Relatório:").get_by_role("button", name="Publicar agora").click()
+        expect(status).to_contain_text("já está no app")
+        with psycopg.connect(dsn) as db:
+            assert db.execute("SELECT title FROM forum_posts WHERE publication_state='PUBLISHED'").fetchall() == [("Relatório: o preço do etanol na semana",)]
+            assert db.execute("SELECT state,count(*) FROM forum_post_schedules GROUP BY 1 ORDER BY 1").fetchall() == [("PUBLISHED", 1), ("SCHEDULED", 1)]
+
+        # The older page of the forum reads the same posts and can edit them.
+        menu(owner, "Fórum")
+        expect(owner.locator("#view-forum")).to_contain_text("Relatório: o preço do etanol na semana")
+        assert "undefined" not in owner.locator("#view-forum").inner_text()
+        print("PASS: a changed text is approved again, one post leaves the agenda and one is published now")
+        assert not errors, errors
+        browser.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--screenshots", type=Path)
-    SCREENSHOTS = parser.parse_args().screenshots
+    parser.add_argument("--only", choices=("team", "reviewers", "companies", "agenda"))
+    options = parser.parse_args()
+    SCREENSHOTS = options.screenshots
     if SCREENSHOTS:
         SCREENSHOTS.mkdir(parents=True, exist_ok=True)
     admin_key = "abv_admin_" + secrets.token_urlsafe(32)
-    with disposable_database() as test_dsn:
-        run(test_dsn, lambda origin, dsn: (exercise(origin, dsn, admin_key), coins(origin, dsn, admin_key)), hashlib.sha256(admin_key.encode()).hexdigest(),
-            {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_STATION_CLAIMS_ENABLED": "true",
-             **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}})
-    with disposable_database() as test_dsn:
-        run(test_dsn, lambda origin, dsn: photo_reviewers(origin, dsn, admin_key), hashlib.sha256(admin_key.encode()).hexdigest(),
-            {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false",
-             **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}})
-    # Export storage is HTTPS only, so this run has no storage.
-    with disposable_database() as test_dsn:
-        run(test_dsn, lambda origin, dsn: companies(origin, dsn, admin_key), hashlib.sha256(admin_key.encode()).hexdigest(),
-            {"ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"})
+    digest = hashlib.sha256(admin_key.encode()).hexdigest()
+    runs = {
+        "team": (team, {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_STATION_CLAIMS_ENABLED": "true",
+                        **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}}),
+        "reviewers": (photo_reviewers, {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false",
+                                        **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}}),
+        # Export storage is HTTPS only, so this run has no storage.
+        "companies": (companies, {"ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"}),
+        "agenda": (agenda, {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_FORUM_ENABLED": "true"}),
+    }
+    for name, (checks, settings) in runs.items():
+        if options.only in (None, name):
+            with disposable_database() as test_dsn:
+                run(test_dsn, lambda origin, dsn: checks(origin, dsn, admin_key), digest, settings)

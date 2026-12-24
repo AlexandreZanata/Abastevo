@@ -1344,7 +1344,18 @@ func run() error {
 	}()
 	rateWindows := identityadapters.NewLimiter(raw, identitydomain.QuotaPolicy{})
 	photoStore := drivers.Store{Pool: raw, Photos: driverphotos.Storage{Config: cfg.R2}}
+	agenda := &forumAgenda{
+		publish:  forumapp.ScheduledPublisher{Store: forumStore, DB: raw, Clock: time.Now}.PublishDue,
+		revision: forumStore.FeedRevision,
+		log:      logger,
+	}
+	if cfg.EnterpriseExportEnabled {
+		agenda.refresh = siteRefresh(raw)
+	}
 	maintain := func(ctx context.Context) {
+		if cfg.ForumEnabled {
+			agenda.run(ctx)
+		}
 		cleanup, cancelCleanup := context.WithTimeout(ctx, 5*time.Second)
 		if err := photoStore.Sweep(cleanup); err != nil {
 			logger.Warn(ctx, "driver-profile.cleanup-unavailable", "profile photo cleanup will retry")

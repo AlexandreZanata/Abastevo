@@ -75,7 +75,7 @@ test('Abastevo Coins is described with what the code keeps, for how long and who
  const code = name => fs.readFileSync(new URL(name, repo), 'utf8');
  const days = Number(code('backend/internal/modules/coins/domain/policy.go').match(/Retention = (\d+) \* 24 \* time\.Hour/)[1]);
  const hashDays = Number(code('backend/internal/modules/evidence/application/sweep.go').match(/HashRetention\s*=\s*(\d+) \* 24 \* time\.Hour/)[1]);
- const tables = code('backend/db/migrations/000383_abastevo_coins.sql').replace(/--.*$/gm,'');
+ const tables = code('backend/db/migrations/000391_abastevo_coins.sql').replace(/--.*$/gm,'');
  assert.doesNotMatch(tables, /latitude|longitude|distance|accuracy|installation_id\b/i, 'the program stores no position and no raw identifier');
  const body = main(read('privacidade'));
  const entry = id => body.match(new RegExp(`<div id="${id}">[\\s\\S]*?</div>`))[0].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');

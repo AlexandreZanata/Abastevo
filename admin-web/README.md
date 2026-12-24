@@ -2,7 +2,7 @@
 
 Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
 accounts, grants and staff roles, contributors, station lookup, the visits of
-[Abastevo Coins](../docs/product/community/coins.md) that wait for a person, forum, audit,
+[Abastevo Coins](../docs/product/community/coins.md) that wait for a person, forum and its agenda, audit,
 the daily usage funnel, the owner's indicators, the
 [Pauta affiliate panel](../docs/product/pauta-affiliates.md), the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
@@ -15,6 +15,7 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
+| `src/agenda.ts` | Forum agenda: waiting posts by day, drafts, and the desk that writes, previews and schedules a post in Brasília time. |
 | `src/companies.ts` | Every company: state filter, name search, suspension and reactivation. |
 | `src/pilots.ts` | Companies waiting for the pilot and their approval, cleared when the view closes. |
 | `src/stations.ts` | Directory facts of one station. |

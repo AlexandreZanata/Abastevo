@@ -176,6 +176,7 @@ export function build(options = {}) {
       { srcRel: 'app/index.html', destRel: 'team/index.html' },
       { srcRel: 'app/index.html', destRel: 'indicators/index.html' },
       { srcRel: 'app/index.html', destRel: 'affiliates/index.html' },
+      { srcRel: 'app/index.html', destRel: 'agenda/index.html' },
       { srcRel: '404.html', destRel: '404.html' },
     ];
     for (const { srcRel, destRel } of htmlFiles) {
@@ -184,7 +185,7 @@ export function build(options = {}) {
         throw new Error(`Required HTML file missing: ${srcRel}`);
       }
       let html = fs.readFileSync(srcPath, 'utf8');
-      if (srcRel === 'app/index.html') html = renderShell(html);
+      if (srcRel === 'app/index.html') html = renderShell(html, landing);
       html = html.replace('  <link rel="stylesheet"', () => `${fontHints(`${ASSETS_URL}/fonts`).map((hint) => `  ${hint}\n`).join('')}  <link rel="stylesheet"`);
       html = html.replaceAll(`"${ASSETS_URL}/styles.css"`, `"${ASSETS_URL}/${cssName}"`);
       html = html.replaceAll(`"${ASSETS_URL}/admin.css"`, `"${ASSETS_URL}/${adminCssName}"`);

@@ -1,8 +1,8 @@
--- 000385: Premium time bought with Abastevo Coins (B-BR-COIN-16,
+-- 000393: Premium time bought with Abastevo Coins (B-BR-COIN-16,
 -- docs/product/community/coins.md), a source of the same PRO bundle next to
 -- premium_ad_balances. The row holds only the coin-earned end of one account.
 -- Account deletion erases it in the deleting transaction, as the owner of the
--- table like the coins of 000383. Additive and append-only.
+-- table like the coins of 000391. Additive and append-only.
 CREATE TABLE premium_coin_balances (
     account_id UUID PRIMARY KEY REFERENCES accounts (id),
     valid_until TIMESTAMPTZ NOT NULL,

@@ -335,7 +335,7 @@ sql:
       - db/migrations/000046_photo_observation_subset.sql
       - db/migrations/000048_development_photo_capture_policy.sql
       - db/migrations/000054_community_helpfulness.sql
-      - db/migrations/000384_photo_capture_presence.sql
+      - db/migrations/000392_photo_capture_presence.sql
     gen:
       go:
         package: community
@@ -500,7 +500,7 @@ sql:
       - db/migrations/000141_entitlement_grants.sql
       - db/migrations/000300_subscription_store_provider.sql
       - db/migrations/000322_premium_ad_rewards.sql
-      - db/migrations/000385_premium_coin_time.sql
+      - db/migrations/000393_premium_coin_time.sql
     gen:
       go:
         package: subscription
@@ -773,6 +773,7 @@ sql:
       - db/migrations/000163_forum_comment_review_queue.sql
       - db/migrations/000164_forum_reactions_live_events.sql
       - db/migrations/000262_forum_post_landing_route.sql
+      - db/migrations/000390_forum_post_schedules.sql
     gen:
       go:
         package: forum
@@ -1312,8 +1313,8 @@ sql:
       - db/migrations/000047_shared_photo_evidence.sql
       - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000068_evidence_final_output.sql
-      - db/migrations/000383_abastevo_coins.sql
-      - db/migrations/000384_photo_capture_presence.sql
+      - db/migrations/000391_abastevo_coins.sql
+      - db/migrations/000392_photo_capture_presence.sql
     gen:
       go:
         package: coins

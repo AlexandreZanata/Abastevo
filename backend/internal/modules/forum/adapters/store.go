@@ -1153,11 +1153,20 @@ func (s *Store) RecordForumChangeTx(ctx context.Context, tx pgx.Tx, rec domain.C
 
 // GetSourceByID retrieves source metadata by UUID.
 func (s *Store) GetSourceByID(ctx context.Context, id string) (*domain.Source, error) {
+	return readSource(ctx, s.queries, id)
+}
+
+// GetSourceTx retrieves source metadata inside an active transaction.
+func (s *Store) GetSourceTx(ctx context.Context, tx pgx.Tx, id string) (*domain.Source, error) {
+	return readSource(ctx, s.queries.WithTx(tx), id)
+}
+
+func readSource(ctx context.Context, queries *forumsql.Queries, id string) (*domain.Source, error) {
 	sourceUUID, err := mustUUID(id)
 	if err != nil {
 		return nil, domain.ErrMissingSource
 	}
-	row, err := s.queries.GetSourceByID(ctx, sourceUUID)
+	row, err := queries.GetSourceByID(ctx, sourceUUID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrMissingSource

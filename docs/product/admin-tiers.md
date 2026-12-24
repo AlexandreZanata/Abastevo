@@ -120,6 +120,10 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   (all pages, `per_page=100`). Snapshot refresh: at most once per minute on
   admin request, cached for 1 hour, 5 s timeout, 1 MiB response cap, optional
   read-only `ANPFUEL_GITHUB_TOKEN`. No new Go dependency (`net/http`).
+  GitHub recalculates its commit statistics after every push and meanwhile
+  offers only this endpoint, whose list can be shorter. The last full list then
+  stays, marked as stale, for up to 24 hours; GitHub is asked again every
+  5 minutes.
 - **CTB-02** Two ways to make a contributor: (a) admin grants `CONTRIBUTOR`
   directly to any active account (arbitrary, audited); (b) the user opens a
   claim with a GitHub login and the admin approves it.

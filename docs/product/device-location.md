@@ -92,7 +92,9 @@ existing location object, for the in-app camera and for the system camera.
   more than 100 m of uncertainty or one without its time stays on the phone.
 - For that account the phone looks for its position while the camera of the app is
   on the screen, not before and not after, because a first position often takes
-  longer than 3 seconds. The result stays in memory. When the receipt went without a
+  longer than 3 seconds. It makes single requests, one for each provider and a new
+  one 20 seconds after an answer; only the location foreground services subscribe to
+  updates. The result stays in memory. When the receipt went without a
   position and one is there at the shutter, the app asks for a new receipt with it,
   for at most 3 seconds; if that fails, the photo keeps the first receipt.
 - A position never costs the photo. Without one the request goes as before. A

@@ -13,6 +13,7 @@ import com.anpfuel.domain.coins.CoinsResult
 import com.anpfuel.domain.coins.CoinsWallet
 import com.anpfuel.domain.coins.CoinsWalletView
 import com.anpfuel.domain.coins.CommunityMission
+import com.anpfuel.domain.coins.EarningRoom
 import com.anpfuel.domain.coins.MissionBoard
 import com.anpfuel.domain.coins.MissionList
 import com.anpfuel.domain.coins.SentStation
@@ -129,13 +130,17 @@ class MissionsMapViewModel @Inject constructor(
     ) {
         val at = now()
         val program = program()
-        val board = MissionBoard.of(list, community.sent() + program.ownStationIds)
+        // Numbers of another day would close or promise something that is not so any more.
+        val current = (program as? CoinsProgram.Joined)?.takeIf { it.lastKnownAt == null }?.wallet
+        val board = MissionBoard.of(
+            list, community.sent() + program.ownStationIds, room = current?.let { EarningRoom.of(it, at, community.unpaid()) },
+        )
         val sent = chosen?.let(community::lastSent)
         mutable.value = MissionsMapUiState(
             board = board,
             selected = board.all.firstOrNull { it.stationId == chosen } ?: board.hero,
             sent = sent,
-            day = (program as? CoinsProgram.Joined)?.takeIf { it.lastKnownAt == null }?.wallet?.let { it.use(at) },
+            day = current?.use(at),
             program = program,
             loading = loading,
             failure = failure,

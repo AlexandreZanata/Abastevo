@@ -178,6 +178,18 @@ type ForumPostReaction struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+type ForumPostSchedule struct {
+	PostID           pgtype.UUID        `json:"post_id"`
+	PublishAt        pgtype.Timestamptz `json:"publish_at"`
+	ApprovedRevision int32              `json:"approved_revision"`
+	Format           string             `json:"format"`
+	State            string             `json:"state"`
+	FailureCode      pgtype.Text        `json:"failure_code"`
+	AdminAuditRef    string             `json:"admin_audit_ref"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+}
+
 type ForumReport struct {
 	ID               pgtype.UUID        `json:"id"`
 	AccountID        pgtype.UUID        `json:"account_id"`

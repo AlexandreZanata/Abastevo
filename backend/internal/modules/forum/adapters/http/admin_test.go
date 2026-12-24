@@ -25,6 +25,8 @@ type mockAdminStore struct {
 	sources      map[string]*domain.Source
 	changes      []domain.ChangeRecord
 	feedRevision int64
+	agenda       []application.AgendaEntry
+	scheduled    *domain.PostSchedule
 }
 
 func newMockAdminStore() *mockAdminStore {
@@ -33,6 +35,32 @@ func newMockAdminStore() *mockAdminStore {
 		sources: make(map[string]*domain.Source),
 		changes: make([]domain.ChangeRecord, 0),
 	}
+}
+
+func (m *mockAdminStore) SaveScheduleTx(_ context.Context, _ pgx.Tx, schedule domain.PostSchedule) error {
+	m.scheduled = &schedule
+	return nil
+}
+
+func (m *mockAdminStore) DeleteOpenScheduleTx(context.Context, pgx.Tx, string) (bool, error) {
+	found := m.scheduled != nil
+	m.scheduled = nil
+	return found, nil
+}
+
+func (m *mockAdminStore) CountOpenSchedulesTx(context.Context, pgx.Tx, string) (int, error) {
+	return len(m.agenda), nil
+}
+
+func (m *mockAdminStore) ListAgenda(_ context.Context, published bool, _ int) ([]application.AgendaEntry, error) {
+	if published {
+		return []application.AgendaEntry{}, nil
+	}
+	return m.agenda, nil
+}
+
+func (m *mockAdminStore) FinishScheduleTx(context.Context, pgx.Tx, string, domain.ScheduleState, string, time.Time) error {
+	return nil
 }
 
 func (m *mockAdminStore) AdminListPosts(ctx context.Context, filter application.AdminListFilter) ([]domain.Post, *string, error) {
@@ -53,6 +81,10 @@ func (m *mockAdminStore) GetPostByID(ctx context.Context, id string) (*domain.Po
 	}
 	cp := *p
 	return &cp, nil
+}
+
+func (m *mockAdminStore) GetSourceTx(ctx context.Context, _ pgx.Tx, id string) (*domain.Source, error) {
+	return m.GetSourceByID(ctx, id)
 }
 
 func (m *mockAdminStore) GetSourceByID(ctx context.Context, id string) (*domain.Source, error) {
@@ -354,6 +386,10 @@ func TestForumAdmin_Routes(t *testing.T) {
 		"/v1/admin/forum/posts/{id}/reject":  {"POST"},
 		"/v1/admin/forum/posts/{id}/hide":    {"POST"},
 		"/v1/admin/forum/posts/{id}/unhide":  {"POST"},
+
+		"/v1/admin/forum/schedules":             {"GET"},
+		"/v1/admin/forum/posts/{id}/schedule":   {"POST"},
+		"/v1/admin/forum/posts/{id}/unschedule": {"POST"},
 	}
 
 	for route, expMethods := range expected {

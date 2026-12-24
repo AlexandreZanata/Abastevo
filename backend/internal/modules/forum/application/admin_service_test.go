@@ -19,13 +19,17 @@ type mockAdminStore struct {
 	sources      map[string]*domain.Source
 	changes      []domain.ChangeRecord
 	feedRevision int64
+	schedules    map[string]*domain.PostSchedule
+	// openSchedules is how many other posts already wait.
+	openSchedules int
 }
 
 func newMockAdminStore() *mockAdminStore {
 	return &mockAdminStore{
-		posts:   make(map[string]*domain.Post),
-		sources: make(map[string]*domain.Source),
-		changes: make([]domain.ChangeRecord, 0),
+		posts:     make(map[string]*domain.Post),
+		sources:   make(map[string]*domain.Source),
+		changes:   make([]domain.ChangeRecord, 0),
+		schedules: make(map[string]*domain.PostSchedule),
 	}
 }
 
@@ -47,6 +51,10 @@ func (m *mockAdminStore) GetPostByID(ctx context.Context, id string) (*domain.Po
 	}
 	cp := *p
 	return &cp, nil
+}
+
+func (m *mockAdminStore) GetSourceTx(ctx context.Context, _ pgx.Tx, id string) (*domain.Source, error) {
+	return m.GetSourceByID(ctx, id)
 }
 
 func (m *mockAdminStore) GetSourceByID(ctx context.Context, id string) (*domain.Source, error) {

@@ -150,7 +150,7 @@ daily copies, so the host check below watches them.
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
 
 Provisioning, once, as root on the host after the release with migration
-000383 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
+000391 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
 and database from the owner DSN as in
 [enterprise activation](enterprise-activation.md)):
 

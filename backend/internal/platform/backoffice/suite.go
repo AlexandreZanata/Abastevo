@@ -61,6 +61,7 @@ func (s Suite) Pending() []adminhttp.PendingWork {
 		{Area: "station-claims", Need: admindomain.ClaimsRead, Count: count(q.CountReadyStationClaims)},
 		{Area: "contributors", Need: admindomain.ContributorsRead, Count: count(q.CountPendingContributors)},
 		{Area: "forum-comments", Need: admindomain.ForumComments, Count: count(q.CountPendingForumComments)},
+		{Area: "forum-agenda", Need: admindomain.ForumRead, Count: count(q.CountForumAgendaProblems)},
 		{Area: "pilots", Need: admindomain.CompaniesRead, Count: count(q.CountWaitingPilots)},
 		{Area: "coin-reviews", Need: admindomain.CoinsReview, Count: count(q.CountWaitingCoinReviews), Due: count(dueCoinReviews(q))},
 	}

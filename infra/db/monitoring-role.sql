@@ -3,7 +3,7 @@
 -- backlog rules need, the lifecycle facts that count companies waiting for
 -- approval and the state and deadline that count coin photos about to expire:
 -- no payload, no error text, no company, account or station, no other table.
--- Apply after 000383 as the migration owner to an existing ordinary login;
+-- Apply after 000391 as the migration owner to an existing ordinary login;
 -- the operator creates the login and sets its password from a secret first:
 --   psql "<owner DSN>" -v ON_ERROR_STOP=1 -v monitoring_role=abastevo_monitoring -f infra/db/monitoring-role.sql
 -- Idempotent. It refuses a privileged, owning or member login.

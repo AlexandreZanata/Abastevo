@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
+import com.anpfuel.application.usecase.contribution.CheckContributionValidationUseCase
 import com.anpfuel.application.usecase.contribution.GetOwnedContributionsUseCase
 import com.anpfuel.domain.contribution.ContributionState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,11 +37,16 @@ class LatePriceSent internal constructor(
     private val account: CoinsAccount,
     private val community: CommunityMissions,
     private val contributions: GetOwnedContributionsUseCase,
+    private val validation: CheckContributionValidationUseCase,
     private val scope: CoroutineScope,
     private val now: () -> Instant,
 ) {
-    @Inject constructor(account: CoinsAccount, community: CommunityMissions, contributions: GetOwnedContributionsUseCase) :
-        this(account, community, contributions, CoroutineScope(SupervisorJob() + Dispatchers.Main), Instant::now)
+    @Inject constructor(
+        account: CoinsAccount,
+        community: CommunityMissions,
+        contributions: GetOwnedContributionsUseCase,
+        validation: CheckContributionValidationUseCase,
+    ) : this(account, community, contributions, validation, CoroutineScope(SupervisorJob() + Dispatchers.Main), Instant::now)
 
     internal class Ready(val owner: String?, val at: Instant, val sent: PriceSent)
 
@@ -67,7 +73,7 @@ class LatePriceSent internal constructor(
                 }
                 if (states.any { it == ContributionState.Rejected }) return@start null
                 if (states.size == commandIds.size && states.all { it == ContributionState.Accepted || it == ContributionState.Pending }) {
-                    return@start celebration(community, before, sent.copy(stillValidating = ContributionState.Pending in states), now)
+                    return@start celebrated(before, sent.copy(stillValidating = ContributionState.Pending in states, commandIds = commandIds))
                 }
                 delay(CHECK_MILLIS)
             }
@@ -75,7 +81,9 @@ class LatePriceSent internal constructor(
         }
     }
 
-    internal fun celebrate(before: PriceSentBefore, sent: PriceSending.Sent) = start { celebration(community, before, sent, now) }
+    internal fun celebrate(before: PriceSentBefore, sent: PriceSending.Sent) = start { celebrated(before, sent) }
+
+    private suspend fun celebrated(before: PriceSentBefore, sent: PriceSending.Sent) = celebration(community, validation, before, sent, now)
 
     fun shown() {
         mutable.value = null
