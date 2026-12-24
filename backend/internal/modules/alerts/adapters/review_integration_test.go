@@ -240,3 +240,17 @@ func TestInboxListsOnlyDeliveredItems(t *testing.T) {
 		t.Fatalf("listed %+v %v", rows, err)
 	}
 }
+
+// B-BR-PR22: the whole rule is checked again at dispatch, baseline included.
+func TestHiddenBaselineStopsTheDispatch(t *testing.T) {
+	pool := freshDB(t)
+	owner, station := newAccount(t, pool), newStation(t, pool)
+	store := NewStore(pool)
+	now := alertEvaluationTime()
+	fake := insertCommunityPrice(t, pool, station, "ETHANOL", "L", 9990, "STANDARD", now.Add(-31*time.Hour), true)
+	insertCommunityPrice(t, pool, station, "ETHANOL", "L", 6000, "STANDARD", now.Add(-time.Hour), true)
+	rule := saveRule(t, store, owner, 0, []string{station}, dropOf("community", "STANDARD", 500, 24))
+	evaluateAt(t, store, owner, rule, now, 1)
+	execute(t, pool, "UPDATE community_observations SET hidden_at=$2 WHERE id=$1", fake, now)
+	dispatchAt(t, store, now.Add(time.Minute), 25, application.DispatchResult{Dropped: 1})
+}

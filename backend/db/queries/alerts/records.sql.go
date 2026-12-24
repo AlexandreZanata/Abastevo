@@ -158,7 +158,7 @@ func (q *Queries) DeleteRule(ctx context.Context, arg DeleteRuleParams) (int64, 
 
 const dueInbox = `-- name: DueInbox :many
 SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
-WHERE status='evaluated' AND due_at<=$1::timestamptz ORDER BY due_at,inbox_id LIMIT $2::int FOR UPDATE SKIP LOCKED
+WHERE status='evaluated' AND due_at<=$1::timestamptz ORDER BY due_at,inbox_id LIMIT $2::int
 `
 
 type DueInboxParams struct {
@@ -174,6 +174,8 @@ type DueInboxRow struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+// Due candidates, read without locks: each is then settled in its own
+// transaction, locking account, rule and inbox item in that order (B-BR-PR33).
 func (q *Queries) DueInbox(ctx context.Context, arg DueInboxParams) ([]DueInboxRow, error) {
 	rows, err := q.db.Query(ctx, dueInbox, arg.Now, arg.RowLimit)
 	if err != nil {
@@ -442,6 +444,38 @@ func (q *Queries) ListRules(ctx context.Context, accountID pgtype.UUID) ([]ListR
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockDueInbox = `-- name: LockDueInbox :one
+SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
+WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated' AND due_at<=$3::timestamptz FOR UPDATE SKIP LOCKED
+`
+
+type LockDueInboxParams struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	Now       pgtype.Timestamptz `json:"now"`
+}
+
+type LockDueInboxRow struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	RuleID    pgtype.UUID        `json:"rule_id"`
+	Payload   []byte             `json:"payload"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) LockDueInbox(ctx context.Context, arg LockDueInboxParams) (LockDueInboxRow, error) {
+	row := q.db.QueryRow(ctx, lockDueInbox, arg.AccountID, arg.InboxID, arg.Now)
+	var i LockDueInboxRow
+	err := row.Scan(
+		&i.AccountID,
+		&i.InboxID,
+		&i.RuleID,
+		&i.Payload,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const markInbox = `-- name: MarkInbox :execrows

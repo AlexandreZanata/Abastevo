@@ -22,7 +22,7 @@ const (
 	RunBudget = 20 * time.Second
 	// PassInterval is the least time between the starts of two passes.
 	PassInterval = 15 * time.Minute
-	// dispatchBatch is the candidates settled in one transaction.
+	// dispatchBatch is the candidates read at once; each settles on its own.
 	dispatchBatch = 25
 )
 
@@ -91,13 +91,12 @@ func (h Dispatch) Handle(ctx context.Context, _ platform.Job) error {
 	var err error
 	for {
 		var got application.DispatchResult
-		if got, err = h.Store.Dispatch(ctx, h.Now(), dispatchBatch); err != nil {
-			break
-		}
+		// What was settled before a failure stays settled, so it is counted.
+		got, err = h.Store.Dispatch(ctx, h.Now(), dispatchBatch)
 		total.Dispatched += got.Dispatched
 		total.Dropped += got.Dropped
 		total.Skipped += got.Skipped
-		if got.Dispatched+got.Dropped+got.Skipped < dispatchBatch || time.Since(began) >= RunBudget {
+		if err != nil || got.Dispatched+got.Dropped+got.Skipped < dispatchBatch || time.Since(began) >= RunBudget {
 			break
 		}
 	}

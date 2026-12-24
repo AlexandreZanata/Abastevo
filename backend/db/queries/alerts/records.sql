@@ -41,9 +41,15 @@ SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND 
 -- name: ListRules :many
 SELECT rule_id,revision,enabled,payload FROM alert_rules WHERE account_id=$1 AND NOT deleted ORDER BY rule_id;
 
+-- Due candidates, read without locks: each is then settled in its own
+-- transaction, locking account, rule and inbox item in that order (B-BR-PR33).
 -- name: DueInbox :many
 SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
-WHERE status='evaluated' AND due_at<=sqlc.arg(now)::timestamptz ORDER BY due_at,inbox_id LIMIT sqlc.arg(row_limit)::int FOR UPDATE SKIP LOCKED;
+WHERE status='evaluated' AND due_at<=sqlc.arg(now)::timestamptz ORDER BY due_at,inbox_id LIMIT sqlc.arg(row_limit)::int;
+
+-- name: LockDueInbox :one
+SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
+WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated' AND due_at<=sqlc.arg(now)::timestamptz FOR UPDATE SKIP LOCKED;
 
 -- name: MarkInbox :execrows
 UPDATE alert_inbox SET status=$3,payload=$4,dispatched_at=sqlc.narg(dispatched_at) WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated';

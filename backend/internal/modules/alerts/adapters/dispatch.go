@@ -20,31 +20,22 @@ func (s *Store) Dispatch(ctx context.Context, now time.Time, limit int) (applica
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	tx, err := s.Pool.Begin(ctx)
-	if err != nil {
-		return application.DispatchResult{}, errUnavailable()
-	}
-	defer rollback(tx)
-	query := q.New(tx)
-	rows, err := query.DueInbox(ctx, q.DueInboxParams{Now: pgTimestamptz(now), RowLimit: int32(limit)})
+	rows, err := q.New(s.Pool).DueInbox(ctx, q.DueInboxParams{Now: pgTimestamptz(now), RowLimit: int32(limit)})
 	if err != nil {
 		return application.DispatchResult{}, errUnavailable()
 	}
 	result := application.DispatchResult{}
 	for _, row := range rows {
-		switch outcome, err := s.dispatchOne(ctx, tx, query, row, now); {
+		switch outcome, err := s.dispatchOne(ctx, row, now); {
 		case err != nil:
 			return result, err
 		case outcome == "dispatched":
 			result.Dispatched++
 		case outcome == "dropped" || outcome == "unknown":
 			result.Dropped++
-		default:
+		case outcome != "":
 			result.Skipped++
 		}
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return application.DispatchResult{}, errUnavailable()
 	}
 	return result, nil
 }
@@ -55,6 +46,10 @@ type dispatchCandidate struct {
 	Source       string `json:"source"`
 	StationID    string `json:"station_id"`
 	PriceID      string `json:"price_id"`
+	Fuel         string `json:"fuel"`
+	Unit         string `json:"unit"`
+	Condition    string `json:"condition"`
+	Qualifier    string `json:"qualifier"`
 	Milli        int64  `json:"milli"`
 	At           string `json:"at"`
 }
@@ -62,15 +57,66 @@ type dispatchCandidate struct {
 // lapsedRetry is how long a candidate of a lapsed subscription waits.
 const lapsedRetry = time.Hour
 
-// dispatchOne settles one due candidate: it is dispatched, dropped for good, or
-// given a later due time so that it holds nothing back (B-BR-PR33).
-func (s *Store) dispatchOne(ctx context.Context, tx pgx.Tx, query *q.Queries, row q.DueInboxRow, now time.Time) (string, error) {
-	accountID := idString(row.AccountID)
+// dispatchOne settles one due candidate in its own transaction: it is
+// dispatched, dropped, or given a later due time so that it holds nothing back
+// (B-BR-PR33). The locks are taken as everywhere else: account, rule, item. An
+// empty outcome means another run settled it first.
+func (s *Store) dispatchOne(ctx context.Context, due q.DueInboxRow, now time.Time) (string, error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return "", errUnavailable()
+	}
+	defer rollback(tx)
+	outcome, err := s.settle(ctx, tx, q.New(tx), due, now)
+	if err != nil {
+		return "", err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return "", errUnavailable()
+	}
+	return outcome, nil
+}
+
+func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.DueInboxRow, now time.Time) (string, error) {
+	accountID := idString(due.AccountID)
+	var candidate dispatchCandidate
+	readable := json.Unmarshal(due.Payload, &candidate) == nil && candidate.RuleID != ""
+	expired := !now.Before(due.CreatedAt.Time.Add(alertsdomain.CandidateTTL))
+	var lapsed error
+	var rule q.GetRuleRow
+	found := false
+	if readable && !expired {
+		if s.Paid != nil {
+			lapsed = s.Paid(ctx, tx, accountID)
+		}
+		var err error
+		rule, err = query.GetRule(ctx, q.GetRuleParams{AccountID: due.AccountID, RuleID: uid(candidate.RuleID)})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return "", errUnavailable()
+		}
+		found = err == nil
+	}
+	locked, err := query.LockDueInbox(ctx, q.LockDueInboxParams{AccountID: due.AccountID, InboxID: due.InboxID, Now: pgTimestamptz(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", errUnavailable()
+	}
+	row := q.DueInboxRow(locked)
 	mark := func(status string) (string, error) {
 		return s.markInbox(ctx, query, row, status, now)
 	}
+	// A candidate revived since it was listed is looked at again later.
 	expires := row.CreatedAt.Time.Add(alertsdomain.CandidateTTL)
-	if !now.Before(expires) {
+	switch {
+	case !now.Before(expires):
+		return mark("dropped")
+	case !readable:
+		return mark("unknown")
+	case expired:
+		return "", nil
+	case !found || rule.Deleted || !rule.Enabled || candidate.RuleRevision != rule.Revision:
 		return mark("dropped")
 	}
 	// A waiting candidate comes back no later than its expiry.
@@ -84,24 +130,8 @@ func (s *Store) dispatchOne(ctx context.Context, tx pgx.Tx, query *q.Queries, ro
 		}
 		return "skipped", nil
 	}
-	var candidate dispatchCandidate
-	if json.Unmarshal(row.Payload, &candidate) != nil || candidate.RuleID == "" {
-		return mark("unknown")
-	}
-	rule, err := query.GetRule(ctx, q.GetRuleParams{AccountID: uid(accountID), RuleID: uid(candidate.RuleID)})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return mark("dropped")
-		}
-		return "", errUnavailable()
-	}
-	if rule.Deleted || !rule.Enabled || candidate.RuleRevision != rule.Revision {
-		return mark("dropped")
-	}
-	if s.Paid != nil {
-		if err = s.Paid(ctx, tx, accountID); err != nil {
-			return wait(now.Add(lapsedRetry))
-		}
+	if lapsed != nil {
+		return wait(now.Add(lapsedRetry))
 	}
 	parsed, _, err := parseRule(rule.Payload)
 	if err != nil {
@@ -119,9 +149,9 @@ func (s *Store) dispatchOne(ctx context.Context, tx pgx.Tx, query *q.Queries, ro
 		}
 		return wait(nextOpen(open, from, expires))
 	}
-	if fresh, err := s.recheckPrice(ctx, query, parsed, candidate, now); err != nil {
+	if matches, err := s.recheck(ctx, query, parsed, candidate, now); err != nil {
 		return "", err
-	} else if !fresh {
+	} else if !matches {
 		return mark("dropped")
 	}
 	return mark("dispatched")
@@ -198,20 +228,25 @@ func (s *Store) cooledUntil(ctx context.Context, query *q.Queries, accountID, ru
 	return last.Time.Add(time.Duration(rule.Schedule.CooldownHours) * time.Hour), nil
 }
 
-// recheckPrice reads the candidate's station again: the price must still be the
-// public current one, with the same amount (B-BR-PR33).
-func (s *Store) recheckPrice(ctx context.Context, query *q.Queries, rule alertsdomain.Rule, candidate dispatchCandidate, now time.Time) (bool, error) {
+// recheck evaluates the rule again on the candidate's station: the same price
+// must still be the public one and the rule, baseline included, must still
+// match it (B-BR-PR22).
+func (s *Store) recheck(ctx context.Context, query *q.Queries, rule alertsdomain.Rule, candidate dispatchCandidate, now time.Time) (bool, error) {
 	for _, key := range priceKeys(rule) {
-		if string(key.source) != candidate.Source {
+		if string(key.source) != candidate.Source || string(key.fuel) != candidate.Fuel || string(key.unit) != candidate.Unit || string(key.condition) != candidate.Condition {
 			continue
 		}
-		key.hours = []int64{0}
 		prices, err := s.snapshotPrices(ctx, query, key, []pgtype.UUID{uid(candidate.StationID)}, now)
 		if err != nil {
 			return false, err
 		}
 		for _, price := range prices {
-			if price.ID == candidate.PriceID && price.Price.Milli == candidate.Milli {
+			// A republished row is the same price; another survey date is not.
+			if price.Qualifier != candidate.Qualifier || price.Price.Milli != candidate.Milli ||
+				(key.source == alertsdomain.Official && price.Price.At.Format(time.RFC3339) != candidate.At) {
+				continue
+			}
+			if matched, _ := alertsdomain.Evaluate(rule, price.Price, price.baseline, now, nil); matched {
 				return true, nil
 			}
 		}
