@@ -209,7 +209,7 @@ export function compileApp(root) {
     outDir,
     // Loads that a test does not look at: they answer empty and are not
     // recorded. A test that cares passes its own list, or home: false.
-    async mount({ fetchHandler, home = true, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations', '/v1/admin/organizations'] }) {
+    async mount({ fetchHandler, home = true, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations', '/v1/admin/organizations', '/v1/admin/second-factor'] }) {
       const document = createDocument(renderShell(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8')));
       const window = createWindow(initialPath);
       const calls = [];

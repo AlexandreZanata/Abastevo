@@ -24,6 +24,7 @@ import { CompaniesView, PILOTS_PATH } from './companies.js';
 import { MODERATION_PATH, ModerationView } from './moderation.js';
 import { ClaimsView } from './claims.js';
 import { TEAM_PATH, TeamView } from './team.js';
+import { SECURITY_PATH, SecurityView } from './security.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
 import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
@@ -69,6 +70,7 @@ const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
 const affiliateView = new AffiliateView(api);
 const agendaView = new AgendaView(api, allows);
+const securityView = new SecurityView(api);
 const clearAccounts = bindAccounts(api, () => access.owner);
 
 // What the session may open. The server decides; the panel only hides what
@@ -115,6 +117,7 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [INDICATORS_PATH]: ['view-indicators', () => void indicatorsView.load()],
   [AFFILIATES_PATH]: ['view-affiliates', () => void affiliateView.load()],
   [AGENDA_PATH]: ['view-agenda', () => void agendaView.load()],
+  [SECURITY_PATH]: ['view-security', () => void securityView.load()],
 };
 
 function navigate(path: string): void {
@@ -125,6 +128,7 @@ function navigate(path: string): void {
 function goLogin(): void {
   api.clearSession();
   overviewView.signOut();
+  securityView.signOut();
   access = { owner: false, permissions: [] };
   navigate(LOGIN_PATH);
 }
@@ -143,7 +147,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-security']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -165,7 +169,7 @@ function showAuthed(viewId: string): void {
   for (const link of nav.querySelectorAll<HTMLElement>('a[data-route]')) {
     const target = link.getAttribute('data-route') ?? '';
     link.setAttribute('aria-current', target === path ? 'page' : 'false');
-    link.hidden = !allows(ROUTE_NEEDS[target]);
+    link.hidden = !allows(ROUTE_NEEDS[target]) || (target === SECURITY_PATH && !securityView.available);
   }
   for (const [id, permission] of Object.entries(SECTION_NEEDS)) {
     const section = el<HTMLElement>(id);
@@ -181,9 +185,10 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView, indicatorsView, affiliateView, agendaView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView, indicatorsView, affiliateView, agendaView, securityView]) view.leave();
   clearAccounts();
-  if (api.hasSession() && !allows(ROUTE_NEEDS[window.location.pathname])) {
+  const closed = window.location.pathname === SECURITY_PATH && !securityView.available;
+  if (api.hasSession() && (closed || !allows(ROUTE_NEEDS[window.location.pathname]))) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
   }
   const path = window.location.pathname;
@@ -239,6 +244,8 @@ function renderHeader({ fingerprint, expiresAt, name }: Whoami): void {
 function wireLogin(): void {
   const form = el<HTMLFormElement>('login-form');
   const keyInput = el<HTMLInputElement>('admin-key');
+  const codeControl = el<HTMLElement>('login-code-control');
+  const codeInput = el<HTMLInputElement>('login-code');
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     setAlert('login-error', '');
@@ -249,18 +256,26 @@ function wireLogin(): void {
     }
     void (async () => {
       try {
-        await api.login(key);
+        await api.login(key, codeInput.value.replace(/\s/g, ''));
       } catch (error) {
         // Including 401: a wrong key stays on this form with its message.
         setAlert('login-error', errorMessage(error));
+        // An enrolled person keeps the typed key and adds the code.
+        const wantsCode = error instanceof ApiError && (error.code === 'admin.code-required' || error.code === 'admin.code-refused');
+        codeControl.hidden = !wantsCode;
+        codeInput.value = '';
+        if (!wantsCode) keyInput.value = '';
+        else codeInput.focus();
         return;
-      } finally {
-        keyInput.value = '';
       }
+      keyInput.value = '';
+      codeInput.value = '';
+      codeControl.hidden = true;
       try {
         const session = await api.whoami();
         access = { owner: session.owner, permissions: session.permissions };
         renderHeader(session);
+        await securityView.probe();
         agendaView.enter(session.fingerprint + session.name);
       } catch {
         return;

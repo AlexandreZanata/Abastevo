@@ -1,0 +1,126 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let app;
+before(() => { app = compileApp(root); });
+after(() => app.cleanup());
+
+const PATH = '/v1/admin/second-factor';
+const refused = (status, code) => jsonResponse(status, { error: { code, message: 'x' } });
+const session = () => jsonResponse(200, { csrf_token: 'csrf-1', expires_at: '2026-12-24T20:00:00Z' });
+const whoami = () => jsonResponse(200, { key_fingerprint: 'fp-1', expires_at: '2026-12-24T20:00:00Z' });
+
+// The panel with the second factor on, answering each command with `answers`.
+function server(state, answers = {}) {
+  return (input, init) => {
+    if (input === '/v1/admin/session') return init.method === 'POST' ? session() : whoami();
+    if (input === PATH && init.method === 'GET') return jsonResponse(200, { state, recovery_codes_left: 8 });
+    return answers[input] ? answers[input]() : refused(404, 'admin.not-found');
+  };
+}
+const mount = (fetchHandler) => app.mount({ fetchHandler, background: ['/v1/admin/overview'] });
+
+async function signIn(page) {
+  page.byId('admin-key').value = 'right-key';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+}
+
+async function openSecurity(page) {
+  await signIn(page);
+  page.window.popTo('/admin/security/');
+  await settle();
+}
+
+const sent = (page) => page.calls.filter((call) => call.method === 'POST').map((call) => [call.input, call.body]);
+
+test('login: an enrolled person is asked for the code and keeps the typed key', async () => {
+  let attempt = 0;
+  const page = await mount((input, init) => {
+    if (input === '/v1/admin/session' && init.method === 'POST') {
+      attempt += 1;
+      if (attempt === 1) return refused(403, 'admin.code-required');
+      if (attempt === 2) return refused(403, 'admin.code-refused');
+      return session();
+    }
+    return input === '/v1/admin/session' ? whoami() : refused(404, 'admin.not-found');
+  });
+  assert.equal(page.byId('login-code-control').hidden, true);
+  await signIn(page);
+  assert.equal(page.byId('login-code-control').hidden, false);
+  assert.equal(page.byId('admin-key').value, 'right-key');
+  assert.equal(page.byId('login-error').textContent, 'Informe o código do seu autenticador.');
+  page.byId('login-code').value = '000 000';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  assert.equal(page.byId('login-code').value, '');
+  assert.match(page.byId('login-error').textContent, /Código recusado/);
+  page.byId('login-code').value = '123456';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  assert.equal(page.window.location.pathname, '/admin/overview/');
+  assert.equal(page.byId('admin-key').value, '');
+  assert.equal(page.byId('login-code-control').hidden, true);
+  assert.deepEqual(sent(page).map(([, body]) => body), [
+    { key: 'right-key' }, { key: 'right-key', code: '000000' }, { key: 'right-key', code: '123456' },
+  ]);
+});
+
+test('security: without the feature there is no page and no menu entry', async () => {
+  const page = await mount((input, init) => {
+    if (input === '/v1/admin/session') return init.method === 'POST' ? session() : whoami();
+    return refused(404, 'admin.not-found');
+  });
+  await openSecurity(page);
+  assert.equal(page.window.location.pathname, '/admin/overview/');
+  assert.equal(page.byId('view-security').hidden, true);
+  assert.equal(page.byId('login-code-control').hidden, true);
+});
+
+test('security: enrolment shows the secret, then the recovery codes once', async () => {
+  const page = await mount(server('NONE', {
+    [PATH]: () => jsonResponse(201, { secret: 'ABCDEFGH', otpauth_uri: 'otpauth://totp/x?secret=ABCDEFGH' }),
+    [`${PATH}/confirm`]: () => jsonResponse(200, { recovery_codes: ['aaaa-bbbb-cccc-dddd', 'eeee-ffff-gggg-hhhh'] }),
+  }));
+  await openSecurity(page);
+  assert.equal(page.byId('view-security').hidden, false);
+  assert.equal(page.byId('security-start').hidden, false);
+  assert.equal(page.byId('security-code-form').hidden, true);
+  page.byId('security-start').dispatch('click');
+  await settle();
+  assert.equal(page.byId('security-secret').value, 'ABCD EFGH');
+  assert.equal(page.byId('security-link').getAttribute('href'), 'otpauth://totp/x?secret=ABCDEFGH');
+  page.byId('security-code').value = '123456';
+  page.byId('security-code-form').dispatch('submit');
+  await settle();
+  assert.match(page.byId('security-recovery').textContent, /aaaa-bbbb-cccc-dddd\neeee-ffff-gggg-hhhh/);
+  assert.equal(page.byId('security-secret').value, '');
+  assert.deepEqual(sent(page).slice(1), [[PATH, {}], [`${PATH}/confirm`, { code: '123456' }]]);
+  page.window.popTo('/admin/overview/');
+  await settle();
+  assert.equal(page.byId('security-recovery').textContent, '', 'codes leave with the view');
+});
+
+test('security: disabling asks for a code and a refused one changes nothing', async () => {
+  let refuse = true;
+  const page = await mount(server('ACTIVE', {
+    [`${PATH}/disable`]: () => (refuse ? refused(403, 'admin.code-refused') : new Response(null, { status: 204 })),
+  }));
+  await openSecurity(page);
+  assert.match(page.byId('security-status').textContent, /Ativada. Restam 8 códigos/);
+  assert.equal(page.byId('security-start').hidden, true);
+  page.byId('security-code').value = '000000';
+  page.byId('security-code-form').dispatch('submit');
+  await settle();
+  assert.equal(page.window.location.pathname, '/admin/security/', 'not signed out');
+  assert.match(page.byId('security-error').textContent, /Código recusado/);
+  refuse = false;
+  page.byId('security-code').value = 'aaaa-bbbb-cccc-dddd';
+  page.byId('security-code-form').dispatch('submit');
+  await settle();
+  assert.equal(page.byId('security-code').value, '');
+});

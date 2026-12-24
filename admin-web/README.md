@@ -14,6 +14,7 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
+| `src/security.ts` | The optional second factor of the person signed in; in the menu only while the server has it. |
 | `src/agenda.ts` | Forum agenda: waiting posts by day, drafts, and the desk that writes, previews and schedules a post in Brasília time. |
 | `src/companies.ts` | Every company: state filter, name search, suspension and reactivation. |
 | `src/pilots.ts` | Companies waiting for the pilot and their approval, cleared when the view closes. |
