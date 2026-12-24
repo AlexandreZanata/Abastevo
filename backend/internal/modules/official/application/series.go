@@ -36,8 +36,19 @@ type SeriesPoint struct {
 	MaxMilli    int64
 }
 
+// SeriesWeek is one calendar week of the series and the revision that its
+// figures come from.
+type SeriesWeek struct {
+	SurveyStart string
+	SurveyEnd   string
+	RevisionID  string
+}
+
 // CityWeekSeriesReader is the read-only port of the history series.
 type CityWeekSeriesReader interface {
+	// SeriesWeeks returns the weeks that CityWeekSeries reads, oldest first.
+	// They change when a week of the series appears, is replaced or leaves.
+	SeriesWeeks(ctx context.Context, toSurvey string, weeks int) ([]SeriesWeek, error)
 	// CityWeekSeries yields the points of the newest calendar weeks up to
 	// toSurvey, one at a time: Brazil, then states, then cities, each by area,
 	// fuel, unit and week, oldest first. An error of yield stops the read and is

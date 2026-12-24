@@ -37,7 +37,7 @@ func ReadVerifiedCore(ctx context.Context, dir, expected string, admit func(Mani
 		return Manifest{}, Snapshot{}, ErrUnverifiedSnapshot
 	}
 	var m Manifest
-	if strictRecord(raw, &m) != nil || m.ContentSHA256 != expected || m.Sources.Forum != nil ||
+	if strictRecord(raw, &m) != nil || m.ContentSHA256 != expected || m.Sources.Forum != nil || m.Sources.PriceHistory != nil ||
 		m.Counts.ForumPosts != 0 || len(m.Files) != 3 || admit == nil {
 		return Manifest{}, Snapshot{}, ErrUnverifiedSnapshot
 	}

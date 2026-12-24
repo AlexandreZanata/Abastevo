@@ -390,6 +390,13 @@ continue the weekly price history rules of
   with a known city, as an Abastevo calculation. It has its own labelled block.
   It is never mixed in one table or chart with the 12-week figures, which count
   directory stations.
+- **B-BR-HIST-17.** The private export carries the series in its own optional
+  file, `price-history.jsonl`, bound by the manifest: one line per place, fuel
+  and unit, only the weeks that B-BR-HIST-15 shows, read one row at a time.
+  The export is rebuilt when a week of the series appears, is replaced or
+  leaves. It is on by default; the worker setting
+  `ANPFUEL_ENTERPRISE_EXPORT_PRICE_HISTORY=false` turns it off. Off, or with no
+  city figures, the export is the same as without the series.
 
 ## Page fields (public allowlist)
 

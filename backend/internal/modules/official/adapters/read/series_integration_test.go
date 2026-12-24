@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -142,6 +143,22 @@ func TestCityWeekSeriesEqualsTheSumOfCurrentPublishedWeeks(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Errorf("series = %v\nwant %v", got, want)
 	}
+	// The calendar names the same weeks and the revisions behind them.
+	calendar, err := reader.SeriesWeeks(t.Context(), "2026-12-19", application.MaxSeriesWeeks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed, revisions []string
+	for _, w := range calendar {
+		listed, revisions = append(listed, w.SurveyStart), append(revisions, w.RevisionID)
+	}
+	var starts []string
+	for _, age := range []int{103, 5, 2, 0} {
+		starts = append(starts, seriesWeek(age).Format("2006-01-02"))
+	}
+	if !slices.Equal(listed, starts) || !slices.Equal(revisions, []string{seriesUUID(100010), seriesUUID(100008), seriesUUID(100004), seriesUUID(100001)}) {
+		t.Errorf("calendar = %+v", calendar)
+	}
 	// Brazil, states, cities; inside one place and fuel the weeks grow.
 	for i := 1; i < len(order); i++ {
 		a, b := order[i-1], order[i]
@@ -175,6 +192,12 @@ func TestCityWeekSeriesStopsAndRefuses(t *testing.T) {
 	none := func(application.SeriesPoint) error { t.Error("unexpected point"); return nil }
 	if err := reader.CityWeekSeries(t.Context(), "2026-12-19", 104, none); err != nil {
 		t.Fatalf("empty history: %v", err)
+	}
+	if weeks, err := reader.SeriesWeeks(t.Context(), "2026-12-19", 104); err != nil || len(weeks) != 0 {
+		t.Fatalf("empty calendar = %v, %v", weeks, err)
+	}
+	if _, err := reader.SeriesWeeks(t.Context(), "2026-12-19", 0); !errors.Is(err, application.ErrInvalidFilter) {
+		t.Errorf("unbounded calendar: %v", err)
 	}
 	for _, bad := range []struct {
 		to    string
