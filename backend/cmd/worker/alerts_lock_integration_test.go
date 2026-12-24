@@ -88,7 +88,11 @@ FROM generate_series(1,$1::int) a, generate_series(1,$2::int) r`, accounts, perA
 					continue
 				}
 				enabled := true
-				if i%2 == 0 {
+				if i%3 == 1 {
+					if _, err := store.Apply(t.Context(), owner, alertsapp.Batch{Commands: []alertsapp.Command{{OperationID: newLockID(t, pool), RuleID: rule, Delete: true}}}); err != nil {
+						t.Errorf("round %d delete: %v", round, err)
+					}
+				} else if i%2 == 0 {
 					if _, err := store.Apply(t.Context(), owner, alertsapp.Batch{Commands: []alertsapp.Command{{OperationID: newLockID(t, pool), RuleID: rule, ExpectedRevision: revision, Enabled: &enabled}}}); err != nil {
 						t.Errorf("round %d apply: %v", round, err)
 					}

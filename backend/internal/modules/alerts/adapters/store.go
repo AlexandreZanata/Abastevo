@@ -133,12 +133,16 @@ func (s *Store) Apply(ctx context.Context, accountID string, batch application.B
 			needsPaid = true
 		}
 	}
+	query := q.New(tx)
+	// Account, then rule: the entitlement check locks the account, and a batch
+	// of deletions only takes the lock without it (B-BR-PR33).
 	if needsPaid && s.Paid != nil {
 		if err = s.Paid(ctx, tx, accountID); err != nil {
 			return application.BatchResult{}, err
 		}
+	} else if _, err = query.LockAccount(ctx, uid(accountID)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return application.BatchResult{}, errUnavailable()
 	}
-	query := q.New(tx)
 	result := application.BatchResult{Results: []application.CommandResult{}}
 	for _, c := range batch.Commands {
 		hashInput, _ := json.Marshal(struct {

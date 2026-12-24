@@ -3,6 +3,11 @@
 -- name: RuleStation :one
 SELECT id FROM directory_stations WHERE id=$1;
 
+-- A deletion needs no capability but still takes the account before the rule
+-- (B-BR-PR33). This is the lock its operation receipt needs anyway.
+-- name: LockAccount :one
+SELECT id FROM accounts WHERE id=$1 FOR KEY SHARE;
+
 -- name: GetRule :one
 SELECT payload,revision,content_revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2 FOR UPDATE;
 

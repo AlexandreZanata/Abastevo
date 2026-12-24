@@ -448,6 +448,19 @@ func (q *Queries) ListRules(ctx context.Context, accountID pgtype.UUID) ([]ListR
 	return items, nil
 }
 
+const lockAccount = `-- name: LockAccount :one
+SELECT id FROM accounts WHERE id=$1 FOR KEY SHARE
+`
+
+// A deletion needs no capability but still takes the account before the rule
+// (B-BR-PR33). This is the lock its operation receipt needs anyway.
+func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockDueInbox = `-- name: LockDueInbox :one
 SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated' AND due_at<=$3::timestamptz FOR UPDATE SKIP LOCKED
