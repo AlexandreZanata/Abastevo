@@ -22,6 +22,8 @@ const auditLabel = (action: string): string => {
   switch (action) {
     case 'rpt.export.requested': return 'Exportação solicitada';
     case 'rpt.schedule.saved': return 'Agendamento de relatório alterado';
+    case 'org.lifecycle.closure_replayed': return 'Encerramento retomado pela operação';
+    case 'data.watch.replayed': return 'Acompanhamento de mercado retomado pela operação';
     case 'export.access.issued': return 'Acesso à exportação autorizado';
     case 'export.content.accessed': return 'Arquivo de exportação entregue';
     case 'document.access.issued': return 'Acesso ao documento autorizado';
