@@ -1210,14 +1210,14 @@ func run() error {
 		handlers[handler.Kind()] = handler
 		nativeKinds = append(nativeKinds, handler.Kind())
 	}
-	// B-BR-PR37: saved price alerts, on their own slot while switched on.
+	// B-BR-PR37: saved price alerts, on their own slots while switched on.
 	alertCapability := premiumStore.RequireAdminCapability
 	if premiumService.Configured() {
 		alertCapability = premiumStore.RequireCapability
 	}
 	registerAlerts(handlers, cfg.AlertEvaluationEnabled, raw, alertEntitlement(alertCapability), logger)
 	if cfg.AlertEvaluationEnabled {
-		nativeKinds = append(nativeKinds, alertsjobs.EvaluateKind)
+		nativeKinds = append(nativeKinds, alertsjobs.EvaluateKind, alertsjobs.DispatchKind)
 	}
 	weekNotice, weekNoticeSchedule := weekNoticeSetup(cfg, raw, logger)
 	if weekNotice != nil {

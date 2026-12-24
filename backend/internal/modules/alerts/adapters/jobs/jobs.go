@@ -55,6 +55,10 @@ func (h *Evaluate) Handle(ctx context.Context, _ platform.Job) error {
 	}
 	began := time.Now()
 	got, err := h.Store.EvaluateDue(ctx, h.after, now, RunBudget)
+	// A pass that read nothing has not started: the retry takes it again.
+	if err != nil && h.after == (application.RuleCursor{}) && got.Next == h.after && !got.Done {
+		h.started = time.Time{}
+	}
 	// A failed run keeps the rules it got past, so one broken rule never holds
 	// the pass at the same place.
 	if got.Next != (application.RuleCursor{}) || got.Done {

@@ -32,3 +32,13 @@ func TestAlertEntitlementTellsALapseFromAFailure(t *testing.T) {
 		}
 	}
 }
+
+// Both alert jobs have a slot of their own, so a long dispatch never delays the
+// general lane (B-BR-PR37).
+func TestAlertJobsHaveTheirOwnSlots(t *testing.T) {
+	for _, kind := range []string{"alerts-evaluate", "alerts-dispatch"} {
+		if !validNativeKind(kind) {
+			t.Errorf("%s has no serial slot", kind)
+		}
+	}
+}

@@ -128,3 +128,18 @@ func TestSwitchOffEvaluatesAndDispatchesNothing(t *testing.T) {
 		t.Fatal("the switch is off")
 	}
 }
+
+// A pass that could not read its first page has not started: the queue's retry
+// reads again instead of reporting success.
+func TestEvaluateRetriesAPassThatReadNothing(t *testing.T) {
+	now := time.Date(2026, time.October, 20, 13, 0, 0, 0, time.UTC)
+	store := &fakeStore{scanErr: errors.New("unavailable")}
+	handler := &Evaluate{Enabled: true, Store: store, Now: func() time.Time { return now }, Log: &records{}}
+	if err := handler.Handle(context.Background(), platform.Job{}); err == nil {
+		t.Fatal("failure hidden")
+	}
+	store.scanErr, now = nil, now.Add(time.Minute)
+	if err := handler.Handle(context.Background(), platform.Job{}); err != nil || len(store.scans) != 2 {
+		t.Fatalf("retry %v read %d times", err, len(store.scans))
+	}
+}
