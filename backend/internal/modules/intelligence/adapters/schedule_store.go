@@ -33,15 +33,21 @@ const (
 	maxCandidates = 100
 )
 
+// ScheduleGrant is what one role contributes for the whole company: the right
+// to export and the report kinds whose data it reads.
+type ScheduleGrant struct {
+	Export bool
+	Kinds  []string
+}
+
 // ScheduleStore serves the schedule routes (B-BR-EMP-858). Grants maps each
-// role that may export to the report kinds its data permissions cover; Admins
-// are the roles that see every schedule.
+// role to what it contributes; Admins are the roles that see every schedule.
 type ScheduleStore struct {
 	*Store
 	Exports app.ReportExports
 	// Enabled is the unattended-work switch with private storage.
 	Enabled bool
-	Grants  map[string][]string
+	Grants  map[string]ScheduleGrant
 	Admins  []string
 	Now     func() time.Time
 }
@@ -116,8 +122,9 @@ func (s *ScheduleStore) ListSchedules(ctx context.Context, scope kernel.OrgScope
 	})
 }
 
-// candidates are the active members whose own company-wide roles cover a
-// schedulable report. A save checks each chosen one again.
+// candidates are the active members whose own company-wide roles together
+// cover the export right and a schedulable report. A save checks each chosen
+// one again.
 func (s *ScheduleStore) candidates(ctx context.Context, tx pgx.Tx, org string) ([]app.ScheduleCandidate, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT m.id::text,COALESCE(p.display_name,''),array_agg(r.role)
@@ -139,8 +146,11 @@ func (s *ScheduleStore) candidates(ctx context.Context, tx pgx.Tx, org string) (
 		if err := rows.Scan(&c.MembershipID, &c.Name, &roles); err != nil {
 			return nil, err
 		}
+		if !slices.ContainsFunc(roles, func(role string) bool { return s.Grants[role].Export }) {
+			continue
+		}
 		for _, report := range intel.Reports() {
-			if slices.ContainsFunc(roles, func(role string) bool { return slices.Contains(s.Grants[role], report.Kind) }) {
+			if slices.ContainsFunc(roles, func(role string) bool { return slices.Contains(s.Grants[role].Kinds, report.Kind) }) {
 				c.ReportKinds = append(c.ReportKinds, report.Kind)
 			}
 		}
@@ -219,7 +229,17 @@ func (s *ScheduleStore) SaveSchedule(ctx context.Context, scope kernel.OrgScope,
 	org := scope.OrgID().String()
 	replayed := false
 	err = database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		if err := lockAccounts(ctx, tx, org, append(slices.Clone(in.RecipientIDs), member), true); err != nil {
+		// Accounts are locked before the company root, also those of the
+		// recipients a resume will check.
+		accounts := append(slices.Clone(in.RecipientIDs), member)
+		if in.Action == app.ScheduleResume {
+			stored, err := storedRecipients(ctx, tx, org, in.ScheduleID)
+			if err != nil {
+				return err
+			}
+			accounts = append(accounts, stored...)
+		}
+		if err := lockAccounts(ctx, tx, org, accounts, true); err != nil {
 			return err
 		}
 		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.ReportSchedulePolicy(true), false); err != nil {
@@ -253,6 +273,30 @@ func (s *ScheduleStore) SaveSchedule(ctx context.Context, scope kernel.OrgScope,
 		return app.ScheduleView{}, false, err
 	}
 	return out, replayed, nil
+}
+
+// storedRecipients reads the recipients of a schedule of the company; none when there is no such schedule.
+func storedRecipients(ctx context.Context, tx pgx.Tx, org, id string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT v FROM org_report_schedules s, jsonb_array_elements_text(s.recipient_membership_ids_json) v
+		WHERE s.org_id=$1::uuid AND s.id=$2::uuid LIMIT $3`, org, id, intel.MaxReportRecipients)
+	if err != nil {
+		return nil, app.ErrUnavailable
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, app.ErrUnavailable
+	}
+	return out, nil
+}
+
+// membershipOf says whether the ID names a membership of the company, whatever
+// its state: the run ledger accepts no other.
+func membershipOf(ctx context.Context, tx pgx.Tx, org, id string) (bool, error) {
+	var found bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_memberships WHERE org_id=$1::uuid AND id=$2::uuid)`, org, id).Scan(&found); err != nil {
+		return false, app.ErrUnavailable
+	}
+	return found, nil
 }
 
 // author proves that the caller holds the rights of the report it schedules.
@@ -349,9 +393,24 @@ func (s *ScheduleStore) change(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 		if err := s.author(ctx, tx, scope, member, report); err != nil {
 			return none, err
 		}
+		for _, recipient := range current.RecipientIDs {
+			if ok, err := membershipOf(ctx, tx, org, recipient); err != nil {
+				return none, err
+			} else if !ok {
+				return none, app.ErrInvalid
+			}
+		}
+		// Stored rows were never counted: the running ones stay capped.
+		var running int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_report_schedules WHERE org_id=$1::uuid AND id<>$2::uuid AND state<>'ENDED' AND next_due_at IS NOT NULL`, org, in.ScheduleID).Scan(&running); err != nil {
+			return none, app.ErrUnavailable
+		}
+		if running >= intel.MaxReportSchedules {
+			return none, app.ErrConflict
+		}
 		due := intel.NextReportDue(current.Cadence, s.Now(), zone)
 		state, next = "ACTIVE", &due
 	}
-	return scanSchedule(tx.QueryRow(ctx, `UPDATE org_report_schedules SET state=$3,pause_reason=$4,next_due_at=$5,revision=revision+1,updated_at=clock_timestamp()
+	return scanSchedule(tx.QueryRow(ctx, `UPDATE org_report_schedules SET state=$3,pause_reason=$4,next_due_at=$5,queue_full_since=NULL,queue_refused_at=NULL,revision=revision+1,updated_at=clock_timestamp()
 		WHERE org_id=$1::uuid AND id=$2::uuid RETURNING `+scheduleColumns, org, in.ScheduleID, state, reason, next))
 }

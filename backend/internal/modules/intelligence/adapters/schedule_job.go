@@ -62,7 +62,9 @@ func ReportNoticeKinds() []notice.Kind {
 	report := map[string]notice.Param{"report": {Type: notice.ParamCode, Codes: codes}}
 	return []notice.Kind{
 		{Name: reportReadyNotice, Templates: []string{reportReadyNotice}, Permission: permission, Params: report},
-		{Name: reportPausedNotice, Templates: []string{reportPausedNotice}, Permission: permission, Params: report},
+		// No permission: it also reaches the owner who just lost the right to
+		// export, and it carries only a report code.
+		{Name: reportPausedNotice, Templates: []string{reportPausedNotice}, Params: report},
 		{Name: reportSkippedNotice, Templates: []string{reportSkippedNotice}, Permission: permission,
 			Params: map[string]notice.Param{"count": {Type: notice.ParamCount}}},
 	}
@@ -212,7 +214,8 @@ func (w ReportScheduler) deliver(ctx context.Context, scope kernel.OrgScope, r w
 		case "NOTIFIED":
 			return w.tell(ctx, tx, scope, announcementOf{actor: recipient.AccountID, name: reportReadyNotice, action: reportDeliveredAudit,
 				targetType: "export", targetID: job, params: map[string]string{"report": report.Code}, members: []string{r.recipient}})
-		case "SKIPPED":
+		case "SKIPPED", "FAILED":
+			// The owner hears of every recipient left without the file.
 			return w.skipped(ctx, tx, scope, r.schedule, r.owner, 1)
 		}
 		return nil
@@ -227,7 +230,7 @@ func (w ReportScheduler) run(ctx context.Context, scope kernel.OrgScope, budget 
 	err := database.WithOrgTx(ctx, w.Pool, scope, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id::text FROM org_report_schedules
 			WHERE org_id=$1::uuid AND state='ACTIVE' AND next_due_at IS NOT NULL AND next_due_at<=$2
-			ORDER BY next_due_at,id LIMIT $3`, org, now, schedulesPerCompany)
+			ORDER BY COALESCE(queue_refused_at,next_due_at),id LIMIT $3`, org, now, schedulesPerCompany)
 		if err != nil {
 			return app.ErrUnavailable
 		}
@@ -273,9 +276,9 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 	if err != nil || !active {
 		return 0, err
 	}
-	var due pgtype.Timestamptz
-	err = tx.QueryRow(ctx, `SELECT next_due_at FROM org_report_schedules
-		WHERE org_id=$1::uuid AND id=$2::uuid AND state='ACTIVE' AND next_due_at<=$3 FOR UPDATE SKIP LOCKED`, org, id, now).Scan(&due)
+	var since, refused pgtype.Timestamptz
+	err = tx.QueryRow(ctx, `SELECT queue_full_since,queue_refused_at FROM org_report_schedules
+		WHERE org_id=$1::uuid AND id=$2::uuid AND state='ACTIVE' AND next_due_at<=$3 FOR UPDATE SKIP LOCKED`, org, id, now).Scan(&since, &refused)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil // Run, paused or ended meanwhile.
 	}
@@ -292,7 +295,13 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 		return 0, err
 	}
 	start, end := intel.ReportPeriod(before.Cadence, now, zone)
-	used, skipped, deferred := 0, 0, false
+	// The wait for room starts at the first refusal. A stop longer than the
+	// wait itself starts it again: nothing was tried meanwhile.
+	waiting := now
+	if since.Valid && refused.Valid && now.Sub(refused.Time) <= queueRetry {
+		waiting = since.Time
+	}
+	used, skipped, unknown, deferred, full := 0, 0, 0, false, false
 	for _, recipient := range before.RecipientIDs {
 		var done bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_report_schedule_runs
@@ -308,6 +317,16 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 		case err != nil:
 			return 0, err
 		case !ok:
+			known, err := membershipOf(ctx, tx, org, recipient)
+			if err != nil {
+				return 0, err
+			}
+			// Stored data may name nobody of the company. The ledger cannot
+			// hold it, and it must never fail the pass.
+			if !known {
+				unknown++
+				continue
+			}
 			state, reason = "SKIPPED", skipInactive
 		case used >= budget:
 			deferred = true
@@ -318,8 +337,8 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 			case errors.Is(err, app.ErrReportRights):
 				state, reason = "SKIPPED", skipNoRights
 			case errors.Is(err, app.ErrReportQueueFull):
-				if now.Before(due.Time.Add(queueRetry)) {
-					deferred = true
+				if now.Before(waiting.Add(queueRetry)) {
+					deferred, full = true, true
 					continue
 				}
 				state, reason = "SKIPPED", skipQueueFull
@@ -338,15 +357,25 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 			return 0, app.ErrUnavailable
 		}
 	}
+	// Without a ledger row they are counted once, when the period is closed.
+	if !deferred {
+		skipped += unknown
+	}
 	if skipped > 0 {
 		if err := w.skipped(ctx, tx, scope, id, before.OwnerID, skipped); err != nil {
 			return 0, err
 		}
 	}
 	if deferred {
+		if full {
+			if _, err := tx.Exec(ctx, `UPDATE org_report_schedules SET queue_full_since=$3,queue_refused_at=$4
+				WHERE org_id=$1::uuid AND id=$2::uuid`, org, id, waiting, now); err != nil {
+				return 0, app.ErrUnavailable
+			}
+		}
 		return used, nil
 	}
-	if _, err := tx.Exec(ctx, `UPDATE org_report_schedules SET next_due_at=$3,last_run_at=$4,updated_at=clock_timestamp()
+	if _, err := tx.Exec(ctx, `UPDATE org_report_schedules SET next_due_at=$3,last_run_at=$4,queue_full_since=NULL,queue_refused_at=NULL,updated_at=clock_timestamp()
 		WHERE org_id=$1::uuid AND id=$2::uuid`, org, id, intel.NextReportDue(before.Cadence, now, zone), now); err != nil {
 		return 0, app.ErrUnavailable
 	}
@@ -357,7 +386,7 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 // administrators.
 func (w ReportScheduler) pause(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, s app.ScheduleView, reason string, report intel.Report) error {
 	org := scope.OrgID().String()
-	if _, err := tx.Exec(ctx, `UPDATE org_report_schedules SET state='PAUSED',pause_reason=$3,next_due_at=NULL,revision=revision+1,updated_at=clock_timestamp()
+	if _, err := tx.Exec(ctx, `UPDATE org_report_schedules SET state='PAUSED',pause_reason=$3,next_due_at=NULL,queue_full_since=NULL,queue_refused_at=NULL,revision=revision+1,updated_at=clock_timestamp()
 		WHERE org_id=$1::uuid AND id=$2::uuid`, org, s.ID, reason); err != nil {
 		return app.ErrUnavailable
 	}

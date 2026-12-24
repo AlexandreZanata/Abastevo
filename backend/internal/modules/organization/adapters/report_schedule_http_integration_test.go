@@ -261,6 +261,9 @@ func TestReportScheduleChecksRightsAgain(t *testing.T) {
 	if x.notices(t, admin.member, "rpt.schedule.paused") != 1 {
 		t.Fatal("the administrator was not told")
 	}
+	if x.notices(t, x.owner.member, "rpt.schedule.paused") != 1 {
+		t.Fatal("the owner who lost the right was not told")
+	}
 }
 
 // B-BR-EMP-859: a full queue is waited for one day, then skipped; a suspended
@@ -324,6 +327,10 @@ func TestReportScheduleWaitsAndStops(t *testing.T) {
 	}
 	if x.notices(t, x.finance.member, "rpt.report.ready") != 0 {
 		t.Fatal("told that a failed file is ready")
+	}
+	// The full queue and the failed file are each told to the owner.
+	if n := x.notices(t, x.owner.member, "rpt.schedule.skipped"); n != 2 {
+		t.Fatal("the owner was not told about the failed file", n)
 	}
 }
 
@@ -413,7 +420,9 @@ func TestReportScheduleManagement(t *testing.T) {
 	// One pass takes five schedules of a company.
 	x.now = time.Now().Add(30 * 24 * time.Hour)
 	x.run(t)
-	if got := x.text(t, `SELECT count(DISTINCT schedule_id)::text FROM org_report_schedule_runs WHERE org_id=$1`); got != "5" {
+	// Three files fill the owner's queue; the other two taken wait for room.
+	if got := x.text(t, `SELECT (SELECT count(DISTINCT schedule_id) FROM org_report_schedule_runs WHERE org_id=$1)::text||' '||
+		(SELECT count(*) FROM org_report_schedules WHERE org_id=$1 AND queue_refused_at IS NOT NULL)::text`); got != "3 2" {
 		t.Fatal("schedules per pass", got)
 	}
 }

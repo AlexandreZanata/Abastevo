@@ -18,6 +18,12 @@ CREATE INDEX org_notification_notices_unread ON org_notification_notices (org_id
 -- have none and stay idle. An ended schedule keeps its history.
 ALTER TABLE org_report_schedules ADD COLUMN next_due_at TIMESTAMPTZ
     CHECK (next_due_at IS NULL OR isfinite(next_due_at));
+-- A full export queue is waited for from its first refusal (B-BR-EMP-859). The
+-- last refusal also puts the schedule behind the others due.
+ALTER TABLE org_report_schedules ADD COLUMN queue_full_since TIMESTAMPTZ
+    CHECK (queue_full_since IS NULL OR isfinite(queue_full_since));
+ALTER TABLE org_report_schedules ADD COLUMN queue_refused_at TIMESTAMPTZ
+    CHECK (queue_refused_at IS NULL OR isfinite(queue_refused_at));
 ALTER TABLE org_report_schedules DROP CONSTRAINT org_report_schedules_state_check;
 ALTER TABLE org_report_schedules ADD CONSTRAINT org_report_schedules_state_check
     CHECK (state IN ('ACTIVE', 'PAUSED', 'ENDED'));

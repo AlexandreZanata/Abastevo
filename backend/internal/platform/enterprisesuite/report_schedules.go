@@ -3,7 +3,6 @@ package enterprisesuite
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -109,26 +108,25 @@ func newReportExports(o Options, authority *orgpg.ExportAuthority, trail *auditp
 	return reportExports{store: &exportpg.Store{Pool: o.Pool, Authority: authority, Audit: trail}, authority: authority, formats: formats}, nil
 }
 
-// reportGrants maps each role that may export for the whole company to the
-// schedulable kinds whose data it may read for the whole company.
-func reportGrants() map[string][]string {
+// reportGrants maps each role to what it gives for the whole company: the
+// export right and the schedulable kinds whose data it reads. The two may come
+// from different roles of one member.
+func reportGrants() map[string]intelpg.ScheduleGrant {
 	catalog := permissions.SystemCatalog()
 	covers := func(role permissions.Role, permission string) bool {
 		rule, err := catalog.Lookup(role, permissions.Permission(permission))
 		return err == nil && rule.Coverage() == permissions.AssignedScope
 	}
-	out := map[string][]string{}
+	out := map[string]intelpg.ScheduleGrant{}
 	for _, role := range catalog.Roles() {
-		kinds := []string{}
+		grant := intelpg.ScheduleGrant{Export: covers(role.Key, exportdomain.Permission)}
 		for _, report := range intel.Reports() {
 			if covers(role.Key, report.Read) {
-				kinds = append(kinds, report.Kind)
+				grant.Kinds = append(grant.Kinds, report.Kind)
 			}
 		}
-		// A role without export still counts: the right and the data may come
-		// from two roles of one member.
-		if covers(role.Key, exportdomain.Permission) || len(kinds) > 0 {
-			out[string(role.Key)] = slices.Clip(kinds)
+		if grant.Export || len(grant.Kinds) > 0 {
+			out[string(role.Key)] = grant
 		}
 	}
 	return out

@@ -513,7 +513,7 @@ type ConsolidationGrantView struct {
 
 type ConsolidationSaveInput struct {
 	OperationID      string   `json:"operation_id"`
-	Action           string   `json:"action"` // PROPOSE | ACCEPT | END | DECLINE | RECURRING_COST | PAYABLE_STATEMENT | REPORT_SCHEDULE | RETENTION_POLICY | LEGAL_HOLD | DELETION_REPLAY | DSR_ROUTE | ERASURE_TOMBSTONE | CUSTOM_ROLE | VOLUNTARY_PRICE
+	Action           string   `json:"action"` // PROPOSE | ACCEPT | END | DECLINE | RECURRING_COST | PAYABLE_STATEMENT | RETENTION_POLICY | LEGAL_HOLD | DELETION_REPLAY | DSR_ROUTE | ERASURE_TOMBSTONE | CUSTOM_ROLE | VOLUNTARY_PRICE
 	GrantID          string   `json:"grant_id,omitempty"`
 	CounterpartOrgID string   `json:"counterpart_org_id,omitempty"`
 	AllowedDatasets  []string `json:"allowed_datasets,omitempty"`

@@ -11324,21 +11324,30 @@ operator path; it does not enable anything by itself.
   `rpt.export.run`, so may schedule what they may export. A company keeps at
   most 20 schedules that are not ended. `OWNER` and `ADMIN` see every schedule
   and may pause or end it; other members see and change their own; only its
-  owner resumes it. While the switch of B-BR-EMP-850 is off, or private storage
+  owner resumes it, and only when every recipient is a membership of the
+  company (one who left is skipped at run time) and fewer than 20 others are
+  running. The schedule route is the only way to store one. A recipient is
+  offered only when their roles cover the export right and the report. While
+  the switch of B-BR-EMP-850 is off, or private storage
   is absent, nothing is created or resumed and the list says it is off.
 - **B-BR-EMP-859 — A run checks the rights again.** An owner who lost the rights
-  pauses the schedule; the owner and the administrators are told. A recipient
-  who lost them, or left, is skipped and the owner is told. One export job is
-  created per schedule, period and recipient, and a second run of the same
-  period creates none. Runs that were missed give one report, for the last
-  complete period. A recipient whose three open exports leave no room is tried
-  again for 24 hours and then skipped. One pass takes at most 5 schedules of a
+  pauses the schedule; the owner, also without the export right, and the
+  administrators are told. A recipient who lost them, or left, is skipped and
+  the owner is told. A stored recipient that is not a membership of the company
+  gets no file and no ledger row, is counted in the same notice and never stops
+  the run. One export job is created per schedule, period and recipient, and a
+  second run of the same period creates none. Runs that were missed give one
+  report, for the last complete period. A recipient whose three open exports
+  leave no room is tried again for 24 hours from the first refusal, then
+  skipped; a stop of more than 24 hours starts the wait again. A schedule that
+  waits goes behind the other due ones. One pass takes at most 5 schedules of a
   company and requests at most 100 files. A company that is not `ACTIVE` runs
   nothing.
 - **B-BR-EMP-860 — The notice waits for the file.** The recipient is told only
   when the export is `READY`, after their rights are checked once more. A failed
-  or expired export tells nobody that it is ready. A scheduled file expires 24
-  hours after it is ready.
+  or expired export tells nobody that it is ready: the owner is told that a
+  recipient was left without the report, and no new file is asked for in that
+  period. A scheduled file expires 24 hours after it is ready.
 - **B-BR-EMP-861 — The schedules live in Exports.** A member with
   `rpt.export.run` consults them there; nothing is read before that. The panel
   offers only the kinds whose data the member reads for the whole company and
