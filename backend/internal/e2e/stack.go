@@ -154,6 +154,7 @@ func (s *Stack) Env() []string {
 		"ANPFUEL_TRUSTED_PROXIES":        s.options.Proxies,
 		"ANPFUEL_ANP_DISCOVERY_ENABLED":  "false",
 		"ANPFUEL_FORUM_ENABLED":          "true",
+		"ANPFUEL_COINS_ENABLED":          "true",
 		"ANPFUEL_ROAD_COSTS_ENABLED":     "true",
 		"ANPFUEL_ENTERPRISE_ENABLED":     "true",
 		"ANPFUEL_ADMIN_KEY_SHA256":       hex.EncodeToString(adminHash[:]),
@@ -208,6 +209,7 @@ func (s *Stack) Env() []string {
 		values["ANPFUEL_R2_REGION"] = s.options.StorageRegion
 		values["ANPFUEL_R2_ACCESS_KEY_ID"] = s.options.StorageAccess
 		values["ANPFUEL_R2_SECRET_ACCESS_KEY"] = s.options.StorageSecret
+		values["ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS"] = "20"
 	}
 	env := make([]string, 0, len(values))
 	for name, value := range values {

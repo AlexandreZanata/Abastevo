@@ -153,7 +153,7 @@ def plan(stations, week):
                 f"/v1/charging/catalog/{'0' * 64}/offer/derived-database-offer.json", "/v1/contributors/me/observations", "/v1/privacy/training-consent",
                 f"/v1/uploads/{NOBODY}", "/v1/premium/ad-rewards/verify", "/v1/no-such-route"]
     listings = [ask("/v1/stations", limit=50), ask("/v1/contributors", limit=20), ask("/v1/community/drivers/ranking", limit=50),
-                ask("/v1/forum/posts", limit=20), ask("/v1/quality/actions", limit=20), ask("/v1/quality/sanctions", limit=20),
+                ask("/v1/community/drivers/monthly", limit=50), ask("/v1/forum/posts", limit=20), ask("/v1/quality/actions", limit=20), ask("/v1/quality/sanctions", limit=20),
                 ask("/v1/quality/enforcement/stations", limit=20)]
     listings += [ask("/v1/quality/revisions", stream=stream, limit=20) for stream in ("pmqc-assay-v1", "enforcement-v1", "sanction-v1")]
     listings += [ask("/v1/charging/places", profile=profile, limit=20) for profile in ("ocm-br-20261021-v1", "pbe-2026-pdf-v1", "charging-br-national-v1")]
@@ -162,10 +162,11 @@ def plan(stations, week):
             listings.append(ask("/v1/prices/ranking", source="ANP_WEEKLY", survey_week_start=week, fuel=fuel, unit="L", geography="COUNTRY",
                                 metric=metric, group_by=group, sort="ASC", limit=20))
     for uf, city in dict.fromkeys((s["state"], s["municipality_code"]) for s in stations if s.get("state") and s.get("municipality_code")):
-        singles.append(ask("/v1/community/summary", state=uf, municipality_code=city))
+        singles += [ask("/v1/community/summary", state=uf, municipality_code=city), ask("/v1/community/goal", state=uf, municipality_code=city)]
         listings += [ask("/v1/stations", limit=20, state=uf, municipality_code=city), ask("/v1/stations", limit=20, state=uf, q="posto"),
                      ask("/v1/stations", limit=20, q="auto posto sao", state=uf), ask("/v1/quality/enforcement/stations", state=uf, limit=20),
                      ask("/v1/quality/actions", uf=uf, limit=20), ask("/v1/community/drivers/ranking", state=uf, limit=20),
+                     ask("/v1/community/drivers/monthly", state=uf, limit=20), ask("/v1/community/missions", state=uf, municipality_code=city, limit=20),
                      ask("/v1/forum/posts", uf=uf, limit=20)]
         for fuel in FUELS:
             listings += [ask("/v1/prices/ranking", source="ANP_WEEKLY", survey_week_start=week, fuel=fuel, unit="L", geography="MUNICIPALITY", uf=uf,
@@ -174,7 +175,7 @@ def plan(stations, week):
                          for sort in ("recent", "cheapest", "best", "worst")]
     for s in stations:
         root = "/v1/stations/" + s["station_id"]
-        singles += [root, root + "/prices", root + "/profile", root + "/announced-prices", root + "/promotions",
+        singles += [root, root + "/prices", root + "/profile", root + "/announced-prices", root + "/promotions", root + "/guardian",
                     ask("/v1/quality/summary", station_id=s["station_id"])]
         listings += [ask(root + "/official-prices", limit=20), ask("/v1/quality/assays", station_id=s["station_id"], limit=20),
                      ask("/v1/quality/sanctions", station_id=s["station_id"], limit=20), ask("/v1/forum/posts", station_id=s["station_id"], limit=20)]

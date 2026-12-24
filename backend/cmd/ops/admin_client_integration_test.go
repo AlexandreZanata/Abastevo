@@ -72,7 +72,7 @@ func TestAdminCLIRuntimeGrantsAndAudit(t *testing.T) {
 		defer tx.Rollback(ctx)
 		store := premium.NewStore(pool)
 		for _, capability := range subdomain.PremiumCapabilities() {
-			err := store.RequireAdminCapability(ctx, tx, adminTarget, capability)
+			err := store.RequireOwnGrant(ctx, tx, adminTarget, capability)
 			if (allowed && err != nil) || (!allowed && !errors.Is(err, subdomain.ErrDenied)) {
 				t.Fatalf("capability=%s allowed=%v err=%v", capability, allowed, err)
 			}

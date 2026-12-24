@@ -91,8 +91,10 @@ func (s *Service) status(ctx context.Context, p Principal, configured bool) (dom
 	// Ad-earned time is verified by the server itself (B-BR-ADS-02), like
 	// admin grants, so it does not depend on a configured store channel.
 	adsActive := snapshot != nil && now.Before(snapshot.AdValidUntil)
+	// Coin time is bought from the server's own ledger (B-BR-COIN-16).
+	coinsActive := snapshot != nil && now.Before(snapshot.CoinValidUntil)
 	result.PaymentsConfigured = configured || webActive
-	if !result.PaymentsConfigured && !adminActive && !adsActive {
+	if !result.PaymentsConfigured && !adminActive && !adsActive && !coinsActive {
 		result.Capabilities = []string{}
 		result.Reason = "payments-disabled"
 	}

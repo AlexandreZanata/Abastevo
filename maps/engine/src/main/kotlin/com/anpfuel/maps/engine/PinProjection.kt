@@ -15,9 +15,17 @@ data class MapPixel(val x: Double, val y: Double)
 
 /**
  * What the engine shows now: its exact centre, its whole draw scale, and a
- * count of camera commands that may change scale or rotation.
+ * count of camera commands that may change scale or rotation. While it
+ * [follows] the position of the phone, it moves and zooms by itself; while it
+ * [waits] for the first position, it is about to.
  */
-data class MapLiveView(val center: MapCenter, val drawScale: Int, val epoch: Long = 0)
+data class MapLiveView(
+    val center: MapCenter,
+    val drawScale: Int,
+    val epoch: Long = 0,
+    val follows: Boolean = false,
+    val waits: Boolean = false,
+)
 
 /** One touch as the engine receives it: its first two pointers, in surface pixels. */
 data class MapSurfaceTouch(val action: Action, val points: List<MapPixel>, val timeMillis: Long) {

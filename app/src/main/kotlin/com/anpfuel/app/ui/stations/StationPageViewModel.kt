@@ -8,10 +8,13 @@ import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.model.StationDetailUiModel
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
+import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.community.CommunityPriceGroupsOutcome
 import com.anpfuel.application.usecase.community.GetCityCommunityFeedUseCase
 import com.anpfuel.application.usecase.community.GetCommunityPriceGroupsUseCase
 import com.anpfuel.application.usecase.directory.GetServerStationDetailUseCase
+import com.anpfuel.domain.coins.StationGuardian
+import com.anpfuel.domain.coins.valueOrNull
 import com.anpfuel.domain.community.CommunityFeedItem
 import com.anpfuel.domain.community.FeedQuery
 import com.anpfuel.domain.community.FeedSort
@@ -66,6 +69,8 @@ data class StationPageState(
     val priceUnavailable: Boolean = false,
     val accountId: String = "",
     val linkedChargers: List<PlaceDetail> = emptyList(),
+    /** B-BR-COIN-24; null says nothing about the reason. */
+    val guardian: StationGuardian? = null,
 ) {
     val canParticipate: Boolean get() = canonical != null && !identityStale && !loading
 }
@@ -83,6 +88,7 @@ class StationPageViewModel @Inject constructor(
     private val auth: AuthFlow,
     private val charging: ChargingDiscoveryRepository,
     private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
+    private val community: CommunityMissions? = null,
 ) : ViewModel() {
     private val identity = StationPageIdentity.parse(saved.get<String>("stationKey") ?: saved.get<String>("stationId").orEmpty())
     private val mutable = MutableStateFlow(StationPageState(fuel = saved.get<String>("fuelProduct")
@@ -93,6 +99,7 @@ class StationPageViewModel @Inject constructor(
     private var generation = 0
     private var accountGeneration = 0
     private var loadJob: Job? = null
+    private var guardianAsked = false
 
     fun selectFuel(fuel: FuelProduct, locale: Locale) {
         if (fuel == mutable.value.fuel) return
@@ -182,10 +189,11 @@ class StationPageViewModel @Inject constructor(
             if (station == null) {
                 mutable.update {
                     if (refused) it.withOldCommunityPrice().copy(pricesStale = it.officialGroups.isNotEmpty())
-                    else it.copy(profile = null, officialGroups = emptyList(), communityItem = null, pricesStale = false, communityStale = false,
+                    else it.copy(profile = null, officialGroups = emptyList(), communityItem = null, pricesStale = false, communityStale = false, guardian = null,
                         linkedChargers = if (canonicalRoute == null) emptyList() else it.linkedChargers)
                 }
             } else {
+                if (outcome is ServerStationDetailOutcome.Fresh) readGuardian(station.stationId)
                 if (canonicalRoute == null) loadLinkedChargers(station.stationId, request)
                 val groups = withContext(ioDispatcher) {
                     try { prices(station.stationId, fuel) }
@@ -230,6 +238,16 @@ class StationPageViewModel @Inject constructor(
                 }
             }
             if (request == generation) mutable.update { it.copy(loading = false) }
+        }
+    }
+
+    /** B-BR-COIN-24: one read for each opened page, beside [load], which neither waits for it nor repeats it. */
+    private fun readGuardian(stationId: String) {
+        if (community == null || guardianAsked) return
+        guardianAsked = true
+        viewModelScope.launch {
+            val guardian = community.guardian(stationId).valueOrNull() ?: return@launch
+            mutable.update { if (it.canonical?.stationId == stationId) it.copy(guardian = guardian) else it }
         }
     }
 

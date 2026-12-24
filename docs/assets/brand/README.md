@@ -13,6 +13,8 @@ PNG does not retain the original vector construction. These outlines and gradien
 
 No runtime resources or app icons have been replaced. Platform optical tests and final launcher/App Store packaging belong to the app branding task. The maintainer approved README V2 publication on 2026-10-01.
 
+**Abastevo Coin:** [abastevo-coin.svg](abastevo-coin.svg) (40 dp and up) and [abastevo-coin-small.svg](abastevo-coin-small.svg) (below 40 dp) are the masters of `ic_abastevo_coin.xml` and `ic_abastevo_coin_small.xml` in the app: all gold, never blue, green or a white halo around the mark.
+
 ## Local evidence
 
 Inkscape 1.2.2 rendered the SVG at 32, 64, 256, 1254 and 4096 px. Visual inspection covered the original comparison, internal folds, transparent gaps and light/dark backgrounds. At 1254 px and alpha > 128, silhouette intersection-over-union is 0.994204; this measures outline overlap, not color fidelity. SVG safety, exact SVG/Android visible-path and gradient-stop parity, Android resource compile/link, PDF raster inventory and byte-for-byte original preservation passed. No iOS/Android device runtime test was run for these unused assets.

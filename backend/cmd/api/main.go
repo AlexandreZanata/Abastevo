@@ -436,6 +436,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second)
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
+	monthlyVisits := newMonthlyVisits(pool.Underlying())
+	registerCommunityMissions(router, pool.Underlying(), cfg.CursorSecret, cfg.CoinsEnabled, monthlyVisits)
 	directory := directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}
 	if nearby != nil {
 		directory.Pages = nearby
@@ -1122,6 +1124,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	premiumHTTP.RegisterRoutes(router)
+	coins := newCoins(pool.Underlying(), premiumStore, cfg.CoinsEnabled, directoryadapters.NewRepository(pool.Underlying()).FixDistance)
+	coinsHTTP(coins, premiumHTTP, pool.Underlying()).RegisterRoutes(router)
 	// Contributor claims, profiles and the consented public list (ADR-023).
 	// Admin-only routes are mounted below with the shared admin middleware.
 	entitlementStore := entitlementadapters.NewStore(pool.Underlying())
@@ -1232,7 +1236,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	registerCommunitySafety(router, safetyDeps, newSafetyStore(safetyDeps))
-	registerDriverProfiles(router, safetyDeps, cfg.R2)
+	registerDriverProfiles(router, safetyDeps, cfg.R2, monthlyVisits)
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
 	// the open SSE streams; no websocket, broker or polling (B-BR-FOR-16).
@@ -1277,6 +1281,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		if cfg.R2 != nil {
 			screens.Documents = claimdocuments.Storage{Config: cfg.R2}
 		}
+		addCoinReviews(&screens, coins, pool.Underlying(), cfg.R2)
 		adminSurface.Pending = screens.Pending()
 		adminSurface.RegisterRoutes(router)
 		screens.RegisterRoutes(router)
@@ -1370,11 +1375,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		return clouddomain.ErrUnavailable
 	}
-	// Without configured payment ports only admin grants unlock (ENT-10);
-	// Play and web rows keep unlocking nothing in that state.
+	// Without configured payment ports only admin grants (ENT-10) and time
+	// earned with ads or coins (B-BR-COIN-16) unlock; Play and web rows keep
+	// unlocking nothing in that state.
 	requireCapability := func(ctx context.Context, tx pgx.Tx, owner, capability string) error {
 		if !premiumService.Configured() {
-			return premiumStore.RequireAdminCapability(ctx, tx, owner, capability)
+			return premiumStore.RequireOwnGrant(ctx, tx, owner, capability)
 		}
 		return premiumStore.RequireCapability(ctx, tx, owner, capability)
 	}
@@ -1492,25 +1498,19 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}.RegisterRoutes(router)
 	driverStore := driveradapters.NewWithLedger(pool.Underlying(), cloudadapters.RequireDriverOwnedVehicle, ledgeradapters.RequireDriverLedgerCost)
 	driverStore.SetPaid(func(ctx context.Context, tx pgx.Tx, owner string) error {
-		if !premiumService.Configured() {
-			return driverapp.ErrDenied
-		}
-		if err := premiumStore.RequireCapability(ctx, tx, owner, "professional.write"); err != nil {
+		if err := requireCapability(ctx, tx, owner, "professional.write"); err != nil {
 			return driverapp.ErrDenied
 		}
 		return nil
 	})
 	driverReports := &driverapp.ReportService{Store: driverStore, Snapshots: driveradapters.NewReportStore(pool.Underlying()), Now: time.Now}
 	driverReports.Paid = func(ctx context.Context, owner string) error {
-		if !premiumService.Configured() {
-			return driverapp.ErrDenied
-		}
 		tx, err := pool.Underlying().Begin(ctx)
 		if err != nil {
 			return driverapp.ErrUnavailable
 		}
 		defer tx.Rollback(ctx)
-		if err := premiumStore.RequireCapability(ctx, tx, owner, "professional.report"); err != nil {
+		if err := requireCapability(ctx, tx, owner, "professional.report"); err != nil {
 			return driverapp.ErrDenied
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -1620,7 +1620,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		StationDistance: func(ctx context.Context, a, b string) (float64, error) {
 			return directoryRepo.StationPairDistanceM(ctx, a, b)
 		},
-		NewID: newUUID,
+		Presence: coinsPresence(coins, logger),
+		NewID:    newUUID,
 		Attribution: func(ctx context.Context, contributorID string) (string, error) {
 			return identityRegistrar.AttributionToken(ctx, contributorID)
 		},

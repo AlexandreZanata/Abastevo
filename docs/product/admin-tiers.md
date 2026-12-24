@@ -104,7 +104,10 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   `{"tier","source","valid_until"}` where `source ∈ {play, web, admin}`; paid
   Premium reports tier `PRO`. Existing fields keep their meaning; when only an
   admin grant is active, `state="ACTIVE"` and `reason="verified-admin"`.
-- **ENT-10** Admin grants must work when payment ports are not configured.
+- **ENT-10** Admin grants must work when payment ports are not configured, and so
+  must the time that the server itself verified, earned with
+  [ads](payments/rewarded-ads.md) or [coins](community/coins.md). Play and web
+  payments unlock nothing in that state.
 - **ENT-11** Account erasure revokes all active grants with reason
   `account-erased` inside the erasure flow.
 - **ENT-12** Grants never alter trust, moderation, confidence tier, ranking,

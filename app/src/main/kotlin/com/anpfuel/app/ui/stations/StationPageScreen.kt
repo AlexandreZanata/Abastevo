@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -31,6 +32,9 @@ import com.anpfuel.app.R
 import com.anpfuel.app.community.CommunityPriceDisplay
 import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.ui.charging.ChargingPlaceDetailDialog
+import com.anpfuel.app.ui.coins.StationGuardianRow
+import com.anpfuel.app.ui.community.CommunityDriversDialog
+import com.anpfuel.app.ui.community.DriverAvatar
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.BouncyToggleIcon
@@ -45,6 +49,7 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.data.mapper.WireFuelMapper
+import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.profile.ProfileBadge
 import com.anpfuel.domain.profile.ProfileBadgeInput
 import com.anpfuel.domain.profile.ProfileBadgeRule
@@ -72,6 +77,13 @@ fun StationPageScreen(
             })
         }
     }
+    var openGuardian by rememberSaveable { mutableStateOf(false) }
+    state.guardian?.driver?.takeIf { openGuardian }?.let { driver ->
+        CommunityDriversDialog(city = null, driver = driver, onClose = { openGuardian = false }, onNavigate = {
+            openGuardian = false
+            onSignIn()
+        })
+    }
     LaunchedEffect(viewModel, locale) { viewModel.load(locale) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshAccount() }
     StationPageContent(state, onBack, { viewModel.load(locale) }, { viewModel.selectFuel(it, locale) },
@@ -80,7 +92,8 @@ fun StationPageScreen(
                 ?: state.navigationQuery
             query?.let { onRouteToStation(it, state.name) }
         }, onQuality = onQuality, onReportCharging = onReportCharging,
-        onSuggestCorrection = { suggestCorrection = true })
+        onSuggestCorrection = { suggestCorrection = true }, onGuardian = { openGuardian = true },
+        avatar = { driver, size -> DriverAvatar(driver, thumbnail = true, hiltViewModel(), size, initials = true) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -96,6 +109,8 @@ internal fun StationPageContent(
     onQuality: (String, FuelProduct) -> Unit = {_,_->},
     onReportCharging: (String) -> Unit = {},
     onSuggestCorrection: () -> Unit = {},
+    onGuardian: () -> Unit = {},
+    avatar: @Composable (driver: DriverProfile, size: Dp) -> Unit = { _, _ -> },
 ) {
     var showGuide by remember { mutableStateOf(false) }
     var selectedChargingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -229,6 +244,10 @@ internal fun StationPageContent(
                     Text(stringResource(R.string.community_confidence_note), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.communityStale) Text(stringResource(R.string.community_stale_label))
+                }
+                // Part of the item above: it arrives later and must not move the state of the items below.
+                state.guardian?.let {
+                    StationGuardianRow(it, onGuardian, Modifier.padding(top = 20.dp).widthIn(max = 720.dp), avatar)
                 }
             }
             item {

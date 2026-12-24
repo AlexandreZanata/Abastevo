@@ -9,6 +9,7 @@ export const OVERVIEW_PATH = '/admin/overview/';
 const AREAS: Record<string, [label: string, path: string]> = {
   moderation: ['Denúncias para analisar', '/admin/moderation/'],
   'station-claims': ['Pedidos de posto com documento', '/admin/stations/'],
+  'coin-reviews': ['Visitas com moedas para analisar', '/admin/coins/'],
   'forum-comments': ['Comentários do fórum para revisar', '/admin/forum/'],
   'forum-agenda': ['Posts agendados que precisam de você', '/admin/agenda/'],
   contributors: ['Contribuidores para conferir', '/admin/contributors/'],

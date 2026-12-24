@@ -1,0 +1,15 @@
+{
+  "id": "coins-membership-valid",
+  "version": 1,
+  "schema": "CoinsMembership",
+  "valid": true,
+  "provenance": "B-BR-COIN-01; answer of join, leave and settings; synthetic",
+  "value": {
+    "joined": true,
+    "joined_at": "2026-12-01T12:00:00Z",
+    "terms_version": "coins-terms-v1",
+    "show_guardian": false,
+    "suspended": false,
+    "suspended_until": null
+  }
+}

@@ -98,14 +98,15 @@ import /etc/caddy/abastevo/peers.caddy
 
 # Public reads that any server with a copy of the database can answer. They
 # write nothing, lock nothing and carry no identity, so a failed one is sent
-# again. A request that asks for a fresh answer (no-cache) goes to the primary.
+# again. A request that asks for a fresh answer (no-cache) goes to the primary,
+# and so does the guardian of a station, whose driver can hide it at any moment.
 # backend/cmd/api/testdata/split_reads.json is the list; a test compares both
 # and asks a real standby every route.
 (abastevo_split_reads) {
 	@split {
 		method GET HEAD
 		path /v1/stations /v1/stations/* /v1/prices/ranking /v1/quality/* /v1/charging/* /v1/road-costs/* /v1/map/assertions /v1/premium/catalog
-		not path /v1/quality/enforcement/stations* /v1/quality/sanctions*
+		not path /v1/quality/enforcement/stations* /v1/quality/sanctions* /v1/stations/*/guardian
 		header !Signature
 		header !Authorization
 		header !Cookie

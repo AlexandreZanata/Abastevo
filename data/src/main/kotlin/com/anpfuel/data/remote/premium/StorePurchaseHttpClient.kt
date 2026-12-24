@@ -21,6 +21,9 @@ import org.json.JSONObject
 /** The session or device binding no longer belongs to the expected account. */
 internal class StoreOwnerChanged : IOException("store.owner-changed")
 
+/** The session had to be renewed and there is no connection. */
+internal class SessionOffline : IOException("store.session-unavailable")
+
 /** No live session for a signed store request. */
 internal class StoreSignInRequired : IOException("store.sign-in-required")
 
@@ -115,17 +118,21 @@ class StorePurchaseHttpClient internal constructor(
                 proof.post(path, operationId, doc, scope)
             }
 
-        /** A live session of [owner], refreshed when close to expiry; shared with [AdRewardHttpClient]. */
-        internal suspend fun liveSession(auth: AuthFlow, owner: String): PortableAuth.Session =
+        /**
+         * A session of [owner], refreshed when close to expiry or when the
+         * server refused its access token [rejected]; shared with
+         * [AdRewardHttpClient] and the coins. A session that was just issued
+         * counts as live also on a phone whose clock is ahead.
+         */
+        internal suspend fun liveSession(auth: AuthFlow, owner: String, rejected: String? = null): PortableAuth.Session =
             withContext(Dispatchers.IO) {
-                val live = when (val result = auth.refreshSession()) {
+                val live = when (val result = auth.refreshSession(rejected)) {
                     is AuthApiResult.Err -> {
                         if (auth.rehydrate() == AuthFlow.AuthState.LoggedOut) throw StoreSignInRequired()
-                        throw IOException("store.session-unavailable")
+                        throw if (result.offline) SessionOffline() else IOException("store.session-unavailable")
                     }
                     is AuthApiResult.Ok -> result.value ?: throw StoreSignInRequired()
                 }
-                if (!PortableAuth.isAccessLive(live, System.currentTimeMillis() / 1000)) throw StoreSignInRequired()
                 if (live.accountId != owner) throw StoreOwnerChanged()
                 live
             }

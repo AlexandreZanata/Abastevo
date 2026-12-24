@@ -152,4 +152,83 @@ class PhotoCaptureHttpClientTest {
             PhotoCaptureHttpClient(transport).authorizeSystemCamera(station, "wrong-owner")
         }.exceptionOrNull() is java.io.IOException)
     }
+
+    private val fix = CaptureFix(-12.5, -55.7, 10.0, now, true, true, false)
+    private val plain = JSONObject().put("client_capture_id", "id").put("station_id", station)
+
+    @Test fun `a joined account sends its position with both cameras`() = runTest {
+        listOf(false, true).forEach { system ->
+            prepare(if (system) systemReceipt() else receipt())
+            val body = slot<JSONObject>()
+            coEvery { transport.post("/v1/photo-captures", "id", capture(body), "anonymous:synthetic") } returns if (system) systemReceipt() else receipt()
+            val client = PhotoCaptureHttpClient(transport) { fix }
+            val permission = if (system) client.authorizeSystemCamera(station, "id") else client.authorizeCommunity(station, "id")
+            assertTrue(permission.locationSent)
+            assertEquals(system, permission.forSystemCamera)
+            val location = body.captured.remove("location") as JSONObject
+            assertEquals(
+                setOf(
+                    "verdict", "permission_granted", "has_fix", "source_info_present", "simulated", "accuracy_m", "manual",
+                    "captured_at", "lat", "lon",
+                ),
+                location.keySet(),
+            )
+            assertEquals("VERIFIED", location.getString("verdict"))
+            assertEquals(now, Instant.parse(location.getString("captured_at")).toEpochMilli())
+            val before = JSONObject(plain.toString()).apply { if (system) put("system_camera", true) }
+            assertEquals(before.toString(), body.captured.toString())
+            coVerify(exactly = 1) { transport.post(any(), "id", any(), any()) }
+            clearMocks(transport)
+        }
+    }
+
+    @Test fun `without evidence the request stays byte for byte the same`() = runTest {
+        prepare(receipt())
+        val bodies = mutableListOf<JSONObject>()
+        coEvery { transport.post(any(), "id", capture(bodies), any()) } returns receipt()
+        assertFalse(PhotoCaptureHttpClient(transport) { null }.authorizeCommunity(station, "id").locationSent)
+        assertFalse(PhotoCaptureHttpClient(transport).authorizeCommunity(station, "id").locationSent)
+        assertEquals(List(2) { plain.toString() }, bodies.map { it.toString() })
+    }
+
+    @Test fun `a server that refuses the position still gives the receipt`() = runTest {
+        data class Case(val system: Boolean, val refusals: List<String>, val sent: List<Set<String>>)
+        val position = setOf("location"); val camera = setOf("system_camera")
+        listOf(
+            Case(false, listOf("community.capture-invalid"), listOf(position, emptySet())),
+            Case(false, listOf("community.location-forged"), listOf(position, emptySet())),
+            Case(true, listOf("community.location-forged"), listOf(position + camera, camera)),
+            Case(true, List(2) { "community.capture-invalid" }, listOf(position + camera, camera, emptySet())),
+        ).forEach { case ->
+            prepare(receipt())
+            val bodies = mutableListOf<JSONObject>()
+            val left = ArrayDeque(case.refusals)
+            coEvery { transport.post(any(), "id", capture(bodies), "anonymous:synthetic") } answers {
+                left.removeFirstOrNull()?.let { throw PhotoOperationRefused(400, it) } ?: receipt()
+            }
+            val client = PhotoCaptureHttpClient(transport) { fix }
+            val permission = if (case.system) client.authorizeSystemCamera(station, "id") else client.authorizeCommunity(station, "id")
+            assertFalse(permission.locationSent)
+            assertEquals(case.sent, bodies.map { it.keySet() - setOf("client_capture_id", "station_id") })
+            clearMocks(transport)
+        }
+    }
+
+    @Test fun `no other failure of a request with a position is written twice`() = runTest {
+        listOf(
+            PhotoOperationRefused(400, "another.error"), PhotoOperationRefused(403, "community.capture-invalid"),
+            PhotoOperationRefused(409), PhotoOperationRefused(429), PhotoOperationRefused(503), java.io.IOException("offline"),
+        ).forEachIndexed { index, error ->
+            prepare(receipt())
+            val id = "position-$index"
+            coEvery { transport.post(any(), id, any(), any()) } throws error
+            assertSame(error, runCatching { PhotoCaptureHttpClient(transport) { fix }.authorizeSystemCamera(station, id) }.exceptionOrNull())
+            coVerify(exactly = 1) { transport.post(any(), id, any(), any()) }
+        }
+        prepare(receipt())
+        every { transport.ownerScope() } returns "another"
+        coEvery { transport.post(any(), "changed", any(), any()) } throws PhotoOperationRefused(400, "community.location-forged")
+        assertTrue(runCatching { PhotoCaptureHttpClient(transport) { fix }.authorizeCommunity(station, "changed") }.isFailure)
+        coVerify(exactly = 1) { transport.post(any(), "changed", any(), any()) }
+    }
 }

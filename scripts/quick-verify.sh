@@ -333,11 +333,13 @@ else
             echo "WARNING: host Caddy check not run locally: Docker unavailable" >&2
         fi
     fi
-    # The tools of the second server: syntax, and the copier between two folders.
+    # The tools of the second server: syntax, the copier between two folders and
+    # the comparison of the settings.
     if grep -q '^infra/deploy/replica/' <<< "$CHANGED_ALL" && runs web; then
         echo "== second server selection =="
         for f in infra/deploy/replica/*.sh; do bash -n "$f"; done
         python3 infra/deploy/replica/tests/test_sync.py
+        python3 infra/deploy/replica/tests/test_settings.py
     fi
     # Bounded Rust selection (RST-04): tools-area changes run the frozen
     # Rust gate (fmt, clippy, locked tests). Quick verification itself is

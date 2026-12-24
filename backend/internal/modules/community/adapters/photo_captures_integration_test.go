@@ -336,3 +336,45 @@ func TestSystemCameraPostGISFiveMinuteReplayAndBinding(t *testing.T) {
 		t.Fatal("expired retry granted a fresh window", err)
 	}
 }
+
+// B-BR-COIN-03: the row keeps the band of the first request. A retry with
+// another answer changes neither the row nor the replayed bytes.
+func TestPhotoCaptureKeepsItsFirstPresenceBand(t *testing.T) {
+	s, pool, _ := freshStore(t)
+	ctx := context.Background()
+	seedPreciseStation(t, ctx, pool, e2eStationA, e2eLonA, e2eLatA)
+	now := time.Now().UTC().Truncate(time.Second)
+	p := e2eSubmitPorts(s, pool, now)
+	caller := e2eCaller("presence-owner")
+	caller.KeyID = "key-one"
+	stored := func(id string) (band *string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT presence_band FROM community_photo_captures WHERE id=$1`, id).Scan(&band); err != nil {
+			t.Fatal(err)
+		}
+		return band
+	}
+	send := func(key, answer string) app.PhotoCapture {
+		t.Helper()
+		p.Presence = func(context.Context, app.PresenceCheck) string { return answer }
+		in := app.PhotoCaptureIntent{ClientCaptureID: key, StationID: e2eStationA, Location: e2eLocationDTO("", e2eStationA, now, e2eLatA, e2eLonA).Location}
+		receipt, _, err := app.AuthorizePhotoCapture(ctx, p, s, caller, key, []byte(key), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return receipt
+	}
+	first := send("near", "NEAR")
+	if again := send("near", "FAR"); again != first {
+		t.Fatalf("the replay changed: %+v %+v", first, again)
+	}
+	if band := stored(first.ID); band == nil || *band != "NEAR" {
+		t.Fatalf("band: %v", band)
+	}
+	if band := stored(send("none", "").ID); band != nil {
+		t.Fatalf("a band without a decision: %s", *band)
+	}
+	if band := stored(send("odd", "somewhere").ID); band != nil {
+		t.Fatalf("an unknown band refused or changed the receipt: %s", *band)
+	}
+}

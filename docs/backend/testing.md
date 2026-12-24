@@ -183,6 +183,7 @@ the settings of the run leave them off.
 | e-mail and key account | sign-up by code, recovery, session rotation, the binding ceremony of a phone, deletion | used code, old key, old session |
 | forum | moderation, the live stream, replay, the end of the stream when the API stops | another author, unsigned write |
 | rewarded ads, Play subscription | time earned once, purchase, acknowledgement, refund notice | another account, forged callback and notice |
+| Abastevo Coins | join, a photographed price near the station, coins pending, credited and exchanged once for Premium; the clock and four earlier visits are moved by SQL | second account of the phone, unsigned exchange, exchange before the fifth visit |
 | Google account | first and second sign-in, link | used nonce, another audience, issuer and account |
 | Empresas export | pilot opened by the owner, vehicle, file and its digest | another company, missing CSRF token |
 | back office | benefit given and revoked with its audit, invited employee | missing CSRF token, other origin, network and role |
@@ -202,5 +203,5 @@ Two runners share them:
 
 A new product adds a journey to `Journeys()`: compare values, include one
 refusal, use `.invalid` addresses and the synthetic network of `NewClient`.
-Uploading a photo has its own process test, `TestPublicProcessIdentityAndSignedWrites`.
+Uploading a photo also has its own process test, `TestPublicProcessIdentityAndSignedWrites`.
 The browser side of the same products runs in `panels.yml` and `sites.yml`.
