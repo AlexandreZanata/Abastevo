@@ -19,6 +19,10 @@ app event or SDK. The separate website counters are described below.
   | `premium_catalog_reads` | `GET /v1/premium/catalog` (signed-out Premium page, [B-BR-STORE-14](payments/store-billing.md)) |
   | `purchase_verifications` | `POST /v1/premium/purchases/verify` |
 
+  `price_reads` and `premium_status_checks` also count the background checks of
+  subscribers, every 3 hours: the targets of saved stations and the city radar
+  ([B-BR-NOTIF-11](notifications.md)). They are not visits.
+
 - **B-BR-USAGE-03 Day and storage.** The day is the Brasília calendar day
   (UTC−3). Counts wait in memory and are added to the database at least once
   a minute and at shutdown. A failed write keeps them for the next attempt;
