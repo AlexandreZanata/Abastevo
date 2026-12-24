@@ -114,6 +114,9 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
 - `migratetest.Apply` gives a test its own migrated database by copying a
   template that is built once per chain of migrations; it runs the real
   migrator whenever the target is not an empty local database.
+- `TestAlertFanOutUnderSeededLoad` (`./cmd/worker`) checks the plans and reads of
+  the alert job on 2,000 rules. `ANPFUEL_ALERT_LOAD_RULES=50000` with `-v
+  -timeout 25m` measures it: time per statement, `EXPLAIN` and Go heap.
 - CI (`.github/workflows/backend.yml`) splits integration into eight parallel
   legs: `organization/adapters` in 3 shards, `platform/apicontract` and
   `cmd/api` in one each and the other packages in 3, balanced by the seconds in
