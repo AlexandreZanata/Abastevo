@@ -19,8 +19,9 @@ policy](privacy-policy.md) for the wider Android inventory.
 - After your photo expires: the bytes are gone from storage (backups
   never held them — database backups carry keys and hashes only),
   while the price fact you supported stays as history with an
-  anonymized reference and duplicate-detection hashes age out at
-  90 days. An expired photo is never advertised as still available
+  anonymized reference. The perceptual hash ages out at 90 days; the
+  SHA-256 of the file has no fixed period, also after the erasure of
+  the account. An expired photo is never advertised as still available
   for audit; reviewers see the retained fact with its confidence
   explanation instead.
 - A powered-off device cannot run its cleanup job: on-device
@@ -40,7 +41,7 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Exact GPS/fix, OCR claims | Short-lived proximity derivation | Deleted after derivation, hard cap 24 h | Worker only | Immediate post-derivation delete (no long-lived store in v1) |
 | Quarantine photo | Decoding/verification only | Deleted after sanitization, hard cap 24 h | Worker only | Retention sweeper (`evidence-sweep-every-minute`) |
 | Sanitized evidence | Private review | Every copy 24 h from first receipt (P15); reviews never extend it | Restricted moderation via 60 s audited download, denied at the deadline even before cleanup | Sweeper; erasure purges immediately |
-| Perceptual hashes, fraud signals | Duplicate detection | 90 days | Restricted trust role | Sweeper; erasure purges immediately |
+| Perceptual hashes, fraud signals | Duplicate detection | 90 days, also after erasure | Restricted trust role | Sweeper |
 | SHA-256 of a sent photo | Refuse the same file again; link the upload to its copy | No fixed period: upload session and output registry | Restricted trust role | None; after erasure the opaque ref beside it names nobody |
 | Observation facts (product/price/condition/provenance) | Product history | 24 months initially, then anonymization review | Public (source-separated, no identities) | Unlinked on erasure; timed purge needs FK-consistent cascade design (metrics visible, enforcement follows) |
 | Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure |

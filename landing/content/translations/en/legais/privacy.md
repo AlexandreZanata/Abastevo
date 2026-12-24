@@ -75,7 +75,7 @@ Abastevo may process a photo submitted as evidence to extract and verify prices 
 
 Temporary capture copies on the device have their own validity. A powered-off device cannot clean up files. The check and removal take place when the app runs again. This does not extend access on the server. Temporary evidence rules do not determine retention for vehicle photos, saved trips or authorization documents. See [retention criteria](#8-how-long-we-keep-data).
 
-**Repeated photo.** To recognize the same photo sent again, we keep a numeric digest of the image for up to 90 days. The record of the submission also keeps a code calculated from the file (hash), without a fixed period. Neither can show the photo.
+**Repeated photo.** To recognize the same photo sent again, we keep a numeric digest of the image for up to 90 days. The record of the submission also keeps a code calculated from the file (hash), without a fixed period, even after the account is deleted. Neither can show the photo.
 
 **Google ML Kit.** Android text recognition runs on your device. According to Google's documentation, the SDK does not send the image or recognized text to Google for this processing. It may still connect to Google to download or update models and send technical data, such as device, system and app characteristics, installation or device identifiers, usage events, errors, configuration and performance. This differs from the photo you choose to attach to an Abastevo contribution. See the [ML Kit terms and privacy information](https://developers.google.com/ml-kit/terms) and [Google Privacy Policy](https://policies.google.com/privacy?hl=pt-BR).
 

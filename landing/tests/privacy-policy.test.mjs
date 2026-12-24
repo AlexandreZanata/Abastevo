@@ -96,7 +96,7 @@ test('the policy tells which marks of a sent photo stay',()=>{
  const evidence=code('backend/db/queries/evidence/evidence.sql');
  assert.match(evidence,/DELETE FROM evidence_objects/);
  assert.doesNotMatch(evidence,/DELETE FROM evidence_(?:sessions|final_outputs)/,'with a deletion the policy must give its period');
- for(const [route,sentence] of [['privacidade','código calculado a partir do arquivo (hash), sem prazo fixo'],['en/privacy','code calculated from the file (hash), without a fixed period'],['es/privacidad','código calculado a partir del archivo (hash), sin plazo fijo']]) assert.ok(main(read(route)).includes(sentence),route);
+ for(const [route,sentence] of [['privacidade','código calculado a partir do arquivo (hash), sem prazo fixo, inclusive depois da exclusão da conta'],['en/privacy','code calculated from the file (hash), without a fixed period, even after the account is deleted'],['es/privacidad','código calculado a partir del archivo (hash), sin plazo fijo, incluso después de eliminar la cuenta']]) assert.ok(main(read(route)).includes(sentence),route);
  // What a coins visit keeps for the life of the account.
  const forget=code('backend/db/queries/coins/coins.sql').match(/-- name: ForgetVisits[\s\S]*?SET ([\s\S]*?)\nWHERE/)[1];
  assert.deepEqual([...forget.matchAll(/(\w+) = NULL/g)].map(([,column])=>column).sort(),['capture_id','station_id']);
