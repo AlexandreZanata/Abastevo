@@ -45,6 +45,7 @@ type fuelHubPage struct {
 	Cities     []fuelGeoRow
 	Others     []fuelHubLink
 	Comparison *comparisonView
+	Trend      *trendView
 	// WeekSummary and FAQ are the dated answers of B-BR-SEO-09.
 	WeekSummary string
 	FAQ         []faqItem
@@ -190,6 +191,7 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 			Code: hub.Code, Label: hub.Label, H1: "Preço " + words.Article + " " + words.Name + " no Brasil",
 			UnitLabel: unitLabel(hub.Unit), Synonym: words.Synonym, National: national, States: states, Cities: cities, Others: others,
 			Comparison: g.comparison(summaries, analytics.LevelNational, "BR", hub.Code),
+			Trend:      g.trend(g.locales[defaultPortalLocale], trendBrazil, "Brasil", hub.Code),
 		}
 		if len(national) == 1 {
 			facts := fuelFacts{Code: hub.Code, States: len(states), Row: national[0], Comparison: data.Comparison}

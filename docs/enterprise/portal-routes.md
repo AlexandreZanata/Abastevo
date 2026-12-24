@@ -500,3 +500,11 @@ continue the weekly price history rules of
 The prototype is isolated under `landing/prototype/` and is not part of
 `landing/scripts/build.mjs` or `dist/`. Removing it leaves the existing landing,
 guides, legal pages and store state untouched.
+- **B-BR-HIST-18.** A page of one fuel in Brazil, a state or a city shows the
+  series of the newest 52 calendar weeks of the export, in every locale the page
+  has: a chart made on the server, without script or inline style, and the same
+  figures in text. The chart and text give the weekly mean of B-BR-HIST-14 for
+  the fuel in its page unit; the line breaks at every gap. The block says what
+  it counts (B-BR-HIST-16) and that it is not to be compared with the station
+  tables of the page. A place with fewer than two shown weeks in the window has
+  no block. Without the series section the pages are unchanged.

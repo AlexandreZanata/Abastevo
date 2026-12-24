@@ -362,7 +362,7 @@ const templates = `
   <div class="notice"><strong>Mesma unidade, mesmo combustível.</strong><p>Esta página compara apenas {{.Label}} em R$ por {{.UnitLabel}}. Mínimo, máximo e dispersão vêm dos postos com observação no período; a amostra não cobre todos os postos.</p></div>
   <h2>Brasil</h2>
   {{template "summary" .National}}
-  {{template "comparison" .Comparison}}
+  {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
   <h2>Por estado</h2>
   {{if .States}}<div class="table-wrap"><table>
     <caption>{{.Label}} por estado na amostra; R$ por {{.UnitLabel}}</caption>
@@ -391,7 +391,7 @@ const templates = `
   <h2>Resumo da amostra</h2>
   {{template "summary" .Summary}}
   {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
-  {{template "comparison" .Comparison}}
+  {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
   {{if .Stations}}<h2>Postos com preço nesta pesquisa</h2>
   <p class="muted">{{.StationsTotal}} {{plural .StationsTotal "posto" "postos"}} na amostra.{{if gt .StationsTotal (len .Stations)}} Exibindo {{len .Stations}} de {{.StationsTotal}} postos, pelos menores preços.{{end}}</p>
   <div class="table-wrap"><table>
@@ -494,3 +494,25 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 `
+
+// trendTemplate is the year of the series on the pages of one fuel, in every
+// language (B-BR-HIST-18). Presentation attributes style it, so the style
+// sheet and the pages without it do not change.
+const trendTemplate = `{{define "trend"}}
+  <section class="price-trend" data-price-trend>
+    <h2>{{.Title}}</h2>
+    <p class="muted">{{.Basis}}</p>
+    <p>{{.Period}} {{.Unit}}</p>
+    <svg role="img" aria-label="{{.Summary}}" width="100%" height="220" fill="currentColor" font-size="13">
+      <text x="0" y="14">{{.Top}}</text>
+      <svg x="0" y="20" width="100%" height="170" viewBox="0 0 1000 170" preserveAspectRatio="none" overflow="visible" fill="none">
+        <path d="M0 8H1000M0 162H1000" stroke="#e2e2e2" vector-effect="non-scaling-stroke"/>
+        <path d="{{.Line}}" stroke="#007a4b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path d="{{.Dots}}" stroke="#007a4b" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <text x="0" y="202">{{.Bottom}}</text>
+      <text x="0" y="218">{{.FromDate}}</text>
+      <text x="100%" y="218" text-anchor="end">{{.ToDate}}</text>
+    </svg>
+    <p>{{.Latest}} {{.Low}} {{.High}} {{.Change}}</p>
+  </section>{{end}}`

@@ -269,6 +269,7 @@ type localizedPage struct {
 	NoPrices          bool
 	Insights          bool
 	Tables            []localizedTable
+	Trend             *trendView
 	Notes             []localizedNote
 	Lead              string
 	Reading           string
@@ -457,6 +458,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		if len(page.National) > 0 {
 			p.addFuelReading(&data, page.National[0], p.text("data.country"), len(page.States), page.Comparison)
 		}
+		data.Trend = p.trend(p.portalLocale, trendBrazil, p.text("data.country"), page.Code)
 		data.addTable(p.prices(page.National, "", ""))
 		data.addTable(p.geo("section.states", page.States))
 		data.addTable(p.geo("section.cities", page.Cities))
@@ -481,6 +483,9 @@ func (p localizedPortal) write(source localizedSource) error {
 			p.addFuelReading(&data, page.Summary[0], ufName(strings.ToUpper(source.area)), 0, page.Comparison)
 		}
 		data.addRankings(p, page.Rankings, "")
+		if uf := strings.ToUpper(source.area); len(page.Summary) > 0 {
+			data.Trend = p.trend(p.portalLocale, uf, ufName(uf), page.Summary[0].Code)
+		}
 		data.addTable(p.prices(page.Summary, "", ""))
 		data.addTable(p.geo("section.cities", page.Cities))
 		data.addTable(p.history(page.History))
