@@ -136,8 +136,9 @@ func TestSourcesConditionsBaselineAndCooldown(t *testing.T) {
 	if ok, reasons := Evaluate(changeRule, price, nil, now, nil); ok || !containsReason(reasons, "missing-baseline") {
 		t.Fatalf("baseline missing %+v %v", ok, reasons)
 	}
-	baseline := &Price{Source: Community, Fuel: kernel.Ethanol, Unit: kernel.Liter, Condition: kernel.Standard, Milli: 6500}
-	if ok, reasons := Evaluate(changeRule, price, baseline, now, nil); !ok || !containsReason(reasons, "change-met") {
+	price.At = now
+	baseline := Price{Source: Community, Fuel: kernel.Ethanol, Unit: kernel.Liter, Condition: kernel.Standard, Milli: 6500, At: now.Add(-25 * time.Hour)}
+	if ok, reasons := Evaluate(changeRule, price, fixed(baseline), now, nil); !ok || !containsReason(reasons, "change-met") {
 		t.Fatalf("change %+v %v", ok, reasons)
 	}
 	recent := now.Add(-30 * time.Minute)

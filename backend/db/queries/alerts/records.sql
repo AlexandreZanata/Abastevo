@@ -60,28 +60,60 @@ SELECT revoked_at FROM alert_push_tokens WHERE account_id=$1 AND token=$2;
 -- name: GetInboxRow :one
 SELECT rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND inbox_id=$2 FOR UPDATE;
 
+-- The public current price of each station (B-BR-PR28) with the baseline of a
+-- change predicate (B-BR-PR31) in the same pass. baseline_hours 0 reads none.
 -- name: CommunityPrices :many
-SELECT o.id,o.station_id,o.fuel_product,o.unit,o.amount_milli_brl,o.condition_kind,o.received_at FROM community_observations o
-WHERE o.station_id=ANY($1::uuid[]) AND o.fuel_product=$2 AND o.unit=$3 AND o.received_at>$4
-AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
-ORDER BY o.station_id,o.received_at DESC LIMIT $5;
+SELECT p.station_id, p.qualifier_key, p.amount_milli_brl::bigint AS amount_milli_brl, o.id AS observation_id, p.anchor_received_at,
+ COALESCE(b.amount_milli_brl,0)::bigint AS baseline_milli_brl, b.received_at AS baseline_at
+FROM community_current_prices p
+JOIN community_observations o ON o.id=p.representative_observation_id
+LEFT JOIN LATERAL (
+ SELECT h.amount_milli_brl,h.received_at FROM community_observations h
+ WHERE sqlc.arg(baseline_hours)::int>0 AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
+  AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
+  AND h.received_at<=p.anchor_received_at-make_interval(hours => sqlc.arg(baseline_hours)::int)
+  AND h.received_at>=p.anchor_received_at-make_interval(hours => sqlc.arg(baseline_hours)::int+sqlc.arg(slack_hours)::int)
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+ ORDER BY h.received_at DESC,h.id LIMIT 1
+) b ON true
+WHERE p.station_id=ANY(sqlc.arg(stations)::uuid[]) AND p.fuel_product=sqlc.arg(fuel_product) AND p.unit=sqlc.arg(unit) AND p.condition_kind=sqlc.arg(condition_kind)
+ AND p.availability='AVAILABLE' AND p.amount_milli_brl IS NOT NULL
+ AND p.anchor_received_at<=sqlc.arg(now)::timestamptz AND p.expires_at>sqlc.arg(now)::timestamptz
+ AND o.hidden_at IS NULL AND o.deleted_at IS NULL
+ AND COALESCE((SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1),'')<>'REJECTED'
+ AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=o.contributor_ref AND x.supersedes_id=o.id)
+ORDER BY p.station_id,p.qualifier_key LIMIT sqlc.arg(row_limit)::int;
 
+-- The newest price of each station in a current published revision, with the
+-- baseline collected baseline_days before it. baseline_days 0 reads none.
 -- name: OfficialPrices :many
-SELECT p.id,p.station_id,p.fuel_product,p.unit,p.amount_milli_brl,p.collected_on FROM official_station_prices p
-WHERE p.station_id=ANY($1::uuid[]) AND p.fuel_product=$2 AND p.unit=$3 AND p.collected_on>$4 ORDER BY p.station_id,p.collected_on DESC LIMIT $5;
+SELECT s.id AS station_id, cur.id AS price_id, cur.amount_milli_brl, cur.collected_on,
+ COALESCE(base.amount_milli_brl,0)::bigint AS baseline_milli_brl, base.collected_on AS baseline_on
+FROM directory_stations s
+CROSS JOIN LATERAL (
+ SELECT p.id,p.amount_milli_brl,p.collected_on FROM official_station_prices p
+ JOIN official_current_revisions c ON c.revision_id=p.revision_id
+ JOIN official_revisions r ON r.id=c.revision_id AND r.status='published'
+ WHERE p.station_id=s.id AND p.fuel_product=sqlc.arg(fuel_product) AND p.unit=sqlc.arg(unit)
+  AND p.collected_on>=sqlc.arg(since)::date AND p.collected_on<=sqlc.arg(today)::date
+ ORDER BY p.collected_on DESC,p.id LIMIT 1
+) cur
+LEFT JOIN LATERAL (
+ SELECT p.amount_milli_brl,p.collected_on FROM official_station_prices p
+ JOIN official_current_revisions c ON c.revision_id=p.revision_id
+ JOIN official_revisions r ON r.id=c.revision_id AND r.status='published'
+ WHERE sqlc.arg(baseline_days)::int>0 AND p.station_id=s.id AND p.fuel_product=sqlc.arg(fuel_product) AND p.unit=sqlc.arg(unit)
+  AND p.collected_on<=cur.collected_on-sqlc.arg(baseline_days)::int
+  AND p.collected_on>=cur.collected_on-sqlc.arg(baseline_days)::int-sqlc.arg(slack_days)::int
+ ORDER BY p.collected_on DESC,p.id LIMIT 1
+) base ON true
+WHERE s.id=ANY(sqlc.arg(stations)::uuid[])
+ORDER BY s.id;
 
 -- name: InsertInboxCandidate :execrows
 INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status) VALUES($1,$2,$3,$4,'evaluated') ON CONFLICT DO NOTHING;
-
--- name: CommunityBaseline :many
-SELECT DISTINCT ON (o.station_id) o.id,o.station_id,o.fuel_product,o.unit,o.amount_milli_brl,o.condition_kind,o.received_at FROM community_observations o
-WHERE o.station_id=ANY($1::uuid[]) AND o.fuel_product=$2 AND o.unit=$3 AND o.received_at<=$4
-AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
-ORDER BY o.station_id,o.received_at DESC;
-
--- name: OfficialBaseline :many
-SELECT DISTINCT ON (p.station_id) p.id,p.station_id,p.fuel_product,p.unit,p.amount_milli_brl,p.collected_on FROM official_station_prices p
-WHERE p.station_id=ANY($1::uuid[]) AND p.fuel_product=$2 AND p.unit=$3 AND p.collected_on<=$4 ORDER BY p.station_id,p.collected_on DESC;
 
 -- name: EraseAlertRules :exec
 UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND NOT deleted;

@@ -192,29 +192,20 @@ func (s *Store) inCooldown(ctx context.Context, query *q.Queries, accountID, rul
 	return last.Valid && now.Sub(last.Time) < time.Duration(rule.Schedule.CooldownHours)*time.Hour, nil
 }
 
+// recheckPrice reads the candidate's station again: the price must still be the
+// public current one, with the same amount (B-BR-PR33).
 func (s *Store) recheckPrice(ctx context.Context, query *q.Queries, rule alertsdomain.Rule, candidate dispatchCandidate, now time.Time) (bool, error) {
-	for _, p := range rule.Predicates {
-		if string(p.Source) != candidate.Source {
+	for _, key := range priceKeys(rule) {
+		if string(key.source) != candidate.Source {
 			continue
 		}
-		if candidate.Source == "official" {
-			rows, err := query.OfficialPrices(ctx, q.OfficialPricesParams{Column1: []pgtype.UUID{uid(candidate.StationID)}, FuelProduct: string(p.Fuel), Unit: string(p.Unit), CollectedOn: pgDate(now.AddDate(0, 0, -8)), Limit: 100})
-			if err != nil {
-				return false, errUnavailable()
-			}
-			for _, row := range rows {
-				if idString(row.ID) == candidate.PriceID {
-					return true, nil
-				}
-			}
-			continue
-		}
-		rows, err := query.CommunityPrices(ctx, q.CommunityPricesParams{Column1: []pgtype.UUID{uid(candidate.StationID)}, FuelProduct: string(p.Fuel), Unit: string(p.Unit), ReceivedAt: pgTimestamptz(now.Add(-24 * time.Hour)), Limit: 100})
+		key.hours = []int64{0}
+		prices, err := s.snapshotPrices(ctx, query, key, []pgtype.UUID{uid(candidate.StationID)}, now)
 		if err != nil {
-			return false, errUnavailable()
+			return false, err
 		}
-		for _, row := range rows {
-			if idString(row.ID) == candidate.PriceID {
+		for _, price := range prices {
+			if price.ID == candidate.PriceID && price.Price.Milli == candidate.Milli {
 				return true, nil
 			}
 		}

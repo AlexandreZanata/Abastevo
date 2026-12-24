@@ -11,95 +11,64 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const communityBaseline = `-- name: CommunityBaseline :many
-SELECT DISTINCT ON (o.station_id) o.id,o.station_id,o.fuel_product,o.unit,o.amount_milli_brl,o.condition_kind,o.received_at FROM community_observations o
-WHERE o.station_id=ANY($1::uuid[]) AND o.fuel_product=$2 AND o.unit=$3 AND o.received_at<=$4
-AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
-ORDER BY o.station_id,o.received_at DESC
-`
-
-type CommunityBaselineParams struct {
-	Column1     []pgtype.UUID      `json:"column_1"`
-	FuelProduct string             `json:"fuel_product"`
-	Unit        string             `json:"unit"`
-	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
-}
-
-type CommunityBaselineRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	StationID      pgtype.UUID        `json:"station_id"`
-	FuelProduct    string             `json:"fuel_product"`
-	Unit           string             `json:"unit"`
-	AmountMilliBrl int64              `json:"amount_milli_brl"`
-	ConditionKind  string             `json:"condition_kind"`
-	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
-}
-
-func (q *Queries) CommunityBaseline(ctx context.Context, arg CommunityBaselineParams) ([]CommunityBaselineRow, error) {
-	rows, err := q.db.Query(ctx, communityBaseline,
-		arg.Column1,
-		arg.FuelProduct,
-		arg.Unit,
-		arg.ReceivedAt,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CommunityBaselineRow
-	for rows.Next() {
-		var i CommunityBaselineRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
-			&i.AmountMilliBrl,
-			&i.ConditionKind,
-			&i.ReceivedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const communityPrices = `-- name: CommunityPrices :many
-SELECT o.id,o.station_id,o.fuel_product,o.unit,o.amount_milli_brl,o.condition_kind,o.received_at FROM community_observations o
-WHERE o.station_id=ANY($1::uuid[]) AND o.fuel_product=$2 AND o.unit=$3 AND o.received_at>$4
-AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
-ORDER BY o.station_id,o.received_at DESC LIMIT $5
+SELECT p.station_id, p.qualifier_key, p.amount_milli_brl::bigint AS amount_milli_brl, o.id AS observation_id, p.anchor_received_at,
+ COALESCE(b.amount_milli_brl,0)::bigint AS baseline_milli_brl, b.received_at AS baseline_at
+FROM community_current_prices p
+JOIN community_observations o ON o.id=p.representative_observation_id
+LEFT JOIN LATERAL (
+ SELECT h.amount_milli_brl,h.received_at FROM community_observations h
+ WHERE $1::int>0 AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
+  AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
+  AND h.received_at<=p.anchor_received_at-make_interval(hours => $1::int)
+  AND h.received_at>=p.anchor_received_at-make_interval(hours => $1::int+$2::int)
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+ ORDER BY h.received_at DESC,h.id LIMIT 1
+) b ON true
+WHERE p.station_id=ANY($3::uuid[]) AND p.fuel_product=$4 AND p.unit=$5 AND p.condition_kind=$6
+ AND p.availability='AVAILABLE' AND p.amount_milli_brl IS NOT NULL
+ AND p.anchor_received_at<=$7::timestamptz AND p.expires_at>$7::timestamptz
+ AND o.hidden_at IS NULL AND o.deleted_at IS NULL
+ AND COALESCE((SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1),'')<>'REJECTED'
+ AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=o.contributor_ref AND x.supersedes_id=o.id)
+ORDER BY p.station_id,p.qualifier_key LIMIT $8::int
 `
 
 type CommunityPricesParams struct {
-	Column1     []pgtype.UUID      `json:"column_1"`
-	FuelProduct string             `json:"fuel_product"`
-	Unit        string             `json:"unit"`
-	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
-	Limit       int32              `json:"limit"`
+	BaselineHours int32              `json:"baseline_hours"`
+	SlackHours    int32              `json:"slack_hours"`
+	Stations      []pgtype.UUID      `json:"stations"`
+	FuelProduct   string             `json:"fuel_product"`
+	Unit          string             `json:"unit"`
+	ConditionKind string             `json:"condition_kind"`
+	Now           pgtype.Timestamptz `json:"now"`
+	RowLimit      int32              `json:"row_limit"`
 }
 
 type CommunityPricesRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	StationID      pgtype.UUID        `json:"station_id"`
-	FuelProduct    string             `json:"fuel_product"`
-	Unit           string             `json:"unit"`
-	AmountMilliBrl int64              `json:"amount_milli_brl"`
-	ConditionKind  string             `json:"condition_kind"`
-	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
+	StationID        pgtype.UUID        `json:"station_id"`
+	QualifierKey     string             `json:"qualifier_key"`
+	AmountMilliBrl   int64              `json:"amount_milli_brl"`
+	ObservationID    pgtype.UUID        `json:"observation_id"`
+	AnchorReceivedAt pgtype.Timestamptz `json:"anchor_received_at"`
+	BaselineMilliBrl int64              `json:"baseline_milli_brl"`
+	BaselineAt       pgtype.Timestamptz `json:"baseline_at"`
 }
 
+// The public current price of each station (B-BR-PR28) with the baseline of a
+// change predicate (B-BR-PR31) in the same pass. baseline_hours 0 reads none.
 func (q *Queries) CommunityPrices(ctx context.Context, arg CommunityPricesParams) ([]CommunityPricesRow, error) {
 	rows, err := q.db.Query(ctx, communityPrices,
-		arg.Column1,
+		arg.BaselineHours,
+		arg.SlackHours,
+		arg.Stations,
 		arg.FuelProduct,
 		arg.Unit,
-		arg.ReceivedAt,
-		arg.Limit,
+		arg.ConditionKind,
+		arg.Now,
+		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
@@ -109,13 +78,13 @@ func (q *Queries) CommunityPrices(ctx context.Context, arg CommunityPricesParams
 	for rows.Next() {
 		var i CommunityPricesRow
 		if err := rows.Scan(
-			&i.ID,
 			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
+			&i.QualifierKey,
 			&i.AmountMilliBrl,
-			&i.ConditionKind,
-			&i.ReceivedAt,
+			&i.ObservationID,
+			&i.AnchorReceivedAt,
+			&i.BaselineMilliBrl,
+			&i.BaselineAt,
 		); err != nil {
 			return nil, err
 		}
@@ -469,88 +438,61 @@ func (q *Queries) MarkInboxSent(ctx context.Context, arg MarkInboxSentParams) (i
 	return result.RowsAffected(), nil
 }
 
-const officialBaseline = `-- name: OfficialBaseline :many
-SELECT DISTINCT ON (p.station_id) p.id,p.station_id,p.fuel_product,p.unit,p.amount_milli_brl,p.collected_on FROM official_station_prices p
-WHERE p.station_id=ANY($1::uuid[]) AND p.fuel_product=$2 AND p.unit=$3 AND p.collected_on<=$4 ORDER BY p.station_id,p.collected_on DESC
-`
-
-type OfficialBaselineParams struct {
-	Column1     []pgtype.UUID `json:"column_1"`
-	FuelProduct string        `json:"fuel_product"`
-	Unit        string        `json:"unit"`
-	CollectedOn pgtype.Date   `json:"collected_on"`
-}
-
-type OfficialBaselineRow struct {
-	ID             pgtype.UUID `json:"id"`
-	StationID      pgtype.UUID `json:"station_id"`
-	FuelProduct    string      `json:"fuel_product"`
-	Unit           string      `json:"unit"`
-	AmountMilliBrl int64       `json:"amount_milli_brl"`
-	CollectedOn    pgtype.Date `json:"collected_on"`
-}
-
-func (q *Queries) OfficialBaseline(ctx context.Context, arg OfficialBaselineParams) ([]OfficialBaselineRow, error) {
-	rows, err := q.db.Query(ctx, officialBaseline,
-		arg.Column1,
-		arg.FuelProduct,
-		arg.Unit,
-		arg.CollectedOn,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []OfficialBaselineRow
-	for rows.Next() {
-		var i OfficialBaselineRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
-			&i.AmountMilliBrl,
-			&i.CollectedOn,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const officialPrices = `-- name: OfficialPrices :many
-SELECT p.id,p.station_id,p.fuel_product,p.unit,p.amount_milli_brl,p.collected_on FROM official_station_prices p
-WHERE p.station_id=ANY($1::uuid[]) AND p.fuel_product=$2 AND p.unit=$3 AND p.collected_on>$4 ORDER BY p.station_id,p.collected_on DESC LIMIT $5
+SELECT s.id AS station_id, cur.id AS price_id, cur.amount_milli_brl, cur.collected_on,
+ COALESCE(base.amount_milli_brl,0)::bigint AS baseline_milli_brl, base.collected_on AS baseline_on
+FROM directory_stations s
+CROSS JOIN LATERAL (
+ SELECT p.id,p.amount_milli_brl,p.collected_on FROM official_station_prices p
+ JOIN official_current_revisions c ON c.revision_id=p.revision_id
+ JOIN official_revisions r ON r.id=c.revision_id AND r.status='published'
+ WHERE p.station_id=s.id AND p.fuel_product=$1 AND p.unit=$2
+  AND p.collected_on>=$3::date AND p.collected_on<=$4::date
+ ORDER BY p.collected_on DESC,p.id LIMIT 1
+) cur
+LEFT JOIN LATERAL (
+ SELECT p.amount_milli_brl,p.collected_on FROM official_station_prices p
+ JOIN official_current_revisions c ON c.revision_id=p.revision_id
+ JOIN official_revisions r ON r.id=c.revision_id AND r.status='published'
+ WHERE $5::int>0 AND p.station_id=s.id AND p.fuel_product=$1 AND p.unit=$2
+  AND p.collected_on<=cur.collected_on-$5::int
+  AND p.collected_on>=cur.collected_on-$5::int-$6::int
+ ORDER BY p.collected_on DESC,p.id LIMIT 1
+) base ON true
+WHERE s.id=ANY($7::uuid[])
+ORDER BY s.id
 `
 
 type OfficialPricesParams struct {
-	Column1     []pgtype.UUID `json:"column_1"`
-	FuelProduct string        `json:"fuel_product"`
-	Unit        string        `json:"unit"`
-	CollectedOn pgtype.Date   `json:"collected_on"`
-	Limit       int32         `json:"limit"`
+	FuelProduct  string        `json:"fuel_product"`
+	Unit         string        `json:"unit"`
+	Since        pgtype.Date   `json:"since"`
+	Today        pgtype.Date   `json:"today"`
+	BaselineDays int32         `json:"baseline_days"`
+	SlackDays    int32         `json:"slack_days"`
+	Stations     []pgtype.UUID `json:"stations"`
 }
 
 type OfficialPricesRow struct {
-	ID             pgtype.UUID `json:"id"`
-	StationID      pgtype.UUID `json:"station_id"`
-	FuelProduct    string      `json:"fuel_product"`
-	Unit           string      `json:"unit"`
-	AmountMilliBrl int64       `json:"amount_milli_brl"`
-	CollectedOn    pgtype.Date `json:"collected_on"`
+	StationID        pgtype.UUID `json:"station_id"`
+	PriceID          pgtype.UUID `json:"price_id"`
+	AmountMilliBrl   int64       `json:"amount_milli_brl"`
+	CollectedOn      pgtype.Date `json:"collected_on"`
+	BaselineMilliBrl int64       `json:"baseline_milli_brl"`
+	BaselineOn       pgtype.Date `json:"baseline_on"`
 }
 
+// The newest price of each station in a current published revision, with the
+// baseline collected baseline_days before it. baseline_days 0 reads none.
 func (q *Queries) OfficialPrices(ctx context.Context, arg OfficialPricesParams) ([]OfficialPricesRow, error) {
 	rows, err := q.db.Query(ctx, officialPrices,
-		arg.Column1,
 		arg.FuelProduct,
 		arg.Unit,
-		arg.CollectedOn,
-		arg.Limit,
+		arg.Since,
+		arg.Today,
+		arg.BaselineDays,
+		arg.SlackDays,
+		arg.Stations,
 	)
 	if err != nil {
 		return nil, err
@@ -560,12 +502,12 @@ func (q *Queries) OfficialPrices(ctx context.Context, arg OfficialPricesParams) 
 	for rows.Next() {
 		var i OfficialPricesRow
 		if err := rows.Scan(
-			&i.ID,
 			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
+			&i.PriceID,
 			&i.AmountMilliBrl,
 			&i.CollectedOn,
+			&i.BaselineMilliBrl,
+			&i.BaselineOn,
 		); err != nil {
 			return nil, err
 		}

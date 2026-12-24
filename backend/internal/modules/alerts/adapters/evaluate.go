@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strconv"
 	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/alerts"
@@ -64,127 +66,141 @@ func (s *Store) Evaluate(ctx context.Context, accountID, ruleID, afterStationID 
 	if len(rule.Target.StationIDs) == 0 {
 		return application.EvaluateResult{}, nil
 	}
-	stations := append([]string{}, rule.Target.StationIDs...)
-	if afterStationID != "" {
-		filtered := stations[:0]
-		passed := false
-		for _, station := range stations {
-			if passed {
-				filtered = append(filtered, station)
-			}
-			if station == afterStationID {
-				passed = true
-			}
-		}
-		stations = filtered
-	}
-	stationIDs := make([]pgtype.UUID, 0, len(stations))
-	for _, station := range stations {
-		stationIDs = append(stationIDs, uid(station))
-	}
+	stationIDs, next := stationPage(rule.Target.StationIDs, afterStationID, limit)
 	candidates := 0
-	lastStation := ""
-	sources := map[alertsdomain.Source]bool{}
-	for _, p := range rule.Predicates {
-		sources[p.Source] = true
-	}
-	for source := range sources {
-		for _, p := range rule.Predicates {
-			if p.Source != source {
+	for _, key := range priceKeys(rule) {
+		prices, err := s.snapshotPrices(ctx, query, key, stationIDs, now)
+		if err != nil {
+			return application.EvaluateResult{}, err
+		}
+		for _, price := range prices {
+			matched, _ := alertsdomain.Evaluate(rule, price.Price, func(p alertsdomain.Predicate) *alertsdomain.Price { return price.Baselines[p.BaselineHours] }, now, nil)
+			if !matched {
 				continue
 			}
-			prices, baselines, truncated, err := s.snapshotPrices(ctx, query, source, string(p.Fuel), string(p.Unit), stationIDs, now, limit)
+			dedupe := accountID + "|" + ruleID + "|" + strconv.FormatInt(stored.Revision, 10) + "|" + string(key.source) + "|" + price.StationID + "|" + string(key.fuel) + "|" + string(key.unit) + "|" + string(key.condition) + "|" + price.ID
+			inboxID := deterministicInboxID(dedupe)
+			payload, _ := json.Marshal(map[string]any{"rule_id": ruleID, "rule_revision": stored.Revision, "source": string(key.source), "station_id": price.StationID, "price_id": price.ID, "milli": price.Price.Milli, "at": price.Price.At.Format(time.RFC3339), "dedupe": dedupe})
+			n, err := query.InsertInboxCandidate(ctx, q.InsertInboxCandidateParams{AccountID: uid(accountID), InboxID: uid(inboxID), RuleID: uid(ruleID), Payload: payload})
 			if err != nil {
-				return application.EvaluateResult{}, err
+				return application.EvaluateResult{}, errUnavailable()
 			}
-			for _, price := range prices {
-				var baseline *alertsdomain.Price
-				for _, base := range baselines {
-					if base.StationID == price.StationID {
-						baseline = &base.Price
-						break
-					}
-				}
-				matched, _ := alertsdomain.Evaluate(rule, price.Price, baseline, now, nil)
-				if !matched {
-					continue
-				}
-				if price.Condition != p.Condition {
-					continue
-				}
-				dedupe := accountID + "|" + ruleID + "|" + string(source) + "|" + price.StationID + "|" + string(p.Fuel) + "|" + string(p.Unit) + "|" + string(price.Condition) + "|" + price.ID
-				inboxID := deterministicInboxID(dedupe)
-				payload, _ := json.Marshal(map[string]any{"rule_id": ruleID, "rule_revision": stored.Revision, "source": string(source), "station_id": price.StationID, "price_id": price.ID, "milli": price.Price.Milli, "at": price.Price.At.Format(time.RFC3339), "dedupe": dedupe})
-				n, err := query.InsertInboxCandidate(ctx, q.InsertInboxCandidateParams{AccountID: uid(accountID), InboxID: uid(inboxID), RuleID: uid(ruleID), Payload: payload})
-				if err != nil {
+			if n > 0 {
+				candidates++
+				if _, err = jobs.Enqueue(ctx, tx, "alerts-dispatch", payload, inboxID, 5, now); err != nil {
 					return application.EvaluateResult{}, errUnavailable()
 				}
-				if n > 0 {
-					candidates++
-					if _, err = jobs.Enqueue(ctx, tx, "alerts-dispatch", payload, inboxID, 5, now); err != nil {
-						return application.EvaluateResult{}, errUnavailable()
-					}
-				}
-				lastStation = price.StationID
 			}
-			_ = truncated
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return application.EvaluateResult{}, errUnavailable()
 	}
-	next := ""
-	if candidates >= limit {
-		next = lastStation
-	}
 	return application.EvaluateResult{Candidates: candidates, NextCursor: next}, nil
+}
+
+// stationPage returns at most limit stations of the rule after the cursor, in
+// id order, and the cursor of the following page if there is one.
+func stationPage(all []string, after string, limit int) ([]pgtype.UUID, string) {
+	stations := slices.Clone(all)
+	slices.Sort(stations)
+	stations = slices.DeleteFunc(stations, func(id string) bool { return id <= after })
+	next := ""
+	if len(stations) > limit {
+		stations, next = stations[:limit], stations[limit-1]
+	}
+	ids := make([]pgtype.UUID, 0, len(stations))
+	for _, station := range stations {
+		ids = append(ids, uid(station))
+	}
+	return ids, next
+}
+
+// priceKey is one comparable price of a station and the baselines its change
+// predicates need (B-BR-PR30).
+type priceKey struct {
+	source    alertsdomain.Source
+	fuel      kernel.Product
+	unit      kernel.Unit
+	condition kernel.ConditionKind
+	hours     []int64
+}
+
+func priceKeys(rule alertsdomain.Rule) []priceKey {
+	keys := []priceKey{}
+	for _, p := range rule.Predicates {
+		i := slices.IndexFunc(keys, func(k priceKey) bool {
+			return k.source == p.Source && k.fuel == p.Fuel && k.unit == p.Unit && k.condition == p.Condition
+		})
+		if i < 0 {
+			keys = append(keys, priceKey{source: p.Source, fuel: p.Fuel, unit: p.Unit, condition: p.Condition})
+			i = len(keys) - 1
+		}
+		if !slices.Contains(keys[i].hours, p.BaselineHours) {
+			keys[i].hours = append(keys[i].hours, p.BaselineHours)
+		}
+	}
+	return keys
 }
 
 type snapshotPrice struct {
 	ID        string
 	StationID string
-	Condition kernel.ConditionKind
 	Price     alertsdomain.Price
+	Baselines map[int64]*alertsdomain.Price // by baseline_hours
 }
 
-func (s *Store) snapshotPrices(ctx context.Context, query *q.Queries, source alertsdomain.Source, fuel, unit string, stations []pgtype.UUID, now time.Time, limit int) ([]snapshotPrice, []snapshotPrice, bool, error) {
-	out := []snapshotPrice{}
-	bases := []snapshotPrice{}
-	truncated := false
-	if source == alertsdomain.Community {
-		rows, err := query.CommunityPrices(ctx, q.CommunityPricesParams{Column1: stations, FuelProduct: fuel, Unit: unit, ReceivedAt: pgTimestamptz(now.Add(-24 * time.Hour)), Limit: int32(limit + 1)})
-		if err != nil {
-			return nil, nil, false, errUnavailable()
+// priceRows bounds one read: ten stations with every payment qualifier.
+const priceRows = 100
+
+// snapshotPrices reads the current public price of the key at each station,
+// once for every distinct baseline_hours of its predicates (three at most).
+func (s *Store) snapshotPrices(ctx context.Context, query *q.Queries, key priceKey, stations []pgtype.UUID, now time.Time) ([]*snapshotPrice, error) {
+	out := []*snapshotPrice{}
+	byID := map[string]*snapshotPrice{}
+	for _, hours := range key.hours {
+		add := func(id, station string, milli int64, at time.Time, baseMilli int64, baseAt time.Time) {
+			found := byID[id]
+			if found == nil {
+				found = &snapshotPrice{ID: id, StationID: station, Baselines: map[int64]*alertsdomain.Price{},
+					Price: alertsdomain.Price{Source: key.source, Fuel: key.fuel, Unit: key.unit, Condition: key.condition, Milli: milli, At: at}}
+				byID[id] = found
+				out = append(out, found)
+			}
+			if baseMilli > 0 {
+				base := found.Price
+				base.Milli, base.At = baseMilli, baseAt
+				found.Baselines[hours] = &base
+			}
 		}
-		if len(rows) > limit {
-			rows = rows[:limit]
-			truncated = true
+		if key.source == alertsdomain.Community {
+			rows, err := query.CommunityPrices(ctx, q.CommunityPricesParams{Stations: stations, FuelProduct: string(key.fuel), Unit: string(key.unit), ConditionKind: string(key.condition), Now: pgTimestamptz(now), BaselineHours: int32(hours), SlackHours: int32(alertsdomain.CommunityBaselineSlack / time.Hour), RowLimit: priceRows})
+			if err != nil {
+				return nil, errUnavailable()
+			}
+			for _, row := range rows {
+				add(idString(row.ObservationID), idString(row.StationID), row.AmountMilliBrl, row.AnchorReceivedAt.Time, row.BaselineMilliBrl, row.BaselineAt.Time)
+			}
+			continue
+		}
+		// ANP prices are standard prices (B-BR-PR30).
+		if key.condition != kernel.Standard {
+			break
+		}
+		rows, err := query.OfficialPrices(ctx, q.OfficialPricesParams{Stations: stations, FuelProduct: string(key.fuel), Unit: string(key.unit), Since: pgDate(now.Add(-alertsdomain.OfficialFreshness)), Today: pgDate(now), BaselineDays: int32((hours + 23) / 24), SlackDays: int32(alertsdomain.OfficialBaselineSlack / (24 * time.Hour))})
+		if err != nil {
+			return nil, errUnavailable()
 		}
 		for _, row := range rows {
-			out = append(out, snapshotPrice{ID: idString(row.ID), StationID: idString(row.StationID), Condition: kernel.ConditionKind(row.ConditionKind), Price: alertsdomain.Price{Source: source, Fuel: kernel.Product(row.FuelProduct), Unit: kernel.Unit(row.Unit), Condition: kernel.ConditionKind(row.ConditionKind), Milli: row.AmountMilliBrl, At: row.ReceivedAt.Time}})
+			add(idString(row.PriceID), idString(row.StationID), row.AmountMilliBrl, noon(row.CollectedOn.Time), row.BaselineMilliBrl, noon(row.BaselineOn.Time))
 		}
-		baseRows, err := query.CommunityBaseline(ctx, q.CommunityBaselineParams{Column1: stations, FuelProduct: fuel, Unit: unit, ReceivedAt: pgTimestamptz(now.Add(-24 * time.Hour))})
-		if err != nil {
-			return nil, nil, false, errUnavailable()
-		}
-		for _, row := range baseRows {
-			bases = append(bases, snapshotPrice{ID: idString(row.ID), StationID: idString(row.StationID), Condition: kernel.ConditionKind(row.ConditionKind), Price: alertsdomain.Price{Source: source, Fuel: kernel.Product(row.FuelProduct), Unit: kernel.Unit(row.Unit), Condition: kernel.ConditionKind(row.ConditionKind), Milli: row.AmountMilliBrl, At: row.ReceivedAt.Time}})
-		}
-		return out, bases, truncated, nil
 	}
-	rows, err := query.OfficialPrices(ctx, q.OfficialPricesParams{Column1: stations, FuelProduct: fuel, Unit: unit, CollectedOn: pgDate(now.AddDate(0, 0, -8)), Limit: int32(limit + 1)})
-	if err != nil {
-		return nil, nil, false, errUnavailable()
-	}
-	if len(rows) > limit {
-		rows = rows[:limit]
-		truncated = true
-	}
-	for _, row := range rows {
-		at := time.Date(int(row.CollectedOn.Time.Year()), row.CollectedOn.Time.Month(), row.CollectedOn.Time.Day(), 12, 0, 0, 0, time.UTC)
-		out = append(out, snapshotPrice{ID: idString(row.ID), StationID: idString(row.StationID), Condition: kernel.Standard, Price: alertsdomain.Price{Source: source, Fuel: kernel.Product(row.FuelProduct), Unit: kernel.Unit(row.Unit), Condition: kernel.Standard, Milli: row.AmountMilliBrl, At: at}})
-	}
-	return out, bases, truncated, nil
+	return out, nil
+}
+
+// noon places a survey collection date in the middle of its day in UTC.
+func noon(day time.Time) time.Time {
+	return time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, time.UTC)
 }
 
 var _ application.EvaluateStore = (*Store)(nil)

@@ -207,6 +207,10 @@ func (s *Store) applyOne(ctx context.Context, query *q.Queries, accountID string
 			return 0, err
 		}
 		canonical = bytes
+		// City rules are never evaluated, so none is saved (B-BR-PR32).
+		if rule.Target.City != "" {
+			return 0, errInvalid()
+		}
 		for _, station := range rule.Target.StationIDs {
 			if _, err = query.RuleStation(ctx, uid(station)); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {

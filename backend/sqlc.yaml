@@ -553,7 +553,9 @@ sql:
       - db/migrations/000002_directory.sql
       - db/migrations/000003_official.sql
       - db/migrations/000008_community.sql
+      - db/migrations/000015_community_projection.sql
       - db/migrations/000020_accounts.sql
+      - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000089_alert_rules.sql
       - db/migrations/000090_alert_push_tokens.sql
     gen:
@@ -562,6 +564,7 @@ sql:
         out: db/queries/alerts
         sql_package: pgx/v5
         emit_json_tags: true
+        omit_unused_structs: true
 
   # Account notification inbox (B-BR-NOTIF-02/03). accounts is listed for
   # the recipient status check only.
