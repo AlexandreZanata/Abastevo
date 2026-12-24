@@ -521,6 +521,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/PriceRadarUi.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
           ],
           "context": {
@@ -1170,6 +1171,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/PriceRadarUi.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
           ],
           "context": {
