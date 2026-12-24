@@ -160,7 +160,9 @@ another engine. It exists only while the Abastevo Coins program answers.
   before it drew it, so a marker that follows a movement runs ahead of the map.
   Every touch of the map, a mission chosen in the list, every other camera
   command, the first position of the phone and every move that nobody asked for
-  hide them until the map is measured again.
+  hide them until the map is measured again. When the app itself makes the map
+  jump (a chosen mission, the recenter button, the first position), the markers
+  leave first and the map goes three frames later.
 - `MarkerTracker` measures it, because the engine offers no projection. Once no
   finger is down and the camera rested for 250 ms, the app scrolls the map by a
   few pixels (4 at street level, about 30 at the closest zoom), the other way and

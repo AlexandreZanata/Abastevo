@@ -19,6 +19,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
+/** So many frames before the app makes the map jump, the markers are told: they have to be off the screen first. */
+const val MARKERS_LEAVE_FRAMES = 3
+
 /** The camera rests when its centre stayed for this long; a tap acts within it (the engine waits 220 ms for a second one). */
 private const val REST_MS = 250L
 private const val REST_FRAMES = 3

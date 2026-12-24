@@ -102,6 +102,7 @@ import com.anpfuel.domain.coins.CommunityMission
 import com.anpfuel.domain.coins.NoCoinsYet
 import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentStation
+import com.anpfuel.maps.engine.MARKERS_LEAVE_FRAMES
 import com.anpfuel.maps.engine.MapCenter
 import com.anpfuel.maps.engine.MapOverlayMarker
 import com.anpfuel.maps.engine.MapStationLocationQuality
@@ -194,8 +195,7 @@ internal fun MissionsMapScreen(
         val anchor = stationAnchor(marker, visible, surface) ?: return@LaunchedEffect
         val pin = MapCenter(marker.latitude, marker.longitude)
         tracker.centered(pin, anchor)
-        // Two frames take the markers off the screen before the map jumps.
-        repeat(2) { withFrameNanos { } }
+        repeat(MARKERS_LEAVE_FRAMES) { withFrameNanos { } }
         discovery.showStreetsAround(marker.latitude, marker.longitude)
         discovery.setStationViewport(marker, visible, surface)
         tracker.centered(pin, anchor)

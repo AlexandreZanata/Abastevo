@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.unit.IntRect
@@ -321,8 +322,25 @@ class ComapsMapEngine(
     override fun recenter(): Boolean {
         if (!initialized) return false
         val position = organicMaps?.locationHelper?.myPosition ?: return false
-        setViewport(position.lat, position.lon, 15)
+        firstFixCenters = true
+        showPerson(position.lat, position.lon)
         return true
+    }
+
+    /**
+     * Goes to where the person is, unless a station was chosen meanwhile. The new
+     * epoch takes the markers that the app draws off the screen
+     * (B-BR-MAP-MISSION-01); the map jumps after they left.
+     */
+    private fun showPerson(latitude: Double, longitude: Double) {
+        cameraEpoch++
+        afterFrames(if (surfaceTouchObserver == null) 0 else MARKERS_LEAVE_FRAMES) {
+            if (firstFixCenters) setViewport(latitude, longitude, 15)
+        }
+    }
+
+    private fun afterFrames(frames: Int, run: () -> Unit) {
+        if (frames == 0) run() else Choreographer.getInstance().postFrameCallback { afterFrames(frames - 1, run) }
     }
 
     override fun startMyLocation(onFix: (MapCenter) -> Unit): Boolean {
@@ -340,7 +358,7 @@ class ComapsMapEngine(
                     override fun onLocationUpdated(location: Location) {
                         helper.removeListener(this)
                         if (firstFixListener === this) firstFixListener = null
-                        if (firstFixCenters) setViewport(location.latitude, location.longitude, 15)
+                        if (firstFixCenters) showPerson(location.latitude, location.longitude)
                         onFix(MapCenter(location.latitude, location.longitude))
                     }
                 }
