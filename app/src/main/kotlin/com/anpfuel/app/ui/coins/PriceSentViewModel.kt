@@ -6,6 +6,8 @@ import com.anpfuel.app.location.LocationPermissionHandler
 import com.anpfuel.application.port.PresenceEvidence
 import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
+import com.anpfuel.application.usecase.community.GetCityCommunityFeedUseCase
+import com.anpfuel.application.usecase.contribution.CheckContributionValidationUseCase
 import com.anpfuel.domain.coins.CityGoal
 import com.anpfuel.domain.coins.CoinsProgram
 import com.anpfuel.domain.coins.CoinsResult
@@ -53,6 +55,8 @@ sealed interface PriceSending {
         val externalCamera: Boolean,
         /** The server has the price and still validates it. */
         val stillValidating: Boolean = false,
+        /** The rows of the queue that the price was made of. */
+        val commandIds: List<String> = emptyList(),
     ) : PriceSending
     data object Other : PriceSending
 }
@@ -69,8 +73,20 @@ internal data class PriceSentBefore(
     val online: Boolean,
 )
 
-/** Compares [before] with the reads after the send. The celebration never waits long: what is not read in time is left out. */
-internal suspend fun celebration(community: CommunityMissions, before: PriceSentBefore, sent: PriceSending.Sent, now: () -> Instant): PriceSent? {
+/**
+ * Compares [before] with the reads after the send. The celebration never waits
+ * long: what is not read in time is left out. The server validates a price a
+ * moment after it took it, and only then does the price count for the goal, the
+ * visits and the coins, so [validation] is asked first.
+ */
+internal suspend fun celebration(
+    community: CommunityMissions,
+    validation: CheckContributionValidationUseCase,
+    before: PriceSentBefore,
+    sent: PriceSending.Sent,
+    now: () -> Instant,
+): PriceSent? {
+    val stillValidating = sent.stillValidating && !validation.within(VALIDATION_ASKS, sent.commandIds)
     val (goalAfter, standing) = before.city?.let { here ->
         coroutineScope {
             val goal = async { withTimeoutOrNull(READ_WAIT_MILLIS) { community.goal(here).valueOrNull() } }
@@ -90,7 +106,7 @@ internal suspend fun celebration(community: CommunityMissions, before: PriceSent
             standingAfter = standing,
             now = now(),
             readAt = before.at,
-            stillValidating = sent.stillValidating,
+            stillValidating = stillValidating,
             unpaid = community.unpaid(),
         ),
         community.sent(),
@@ -100,6 +116,14 @@ internal suspend fun celebration(community: CommunityMissions, before: PriceSent
 }
 
 private const val READ_WAIT_MILLIS = 4_000L
+
+/** The waits before each question; all of them take at most [VALIDATION_WAIT_MILLIS]. */
+private val VALIDATION_ASKS = listOf(700L, 1_300L, 2_000L)
+private const val VALIDATION_WAIT_MILLIS = 5_000L
+
+/** False when the server did not say in time that the price is valid; without the program nobody asks. */
+private suspend fun CheckContributionValidationUseCase.within(waits: List<Long>, commandIds: List<String>): Boolean =
+    withTimeoutOrNull(VALIDATION_WAIT_MILLIS) { waits.any { delay(it); invoke(commandIds) } } == true
 
 /**
  * "Price sent" (docs/product/community/coins.md). It reads program, missions
@@ -114,6 +138,8 @@ class PriceSentViewModel @Inject constructor(
     private val location: LocationPermissionHandler,
     private val presence: PresenceEvidence,
     private val late: LatePriceSent,
+    private val feed: GetCityCommunityFeedUseCase,
+    private val validation: CheckContributionValidationUseCase,
 ) : ViewModel() {
     private data class Key(val stationId: String, val cityCode: String?)
 
@@ -145,16 +171,26 @@ class PriceSentViewModel @Inject constructor(
 
     /**
      * The review of a photo is open. [city] is the one of the station, or null
-     * when it is not known. [sendStarted] means that a read now is already late
-     * and proves nothing about the moment before.
+     * when the screen does not know it, as after the process ended during the
+     * review; the chosen city then stands in when it has the [cityCode] of the
+     * station. [sendStarted] means that a read now is already late and proves
+     * nothing about the moment before.
      */
-    fun prepare(stationId: String, city: FeedCity?, sendStarted: Boolean) {
-        val next = Key(stationId, city?.code)
+    fun prepare(stationId: String, city: FeedCity?, sendStarted: Boolean, cityCode: String? = city?.code) {
+        val next = Key(stationId, cityCode)
         if (next == key || sendStarted && before != null) return
         key = next
         before?.cancel()
         known = null
-        before = viewModelScope.async { read(city, late = sendStarted).also { known = it } }
+        before = viewModelScope.async { read(city ?: chosenCity(cityCode), late = sendStarted).also { known = it } }
+    }
+
+    private suspend fun chosenCity(code: String?): FeedCity? = if (code == null) null else try {
+        feed.city()?.takeIf { it.code == code }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     fun onSending(sending: PriceSending) {
@@ -225,7 +261,7 @@ class PriceSentViewModel @Inject constructor(
             return
         }
         mutable.value = PriceSentUiState(waiting = true)
-        mutable.value = PriceSentUiState(sent = celebration(community, known, sent, now))
+        mutable.value = PriceSentUiState(sent = celebration(community, validation, known, sent, now))
     }
 
     /** The person left before the answer: it is told once in Comunidade. */

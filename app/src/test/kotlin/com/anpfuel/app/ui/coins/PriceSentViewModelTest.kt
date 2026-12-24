@@ -17,6 +17,7 @@ import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.contribution.OwnedContributionStatus
 import com.anpfuel.domain.contribution.ContributionState
 import androidx.lifecycle.ViewModelStore
+import io.mockk.coEvery
 import io.mockk.coVerify
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +57,7 @@ class PriceSentViewModelTest {
     @AfterEach fun cleanup() = Dispatchers.resetMain()
 
     private fun TestScope.model(missions: CommunityMissions = phone.missions, account: CoinsAccount = phone.account()) =
-        PriceSentViewModel(account, missions, phone.location, phone.presence, late(missions, account)).also { it.now = { phone.now } }
+        phone.priceSent(account, late(missions, account), missions)
 
     private fun TestScope.late(missions: CommunityMissions = phone.missions, account: CoinsAccount = phone.account()) =
         phone.late(account, backgroundScope, missions)
@@ -150,7 +151,70 @@ class PriceSentViewModelTest {
         runCurrent()
         vm.onSending(sent.copy(stillValidating = true))
         runCurrent()
+        assertTrue(vm.state.value.waiting)
+        advanceTimeBy(5_001)
         assertEquals(SentCoins.Checking, vm.state.value.sent?.summary?.coins)
+    }
+
+    /** B-BR-COIN-08, B-BR-COIN-25: the server takes a price and validates it a moment later. */
+    @Test fun `the celebration waits a moment for the validation and then reads goal, visits and coins`() = runTest(dispatcher) {
+        phone.allowLocation()
+        val asked = mutableListOf<List<String>>()
+        phone.validated = { ids ->
+            asked += ids
+            // Only a validated price counts for the city and the ranking.
+            (asked.size == 2).also { if (it) phone.server.stationsWithPrice = 6 }
+        }
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent.copy(stillValidating = true, commandIds = listOf("c1", "c2")))
+        advanceTimeBy(1_900)
+        assertNull(vm.state.value.sent)
+        advanceTimeBy(200)
+        val summary = checkNotNull(vm.state.value.sent).summary
+        assertEquals(SentCoins.Pending(20), summary.coins)
+        assertTrue(summary.goal is SentGoal.HalfReached)
+        assertEquals(List(2) { listOf("c1", "c2") }, asked)
+    }
+
+    @Test fun `a server that does not answer about the validation holds the celebration for five seconds at most`() = runTest(dispatcher) {
+        phone.allowLocation()
+        phone.validated = { awaitCancellation() }
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent.copy(stillValidating = true, commandIds = listOf("c1")))
+        advanceTimeBy(5_001)
+        assertEquals(SentCoins.Checking, vm.state.value.sent?.summary?.coins)
+    }
+
+    @Test fun `the program that is off asks nothing about the validation`() = runTest(dispatcher) {
+        phone.server.failure = CoinsFailure.OFF
+        phone.validated = { error("not asked") }
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent.copy(stillValidating = true, commandIds = listOf("c1")))
+        runCurrent()
+        assertEquals(PriceSentUiState(), vm.state.value)
+    }
+
+    /** The process ended during the review: the screen knows the station again, and its city only by the code. */
+    @Test fun `the chosen city stands in for a station of the same city only`() = runTest(dispatcher) {
+        fun goal(cityCode: String?): SentGoal? {
+            val vm = model()
+            vm.prepare(station, null, sendStarted = false, cityCode = cityCode)
+            runCurrent()
+            vm.onSending(sent)
+            runCurrent()
+            return checkNotNull(vm.state.value.sent).summary.goal
+        }
+        assertNotNull(goal(city.code))
+        assertNull(goal("5103403"))
+        assertNull(goal(null))
+        coEvery { phone.feed.city() } throws java.io.IOException()
+        assertNull(goal(city.code))
     }
 
     @Test fun `a person far from the station is not promised an amount`() = runTest(dispatcher) {
@@ -318,7 +382,7 @@ class PriceSentViewModelTest {
         val late = late(account = account)
         fun leave(sending: PriceSending) {
             val store = ViewModelStore()
-            val vm = PriceSentViewModel(account, phone.missions, phone.location, phone.presence, late).also { it.now = { phone.now } }
+            val vm = phone.priceSent(account, late)
             store.put("price", vm)
             vm.prepare(station, city, sendStarted = false)
             runCurrent()
@@ -354,14 +418,19 @@ class PriceSentViewModelTest {
 
         phone.queued = listOf(row("c4", ContributionState.Pending))
         leave(PriceSending.Queued(retrying = false, listOf("c4"), sent))
+        advanceTimeBy(5_001)
         assertEquals(SentCoins.Checking, late.ready()?.summary?.coins)
+        phone.validated = { it == listOf("c4") }
+        leave(PriceSending.Queued(retrying = false, listOf("c4"), sent))
+        advanceTimeBy(1_000)
+        assertEquals(SentCoins.Pending(20), late.ready()?.summary?.coins)
     }
 
     @Test fun `a celebration that the person saw does not come again`() = runTest(dispatcher) {
         val account = phone.account()
         val late = late(account = account)
         val store = ViewModelStore()
-        val vm = PriceSentViewModel(account, phone.missions, phone.location, phone.presence, late).also { it.now = { phone.now } }
+        val vm = phone.priceSent(account, late)
         store.put("price", vm)
         vm.prepare(station, city, sendStarted = false)
         runCurrent()
