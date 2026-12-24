@@ -29,6 +29,7 @@ const (
 	familyFuelCity      pageFamily = "fuel-city"
 	familyParity        pageFamily = "parity"
 	familyBulletin      pageFamily = "bulletin"
+	familyHistory       pageFamily = "history"
 	familyStation       pageFamily = "station"
 	familyForumHub      pageFamily = "forum-hub"
 	familyForumCategory pageFamily = "forum-category"
@@ -48,6 +49,8 @@ type indexFacts struct {
 	// PublishedEditorial: a forum post of the export's editorial projection
 	// (published, visible, approved Abastevo source; B-BR-SEO-08).
 	PublishedEditorial bool
+	// ObservedWeeks: the shown weeks of a history page (B-BR-HIST-19).
+	ObservedWeeks int
 }
 
 // pageIndexable is the single indexation decision (B-BR-SEO-01): robots meta
@@ -62,6 +65,8 @@ func pageIndexable(facts indexFacts) bool {
 		return true
 	case familyFiscalHub, familyFuel, familyState, familyCity, familyFuelState, familyFuelCity, familyParity, familyBulletin:
 		return facts.HasCurrentData
+	case familyHistory:
+		return facts.HasCurrentData && facts.ObservedWeeks >= historyIndexableWeeks
 	case familyStation:
 		return facts.RecentOfficialPrice && facts.CompleteAddress
 	case familyForumHub, familyForumCategory:

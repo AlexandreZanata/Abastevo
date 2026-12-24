@@ -397,7 +397,7 @@ const GeneratorRevision = "2026-12-21-section-pages"
 
 // allTemplates is the one template source, both parsed and hashed.
 func allTemplates() string {
-	return templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate
+	return templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate
 }
 
 // GenerationKey identifies every non-data input of a generation: generator

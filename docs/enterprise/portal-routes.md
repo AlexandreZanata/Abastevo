@@ -21,6 +21,7 @@ labelled synthetic data and is not part of the landing build or `dist/`.
 | `/precos/{fuel-slug}/{uf}/{cidade-slug}/` | One fuel in one city: summary, comparison, every station with that fuel in the current survey (with its bairro and collection date), history by survey week, and the same fuel in the state and in Brazil (B-BR-SEO-11) | indexable; the page exists only when the city has at least 5 stations with that fuel in the current survey | Official revisions in the export window |
 | `/precos/{uf}/` | State summary and municipalities (lowercase UF, D-SEO-01) | indexable when the state has observations in the current survey; otherwise honest no-data page `noindex,follow` | Official current revisions + Directory geography |
 | `/precos/{uf}/{cidade-slug}/` | Municipality summary and cheapest-in-sample list (D-SEO-01) | indexable when the municipality has observations in the current survey (small samples keep the no-ranking state); otherwise honest no-data page `noindex,follow` | Official current revisions + Directory geography |
+| `/precos/{fuel}/historico/`, `/precos/{fuel}/{uf}/historico/` | Monthly tables of up to 104 weeks of one fuel in Brazil or a state, Portuguese only (B-BR-HIST-19) | indexable with at least 26 shown weeks; otherwise `noindex,follow` | ANP series |
 | `/fiscalizacao/` | Source-reported official events, event-level | first page indexable when the official slice is present; pagination self-canonical `noindex,follow`; record pages always `noindex,follow` (D-SEO-03) | FQ-07/FQ-08 frozen export; FQ-06 still gated |
 | `/curiosidades/` | Approved deterministic data questions | indexable | ESP-04 metrics; official-record questions remain blocked by ESP-11 |
 | `/dados/` | Bounded CSV downloads and download manifest | indexable | Latest ESP-03/04 snapshot |
@@ -508,3 +509,17 @@ guides, legal pages and store state untouched.
   it counts (B-BR-HIST-16) and that it is not to be compared with the station
   tables of the page. A place with fewer than two shown weeks in the window has
   no block. Without the series section the pages are unchanged.
+- **B-BR-HIST-19.** `/precos/{fuel}/historico/` (Brazil) and
+  `/precos/{fuel}/{uf}/historico/` (a state), in Portuguese only, show the
+  series of up to 104 calendar weeks, in the fuel's page unit. A page exists
+  where the fuel page of the place exists and the place has at least two shown
+  weeks. It has the change of the weekly mean from 4, 12 and 52 weeks before the
+  newest shown week of the place (a week without figures is stated as such,
+  never replaced by a neighbour) and one table of months per year, newest
+  first. A week belongs to the month in which its survey starts. A month is the
+  sellers and summed prices of its shown weeks (mean as in B-BR-HIST-14, never
+  a mean of weekly means), with the lowest and highest price; a month without a
+  shown week is a gap. The page is `noindex,follow` and out of the sitemap with
+  fewer than 26 shown weeks; the verifier refuses an indexable one. The fuel,
+  fuel by state and fuel by city pages link to them. Without the series section
+  there are no such pages.

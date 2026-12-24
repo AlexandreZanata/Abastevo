@@ -54,6 +54,10 @@ type trendData struct {
 	// newest is the start of the newest week of the series.
 	newest time.Time
 	series map[trendKey][]trendPoint
+	// weeks is the calendar that the points of years index, and years keeps
+	// every shown week of Brazil and the states (B-BR-HIST-19).
+	weeks []time.Time
+	years map[trendKey][]enterpriseexport.PriceHistoryPoint
 }
 
 // trendView is the block of one page in one language.
@@ -82,19 +86,18 @@ func (g *generator) trendPlace(series enterpriseexport.PriceHistorySeries) strin
 	return ""
 }
 
-// loadTrends keeps the newest 52 weeks of the series that have a page. A
-// snapshot without the section gives none; a section that does not match the
+// loadTrends keeps the newest 52 weeks of the series that have a page, and all
+// the weeks of Brazil and the states. A snapshot without the section gives none; a section that does not match the
 // manifest stops the build.
 func (g *generator) loadTrends(manifest enterpriseexport.Manifest) (trendData, error) {
-	data := trendData{series: map[trendKey][]trendPoint{}}
-	var starts []time.Time
+	data := trendData{series: map[trendKey][]trendPoint{}, years: map[trendKey][]enterpriseexport.PriceHistoryPoint{}}
 	if pin := manifest.Sources.PriceHistory; pin != nil {
 		for _, week := range pin.Weeks {
 			start, err := parseDay(week.SurveyStart)
 			if err != nil {
 				return data, enterpriseexport.ErrUnverifiedSnapshot
 			}
-			starts = append(starts, start)
+			data.weeks = append(data.weeks, start)
 			if start.After(data.newest) {
 				data.newest = start
 			}
@@ -110,11 +113,15 @@ func (g *generator) loadTrends(manifest enterpriseexport.Manifest) (trendData, e
 			return nil
 		}
 		points := []trendPoint{}
+		years := []enterpriseexport.PriceHistoryPoint{}
 		for _, point := range series.Points {
-			// Two windows rarely start on other weekdays; round to weeks.
-			back := (int(data.newest.Sub(starts[point[0]]).Hours()/24) + 3) / 7
+			back := weeksBetween(data.weeks[point[0]], data.newest)
 			mean, shown := officialdomain.SeriesMean(point[1], point[2])
-			if back >= trendWindow || !shown {
+			if !shown {
+				continue
+			}
+			years = append(years, point)
+			if back >= trendWindow {
 				continue
 			}
 			next := trendPoint{slot: trendWindow - 1 - back, stations: point[1], mean: mean}
@@ -126,6 +133,9 @@ func (g *generator) loadTrends(manifest enterpriseexport.Manifest) (trendData, e
 		}
 		if len(points) >= trendMinimumWeeks {
 			data.series[trendKey{place, series.Fuel}] = points
+		}
+		if series.Level != officialapp.SeriesCity && len(years) >= trendMinimumWeeks {
+			data.years[trendKey{place, series.Fuel}] = years
 		}
 		return nil
 	})

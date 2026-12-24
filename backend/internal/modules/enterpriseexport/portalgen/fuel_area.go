@@ -297,6 +297,7 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 			if hub.Code == parityGasoline {
 				base.Modules = append(base.Modules, g.bulletinModule())
 			}
+			base.Modules = append(base.Modules, g.historyModule("Histórico de preços", hub.Code, uf, trendBrazil))
 			lead := "Preços encontrados na pesquisa da ANP"
 			if g.period != "" {
 				lead += " de " + g.period
@@ -437,6 +438,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				{Title: hub.Label + " em cidades próximas", Links: nearby},
 				{Title: "Outros combustíveis em " + city.Name, Links: siblings},
 				g.priceGuides(" em "+city.Name, []string{hub.Code}),
+				g.historyModule("Histórico de preços", hub.Code, uf, trendBrazil),
 			}
 			lead := "Preços encontrados na pesquisa da ANP"
 			if g.period != "" {

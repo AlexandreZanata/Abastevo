@@ -733,6 +733,9 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateBulletin(); err != nil {
 		return Result{}, err
 	}
+	if err := g.generateHistory(); err != nil {
+		return Result{}, err
+	}
 	if err := g.generateForum(); err != nil {
 		return Result{}, err
 	}

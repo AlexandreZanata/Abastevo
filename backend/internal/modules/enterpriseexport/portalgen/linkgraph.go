@@ -245,6 +245,8 @@ func routeFamily(route string) string {
 			return "paridade"
 		case route == bulletinRoute:
 			return "boletim"
+		case parts[len(parts)-1] == "historico" && isFuelSlug(parts[0]):
+			return "historico"
 		case len(parts) == 1 && len(parts[0]) == 2:
 			return "estados"
 		case len(parts) == 2 && isFuelSlug(parts[0]):

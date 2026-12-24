@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -74,6 +75,8 @@ var (
 	assetRef              = regexp.MustCompile(`(?:href|src)="(/assets/[^"]+)"`)
 	metaRobots            = regexp.MustCompile(`<meta name="robots" content="([^"]+)">`)
 	canonicalLink         = regexp.MustCompile(`<link rel="canonical" href="([^"]+)">`)
+	historyPagePath       = regexp.MustCompile(`^precos/([a-z0-9-]+)/(?:[a-z]{2}/)?historico/index\.html$`)
+	observedWeeksMark     = regexp.MustCompile(`data-observed-weeks="([0-9]+)"`)
 	shaPrefixName         = regexp.MustCompile(`^portal\.([0-9a-f]{8})\.(css|js)$`)
 )
 
@@ -932,6 +935,9 @@ func (s *contentScan) checkPage(path string, body []byte) error {
 	default:
 		return fmt.Errorf("portalcheck: unexpected robots value")
 	}
+	if err := checkHistoryPage(path, body); err != nil {
+		return err
+	}
 	if err := checkStructuredData(path, body); err != nil {
 		return err
 	}
@@ -996,6 +1002,25 @@ func (s *contentScan) finish(dir string) (VerifyResult, error) {
 	}
 	result.InitialViewGzipBytes = initial
 	return result, nil
+}
+
+// checkHistoryPage keeps a history page with too few shown weeks out of the
+// index (B-BR-HIST-19).
+func checkHistoryPage(path string, body []byte) error {
+	match := historyPagePath.FindStringSubmatch(path)
+	if match == nil || !isFuelSlug(match[1]) {
+		return nil
+	}
+	weeks := observedWeeksMark.FindSubmatch(body)
+	if len(weeks) != 2 {
+		return fmt.Errorf("portalcheck: history page lacks its week count %s", path)
+	}
+	count, err := strconv.Atoi(string(weeks[1]))
+	robots := metaRobots.FindSubmatch(body)
+	if err != nil || len(robots) != 2 || (string(robots[1]) == robotsIndexable && count < historyIndexableWeeks) {
+		return fmt.Errorf("portalcheck: indexable history below the data gate %s", path)
+	}
+	return nil
 }
 
 // checkStructuredData requires every JSON-LD block to be one valid JSON

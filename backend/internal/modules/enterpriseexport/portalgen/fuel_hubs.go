@@ -208,6 +208,8 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 		if hub.Code == parityGasoline {
 			modules = append(modules, g.bulletinModule())
 		}
+		modules = append(modules, g.historyModule(hub.Label+": histórico de preços", hub.Code,
+			append([]string{trendBrazil}, g.historyStates(hub.Code)...)...))
 		data.Modules = append(modules, g.landingModule(
 			moduleLink{Label: "Calcule o consumo médio do seu carro", Href: "/ferramentas/consumo-medio/"},
 			moduleLink{Label: "Calcule o custo por quilômetro rodado", Href: "/ferramentas/custo-por-km/"},
