@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
+	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
 	cloudadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/adapters"
 	cloudapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/application"
@@ -997,5 +998,106 @@ func TestAccountExportIsDiscardedByTheOwnersErasures(t *testing.T) {
 				t.Error("cancelled exports do not count:", err)
 			}
 		})
+	}
+}
+
+// The erasure of a contributor identity ends after the request for it, so a
+// document made in between goes too, and so does the one of an account that
+// unbound the identity before (B-BR-EXP-06).
+func TestAccountExportDoesNotOutliveTheErasureOfAnIdentity(t *testing.T) {
+	request := func(ctx context.Context, store *Store) error {
+		id, err := jobs.NewUUIDv4()
+		if err != nil {
+			return err
+		}
+		_, _, err = store.RequestDeletion(ctx, domain.Request{
+			ID: id, ContributorID: exportID(1, 2), ContributorRef: "mine-1-ref", ClientSubmissionID: id,
+			Type: domain.TypeDeletion, Status: domain.StatusRequested, RequestedAt: time.Now(), PolicyVersion: "p",
+		}, "test", func(context.Context, pgx.Tx, string, []byte, string) error { return nil })
+		return err
+	}
+	for name, unbound := range map[string]bool{"built after the request": false, "unbound before the request": true} {
+		t.Run(name, func(t *testing.T) {
+			_, pool := freshStore(t)
+			ctx, store, p := context.Background(), NewStore(pool), exportPorts(pool)
+			mine, other := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+			theirs, _ := buildExport(t, p, other)
+			var ready domain.AccountExport
+			if unbound {
+				ready, _ = buildExport(t, p, mine)
+				if err := accountadapters.NewPGStore(pool).UnbindContributor(ctx, mine, exportID(1, 2), exportID(3, 1), time.Now().Unix()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := request(ctx, store); err != nil {
+				t.Fatal(err)
+			}
+			if !unbound {
+				ready, _ = buildExport(t, p, mine)
+			}
+			if _, err := store.PurgeOwnerArchives(ctx, exportID(1, 2)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := application.OpenAccountExport(ctx, p, mine, ready.ID); !errors.Is(err, domain.ErrExpired) {
+				t.Error("the document outlives the erasure:", err)
+			}
+			if _, parts := storedParts(t, pool, mine); parts != 0 {
+				t.Error("parts are left:", parts)
+			}
+			if _, err := application.OpenAccountExport(ctx, p, other, theirs.ID); err != nil {
+				t.Error("the export of another account was touched:", err)
+			}
+		})
+	}
+}
+
+// The first day and the trust of an identity that another account also held
+// tell about that account, so they stay out (B-BR-EXP-08, B-BR-EXP-09).
+func TestAccountExportOfATakenIdentityTellsNothingAboutTheEarlierHolder(t *testing.T) {
+	_, pool := freshStore(t)
+	first, second := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+	ctx, store := context.Background(), accountadapters.NewPGStore(pool)
+	type link struct {
+		Contributor string  `json:"contributor_id"`
+		CreatedAt   *string `json:"created_at"`
+		Trust       *string `json:"trust_tier"`
+	}
+	links := func(account string) map[string]link {
+		t.Helper()
+		_, raw := buildExport(t, exportPorts(pool), account)
+		var document struct {
+			Sections struct {
+				Links struct {
+					Bindings []link `json:"bindings"`
+				} `json:"contributor_links"`
+			} `json:"sections"`
+		}
+		if err := json.Unmarshal(raw, &document); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]link{}
+		for _, l := range document.Sections.Links.Bindings {
+			out[l.Contributor] = l
+		}
+		return out
+	}
+	if own := links(first)[exportID(1, 2)]; own.CreatedAt == nil || own.Trust == nil || *own.Trust != "ESTABLISHED" {
+		t.Fatalf("the only holder misses its own facts: %+v", own)
+	}
+	now := time.Now().Unix()
+	if err := store.UnbindContributor(ctx, first, exportID(1, 2), exportID(3, 1), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindContributor(ctx, accountdomain.ContributorBinding{
+		AccountID: second, ContributorID: exportID(1, 2), KeyFingerprint: "SECRET-fingerprint-1", BoundAt: now,
+	}, exportID(3, 2)); err != nil {
+		t.Fatal(err)
+	}
+	taken := links(second)
+	if got, ok := taken[exportID(1, 2)]; !ok || got.CreatedAt != nil || got.Trust != nil {
+		t.Errorf("the taken identity: listed %v, %+v", ok, got)
+	}
+	if own := taken[exportID(2, 2)]; own.CreatedAt == nil || own.Trust == nil {
+		t.Errorf("the own identity misses its facts: %+v", own)
 	}
 }

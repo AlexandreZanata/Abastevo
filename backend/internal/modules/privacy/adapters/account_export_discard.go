@@ -26,10 +26,13 @@ func DiscardAccountExports(ctx context.Context, tx pgx.Tx, accountID string) err
 	return nil
 }
 
-// discardBoundExports does the same for the account that holds a contributor
-// identity whose erasure was asked for.
+// discardBoundExports does the same for every account that holds or held a
+// contributor identity whose erasure was asked for or has ended: an earlier
+// holder's document has the prices of its own period. One order of accounts
+// keeps two erasures from waiting for each other.
 func discardBoundExports(ctx context.Context, tx pgx.Tx, contributorID string) error {
-	rows, err := tx.Query(ctx, `SELECT account_id::text FROM account_contributor_bindings WHERE contributor_id = $1`, contributorID)
+	rows, err := tx.Query(ctx, `SELECT account_id::text FROM account_contributor_bindings WHERE contributor_id = $1
+		UNION SELECT account_id::text FROM account_binding_audit WHERE contributor_id = $1 ORDER BY 1`, contributorID)
 	if err != nil {
 		return fmt.Errorf("discard account exports: %w", err)
 	}

@@ -31,6 +31,11 @@ const ownerColumn = `account_id = $1::uuid`
 // to the account.
 const boundContributor = `b.account_id = $1::uuid`
 
+// onlyHolder keeps out the first day and the trust of an identity that another
+// account also held: both tell about that account too.
+const onlyHolder = `NOT EXISTS (SELECT 1 FROM account_binding_audit h
+			WHERE h.contributor_id = b.contributor_id AND h.account_id <> b.account_id)`
+
 // heldBindings lists the identities bound to the account, each with the moment
 // from which what it sent is this account's: an earlier holder's prices stay
 // out. It is computed once per binding, not once per observation.
@@ -86,9 +91,10 @@ var accountLists = []accountList{
 	{"sign_in_methods", "recovery_events", `'action', action, 'occurred_at', occurred_at`,
 		`account_recovery_audit`, ownerColumn, []string{"occurred_at::timestamptz", "id::uuid"}},
 
-	{"contributor_links", "bindings", `'contributor_id', b.contributor_id, 'bound_at', b.bound_at, 'status', c.status, 'created_at', c.created_at, 'trust_tier', t.tier`,
+	{"contributor_links", "bindings", `'contributor_id', b.contributor_id, 'bound_at', b.bound_at, 'status', i.status, 'created_at', c.created_at, 'trust_tier', t.tier`,
 		`account_contributor_bindings b
-		LEFT JOIN identity_contributors c ON c.id = CASE WHEN b.contributor_id ~ '^[0-9a-f-]{36}$' THEN b.contributor_id::uuid END
+		LEFT JOIN identity_contributors i ON i.id = CASE WHEN b.contributor_id ~ '^[0-9a-f-]{36}$' THEN b.contributor_id::uuid END
+		LEFT JOIN identity_contributors c ON c.id = i.id AND ` + onlyHolder + `
 		LEFT JOIN trust_current t ON t.contributor_ref = c.attribution_token`, boundContributor, []string{"b.contributor_id::text"}},
 	{"contributor_links", "binding_events", `'contributor_id', contributor_id, 'action', action, 'occurred_at', occurred_at`,
 		`account_binding_audit`, ownerColumn, []string{"occurred_at::timestamptz", "id::uuid"}},

@@ -318,9 +318,17 @@ func (s *Store) MarkLedgerReplayed(ctx context.Context, id string, at time.Time)
 }
 
 // PurgeOwnerArchives removes one owner's READY export bytes after
-// erasure. History rows stay for audit; only payload goes.
-func (s *Store) PurgeOwnerArchives(ctx context.Context, contributorID string) (int64, error) {
-	return dbprivacy.New(s.pool).PurgeOwnerArchives(ctx, contributorID)
+// erasure, and the account export copies made since the request for it
+// (B-BR-EXP-06). History rows stay for audit; only payload goes.
+func (s *Store) PurgeOwnerArchives(ctx context.Context, contributorID string) (purged int64, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := discardBoundExports(ctx, tx, contributorID); err != nil {
+			return err
+		}
+		purged, err = dbprivacy.New(tx).PurgeOwnerArchives(ctx, contributorID)
+		return err
+	})
+	return purged, err
 }
 
 // CompleteDeletionRequest moves a REQUESTED deletion intent to READY
