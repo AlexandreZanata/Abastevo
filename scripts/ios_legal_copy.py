@@ -32,7 +32,7 @@ def article(page, version):
     body = source[source.index("<article"):source.index("</article>") + len("</article>")]
     root = ElementTree.fromstring(body.replace("&rsaquo;", "›"))
     if page == "privacidade":
-        if root.get("data-policy-version") != f"2026-12-22-v{version}" or f"Versão {version}" not in visible_text(root):
+        if root.get("data-policy-version") != f"2026-12-23-v{version}" or f"Versão {version}" not in visible_text(root):
             raise ValueError("Update the privacy edition and the application consent version together")
     elif version != "2026-12" or "Última atualização: Dezembro de 2026" not in visible_text(root):
         raise ValueError("Update the terms edition and the application consent version together")
@@ -63,7 +63,7 @@ def article(page, version):
 
 
 def generate():
-    content = {"terms": article("termos", "2026-12"), "privacy": article("privacidade", "1.3")}
+    content = {"terms": article("termos", "2026-12"), "privacy": article("privacidade", "1.4")}
     return json.dumps(content, ensure_ascii=False, indent=2) + "\n"
 
 

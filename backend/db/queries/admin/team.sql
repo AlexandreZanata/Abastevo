@@ -117,8 +117,8 @@ WHERE id = @id;
 -- name: RevokeMemberSessions :exec
 UPDATE admin_sessions SET revoked_at = @now WHERE member_id = @member_id AND revoked_at IS NULL;
 
--- name: ClearMemberRoles :exec
-DELETE FROM backoffice_member_roles WHERE member_id = @member_id;
+-- name: ClearMemberRoles :many
+DELETE FROM backoffice_member_roles WHERE member_id = @member_id RETURNING role_id;
 
 -- name: AddMemberRoles :execrows
 INSERT INTO backoffice_member_roles (member_id, role_id)

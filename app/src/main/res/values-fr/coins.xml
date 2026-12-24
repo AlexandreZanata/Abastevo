@@ -190,6 +190,8 @@
     <string name="coins_error_generic">Une erreur est survenue. Réessayez.</string>
 
     <!-- Rules -->
+    <string name="coins_terms">Règlement du programme</string>
+    <string name="coins_terms_hint">En participant, vous l’acceptez. Texte en portugais</string>
     <string name="coins_rules_title">Règles du programme</string>
     <string name="coins_rules_close">Compris</string>
     <string name="coins_rules_worth_title">Ce que vaut chaque visite</string>
@@ -199,13 +201,13 @@
     <string name="coins_rules_location_title">Photo et localisation</string>
     <string name="coins_rules_location">La photo doit être nouvelle et prise près de la station. La position n’est lue qu’à ce moment. Nous gardons seulement près ou loin, jamais le lieu. Sans position, le prix aide quand même, mais ne rapporte rien.</string>
     <string name="coins_rules_review_title">Vérification et déblocage</string>
-    <string name="coins_rules_review">L’équipe vérifie vos 5 premières visites et quelques autres. Les pièces arrivent sous 48 heures, ou avant si un autre conducteur confirme. Un prix contesté attend la réponse.</string>
+    <string name="coins_rules_review">L’équipe vérifie vos 5 premières visites et quelques autres. Envoyez les prix vite : une photo non vérifiée à temps peut valoir zéro. Les pièces arrivent sous 48 heures, ou avant si un autre conducteur confirme. Un prix contesté attend la réponse.</string>
     <string name="coins_rules_exchange_title">Échange</string>
-    <string name="coins_rules_exchange">100 pièces valent 7 jours de Premium. Le premier échange demande un compte de 14 jours et 5 visites ayant rapporté des pièces, sur 3 jours différents. Si vous avez déjà Premium, échangez à la fin.</string>
+    <string name="coins_rules_exchange">100 pièces valent 7 jours de Premium. Le premier échange demande un compte de 14 jours et 5 visites ayant rapporté des pièces, sur 3 jours différents. Les jours s’ajoutent jusqu’à 31. Avec un Premium d’une autre source, échangez à la fin.</string>
     <string name="coins_rules_money_title">Les pièces ne sont pas de l’argent</string>
     <string name="coins_rules_money">Elles ne sont ni vendues, ni transférées, ni échangées contre de l’argent. Elles ne changent ni la confiance, ni les prix, ni le classement, qui ne donne aucun prix. Elles n’expirent pas avec ces règles. L’équipe peut arrêter le programme avec un préavis.</string>
     <string name="coins_rules_account_title">Votre compte</string>
-    <string name="coins_rules_account">Un compte par téléphone. Vous partez quand vous voulez et le solde est conservé. Supprimer le compte efface tout. Une photo fausse ou répétée peut vider le solde et suspendre les gains.</string>
+    <string name="coins_rules_account">Un compte par téléphone. Vous partez quand vous voulez et le solde est conservé. Supprimer le compte efface tout. Une photo fausse ou répétée peut vider le solde et suspendre les gains. Un compte bloqué garde son solde, mais ne gagne rien et n’échange rien.</string>
 
     <!-- Monthly ranking -->
     <string name="coins_month_ranking">Classement : %1$s</string>

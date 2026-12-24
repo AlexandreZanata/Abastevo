@@ -303,7 +303,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)"])
+        self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)"])
         self.assertIn("default_transaction_read_only = on",role)
 
     def test_daily_backup_cronjob_is_bounded_and_isolated(self):

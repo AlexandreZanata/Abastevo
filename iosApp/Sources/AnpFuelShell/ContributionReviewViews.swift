@@ -453,7 +453,7 @@ struct ContributionSubmitBar: View {
                         .foregroundStyle(AbastevoTheme.muted(scheme))
                 }
                 if flow.needsConfirmation { confirmation }
-                Button { flow.send() } label: { Text(title).frame(minHeight: 36) }
+                Button { flow.send() } label: { CoinsBusyLabel(title: title, isBusy: flow.celebration.isWaiting).frame(minHeight: 36) }
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(!flow.canSend)
                     .accessibilityIdentifier("send-prices")

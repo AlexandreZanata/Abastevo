@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -36,6 +38,7 @@ import com.anpfuel.app.ui.community.MonthlyRankingActions
 import com.anpfuel.app.ui.community.MonthlyRankingContent
 import com.anpfuel.app.ui.community.initialsOf
 import com.anpfuel.app.ui.header.AbastevoHeader
+import com.anpfuel.app.ui.privacy.PrivacyDocumentLinks
 import com.anpfuel.app.ui.stations.StationPageContent
 import com.anpfuel.app.ui.stations.StationPageState
 import com.anpfuel.app.ui.theme.AnpFuelTheme
@@ -340,6 +343,31 @@ class CoinsScreensTest {
         compose.onNodeWithText(context.getString(R.string.coins_rules_worth)).assertExists()
         compose.onNodeWithText(context.getString(R.string.coins_rules_close)).performClick()
         assertTrue(compose.onAllNodes(hasText(context.getString(R.string.coins_rules_worth))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun theTermsOpenBeforeJoiningAndFromTheRules() {
+        val opened = mutableListOf<String>()
+        var browser = true
+        val handler = object : UriHandler {
+            override fun openUri(uri: String) {
+                if (!browser) throw IllegalArgumentException("no browser")
+                opened += uri
+            }
+        }
+        show {
+            CompositionLocalProvider(LocalUriHandler provides handler) { CoinsJoinContent(CoinsJoinUiState(), {}, {}) }
+        }
+        val terms = context.getString(R.string.coins_terms)
+        compose.onNodeWithText(terms).performScrollTo().performClick()
+        assertEquals(listOf(PrivacyDocumentLinks.COINS_TERMS), opened)
+        browser = false
+        compose.onNodeWithText(terms).performClick()
+        val address = context.getString(R.string.privacy_document_open_failed, PrivacyDocumentLinks.COINS_TERMS)
+        compose.onNodeWithText(address).performScrollTo().assertIsDisplayed()
+        browser = true
+        compose.onNodeWithText(context.getString(R.string.coins_see_rules)).performScrollTo().performClick()
+        compose.onAllNodes(hasText(terms))[1].performClick()
+        assertEquals(List(2) { PrivacyDocumentLinks.COINS_TERMS }, opened)
     }
 
     private fun sent(coins: SentCoins, goal: SentGoal? = null, next: CommunityMission? = mission(2, 800.0)) =

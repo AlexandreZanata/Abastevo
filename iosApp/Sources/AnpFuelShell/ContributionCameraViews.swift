@@ -61,6 +61,9 @@ struct BoardCameraView: View {
         .task(id: phase) {
             if phase == .active { await camera.start() } else { invalidate() }
         }
+        .task(id: phase) {
+            if phase == .active { await viewModel.coins.presence.whileCameraIsOpen() }
+        }
         .onDisappear { invalidate() }
     }
 
@@ -216,7 +219,9 @@ struct BoardCameraView: View {
         busy = true
         failure = nil
         Task {
-            let grant = local ? nil : await viewModel.identity.authorizePhotoCapture(stationId: station.id)
+            let fix = local ? nil : await viewModel.coins.presence.fixForReceipt()
+            guard token == generation else { return }
+            let grant = local ? nil : await viewModel.identity.authorizePhotoCapture(stationId: station.id, fix: fix)
             guard token == generation else { return }
             guard phase == .active, origin == viewModel.snapshot.apiEnvironment.origin,
                   !viewModel.isAuthWorking, owner == viewModel.identity.signedTransport.ownerScope() else {

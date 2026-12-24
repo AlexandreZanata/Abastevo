@@ -240,11 +240,12 @@ else
     # Bounded landing selection (P25-T02): landing-area changes run the
     # static build, check and tests. The road pages are built from the
     # road-cost snapshot, and its tests read the locale registry, the
-    # portal's stylesheet and texts and the served web Caddyfile.
+    # portal's stylesheet and texts, the served web Caddyfile and the rules
+    # that the terms of Abastevo Coins must repeat.
     LANDING_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*)
+            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*|backend/internal/modules/coins/domain/policy.go|backend/internal/modules/coins/domain/presence.go|domain/src/main/kotlin/com/anpfuel/domain/coins/CoinsWallet.kt|app/src/main/res/values-pt-rBR/coins.xml)
                 LANDING_CHANGED=1
                 break
                 ;;

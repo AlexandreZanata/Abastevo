@@ -40,12 +40,13 @@ The [Apple privacy definitions](https://developer.apple.com/app-store/app-privac
 | Data | Retained path and evidence |
 |---|---|
 | Name, email address | Optional public account name, recovery lookup hash and masked hint. Check mail provider retention. |
-| User ID, device ID | Account and contributor IDs, provider subjects, bound installation public key and cloud devices. |
-| Coarse location | Chosen city and region attached to public contributions, regional discussion or saved alert rules. |
+| User ID, device ID | Account and contributor IDs, provider subjects, bound installation public key and cloud devices. A random installation number of Abastevo Coins, stored as SHA-256. |
+| Coarse location | Chosen city and region attached to public contributions, regional discussion or saved alert rules. For a member of Abastevo Coins, whether a photo was taken near the station: the server uses the position in memory and keeps only near or far. |
 | Photos or videos | Optional posted profile picture, private evidence, expense receipts and company submissions. A local garage photo stays local. |
 | Other user content, customer support | Price submissions, posts, comments, suggestions, moderation reports and appeals. |
 | Purchase history | Subscription transactions submitted for account verification. Inspect sandbox renewal, revocation and restore. |
 | Other financial information | Driver-entered earnings, expenses and purchases when shared with the service. App Store payment credentials are handled by Apple. |
+| Other usage data | Abastevo Coins: membership, balance, entries, visits and exchanges. The [store answers of the program](../docs/store/coins-store-answers.md#app-store) hold the App Privacy answers, the review note and the open question on guideline 3.1.1. |
 
 Cross-check the [service inventory](../docs/security/privacy-notice.md), [app policy](https://abastevo.com.br/privacidade/) and an Xcode privacy report from the final signed archive. The nearby query sends coordinates for real-time results. Check reverse-proxy logging, request retention, location-derived evidence, MapKit and any third-party processing before finalizing precise location and search history answers. GPS samples for local navigation and personal shifts are distinct from server records. Verify that no retained exact location, additional diagnostics, analytics, advertising or training uses exist beyond the declared flows. Update the manifest and store answers together if the audit finds any.
 

@@ -58123,6 +58123,7 @@ components:
             properties:
               area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-agenda, pilots, coin-reviews]}
               count: {type: integer, minimum: 0}
+              due: {type: integer, minimum: 0, description: 'How many of them can no longer be decided six hours from now. Only for an area with a time limit.'}
     AdminTeamRole:
       type: object
       additionalProperties: false
@@ -58217,10 +58218,13 @@ components:
     AdminCoinsOverview:
       type: object
       additionalProperties: false
-      required: [enabled, waiting_reviews, pending_coins, credited_coins, exchanged_coins]
+      required: [enabled, waiting_reviews, due_reviews, first_photo_until, oldest_received_at, pending_coins, credited_coins, exchanged_coins]
       properties:
         enabled: {type: boolean, description: Whether the program is on; visits already made are reviewed either way.}
         waiting_reviews: {type: integer, minimum: 0}
+        due_reviews: {type: integer, minimum: 0, description: Waiting reviews whose photo expires within six hours (B-BR-BO-50).}
+        first_photo_until: {type: [string, 'null'], format: date-time, description: When the first waiting photo expires.}
+        oldest_received_at: {type: [string, 'null'], format: date-time, description: When the visit that waits the longest arrived.}
         pending_coins: {type: integer, minimum: 0}
         credited_coins: {type: integer, minimum: 0}
         exchanged_coins: {type: integer, minimum: 0}
@@ -58236,7 +58240,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, station, coins, flags, presence, received_at, photo_until]
+            required: [id, station, coins, flags, presence, received_at, photo_until, unpaid_without_decision]
             properties:
               id: {type: string, format: uuid}
               station: {$ref: '#/components/schemas/AdminStationLabel'}
@@ -58245,6 +58249,7 @@ components:
               presence: {$ref: '#/components/schemas/AdminCoinPresence'}
               received_at: {type: string, format: date-time}
               photo_until: {type: string, format: date-time}
+              unpaid_without_decision: {type: boolean, description: Whether the visit closes with zero coins when the photo expires without a decision (B-BR-COIN-11).}
         next_cursor: {type: string}
     AdminCoinReview:
       type: object

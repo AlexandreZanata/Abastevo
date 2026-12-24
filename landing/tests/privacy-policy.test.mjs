@@ -18,7 +18,7 @@ test('privacy remains public static HTML with controller identity, actual rights
  assert.match(body,/9631-4240/);
  assert.match(body,/href="https:\/\/wa\.me\/556696314240(?:\?[^"<>]*)?"/);
  assert.match(body,/href="tel:\+556696314240"/);
- assert.match(body,/data-policy-version="2026-12-22-v1.3"/);
+ assert.match(body,/data-policy-version="2026-12-23-v1.4"/);
  assert.match(body,/id="privacidade-pauta"/);
  assert.match(body,/cookie de indicação/);
  assert.match(body,/id="anuncios-recompensados"/);
@@ -68,4 +68,28 @@ test('company pilot describes approval, company data, personal separation and li
  assert.match(terms,/administrador do Abastevo precisa aprovar/);
  assert.match(privacy,/Esse vínculo não dá acesso à sua chave/);
  assert.match(privacy,/histórico operacional e de auditoria/);
+});
+
+test('Abastevo Coins is described with what the code keeps, for how long and who sees it', () => {
+ const repo = new URL('../../', import.meta.url);
+ const code = name => fs.readFileSync(new URL(name, repo), 'utf8');
+ const days = Number(code('backend/internal/modules/coins/domain/policy.go').match(/Retention = (\d+) \* 24 \* time\.Hour/)[1]);
+ const hashDays = Number(code('backend/internal/modules/evidence/application/sweep.go').match(/HashRetention\s*=\s*(\d+) \* 24 \* time\.Hour/)[1]);
+ const tables = code('backend/db/migrations/000391_abastevo_coins.sql').replace(/--.*$/gm,'');
+ assert.doesNotMatch(tables, /latitude|longitude|distance|accuracy|installation_id\b/i, 'the program stores no position and no raw identifier');
+ const body = main(read('privacidade'));
+ const entry = id => body.match(new RegExp(`<div id="${id}">[\\s\\S]*?</div>`))[0].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+ const data = entry('abastevo-coins'), kept = entry('retencao-abastevo-coins');
+ for (const fact of ['identificador aleatório','resumo criptográfico','uma só conta por celular','perto do posto, longe','saldo','movimentos','suspensão','cada abertura fica registrada','podem ver o saldo','começa desligada']) assert.ok(data.includes(fact), fact);
+ assert.match(body, /href="\/regulamento-abastevo-coins\/"/);
+ assert.match(body, /Não guardamos coordenadas, distância nem precisão/);
+ assert.match(body, /Quem não participa não envia posição com a foto/);
+ assert.ok(body.includes(`até ${hashDays} dias um resumo numérico da imagem`));
+ assert.ok(kept.includes(`Depois de ${days} dias, a visita deixa de guardar o posto`));
+ assert.match(kept, /Excluir a conta apaga/);
+ assert.match(main(read('excluir-conta')), /Abastevo Coins/);
+ for (const [route, near] of [['en/privacy','near the station'], ['es/privacidad','cerca de la estación']]) {
+  const text = main(read(route));
+  for (const topic of ['Abastevo Coins', near, `${days} d`, 'href="/regulamento-abastevo-coins/"']) assert.ok(text.includes(topic), route+' '+topic);
+ }
 });

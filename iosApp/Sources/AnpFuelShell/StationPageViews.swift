@@ -138,6 +138,9 @@ public struct StationDetailSheetView: View {
             StationCommunityPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel, retry: retry)
             StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel)
             if let canonicalId { StationOfficialHistoryCard(viewModel: viewModel, stationId: canonicalId, fuel: fuel) }
+            if let canonicalId, viewModel.coins.community.tab != nil {
+                StationGuardianRow(host: viewModel, stationId: canonicalId, attempt: readAttempt)
+            }
         }
     }
 

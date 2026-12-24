@@ -41,6 +41,13 @@ moderation decision or a ranking. The program is off until
   visit, also when its receipt is older, while a visit already recorded still
   finishes. Joining again starts a new period: only a receipt issued in the
   current period can become a visit.
+  The complete terms are the public page
+  [`/regulamento-abastevo-coins/`](../../../landing/static/regulamento-abastevo-coins/index.html),
+  in Portuguese, linked from the joining screen, the rules inside the app and
+  the general terms of use. The page, the server and the app name one version,
+  and [a test](../../../landing/tests/coins-terms.test.mjs) compares every number
+  of the page and of the app's rules with the policy. A text that changes a
+  rule needs a new version in the three places.
 - **B-BR-COIN-02 — One account per installation.** Joining sends a random
   installation identifier that the app creates for this program and shares
   between the accounts of that phone. The server keeps only its SHA-256 digest.
@@ -186,8 +193,9 @@ moderation decision or a ranking. The program is off until
   [all-time one](public-drivers.md) in the app.
   The API and the worker need the same value, on
   [both servers](../../operations/two-servers.md#settings-of-each-server).
-  The owner turns it on after the privacy policy, the Play Data safety form and
-  the program terms describe it.
+  The owner turns it on after the privacy policy, the
+  [Play Data safety form](../../store/coins-store-answers.md) and the program
+  terms describe it.
 - **B-BR-COIN-20 — Retention and deletion.** A visit forgets its station and its
   receipt 90 days after it was made; the ledger keeps the amount and the time. A
   visit that still waits at that age closes with zero coins first (`expired`).

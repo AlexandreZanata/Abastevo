@@ -471,6 +471,7 @@ enum PremiumLabels {
         case "play": return String(localized: "premium.source_play")
         case "web": return String(localized: "premium.source_web")
         case "admin": return String(localized: "premium.source_admin")
+        case "coins": return String(localized: "premium.source_coins")
         default: return String(localized: "premium.source_unknown")
         }
     }

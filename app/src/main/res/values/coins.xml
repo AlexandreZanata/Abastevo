@@ -178,6 +178,8 @@
     <string name="coins_error_generic">Something went wrong. Try again.</string>
 
     <!-- Rules -->
+    <string name="coins_terms">Program terms</string>
+    <string name="coins_terms_hint">By joining you accept them. Text in Portuguese</string>
     <string name="coins_rules_title">Program rules</string>
     <string name="coins_rules_close">Got it</string>
     <string name="coins_rules_worth_title">What each visit is worth</string>
@@ -187,13 +189,13 @@
     <string name="coins_rules_location_title">Photo and location</string>
     <string name="coins_rules_location">The photo must be new and taken near the station. Your location is read only at that moment. We keep only whether you were near or far, never the place. Without location the price still helps, but earns no coins.</string>
     <string name="coins_rules_review_title">Check and release</string>
-    <string name="coins_rules_review">The team checks your first 5 visits and some others. Coins enter the balance within 48 hours, or earlier if another driver confirms. A price under dispute waits for the answer.</string>
+    <string name="coins_rules_review">The team checks your first 5 visits and some others. Send the prices soon: a photo that cannot be checked in time may be worth zero. Coins enter the balance within 48 hours, or earlier if another driver confirms. A price under dispute waits for the answer.</string>
     <string name="coins_rules_exchange_title">Exchange</string>
-    <string name="coins_rules_exchange">100 coins are worth 7 days of Premium. The first exchange needs an account of 14 days and 5 visits that earned coins, on 3 different days. If you already have Premium, exchange when it ends.</string>
+    <string name="coins_rules_exchange">100 coins are worth 7 days of Premium. The first exchange needs an account of 14 days and 5 visits that earned coins, on 3 different days. Days add up to 31. With Premium from another source, exchange when it ends.</string>
     <string name="coins_rules_money_title">Coins are not money</string>
     <string name="coins_rules_money">They are never sold, transferred or exchanged for cash. They do not change trust, prices or the ranking, and the ranking gives no prize. They do not expire under these rules. The team may end the program with notice.</string>
     <string name="coins_rules_account_title">Your account</string>
-    <string name="coins_rules_account">One account per phone. You can leave whenever you want and the balance is kept. Deleting the account erases everything. A fake or repeated photo can clear the balance and suspend earnings.</string>
+    <string name="coins_rules_account">One account per phone. You can leave whenever you want and the balance is kept. Deleting the account erases everything. A fake or repeated photo can clear the balance and suspend earnings. A blocked account keeps the balance, but neither earns nor exchanges.</string>
 
     <!-- Monthly ranking -->
     <string name="coins_month_ranking">%1$s ranking</string>

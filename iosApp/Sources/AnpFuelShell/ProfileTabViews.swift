@@ -165,6 +165,7 @@ public struct AccountManagementSheetView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject private var access: AccountAccessModel
     @State private var confirmDelete = false
+    @State private var endsCoins = false
     @State private var asksSignOut = false
     @State private var keyBackup: AuthKeyBackup?
 
@@ -175,6 +176,12 @@ public struct AccountManagementSheetView: View {
 
     /// A Google account names itself before anything else of the account shows, also on a later opening.
     private var asksName: Bool { access.asksName(on: viewModel) }
+
+    private var deletionNotes: [String] {
+        var notes = [String(localized: "android.auth_delete_copy"), String(localized: "account.deletion_notice")]
+        if endsCoins { notes.append(String(localized: "android.coins_delete_note")) }
+        return notes + [String(localized: "premium.delete_warning")]
+    }
 
     public var body: some View {
         NavigationStack {
@@ -216,6 +223,7 @@ public struct AccountManagementSheetView: View {
             .task(id: viewModel.currentAccountIdOrNil) {
                 viewModel.accountAccess.loadProfile()
                 keyBackup = viewModel.currentAccountIdOrNil == nil ? nil : viewModel.authFlow.currentKey()
+                endsCoins = await viewModel.coins.hasWalletToErase()
             }
             .alert(String(localized: "android.auth_delete_title"), isPresented: $confirmDelete) {
                 Button(String(localized: "android.auth_delete_confirm"), role: .destructive) {
@@ -223,7 +231,7 @@ public struct AccountManagementSheetView: View {
                 }
                 Button(String(localized: "android.action_back"), role: .cancel) {}
             } message: {
-                Text([String(localized: "android.auth_delete_copy"), String(localized: "account.deletion_notice"), String(localized: "premium.delete_warning")].joined(separator: "\n\n"))
+                Text(deletionNotes.joined(separator: "\n\n"))
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

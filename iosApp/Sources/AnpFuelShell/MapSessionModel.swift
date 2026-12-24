@@ -63,6 +63,13 @@ final class MapSessionModel: ObservableObject {
         area.clear()
     }
 
+    /// The missions map changes the same choice.
+    func choose(_ services: MapServiceChoice) {
+        var changed = filters ?? MapFilters()
+        changed.services = services
+        filters = changed
+    }
+
     /// The person opened another tab.
     func leave(_ view: MapKeptView, filters: MapFilters, on host: AppStateViewModel) {
         scope = Scope(host)

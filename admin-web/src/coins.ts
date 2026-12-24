@@ -1,8 +1,8 @@
 // The review of coin visits, the account in the program and its totals
-// (B-BR-COIN-10..13, B-BR-BO-40..44).
+// (B-BR-COIN-10..13, B-BR-BO-40..44, 50).
 
 import { ApiError, errorMessage, isUnauthorized, type AdminApi } from './api.js';
-import { add, button, checkbox, clear, Commands, facts, field, node, PagedList, when, type Page } from './dom.js';
+import { add, button, checkbox, clear, Commands, facts, field, menuCount, node, PagedList, when, type Page } from './dom.js';
 import { FUELS } from './moderation.js';
 import { isUuid, reasonError } from './validators.js';
 
@@ -37,9 +37,9 @@ const ACCOUNT_STATES: Record<string, string> = { active: 'Ativa', suspended: 'Su
 const SUSPENDED_BY: Record<string, string> = { fraud: 'por fraude', team: 'por decisão da equipe' };
 
 interface Station { id: string; name: string; uf: string }
-interface Waiting { id: string; station: Station; coins: number; flags: string[]; presence: string; received_at: string; photo_until: string }
+interface Waiting { id: string; station: Station; coins: number; flags: string[]; presence: string; received_at: string; photo_until: string; unpaid_without_decision: boolean }
 interface Price { fuel_product: string; unit: string; condition: string; qualifier: string; amount_milli_brl: number; counts: boolean; unusual: boolean }
-interface Visit extends Omit<Waiting, 'station'> {
+interface Visit extends Omit<Waiting, 'station' | 'unpaid_without_decision'> {
   station: Station | null;
   state: string;
   review_state: string;
@@ -59,7 +59,10 @@ interface Account {
   visits: { pending: number; credited: number; approved: number; rejected: number; fraud: number };
   suspension: Suspension | null;
 }
-interface Totals { enabled: boolean; waiting_reviews: number; pending_coins: number; credited_coins: number; exchanged_coins: number }
+interface Totals {
+  enabled: boolean; waiting_reviews: number; due_reviews: number; first_photo_until: string | null; oldest_received_at: string | null;
+  pending_coins: number; credited_coins: number; exchanged_coins: number;
+}
 
 const label = (labels: Record<string, string>, code: string): string => labels[code] ?? code;
 const place = (station: Station | null): string => (station === null ? 'Posto já esquecido pela visita' : [station.name, station.uf].filter(Boolean).join(' · '));
@@ -73,12 +76,28 @@ const refused = (failure: unknown, ...codes: string[]): boolean => failure insta
 
 const ended = (until: string): boolean => !(Date.parse(until) > Date.now());
 
+// "3 h 20 min" between two moments, never less than a minute.
+function span(from: number, to: number): string {
+  const minutes = Math.floor((to - from) / 60_000);
+  if (minutes < 1) return 'menos de 1 min';
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return [hours > 0 ? `${hours} h` : '', rest > 0 ? `${rest} min` : ''].filter(Boolean).join(' ');
+}
+
 function timeLeft(until: string): string {
   if (ended(until)) return 'Prazo encerrado';
-  const minutes = Math.floor((Date.parse(until) - Date.now()) / 60_000);
-  if (minutes < 1) return 'Falta menos de 1 min';
-  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
-  return `${minutes === 1 || minutes === 60 ? 'Falta' : 'Faltam'} ${[hours > 0 ? `${hours} h` : '', rest > 0 ? `${rest} min` : ''].filter(Boolean).join(' ')}`;
+  const left = span(Date.now(), Date.parse(until));
+  return `${['menos de 1 min', '1 min', '1 h'].includes(left) ? 'Falta' : 'Faltam'} ${left}`;
+}
+
+// The whole queue in one sentence: how many, since when and until when.
+function queueSummary({ waiting_reviews: total, oldest_received_at: oldest, first_photo_until: until }: Totals): string {
+  if (total === 0 || oldest === null || until === null) return '';
+  const [one, age] = [total === 1, span(Date.parse(oldest), Date.now())];
+  return [
+    `${count(total, 'visita espera', 'visitas esperam')} análise.`, `${one ? 'Ela' : 'A mais antiga'} chegou há ${age}.`,
+    ended(until) ? 'O prazo da foto terminou. Atualize a fila.' : `${one ? 'A foto' : 'A primeira foto'} vence em ${span(Date.now(), Date.parse(until))}.`,
+  ].join(' ');
 }
 
 // Moves the reader to a part that just appeared. The frame of the panel shows
@@ -130,6 +149,7 @@ export class CoinsView {
   private photo: 'closed' | 'open' | 'gone' = 'closed';
   private photoBox: HTMLElement | null = null;
   private account = '';
+  private totals: Totals | null = null;
   private readonly queue: PagedList<Waiting>;
   private readonly decisions = new Commands('coins-detail-status', 'coins-detail-error');
   private readonly suspensions = new Commands('coins-account-status', 'coins-account-error');
@@ -141,7 +161,9 @@ export class CoinsView {
       const line = add(row, 'span');
       add(line, 'time', timeLeft(item.photo_until), { datetime: item.photo_until });
       add(line, 'span', ` · ${[coins(item.coins), why(item.flags), label(PRESENCE, item.presence)].join(' · ')}`);
+      if (item.unpaid_without_decision) add(row, 'span', 'Sem decisão, fecha com zero moedas', { class: 'portal-chip', 'data-tone': 'wait' });
     }, 'Nenhuma visita aguardando análise.');
+    node('coins-queue-refresh').addEventListener('click', () => this.refresh());
     node('coins-account-form').addEventListener('submit', (event) => {
       event.preventDefault();
       void this.openAccount(node<HTMLInputElement>('coins-account-id').value.trim().toLowerCase());
@@ -152,6 +174,12 @@ export class CoinsView {
     this.active = true;
     if (!this.allows('coins.review')) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.refresh();
+  }
+
+  // Only a person refreshes: a request on a timer would keep the session of an
+  // empty chair alive.
+  private refresh(): void {
     void this.queue.load();
     void this.loadTotals();
   }
@@ -164,6 +192,7 @@ export class CoinsView {
     this.queue.leave();
     node<HTMLInputElement>('coins-account-id').value = '';
     node('coins-program-error').textContent = '';
+    this.showQueue(null);
     for (const id of ['waiting', 'pending', 'credited', 'exchanged', 'enabled']) node(`coins-${id}`).textContent = '—';
   }
 
@@ -175,12 +204,25 @@ export class CoinsView {
       const shown = { waiting: totals.waiting_reviews, pending: totals.pending_coins, credited: totals.credited_coins, exchanged: totals.exchanged_coins };
       for (const [id, value] of Object.entries(shown)) node(`coins-${id}`).textContent = value.toLocaleString('pt-BR');
       node('coins-enabled').textContent = totals.enabled ? 'ligado' : 'desligado';
+      menuCount('coin-reviews', totals.waiting_reviews);
+      this.showQueue(totals);
     } catch (failure) {
       if (this.active && !isUnauthorized(failure)) node('coins-program-error').textContent = errorMessage(failure);
     }
   }
 
+  // An unreviewed flagged visit earns nothing, so short time is said first
+  // (B-BR-BO-50).
+  private showQueue(totals: Totals | null): void {
+    this.totals = totals;
+    const [soon, warning] = [totals?.due_reviews ?? 0, node('coins-queue-due')];
+    node('coins-queue-summary').textContent = totals === null ? '' : queueSummary(totals);
+    warning.hidden = soon === 0;
+    warning.textContent = soon === 0 ? '' : `${count(soon, 'foto vence', 'fotos vencem')} em menos de 6 horas. Comece por ${soon === 1 ? 'ela' : 'elas'}.`;
+  }
+
   private tick(): void {
+    if (this.totals !== null) node('coins-queue-summary').textContent = queueSummary(this.totals);
     for (const id of ['coins-queue-list', 'coins-case']) {
       for (const clock of node(id).querySelectorAll('time')) clock.textContent = timeLeft(clock.getAttribute('datetime') ?? '');
     }

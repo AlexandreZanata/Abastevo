@@ -72,6 +72,7 @@ export function checkDist(options = {}) {
     'privacidade/index.html',
     'excluir-conta/index.html',
     'termos/index.html',
+    'regulamento-abastevo-coins/index.html',
     'como-usar/index.html',
     'como-usar/escolher-cidade/index.html',
     'como-usar/precos-do-posto/index.html',

@@ -190,6 +190,12 @@ public struct AbastevoRootView: View {
         viewModel.selectTab(tab)
     }
 
+    /// On Community the coins take the place of the profile, and only while the server offers the program.
+    private var headerCoins: HeaderCoins? {
+        guard viewModel.selectedTab == .community, let program = viewModel.coins.community.tab?.program else { return nil }
+        return HeaderCoins(balance: program.shownBalance) { viewModel.coins.openCoins(program) }
+    }
+
     private var mainFourTabShell: some View {
         VStack(spacing: 0) {
             // The map floats its own controls, so it keeps only the black band behind the clock.
@@ -205,6 +211,7 @@ public struct AbastevoRootView: View {
                         || (viewModel.selectedTab == .explore && viewModel.selectedMunicipality != nil),
                     showsWeek: viewModel.selectedTab != .explore || !viewModel.exploreShowsCommunity,
                     showsProfile: viewModel.selectedTab != .profile,
+                    coins: headerCoins,
                     onLocationTap: { viewModel.activeSheet = .locationPicker },
                     onWeekTap: { showsWeeks = true },
                     onNotificationsTap: { viewModel.activeSheet = .personalInbox },
@@ -269,6 +276,14 @@ public struct AbastevoRootView: View {
             MyContributionsSheetView(viewModel: viewModel)
         case .driverRanking:
             DriverRankingPage(host: viewModel)
+        case .coinsWallet:
+            CoinsPage(host: viewModel, joins: false)
+        case .coinsJoin:
+            CoinsPage(host: viewModel, joins: true)
+        case .missionsMap:
+            MissionsMapView(host: viewModel)
+        case .missionPrice:
+            CapturePriceSheetView(viewModel: viewModel, station: viewModel.coins.priceStation)
         case .evTripPlanner:
             EvTripPlannerSheetView(viewModel: viewModel)
         case .savedPlaces:

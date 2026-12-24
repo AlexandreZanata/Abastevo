@@ -785,6 +785,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(names, {"NSPrivacyCollectedDataType" + field for field in [
             "Name", "EmailAddress", "UserID", "DeviceID", "CoarseLocation", "PhotosorVideos",
             "OtherUserContent", "CustomerSupport", "PurchaseHistory", "OtherFinancialInfo",
+            "OtherUsageData",
         ]})
         for item in collected:
             self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)
