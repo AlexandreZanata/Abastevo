@@ -239,6 +239,9 @@ func (s *Store) ResetSecondFactor(ctx context.Context, member, reason string) (b
 	if n == 0 {
 		return false, nil
 	}
+	if _, err := q.RevokePersonSessions(ctx, qadmin.RevokePersonSessionsParams{Now: stamp(time.Now()), MemberID: uid(member)}); err != nil {
+		return false, domain.ErrUnavailable
+	}
 	if err := factorAudit(ctx, q, auditFactorReset, app.SecondFactorProof{MemberID: member}, reason); err != nil {
 		return false, err
 	}

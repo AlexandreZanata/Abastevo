@@ -168,6 +168,7 @@ its sealing key.
   and reset write the append-only audit in the same transaction, never with the
   secret or a code.
 - **BO-48** An operator with server access can reset one person, with a reason.
+  The reset ends every session of that person in the same transaction.
   Removing a person deletes their second factor.
 
 At login the code is judged only after a right key: without a code the answer

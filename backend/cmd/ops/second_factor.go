@@ -58,7 +58,7 @@ func resetSecondFactor(ctx context.Context, out io.Writer, store secondFactorSto
 	}
 	message := "no second factor for this person; nothing changed"
 	if removed {
-		message = "second factor removed; the key alone logs in until a new enrolment"
+		message = "second factor removed and sessions ended; the key alone logs in until a new enrolment"
 	}
 	_, err = fmt.Fprintln(out, message)
 	return err

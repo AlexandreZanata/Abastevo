@@ -362,6 +362,8 @@ func TestSecondFactorDisableResetAndRemoval(t *testing.T) {
 	if h.audits(auditFactorReset) != 1 {
 		t.Fatal("reset audit")
 	}
+	// The reset ended the owner's sessions.
+	h.owner = h.login(h.keys[""])
 
 	if _, err := h.service.SetMemberState(ctx, h.own("remove"), secondID, domain.MemberRemoved); err != nil {
 		t.Fatal(err)
@@ -443,6 +445,7 @@ func TestSecondFactorUnderRuntimeGrants(t *testing.T) {
 	if removed, err := h.store.ResetSecondFactor(ctx, "", "synthetic reason"); !removed || err != nil {
 		t.Fatalf("reset: %v %v", removed, err)
 	}
+	h.owner = h.login(key)
 	id, _ := h.member("Synthetic Runtime", h.role("Synthetic reader", string(domain.AuditRead)))
 	if _, err := h.service.SetMemberState(ctx, h.own("remove"), id, domain.MemberRemoved); err != nil {
 		t.Fatal(err)
@@ -583,5 +586,27 @@ func TestSecondFactorStartAsksThePersonsKey(t *testing.T) {
 	h.later(time.Hour)
 	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(mine), h.code(secret)); err != nil {
 		t.Fatalf("confirm: %v", err)
+	}
+}
+
+// B-BR-BO-48: a reset ends the person's sessions, so whoever holds one cannot
+// enrol again at once.
+func TestSecondFactorResetEndsTheSessions(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	_, key := h.member("Synthetic One", h.role("Synthetic reader", string(domain.AuditRead)))
+	person := h.login(key)
+	h.enrol(h.owner)
+	live := func(session app.Session) bool {
+		return h.count("SELECT count(*) FROM admin_sessions WHERE id=$1 AND revoked_at IS NULL", session.ID) == 1
+	}
+	if removed, err := h.store.ResetSecondFactor(ctx, "", "synthetic reason"); !removed || err != nil {
+		t.Fatalf("reset: %v %v", removed, err)
+	}
+	if live(h.owner) || !live(person) {
+		t.Fatalf("owner=%v person=%v", live(h.owner), live(person))
+	}
+	if _, err := h.start(h.owner); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("a reset session started again: %v", err)
 	}
 }
