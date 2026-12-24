@@ -33,6 +33,10 @@ CREATE TABLE account_export_chunks (
 -- The export reads recovery audit by owner.
 CREATE INDEX account_recovery_audit_owner_idx
     ON account_recovery_audit (account_id, occurred_at, id);
+-- and, to tell whether a contributor identity changed hands, the binding audit
+-- by contributor.
+CREATE INDEX account_binding_audit_contributor_idx
+    ON account_binding_audit (contributor_id);
 -- Definer rights: every path that deletes an account removes the export,
 -- whatever its role may touch.
 CREATE FUNCTION account_export_erase_deleted_owner() RETURNS trigger

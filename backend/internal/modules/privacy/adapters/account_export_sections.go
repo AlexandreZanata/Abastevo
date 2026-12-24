@@ -31,6 +31,12 @@ const ownerColumn = `account_id = $1::uuid`
 // to the account.
 const boundContributor = `b.account_id = $1::uuid`
 
+// sentWhileHeld keeps out what an earlier holder of a bound identity sent: once
+// another account appears in its audit, only what arrived since this binding
+// counts.
+const sentWhileHeld = boundContributor + ` AND (o.received_at >= b.bound_at OR NOT EXISTS (
+	SELECT 1 FROM account_binding_audit h WHERE h.contributor_id = b.contributor_id AND h.account_id <> $1::uuid))`
+
 var accountLists = []accountList{
 	{"profile", "account", `'account_id', id, 'alias', alias, 'public_name', display_name, 'status', status, 'created_at', created_at`,
 		`accounts`, `id = $1::uuid`, []string{"id::uuid"}},
@@ -58,7 +64,7 @@ var accountLists = []accountList{
 		'received_at', o.received_at, 'hidden', o.hidden_at IS NOT NULL, 'deleted', o.deleted_at IS NOT NULL`,
 		`account_contributor_bindings b
 		JOIN identity_contributors c ON c.id = CASE WHEN b.contributor_id ~ '^[0-9a-f-]{36}$' THEN b.contributor_id::uuid END
-		JOIN community_observations o ON o.contributor_ref = c.attribution_token`, boundContributor,
+		JOIN community_observations o ON o.contributor_ref = c.attribution_token`, sentWhileHeld,
 		[]string{"o.received_at::timestamptz", "o.id::uuid"}},
 
 	{"forum", "posts", `'id', id, 'kind', kind, 'category', category, 'title', title, 'body', body_text, 'signature', public_alias,

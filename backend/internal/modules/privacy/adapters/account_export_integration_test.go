@@ -528,5 +528,49 @@ func TestAccountExportListsHaveAnOwnerIndex(t *testing.T) {
 		if strings.Contains(plan, "Seq Scan") || !ownerCondition {
 			t.Errorf("%s.%s does not reach the owner by index:\n%s", list.section, list.name, plan)
 		}
+		if list.name == "observations" && !strings.Contains(plan, "account_binding_audit_contributor_idx") {
+			t.Errorf("earlier holders are not looked up by contributor:\n%s", plan)
+		}
+	}
+}
+
+// A contributor identity that changed hands gives its new account only what was
+// sent since it took it over, whether the earlier account unbound it or was
+// deleted (B-BR-EXP-08, B-BR-A04).
+func TestAccountExportOfAReboundContributorLeavesOutTheEarlierOwner(t *testing.T) {
+	for name, release := range map[string]string{
+		"unbound": `DELETE FROM account_contributor_bindings WHERE account_id = '{A}';
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{U}', '{A}', '{C}', 'unbind', now() - interval '1 hour');`,
+		"removed without an unbind": `DELETE FROM account_contributor_bindings WHERE account_id = '{A}';`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, pool := freshStore(t)
+			first, second := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+			exec := func(script string) {
+				t.Helper()
+				if _, err := pool.Exec(context.Background(), strings.NewReplacer(
+					"{A}", first, "{B}", second, "{C}", exportID(1, 2), "{U}", exportID(3, 1),
+					"{V}", exportID(3, 2), "{W}", exportID(3, 3), "{S}", exportID(1, 5),
+				).Replace(script), pgx.QueryExecModeSimpleProtocol); err != nil {
+					t.Fatal(err)
+				}
+			}
+			exec(`UPDATE community_observations SET received_at = now() - interval '2 hours' WHERE contributor_ref = 'mine-1-ref';
+UPDATE account_binding_audit SET occurred_at = now() - interval '3 hours' WHERE account_id = '{A}';`)
+			exec(release)
+			exec(`INSERT INTO account_contributor_bindings (account_id, contributor_id, key_fingerprint, bound_at) VALUES ('{B}', '{C}', 'SECRET-fingerprint-1', now() - interval '30 minutes');
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{V}', '{B}', '{C}', 'bind', now() - interval '30 minutes');
+INSERT INTO community_observations (id, contributor_ref, client_submission_id, station_id, fuel_product, unit, amount_milli_brl, condition_kind, qualifier_key, policy_version)
+ VALUES ('{W}', 'mine-1-ref', 'SECRET-later', '{S}', 'GASOLINE_REGULAR', 'L', 6000, 'REGULAR', '', 'p');`)
+			_, raw := buildExport(t, exportPorts(pool), second)
+			if strings.Contains(string(raw), exportID(1, 8)) {
+				t.Error("the new account holds a price sent by the earlier one")
+			}
+			for _, own := range []string{exportID(2, 8), exportID(3, 3)} {
+				if !strings.Contains(string(raw), own) {
+					t.Errorf("own observation %s is missing", own)
+				}
+			}
+		})
 	}
 }

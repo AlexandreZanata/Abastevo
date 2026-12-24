@@ -327,7 +327,9 @@ off, the routes do not exist. The signed contributor export of BUC-007
 - **EXP-07** Every answer is `no-store`.
 - **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
   `forum`, `ledger`, `cloud`, `subscription`, `alerts`. Every query filters by
-  the owner. Fields are listed one by one.
+  the owner. Fields are listed one by one. A contributor identity that another
+  account also held gives only the observations received since this account
+  took it over.
 - **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
   provider grants, push tokens, purchase tokens, key fingerprints, private
   object keys, precise location and the data of other people.
