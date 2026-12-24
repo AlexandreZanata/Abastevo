@@ -465,6 +465,19 @@ func (q *Queries) ListLedger(ctx context.Context, arg ListLedgerParams) ([]ListL
 	return items, nil
 }
 
+const lockDeletedAccount = `-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE
+`
+
+// The batch erasure is irreversible: it starts only on a deleted account and
+// holds the row, so the status cannot change under it.
+func (q *Queries) LockDeletedAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDeletedAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockDriverLedgerCosts = `-- name: LockDriverLedgerCosts :many
 SELECT dataset,id,vehicle_id,revision,voided,deleted,
  COALESCE(CASE WHEN dataset='expense' THEN payload->>'amount_centavos'

@@ -495,6 +495,19 @@ func (q *Queries) ListRules(ctx context.Context, accountID pgtype.UUID) ([]ListR
 	return items, nil
 }
 
+const lockDeletedAccount = `-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE
+`
+
+// The batch erasure is irreversible: it starts only on a deleted account and
+// holds the row, so the status cannot change under it.
+func (q *Queries) LockDeletedAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDeletedAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockLiveAccount = `-- name: LockLiveAccount :one
 SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE
 `

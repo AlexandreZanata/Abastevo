@@ -5,6 +5,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -186,5 +187,38 @@ func TestLedgerSyncDuringDeletionLeavesNothing(t *testing.T) {
 	group.Wait()
 	if n := ledgerContent(t, pool, second); n != 0 {
 		t.Fatal("a concurrent sync left content", n)
+	}
+}
+
+// The batch erasure is irreversible, so it accepts only a deleted account, and
+// a database failure keeps its cause for the worker log.
+func TestLedgerEraseAccountBatchRefusesALiveAccountAndNamesItsCause(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	owner, _ := seedOwner(t, pool, store, 2)
+	before := ledgerContent(t, pool, owner)
+	for _, status := range []string{"active", "suspended"} {
+		if _, err := pool.Exec(ctx, "UPDATE accounts SET status=$2 WHERE id=$1", owner, status); err != nil {
+			t.Fatal(err)
+		}
+		if done, err := store.EraseAccountBatch(ctx, owner, 100); !errors.Is(err, errDenied()) || done {
+			t.Fatal(status, "account erased", done, err)
+		}
+		if got := ledgerContent(t, pool, owner); got != before {
+			t.Fatal(status, "account lost content", got, before)
+		}
+	}
+	deleteAccountRow(t, pool, owner)
+	for _, sql := range []string{
+		`CREATE FUNCTION synthetic_refusal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'`,
+		`CREATE TRIGGER synthetic_refusal BEFORE DELETE ON ledger_gaps FOR EACH STATEMENT EXECUTE FUNCTION synthetic_refusal()`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.EraseAccountBatch(ctx, owner, 100); err == nil || !strings.Contains(err.Error(), "synthetic failure") {
+		t.Fatal("cause hidden", err)
 	}
 }

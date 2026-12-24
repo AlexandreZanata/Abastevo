@@ -147,6 +147,11 @@ FROM ledger_records WHERE account_id=$1 AND id=$2 FOR SHARE;
 -- name: LockLiveAccount :one
 SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE;
 
+-- The batch erasure is irreversible: it starts only on a deleted account and
+-- holds the row, so the status cannot change under it.
+-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE;
+
 -- The account erasure worker removes one bounded batch of each kind per
 -- transaction.
 -- name: EraseLedgerRecordsBatch :execrows

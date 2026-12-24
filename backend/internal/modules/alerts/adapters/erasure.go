@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/alerts"
@@ -33,34 +34,43 @@ func (s *Store) EraseAccountBatch(ctx context.Context, accountID string, limit i
 	defer cancel()
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return false, errUnavailable()
+		return false, fmt.Errorf("alerts: erase: begin: %w", err)
 	}
 	defer rollback(tx)
 	query := q.New(tx)
 	id, rows := uid(accountID), int32(limit)
+	if _, err = query.LockDeletedAccount(ctx, id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, fmt.Errorf("alerts: account is not deleted: %w", errNotFound())
+		}
+		return false, fmt.Errorf("alerts: erase: lock account: %w", err)
+	}
 	done := true
-	for _, erase := range []func() (int64, error){
-		func() (int64, error) {
+	for _, step := range []struct {
+		kind  string
+		erase func() (int64, error)
+	}{
+		{"rules", func() (int64, error) {
 			return query.EraseAlertRulesBatch(ctx, q.EraseAlertRulesBatchParams{AccountID: id, RowLimit: rows})
-		},
-		func() (int64, error) {
+		}},
+		{"inbox", func() (int64, error) {
 			return query.EraseAlertInboxBatch(ctx, q.EraseAlertInboxBatchParams{AccountID: id, RowLimit: rows})
-		},
-		func() (int64, error) {
+		}},
+		{"operations", func() (int64, error) {
 			return query.PurgeAlertOperationsBatch(ctx, q.PurgeAlertOperationsBatchParams{AccountID: id, RowLimit: rows})
-		},
-		func() (int64, error) {
+		}},
+		{"push tokens", func() (int64, error) {
 			return query.PurgeAlertPushTokensBatch(ctx, q.PurgeAlertPushTokensBatchParams{AccountID: id, RowLimit: rows})
-		},
+		}},
 	} {
-		n, err := erase()
+		n, err := step.erase()
 		if err != nil {
-			return false, errUnavailable()
+			return false, fmt.Errorf("alerts: erase %s: %w", step.kind, err)
 		}
 		done = done && n < int64(limit)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		return false, errUnavailable()
+		return false, fmt.Errorf("alerts: erase: commit: %w", err)
 	}
 	return done, nil
 }

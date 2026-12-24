@@ -2,9 +2,12 @@ package adapters
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/ledger"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -19,40 +22,49 @@ func (s *Store) EraseAccountBatch(ctx context.Context, accountID string, limit i
 	defer cancel()
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return false, errUnavailable()
+		return false, fmt.Errorf("ledger: erase: begin: %w", err)
 	}
 	defer rollback(tx)
 	query := q.New(tx)
 	id, rows := uid(accountID), int32(limit)
+	if _, err = query.LockDeletedAccount(ctx, id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, fmt.Errorf("ledger: account is not deleted: %w", errDenied())
+		}
+		return false, fmt.Errorf("ledger: erase: lock account: %w", err)
+	}
 	done := true
-	for _, erase := range []func() (int64, error){
-		func() (int64, error) {
+	for _, step := range []struct {
+		kind  string
+		erase func() (int64, error)
+	}{
+		{"records", func() (int64, error) {
 			return query.EraseLedgerRecordsBatch(ctx, q.EraseLedgerRecordsBatchParams{AccountID: id, RowLimit: rows})
-		},
-		func() (int64, error) {
+		}},
+		{"operations", func() (int64, error) {
 			return query.PurgeLedgerOperationsBatch(ctx, q.PurgeLedgerOperationsBatchParams{AccountID: id, RowLimit: rows})
-		},
-		func() (int64, error) {
+		}},
+		{"gaps", func() (int64, error) {
 			return query.ClearLedgerGapsBatch(ctx, q.ClearLedgerGapsBatchParams{AccountID: id, RowLimit: rows})
-		},
-		func() (int64, error) {
+		}},
+		{"segments", func() (int64, error) {
 			return query.ClearLedgerSegmentsBatch(ctx, q.ClearLedgerSegmentsBatchParams{AccountID: id, RowLimit: rows})
-		},
-		func() (int64, error) {
+		}},
+		{"reports", func() (int64, error) {
 			return query.ClearLedgerReportsBatch(ctx, q.ClearLedgerReportsBatchParams{AccountID: id, RowLimit: rows})
-		},
+		}},
 	} {
-		n, err := erase()
+		n, err := step.erase()
 		if err != nil {
-			return false, errUnavailable()
+			return false, fmt.Errorf("ledger: erase %s: %w", step.kind, err)
 		}
 		done = done && n < int64(limit)
 	}
 	if err = query.ClearLedgerConsent(ctx, id); err != nil {
-		return false, errUnavailable()
+		return false, fmt.Errorf("ledger: erase consent: %w", err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		return false, errUnavailable()
+		return false, fmt.Errorf("ledger: erase: commit: %w", err)
 	}
 	return done, nil
 }

@@ -101,6 +101,11 @@ SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE;
 -- name: PurgeAlertPushTokens :exec
 DELETE FROM alert_push_tokens WHERE account_id=$1;
 
+-- The batch erasure is irreversible: it starts only on a deleted account and
+-- holds the row, so the status cannot change under it.
+-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE;
+
 -- The account erasure worker removes one bounded batch of each kind per
 -- transaction.
 -- name: EraseAlertRulesBatch :execrows
