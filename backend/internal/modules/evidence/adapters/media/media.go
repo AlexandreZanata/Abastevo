@@ -88,8 +88,9 @@ func checkDims(w, h int) error {
 // assertCleanStructure walks JPEG segments from SOI: every pre-SOS marker
 // is consumed by its declared length, and the entropy-coded scan ends at
 // the first EOI with nothing after it. Anything else — truncation,
-// unknown scan markers, trailing payloads — fails instead of riding
-// along into the verified output.
+// a progressive frame, unknown scan markers, trailing payloads — fails instead of riding
+// along into the verified output. The walk may only skip bytes the decoder
+// skips too: what it jumps over and the decoder parses escapes every rule here.
 func assertCleanStructure(raw []byte) error {
 	i := 2 // past SOI
 	for {
@@ -109,12 +110,19 @@ func assertCleanStructure(raw []byte) error {
 		marker := raw[i]
 		i++
 		switch {
+		case marker == 0xC2:
+			// Progressive frame: the decoder would hold every coefficient.
+			return ErrInvalidImage
+		case marker < 0xC0 || marker == 0xD8:
+			// None of these starts a segment. The decoder reads on after FF 00,
+			// so a length taken from it would hide frames and scans from the walk.
+			return ErrInvalidImage
 		case marker == 0xD9:
 			// EOI before any scan data: empty image.
 			return ErrInvalidImage
 		case marker == 0xDA:
 			return assertCleanScan(raw, i)
-		case marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7):
+		case marker >= 0xD0 && marker <= 0xD7:
 			// Standalone markers carry no length.
 			continue
 		default:

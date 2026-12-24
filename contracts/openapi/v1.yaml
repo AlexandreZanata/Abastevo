@@ -13083,7 +13083,7 @@ paths:
       tags:
       - premium
       summary: Erase private alert data free of charge
-      description: Owner tombstones rules and clears inbox with receipts purged. Basic free notifications stay independent. All responses are no-store without ETags.
+      description: Owner tombstones rules and clears inbox with receipts purged. Push tokens are removed too, so a device must enroll again before it can be addressed. Basic free notifications stay independent. All responses are no-store without ETags.
       operationId: alertsErase
       x-implementation-status: source-local-done-payments-disabled
       requestBody:
@@ -57087,7 +57087,7 @@ components:
             additionalProperties: false
             required: [area, count]
             properties:
-              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, pilots, coin-reviews]}
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-agenda, pilots, coin-reviews]}
               count: {type: integer, minimum: 0}
     AdminTeamRole:
       type: object

@@ -19,17 +19,17 @@ func (h dispatcherHandler) Kind() string                         { return string
 func (dispatcherHandler) Version() int                           { return 1 }
 func (dispatcherHandler) Handle(context.Context, jobs.Job) error { return nil }
 
-func TestWorkerReservesExactlyFourSerialSafetySlots(t *testing.T) {
+func TestWorkerReservesItsFixedSerialSlots(t *testing.T) {
 	handlers := map[string]jobs.Handler{}
-	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox"} {
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence"} {
 		handlers[kind] = dispatcherHandler(kind)
 	}
 	dispatchers, err := workerDispatchers(nil, handlers)
-	if err != nil || len(dispatchers) != 6 {
+	if err != nil || len(dispatchers) != 7 {
 		t.Fatal(dispatchers, err)
 	}
 	general := dispatchers[0]
-	if general.Kind != "" || len(general.ExcludedKinds) != 19 {
+	if general.Kind != "" || len(general.ExcludedKinds) != 20 {
 		t.Fatal("general dispatcher can steal safety work", general)
 	}
 	seen := map[string]bool{}
@@ -76,18 +76,18 @@ func TestWorkerDispatcherCancellationJoinsEveryLoop(t *testing.T) {
 
 func TestWorkerNativeSlotsAreExplicitAndIndependent(t *testing.T) {
 	handlers := map[string]jobs.Handler{}
-	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "quality-import", "quality-discovery", "quality-revalidate", "quality-recompute", "quality-sanctions-import", "quality-sanctions-discovery"} {
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence", "quality-import", "quality-discovery", "quality-revalidate", "quality-recompute", "quality-sanctions-import", "quality-sanctions-discovery"} {
 		handlers[kind] = dispatcherHandler(kind)
 	}
 	disabled, e := workerDispatchers(nil, handlers)
-	if e != nil || len(disabled) != 6 {
+	if e != nil || len(disabled) != 7 {
 		t.Fatal("source handler implicitly claimed work", disabled, e)
 	}
 	enabled, e := workerDispatchers(nil, handlers, "quality-import", "quality-revalidate", "quality-recompute", "quality-sanctions-import", "quality-sanctions-discovery")
-	if e != nil || len(enabled) != 11 || enabled[6].Kind != "quality-import" || enabled[7].Kind != "quality-revalidate" || enabled[8].Kind != "quality-recompute" || enabled[9].Kind != "quality-sanctions-import" || enabled[10].Kind != "quality-sanctions-discovery" {
+	if e != nil || len(enabled) != 12 || enabled[7].Kind != "quality-import" || enabled[8].Kind != "quality-revalidate" || enabled[9].Kind != "quality-recompute" || enabled[10].Kind != "quality-sanctions-import" || enabled[11].Kind != "quality-sanctions-discovery" {
 		t.Fatal("native slot", enabled, e)
 	}
-	if len(enabled[0].ExcludedKinds) != 19 {
+	if len(enabled[0].ExcludedKinds) != 20 {
 		t.Fatal("general worker can claim source jobs")
 	}
 	for _, kinds := range [][]string{{"foreign"}, {"quality-import", "quality-import"}} {
@@ -102,10 +102,10 @@ func TestWorkerNativeSlotsAreExplicitAndIndependent(t *testing.T) {
 }
 
 // While ANP does not answer, each past week holds its worker for a minute, eight
-// times. Photo checks and price validation run on the general worker.
+// times. Price validation runs on the general worker.
 func TestPastWeeksNeverHoldTheGeneralWorker(t *testing.T) {
 	handlers := map[string]jobs.Handler{officialjobs.HistoryImportKind: dispatcherHandler(officialjobs.HistoryImportKind)}
-	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox"} {
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence"} {
 		handlers[kind] = dispatcherHandler(kind)
 	}
 	dispatchers, err := workerDispatchers(nil, handlers, officialjobs.HistoryImportKind)
@@ -121,7 +121,7 @@ func TestEnterpriseExportBuildIsIsolated(t *testing.T) {
 	handlers := map[string]jobs.Handler{}
 	for _, kind := range []string{
 		"evidence-sweep", "account-erasure-reconcile",
-		"privacy-training-reconcile", "privacy-training-sweep", "payment-inbox",
+		"privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence",
 		enterprisejobs.BuildKind,
 	} {
 		handlers[kind] = dispatcherHandler(kind)
@@ -130,8 +130,8 @@ func TestEnterpriseExportBuildIsIsolated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(dispatchers) != 7 {
-		t.Fatalf("dispatchers = %d, want general + four safety + payment inbox + export build", len(dispatchers))
+	if len(dispatchers) != 8 {
+		t.Fatalf("dispatchers = %d, want general + four safety + payment inbox + photo checks + export build", len(dispatchers))
 	}
 	excluded := false
 	for _, kind := range dispatchers[0].ExcludedKinds {
@@ -142,8 +142,8 @@ func TestEnterpriseExportBuildIsIsolated(t *testing.T) {
 	if !excluded {
 		t.Fatal("general dispatcher can claim the export build")
 	}
-	if dispatchers[6].Kind != enterprisejobs.BuildKind {
-		t.Fatalf("dedicated dispatcher = %+v", dispatchers[6])
+	if dispatchers[7].Kind != enterprisejobs.BuildKind {
+		t.Fatalf("dedicated dispatcher = %+v", dispatchers[7])
 	}
 }
 
@@ -151,7 +151,7 @@ func TestEnterprisePortalRefreshIsIsolated(t *testing.T) {
 	handlers := map[string]jobs.Handler{}
 	for _, kind := range []string{
 		"evidence-sweep", "account-erasure-reconcile",
-		"privacy-training-reconcile", "privacy-training-sweep", "payment-inbox",
+		"privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence",
 		enterprisejobs.RefreshKind,
 	} {
 		handlers[kind] = dispatcherHandler(kind)
@@ -160,8 +160,8 @@ func TestEnterprisePortalRefreshIsIsolated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(dispatchers) != 7 {
-		t.Fatalf("dispatchers = %d, want general + four safety + payment inbox + refresh", len(dispatchers))
+	if len(dispatchers) != 8 {
+		t.Fatalf("dispatchers = %d, want general + four safety + payment inbox + photo checks + refresh", len(dispatchers))
 	}
 	excluded := false
 	for _, kind := range dispatchers[0].ExcludedKinds {
@@ -172,8 +172,8 @@ func TestEnterprisePortalRefreshIsIsolated(t *testing.T) {
 	if !excluded {
 		t.Fatal("general dispatcher can claim the portal refresh")
 	}
-	if dispatchers[6].Kind != enterprisejobs.RefreshKind {
-		t.Fatalf("dedicated refresh dispatcher = %+v", dispatchers[6])
+	if dispatchers[7].Kind != enterprisejobs.RefreshKind {
+		t.Fatalf("dedicated refresh dispatcher = %+v", dispatchers[7])
 	}
 }
 
@@ -182,11 +182,11 @@ func TestEnterprisePortalRefreshIsIsolated(t *testing.T) {
 // while disabled queued jobs wait without charging attempts.
 func TestOrganizationExportJobsRunOnTheirOwnSerialSlots(t *testing.T) {
 	handlers := map[string]jobs.Handler{}
-	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", orgexport.BuildKind, orgexport.CleanupKind} {
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence", orgexport.BuildKind, orgexport.CleanupKind} {
 		handlers[kind] = dispatcherHandler(kind)
 	}
 	disabled, err := workerDispatchers(nil, handlers)
-	if err != nil || len(disabled) != 6 {
+	if err != nil || len(disabled) != 7 {
 		t.Fatal("export handlers implicitly claimed work", err)
 	}
 	waiting := map[string]bool{}
@@ -197,7 +197,7 @@ func TestOrganizationExportJobsRunOnTheirOwnSerialSlots(t *testing.T) {
 		t.Fatal("general dispatcher can claim organization export work")
 	}
 	enabled, err := workerDispatchers(nil, handlers, orgexport.BuildKind, orgexport.CleanupKind)
-	if err != nil || len(enabled) != 8 || enabled[6].Kind != orgexport.BuildKind || enabled[7].Kind != orgexport.CleanupKind {
+	if err != nil || len(enabled) != 9 || enabled[7].Kind != orgexport.BuildKind || enabled[8].Kind != orgexport.CleanupKind {
 		t.Fatal("export slots", err)
 	}
 	enabledHandlers, err := exportWorkerHandlers(workerExportConfig{})
@@ -211,11 +211,11 @@ func TestOrganizationExportJobsRunOnTheirOwnSerialSlots(t *testing.T) {
 // composes it without a document bucket as none, so queued jobs wait.
 func TestDocumentSafetyJobsRunOnTheirOwnSerialSlot(t *testing.T) {
 	handlers := map[string]jobs.Handler{}
-	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", documentpg.SafetyKind} {
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence", documentpg.SafetyKind} {
 		handlers[kind] = dispatcherHandler(kind)
 	}
 	disabled, err := workerDispatchers(nil, handlers)
-	if err != nil || len(disabled) != 6 {
+	if err != nil || len(disabled) != 7 {
 		t.Fatal("document safety handler implicitly claimed work", err)
 	}
 	waiting := false
@@ -226,7 +226,7 @@ func TestDocumentSafetyJobsRunOnTheirOwnSerialSlot(t *testing.T) {
 		t.Fatal("general dispatcher can claim document safety work")
 	}
 	enabled, err := workerDispatchers(nil, handlers, documentpg.SafetyKind)
-	if err != nil || len(enabled) != 7 || enabled[6].Kind != documentpg.SafetyKind || len(enabled[6].ExcludedKinds) != 0 {
+	if err != nil || len(enabled) != 8 || enabled[7].Kind != documentpg.SafetyKind || len(enabled[7].ExcludedKinds) != 0 {
 		t.Fatal("document safety slot", err)
 	}
 	for _, config := range []workerDocumentConfig{{}, {Enabled: true}} {
@@ -241,7 +241,7 @@ func TestDocumentSafetyJobsRunOnTheirOwnSerialSlot(t *testing.T) {
 // the job, three attempts later the job would be dead for the worker that has.
 func TestWorkerWithoutTheExportLeavesItsJobsQueued(t *testing.T) {
 	handlers := map[string]jobs.Handler{}
-	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox"} {
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence"} {
 		handlers[kind] = dispatcherHandler(kind)
 	}
 	general := func(native ...string) []string {
@@ -263,5 +263,37 @@ func TestWorkerWithoutTheExportLeavesItsJobsQueued(t *testing.T) {
 	excluded := general(enterprisejobs.BuildKind)
 	if slices.Contains(excluded, enterprisejobs.ReconcileKind) || !slices.Contains(excluded, enterprisejobs.RefreshKind) {
 		t.Errorf("export on, portal off: general lane excludes %v", excluded)
+	}
+}
+
+// A photo waits for no other work: its check has a lane of its own, which the
+// general lane never claims, with the same lease and retry spacing.
+func TestPhotoChecksHaveTheirOwnSerialSlot(t *testing.T) {
+	handlers := map[string]jobs.Handler{}
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence"} {
+		handlers[kind] = dispatcherHandler(kind)
+	}
+	dispatchers, err := workerDispatchers(nil, handlers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(dispatchers[0].ExcludedKinds, "verify-evidence") {
+		t.Error("the general lane claims photo checks")
+	}
+	var lanes []*jobs.Dispatcher
+	for _, d := range dispatchers {
+		if d.Kind == "verify-evidence" {
+			lanes = append(lanes, d)
+		}
+	}
+	if len(lanes) != 1 {
+		t.Fatalf("photo check lanes = %d, want 1", len(lanes))
+	}
+	if lane := lanes[0]; lane.LeaseTTL != dispatchers[0].LeaseTTL || lane.RetryDelay != dispatchers[0].RetryDelay || lane.WorkerID == dispatchers[0].WorkerID {
+		t.Fatalf("photo check lane = %+v", lane)
+	}
+	delete(handlers, "verify-evidence")
+	if _, err := workerDispatchers(nil, handlers); err == nil {
+		t.Fatal("a worker without the photo check handler was accepted")
 	}
 }

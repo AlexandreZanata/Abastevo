@@ -35,6 +35,9 @@ func (s *Store) EnrollToken(ctx context.Context, accountID, token string) error 
 		return errUnavailable()
 	}
 	defer rollback(tx)
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return err
+	}
 	if err = q.New(tx).EnrollPushToken(ctx, q.EnrollPushTokenParams{AccountID: uid(accountID), Token: token}); err != nil {
 		return errUnavailable()
 	}

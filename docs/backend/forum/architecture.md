@@ -112,6 +112,8 @@ text/enums, parameterized SQL and explicit transactions. No executable DDL here.
    copying source publication dates into ordering. Do not bump for comments:
    feed summaries omit mutable comment counts. Benchmark lock wait before
    considering sharded epochs; it is a conscious low-write-volume tradeoff.
+   The worker compares this revision once a minute and asks for one site check
+   when it changed (B-BR-FOR-19), unless a check or a build still waits or runs.
 4. **`forum_changes`**: UUID PK; target kind/UUID; revision; action; actor kind
    and nullable account FK/admin audit reference; policy version; time; safe
    reason code; prior/new state. Unique target/revision/action key. Append-only transition
@@ -120,6 +122,12 @@ text/enums, parameterized SQL and explicit transactions. No executable DDL here.
    revision/update/correction metadata. Admin audit remains authoritative for
    administrator actions; this records domain transitions, not a second admin
    identity or session system.
+
+The agenda, **`forum_post_schedules`** (B-BR-FOR-20), has one row per post with
+its date, format and approved revision. Every writer locks posts first, then the
+schedule, then the feed. The worker publishes due rows each minute, one transaction
+per post. Dates are not delayed jobs: the queue alert measures the age of the
+oldest job, so a job that waits for days would look stuck.
 
 Indices: visible published feed `(first_publication_seq DESC, id DESC)` partial
 on PUBLISHED/VISIBLE; same with category prefix; source external ID partial

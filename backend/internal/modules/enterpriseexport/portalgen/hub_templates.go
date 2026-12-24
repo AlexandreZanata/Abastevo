@@ -297,7 +297,9 @@ const hubTemplates = `
       <section id="media-da-amostra">
         <h2>Médias e comparações</h2>
         <h3>Média da amostra e comparação entre pesquisas</h3>
-        <p>A média da amostra é a média simples do preço mais recente de cada posto da amostra, em cada combustível e recorte. Só aparece quando a amostra tem pelo menos 5 postos. É um cálculo do abastevo a partir dos dados da ANP, e não uma estatística oficial da agência. A variação entre duas pesquisas só é calculada quando os postos da amostra são os mesmos; quando a amostra muda, mostramos os números das duas pesquisas lado a lado, sem variação.</p>
+        <p>A média da amostra é a média simples do preço mais recente de cada posto da amostra, em cada combustível e recorte. Só aparece quando a amostra tem pelo menos 5 postos. É um cálculo do abastevo a partir dos dados da ANP, e não uma estatística oficial da agência. Na comparação entre duas pesquisas, a variação só é calculada quando os postos da amostra são os mesmos; quando a amostra muda, mostramos os números das duas pesquisas lado a lado, sem variação.</p>
+        {{if .History}}<h3>Histórico de preços</h3>
+        <p>O gráfico de 52 semanas e as páginas de histórico usam todos os postos da planilha da ANP com cidade conhecida, com pelo menos 5 postos por lugar e semana. A ANP não pesquisa sempre os mesmos postos. Por isso esses blocos mostram a diferença entre médias mesmo quando a amostra muda, ao contrário da comparação com a pesquisa anterior, e essa diferença não é a variação de preço dos mesmos postos.</p>{{end}}
         <h3>Dados oficiais e cálculos Abastevo</h3>
         <p>“Fonte: ANP” identifica o fato oficial. “Cálculo Abastevo” identifica mínimo, máximo, dispersão, médias e rankings derivados. Um resumo derivado não é uma estatística oficial da ANP e não é calculado pela média das médias municipais.</p>
       </section>

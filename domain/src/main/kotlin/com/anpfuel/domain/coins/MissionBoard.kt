@@ -11,7 +11,7 @@ data class MissionBoard(
     val rows: List<CommunityMission>,
     /** All of them, hero first, for the map. */
     val all: List<CommunityMission>,
-    /** Coins of each mission while the program is on. */
+    /** Coins of each mission while the program is on; null too when no visit of this person earns now (B-BR-COIN-09). */
     val coins: Int?,
 ) {
     companion object {
@@ -22,9 +22,10 @@ data class MissionBoard(
          * Nearest first when the answer has distances, else by name. A station
          * in [sent] got a price from this phone just now and is no mission
          * any more, although the server still needs a moment to know it. The
-         * caller also puts the stations there that the person represents.
+         * caller also puts the stations there that the person represents. A
+         * [room] that is known and closed leaves the missions without an amount.
          */
-        fun of(list: MissionList?, sent: Set<String> = emptySet(), rows: Int = TAB_ROWS): MissionBoard {
+        fun of(list: MissionList?, sent: Set<String> = emptySet(), rows: Int = TAB_ROWS, room: EarningRoom? = null): MissionBoard {
             if (list == null) return EMPTY
             val ordered = list.missions
                 .distinctBy { it.stationId }
@@ -35,7 +36,8 @@ data class MissionBoard(
                         .thenBy { it.stationId },
                 )
             val hero = ordered.firstOrNull()
-            return MissionBoard(hero, hero?.distanceMeters != null, ordered.drop(1).take(rows), ordered, list.coins)
+            val coins = list.coins.takeIf { room == null || room is EarningRoom.Open }
+            return MissionBoard(hero, hero?.distanceMeters != null, ordered.drop(1).take(rows), ordered, coins)
         }
     }
 }
@@ -68,10 +70,11 @@ sealed interface CommunityTab {
             // Numbers of another day or week would promise coins that may be gone.
             val wallet = (program as? CoinsProgram.Joined)?.wallet
             val current = wallet?.takeIf { program.lastKnownAt == null }
+            val room = current?.let { EarningRoom.of(it, now, unpaid) }
             return WithCoins(
                 program = program,
-                board = MissionBoard.of(missions, sent + program.ownStationIds),
-                room = current?.let { EarningRoom.of(it, now, unpaid) },
+                board = MissionBoard.of(missions, sent + program.ownStationIds, room = room),
+                room = room,
                 exchange = wallet?.let { ExchangeCard.of(it, now) },
                 standing = standing,
                 guardian = standing?.guardianOf

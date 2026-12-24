@@ -315,8 +315,12 @@ commands an hour, from all its phones together.
 
 Every screen of the app counts the day of B-BR-COIN-09 in the same way: the
 different stations of today's visits that may still earn or did, without the ones
-that the app already told to earn nothing. It names an amount after a price only
-when the server gave the distance of the station and it is at most 150 m. The
+that the app already told to earn nothing. When that day or the week is full, or
+during a suspension, the missions stay without an amount. The app names an amount
+after a price only when the server gave the distance of the station, it is at most
+150 m, and the price is validated. The server validates a moment after it took the
+price, so the celebration asks up to three times within five seconds and then reads
+goal and visits; without that answer it says that the visit is being checked. The
 celebration of a price whose screen was left before the answer shows once in
 Comunidade, within ten minutes and only while the process lives.
 

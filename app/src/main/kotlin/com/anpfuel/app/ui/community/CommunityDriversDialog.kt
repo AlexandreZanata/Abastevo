@@ -1,6 +1,8 @@
 package com.anpfuel.app.ui.community
 
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -38,9 +40,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -56,6 +60,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
@@ -113,8 +119,7 @@ internal fun CommunityDriversDialog(
         onNavigate(route)
     }
 
-    // A window that takes the system bars out itself still measures the content as high as the screen, and cuts its end.
-    Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !month)) {
         val list = state.page == DriverPage.RANKING
         val title = when (state.page) {
             DriverPage.RANKING -> R.string.drivers_ranking
@@ -126,6 +131,8 @@ internal fun CommunityDriversDialog(
             DriverPage.REPORT -> R.string.drivers_report
         }
         val shownMonth = state.month?.takeIf { list }
+        // The black bars of the app are only on the ranking.
+        if (month) WholeScreenWindow(darkIcons = shownMonth == null && MaterialTheme.colorScheme.surface.luminance() > 0.5f)
         if (shownMonth != null) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 MonthlyRankingContent(
@@ -236,6 +243,30 @@ internal fun CommunityDriversDialog(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The ranking of the month has the black bars of the app at both ends. Since
+ * Android 15 a dialog measures its content as high as the screen, while its
+ * window leaves the system bars out and cuts the end. So the window takes the
+ * whole screen, and the content gets the insets of the bars. Before Android 15
+ * both are as high as the space between the bars.
+ */
+@Composable
+private fun WholeScreenWindow(darkIcons: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    LaunchedEffect(window, darkIcons) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.attributes = window.attributes.apply {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = darkIcons
+                isAppearanceLightNavigationBars = darkIcons
             }
         }
     }

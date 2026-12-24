@@ -216,6 +216,10 @@ worker that exits also takes the public API out of the Service. The worker
 therefore exits only on a signal, on a configuration that cannot work, or when
 the schema is not the one it was built for.
 
+- **Job lanes.** Each lane runs one job at a time. Photo checks
+  (`verify-evidence`) have their own lane, so a long import or cleanup in the
+  general lane never delays a photo, and the general lane never takes a photo
+  check. A worker that starts without the photo check handler refuses to start.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,
@@ -286,6 +290,12 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
 - Always acknowledge a dead `moderation-applied` job. The kind has no handler
   and is no longer enqueued; the decision it names is already complete in
   `moderation_actions`.
+- After a rollback, the previous worker fails the kinds it does not know as
+  `unknown kind`, so they can park as dead and page. Acknowledge
+  `coins-sweep` and `account-erasure-survivors`: their schedules queue a new
+  job after the next release. Keep `coins-visit` and replay it once a worker
+  that knows it is back, within 24 hours of the photo, before its receipt is
+  deleted.
 - Re-running `ack-dead` on an acknowledged death is a no-op (`already
   acknowledged`); a job that is not dead is reported and fails the command.
 
@@ -300,13 +310,31 @@ disk, the freshness of the registry, monitoring and daily backup CronJobs,
 the newest verified daily backup and the last off-host pull. It also watches what
 users feel: a refused release (`release_rejected`), containers that die or cannot
 serve (`pod_unhealthy`), the share of 5xx answers since the last run
-(`api_errors`), the host's Caddy (`edge_down`) and the public site through DNS
+(`api_errors`), the readers that the API turns away
+(`readers_refused`), the host's Caddy (`edge_down`) and the public site through DNS
 and Cloudflare (`public_site_down`). It pushes to the same ntfy topic, so it also
 notices when this evaluator stops (`monitoring_stale`).
 
 `api_errors` counts a 503 that the API answers to protect itself as an error.
 Refusals with 429 fall into the class `4xx` together with ordinary client
-mistakes, so the check cannot tell them apart.
+mistakes, so `readers_refused` reads `http_refused_total` instead. It warns when,
+since the last run, one cause and kind reached its minimum: 20 for `busy` (503,
+the [room](edge-cache.md#rooms-for-anonymous-reads) of that kind is full) or 500
+for `client` (429, an address over its allowance, which one address alone can
+cause). Set `HOST_CHECK_MIN_BUSY_REFUSALS` or `HOST_CHECK_MIN_CLIENT_REFUSALS`
+in a drop-in of the service to change them. A new pod or a restarted container
+counts from zero, and the first run of a new installation only remembers.
+
+- `busy`: look at `public_cache_reads_total`, `db_pool_wait_seconds_total` and
+  `http.slow` before any room or pool is made larger.
+- `client`: one reader, or many behind one carrier address. It needs no action
+  while the site answers the others.
+- `client/accounts` is the exception: it counts sign-in, recovery, session and
+  e-mail code requests, not reading. Repeated attempts from one address can be
+  an attack on accounts: look for the source and read the account logs.
+
+A release does not install the host check. After a change to
+`host-check.py`, [copy it to each server by hand](../../infra/deploy/agent/README.md#install-and-rbac).
 
 ## Outside check
 

@@ -251,8 +251,8 @@ fun CaptureScreen(
             submit is CaptureOcrViewModel.SubmitState.Sent
         // The goal belongs to the city of the station, which may not be the chosen one.
         val goalCity = stationCity?.takeIf { it.code == selectedStation?.municipalityCode }
-        LaunchedEffect(reviewedStation, goalCity) {
-            if (reviewedStation != null) priceSent.prepare(reviewedStation, goalCity, sendStarted)
+        LaunchedEffect(reviewedStation, goalCity, selectedStation?.municipalityCode) {
+            if (reviewedStation != null) priceSent.prepare(reviewedStation, goalCity, sendStarted, selectedStation?.municipalityCode)
         }
         LaunchedEffect(submit, reviewedStation) {
             val arrived = reviewedStation?.let {
@@ -261,7 +261,8 @@ fun CaptureScreen(
             priceSent.onSending(
                 when (val now = submit) {
                     is CaptureOcrViewModel.SubmitState.Queued -> PriceSending.Queued(now.retrying, viewModel.submittedIds, arrived)
-                    is CaptureOcrViewModel.SubmitState.Sent -> arrived?.copy(stillValidating = now.pendingValidation) ?: PriceSending.Other
+                    is CaptureOcrViewModel.SubmitState.Sent -> arrived?.copy(stillValidating = now.pendingValidation, commandIds = viewModel.submittedIds)
+                        ?: PriceSending.Other
                     else -> PriceSending.Other
                 },
             )

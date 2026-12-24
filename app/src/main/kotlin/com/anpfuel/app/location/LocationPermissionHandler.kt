@@ -16,7 +16,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -126,7 +128,8 @@ class LocationPermissionHandler @Inject constructor(
     /**
      * B-BR-LOC-05: where the driver is now, for the photo receipt. A position
      * of the last seconds serves; otherwise the phone may look for at most
-     * [waitMillis], and a fix of the last minute is the last resort.
+     * [waitMillis], and a fix of the last minute is the last resort. A position
+     * too coarse for a receipt never hides a better one.
      */
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
@@ -134,7 +137,8 @@ class LocationPermissionHandler @Inject constructor(
         if (!hasLocationPermission()) return null
         val manager = context.getSystemService(LocationManager::class.java)
         fun recent(location: Location, maxAgeMillis: Long) =
-            location.hasAccuracy() && System.currentTimeMillis() - location.time in 0L..maxAgeMillis
+            location.hasAccuracy() && location.accuracy <= PRESENCE_ACCURACY_METERS &&
+                System.currentTimeMillis() - location.time in 0L..maxAgeMillis
         fun known(maxAgeMillis: Long) = lastKnownLocationCandidates(manager).filter { recent(it, maxAgeMillis) }
         val location = known(5_000L).minByOrNull { it.accuracy }
             ?: withTimeoutOrNull(waitMillis) { awaitSingleFix(manager) }?.takeIf { recent(it, 5_000L) }
@@ -148,28 +152,23 @@ class LocationPermissionHandler @Inject constructor(
     }
 
     /**
-     * B-BR-LOC-05: keeps the providers working while the camera is open, so
-     * that [getPresenceFix] finds a position of the last seconds. Android holds
-     * the position; nothing is kept here. It ends when it is cancelled.
+     * B-BR-LOC-05: asks each provider for one position while the camera is open,
+     * and again [LOOK_AGAIN_MILLIS] after it came, so that [getPresenceFix] finds
+     * one of the last minute. Android holds the position; nothing is kept here.
+     * It ends when it is cancelled.
      */
-    @SuppressLint("MissingPermission")
     suspend fun keepLooking() {
         if (!hasPreciseLocationPermission()) return
         val manager = context.getSystemService(LocationManager::class.java)
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) = Unit
-            override fun onProviderEnabled(provider: String) = Unit
-            override fun onProviderDisabled(provider: String) = Unit
-            @Deprecated("Called by Android 8 and 9")
-            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
-        }
-        try {
+        coroutineScope {
             manager.getProviders(true).filterNot { it == LocationManager.PASSIVE_PROVIDER }.forEach { provider ->
-                runCatching { manager.requestLocationUpdates(provider, LOOKING_INTERVAL_MILLIS, 0f, listener, Looper.getMainLooper()) }
+                launch {
+                    while (true) {
+                        awaitSingleFix(manager, listOf(provider))
+                        delay(LOOK_AGAIN_MILLIS)
+                    }
+                }
             }
-            awaitCancellation()
-        } finally {
-            runCatching { manager.removeUpdates(listener) }
         }
     }
 
@@ -192,14 +191,15 @@ class LocationPermissionHandler @Inject constructor(
             }
 
     /**
-     * Requests a single fix from every enabled provider and resumes with the first one
+     * Requests a single fix from every one of [enabledProviders] and resumes with the first one
      * that arrives; all registrations are removed as soon as one fix is delivered.
      */
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
-    private suspend fun awaitSingleFix(locationManager: LocationManager): Location? {
-        val enabledProviders = locationManager.getProviders(true)
-            .filterNot { it == LocationManager.PASSIVE_PROVIDER }
+    private suspend fun awaitSingleFix(
+        locationManager: LocationManager,
+        enabledProviders: List<String> = locationManager.getProviders(true).filterNot { it == LocationManager.PASSIVE_PROVIDER },
+    ): Location? {
         if (enabledProviders.isEmpty()) {
             return null
         }
@@ -212,6 +212,10 @@ class LocationPermissionHandler @Inject constructor(
                         continuation.resume(location)
                     }
                 }
+                override fun onProviderEnabled(provider: String) = Unit
+                override fun onProviderDisabled(provider: String) = Unit
+                @Deprecated("Called by Android 8 and 9")
+                override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
             }
             enabledProviders.forEach { provider ->
                 runCatching {
@@ -225,7 +229,11 @@ class LocationPermissionHandler @Inject constructor(
     }
 
     private companion object {
-        const val LOOKING_INTERVAL_MILLIS = 1_000L
+        /** Two positions fit in the minute that a receipt accepts. */
+        const val LOOK_AGAIN_MILLIS = 20_000L
+
+        /** The server takes no position with more uncertainty (B-BR-COIN-03). */
+        const val PRESENCE_ACCURACY_METERS = 100f
 
         /**
          * Cached fixes older than this are treated as stale and a fresh fix is requested.

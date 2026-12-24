@@ -192,6 +192,18 @@ class CoinsScreensTest {
         assertEquals(listOf(Routes.COINS_JOIN), routes)
     }
 
+    /** B-BR-COIN-09. */
+    @Test fun aFullDayShowsTheMissionsWithoutAnAmount() {
+        val routes = mutableListOf<String>()
+        val full = wallet().run { copy(limits = limits.copy(dayVisits = 3)) }
+        section(CoinsProgram.Joined(65, 20, full), listOf(mission(1, 350.0), mission(2, 800.0)), routes)
+        compose.onNodeWithText(context.getString(R.string.coins_mission_nearest)).assertIsDisplayed()
+        scrollTo("Synthetic station 2")
+        compose.onNodeWithContentDescription(context.resources.getQuantityString(R.plurals.coins_worth, 20, 20)).assertDoesNotExist()
+        compose.onNodeWithText("+20").assertDoesNotExist()
+        scrollTo(context.getString(R.string.coins_room_day_full))
+    }
+
     @Test fun noMissionBringsTheUsualInvitation() {
         val routes = mutableListOf<String>()
         section(CoinsProgram.Joined(65, 20, wallet()), emptyList(), routes)
@@ -230,6 +242,18 @@ class CoinsScreensTest {
         val row = context.getString(R.string.coins_yesterday) + " · " + context.getString(R.string.coins_reason_no_location)
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(row, substring = true))
         compose.onNodeWithText(row).assertIsDisplayed()
+    }
+
+    @Test fun theLocationNoticeLeadsToTheSettingsOnlyWhenAndroidAsksNoMore() {
+        var taps = 0
+        val settings = mutableStateOf(false)
+        val state = walletState(wallet()).copy(preciseLocation = false)
+        show { CoinsWalletContentScreen(state, CoinsWalletActions(allowLocation = { taps++ }), locationInSettings = settings.value) }
+        compose.onNodeWithText(context.getString(R.string.coins_location_allow)).performClick()
+        compose.runOnIdle { settings.value = true }
+        compose.onNodeWithText(context.getString(R.string.coins_location_allow)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.capture_open_location_settings)).performClick()
+        assertEquals(2, taps)
     }
 
     @Test fun someoneWhoLeftIsInvitedAndNotSentToTheCamera() {
@@ -386,6 +410,24 @@ class CoinsScreensTest {
         val worth = context.resources.getQuantityString(R.plurals.coins_worth, 20, 20)
         compose.onNodeWithContentDescription("Synthetic Station 2, $worth", ignoreCase = true).performClick()
         assertEquals(listOf(second.stationId), chosen)
+    }
+
+    /** B-BR-COIN-09. */
+    @Test fun aFullDayLeavesTheMapWithoutAmounts() {
+        val chosen = mutableListOf<String>()
+        val first = mission(1, 350.0)
+        val second = mission(2, 800.0).copy(latitude = -12.6)
+        val state = mapState(first, second).run { copy(board = board.copy(coins = null), day = DayUse(3, 3)) }
+        val at = mapOf(first.pin!! to MapPixel(300.0, 400.0), second.pin!! to MapPixel(300.0, 700.0))
+        show {
+            MissionsMapContent(state, mapReady = true, actions = MissionsMapActions()) {
+                MissionMarkers(state, { at }, IntRect(0, 0, 2_000, 2_000), chosen::add)
+            }
+        }
+        compose.onNodeWithText("+20").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Synthetic Station 2", ignoreCase = true).performClick()
+        assertEquals(listOf(second.stationId), chosen)
+        compose.onNodeWithText("Synthetic Station 2", substring = true, ignoreCase = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun afterAPriceTheNextMissionIsOneTapAway() {

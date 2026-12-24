@@ -84,10 +84,51 @@ SELECT DISTINCT ON (p.station_id) p.id,p.station_id,p.fuel_product,p.unit,p.amou
 WHERE p.station_id=ANY($1::uuid[]) AND p.fuel_product=$2 AND p.unit=$3 AND p.collected_on<=$4 ORDER BY p.station_id,p.collected_on DESC;
 
 -- name: EraseAlertRules :exec
-UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND NOT deleted;
+UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND (NOT deleted OR payload<>'{}');
 
 -- name: EraseAlertInbox :exec
 DELETE FROM alert_inbox WHERE account_id=$1;
 
 -- name: PurgeAlertOperations :exec
 DELETE FROM alert_operations WHERE account_id=$1;
+
+-- Writers share the account row while they insert, so nothing is accepted once
+-- the deletion is committed (B-BR-PR12a). Share mode: it is taken after the
+-- entitlement check, which already holds the row for update.
+-- name: LockLiveAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE;
+
+-- name: PurgeAlertPushTokens :exec
+DELETE FROM alert_push_tokens WHERE account_id=$1;
+
+-- The batch erasure is irreversible: it starts only on a deleted account and
+-- holds the row, so the status cannot change under it.
+-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE;
+
+-- The account erasure worker removes one bounded batch of each kind per
+-- transaction.
+-- name: EraseAlertRulesBatch :execrows
+UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp()
+WHERE account_id=sqlc.arg(account_id)::uuid AND rule_id IN (
+ SELECT r.rule_id FROM alert_rules r WHERE r.account_id=sqlc.arg(account_id)::uuid AND (NOT r.deleted OR r.payload<>'{}') LIMIT sqlc.arg(row_limit)::int);
+
+-- name: EraseAlertInboxBatch :execrows
+DELETE FROM alert_inbox WHERE account_id=sqlc.arg(account_id)::uuid AND inbox_id IN (
+ SELECT i.inbox_id FROM alert_inbox i WHERE i.account_id=sqlc.arg(account_id)::uuid LIMIT sqlc.arg(row_limit)::int);
+
+-- name: PurgeAlertOperationsBatch :execrows
+DELETE FROM alert_operations WHERE account_id=sqlc.arg(account_id)::uuid AND operation_id IN (
+ SELECT o.operation_id FROM alert_operations o WHERE o.account_id=sqlc.arg(account_id)::uuid LIMIT sqlc.arg(row_limit)::int);
+
+-- name: PurgeAlertPushTokensBatch :execrows
+DELETE FROM alert_push_tokens WHERE account_id=sqlc.arg(account_id)::uuid AND token IN (
+ SELECT k.token FROM alert_push_tokens k WHERE k.account_id=sqlc.arg(account_id)::uuid LIMIT sqlc.arg(row_limit)::int);
+
+-- Which of these accounts still hold alert content (counts only upstream).
+-- name: AlertContentAccounts :many
+SELECT a.id::uuid AS id FROM unnest(sqlc.arg(account_ids)::uuid[]) AS a(id)
+WHERE EXISTS (SELECT 1 FROM alert_rules r WHERE r.account_id=a.id AND (NOT r.deleted OR r.payload<>'{}'))
+ OR EXISTS (SELECT 1 FROM alert_inbox i WHERE i.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM alert_operations o WHERE o.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM alert_push_tokens k WHERE k.account_id=a.id);

@@ -1,4 +1,4 @@
--- 000383: Abastevo Coins (B-BR-COIN-01..20, docs/product/community/coins.md).
+-- 000391: Abastevo Coins (B-BR-COIN-01..20, docs/product/community/coins.md).
 -- An account that joined earns whole-number coins for photographed price
 -- visits and exchanges them for Premium days. Four tables: the membership
 -- with its balance, the installations that already belong to an account, one

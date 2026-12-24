@@ -8,6 +8,7 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.community.GetCityCommunityFeedUseCase
+import com.anpfuel.application.usecase.contribution.CheckContributionValidationUseCase
 import com.anpfuel.application.usecase.contribution.GetOwnedContributionsUseCase
 import com.anpfuel.application.usecase.contribution.OwnedContributionStatus
 import com.anpfuel.domain.coins.CoinsExchange
@@ -58,6 +59,10 @@ internal class CoinsFixture {
     /** What the queue of the phone says about its rows; the late celebration watches it. */
     var queued: List<OwnedContributionStatus> = emptyList()
     val owned = mockk<GetOwnedContributionsUseCase> { coEvery { this@mockk.invoke() } answers { queued } }
+
+    /** What the server answers when it is asked whether it validated a price of the queue. */
+    var validated: suspend (List<String>) -> Boolean = { false }
+    val validation = mockk<CheckContributionValidationUseCase> { coEvery { this@mockk.invoke(any()) } coAnswers { validated(firstArg()) } }
     var cameraWatched = 0
     val presence = object : PresenceEvidence {
         override suspend fun fixForReceipt(): CaptureFix? = null
@@ -65,7 +70,10 @@ internal class CoinsFixture {
     }
 
     fun late(account: CoinsAccount, scope: CoroutineScope, community: CommunityMissions = missions) =
-        LatePriceSent(account, community, owned, scope) { now }
+        LatePriceSent(account, community, owned, validation, scope) { now }
+
+    fun priceSent(account: CoinsAccount, late: LatePriceSent, community: CommunityMissions = missions) =
+        PriceSentViewModel(account, community, location, presence, late, feed, validation).also { it.now = { now } }
 
     fun account(gateway: CoinsGateway = server) = CoinsAccount(
         gateway, snapshots, exchanges, object : CoinsInstallation { override fun forJoining() = "phone" }, sessions, { now },

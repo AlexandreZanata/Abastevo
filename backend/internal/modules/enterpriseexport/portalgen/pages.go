@@ -696,7 +696,8 @@ func (g *generator) generateStatic(official *officialDataset) error {
 			Description: composeDescription("Como o abastevo trata fontes, datas, amostra, rankings, correções e privacidade nos preços da pesquisa ANP e na fiscalização."),
 			Active:      "metodologia", Crumbs: []crumb{{Label: "Metodologia", Current: true}},
 		}),
-		Index: methodologyIndex("Nesta página", [6]string{"Fontes dos dados", "Datas da pesquisa", "Amostra e rankings", "Médias e comparações", "Fiscalização", "Correções"}),
+		Index:   methodologyIndex("Nesta página", [6]string{"Fontes dos dados", "Datas da pesquisa", "Amostra e rankings", "Médias e comparações", "Fiscalização", "Correções"}),
+		History: g.hasPriceHistory(),
 	}
 	if official != nil {
 		pin := official.Manifest.pin()

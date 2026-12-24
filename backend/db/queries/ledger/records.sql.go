@@ -26,6 +26,15 @@ func (q *Queries) BaseLedgerUpdated(ctx context.Context, accountID pgtype.UUID) 
 	return column_1, err
 }
 
+const clearLedgerConsent = `-- name: ClearLedgerConsent :exec
+UPDATE ledger_consent SET mask=0,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND mask<>0
+`
+
+func (q *Queries) ClearLedgerConsent(ctx context.Context, accountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, clearLedgerConsent, accountID)
+	return err
+}
+
 const clearLedgerGaps = `-- name: ClearLedgerGaps :exec
 DELETE FROM ledger_gaps WHERE account_id=$1
 `
@@ -33,6 +42,24 @@ DELETE FROM ledger_gaps WHERE account_id=$1
 func (q *Queries) ClearLedgerGaps(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, clearLedgerGaps, accountID)
 	return err
+}
+
+const clearLedgerGapsBatch = `-- name: ClearLedgerGapsBatch :execrows
+DELETE FROM ledger_gaps WHERE account_id=$1::uuid AND gap_id IN (
+ SELECT g.gap_id FROM ledger_gaps g WHERE g.account_id=$1::uuid LIMIT $2::int)
+`
+
+type ClearLedgerGapsBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) ClearLedgerGapsBatch(ctx context.Context, arg ClearLedgerGapsBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearLedgerGapsBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const clearLedgerReports = `-- name: ClearLedgerReports :exec
@@ -44,6 +71,24 @@ func (q *Queries) ClearLedgerReports(ctx context.Context, accountID pgtype.UUID)
 	return err
 }
 
+const clearLedgerReportsBatch = `-- name: ClearLedgerReportsBatch :execrows
+DELETE FROM ledger_reports WHERE account_id=$1::uuid AND (year,month,timezone) IN (
+ SELECT p.year,p.month,p.timezone FROM ledger_reports p WHERE p.account_id=$1::uuid LIMIT $2::int)
+`
+
+type ClearLedgerReportsBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) ClearLedgerReportsBatch(ctx context.Context, arg ClearLedgerReportsBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearLedgerReportsBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearLedgerSegments = `-- name: ClearLedgerSegments :exec
 DELETE FROM ledger_segments WHERE account_id=$1
 `
@@ -51,6 +96,24 @@ DELETE FROM ledger_segments WHERE account_id=$1
 func (q *Queries) ClearLedgerSegments(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, clearLedgerSegments, accountID)
 	return err
+}
+
+const clearLedgerSegmentsBatch = `-- name: ClearLedgerSegmentsBatch :execrows
+DELETE FROM ledger_segments WHERE account_id=$1::uuid AND (vehicle_id,segment_no) IN (
+ SELECT s.vehicle_id,s.segment_no FROM ledger_segments s WHERE s.account_id=$1::uuid LIMIT $2::int)
+`
+
+type ClearLedgerSegmentsBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) ClearLedgerSegmentsBatch(ctx context.Context, arg ClearLedgerSegmentsBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearLedgerSegmentsBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const countLedgerDataset = `-- name: CountLedgerDataset :one
@@ -130,6 +193,36 @@ UPDATE ledger_records SET payload='{}',deleted=true,revision=revision+1,updated_
 func (q *Queries) EraseLedgerRecords(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, eraseLedgerRecords, accountID)
 	return err
+}
+
+const eraseLedgerRecordsBatch = `-- name: EraseLedgerRecordsBatch :execrows
+UPDATE ledger_records SET payload='{}',deleted=true,voided=false,segment_no=1,occurred_at='epoch',
+ vehicle_id='00000000-0000-0000-0000-000000000000',revision=revision+1,updated_at=clock_timestamp()
+WHERE account_id=$1::uuid AND (dataset,id) IN (
+ SELECT t.dataset,t.id FROM (
+  (SELECT r.dataset,r.id FROM ledger_records r WHERE r.account_id=$1::uuid AND NOT r.deleted
+   ORDER BY r.dataset,r.id LIMIT $2::int)
+  UNION
+  (SELECT f.dataset,f.id FROM ledger_records f WHERE f.account_id=$1::uuid
+   AND f.vehicle_id>'00000000-0000-0000-0000-000000000000' ORDER BY f.vehicle_id,f.occurred_at LIMIT $2::int)
+ ) t LIMIT $2::int)
+`
+
+type EraseLedgerRecordsBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+// The account erasure worker removes one bounded batch of each kind per
+// transaction.
+// The fence that remains holds only its identifiers: no instant, vehicle or
+// segment. Each branch walks an index that erased rows have left.
+func (q *Queries) EraseLedgerRecordsBatch(ctx context.Context, arg EraseLedgerRecordsBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseLedgerRecordsBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getLedgerConsent = `-- name: GetLedgerConsent :one
@@ -244,6 +337,36 @@ func (q *Queries) GetReport(ctx context.Context, arg GetReportParams) (GetReport
 	return i, err
 }
 
+const ledgerContentAccounts = `-- name: LedgerContentAccounts :many
+SELECT a.id::uuid AS id FROM unnest($1::uuid[]) AS a(id)
+WHERE EXISTS (SELECT 1 FROM ledger_records r WHERE r.account_id=a.id AND NOT r.deleted)
+ OR EXISTS (SELECT 1 FROM ledger_operations o WHERE o.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM ledger_gaps g WHERE g.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM ledger_segments s WHERE s.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM ledger_reports p WHERE p.account_id=a.id)
+`
+
+// Which of these accounts still hold ledger content (counts only upstream).
+func (q *Queries) LedgerContentAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, ledgerContentAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ledgerFingerprint = `-- name: LedgerFingerprint :one
 SELECT encode(sha256(convert_to(COALESCE(string_agg(token, ',' ORDER BY token), ''), 'UTF8')), 'hex')::text
 FROM (
@@ -351,6 +474,19 @@ func (q *Queries) ListLedger(ctx context.Context, arg ListLedgerParams) ([]ListL
 	return items, nil
 }
 
+const lockDeletedAccount = `-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE
+`
+
+// The batch erasure is irreversible: it starts only on a deleted account and
+// holds the row, so the status cannot change under it.
+func (q *Queries) LockDeletedAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDeletedAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockDriverLedgerCosts = `-- name: LockDriverLedgerCosts :many
 SELECT dataset,id,vehicle_id,revision,voided,deleted,
  COALESCE(CASE WHEN dataset='expense' THEN payload->>'amount_centavos'
@@ -410,6 +546,20 @@ func (q *Queries) LockLedgerOwner(ctx context.Context, accountID pgtype.UUID) (i
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const lockLiveAccount = `-- name: LockLiveAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE
+`
+
+// Writers share the account row while they insert, so nothing is accepted once
+// the deletion is committed (B-BR-PR12a). Share mode: it is taken after the
+// entitlement check, which already holds the row for update.
+func (q *Queries) LockLiveAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockLiveAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const lockReport = `-- name: LockReport :one
@@ -572,6 +722,24 @@ DELETE FROM ledger_operations WHERE account_id=$1
 func (q *Queries) PurgeLedgerOperations(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, purgeLedgerOperations, accountID)
 	return err
+}
+
+const purgeLedgerOperationsBatch = `-- name: PurgeLedgerOperationsBatch :execrows
+DELETE FROM ledger_operations WHERE account_id=$1::uuid AND operation_id IN (
+ SELECT o.operation_id FROM ledger_operations o WHERE o.account_id=$1::uuid LIMIT $2::int)
+`
+
+type PurgeLedgerOperationsBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) PurgeLedgerOperationsBatch(ctx context.Context, arg PurgeLedgerOperationsBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeLedgerOperationsBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const reportRows = `-- name: ReportRows :many

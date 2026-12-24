@@ -29,6 +29,7 @@ import com.anpfuel.application.usecase.intake.GetOwnedSuggestionsUseCase
 import com.anpfuel.application.usecase.intake.GetSuggestionStatusUseCase
 import com.anpfuel.application.usecase.intake.SubmitStationSuggestionUseCase
 import com.anpfuel.application.usecase.contribution.CancelOwnedContributionUseCase
+import com.anpfuel.application.usecase.contribution.CheckContributionValidationUseCase
 import com.anpfuel.application.usecase.contribution.EnqueueContributionUseCase
 import com.anpfuel.application.usecase.contribution.GetOwnedContributionsUseCase
 import com.anpfuel.application.usecase.feedback.GetFeedbackPageUseCase
@@ -43,6 +44,7 @@ import com.anpfuel.domain.repository.CommunityHelpfulnessGateway
 import com.anpfuel.domain.repository.TrainingConsentGateway
 import com.anpfuel.domain.repository.CommunityVoteGateway
 import com.anpfuel.domain.repository.ContributionOutboxRepository
+import com.anpfuel.domain.repository.ContributionSubmissionGateway
 import com.anpfuel.domain.repository.FeedbackCacheRepository
 import com.anpfuel.domain.repository.FeedbackGateway
 import com.anpfuel.domain.repository.FeedbackOutboxPort
@@ -964,6 +966,12 @@ object UseCaseModule {
         outbox: ContributionOutboxRepository,
         scopeProvider: ContributionScopeProvider,
     ): GetOwnedContributionsUseCase = GetOwnedContributionsUseCase(outbox, scopeProvider)
+
+    @Provides
+    fun provideCheckContributionValidationUseCase(
+        outbox: ContributionOutboxRepository,
+        gateway: ContributionSubmissionGateway,
+    ): CheckContributionValidationUseCase = CheckContributionValidationUseCase(outbox, gateway)
 
     @Provides
     @Singleton

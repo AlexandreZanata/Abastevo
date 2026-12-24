@@ -44,8 +44,10 @@ class PriceSentTest {
             "suspended" to with(wallet(suspended = true)) to SentCoins.None(NoCoinsYet.SUSPENDED),
             "the week limit would cut it" to with(wallet(weekCoins = 81)) to checking,
             "exactly the rest of the week" to with(wallet(weekCoins = 80)) to SentCoins.Pending(20),
-            "two visits still settling fill the day" to
-                with(wallet(visits = List(2) { visit(CoinVisitState.OPEN) })) to checking,
+            "two stations still settling fill the day" to
+                with(wallet(visits = List(2) { visit(CoinVisitState.OPEN, station = "s$it") })) to checking,
+            "two photos of one station still settling are one" to
+                with(wallet(visits = List(2) { visit(CoinVisitState.OPEN) })) to SentCoins.Pending(20),
             "of those two, one earns nothing" to
                 with(wallet(visits = listOf(visit(CoinVisitState.OPEN), visit(CoinVisitState.OPEN, station = "no-location"))))
                     .copy(unpaid = setOf("no-location")) to SentCoins.Pending(20),

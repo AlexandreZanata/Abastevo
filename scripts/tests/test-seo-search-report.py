@@ -67,6 +67,10 @@ DEFAULT_LOCALE_ROUTES = {
     "/precos/etanol/sp/": "combustivel-estado",
     "/precos/diesel-s10/mt/sorriso/": "combustivel-cidade",
     "/precos/etanol-ou-gasolina/": "paridade",
+    "/precos/gasolina-comum/historico/": "historico",
+    "/precos/gasolina-comum/historico/mt/": "historico",
+    "/precos/boletim-gasolina/": "boletim",
+    "/precos/boletim-gasolina/2026-12-19/": "boletim",
     STATION: "posto",
     "/forum/": "forum",
     "/forum/precos/": "forum",
@@ -90,6 +94,9 @@ DEFAULT_LOCALE_ROUTES = {
     "/precos/etanol/sao-paulo/": "outros",
     "/precos/etanol/sp/sao-paulo/centro/": "outros",
     "/precos/etanol-ou-gasolina/sp/": "outros",
+    "/precos/historico/": "outros",
+    "/precos/etanol/historico/sao-paulo/": "outros",
+    "/precos/boletim-gasolina/sp/": "outros",
 }
 LOCALE_ROUTES = {
     "/en": ("en", "home"),
@@ -242,7 +249,7 @@ class Classifier(unittest.TestCase):
                 self.assertEqual(report.classify(f"/precos/{slug}/go/goiania/"),
                                  ("pt-BR", "combustivel-cidade"))
         self.assertEqual(set(DEFAULT_LOCALE_ROUTES.values()), set(report.FAMILIES))
-        self.assertEqual(len(report.FAMILIES), 21)
+        self.assertEqual(len(report.FAMILIES), 23)
 
     def test_locale_prefixes_use_their_own_segment_names(self):
         for path, expected in LOCALE_ROUTES.items():

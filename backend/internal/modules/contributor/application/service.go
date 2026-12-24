@@ -5,6 +5,7 @@ package application
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
@@ -81,6 +82,10 @@ type Service struct {
 	Clock             func() time.Time
 	NewID             func() (string, error)
 	RequireCapability func(context.Context, pgx.Tx, string) error
+
+	// keptAt is when GitHub last offered only the shorter list, in Unix
+	// nanoseconds; zero means that it did not since the last full one.
+	keptAt atomic.Int64
 }
 
 func (s *Service) now() time.Time {

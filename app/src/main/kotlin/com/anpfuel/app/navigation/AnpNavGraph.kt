@@ -74,6 +74,19 @@ internal fun NavHostController.returnHomeAfterCitySelection() {
     }
 }
 
+internal fun NavHostController.returnToCommunity() {
+    navigate(Routes.COMMUNITY) {
+        popUpTo(graph.findStartDestination().id)
+        launchSingleTop = true
+    }
+}
+
+/** The capture leaves the stack: Back from the map goes to Comunidade, never to a price that was already sent. */
+internal fun NavHostController.openNextMission(sentStationId: String) {
+    returnToCommunity()
+    navigate(Routes.missionsMap(sentStationId))
+}
+
 @Composable
 fun AnpAppNavHost(
     navController: NavHostController,
@@ -116,16 +129,8 @@ fun AnpNavGraph(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val returnToCommunity: () -> Unit = {
-        navController.navigate(Routes.COMMUNITY) {
-            popUpTo(navController.graph.findStartDestination().id)
-            launchSingleTop = true
-        }
-    }
-    // The capture leaves the stack: Back from the map never returns to a price that was already sent.
-    val toNextMission: (String) -> Unit = { sentStationId ->
-        navController.navigate(Routes.missionsMap(sentStationId)) { popUpTo(navController.graph.findStartDestination().id) }
-    }
+    val returnToCommunity: () -> Unit = navController::returnToCommunity
+    val toNextMission: (String) -> Unit = navController::openNextMission
     val mapDiscovery: com.anpfuel.app.ui.map.MapDiscoveryViewModel = hiltViewModel()
     var pendingRouteTarget by remember { mutableStateOf<com.anpfuel.app.ui.map.MapRouteTarget?>(null) }
     val guidance by com.anpfuel.app.ui.map.GuidanceServiceState.flow.collectAsStateWithLifecycle()

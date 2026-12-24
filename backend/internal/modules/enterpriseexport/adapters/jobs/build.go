@@ -66,7 +66,9 @@ type Build struct {
 	// the build transaction; nil (forum read switch off) leaves the forum
 	// out of the snapshot (B-BR-SEO-08).
 	ForumEditorial func(tx pgx.Tx) forumapp.EditorialExportReader
-	AfterBuild     func(ctx context.Context, state State) error
+	// PriceHistory adds the two-year series to the snapshot (B-BR-HIST-17).
+	PriceHistory bool
+	AfterBuild   func(ctx context.Context, state State) error
 	// Log receives problems that do not fail the build; nil keeps it silent.
 	Log platformjobs.Logger
 }
@@ -207,7 +209,16 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 	if err != nil {
 		return err
 	}
-	if hasState && stateMatches(state, fingerprint, pins, fromSurvey, toSurvey, currentOfficial, currentForumState) && state.Valid() {
+	var history officialapp.CityWeekSeriesReader
+	historyKey := ""
+	if b.PriceHistory {
+		history = officialReader
+		if historyKey, err = priceHistoryKey(ctx, history, toSurvey); err != nil {
+			return err
+		}
+	}
+	if hasState && state.PriceHistory == historyKey &&
+		stateMatches(state, fingerprint, pins, fromSurvey, toSurvey, currentOfficial, currentForumState) && state.Valid() {
 		return nil
 	}
 
@@ -229,7 +240,7 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 		Stations: dirReader, Prices: officialReader,
 		PageSize: b.pageSize(), MaxStations: b.maxStations(),
 		MaxRevisions: b.maxRevisions(), MaxPrices: b.maxPrices(),
-		Forum: forumReader, Now: b.now,
+		Forum: forumReader, History: history, Now: b.now,
 	}
 	manifest, err := builder.Build(ctx, enterpriseexport.Options{
 		FromSurvey: fromSurvey, ToSurvey: toSurvey,
@@ -299,6 +310,7 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 		OfficialRevisions:    pinsFromManifest(manifest),
 		Official:             officialPin,
 		Forum:                currentForumState,
+		PriceHistory:         historyKey,
 	}
 	if err := WriteState(b.Root, next); err != nil {
 		return err

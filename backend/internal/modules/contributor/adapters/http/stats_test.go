@@ -120,3 +120,95 @@ func TestPublicContributorsStats_HTTPAndFallback(t *testing.T) {
 		t.Fatalf("unconfigured status=%d", w3.Code)
 	}
 }
+
+// countingGitHub answers like the previous stub and counts the questions.
+type countingGitHub struct {
+	stubGitHubStats
+	calls int
+}
+
+func (g *countingGitHub) ContributorStats(ctx context.Context) ([]domain.GitHubContributorStat, string, string, error) {
+	g.calls++
+	return g.stubGitHubStats.ContributorStats(ctx)
+}
+
+// GitHub calculates its statistics again after every push. Until it finishes,
+// it offers only the shorter list, which must not replace the full one (CTB-01).
+func TestContributorStatsKeepTheFullListWhileGitHubCalculates(t *testing.T) {
+	start := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	now := start
+	full := stubGitHubStats{source: domain.StatsSourceGitHubStats, stats: []domain.GitHubContributorStat{
+		{Login: "alexandrezanata", Commits: 3207}, {Login: "claude", Commits: 1368}, {Login: "codex", Commits: 37},
+	}}
+	short := stubGitHubStats{source: domain.StatsSourceGitHubContributors, stats: []domain.GitHubContributorStat{
+		{Login: "alexandrezanata", Commits: 3797},
+	}}
+	store, gh := &stubStatsStore{}, &countingGitHub{stubGitHubStats: short}
+	svc := &application.Service{Store: store, GitHub: gh, Repo: "AlexandreZanata/Abastevo", Clock: func() time.Time { return now }}
+	read := func(when string, people, calls int, source string, stale bool) {
+		t.Helper()
+		before := gh.calls
+		view, err := svc.PublicGitHubStats(context.Background())
+		if err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		if len(view.Contributors) != people || view.Source != source || view.Stale != stale || gh.calls-before != calls {
+			t.Fatalf("%s: %d people, source %q, stale %v, %d questions; want %d, %q, %v, %d",
+				when, len(view.Contributors), view.Source, view.Stale, gh.calls-before, people, source, stale, calls)
+		}
+	}
+
+	read("nothing stored: the short list is better than none", 1, 1, "contributors", false)
+	now, gh.stubGitHubStats = now.Add(5*time.Minute), full
+	read("GitHub finished", 3, 1, "stats", false)
+	saved := now
+
+	now, gh.stubGitHubStats = now.Add(time.Hour), short
+	read("GitHub calculates again", 3, 1, "stats", true)
+	if !store.snap.FetchedAt.Equal(saved) || len(store.snap.Stats) != 3 {
+		t.Fatalf("the stored list changed: %+v", store.snap)
+	}
+	now = now.Add(time.Minute)
+	read("a visit soon after does not ask again", 3, 0, "stats", true)
+	now = now.Add(4 * time.Minute)
+	read("five minutes later it asks again", 3, 1, "stats", true)
+
+	now, gh.stubGitHubStats = now.Add(5*time.Minute), full
+	read("GitHub finished again", 3, 1, "stats", false)
+	if !store.snap.FetchedAt.Equal(now) {
+		t.Fatalf("the new list was not stored: %v", store.snap.FetchedAt)
+	}
+
+	now, gh.stubGitHubStats = now.Add(24*time.Hour), short
+	read("a full list of one day gives way to the short one", 1, 1, "contributors", false)
+}
+
+// The administrator's refresh follows the same rule, once per minute.
+func TestContributorRefreshKeepsTheFullList(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	store := &stubStatsStore{found: true, snap: domain.Snapshot{
+		Repo: "AlexandreZanata/Abastevo", Logins: []string{"alexandrezanata", "claude"}, StatsSource: domain.StatsSourceGitHubStats, FetchedAt: now.Add(-10 * time.Minute),
+		Stats: []domain.GitHubContributorStat{{Login: "alexandrezanata", Commits: 3207}, {Login: "claude", Commits: 1368}},
+	}}
+	gh := &countingGitHub{stubGitHubStats: stubGitHubStats{source: domain.StatsSourceGitHubContributors, stats: []domain.GitHubContributorStat{{Login: "alexandrezanata", Commits: 3797}}}}
+	svc := &application.Service{Store: &adminStatsStore{store}, GitHub: gh, Repo: "AlexandreZanata/Abastevo", Clock: func() time.Time { return now }}
+	for i, step := range []struct {
+		after time.Duration
+		calls int
+	}{{0, 1}, {30 * time.Second, 1}, {30 * time.Second, 2}} {
+		now = now.Add(step.after)
+		view, err := svc.AdminGitHubContributors(context.Background(), true)
+		if err != nil || len(view.Logins) != 2 || !view.Stale || gh.calls != step.calls {
+			t.Fatalf("refresh %d: err=%v logins=%d stale=%v questions=%d, want 2, true, %d", i, err, len(view.Logins), view.Stale, gh.calls, step.calls)
+		}
+	}
+}
+
+type adminStatsStore struct{ *stubStatsStore }
+
+func (adminStatsStore) ListActiveGitHubLinks(context.Context, pgx.Tx) ([]domain.GitHubLink, error) {
+	return nil, nil
+}
+func (adminStatsStore) ListOpenClaims(context.Context, pgx.Tx, time.Time) ([]domain.Claim, error) {
+	return nil, nil
+}

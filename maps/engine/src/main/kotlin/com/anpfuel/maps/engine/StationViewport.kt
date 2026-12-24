@@ -12,11 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -88,13 +88,9 @@ interface LiveMapCamera {
     fun liveView(): MapLiveView?
     fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?)
 
-    /** Puts [place] [shift] pixels below the middle of [surface], as [FocusPinTracker] asks. */
-    fun nudge(place: MapCenter?, shift: Int, surface: IntSize) = Unit
+    /** Takes the middle of the surface to the place that is [pixels] below it, for [MarkerTracker]. */
+    fun scrollDown(pixels: Double) = Unit
 }
-
-/** The visible part whose middle, where the engine centres, is [shift] pixels below the middle of [surface]. */
-internal fun nudgedRect(shift: Int, surface: IntSize) =
-    IntRect(0, maxOf(0, 2 * shift), surface.width, surface.height + minOf(0, 2 * shift))
 
 /** Polls for camera commands while nothing touches the map. */
 private const val IDLE_POLL_MS = 150L
@@ -114,31 +110,8 @@ fun FocusedPriceLabel(
     camera: LiveMapCamera?,
     modifier: Modifier = Modifier,
 ) {
-    val at by rememberPinPositions(pin, emptyList(), tracker, surface, camera)
-    val shown = at?.get(pin)
-    if (price != null && shown != null) {
-        StationPriceLabel(price, IntOffset(shown.x.roundToInt(), shown.y.roundToInt()), visible, modifier)
-    }
-}
-
-/**
- * Where [focus] and each of [others] are on the surface now, frame by
- * frame while the map moves. Null while the projection cannot know: nothing
- * is ever drawn away from its place. [tracker] is told by the caller when the
- * engine centres [focus]; [onMissed] tells that the engine did not.
- */
-@Composable
-fun rememberPinPositions(
-    focus: MapCenter,
-    others: List<MapCenter>,
-    tracker: FocusPinTracker,
-    surface: IntSize,
-    camera: LiveMapCamera?,
-    onMissed: () -> Unit = {},
-): State<Map<MapCenter, MapPixel>?> {
-    val at = remember(tracker) { mutableStateOf<Map<MapCenter, MapPixel>?>(null) }
+    var at by remember(tracker) { mutableStateOf<MapPixel?>(null) }
     val origin by rememberUpdatedState(MapPixel(surface.width / 2.0, surface.height / 2.0))
-    val missed by rememberUpdatedState(onMissed)
     val wake = remember(tracker) { Channel<Unit>(Channel.CONFLATED) }
     DisposableEffect(tracker, camera) {
         camera?.setSurfaceTouchObserver { touch ->
@@ -147,24 +120,19 @@ fun rememberPinPositions(
         }
         onDispose { camera?.setSurfaceTouchObserver(null) }
     }
-    LaunchedEffect(tracker, camera, focus, others) {
+    LaunchedEffect(tracker, camera, pin) {
         if (camera == null) return@LaunchedEffect
         while (true) {
             val view = camera.liveView()
-            at.value = view?.let { live ->
-                tracker.frame(focus, live, origin, SystemClock.uptimeMillis())?.let { pinned ->
-                    buildMap {
-                        others.forEach { place -> tracker.locate(place, live, origin)?.let { put(place, it) } }
-                        put(focus, pinned)
-                    }
-                }
-            }
-            if (tracker.takeMissed()) missed()
+            at = view?.let { tracker.frame(pin, it, origin, SystemClock.uptimeMillis()) }
             // Frame by frame only while the camera may move; never spin without an engine.
             if (view != null && tracker.awake) withFrameNanos { } else withTimeoutOrNull(IDLE_POLL_MS) { wake.receive() }
         }
     }
-    return at
+    val shown = at
+    if (price != null && shown != null) {
+        StationPriceLabel(price, IntOffset(shown.x.roundToInt(), shown.y.roundToInt()), visible, modifier)
+    }
 }
 
 /**

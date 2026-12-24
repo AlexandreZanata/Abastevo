@@ -191,17 +191,25 @@ data class CoinsWallet(
     /** By the program, or by community trust, which only the reason of the offers tells (B-BR-COIN-15). */
     val earningSuspended: Boolean get() = membership.suspended || offers.any { it.reason == CoinsExchangeReason.SUSPENDED }
 
-    /** Visits of today that the server received and still settles; [limits] does not count them yet. */
-    fun settlingVisits(now: Instant, unpaid: Set<String> = emptySet()): Int =
-        visits.count { it.state == CoinVisitState.OPEN && coinDay(it.receivedAt) == coinDay(now) && it.stationId !in unpaid && it.stationId !in ownStationIds }
+    /**
+     * Stations of today's visits that the server received and still settles;
+     * [limits] does not count them yet. A station pays once a day, so several
+     * photos of it are one, and none where a visit of today earned already.
+     */
+    fun settlingStations(now: Instant, unpaid: Set<String> = emptySet()): Int {
+        val today = visits.filter { coinDay(it.receivedAt) == coinDay(now) }
+        val (settling, decided) = today.partition { it.state == CoinVisitState.OPEN }
+        val paid = decided.filter { it.state == CoinVisitState.PENDING || it.state == CoinVisitState.CREDITED }.map { it.stationId }.toSet()
+        return settling.map { it.stationId }.toSet().count { it !in paid && it !in unpaid && it !in ownStationIds }
+    }
 
     /**
-     * Places of the day that are used, up to the limit: the paid visits and the
-     * ones still settling, except those at the stations of [unpaid], which this
-     * phone knows to earn nothing. Every screen counts the day with this.
+     * Places of the day that are used, up to the limit: the stations that paid
+     * and the ones still settling, except those of [unpaid], which this phone
+     * knows to earn nothing. Every screen counts the day with this.
      */
     fun stationsToday(now: Instant, unpaid: Set<String> = emptySet()): Int =
-        (limits.dayVisits + settlingVisits(now, unpaid)).coerceAtMost(limits.dayLimit)
+        (limits.dayVisits + settlingStations(now, unpaid)).coerceAtMost(limits.dayLimit)
 }
 
 /** One immutable change of the balance (B-BR-COIN-14). [sequence] is the cursor. */

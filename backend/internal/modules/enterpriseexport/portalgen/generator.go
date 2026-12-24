@@ -421,9 +421,13 @@ type generator struct {
 	// bulletin is the planned gasoline bulletin (B-BR-SEO-13); nil when this
 	// build has none.
 	bulletin *bulletinPlan
+	// bulletinArchive holds the dated bulletins, newest first (B-BR-SEO-69).
+	bulletinArchive []archivedBulletin
 	// weeks are the snapshot's survey weeks, newest first, for the history
 	// tables of the fuel by area pages.
-	weeks     []surveyWeek
+	weeks []surveyWeek
+	// trends is the year of the series of each fuel page (B-BR-HIST-18).
+	trends    trendData
 	cityState map[string]string
 	fuelHubs  map[string]fuelHubLink
 	latest    *enterpriseexport.Revision
@@ -681,8 +685,12 @@ func Generate(opts Options) (Result, error) {
 	g.prepareStationIndex(snapshot, stations, revisions, obsByStation)
 	g.prepareGeography(latestSummaries, municipalityState, municipalityName)
 	g.planFuelAreas(latestSummaries)
+	if g.trends, err = g.loadTrends(manifest); err != nil {
+		return Result{}, err
+	}
 	g.planParity(latestSummaries)
 	g.planBulletin(latestSummaries)
+	g.planBulletinArchive()
 	if err := g.prepareForum(snapshot.ForumPosts); err != nil {
 		return Result{}, err
 	}
@@ -726,6 +734,12 @@ func Generate(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if err := g.generateBulletin(); err != nil {
+		return Result{}, err
+	}
+	if err := g.generateBulletinArchive(); err != nil {
+		return Result{}, err
+	}
+	if err := g.generateHistory(); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateForum(); err != nil {

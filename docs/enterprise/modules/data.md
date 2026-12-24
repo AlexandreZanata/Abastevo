@@ -118,7 +118,11 @@ After migration 000294, the migration owner applies
 `infra/db/data-rights-role.sql` with `-v data_rights_role=<dedicated-login>`.
 Use that login's DSN from protected operator configuration for rights recording.
 The approval is tied to the verified core export and the exact official
-survey revision. For S-ESP-01, the catalog pins the verified
+survey revision. A core export has three files: build it with
+`ANPFUEL_FORUM_ENABLED=false` and
+`ANPFUEL_ENTERPRISE_EXPORT_PRICE_HISTORY=false`. The worker's own export
+usually carries those sections, and both commands below refuse it as not a
+core export. For S-ESP-01, the catalog pins the verified
 `stations.jsonl` projection digest. For S-ESP-02, it pins the ANP artifact
 checksum of the selected official revision.
 

@@ -14,7 +14,8 @@ import (
 func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nativeKinds ...string) ([]*jobs.Dispatcher, error) {
 	// Fixed serial slots in this process: no per-job concurrency expansion.
 	// payment-inbox retains its dedicated slot; native imports are excluded from general work.
-	kinds := []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox"}
+	// A photo check has its own slot, so no long general job delays a photo.
+	kinds := []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence"}
 	fixedExcluded := []string{"quality-import", "quality-discovery", "quality-revalidate", "quality-recompute", "quality-sanctions-import", "quality-sanctions-discovery", "quality-enforcement-import", "quality-enforcement-discovery", "org-export-build", "org-export-cleanup", "org-document-safety"}
 	excluded := append(append([]string(nil), kinds...), fixedExcluded...)
 	excluded = append(excluded, nativeKinds...)
@@ -30,7 +31,7 @@ func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nati
 	dispatchers := []*jobs.Dispatcher{general}
 	for _, kind := range kinds {
 		if handler := handlers[kind]; handler == nil || handler.Kind() != kind {
-			return nil, fmt.Errorf("worker: required safety handler unavailable: %s", kind)
+			return nil, fmt.Errorf("worker: required handler unavailable: %s", kind)
 		}
 		dispatchers = append(dispatchers, &jobs.Dispatcher{Queue: queue, Handlers: handlers, WorkerID: "worker-1-" + kind, Kind: kind, LeaseTTL: 5 * time.Minute, RetryDelay: time.Minute})
 	}

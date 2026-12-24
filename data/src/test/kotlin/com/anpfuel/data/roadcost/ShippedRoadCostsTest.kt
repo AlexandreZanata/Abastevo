@@ -26,10 +26,15 @@ class ShippedRoadCostsTest {
 
     @Test
     fun `the shipped catalogs stay compressed in the APK`() {
-        val rule = Regex("""noCompress \+= listOf\(([^)]*)\)""").find(File("../app/build.gradle.kts").readText())
+        val build = File("../app/build.gradle.kts").readText()
+        val rule = Regex("""noCompress \+= listOf\(([^)]*)\)""").find(build)
         val stored = Regex("\"([^\"]+)\"").findAll(rule!!.groupValues[1]).map { it.groupValues[1] }.toList()
+        val catalog = ShippedRoadCosts.asset("tolls")
 
-        assertTrue("json" in stored)
-        assertFalse(stored.any { ShippedRoadCosts.asset("tolls").endsWith(it) })
+        assertTrue("mwm" in stored, "this is the rule of the map engine")
+        assertFalse(stored.any { catalog.endsWith(it) })
+        // JSON is stored only by the names of the engine's own files, and the catalogs have another ending.
+        assertTrue("""include("**/*.json")""" in build)
+        assertFalse(catalog.endsWith(".json"))
     }
 }

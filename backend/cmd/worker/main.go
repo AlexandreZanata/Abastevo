@@ -456,6 +456,8 @@ func run() error {
 			}
 			return nil
 		},
+		// B-BR-PR12a: the synced ledger and the alerts.
+		ErasePrivate: eraseAccountPrivateData(raw),
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
 			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
 			return err
@@ -602,6 +604,9 @@ func run() error {
 			return false, nil
 		},
 	}
+	var flushConsensusShadow func()
+	recomputePorts.Shadow, flushConsensusShadow = consensusShadow(cfg.ConsensusShadow, modStore, logger)
+	defer flushConsensusShadow()
 	// PAY-19: verified payment runtime on its own serial slot. Provider
 	// clients exist only for maintenance-ready channels; pending events
 	// are preserved, never dropped, while unconfigured.
@@ -1024,6 +1029,7 @@ func run() error {
 		// bounded oldest-first with per-category metrics; evidence
 		// media keeps its own every-minute sweeper, and the 24-month
 		// observation horizon reports metrics only.
+		erasedAccountSurvivorsKind: erasedAccountSurvivors{pool: raw, logger: logger},
 		"privacy-retention": privacyjobs.Retention{
 			Run: func(ctx context.Context) (privacyapp.RetentionReport, error) {
 				_ = ctx
@@ -1080,6 +1086,7 @@ func run() error {
 				return enterprisejobs.NewQualityOfficialProvider(qualityread.NewExportReader(tx))
 			},
 			ForumEditorial: forumEditorialTx,
+			PriceHistory:   cfg.EnterprisePriceHistory,
 			Log:            logger,
 		}
 		handlers[enterprisejobs.ReconcileKind] = enterprisejobs.Reconcile{
@@ -1090,6 +1097,7 @@ func run() error {
 				return enterprisejobs.NewQualityOfficialProvider(qualityread.NewExportReader(pool))
 			},
 			ForumEditorial: forumEditorialPool,
+			PriceHistory:   cfg.EnterprisePriceHistory,
 		}
 		if cfg.EnterprisePortalRefreshEnabled {
 			handlers[enterprisejobs.RefreshKind] = enterprisejobs.Refresh{
@@ -1305,6 +1313,7 @@ func run() error {
 			},
 		},
 		evidenceSweepSchedule(),
+		erasedAccountSurvivorsSchedule(),
 		coinsjobs.SweepSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
@@ -1344,7 +1353,18 @@ func run() error {
 	}()
 	rateWindows := identityadapters.NewLimiter(raw, identitydomain.QuotaPolicy{})
 	photoStore := drivers.Store{Pool: raw, Photos: driverphotos.Storage{Config: cfg.R2}}
+	agenda := &forumAgenda{
+		publish:  forumapp.ScheduledPublisher{Store: forumStore, DB: raw, Clock: time.Now}.PublishDue,
+		revision: forumStore.FeedRevision,
+		log:      logger,
+	}
+	if cfg.EnterpriseExportEnabled {
+		agenda.refresh = siteRefresh(raw)
+	}
 	maintain := func(ctx context.Context) {
+		if cfg.ForumEnabled {
+			agenda.run(ctx)
+		}
 		cleanup, cancelCleanup := context.WithTimeout(ctx, 5*time.Second)
 		if err := photoStore.Sweep(cleanup); err != nil {
 			logger.Warn(ctx, "driver-profile.cleanup-unavailable", "profile photo cleanup will retry")

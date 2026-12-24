@@ -11,6 +11,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const hasCaseInReview = `-- name: HasCaseInReview :one
+SELECT EXISTS (
+    SELECT 1 FROM moderation_cases
+    WHERE status = 'IN_REVIEW' AND target_type = 'OBSERVATION'
+        AND target_id = ANY($1::text[])
+) OR EXISTS (
+    SELECT 1 FROM moderation_cases
+    WHERE status = 'IN_REVIEW' AND target_type = 'EVIDENCE'
+        AND target_id = ANY($2::text[])
+)
+`
+
+type HasCaseInReviewParams struct {
+	ObservationIds []string `json:"observation_ids"`
+	EvidenceIds    []string `json:"evidence_ids"`
+}
+
+// A substantiated unresolved case on an eligible anchor or its photo
+// (docs/backend/community-pricing.md, consensus-community-v3). An OPEN
+// case is only a report. Two index probes, no rows returned.
+func (q *Queries) HasCaseInReview(ctx context.Context, arg HasCaseInReviewParams) (pgtype.Bool, error) {
+	row := q.db.QueryRow(ctx, hasCaseInReview, arg.ObservationIds, arg.EvidenceIds)
+	var column_1 pgtype.Bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listQualityReviewCases = `-- name: ListQualityReviewCases :many
 SELECT id, target_type, target_id, status, priority, reason, detail, evidence_id, opened_at, policy_version FROM moderation_cases WHERE target_type='QUALITY_REPORT'
 AND status IN ('OPEN','IN_REVIEW') AND id> $1 ORDER BY id LIMIT 101

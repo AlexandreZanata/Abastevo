@@ -107,23 +107,38 @@ class LocationPermissionHandlerTest {
         org.junit.jupiter.api.Assertions.assertNull(handler.getFreshCaptureFix())
     }
 
+    /** B-BR-LOC-05: single requests only; the guard of scripts/check-mobile.sh keeps subscriptions out of the app's screens. */
     @Test fun theProvidersWorkOnlyWhileTheCameraIsOpen() = kotlinx.coroutines.test.runTest {
         val manager = mockk<android.location.LocationManager>(relaxed = true)
         every { context.getSystemService(android.location.LocationManager::class.java) } returns manager
-        every { manager.getProviders(true) } returns listOf("gps", "passive")
+        every { manager.getProviders(true) } returns listOf("gps", "network", "passive")
+        val asked = mutableListOf<Pair<String, android.location.LocationListener>>()
+        every { manager.requestSingleUpdate(any<String>(), any<android.location.LocationListener>(), any()) } answers { asked += firstArg<String>() to secondArg() }
         mockkStatic(android.os.Looper::class)
         every { android.os.Looper.getMainLooper() } returns mockk()
         every { ContextCompat.checkSelfPermission(context, any()) } returns PackageManager.PERMISSION_DENIED
         handler.keepLooking()
-        io.mockk.verify(exactly = 0) { manager.requestLocationUpdates(any<String>(), any(), any(), any<android.location.LocationListener>(), any()) }
+        assertTrue(asked.isEmpty())
         every { ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) } returns PackageManager.PERMISSION_GRANTED
         val looking = launch { handler.keepLooking() }
         testScheduler.runCurrent()
-        io.mockk.verify(exactly = 1) { manager.requestLocationUpdates("gps", any(), any(), any<android.location.LocationListener>(), any()) }
-        io.mockk.verify(exactly = 0) { manager.removeUpdates(any<android.location.LocationListener>()) }
+        org.junit.jupiter.api.Assertions.assertEquals(listOf("gps", "network"), asked.map { it.first })
+        // The quick answer of the network does not end the search of the slower GPS.
+        asked[1].second.onLocationChanged(mockk<android.location.Location>())
+        testScheduler.advanceTimeBy(19_000)
+        testScheduler.runCurrent()
+        io.mockk.verify(exactly = 0) { manager.removeUpdates(asked[0].second) }
+        org.junit.jupiter.api.Assertions.assertEquals(2, asked.size)
+        testScheduler.advanceTimeBy(2_000)
+        testScheduler.runCurrent()
+        org.junit.jupiter.api.Assertions.assertEquals(listOf("gps", "network", "network"), asked.map { it.first })
         looking.cancel()
         looking.join()
-        io.mockk.verify(exactly = 1) { manager.removeUpdates(any<android.location.LocationListener>()) }
+        io.mockk.verify(exactly = 1) { manager.removeUpdates(asked[0].second) }
+        io.mockk.verify(exactly = 1) { manager.removeUpdates(asked[2].second) }
+        testScheduler.advanceTimeBy(60_000)
+        org.junit.jupiter.api.Assertions.assertEquals(3, asked.size)
+        io.mockk.verify(exactly = 0) { manager.requestLocationUpdates(any<String>(), any(), any(), any<android.location.LocationListener>(), any()) }
     }
 
     @Test fun presenceFixPrefersTheLastSecondsThenWaitsThenAcceptsTheLastMinute() = kotlinx.coroutines.test.runTest {
@@ -153,6 +168,9 @@ class LocationPermissionHandlerTest {
         known(location(40_000, 30f), location(50_000, 8f))
         org.junit.jupiter.api.Assertions.assertEquals(30.0, accuracy())
         org.junit.jupiter.api.Assertions.assertEquals(3_000L, testScheduler.currentTime)
+        // One that no receipt accepts does not hide one that serves.
+        known(location(30_000, 8f), location(1_000, 800f))
+        org.junit.jupiter.api.Assertions.assertEquals(8.0, accuracy())
         known(location(70_000, 8f), location(-60_000, 8f))
         org.junit.jupiter.api.Assertions.assertNull(accuracy())
         known(null, null)

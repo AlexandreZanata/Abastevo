@@ -32,6 +32,7 @@ APP = (
     'com.anpfuel.app.ui.stationprofile.StationProfileUiDeviceTest',
     'com.anpfuel.app.capture.ContributionSheetsTest',
     'com.anpfuel.app.ui.coins.CoinsScreensTest',
+    'com.anpfuel.app.ui.community.CommunityDriversScreenTest',
 )
 
 FIXTURE = 'needs a private fixture of a disposable company, in stages'
