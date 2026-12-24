@@ -194,7 +194,7 @@ func NormalizeSchedule(s Schedule) (Schedule, error) {
 	if len(s.Timezone) == 0 || len(s.Timezone) > 64 {
 		return Schedule{}, ErrInvalidSchedule
 	}
-	if _, err := time.LoadLocation(s.Timezone); err != nil {
+	if _, err := Location(s.Timezone); err != nil {
 		return Schedule{}, ErrInvalidSchedule
 	}
 	if s.CooldownHours < 0 || s.CooldownHours > 168 {
@@ -296,7 +296,7 @@ func WindowContains(minutes int, start, end string) (bool, error) {
 
 func Evaluate(rule Rule, price Price, baselines BaselineFunc, now time.Time, lastDispatched *time.Time) (bool, []string) {
 	reasons := []string{}
-	loc, err := time.LoadLocation(rule.Schedule.Timezone)
+	loc, err := Location(rule.Schedule.Timezone)
 	if err != nil {
 		return false, []string{"invalid-timezone"}
 	}

@@ -150,7 +150,7 @@ func (s *Store) markInbox(ctx context.Context, query *q.Queries, row q.DueInboxR
 // never open.
 func dispatchWindow(rule alertsdomain.Rule) func(time.Time) bool {
 	schedule := rule.Schedule
-	loc, err := time.LoadLocation(schedule.Timezone)
+	loc, err := alertsdomain.Location(schedule.Timezone)
 	if err != nil {
 		return func(time.Time) bool { return false }
 	}

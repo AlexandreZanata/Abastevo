@@ -155,6 +155,11 @@ func (s *Store) snapshotPrices(ctx context.Context, query *q.Queries, key priceK
 	out := []*snapshotPrice{}
 	byID := map[string]*snapshotPrice{}
 	for _, hours := range key.hours {
+		// A read with a baseline returns the current price too, so the threshold
+		// predicates of the key (hours 0) need none of their own.
+		if hours == 0 && len(key.hours) > 1 {
+			continue
+		}
 		add := func(id, station string, milli int64, at time.Time, baseMilli int64, baseAt time.Time) {
 			found := byID[id]
 			if found == nil {
