@@ -197,7 +197,8 @@ func (s *Store) changes(ctx context.Context, query *q.Queries, found *matches, n
 	out := []change{}
 	for _, m := range found.prices {
 		key, price := m.key, m.price
-		series := strings.Join([]string{found.accountID, found.ruleID, strconv.FormatInt(found.content, 10), string(key.source), price.StationID, string(key.fuel), string(key.unit), string(key.condition), price.Qualifier}, "|")
+		// The account is the key of the row and is not repeated in the payload.
+		series := strings.Join([]string{found.ruleID, strconv.FormatInt(found.content, 10), string(key.source), price.StationID, string(key.fuel), string(key.unit), string(key.condition), price.Qualifier}, "|")
 		amount := strconv.FormatInt(price.Price.Milli, 10)
 		payload := map[string]any{"rule_id": found.ruleID, "rule_revision": found.revision, "source": string(key.source), "station_id": price.StationID,
 			"fuel": string(key.fuel), "unit": string(key.unit), "condition": string(key.condition), "qualifier": price.Qualifier,
