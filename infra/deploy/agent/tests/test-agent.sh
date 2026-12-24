@@ -1054,11 +1054,11 @@ CASE="$(new_case apply-lock)"
 make_current_old "$CASE"
 prepare_landing "$CASE" 1
 CURRENT_BEFORE="$(sha256sum "$CASE/state/current.json" | cut -d' ' -f1)"
-flock "$CASE/state/apply.lock" -c 'sleep 2' &
-LOCK_PID=$!
-sleep 0.3
+# This shell holds the lock until the agent has answered, however slow it is.
+exec 8>"$CASE/state/apply.lock"
+flock -n 8
 expect_success "apply concurrent lock deferred" run_agent_apply "$CASE"
-wait "$LOCK_PID" 2>/dev/null || true
+exec 8>&-
 RECEIPT="$(find "$CASE/receipts" -maxdepth 1 -name 'failure-*.json' -type f | sort | tail -n 1)"
 if [[ -n "$RECEIPT" ]]; then
     assert_eq "lock failure stage" "$(jq -r '.stage' "$RECEIPT")" "lock"
