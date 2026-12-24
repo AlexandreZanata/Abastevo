@@ -41,6 +41,22 @@ also shows with the photo receipt that they were near the station
 
 The device city is the municipality (IBGE code and UF) of the nearest station
 within 15 km of the fix that names one, matched in the local IBGE catalog.
+
+ANP reports a few stations with a position in another city: about 0.5% of the
+stations sampled on 2026-12-24 were more than 80 km from their own city, among
+them one of Ribeirão Preto beside Praça da Sé and one of Limeira in the centre
+of Goiânia. The nearest station is therefore passed over, and the next one is
+asked, when both hold in the page of 10 stations:
+
+- no station at another position names the same municipality; and
+- another municipality has stations at 3 or more positions within 3 km of the
+  fix.
+
+Stations on the same coordinates count as one position. A majority of the page
+is not used: in the same sample it named the wrong city for 8% of ordinary
+positions, near a border or in a small town, while this rule changed none of
+them.
+
 No third-party geocoder is called: Nominatim
 ([ADR-003](../decisions/003-nominatim-reverse-geocode.md)) stays limited to
 the explicit "use my location" action in onboarding and the city picker.

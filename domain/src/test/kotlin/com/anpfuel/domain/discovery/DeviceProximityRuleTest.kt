@@ -16,6 +16,7 @@ class DeviceProximityRuleTest {
         municipalityCode: String? = "5107925",
         state: String? = "MT",
         withPoint: Boolean = true,
+        latitude: Double = -12.5,
     ): NearbyServerStation {
         nextId += 1
         return NearbyServerStation(
@@ -23,7 +24,7 @@ class DeviceProximityRuleTest {
                 stationId = "00000000-0000-4000-8000-%012d".format(nextId),
                 displayName = "Posto $nextId",
                 locationQuality = quality,
-                latitude = if (withPoint) -12.5 else null,
+                latitude = if (withPoint) latitude else null,
                 longitude = if (withPoint) -55.7 else null,
                 cnpjNormalized = null,
                 municipalityCode = municipalityCode,
@@ -107,5 +108,68 @@ class DeviceProximityRuleTest {
             StationMunicipality("5107925", BrazilianState.MATO_GROSSO),
             DeviceProximityRule.municipalityOf(listOf(centroid)),
         )
+    }
+
+    private fun page(vararg rows: Pair<Double, String>): List<NearbyServerStation> =
+        rows.mapIndexed { index, (distance, code) ->
+            nearby(
+                distance,
+                quality = StationLocationQuality.ANP_REPORTED,
+                municipalityCode = code,
+                state = if (code.startsWith("52")) "GO" else if (code.startsWith("32")) "ES" else "SP",
+                latitude = -23.5 - index / 1_000.0,
+            )
+        }
+
+    private fun cityOf(stations: List<NearbyServerStation>) = DeviceProximityRule.municipalityOf(stations)?.ibgeCode
+
+    @Test
+    fun `stations of other cities misplaced in the centre do not name the city`() {
+        // Real pages of 2026-12-24: Praca da Se, with Ribeirao Preto and Cariacica first, and Goiania, with Limeira first.
+        val se = page(
+            240.0 to "3543402", 392.0 to "3201308", 501.0 to "3550308", 507.0 to "3550308", 535.0 to "3550308",
+            657.0 to "3550308", 719.0 to "3550308", 767.0 to "3550308", 870.0 to "3550308", 1_097.0 to "3550308",
+        )
+        val goiania = page(164.0 to "3526902", 231.0 to "5208707", 266.0 to "5208707", 299.0 to "5208707")
+
+        assertEquals("3550308", cityOf(se))
+        assertEquals("3550308", cityOf(se.reversed()))
+        assertEquals("5208707", cityOf(goiania))
+    }
+
+    @Test
+    fun `a city with a second station in the page keeps its name beside a larger one`() {
+        val border = page(
+            30.0 to "3552809", 276.0 to "3550308", 536.0 to "3550308", 564.0 to "3552809", 758.0 to "3550308",
+            784.0 to "3550308", 900.0 to "3550308",
+        )
+
+        assertEquals("3552809", cityOf(border))
+    }
+
+    @Test
+    fun `the only station of a small town names it while the larger city is farther than 3 km`() {
+        val radius = DeviceProximityRule.STRAY_CONTRADICTION_METERS
+        val town = 300.0 to "3556206"
+
+        assertEquals("3556206", cityOf(page(town, 5_000.0 to "3550308", 5_100.0 to "3550308", 5_200.0 to "3550308")))
+        assertEquals("3556206", cityOf(page(town, 900.0 to "3550308", radius to "3550308", radius + 1 to "3550308")))
+        assertEquals("3550308", cityOf(page(town, 900.0 to "3550308", 950.0 to "3550308", radius to "3550308")))
+    }
+
+    @Test
+    fun `stations on the same coordinates count once`() {
+        val city = page(700.0 to "3550308", 800.0 to "3550308", 900.0 to "3550308")
+        val twins = listOf(nearby(10.0, municipalityCode = "3543402", state = "SP"), nearby(10.0, municipalityCode = "3543402", state = "SP"))
+        val sameSpot = List(3) { nearby(700.0, municipalityCode = "3550308", state = "SP", latitude = -23.0) }
+
+        assertEquals("3550308", cityOf(twins + city))
+        assertEquals("3543402", cityOf(twins.take(1) + sameSpot))
+    }
+
+    @Test
+    fun `the nearest station names the city when nothing contradicts it`() {
+        assertEquals("3543402", cityOf(page(100.0 to "3543402", 200.0 to "3201308")))
+        assertEquals("3543402", cityOf(page(100.0 to "3543402", 200.0 to "3550308", 300.0 to "3550308")))
     }
 }

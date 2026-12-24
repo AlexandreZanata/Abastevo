@@ -495,11 +495,11 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     private func nearestCity(_ matches: [NearbyStationMatch]) -> Municipality? {
-        for match in matches {
-            if let code = match.municipalityCode, let city = municipalityCatalog.municipality(code: code),
-               city.state == match.state { return city }
+        DeviceCityRule.city(matches) { match in
+            guard let code = match.municipalityCode, let city = municipalityCatalog.municipality(code: code),
+                  city.state == match.state else { return nil }
+            return city
         }
-        return nil
     }
 
     func deviceCity() async -> Municipality? {
