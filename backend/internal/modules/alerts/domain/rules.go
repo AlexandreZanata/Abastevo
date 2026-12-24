@@ -244,7 +244,10 @@ type Price struct {
 const (
 	OfficialFreshness      = 14 * 24 * time.Hour
 	CommunityBaselineSlack = 7 * 24 * time.Hour
-	OfficialBaselineSlack  = 14 * 24 * time.Hour
+	// CommunityBaselineWindow is the consensus window: the baseline is the
+	// lowest amount reported in it (B-BR-PR31).
+	CommunityBaselineWindow = 48 * time.Hour
+	OfficialBaselineSlack   = 14 * 24 * time.Hour
 )
 
 // Lifetimes of an inbox item (B-BR-PR33 and B-BR-PR34).

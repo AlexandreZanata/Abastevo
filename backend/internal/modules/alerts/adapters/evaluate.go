@@ -175,12 +175,12 @@ func (s *Store) snapshotPrices(ctx context.Context, query *q.Queries, key priceK
 			}
 		}
 		if key.source == alertsdomain.Community {
-			rows, err := query.CommunityPrices(ctx, q.CommunityPricesParams{Stations: stations, FuelProduct: string(key.fuel), Unit: string(key.unit), ConditionKind: string(key.condition), Now: pgTimestamptz(now), BaselineHours: int32(hours), SlackHours: int32(alertsdomain.CommunityBaselineSlack / time.Hour), RowLimit: priceRows})
+			rows, err := query.CommunityPrices(ctx, q.CommunityPricesParams{Stations: stations, FuelProduct: string(key.fuel), Unit: string(key.unit), ConditionKind: string(key.condition), Now: pgTimestamptz(now), BaselineHours: int32(hours), SlackHours: int32(alertsdomain.CommunityBaselineSlack / time.Hour), WindowHours: int32(alertsdomain.CommunityBaselineWindow / time.Hour), RowLimit: priceRows})
 			if err != nil {
 				return nil, errUnavailable()
 			}
 			for _, row := range rows {
-				add(idString(row.ObservationID), idString(row.StationID), row.AmountMilliBrl, row.AnchorReceivedAt.Time, row.BaselineMilliBrl, row.BaselineAt.Time)
+				add(idString(row.ObservationID), idString(row.StationID), row.AmountMilliBrl, row.PricedAt.Time, row.BaselineMilliBrl, row.BaselineAt.Time)
 			}
 			continue
 		}

@@ -12,33 +12,44 @@ import (
 )
 
 const communityPrices = `-- name: CommunityPrices :many
-SELECT p.station_id, p.qualifier_key, p.amount_milli_brl::bigint AS amount_milli_brl, o.id AS observation_id, p.anchor_received_at,
- COALESCE(b.amount_milli_brl,0)::bigint AS baseline_milli_brl, b.received_at AS baseline_at
+SELECT p.station_id, p.qualifier_key, p.amount_milli_brl::bigint AS amount_milli_brl, o.id AS observation_id, o.received_at AS priced_at, p.expires_at,
+ COALESCE(low.amount_milli_brl,0)::bigint AS baseline_milli_brl, b.received_at AS baseline_at
 FROM community_current_prices p
 JOIN community_observations o ON o.id=p.representative_observation_id
 LEFT JOIN LATERAL (
- SELECT h.amount_milli_brl,h.received_at FROM community_observations h
+ SELECT h.received_at FROM community_observations h
  WHERE $1::int>0 AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
   AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
-  AND h.received_at<=p.anchor_received_at-make_interval(hours => $1::int)
-  AND h.received_at>=p.anchor_received_at-make_interval(hours => $1::int+$2::int)
+  AND h.received_at<=o.received_at-make_interval(hours => $1::int)
+  AND h.received_at>=o.received_at-make_interval(hours => $1::int+$2::int)
   AND h.hidden_at IS NULL AND h.deleted_at IS NULL
   AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
   AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
  ORDER BY h.received_at DESC,h.id LIMIT 1
 ) b ON true
-WHERE p.station_id=ANY($3::uuid[]) AND p.fuel_product=$4 AND p.unit=$5 AND p.condition_kind=$6
+LEFT JOIN LATERAL (
+ SELECT min(h.amount_milli_brl)::bigint AS amount_milli_brl FROM community_observations h
+ WHERE b.received_at IS NOT NULL AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
+  AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
+  AND h.received_at<=b.received_at
+  AND h.received_at>=b.received_at-make_interval(hours => $3::int)
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+) low ON true
+WHERE p.station_id=ANY($4::uuid[]) AND p.fuel_product=$5 AND p.unit=$6 AND p.condition_kind=$7
  AND p.availability='AVAILABLE' AND p.amount_milli_brl IS NOT NULL
- AND p.anchor_received_at<=$7::timestamptz AND p.expires_at>$7::timestamptz
+ AND p.anchor_received_at<=$8::timestamptz AND p.expires_at>$8::timestamptz
  AND o.hidden_at IS NULL AND o.deleted_at IS NULL
  AND COALESCE((SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1),'')<>'REJECTED'
  AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=o.contributor_ref AND x.supersedes_id=o.id)
-ORDER BY p.station_id,p.qualifier_key LIMIT $8::int
+ORDER BY p.station_id,p.qualifier_key LIMIT $9::int
 `
 
 type CommunityPricesParams struct {
 	BaselineHours int32              `json:"baseline_hours"`
 	SlackHours    int32              `json:"slack_hours"`
+	WindowHours   int32              `json:"window_hours"`
 	Stations      []pgtype.UUID      `json:"stations"`
 	FuelProduct   string             `json:"fuel_product"`
 	Unit          string             `json:"unit"`
@@ -52,7 +63,8 @@ type CommunityPricesRow struct {
 	QualifierKey     string             `json:"qualifier_key"`
 	AmountMilliBrl   int64              `json:"amount_milli_brl"`
 	ObservationID    pgtype.UUID        `json:"observation_id"`
-	AnchorReceivedAt pgtype.Timestamptz `json:"anchor_received_at"`
+	PricedAt         pgtype.Timestamptz `json:"priced_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
 	BaselineMilliBrl int64              `json:"baseline_milli_brl"`
 	BaselineAt       pgtype.Timestamptz `json:"baseline_at"`
 }
@@ -63,6 +75,7 @@ func (q *Queries) CommunityPrices(ctx context.Context, arg CommunityPricesParams
 	rows, err := q.db.Query(ctx, communityPrices,
 		arg.BaselineHours,
 		arg.SlackHours,
+		arg.WindowHours,
 		arg.Stations,
 		arg.FuelProduct,
 		arg.Unit,
@@ -82,7 +95,8 @@ func (q *Queries) CommunityPrices(ctx context.Context, arg CommunityPricesParams
 			&i.QualifierKey,
 			&i.AmountMilliBrl,
 			&i.ObservationID,
-			&i.AnchorReceivedAt,
+			&i.PricedAt,
+			&i.ExpiresAt,
 			&i.BaselineMilliBrl,
 			&i.BaselineAt,
 		); err != nil {

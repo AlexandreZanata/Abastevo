@@ -67,21 +67,31 @@ SELECT rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND inbox_id=
 -- The public current price of each station (B-BR-PR28) with the baseline of a
 -- change predicate (B-BR-PR31) in the same pass. baseline_hours 0 reads none.
 -- name: CommunityPrices :many
-SELECT p.station_id, p.qualifier_key, p.amount_milli_brl::bigint AS amount_milli_brl, o.id AS observation_id, p.anchor_received_at,
- COALESCE(b.amount_milli_brl,0)::bigint AS baseline_milli_brl, b.received_at AS baseline_at
+SELECT p.station_id, p.qualifier_key, p.amount_milli_brl::bigint AS amount_milli_brl, o.id AS observation_id, o.received_at AS priced_at, p.expires_at,
+ COALESCE(low.amount_milli_brl,0)::bigint AS baseline_milli_brl, b.received_at AS baseline_at
 FROM community_current_prices p
 JOIN community_observations o ON o.id=p.representative_observation_id
 LEFT JOIN LATERAL (
- SELECT h.amount_milli_brl,h.received_at FROM community_observations h
+ SELECT h.received_at FROM community_observations h
  WHERE sqlc.arg(baseline_hours)::int>0 AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
   AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
-  AND h.received_at<=p.anchor_received_at-make_interval(hours => sqlc.arg(baseline_hours)::int)
-  AND h.received_at>=p.anchor_received_at-make_interval(hours => sqlc.arg(baseline_hours)::int+sqlc.arg(slack_hours)::int)
+  AND h.received_at<=o.received_at-make_interval(hours => sqlc.arg(baseline_hours)::int)
+  AND h.received_at>=o.received_at-make_interval(hours => sqlc.arg(baseline_hours)::int+sqlc.arg(slack_hours)::int)
   AND h.hidden_at IS NULL AND h.deleted_at IS NULL
   AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
   AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
  ORDER BY h.received_at DESC,h.id LIMIT 1
 ) b ON true
+LEFT JOIN LATERAL (
+ SELECT min(h.amount_milli_brl)::bigint AS amount_milli_brl FROM community_observations h
+ WHERE b.received_at IS NOT NULL AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
+  AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
+  AND h.received_at<=b.received_at
+  AND h.received_at>=b.received_at-make_interval(hours => sqlc.arg(window_hours)::int)
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+) low ON true
 WHERE p.station_id=ANY(sqlc.arg(stations)::uuid[]) AND p.fuel_product=sqlc.arg(fuel_product) AND p.unit=sqlc.arg(unit) AND p.condition_kind=sqlc.arg(condition_kind)
  AND p.availability='AVAILABLE' AND p.amount_milli_brl IS NOT NULL
  AND p.anchor_received_at<=sqlc.arg(now)::timestamptz AND p.expires_at>sqlc.arg(now)::timestamptz
