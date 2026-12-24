@@ -364,6 +364,33 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   hub, the regular gasoline state pages and the ratio page link it. Sending it to newsrooms is a manual owner
   routine ([press bulletin](../operations/press-bulletin.md)).
 
+## Price history series
+
+Rules of the two-year series behind the history charts and history pages. They
+continue the weekly price history rules of
+[ANP ingestion](../backend/anp-ingestion.md#weekly-price-history).
+
+- **B-BR-HIST-12.** The series counts every seller of the ANP sheet placed in a
+  city (B-BR-HIST-04), from the city averages of the current published revision
+  of each week. A replaced, unpublished or superseded revision counts for
+  nothing. It does not count directory stations.
+- **B-BR-HIST-13.** It covers up to 104 calendar weeks ending at the newest week
+  of the export. One week is one start date; if two current windows start on the
+  same day, the one that ends last counts. A week without figures is a gap:
+  never zero, never interpolated, and a chart line does not cross it.
+- **B-BR-HIST-14.** A state and Brazil are the sums of their cities: sellers,
+  summed prices, lowest of the lows and highest of the highs. The mean is the
+  summed price divided by the sellers, rounded half up, never a mean of city
+  means. A seller whose city is not known is in no city, so also in no state and
+  not in Brazil. Units are never mixed.
+- **B-BR-HIST-15.** A mean, low or high is shown only with at least five
+  sellers, for a city, a state and Brazil alike. With fewer the week is a gap
+  for that place.
+- **B-BR-HIST-16.** The series says what it counts: the sellers surveyed by ANP
+  with a known city, as an Abastevo calculation. It has its own labelled block.
+  It is never mixed in one table or chart with the 12-week figures, which count
+  directory stations.
+
 ## Page fields (public allowlist)
 
 - **Station list:** canonical UUID, display name, CNPJ only while the active
