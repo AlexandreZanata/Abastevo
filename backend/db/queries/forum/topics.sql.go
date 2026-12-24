@@ -485,6 +485,29 @@ func (q *Queries) RemoveTopicTombstone(ctx context.Context, arg RemoveTopicTombs
 	return i, err
 }
 
+const resignTopics = `-- name: ResignTopics :exec
+UPDATE forum_posts
+SET public_alias = $1::text, revision = revision + 1, local_updated_at = now()
+WHERE author_account_id = $2
+  AND kind = 'TOPIC'
+  AND lower(regexp_replace(normalize(public_alias, NFC), '[[:space:]]+', ' ', 'g'))
+      = lower(normalize($3::text, NFC))
+`
+
+type ResignTopicsParams struct {
+	Alias           string      `json:"alias"`
+	AuthorAccountID pgtype.UUID `json:"author_account_id"`
+	RemovedName     string      `json:"removed_name"`
+}
+
+// Signs with the alias the topics of one author that carry a removed public
+// name, ignoring case and repeated spaces (B-BR-BO-40). The author index
+// bounds the rows to that account.
+func (q *Queries) ResignTopics(ctx context.Context, arg ResignTopicsParams) error {
+	_, err := q.db.Exec(ctx, resignTopics, arg.Alias, arg.AuthorAccountID, arg.RemovedName)
+	return err
+}
+
 const scrubTopicForErasure = `-- name: ScrubTopicForErasure :one
 UPDATE forum_posts
 SET title = '[Tópico removido]',

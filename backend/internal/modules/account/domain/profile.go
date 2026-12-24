@@ -16,6 +16,7 @@ var (
 	ErrRecoveryNoAccount        = errors.New("account: no account for verified address")
 	ErrReauthenticationRequired = errors.New("account: fresh authentication required")
 	ErrEmailLoginRetired        = errors.New("account: email sign-in retired")
+	ErrNoPublicName             = errors.New("account: no public name")
 )
 
 // Sensitive changes require a session created within this window. Refresh

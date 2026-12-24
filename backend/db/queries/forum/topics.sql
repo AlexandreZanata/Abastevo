@@ -115,3 +115,14 @@ SELECT EXISTS (
       AND kind = 'TOPIC'
       AND (publication_state <> 'REMOVED' OR body_text <> '' OR public_alias IS NOT NULL)
 );
+
+-- Signs with the alias the topics of one author that carry a removed public
+-- name, ignoring case and repeated spaces (B-BR-BO-40). The author index
+-- bounds the rows to that account.
+-- name: ResignTopics :exec
+UPDATE forum_posts
+SET public_alias = @alias::text, revision = revision + 1, local_updated_at = now()
+WHERE author_account_id = @author_account_id
+  AND kind = 'TOPIC'
+  AND lower(regexp_replace(normalize(public_alias, NFC), '[[:space:]]+', ' ', 'g'))
+      = lower(normalize(@removed_name::text, NFC));

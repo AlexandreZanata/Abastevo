@@ -14312,6 +14312,68 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/admin/accounts/{id}/public-name/reset:
+    post:
+      tags:
+      - admin
+      summary: Remove the public name of an app account
+      description: >-
+        Needs `accounts.names`, X-Admin-CSRF, exact Origin, a reason and Idempotency-Key.
+        Public lines fall back to the account alias, including forum topics signed with
+        the removed name. No notice, block or sign-out. The removed name is never
+        answered or audited (B-BR-BO-40..44).
+      operationId: adminResetAccountPublicName
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '200':
+          description: The name was removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [account_id, alias]
+                properties:
+                  account_id: {type: string, format: uuid}
+                  alias: {type: string}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            `account.no-public-name` for a deleted account or one without a name;
+            `admin.conflict` for a reused Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/admin/role-assignments/{id}/revoke:
     post:
       tags:
@@ -56787,7 +56849,7 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, usage.read, audit.read]}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, usage.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false
