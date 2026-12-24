@@ -783,12 +783,16 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			}
 			return false, err
 		},
-		ReportQuota: func(ctx context.Context, subject, operation string) (time.Duration, error) {
-			retryAfter, err := identityLimiter.Check(ctx, subject, operation)
+		// The shared limiter knows only its own operations, so a report spends
+		// the write budget of a subject of its own and never uses up the other
+		// writes of the account.
+		ReportQuota: func(ctx context.Context, accountID, operation string) (time.Duration, error) {
+			digest := sha256.Sum256([]byte("feedback-" + operation + ":" + accountID))
+			retryAfter, err := identityLimiter.Check(ctx, hex.EncodeToString(digest[:]), identitydomain.OperationWrite)
 			if err != nil {
 				var denied *identityadapters.QuotaError
 				if errors.As(err, &denied) {
-					return denied.RetryAfter, &feedbackdomain.QuotaDeniedError{RetryAfterSeconds: int64(denied.RetryAfter / time.Second)}
+					return denied.RetryAfter, &feedbackdomain.QuotaDeniedError{RetryAfterSeconds: int64(math.Ceil(denied.RetryAfter.Seconds()))}
 				}
 				return 0, err
 			}
