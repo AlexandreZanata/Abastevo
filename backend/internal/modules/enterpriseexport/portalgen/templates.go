@@ -223,7 +223,8 @@ const templates = `
   </table></div>
   {{with .Regional}}<h2>Comparativo da Grande Cuiabá</h2><p>{{.}}</p>{{end}}
   <h2>Como citar</h2>
-  <p>{{.Citation}}</p>
+  <p>{{.Citation}}</p>{{if .Dated}}
+  <p class="muted">Este endereço por data sai do ar quando a pesquisa deixa as semanas guardadas pelo portal; por isso a citação usa o endereço permanente do boletim.</p>{{end}}
   <p class="muted">A média da amostra soma o último preço de cada posto e divide pelo número de postos. A pesquisa da ANP cobre parte das cidades e dos postos do país; cidades fora dela não aparecem.</p>
   {{template "modules" .}}
   <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para as médias da amostra.</p></div>

@@ -385,7 +385,9 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   and names its period. A state or city links its page only when this build has
   it. It holds no written editorial text and no comparison to share. It is
   always `noindex,follow` and in no sitemap, and the verifier refuses an
-  indexable one. The bulletin and each dated page link the other dates. A week
+  indexable one. Its citation line gives the permanent address of the bulletin
+  with the survey period, and says that the dated address expires. The bulletin
+  and each dated page link the other dates. A week
   that leaves the export window loses its page. Portuguese only.
 
 ## Price history series

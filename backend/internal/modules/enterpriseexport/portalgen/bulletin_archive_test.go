@@ -60,7 +60,9 @@ func TestBulletinArchiveHasOneNoindexPagePerQualifyingWeek(t *testing.T) {
 	for _, want := range []string{
 		"Boletim da gasolina de 10/10/2026", "04/10/2026 a 10/10/2026",
 		"Várzea Grande (MT) R$ 6,140 5", "Cuiabá (MT) R$ 6,150 6", "Não é preço ao vivo",
-		"Como citar", seoSite + "/precos/boletim-gasolina/2026-10-10/",
+		// A cited address must outlive the dated page.
+		"Como citar", "pesquisa de 04/10/2026 a 10/10/2026. Médias da amostra calculadas pelo Abastevo: " + seoSite + bulletinRoute + " ",
+		"Este endereço por data sai do ar",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("archive misses %q: %s", want, text)

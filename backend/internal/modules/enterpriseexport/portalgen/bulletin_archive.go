@@ -78,8 +78,8 @@ func (g *generator) generateBulletinArchive() error {
 		})
 		base.Period = edition.period
 		base.Modules = []linkModule{g.archiveModule(edition.date), g.hubModule(route)}
-		data := g.bulletinContent(edition.plan, base, edition.period, route)
-		data.Heading = title
+		data := g.bulletinContent(edition.plan, base, edition.period)
+		data.Heading, data.Dated = title, true
 		if err := g.writeRoute("bulletin", data); err != nil {
 			return fmt.Errorf("portalgen: dated bulletin %s: %w", edition.date, err)
 		}

@@ -54,7 +54,9 @@ type bulletinPage struct {
 	Lowest, Highest  []bulletinCity
 	States           []bulletinState
 	Citation         string
-	GasolineHref     string
+	// Dated marks the page of one past week, whose own address expires.
+	Dated        bool
+	GasolineHref string
 }
 
 // rankBulletinCities orders cities by mean, then name, then IBGE code.
@@ -171,7 +173,7 @@ func (g *generator) generateBulletin() error {
 		Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Boletim da gasolina", Current: true}}, LastMod: g.dataDate,
 	})
 	base.Modules = g.bulletinModules()
-	data := g.bulletinContent(plan, base, g.period, bulletinRoute)
+	data := g.bulletinContent(plan, base, g.period)
 	data.Heading = "Boletim da gasolina: menor e maior média por estado"
 	data.Regional = driverComparison(plan.byState["MT"], g.period)
 	items := make([]listItem, 0, len(data.Lowest)+len(data.Highest))
@@ -185,8 +187,9 @@ func (g *generator) generateBulletin() error {
 	return g.writeRoute("bulletin", data)
 }
 
-// bulletinContent is the data of one survey week's bulletin.
-func (g *generator) bulletinContent(plan *bulletinPlan, base pageBase, period, route string) bulletinPage {
+// bulletinContent is the data of one survey week's bulletin. The citation
+// always gives the permanent address, with the week it quotes.
+func (g *generator) bulletinContent(plan *bulletinPlan, base pageBase, period string) bulletinPage {
 	states := make([]bulletinState, 0, len(plan.states))
 	for _, summary := range plan.states {
 		uf := summary.Geography.Code
@@ -224,7 +227,7 @@ func (g *generator) bulletinContent(plan *bulletinPlan, base pageBase, period, r
 			" Não é preço ao vivo nem estatística oficial da ANP.",
 		NationalMean: plan.nationalMean, NationalStations: plan.nationalStations,
 		Lowest: lowest, Highest: highest, States: states,
-		Citation:     citation + ". Médias da amostra calculadas pelo Abastevo: " + g.siteURL + route,
+		Citation:     citation + ". Médias da amostra calculadas pelo Abastevo: " + g.siteURL + bulletinRoute,
 		GasolineHref: gasoline,
 	}
 }
