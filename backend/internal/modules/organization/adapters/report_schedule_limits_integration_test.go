@@ -1,0 +1,33 @@
+//go:build integration
+
+package adapters_test
+
+import (
+	"fmt"
+	"testing"
+)
+
+// B-BR-EMP-858, 861: members who only read do not use up the places of the ones
+// who may receive a report.
+func TestReportScheduleReadersDoNotCrowdCandidates(t *testing.T) {
+	x := scheduleFixture(t)
+	org := x.scope.OrgID().String()
+	// Without a profile name the order is the membership id: these come first.
+	const id = `('00000000-0000-4000-%s-'||lpad(n::text,12,'0'))::uuid`
+	account, employee, member, assignment := fmt.Sprintf(id, "8001"), fmt.Sprintf(id, "8002"), fmt.Sprintf(id, "8003"), fmt.Sprintf(id, "8004")
+	const series = ` FROM generate_series(1,101) n`
+	x.asCompany(t, org, `INSERT INTO accounts(id,alias,status) SELECT `+account+`,'synreader'||n,'active'`+series)
+	x.asCompany(t, org, `INSERT INTO org_employee_identities(org_id,id,state) SELECT $1::uuid,`+employee+`,'ACTIVE'`+series, org)
+	x.asCompany(t, org, `INSERT INTO org_memberships(org_id,id,employee_id,account_id,access_model,state) SELECT $1::uuid,`+member+`,`+employee+`,`+account+`,'EXISTING_ACCOUNT','INVITED'`+series, org)
+	x.asCompany(t, org, `INSERT INTO org_role_assignments(org_id,id,membership_id,role,scope_type,scope_target,valid_from,assigned_by,reason)
+		SELECT $1::uuid,`+assignment+`,`+member+`,'SUPERVISOR','ORG',$1::uuid,clock_timestamp()-interval '1 minute',$2::uuid,'synthetic reader'`+series, org, x.owner.member)
+	x.asCompany(t, org, `UPDATE org_memberships SET state='ACTIVE',revision=revision+1 WHERE org_id=$1::uuid AND state='INVITED'`, org)
+	out := x.call(t, x.router, x.owner, "list", map[string]any{}, 200, "", "")
+	offered := map[any]bool{}
+	for _, raw := range out["candidates"].([]any) {
+		offered[raw.(map[string]any)["membership_id"]] = true
+	}
+	if !offered[x.owner.member] || !offered[x.finance.member] || !offered[x.clerk.member] || offered["00000000-0000-4000-8003-000000000001"] {
+		t.Fatal("candidates", len(offered), out["candidates"])
+	}
+}

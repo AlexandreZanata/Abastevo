@@ -126,6 +126,17 @@ func (s *ScheduleStore) ListSchedules(ctx context.Context, scope kernel.OrgScope
 // cover the export right and a schedulable report. A save checks each chosen
 // one again.
 func (s *ScheduleStore) candidates(ctx context.Context, tx pgx.Tx, org string) ([]app.ScheduleCandidate, error) {
+	// The roles that give each half are filtered before the limit, so members
+	// who only read never take the place of one who may receive (B-BR-EMP-861).
+	exporting, reading := []string{}, []string{}
+	for role, grant := range s.Grants {
+		if grant.Export {
+			exporting = append(exporting, role)
+		}
+		if len(grant.Kinds) > 0 {
+			reading = append(reading, role)
+		}
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT m.id::text,COALESCE(p.display_name,''),array_agg(r.role)
 		FROM org_memberships m
@@ -134,7 +145,9 @@ func (s *ScheduleStore) candidates(ctx context.Context, tx pgx.Tx, org string) (
 		 AND r.ended_at IS NULL AND r.valid_from<=statement_timestamp() AND (r.valid_to IS NULL OR r.valid_to>statement_timestamp())
 		LEFT JOIN org_employee_profiles p ON (p.org_id,p.employee_id)=(m.org_id,m.employee_id)
 		WHERE m.org_id=$1::uuid AND m.state='ACTIVE' AND r.role=ANY($2::text[])
-		GROUP BY m.id,p.display_name ORDER BY p.display_name,m.id LIMIT $3`, org, slices.Collect(maps.Keys(s.Grants)), maxCandidates)
+		GROUP BY m.id,p.display_name
+		HAVING bool_or(r.role=ANY($3::text[])) AND bool_or(r.role=ANY($4::text[]))
+		ORDER BY p.display_name,m.id LIMIT $5`, org, slices.Collect(maps.Keys(s.Grants)), exporting, reading, maxCandidates)
 	if err != nil {
 		return nil, err
 	}
@@ -145,9 +158,6 @@ func (s *ScheduleStore) candidates(ctx context.Context, tx pgx.Tx, org string) (
 		var roles []string
 		if err := rows.Scan(&c.MembershipID, &c.Name, &roles); err != nil {
 			return nil, err
-		}
-		if !slices.ContainsFunc(roles, func(role string) bool { return s.Grants[role].Export }) {
-			continue
 		}
 		for _, report := range intel.Reports() {
 			if slices.ContainsFunc(roles, func(role string) bool { return slices.Contains(s.Grants[role].Kinds, report.Kind) }) {
