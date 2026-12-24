@@ -506,3 +506,29 @@ func TestLoginAsksTheConfirmedSecondFactor(t *testing.T) {
 		t.Fatalf("feature off: %v", err)
 	}
 }
+
+// B-BR-BO-44: confirming ends every other session of the same person, which may
+// belong to someone who holds the key alone.
+func TestSecondFactorConfirmEndsTheOtherSessions(t *testing.T) {
+	h := newFactor(t)
+	role := h.role("Synthetic reader", string(domain.AuditRead))
+	id, key := h.member("Synthetic One", role)
+	_, otherKey := h.member("Synthetic Two", role)
+	mine, stale, bystander := h.login(key), h.login(key), h.login(otherKey)
+	ownerStale := h.login(syntheticKey('o'))
+	live := func(session app.Session) bool {
+		return h.count("SELECT count(*) FROM admin_sessions WHERE id=$1 AND revoked_at IS NULL", session.ID) == 1
+	}
+
+	h.enrol(mine)
+	if !live(mine) || live(stale) {
+		t.Fatalf("member %s: own=%v other=%v", id, live(mine), live(stale))
+	}
+	if !live(bystander) || !live(h.owner) || !live(ownerStale) {
+		t.Fatal("another person's session ended")
+	}
+	h.enrol(h.owner)
+	if !live(h.owner) || live(ownerStale) || !live(mine) || !live(bystander) {
+		t.Fatal("the owner's confirmation must end the owner's other sessions only")
+	}
+}

@@ -134,6 +134,10 @@ func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code st
 		if err := q.AddRecoveryCodes(ctx, qadmin.AddRecoveryCodesParams{FactorID: row.ID, CodeHashes: hashes}); err != nil {
 			return domain.ErrUnavailable
 		}
+		// A session opened with the key alone may not outlive the factor.
+		if _, err := q.RevokePersonSessions(ctx, qadmin.RevokePersonSessionsParams{Now: stamp(m.Now), MemberID: uid(member), KeepID: uid(m.SessionID)}); err != nil {
+			return domain.ErrUnavailable
+		}
 		return factorAudit(ctx, q, auditFactorConfirm, proofOf(m, member, ""), m.Reason)
 	})
 	if err != nil {

@@ -45,6 +45,14 @@ SELECT @factor_id, unnest(@code_hashes::text[]);
 UPDATE admin_recovery_codes SET used_at = @used_at::timestamptz
 WHERE factor_id = @factor_id AND code_hash = @code_hash AND used_at IS NULL;
 
+-- Ends the sessions of one person, except the one that asks (B-BR-BO-44 and
+-- 48). A null keep_id ends them all.
+-- name: RevokePersonSessions :execrows
+UPDATE admin_sessions SET revoked_at = @now::timestamptz
+WHERE member_id IS NOT DISTINCT FROM sqlc.narg('member_id')::uuid
+  AND id IS DISTINCT FROM sqlc.narg('keep_id')::uuid
+  AND revoked_at IS NULL;
+
 -- name: DeleteSecondFactor :execrows
 DELETE FROM admin_second_factors
 WHERE member_id IS NOT DISTINCT FROM sqlc.narg('member_id')::uuid;

@@ -103,6 +103,29 @@ func (q *Queries) LockSecondFactor(ctx context.Context, memberID pgtype.UUID) (L
 	return i, err
 }
 
+const revokePersonSessions = `-- name: RevokePersonSessions :execrows
+UPDATE admin_sessions SET revoked_at = $1::timestamptz
+WHERE member_id IS NOT DISTINCT FROM $2::uuid
+  AND id IS DISTINCT FROM $3::uuid
+  AND revoked_at IS NULL
+`
+
+type RevokePersonSessionsParams struct {
+	Now      pgtype.Timestamptz `json:"now"`
+	MemberID pgtype.UUID        `json:"member_id"`
+	KeepID   pgtype.UUID        `json:"keep_id"`
+}
+
+// Ends the sessions of one person, except the one that asks (B-BR-BO-44 and
+// 48). A null keep_id ends them all.
+func (q *Queries) RevokePersonSessions(ctx context.Context, arg RevokePersonSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokePersonSessions, arg.Now, arg.MemberID, arg.KeepID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const secondFactorStatus = `-- name: SecondFactorStatus :one
 SELECT f.confirmed_at,
     (SELECT count(*) FROM admin_recovery_codes c

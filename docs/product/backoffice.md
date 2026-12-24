@@ -152,6 +152,8 @@ its sealing key.
   replaced only after it is disabled or reset. A person acts only on their own.
 - **BO-44** Confirming gives 10 recovery codes of 80 random bits, shown once,
   stored as SHA-256 and each usable once in place of the authenticator code.
+  Confirming also ends every other session of the same person in the same
+  transaction, so a session opened with the key alone does not outlive it.
 - **BO-45** At most 5 refused codes per person in any 15 minutes, from any
   address. Then every code, a right one included, is refused until the oldest
   of them leaves the window. Starting again does not clear the count.
