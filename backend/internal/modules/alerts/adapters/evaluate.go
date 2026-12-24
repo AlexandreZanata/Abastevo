@@ -46,6 +46,9 @@ func (s *Store) Evaluate(ctx context.Context, accountID, ruleID, afterStationID 
 			return application.EvaluateResult{}, err
 		}
 	}
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return application.EvaluateResult{}, err
+	}
 	query := q.New(tx)
 	stored, err := query.GetRule(ctx, q.GetRuleParams{AccountID: uid(accountID), RuleID: uid(ruleID)})
 	if err != nil {

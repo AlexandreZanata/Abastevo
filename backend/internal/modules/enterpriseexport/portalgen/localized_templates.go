@@ -66,7 +66,7 @@ const localizedTemplates = `
     {{if .IsPrice}}<p>{{msg $locale "price.note"}}</p>
     {{if .NoPrices}}<p class="notice">{{msg $locale "price.empty"}}</p>{{else}}<p>{{msg $locale "price.sample"}}</p>{{end}}{{end}}
     {{if .Explorer}}{{template "localizedExplorer" .}}{{end}}
-    {{if .Reading}}<section id="survey-reading"><h2>{{msg $locale "section.reading"}}</h2><p>{{.Reading}}</p></section>{{end}}
+    {{if .Reading}}<section id="survey-reading"><h2>{{msg $locale "section.reading"}}</h2><p>{{.Reading}}</p></section>{{end}}{{with .Trend}}{{template "trend" .}}{{end}}
     {{range .Tables}}{{template "localizedTable" .}}{{end}}
     {{if or .Rankings .NoRanking}}<section id="portal-rankings">
       <h2>{{msg $locale "section.rankings"}}</h2>

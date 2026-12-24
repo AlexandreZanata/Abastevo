@@ -3,8 +3,10 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -43,6 +45,28 @@ func TestErasureJobAttemptsEveryCleanupDespiteFailures(t *testing.T) {
 		}
 		if failed == -1 && err != nil {
 			t.Errorf("successful cleanup returned %v", err)
+		}
+	}
+}
+
+// Work that is only unfinished is not a failed attempt: the durable request is
+// reclaimed by the next tick, so the job must not die waiting for it.
+func TestErasureJobSucceedsWhileWorkRemains(t *testing.T) {
+	broken := errors.New("cleanup failure")
+	for name, c := range map[string]struct{ reconcile, purge, want error }{
+		"pending":              {reconcile: fmt.Errorf("pass: %w", application.ErrErasurePending)},
+		"pending with failure": {reconcile: application.ErrErasurePending, purge: broken, want: broken},
+		"failure":              {reconcile: broken, want: broken},
+	} {
+		ok := func(context.Context) error { return nil }
+		handler := Erasure{
+			Reconcile:          func(context.Context) error { return c.reconcile },
+			PurgeEmailCodes:    func(context.Context) error { return c.purge },
+			PurgeRecoveryAudit: ok, PurgeExpiredProposals: ok,
+		}
+		err := handler.Handle(t.Context(), jobs.Job{Payload: []byte(`{"version":1}`)})
+		if (c.want == nil && err != nil) || (c.want != nil && !errors.Is(err, c.want)) || errors.Is(err, application.ErrErasurePending) {
+			t.Error(name, err)
 		}
 	}
 }

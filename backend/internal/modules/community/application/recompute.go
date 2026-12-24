@@ -23,6 +23,9 @@ type RecomputePorts struct {
 	// explicit v1 replay retains its original proximity policy.
 	Photo      func(ctx context.Context, anchor domain.Observation) (PhotoInfo, error)
 	Moderation func(ctx context.Context, key domain.PriceKey) (bool, error)
+	// Shadow observes a saved projection for measurement only. It returns
+	// nothing, so it cannot change or fail the publication. Optional.
+	Shadow func(ctx context.Context, in ShadowInput)
 }
 
 // ConfirmationVote is one recorded support vote for recomputation input.
@@ -159,6 +162,9 @@ func RecomputeKey(ctx context.Context, p RecomputePorts, key domain.PriceKey) (d
 	next := NextRecomputeAt(votes, result, now)
 	if err := p.Store.SaveProjection(ctx, key, result, rep, freshestAnchor(votes), cutoff, next, PolicyConfigVersion); err != nil {
 		return domain.Result{}, err
+	}
+	if p.Shadow != nil {
+		p.Shadow(ctx, ShadowInput{Key: key, Anchors: anchors, Votes: votes, Published: result, Now: now})
 	}
 	return result, nil
 }

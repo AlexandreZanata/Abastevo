@@ -135,6 +135,10 @@ func (s *Store) Apply(ctx context.Context, accountID string, batch application.B
 			return application.BatchResult{}, err
 		}
 	}
+	// After the entitlement check, which holds the account row for update.
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return application.BatchResult{}, err
+	}
 	query := q.New(tx)
 	result := application.BatchResult{Results: []application.CommandResult{}}
 	for _, c := range batch.Commands {
@@ -318,6 +322,9 @@ func (s *Store) EraseAll(ctx context.Context, accountID string) error {
 		return errUnavailable()
 	}
 	if err = query.PurgeAlertOperations(ctx, uid(accountID)); err != nil {
+		return errUnavailable()
+	}
+	if err = query.PurgeAlertPushTokens(ctx, uid(accountID)); err != nil {
 		return errUnavailable()
 	}
 	if err = tx.Commit(ctx); err != nil {

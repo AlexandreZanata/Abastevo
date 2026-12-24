@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -29,5 +30,11 @@ func (e Erasure) Handle(ctx context.Context, job jobs.Job) error {
 	}
 	// Keep each bounded cleanup independent so a failure in one
 	// category does not defer the other categories until a retry.
-	return errors.Join(e.Reconcile(ctx), e.PurgeEmailCodes(ctx), e.PurgeRecoveryAudit(ctx), e.PurgeExpiredProposals(ctx))
+	reconciled := e.Reconcile(ctx)
+	// An account that only needs more passes is not a failed attempt: its
+	// durable request is reclaimed by the next tick.
+	if errors.Is(reconciled, application.ErrErasurePending) {
+		reconciled = nil
+	}
+	return errors.Join(reconciled, e.PurgeEmailCodes(ctx), e.PurgeRecoveryAudit(ctx), e.PurgeExpiredProposals(ctx))
 }

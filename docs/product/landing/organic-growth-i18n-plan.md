@@ -283,7 +283,7 @@ from forum questions.
 
 ### 7.3 Weekly bulletin (SEO-14, already planned)
 
-`/boletim/{aaaa-mm-dd}/` is generated from the accepted ANP survey and is
+`/precos/boletim-gasolina/{aaaa-mm-dd}/` is generated from the accepted ANP survey and is
 `noindex` until an editor adds a 150–300-word summary. Each issue links every
 state hub that changed most, by real computed deltas. It feeds the RSS feed,
 social cards and the press page. It is the main freshness signal and the main

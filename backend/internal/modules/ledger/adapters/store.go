@@ -175,7 +175,7 @@ func (s *Store) Apply(ctx context.Context, accountID string, batch application.B
 		}
 	}
 	query := q.New(tx)
-	if err = lockLedgerOwner(ctx, tx, accountID); err != nil {
+	if err = lockActiveLedgerOwner(ctx, tx, accountID); err != nil {
 		return application.BatchResult{}, err
 	}
 	if err = query.EnsureLedgerConsent(ctx, uid(accountID)); err != nil {

@@ -12,6 +12,11 @@ and of each state, and the city with the lowest and the highest mean in each
 state. A city needs at least 5 surveyed stations. The page ends with a ready
 "Como citar" line.
 
+Each survey week of the export window also has its own address,
+`/precos/boletim-gasolina/{date}/` (the last day of the survey), linked from
+the page. It is not indexed and it disappears when the week leaves the window,
+so send the main address above.
+
 ## Each month
 
 1. In the first week of the month, open the page and note the survey period

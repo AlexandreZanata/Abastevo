@@ -120,6 +120,35 @@ other.
   were identical, and 36 889 of 36 891 comparisons; the other two differ by
   0.001 BRL of rounding.
 
+## Community feed and summary
+
+Both answer `no-store` and no `304`, on purpose. Measured on 2026-12-23:
+
+| | Feed, 20 items | City summary |
+|---|---|---|
+| Production, São Paulo and Sinop, sent gzipped | 178 to 179 B, no item yet | 128 B, no item yet |
+| Seeded city of 1 500 priced stations, 7 fuels: body, gzipped | 9.7 KB, 1.0 KB | 2.5 KB, 0.34 KB |
+| Same seed: database read, median and slowest 5 % of 100 | 13 to 14 ms, 19 to 21 ms | 18 ms, 22 ms |
+| Answer from the in-process cache, in a test without a network | 7 to 17 µs | 5 µs |
+
+The seeded times come from a shared development computer: read them as an order
+of magnitude. The [in-process cache](edge-cache.md#in-process-shared-cache) holds
+each answer for 5 s, so one city and filter reaches the database at most once in
+that time, unless a write empties the cache.
+
+A `304` would save at most the body above, and today nobody would ask for one:
+Android configures no HTTP cache and the iPhone app sets none, so neither sends
+`If-None-Match`. It would also need:
+
+- another cache header than `no-store`: the shared `304` path accepts only
+  `public` answers, which lets browsers and the CDN store a copy, and a price
+  removed by moderation could then be served from it;
+- an entity tag that leaves out `generated_at` and `next_cursor`, both new on
+  every render. A client that kept the old body would keep a cursor that expires
+  after 15 minutes.
+
+Look again when an app keeps these answers and revalidates them.
+
 ## When something fails
 
 Drills on the same copy, with 200 requests per second arriving:
@@ -164,6 +193,53 @@ The worker rebuilds the public station pages when their data changes. With a
 512 MiB limit that job was killed once and then read about 70 GB again from
 disk, because the page cache counts against the limit. It has 1 GiB and
 `GOMEMLIMIT=640MiB` since 2026-12-22.
+
+Photo checks run in a [lane of their own](monitoring.md#worker-process), still
+one at a time. So do the export build, the portal rebuild and the ANP history
+import, so all four can run at the same moment.
+
+A national-size build (45,700 stations, 152,000 pages, the production export
+window of 12 weeks, 299,520 prices) measured on 2026-12-24 on a loaded
+development machine with one processor, `GOMEMLIMIT=640MiB` and a 1 GiB limit,
+twice with and twice without the two-year price history:
+
+| Step | With the history | Without |
+| --- | --- | --- |
+| Export, processor time | 5.0 and 5.1 s | 4.7 and 5.3 s |
+| Export, unreclaimable memory | 637 MiB | 637 MiB |
+| Portal refresh, processor time | 185 and 246 s | 179 and 198 s |
+| Portal refresh, unreclaimable memory | 637 MiB | 669 and 719 MiB |
+
+No run was killed. The history adds 159 pages and 14 MB; its processor cost is
+smaller than the spread between runs. The page cache filled the whole limit
+in every run, so the memory figure to judge is the unreclaimable one, at most
+70% of the limit here. Run it again with `history_measure_test.go` (build tag
+`measure`, in the enterprise export jobs).
+
+Peak of each of those jobs, each measured alone with `GOMAXPROCS=1` and
+`GOMEMLIMIT=640MiB` on a development computer:
+
+| Job | Peak |
+|---|---|
+| Photo check, worst accepted file (12 megapixels, four colour channels) | 229 MiB allocated, up to 184 MiB of heap at once. A 12 megapixel phone photo allocates about 38 MiB |
+| Portal rebuild, national size (152 000 pages) | 637 to 719 MiB unreclaimable (table above); the container also reached 1 GiB with page cache, without a kill |
+| Export build, same size | 637 MiB unreclaimable (table above). An earlier figure of 323 MiB came from a window of 5 weeks; production exports 12 |
+| ANP history import | 83 MiB |
+| Weekly ANP import | not measured |
+
+The total was **not** measured. The separate peaks add up to 1 541 to 1 623 MiB
+without the weekly import, above the 1 GiB limit. One process shares one heap, so
+the real total can be lower than that sum, but nothing proves that it fits. After
+the release, watch the memory of the worker container and its restart count; an
+`OOMKilled` worker means the limit has to go up.
+
+Progressive photos are refused: a single-scan file passed every check and cost
+595 MiB of allocation and 320 MiB of heap.
+
+| Resource | Sum |
+|---|---|
+| Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
+| Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
 
 The deploy agent changes images only: apply a new limit with `kubectl patch`.
 The namespace quota (8 CPU, 8 GiB of limits) must hold the old and the new API
