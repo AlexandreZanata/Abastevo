@@ -975,6 +975,7 @@ final class FirstLaunchUITests: XCTestCase {
         tabButton("community", in: app).tap()
         let hero = app.buttons["coins.hero.contribute"].firstMatch
         XCTAssertTrue(hero.waitForExistence(timeout: 20), "Community must open with the nearest mission")
+        XCTAssertTrue(missionAmount(in: app).exists)
         captureWithScroll(app, "community", parts: 2)
 
         let map = app.buttons["coins.missions.map"].firstMatch
@@ -1013,6 +1014,12 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// What a mission is worth, as VoiceOver reads it. These tests run in Portuguese.
+    @MainActor
+    private func missionAmount(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "vale 20 moedas")).firstMatch
+    }
+
     /// Types one price for the nearest mission. The answer comes after the page was left, so Community tells it.
     @MainActor
     private func sendPriceForCoins(in app: XCUIApplication) throws {
@@ -1047,7 +1054,8 @@ final class FirstLaunchUITests: XCTestCase {
         capture(app, "map-sent")
     }
 
-    /// Joining from the invitation with its rules, then the wallet that only shows while the program is off.
+    /// Joining from the invitation with its rules, the missions of a day that is full, then the wallet that only shows
+    /// while the program is off.
     @MainActor
     func testCoinsInvitationAndPauseForVisualReview() throws {
         continueAfterFailure = true
@@ -1073,6 +1081,17 @@ final class FirstLaunchUITests: XCTestCase {
         join.tap()
         XCTAssertTrue(invited.staticTexts[text("android.coins_balance_label")].firstMatch.waitForExistence(timeout: 10))
         capture(invited, "wallet-new")
+
+        let full = try launchWithRecords(prefix: "dia-cheio", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestCoinsFullDay"])
+        tabButton("community", in: full).tap()
+        XCTAssertTrue(full.buttons["coins.hero.contribute"].firstMatch.waitForExistence(timeout: 20), "The station still needs its price")
+        XCTAssertFalse(missionAmount(in: full).exists, "No amount is promised when the day is full")
+        captureWithScroll(full, "community", parts: 2)
+        let map = full.buttons["coins.missions.map"].firstMatch
+        reach(map, in: full)
+        map.tap()
+        XCTAssertTrue(full.buttons["coins.map.contribute"].firstMatch.waitForExistence(timeout: 20))
+        capture(full, "map")
 
         let paused = try launchWithRecords(prefix: "pausa", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestCoinsPaused"])
         tabButton("community", in: paused).tap()

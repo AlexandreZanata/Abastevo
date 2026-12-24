@@ -111,20 +111,16 @@ struct MissionsMapView: View {
         .onMapCameraChange(frequency: .onEnd) { context in tolls.show(context.region) }
     }
 
-    @ViewBuilder
     private func marker(_ mission: CommunityMission) -> some View {
         let isSent = mission.stationId == model.sent?.stationId
-        if isSent || model.board.coins != nil {
-            Button { if !isSent { model.select(mission.stationId) } } label: {
-                MissionMarker(coins: isSent ? nil : model.board.coins, isSelected: mission.stationId == model.focus?.stationId)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(
-                CoinsText.station(mission) + ", "
-                    + (isSent ? String(localized: "android.coins_sent_marker") : CoinsText.worth(model.board.coins ?? 0))
-            )
-            .accessibilityAddTraits(mission.stationId == model.focus?.stationId ? .isSelected : [])
+        let isSelected = mission.stationId == model.focus?.stationId
+        let news = isSent ? String(localized: "android.coins_sent_marker") : model.board.coins.map(CoinsText.worth)
+        return Button { if !isSent { model.select(mission.stationId) } } label: {
+            MissionMarker(coins: model.board.coins, isSent: isSent, isSelected: isSelected)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel([CoinsText.station(mission), news].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private struct Place: Identifiable {
@@ -251,29 +247,31 @@ struct MissionsMapView: View {
     }
 }
 
-/// Black pill with the coin and its amount; larger when selected, a green check after the price was sent.
+/// Black pill with the coin and, while the person can earn it, its amount; larger when selected, a green check after the
+/// price was sent.
 struct MissionMarker: View {
-    /// Nil after the price was sent.
     let coins: Int?
+    let isSent: Bool
     let isSelected: Bool
+
+    private var label: String? { isSent ? String(localized: "android.coins_sent_marker") : coins.map { "+" + $0.formatted() } }
 
     var body: some View {
         VStack(spacing: -5) {
-            HStack(spacing: coins == nil ? 6 : 4) {
-                if let coins {
-                    CoinImage(size: isSelected ? 32 : 26)
-                    Text("+" + coins.formatted())
-                } else {
+            HStack(spacing: isSent ? 6 : 4) {
+                if isSent {
                     AbIcon("check", size: 16).frame(width: 30, height: 30).background(AbastevoTheme.accentLight, in: Circle())
-                    Text(String(localized: "android.coins_sent_marker"))
+                } else {
+                    CoinImage(size: isSelected ? 32 : 26)
                 }
+                if let label { Text(label) }
             }
             .font(.display(isSelected ? 17 : 14, .bold))
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(.white)
             .padding(.leading, isSelected ? 5 : 4)
-            .padding(.trailing, isSelected ? 13 : 10)
+            .padding(.trailing, label == nil ? (isSelected ? 5 : 4) : isSelected ? 13 : 10)
             .frame(height: isSelected ? 42 : 34)
             .background(AbastevoTheme.ink, in: Capsule())
             .overlay { Capsule().strokeBorder(.white, lineWidth: 2) }
@@ -327,11 +325,11 @@ private struct MissionSheet: View {
         }
         if let coins = model.board.coins, typeSize.stacksCoins { WorthBelow(coins: coins) }
         actions
-        if let coins = model.board.coins, !model.next.isEmpty {
+        if !model.next.isEmpty {
             CoinsCard {
                 ForEach(Array(model.next.enumerated()), id: \.element.id) { index, other in
                     if index > 0 { RowDivider() }
-                    MissionRow(mission: other, coins: coins, today: model.today) { model.select(other.stationId) }
+                    MissionRow(mission: other, coins: model.board.coins, today: model.today) { model.select(other.stationId) }
                 }
             }
         }
@@ -373,9 +371,11 @@ private struct SentMissionNews: View {
     var body: some View {
         news
         if let day = model.day { MissionDayCard(day: day) }
-        if let next = model.selected, let coins = model.board.coins {
+        if let next = model.selected {
             CoinsSectionTitle(text: String(localized: "android.coins_next_mission"))
-            CoinsCard(ownRow: true) { MissionRow(mission: next, coins: coins, today: model.today) { model.select(next.stationId) } }
+            CoinsCard(ownRow: true) {
+                MissionRow(mission: next, coins: model.board.coins, today: model.today) { model.select(next.stationId) }
+            }
         }
     }
 

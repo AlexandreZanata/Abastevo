@@ -82,12 +82,17 @@ public final class MissionsMapModel {
     private func publish() {
         let now = services.clock()
         program = CoinsProgram(signedIn: services.account.isSignedIn, view: wallet, missionsPay: list?.coins != nil)
-        board = MissionBoard(list, sent: services.missions.sent().union(program.ownStationIds))
+        // Numbers of another day would close or promise something that is not so any more.
+        let unpaid = services.missions.unpaid()
+        board = MissionBoard(
+            list, sent: services.missions.sent().union(program.ownStationIds),
+            room: program.currentWallet.map { EarningRoom($0, at: now, unpaid: unpaid) }
+        )
         selected = board.all.first { $0.stationId == chosen } ?? board.hero
         sent = chosen.flatMap { services.missions.lastSent($0) }
         day = program.currentWallet.flatMap { wallet in
             wallet.limits.dayLimit > 0
-                ? DayUse(stations: wallet.stationsToday(at: now, unpaid: services.missions.unpaid()), limit: wallet.limits.dayLimit) : nil
+                ? DayUse(stations: wallet.stationsToday(at: now, unpaid: unpaid), limit: wallet.limits.dayLimit) : nil
         }
         today = CoinDay(now)
     }

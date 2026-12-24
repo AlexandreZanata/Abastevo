@@ -27,6 +27,8 @@ ChargingExplore|EvCatalogViews|EvCatalog EvTripPlanning|Filtros, conectores, alc
 ChecklistRun|EnterpriseChecklistsView EnterpriseReturnChecklistView|EnterpriseReturnChecklist|Saída, retorno e foto obrigatória com recibo
 Claim|ProjectContributorViews|CommunitySafetyClient|Validar a titularidade de um perfil de colaborador
 Community|CommunityFeedViews CommunityDriverViews CommunityPriceActionsRow|CommunityFeedRules CommunityPriceActions CommunityDriver DriverRankingActions ObservationActions|Ranking, voto repetido, publicação própria e denúncia
+CoinsJoin|CoinsJoinView|CoinsModels CoinsAccount|Conta, permissão de localização, participação e recusa
+CoinsWallet|CoinsWalletScreen CoinsStyle CoinsText|CoinsModels CoinsAccount CoinsRules CoinsClient|Saldo, troca confirmada, limites, extrato, saída e programa pausado
 CompanyNotice|EnterpriseNoticeViews|EnterpriseCompanyNotice|Aviso de registro devolvido e recusado, mais de uma página e troca de empresa
 Contributors|ContributorsPage ContributorPortrait|ContributorCredits CommunitySafetyClient|Créditos, links e atribuição
 DriverHub|ProfileTabViews DriverServerReportsView|DriverServerReports|Conferir receita e relatório com conta vinculada
@@ -49,6 +51,7 @@ LocationPicker|ExploreTabViews|PortableLocation LocationSignals|Cidade manual, l
 Map|MapTabViews ActiveNavigationViews ActiveDriveView NavigationCoordinator EvCatalogViews EvCatalogModel|MapSearch NavigationGuidance GuidanceRecovery SavedMapStore EvTripPlanning|MapKit, pino ativo, recarga, desvio, retomada e voz
 MapDownloads|OfflineNavigationViews|NavigationGuidance|Apple Maps com região baixada, em modo avião
 MasterExplore|ExploreQuestionsViews|ExploreQuestions|Dúvidas com e sem semana ou cidade disponível
+MissionsMap|MissionsMapView CommunityCoinsViews|CoinsModels CoinsRules|Missão mais próxima, lista, rota, dia cheio e próxima missão
 MonthlyIndicators|LedgerViews LedgerMonthlyExportViews|LedgerLocalAnalysis LedgerServerAnalysis|Mês local, CSV individual e consolidado com expiração
 MyAssets|EnterpriseAssetViews|EnterpriseFieldRecord|Ativos vinculados, medidor e fila
 MyContributions|MyContributionsViews CommunityPublishingViews|ContributionFlow CommunityOutbox CommunityWriteWire|Histórico próprio, contagem e reenviar após falha
@@ -59,6 +62,7 @@ Onboarding|OnboardingAndTermsViews DocumentReader|DomainAndFeatures PublishedDoc
 OwnReimbursement|EnterpriseMemberViews EnterpriseMemberActions|EnterpriseReimbursement|Pagamento parcial e total, histórico e troca de empresa
 Premium|PremiumPageViews PremiumCards PremiumStoreViews DriverEngagementViews RewardOfferCard RewardedAdPlayer|PremiumStoreBilling PremiumPresentation DriverEngagement AdReward|Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa
 PremiumManagement|PremiumPageViews PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
+PriceSent|PriceSentView|CoinsModels CoinsRules ContributionFlow|Meta da cidade, moedas a liberar, visitas do mês e aviso tardio
 Privacy|PrivacyPageViews TrainingConsentViews AccountExportViews DocumentReader|TrainingConsent AccountDataExport PublishedDocuments|Exportação parcial, revogação e exclusão
 Profile|ProfileHomeView ProfileHeaderModel CommunityDriverViews DriverPhotoEditor|CommunityDriver DriverPhotoCrop OwnerDriverStore|Perfil público, foto removida e acesso de visitante
 ProfileEdit|ProjectContributorViews|CommunitySafetyClient|Editar e reabrir perfil de colaborador
@@ -79,7 +83,7 @@ WeekPicker|AnpWeekViews|AnpSurveyCatalog AnpXlsxImport|Importar, atualizar, canc
 """
 
 # Screens that the iPhone app does not have yet. A new one also goes to ROADMAP, iOS app.
-ANDROID_ONLY = {"CoinsJoin", "CoinsWallet", "MissionsMap", "PriceSent"}
+ANDROID_ONLY = set()
 
 
 def test_results(log):

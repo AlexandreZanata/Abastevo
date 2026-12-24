@@ -130,15 +130,25 @@ final class CoinsRulesTests: XCTestCase {
             (S.wallet(weekCoins: 130, suspended: true), .suspended),
             (S.wallet(offers: [S.offer(.suspended)]), .suspended),
             (S.wallet(visits: [open]), .open(stations: 1)),
-            (S.wallet(dayVisits: 0, visits: [open, open, open]), .dayFull(resetsAt: now + 3_600)),
+            (S.wallet(dayVisits: 0, visits: ["a", "b", "c"].map { S.visit(.open, station: $0) }), .dayFull(resetsAt: now + 3_600)),
+            (S.wallet(dayVisits: 0, visits: [open, open, open]), .open(stations: 2)),
             (S.wallet(dayVisits: 0, visits: [S.visit(.closed)]), .open(stations: 3)),
         ]
         for (wallet, expected) in cases { XCTAssertEqual(EarningRoom(wallet, at: now), expected) }
 
         let yesterday = S.visit(.open, at: now - day)
         XCTAssertEqual(S.wallet().stationsToday(at: now), 1)
-        XCTAssertEqual(S.wallet(dayVisits: 0, visits: [open, yesterday, S.visit()]).stationsToday(at: now), 1)
-        XCTAssertEqual(S.wallet(dayVisits: 2, visits: [open, open]).stationsToday(at: now), 3)
+        XCTAssertEqual(S.wallet(dayVisits: 0, visits: [open, yesterday, S.visit(station: "another")]).stationsToday(at: now), 1)
+        XCTAssertEqual(S.wallet(dayVisits: 2, visits: [open, S.visit(.open, station: "another")]).stationsToday(at: now), 3)
+        // A station pays once a day, whatever the number of photos.
+        let ofOneStation: [(CoinsWallet, Int)] = [
+            (S.wallet(dayVisits: 0, visits: [open, open, open]), 1),
+            (S.wallet(visits: [open, S.visit(.pending)]), 1),
+            (S.wallet(visits: [open, S.visit(.credited)]), 1),
+            (S.wallet(dayVisits: 0, visits: [open, S.visit(.closed)]), 1),
+            (S.wallet(visits: [open, S.visit(.pending, station: "another")]), 2),
+        ]
+        for (wallet, expected) in ofOneStation { XCTAssertEqual(wallet.stationsToday(at: now), expected) }
         let far = S.wallet(dayVisits: 0, visits: [open, S.visit(.open, station: "no-location")])
         XCTAssertEqual(far.stationsToday(at: now, unpaid: ["no-location"]), 1, "a visit that earns nothing takes no place of the day")
         XCTAssertEqual(EarningRoom(far, at: now, unpaid: ["no-location"]), .open(stations: 2))
@@ -296,6 +306,25 @@ final class CoinsCommunityRulesTests: XCTestCase {
         XCTAssertNil(stale.board.hero)
     }
 
+    /// B-BR-COIN-09.
+    func testAMissionNamesNoAmountToWhoCanEarnNoMoreNow() throws {
+        func coins(_ wallet: CoinsWallet, lastKnownAt: Date? = nil, unpaid: Set<String> = []) throws -> Int? {
+            let tab = try XCTUnwrap(CommunityCoinsTab(
+                program: S.joined(wallet, lastKnownAt: lastKnownAt), missions: near, standing: nil, at: now, unpaid: unpaid
+            ))
+            XCTAssertEqual(tab.board.hero?.stationId, "a", "the station still needs its price")
+            return tab.board.coins
+        }
+        let settling = ["s0", "s1"].map { S.visit(.open, station: $0) }
+        XCTAssertEqual(try coins(S.wallet()), 20)
+        for full in [S.wallet(dayVisits: 3), S.wallet(visits: settling), S.wallet(weekCoins: 100), S.wallet(suspended: true)] {
+            XCTAssertNil(try coins(full))
+        }
+        XCTAssertEqual(try coins(S.wallet(visits: settling), unpaid: ["s0"]), 20)
+        XCTAssertEqual(try coins(S.wallet(dayVisits: 3), lastKnownAt: now), 20, "the limits of an old answer are not those of now")
+        XCTAssertEqual(MissionBoard(near).coins, 20)
+    }
+
     /// B-BR-COIN-23.
     func testPodiumHoldsNoneToThreeDriversAndTheOwnRowAppearsOnce() throws {
         let five = MonthlyRanking(month: S.month, drivers: try [(1, 18), (2, 14), (3, 11), (4, 9), (5, 6)].map(S.driver))
@@ -360,7 +389,8 @@ final class CoinsCommunityRulesTests: XCTestCase {
             ("suspended", with(S.wallet(suspended: true)), .some(.none(.suspended))),
             ("the week limit would cut it", with(S.wallet(weekCoins: 81)), .checking),
             ("exactly the rest of the week", with(S.wallet(weekCoins: 80)), .pending(20)),
-            ("two visits still settling fill the day", with(S.wallet(visits: [open, open])), .checking),
+            ("two stations still settling fill the day", with(S.wallet(visits: [open, S.visit(.open, station: "another")])), .checking),
+            ("two photos of one station still settling are one", with(S.wallet(visits: [open, open])), .pending(20)),
             ("of those two, one earns nothing", with(S.wallet(visits: [open, S.visit(.open, station: "far")])) { $0.unpaid = ["far"] }, .pending(20)),
             ("blocked by community trust", with(S.wallet(offers: [S.offer(.suspended)])), .some(.none(.suspended))),
             ("own station", with(S.wallet(ownStations: ["a"])) { $0.locationSent = false }, .some(.none(.ownStation))),

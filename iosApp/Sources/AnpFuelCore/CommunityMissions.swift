@@ -111,7 +111,7 @@ public struct MissionBoard: Equatable, Sendable {
 
     /// All of them, hero first, for the map.
     public let all: [CommunityMission]
-    /// Coins of each mission while the program is on.
+    /// Coins of each mission while the program is on; nil too when no visit of this person earns now (B-BR-COIN-09).
     public let coins: Int?
 
     public var hero: CommunityMission? { all.first }
@@ -121,9 +121,13 @@ public struct MissionBoard: Equatable, Sendable {
 
     /// Nearest first when the answer has distances, else by name. A station in `sent` got a price from
     /// this phone just now and is no mission any more, although the server still needs a moment to know
-    /// it. The caller also puts the stations there that the person represents.
-    public init(_ list: MissionList?, sent: Set<String> = []) {
-        coins = list?.coins
+    /// it. The caller also puts the stations there that the person represents. A `room` that is known and closed leaves
+    /// the missions without an amount.
+    public init(_ list: MissionList?, sent: Set<String> = [], room: EarningRoom? = nil) {
+        switch room {
+        case nil, .open: coins = list?.coins
+        case .dayFull, .weekFull, .suspended: coins = nil
+        }
         var seen = sent
         all = (list?.missions ?? []).filter { seen.insert($0.stationId).inserted }
             .map { (mission: $0, name: MunicipalityCatalog.normalizeSearch($0.stationName)) }
@@ -157,8 +161,9 @@ public struct CommunityCoinsTab: Equatable, Sendable {
         guard program.isOn else { return nil }
         self.program = program
         self.standing = standing
-        board = MissionBoard(missions, sent: sent.union(program.ownStationIds))
+        // Numbers of another day or week would promise coins that may be gone.
         room = program.currentWallet.map { EarningRoom($0, at: now, unpaid: unpaid) }
+        board = MissionBoard(missions, sent: sent.union(program.ownStationIds), room: room)
         exchange = program.isJoined ? program.holding?.wallet.flatMap { ExchangeCard($0, at: now) } : nil
     }
 }

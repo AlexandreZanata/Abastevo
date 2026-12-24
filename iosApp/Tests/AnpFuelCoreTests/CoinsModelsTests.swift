@@ -11,12 +11,15 @@ final class CoinsPhone: CoinsLocating {
     let store = CoinsMemoryStore()
     /// What the queue of the phone says about its rows.
     var outcomes: [String: ContributionOutcome] = [:]
+    /// What the server answers when it is asked whether it validated a price of the queue.
+    var validated: ([String]) async -> Bool = { _ in false }
     let time = CoinsTestTime()
 
     // MARK: Location
 
     var canRead = false
     var isPrecise = false
+    var canAsk = true
     var place: (latitude: Double, longitude: Double)? = (-12.55, -55.72)
     /// The first read answers nothing and the next one waits for `foundLate`.
     var isSlow = false
@@ -31,6 +34,7 @@ final class CoinsPhone: CoinsLocating {
 
     func ask() async {
         questions += 1
+        canAsk = false
         whileAsking()
     }
 
@@ -59,7 +63,7 @@ final class CoinsPhone: CoinsLocating {
     func late(_ services: CoinsServices) -> LatePriceSent {
         LatePriceSent(services, outcome: { [unowned self] ids in
             ids.first.flatMap { self.outcomes[$0] } ?? .queued(count: ids.count, retrying: false)
-        }, sleep: time.sleep)
+        }, validated: { [unowned self] in await self.validated($0) }, sleep: time.sleep)
     }
 
     func withoutWallet() {
@@ -475,6 +479,17 @@ final class CoinsWalletModelTests: XCTestCase {
         XCTAssertNil(model.wallet?.lastKnownAt)
     }
 
+    /// The system asks once. The answer never leaves the app; the next tap leads to the settings and says so before.
+    func testAfterTheAnswerAboutTheLocationTheNoticeLeadsToTheSettings() async {
+        let model = await loaded()
+        XCTAssertFalse(model.hasPreciseLocation)
+        XCTAssertFalse(model.changesLocationInSettings)
+        await phone.ask()
+        await model.load()
+        XCTAssertFalse(model.hasPreciseLocation)
+        XCTAssertTrue(model.changesLocationInSettings)
+    }
+
     func testWithoutAnAccountTheScreenOffersSignIn() async {
         phone.accountId = nil
         let model = await loaded()
@@ -778,6 +793,17 @@ final class MissionsMapModelTests: XCTestCase {
         XCTAssertEqual(model.day?.stations, 1)
     }
 
+    /// B-BR-COIN-09.
+    func testAFullDayLeavesTheMissionsAndTakesTheAmount() async {
+        let model = await loaded()
+        XCTAssertEqual(model.board.coins, 20)
+        phone.server.limits.dayVisits = 3
+        await model.load()
+        XCTAssertNil(model.board.coins)
+        XCTAssertEqual(model.selected?.stationName, "POSTO AVENIDA")
+        XCTAssertEqual(model.day, MissionsMapModel.DayUse(stations: 3, limit: 3))
+    }
+
     /// B-BR-COIN-19.
     func testAMemberFindsNoMissionsWhileTheProgramIsOff() async {
         phone.server.enabled = false
@@ -794,6 +820,7 @@ final class PriceSentModelTests: XCTestCase {
     private var price = SentPrice(ids: ["c1"], stationId: "", stationName: "POSTO AVENIDA", locationSent: true)
     private let queued = ContributionOutcome.queued(count: 1, retrying: false)
     private let arrived = ContributionOutcome.sent(count: 1, pendingValidation: false)
+    private let validating = ContributionOutcome.sent(count: 1, pendingValidation: true)
 
     override func setUp() async throws {
         let first = try XCTUnwrap(phone.server.missions.first)
@@ -898,11 +925,92 @@ final class PriceSentModelTests: XCTestCase {
 
     func testNoAmountIsPromisedWhileTheServerValidatesOrFromFarAway() async throws {
         phone.allowLocation()
-        let validating = await summary(await prepared(), nil, .sent(count: 1, pendingValidation: true))
-        XCTAssertEqual(validating?.coins, .checking)
+        let model = await prepared()
+        model.follow(price, validating)
+        await until { self.phone.time.isWaiting }
+        XCTAssertTrue(model.isWaiting)
+        phone.time.pass(5)
+        await until { model.sent != nil }
+        XCTAssertEqual(model.sent?.summary.coins, .checking)
         near(try XCTUnwrap(phone.server.missions.first), 5_000)
         let far = await summary(await prepared())
         XCTAssertEqual(far?.coins, .checking)
+    }
+
+    /// B-BR-COIN-08, B-BR-COIN-25: the server takes a price and validates it a moment later.
+    func testTheCelebrationWaitsForTheValidationAndThenReadsGoalVisitsAndCoins() async {
+        phone.allowLocation()
+        var asked: [[String]] = []
+        phone.validated = { ids in
+            asked.append(ids)
+            // Only a validated price counts for the city and the ranking.
+            if asked.count == 2 { self.phone.server.stationsWithPrice = 6 }
+            return asked.count == 2
+        }
+        price.ids = ["c1", "c2"]
+        let model = await prepared()
+        model.follow(price, validating)
+        await until { self.phone.time.isWaiting }
+        XCTAssertTrue(asked.isEmpty, "the server needs a moment")
+        phone.time.pass(0.7)
+        await until { asked.count == 1 }
+        await settle()
+        XCTAssertNil(model.sent)
+        phone.time.pass(1.3)
+        await until { model.sent != nil }
+        XCTAssertEqual(model.sent?.summary.coins, .pending(20))
+        XCTAssertEqual(model.sent?.summary.goal?.step, .halfReached)
+        XCTAssertEqual(asked, [["c1", "c2"], ["c1", "c2"]])
+    }
+
+    func testAServerThatDoesNotAnswerAboutTheValidationHoldsTheCelebrationForFiveSecondsAtMost() async {
+        phone.allowLocation()
+        var asked = 0
+        phone.validated = { _ in
+            asked += 1
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            return false
+        }
+        let model = await prepared()
+        model.follow(price, validating)
+        await until { self.phone.time.isWaiting }
+        phone.time.pass(0.7)
+        await until { asked == 1 }
+        phone.time.pass(4)
+        await settle()
+        XCTAssertNil(model.sent)
+        phone.time.pass(0.3)
+        await until { model.sent != nil }
+        XCTAssertEqual(model.sent?.summary.coins, .checking)
+        XCTAssertEqual(asked, 1)
+    }
+
+    func testTheProgramThatIsOffAsksNothingAboutTheValidation() async {
+        phone.server.failure = .off
+        phone.validated = { _ in
+            XCTFail("not asked")
+            return true
+        }
+        let model = await prepared()
+        model.follow(price, validating)
+        await settle()
+        XCTAssertFalse(model.isWaiting)
+        XCTAssertNil(model.sent)
+    }
+
+    /// The queue reads the status too, and its answer may come after the celebration.
+    func testALaterValidationNeverClosesTheCelebrationAndARefusalDoes() async {
+        let model = await prepared()
+        model.follow(price, validating)
+        await until { self.phone.time.isWaiting }
+        phone.time.pass(5)
+        await until { model.sent != nil }
+        let shown = model.sent
+        model.follow(price, arrived)
+        XCTAssertEqual(model.sent, shown)
+        XCTAssertFalse(model.isWaiting)
+        model.follow(price, .partial(sent: 0, advice: .check))
+        XCTAssertNil(model.sent)
     }
 
     func testAReviewLeftOpenForHoursPromisesNothingAndStillKnowsTheNextMission() async {
@@ -1032,10 +1140,18 @@ final class PriceSentModelTests: XCTestCase {
         phone.outcomes["c1"] = .partial(sent: 0, advice: .check)
         await leave(queued)
         XCTAssertNil(late.ready, "a refused price is no reason to celebrate")
-        phone.outcomes["c1"] = .sent(count: 1, pendingValidation: true)
+        phone.outcomes["c1"] = validating
         await leave(queued)
+        await until { self.phone.time.isWaiting }
+        phone.time.pass(5)
         await until { late.ready != nil }
         XCTAssertEqual(late.ready?.summary.coins, .checking)
+        phone.validated = { $0 == ["c1"] }
+        await leave(queued)
+        XCTAssertNil(late.ready)
+        phone.time.pass(0.7)
+        await until { late.ready != nil }
+        XCTAssertEqual(late.ready?.summary.coins, .pending(20))
     }
 
     func testACelebrationThatThePersonSawDoesNotComeAgain() async {

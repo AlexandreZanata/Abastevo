@@ -47,6 +47,8 @@ public final class CoinsWalletModel {
     public private(set) var isLoadingMore = false
     public private(set) var isBusy = false
     public private(set) var hasPreciseLocation = true
+    /// The system does not ask again: the button leads to its settings.
+    public private(set) var changesLocationInSettings = false
     public private(set) var today: CoinDay
     /// When the content was made; a visit that waits longer than promised is told by it.
     public private(set) var readAt: Date
@@ -77,6 +79,7 @@ public final class CoinsWalletModel {
 
     public func load() async {
         hasPreciseLocation = services.location.isPrecise
+        changesLocationInSettings = !hasPreciseLocation && !services.location.canAsk
         today = CoinDay(services.clock())
         if !isBusy { await read() }
     }

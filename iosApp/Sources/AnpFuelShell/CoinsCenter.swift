@@ -61,7 +61,7 @@ final class CoinsCenter {
             // No server answers there, so every price that was sent counts as received.
             return connect(host, coins: example, community: example, store: store, location: location) { [weak host] in
                 host?.currentAccountIdOrNil ?? "00000000-0000-4000-a000-000000000001"
-            } outcome: { .sent(count: $0.count, pendingValidation: false) }
+            } outcome: { .sent(count: $0.count, pendingValidation: false) } validated: { _ in true }
         }
         #endif
         let client = CoinsClient(client: host.communityGateway) { [weak host] in
@@ -73,12 +73,15 @@ final class CoinsCenter {
             host?.currentAccountIdOrNil
         } outcome: { [weak host] ids in
             ContributionOutcome.resolve(ids, in: host?.identity.outboxItems ?? [])
+        } validated: { [weak host] ids in
+            await host?.identity.isValidated(ids) ?? false
         }
     }
 
     private static func connect(
         _ host: AppStateViewModel, coins: CoinsGateway, community: CommunityMissionsGateway, store: CoinsFileStore,
-        location: CoinsLocation, session: @escaping () -> String?, outcome: @escaping ([String]) -> ContributionOutcome
+        location: CoinsLocation, session: @escaping () -> String?, outcome: @escaping ([String]) -> ContributionOutcome,
+        validated: @escaping @MainActor ([String]) async -> Bool
     ) -> Link {
         let account = CoinsAccount(gateway: coins, store: store, session: session)
         let services = CoinsServices(
@@ -86,7 +89,7 @@ final class CoinsCenter {
             city: { [weak host] in host?.selectedMunicipality }
         )
         return Link(
-            services: services, community: CommunityCoinsModel(services), late: LatePriceSent(services, outcome: outcome),
+            services: services, community: CommunityCoinsModel(services), late: LatePriceSent(services, outcome: outcome, validated: validated),
             presence: CoinsPresence(account: account, source: location)
         )
     }

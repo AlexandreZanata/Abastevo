@@ -208,20 +208,23 @@ public struct CoinsWallet: Equatable, Sendable {
     /// By the program, or by community trust, which only the reason of the offers tells (B-BR-COIN-15).
     public var earningSuspended: Bool { membership.suspended || offers.contains { $0.reason == .suspended } }
 
-    /// Visits of today that the server received and still settles; `limits` does not count them yet.
-    func settlingVisits(at now: Date, unpaid: Set<String> = []) -> Int {
-        let today = CoinDay(now)
-        return visits.filter { visit in
-            guard visit.state == .open, CoinDay(visit.receivedAt) == today else { return false }
-            return visit.stationId.map { !unpaid.contains($0) && !ownStationIds.contains($0) } ?? true
+    /// Stations of today's visits that the server received and still settles;
+    /// `limits` does not count them yet. A station pays once a day, so several
+    /// photos of it are one, and none where a visit of today earned already.
+    func settlingStations(at now: Date, unpaid: Set<String> = []) -> Int {
+        let day = CoinDay(now)
+        let today = visits.filter { CoinDay($0.receivedAt) == day }
+        let paid = Set(today.filter { $0.state == .pending || $0.state == .credited }.map(\.stationId))
+        return Set(today.filter { $0.state == .open }.map(\.stationId)).subtracting(paid).filter { station in
+            station.map { !unpaid.contains($0) && !ownStationIds.contains($0) } ?? true
         }.count
     }
 
-    /// Places of the day that are used, up to the limit: the paid visits and the
-    /// ones still settling, except those at the stations of `unpaid`, which this
-    /// phone knows to earn nothing. Every screen counts the day with this.
+    /// Places of the day that are used, up to the limit: the stations that paid
+    /// and the ones still settling, except those of `unpaid`, which this phone
+    /// knows to earn nothing. Every screen counts the day with this.
     public func stationsToday(at now: Date, unpaid: Set<String> = []) -> Int {
-        min(limits.dayVisits + settlingVisits(at: now, unpaid: unpaid), limits.dayLimit)
+        min(limits.dayVisits + settlingStations(at: now, unpaid: unpaid), limits.dayLimit)
     }
 }
 

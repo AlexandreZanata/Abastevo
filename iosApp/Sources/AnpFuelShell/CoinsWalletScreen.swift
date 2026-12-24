@@ -145,7 +145,10 @@ private struct CoinsWalletContent: View {
             }
         } else if !model.hasPreciseLocation {
             CoinsNotice(text: String(localized: "android.coins_location_needed")) {
-                Button(String(localized: "android.coins_location_allow")) { allowLocation() }
+                Button(
+                    model.changesLocationInSettings
+                        ? String(localized: "android.capture_open_location_settings") : String(localized: "android.coins_location_allow")
+                ) { allowLocation() }
             }
         }
     }
@@ -180,15 +183,15 @@ private struct CoinsWalletContent: View {
         .disabled(model.isBusy || wallet.lastKnownAt != nil)
     }
 
-    /// The system asks only once; after that the person changes the answer in its settings.
+    /// The system asks only once; after that the person changes the answer in its settings. The answer itself never
+    /// leaves the app.
     private func allowLocation() {
-        let location = host.coins.location
-        guard location.access != .undecided else {
+        guard !model.changesLocationInSettings else {
             if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
             return
         }
         Task {
-            await location.ask()
+            await host.coins.location.ask()
             await model.load()
         }
     }

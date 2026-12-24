@@ -67,14 +67,14 @@ public enum SentCoins: Equatable, Sendable {
         guard facts.isFresh, let wallet = facts.program.currentWallet else { return .checking }
         switch EarningRoom(wallet, at: facts.now, unpaid: facts.unpaid) {
         case .suspended: return .none(.suspended)
-        // A day that only visits still settling fill may have room after all.
+        // A day that only stations still settling fill may have room after all.
         case .dayFull: return wallet.limits.dayVisitsLeft == 0 ? .none(.dayFull) : .checking
         case .weekFull: return .none(.weekFull)
         case .open: break
         }
         guard let coins = facts.missionsBefore?.coins, let mission = facts.mission else { return .checking }
-        // Visits that the server still settles do not count in the limits yet.
-        let settling = wallet.settlingVisits(at: facts.now, unpaid: facts.unpaid)
+        // Stations that the server still settles do not count in the limits yet.
+        let settling = wallet.settlingStations(at: facts.now, unpaid: facts.unpaid)
         let isCertain = mission.hasPin && mission.isSurelyNear && !facts.stillValidating
             && wallet.limits.weekCoinsLeft >= coins * (settling + 1)
         return isCertain ? .pending(coins) : .checking

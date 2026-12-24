@@ -7,6 +7,8 @@ public protocol CoinsLocating: AnyObject {
     /// Any position may be read, precise or not.
     var canRead: Bool { get }
     var isPrecise: Bool { get }
+    /// The question of the system was never answered; after that only the settings change the answer.
+    var canAsk: Bool { get }
     /// The question of the system, when it was never answered. It returns after the answer.
     func ask() async
     /// Nil without permission or when no position came in time.

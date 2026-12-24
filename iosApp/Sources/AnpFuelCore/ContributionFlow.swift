@@ -130,6 +130,33 @@ public enum ContributionOutcome: Equatable, Sendable {
     }
 }
 
+/// Asks the server once whether it validated a price that it already took (B-BR-COIN-08: the first validated price makes
+/// the visit). It only reads: the queue keeps its rows and their rhythm.
+@MainActor
+public enum ContributionValidation {
+    /// True when one of `submitted` is valid; a price that did not arrive, a refusal and a failure are not. `state` is
+    /// what the server says now about one receipt.
+    public static func isConfirmed(
+        _ submitted: [String], in items: [CommunityOutboxItem], state: @MainActor (_ receiptId: String) async throws -> String
+    ) async -> Bool {
+        for id in submitted {
+            guard let item = items.first(where: { $0.id == id }), item.status == .accepted else { continue }
+            var known = item.serverState
+            if ContributionState(item) == .pending {
+                guard let receipt = item.receiptId, let answer = try? await state(receipt) else { return false }
+                known = answer
+            }
+            switch known {
+            case "VALIDATED": return true
+            // One question at a time: the prices of one photo are decided together.
+            case "RECEIVED", "VALIDATING": return false
+            default: continue
+            }
+        }
+        return false
+    }
+}
+
 /// The review photo: zoom and pan inside a fixed crop frame, and the pixels under that frame.
 public struct BoardPhotoViewport: Equatable, Sendable {
     public static let cropShare = 0.85

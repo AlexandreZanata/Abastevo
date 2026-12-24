@@ -106,7 +106,9 @@ Android references are `PhotoProofTransport`, `AnonymousProofHttpClient`, `Contr
 - With the program on, Community shows the nearest mission, the mission list with its map, the coins and ranking tiles, the station that the person guards and the forum, in Android's order. The header shows the balance in the place of the profile button.
 - Joining needs an explicit command and an account. The wallet shows balance, exchange, limits and movements, and asks before it spends coins. While the program is off, a person with a wallet reads it and nothing else.
 - The position goes only with the photo receipt of a member, with precise location already allowed, and is looked for only while the camera is open (`CoinsPresence`, B-BR-COIN-03, B-BR-LOC-05).
-- "Price sent" replaces the usual message only after the server accepted the price. An answer that comes after the page was left is told once in Community.
+- When the day or the week is full, or during a suspension, the missions stay without an amount in Community, in the list and on the map. Several photos of one station count as one station of the day.
+- "Price sent" replaces the usual message only after the server accepted the price. It asks up to three times within five seconds whether the price is valid (`ContributionValidation`) and names an amount only then. An answer that comes after the page was left is told once in Community.
+- Not ported, because the reason is Android's: the measured marker projection of B-BR-MAP-MISSION-01 (MapKit moves the markers with the map) and the window of the monthly ranking.
 - Pending: the first build and screenshots on GitHub, a real photo with position on an iPhone, VoiceOver, large text and iPad.
 
 ## B-BR-C02 / BUC-C02 — Photo and price review

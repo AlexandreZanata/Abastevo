@@ -42,6 +42,7 @@ final class CoinsLocation: NSObject, CoinsLocating, PresenceFixSource, @preconcu
 
     var canRead: Bool { access.allowsReading }
     var isPrecise: Bool { access == .precise }
+    var canAsk: Bool { access == .undecided }
 
     /// The question of the system, once. A person who answered before changes it in the settings.
     func ask() async {

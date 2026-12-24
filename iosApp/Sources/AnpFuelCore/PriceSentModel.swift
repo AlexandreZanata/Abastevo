@@ -41,8 +41,13 @@ struct PriceSentBefore: Sendable {
 @MainActor
 struct PriceSentReader {
     static let readWait: TimeInterval = 4
+    /// The waits before each question about the validation; all of them take at most `validationWait`.
+    static let validationAsks: [TimeInterval] = [0.7, 1.3, 2]
+    static let validationWait: TimeInterval = 5
 
     let services: CoinsServices
+    /// The server validated one of these rows of the queue.
+    let validated: @MainActor ([String]) async -> Bool
     let sleep: @Sendable (TimeInterval) async -> Void
 
     func before(city: Municipality?) async -> PriceSentBefore {
@@ -73,8 +78,12 @@ struct PriceSentReader {
         )
     }
 
-    /// Compares `before` with the reads after the send.
+    /// Compares `before` with the reads after the send. The server validates a price a moment after it took it, and only
+    /// then does the price count for the goal, the visits and the coins, so the validation is asked first.
     func celebration(_ price: SentPrice, before: PriceSentBefore, stillValidating: Bool) async -> PriceSent? {
+        var stillValidating = stillValidating
+        if stillValidating { stillValidating = await !isValidated(price) }
+        guard !Task.isCancelled else { return nil }
         let missions = services.missions
         var goalAfter: CityGoal?
         var standing: OwnStanding?
@@ -91,6 +100,18 @@ struct PriceSentReader {
         guard let summary = PriceSentSummary(facts, sent: missions.sent()) else { return nil }
         missions.markSent(SentStation(stationId: price.stationId, coins: summary.coins, mission: summary.mission))
         return PriceSent(stationId: price.stationId, stationName: summary.mission?.stationName ?? price.stationName, summary: summary)
+    }
+
+    /// False when the server did not say in time that the price is valid.
+    private func isValidated(_ price: SentPrice) async -> Bool {
+        await within(Self.validationWait) {
+            for wait in Self.validationAsks {
+                await sleep(wait)
+                guard !Task.isCancelled else { return false }
+                if await validated(price.ids) { return true }
+            }
+            return false
+        } ?? false
     }
 
     /// Nil when `read` takes longer.
@@ -178,7 +199,10 @@ public final class PriceSentModel {
     /// `price` is in the queue of the phone, which knows this much about it.
     public func follow(_ price: SentPrice, _ outcome: ContributionOutcome) {
         guard last?.price != price || last?.outcome != outcome else { return }
+        // The queue reads the validation too. What the person already sees stays, unless the price was refused.
+        let isShown = sent != nil && last?.price == price
         last = (price, outcome)
+        if isShown, case .sent = outcome { return }
         step?.cancel()
         switch outcome {
         case .queued(_, let isRetrying):
@@ -247,14 +271,15 @@ public final class LatePriceSent {
     private let outcome: ([String]) -> ContributionOutcome
     @ObservationIgnored private var following: Task<Void, Never>?
 
-    /// `outcome` is what the queue of the phone knows about its rows.
+    /// `outcome` is what the queue of the phone knows about its rows, and `validated` asks the server about them.
     public init(
         _ services: CoinsServices, outcome: @escaping ([String]) -> ContributionOutcome,
+        validated: @escaping @MainActor ([String]) async -> Bool,
         sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
     ) {
         self.services = services
         self.outcome = outcome
-        reader = PriceSentReader(services: services, sleep: sleep)
+        reader = PriceSentReader(services: services, validated: validated, sleep: sleep)
     }
 
     /// What to show now. An old answer is news no more, and another account never sees it.

@@ -9,7 +9,6 @@ struct CommunityCoinsSection: View {
     let tab: CommunityCoinsTab
 
     private var coins: CoinsCenter { host.coins }
-    private var worth: Int { tab.board.coins ?? CoinsPolicy.staleStationCoins }
     private var today: CoinDay { coins.community.today }
 
     var body: some View {
@@ -30,7 +29,7 @@ struct CommunityCoinsSection: View {
     private var hero: some View {
         if let mission = tab.board.hero {
             MissionHeroCard(
-                mission: mission, coins: worth, isNearest: tab.board.heroIsNearest, city: host.selectedMunicipality?.name, today: today
+                mission: mission, coins: tab.board.coins, isNearest: tab.board.heroIsNearest, city: host.selectedMunicipality?.name, today: today
             ) {
                 IosHaptics.lightTap()
                 coins.informPrice(at: mission.stationId)
@@ -71,7 +70,7 @@ struct CommunityCoinsSection: View {
             CoinsCard {
                 ForEach(Array(tab.board.rows.enumerated()), id: \.element.id) { index, mission in
                     if index > 0 { RowDivider() }
-                    MissionRow(mission: mission, coins: worth, today: today) { coins.openMissions(at: mission.stationId) }
+                    MissionRow(mission: mission, coins: tab.board.coins, today: today) { coins.openMissions(at: mission.stationId) }
                 }
             }
         }
@@ -104,7 +103,8 @@ struct MissionHeroCard: View {
     /// The longest official names would push the actions away.
     static let nameLines = 4
     let mission: CommunityMission
-    let coins: Int
+    /// Nil when this person earns no more now.
+    let coins: Int?
     let isNearest: Bool
     let city: String?
     let today: CoinDay
@@ -120,7 +120,7 @@ struct MissionHeroCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 texts
-                if !typeSize.stacksCoins {
+                if let coins, !typeSize.stacksCoins {
                     VStack(spacing: 2) {
                         CoinImage(size: 78)
                         Text("+" + coins.formatted()).font(.coinsNumber).lineLimit(1)
@@ -129,7 +129,7 @@ struct MissionHeroCard: View {
                     .accessibilityLabel(CoinsText.worth(coins))
                 }
             }
-            if typeSize.stacksCoins { WorthBelow(coins: coins) }
+            if let coins, typeSize.stacksCoins { WorthBelow(coins: coins) }
             Button(action: contribute) { IconLabel(title: String(localized: "android.community_hero_cta"), icon: "photo_camera") }
                 .buttonStyle(.heroAction)
                 .accessibilityIdentifier("coins.hero.contribute")
@@ -174,10 +174,10 @@ struct WorthBelow: View {
     }
 }
 
-/// One station that needs a price; opens it on the missions map.
+/// One station that needs a price, with its coins while the person can earn them; opens it on the missions map.
 struct MissionRow: View {
     let mission: CommunityMission
-    let coins: Int
+    let coins: Int?
     let today: CoinDay
     let open: () -> Void
 
@@ -185,7 +185,7 @@ struct MissionRow: View {
         Button(action: open) {
             HStack(spacing: 12) {
                 CoinsRowTexts(title: CoinsText.station(mission), detail: CoinsText.line(mission, today))
-                CoinAmount(worth: coins)
+                if let coins { CoinAmount(worth: coins) }
                 CoinsChevron(isMuted: true)
             }
             .padding(.horizontal, 14)
