@@ -187,8 +187,8 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
                 }
                 PriceRankingStation(
                     stationId = id, amountMilliBrl = amount, collectedOn = collected,
-                    state = row.optString("state", null), ibgeCode = row.optString("ibge_code", null),
-                    name = (row.opt("name") as? String)?.trim()?.ifEmpty { null },
+                    state = row.text("state"), ibgeCode = row.text("ibge_code"),
+                    name = row.text("name"),
                 )
             }
             if (stationRows.map { it.stationId }.distinct().size != stationRows.size) {
@@ -230,6 +230,9 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
             throw PriceRankingUnavailable("ranking refused", e)
         }
     }
+
+    /** Android reads a JSON null as the word "null" with `optString`. */
+    private fun JSONObject.text(key: String): String? = (opt(key) as? String)?.trim()?.ifEmpty { null }
 
     private fun JSONObject.day(key: String): String? = optString(key, "").takeIf(isoDay::matches)
 }

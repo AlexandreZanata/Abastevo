@@ -13,9 +13,15 @@ import com.anpfuel.domain.exploration.OfficialQuery
 import com.anpfuel.domain.exploration.PriceQuery
 import com.anpfuel.domain.exploration.ScenarioCostQuery
 import com.anpfuel.domain.premium.PremiumValidationException
+import com.anpfuel.domain.repository.MunicipalityCatalogRepository
+import com.anpfuel.domain.repository.RankingArea
+import com.anpfuel.domain.repository.RankingPage
+import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.Propulsion
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.math.RoundingMode
 import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,9 +43,15 @@ data class AlternativeView(
     val index: Int,
 )
 
+/** A station and its price, or an area and the mean of its prices. */
 data class RankingRowView(
-    val title: String,
-    val subtitle: String,
+    val amountMilliBrl: Long,
+    /** The unit of the question on the wire: L, M3 or KG_13. */
+    val unit: String,
+    val place: String,
+    val collectedOn: LocalDate? = null,
+    val lowestMilliBrl: Long? = null,
+    val highestMilliBrl: Long? = null,
 )
 
 data class ChargingVehicleChoice(
@@ -81,6 +93,7 @@ class MasterExploreViewModel @Inject constructor(
     private val ranking: GetPriceRankingUseCase,
     private val connectivity: ObserveNetworkConnectivityUseCase,
     private val vehicles: ListVehiclesUseCase,
+    private val catalog: MunicipalityCatalogRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MasterExploreUiState())
@@ -236,16 +249,11 @@ class MasterExploreViewModel @Inject constructor(
         try {
             val page = ranking(query, cursor)
             lastCursor = page.nextCursor
-            val rows = page.stations.map {
-                RankingRowView(
-                    title = it.amountMilliBrl.toString(),
-                    subtitle = listOfNotNull(it.state, it.collectedOn).joinToString(" · "),
-                )
-            }
+            val rows = rows(query, page)
             _uiState.update {
                 it.copy(
                     isLoading = false, rows = rows, revisionId = page.revisionId,
-                    coverageNote = page.generatedAt, empty = rows.isEmpty() && page.areas.isEmpty(),
+                    coverageNote = page.generatedAt, empty = rows.isEmpty(),
                     hasMore = page.nextCursor != null,
                 )
             }
@@ -267,17 +275,39 @@ class MasterExploreViewModel @Inject constructor(
             runCatching {
                 val page = ranking(query, cursor)
                 lastCursor = page.nextCursor
-                val more = page.stations.map {
-                    RankingRowView(
-                        title = it.amountMilliBrl.toString(),
-                        subtitle = listOfNotNull(it.state, it.collectedOn).joinToString(" · "),
-                    )
-                }
+                val more = rows(query, page)
                 _uiState.update { it.copy(isLoadingMore = false, rows = it.rows + more, hasMore = page.nextCursor != null) }
             }.onFailure { error ->
                 _uiState.update { it.copy(isLoadingMore = false, error = error.message ?: error.javaClass.simpleName) }
             }
         }
+    }
+
+    private suspend fun rows(query: PriceQuery, page: RankingPage): List<RankingRowView> {
+        val stations = page.stations.map {
+            RankingRowView(
+                it.amountMilliBrl, query.product.unit, listOfNotNull(it.name, it.state).joinToString(" · "), LocalDate.parse(it.collectedOn),
+            )
+        }
+        val areas = page.areas.mapNotNull { area ->
+            val mean = mean(area) ?: return@mapNotNull null
+            RankingRowView(
+                mean, query.product.unit, place(area), lowestMilliBrl = area.minMilliBrl, highestMilliBrl = area.maxMilliBrl,
+            )
+        }
+        return stations + areas
+    }
+
+    private fun mean(area: RankingArea): Long? {
+        val divisor = area.meanDenominator.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return null
+        return area.meanNumerator.toBigDecimalOrNull()?.divide(divisor, 0, RoundingMode.HALF_UP)?.toLong()
+    }
+
+    private suspend fun place(area: RankingArea): String {
+        val state = BrazilianState.fromAbbreviation(area.state) ?: return area.state
+        if (area.ibgeCode.isEmpty()) return state.displayName
+        val city = catalog.getCatalogMunicipalities(state).firstOrNull { it.ibgeCode == area.ibgeCode }?.municipality
+        return "${city ?: area.ibgeCode} · ${area.state}"
     }
 
     fun dismissError() {
