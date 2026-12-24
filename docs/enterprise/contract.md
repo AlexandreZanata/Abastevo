@@ -11284,7 +11284,8 @@ operator path; it does not enable anything by itself.
   unmarked, so they are told later.
 - **B-BR-EMP-853 — A stored schedule waits for a confirmation.** A report
   schedule runs only when it has a next due instant. Schedules stored before
-  this release have none and stay idle; an ended schedule never has one.
+  this release have none and stay idle; an ended schedule never has one. The
+  confirmation is its owner resuming it, which needs a listed kind and cadence.
 - **BUC-EMP-424 — The question nobody answered.** A fueling of truck 12 looks
   repeated. Fifteen days later nobody took it. Carla, the owner, finds one notice
   saying that one finding waits without a responsible member, opens the findings
@@ -11310,3 +11311,36 @@ operator path; it does not enable anything by itself.
   "Minhas notificações". She reads one and marks it; the menu shows 1. Her tab
   from yesterday receives a notice of a kind added today: it says "Aviso" and the
   other notices are still there.
+- **B-BR-EMP-857 — What can be scheduled.** Three PDF reports: period summary,
+  trip logbook and fueling statement; weekly or monthly. A schedule is due on
+  Monday, or on day 1, at 06:00 in the company time zone. The period summary
+  covers the last complete week (Monday to Sunday) or calendar month. The
+  logbook and the statement take no period: they carry the most recent records at
+  the moment they are produced.
+- **B-BR-EMP-858 — Who manages a schedule.** Creating one needs `rpt.export.run`
+  and the read permission of the report, both for the whole company; the creator
+  owns it. It has 1 to 10 recipients, active members who hold the same rights
+  now; a recipient without them refuses the whole request. A company keeps at
+  most 20 schedules that are not ended. `OWNER` and `ADMIN` see every schedule
+  and may pause or end it; other members see and change their own; only its
+  owner resumes it. While the switch of B-BR-EMP-850 is off, or private storage
+  is absent, nothing is created or resumed and the list says it is off.
+- **B-BR-EMP-859 — A run checks the rights again.** An owner who lost the rights
+  pauses the schedule; the owner and the administrators are told. A recipient
+  who lost them, or left, is skipped and the owner is told. One export job is
+  created per schedule, period and recipient, and a second run of the same
+  period creates none. Runs that were missed give one report, for the last
+  complete period. A recipient whose three open exports leave no room is tried
+  again for 24 hours and then skipped. One pass takes at most 5 schedules of a
+  company and requests at most 100 files. A company that is not `ACTIVE` runs
+  nothing.
+- **B-BR-EMP-860 — The notice waits for the file.** The recipient is told only
+  when the export is `READY`, after their rights are checked once more. A failed
+  or expired export tells nobody that it is ready. A scheduled file expires 24
+  hours after it is ready.
+- **BUC-EMP-426 — The summary every Monday.** Ana schedules the weekly period
+  summary for herself and for Bruno of finance. On Monday at 06:00 two files are
+  produced; each of them is told when their own is ready and downloads it in
+  Exports. Bruno leaves in March: the next Monday only Ana gets a file, and a
+  notice says that one recipient was skipped. The worker was stopped for three
+  weeks in July: one file comes, for the last week.
