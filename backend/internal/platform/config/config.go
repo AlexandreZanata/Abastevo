@@ -309,6 +309,8 @@ type Config struct {
 	// native sign-in route answering provider-unavailable.
 	AppleSignIn  AppleSignInConfig
 	GoogleSignIn GoogleSignInConfig
+	// ConsensusShadow turns the worker's consensus-v3 measurement on.
+	ConsensusShadow bool
 }
 
 // LogValue renders Config for slog without secrets: the DSN never appears,
@@ -801,6 +803,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
 	cfg.RewardedAds = loadRewardedAds(getenv)
+	if cfg.ConsensusShadow, err = loadConsensusShadow(getenv); err != nil {
+		return Config{}, err
+	}
 	cfg.Revendas, err = loadRevendas(getenv)
 	if err != nil {
 		return Config{}, err
