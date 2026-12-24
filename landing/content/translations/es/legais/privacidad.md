@@ -65,6 +65,8 @@ Los nombres, CNPJ, domicilios y coordenadas de las estaciones pueden proceder de
 
 **Notificaciones.** Sirven para los avisos elegidos y las actividades en curso, como la navegación. Puedes cambiar los permisos en la configuración del dispositivo. Algunas funciones dejan de operar si rechazas un permiso necesario. La consulta pública y la selección manual de ciudad siguen disponibles.
 
+**Radar de precio de la ciudad.** Al crear un radar de precio, la aplicación consulta periódicamente en la API los precios de la ciudad y el combustible elegidos, sin enviar la cuenta, la ubicación ni el límite de precio. Los radares quedan en el dispositivo y puedes eliminarlos en Notificaciones.
+
 **Aviso de nueva semana de la ANP.** En la aplicación de Play Store, mientras las notificaciones estén permitidas, el dispositivo se une a un canal de Firebase Cloud Messaging (Google) que solo informa que salió una nueva semana de precios. La aplicación descarga entonces los precios y decide en el dispositivo si hay una alerta que mostrar. Para entregar el aviso, Google asigna al dispositivo un identificador de mensajería y un identificador de instalación de Firebase. Quedan entre el dispositivo y Google: Abastevo no los recibe ni los vincula a tu cuenta, ciudad o vehículo. Cuando las notificaciones dejan de estar permitidas, la aplicación sale del canal y borra el identificador de mensajería.
 
 ## 4. Fotos, OCR y entrenamiento de modelos

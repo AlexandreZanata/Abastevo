@@ -65,6 +65,8 @@ Public sources, including ANP, RFB/OpenCNPJ, IBGE and OpenStreetMap, can supply 
 
 **Notifications.** They cover alerts you choose and activities in progress, such as navigation. You can change permissions in device settings. Features that need a refused permission may stop working. Public searches and manual city selection remain available.
 
+**City price radar.** When you create a price radar, the app regularly asks the API for the prices of the city and fuel you chose, without sending your account, your location or your price limit. The radars stay on the device and you can remove them in Notifications.
+
 **New ANP week notice.** In the Play Store app, while notifications are allowed, the device joins a Firebase Cloud Messaging (Google) channel that only says a new price week is out. The app then downloads the prices and decides on the device whether there is an alert to show. To deliver the notice, Google assigns the device a messaging identifier and a Firebase installation identifier. They stay between the device and Google: Abastevo does not receive them or link them to your account, city or vehicle. When notifications are no longer allowed, the app leaves the channel and deletes the messaging identifier.
 
 ## 4. Photos, OCR and model training
