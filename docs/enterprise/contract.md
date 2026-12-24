@@ -11352,3 +11352,32 @@ operator path; it does not enable anything by itself.
   Exports. Bruno leaves in March: the next Monday only Ana gets a file, and a
   notice says that one recipient was skipped. The worker was stopped for three
   weeks in July: one file comes, for the last week.
+
+## Operator recovery of dead closure and Data watch jobs (2026-12-24)
+
+A dead closure job leaves an archived company that never closes. A dead Data
+watch job ends that watch's chain, because only a finished run schedules the
+next one.
+
+- **B-BR-EMP-862 — Recovery is scoped, named and limited to two kinds.** The
+  operator command `ops jobs replay-dead` takes one job, the company it
+  belongs to, a canonical operator UUID and one closed reason
+  (`cause_fixed`, `database_fixed`, `config_fixed`). It accepts only
+  `org.lifecycle.close` and `org_data_watch`. A job of another company
+  answers exactly like a missing one. It runs on the runtime login.
+- **B-BR-EMP-863 — Rights are rechecked before the job goes back.** A closure
+  is replayed only while its own request is still pending for this job, its
+  date has passed, the company can still close and no trip or agreement is
+  open. A watch is replayed only while the watch is active and still expects
+  this run, the company is active with the Data capability and a current Data
+  plan, and the owner is an active member who may still read Data. A refusal
+  changes nothing. The handler checks again when it runs.
+- **B-BR-EMP-864 — One death is replayed once, with a record.** The job keeps
+  its identity and gets a fresh attempt budget. In the same transaction the
+  company audit log receives `org.lifecycle.closure_replayed` or
+  `data.watch.replayed` with the operator and the reason. Repeating the
+  command, or two operators at once, changes the job once and records once.
+- **BUC-EMP-427 — Recover after the fix.** The operator reads `ops jobs
+  dead`, fixes the cause and replays the closure of one company. The worker
+  closes it. A request that was cancelled meanwhile is refused, and the
+  operator acknowledges that job instead.

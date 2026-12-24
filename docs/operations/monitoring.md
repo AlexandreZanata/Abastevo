@@ -283,6 +283,19 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
   append-only) records the job, its lease token, kind, reason, operator and
   time; the job row stays dead and replayable. The lease token pins one
   death: a replayed job that dies again counts and pages again.
+- A dead company closure (`org.lifecycle.close`) or Data watch
+  (`org_data_watch`) has its own checked replay
+  ([B-BR-EMP-862..864](../enterprise/contract.md)). `jobs dead` prints the
+  company ID of these two kinds in its last column:
+
+  ```sh
+  kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
+    /ops jobs replay-dead --org <uuid> --operator <uuid> --reason cause_fixed <job-uuid>
+  ```
+
+  Reasons are `cause_fixed`, `database_fixed` and `config_fixed`. A refusal
+  names what no longer holds and changes nothing. A cancelled closure or an
+  ended watch is acknowledged instead.
 - Always acknowledge a dead `moderation-applied` job. The kind has no handler
   and is no longer enqueued; the decision it names is already complete in
   `moderation_actions`.
