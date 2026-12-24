@@ -292,6 +292,9 @@ type Config struct {
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
 	Push PushConfig
+	// AlertEvaluationEnabled lets the worker evaluate and dispatch saved price
+	// alerts (B-BR-PR37); off by default.
+	AlertEvaluationEnabled bool
 	// AdminKeyHashes are the accepted lowercase SHA-256 digests (current
 	// plus optional rotation value). Empty keeps the admin routes unmounted.
 	// AdminOrigin must exactly match the browser Origin for non-GET admin
@@ -328,6 +331,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("usage_db_configured", c.UsageDatabaseURL != ""),
 		slog.Bool("admin_configured", len(c.AdminKeyHashes) > 0),
 		slog.Bool("forum_enabled", c.ForumEnabled),
+		slog.Bool("alert_evaluation_enabled", c.AlertEvaluationEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
@@ -564,6 +568,11 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		cfg.EnterpriseMeterPlausibility = enabled
 	}
 
+	alerts, err := loadAlertEvaluation(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.AlertEvaluationEnabled = alerts
 	cfg.PriceRankingEnabled = true
 	if raw, present := getenv(keyPriceRankingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)

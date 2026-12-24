@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activeOwner = `-- name: ActiveOwner :one
+SELECT id FROM accounts WHERE id=$1::uuid AND status='active'
+`
+
+func (q *Queries) ActiveOwner(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, activeOwner, accountID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const claimSlot = `-- name: ClaimSlot :one
 INSERT INTO subscription_verification_slots(token_digest,generation,account_id,operation_id,lease_until)
 VALUES($1,1,$2,$3,clock_timestamp()+interval '20 seconds')

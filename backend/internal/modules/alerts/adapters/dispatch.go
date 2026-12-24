@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/alerts"
@@ -19,31 +20,22 @@ func (s *Store) Dispatch(ctx context.Context, now time.Time, limit int) (applica
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	tx, err := s.Pool.Begin(ctx)
-	if err != nil {
-		return application.DispatchResult{}, errUnavailable()
-	}
-	defer rollback(tx)
-	query := q.New(tx)
-	rows, err := query.DueInbox(ctx, int32(limit))
+	rows, err := q.New(s.Pool).DueInbox(ctx, q.DueInboxParams{Now: pgTimestamptz(now), RowLimit: int32(limit)})
 	if err != nil {
 		return application.DispatchResult{}, errUnavailable()
 	}
 	result := application.DispatchResult{}
 	for _, row := range rows {
-		switch outcome, err := s.dispatchOne(ctx, tx, query, row, now); {
+		switch outcome, err := s.dispatchOne(ctx, row, now); {
 		case err != nil:
 			return result, err
 		case outcome == "dispatched":
 			result.Dispatched++
 		case outcome == "dropped" || outcome == "unknown":
 			result.Dropped++
-		default:
+		case outcome != "":
 			result.Skipped++
 		}
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return application.DispatchResult{}, errUnavailable()
 	}
 	return result, nil
 }
@@ -54,167 +46,219 @@ type dispatchCandidate struct {
 	Source       string `json:"source"`
 	StationID    string `json:"station_id"`
 	PriceID      string `json:"price_id"`
+	Fuel         string `json:"fuel"`
+	Unit         string `json:"unit"`
+	Condition    string `json:"condition"`
+	Qualifier    string `json:"qualifier"`
 	Milli        int64  `json:"milli"`
 	At           string `json:"at"`
+	Ended        bool   `json:"ended"`
 }
 
-func (s *Store) dispatchOne(ctx context.Context, tx pgx.Tx, query *q.Queries, row q.DueInboxRow, now time.Time) (string, error) {
-	accountID := idString(row.AccountID)
-	var candidate dispatchCandidate
-	if json.Unmarshal(row.Payload, &candidate) != nil || candidate.RuleID == "" {
-		return s.markInbox(ctx, query, accountID, row.InboxID, row.Payload, "unknown")
-	}
-	rule, err := query.GetRule(ctx, q.GetRuleParams{AccountID: uid(accountID), RuleID: uid(candidate.RuleID)})
+// lapsedRetry is how long a candidate of a lapsed subscription waits.
+const lapsedRetry = time.Hour
+
+// dispatchOne settles one due candidate in its own transaction: it is
+// dispatched, dropped, or given a later due time so that it holds nothing back
+// (B-BR-PR33). The locks are taken as everywhere else: account, rule, item. An
+// empty outcome means another run settled it first.
+func (s *Store) dispatchOne(ctx context.Context, due q.DueInboxRow, now time.Time) (string, error) {
+	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return s.markInbox(ctx, query, accountID, row.InboxID, row.Payload, "dropped")
-		}
 		return "", errUnavailable()
 	}
-	if rule.Deleted || !rule.Enabled {
-		return s.markInbox(ctx, query, accountID, row.InboxID, row.Payload, "dropped")
+	defer rollback(tx)
+	outcome, err := s.settle(ctx, tx, q.New(tx), due, now)
+	if err != nil {
+		return "", err
 	}
-	if candidate.RuleRevision != rule.Revision {
-		return s.markInbox(ctx, query, accountID, row.InboxID, row.Payload, "dropped")
+	if err = tx.Commit(ctx); err != nil {
+		return "", errUnavailable()
 	}
-	if s.Paid != nil {
-		if err = s.Paid(ctx, tx, accountID); err != nil {
-			return "skipped", nil
+	return outcome, nil
+}
+
+func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.DueInboxRow, now time.Time) (string, error) {
+	accountID := idString(due.AccountID)
+	var candidate dispatchCandidate
+	readable := json.Unmarshal(due.Payload, &candidate) == nil && candidate.RuleID != ""
+	expired := !now.Before(due.CreatedAt.Time.Add(alertsdomain.CandidateTTL))
+	var lapsed error
+	var rule q.GetRuleRow
+	found := false
+	if readable && !expired {
+		if s.Paid != nil {
+			lapsed = s.Paid(ctx, tx, accountID)
 		}
+		var err error
+		rule, err = query.GetRule(ctx, q.GetRuleParams{AccountID: due.AccountID, RuleID: uid(candidate.RuleID)})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return "", errUnavailable()
+		}
+		found = err == nil
+	}
+	locked, err := query.LockDueInbox(ctx, q.LockDueInboxParams{AccountID: due.AccountID, InboxID: due.InboxID, Now: pgTimestamptz(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", errUnavailable()
+	}
+	row := q.DueInboxRow(locked)
+	// Evaluation may have ended it since it was listed; this read is locked.
+	var current dispatchCandidate
+	ended := json.Unmarshal(row.Payload, &current) == nil && current.Ended
+	mark := func(status string) (string, error) {
+		return s.markInbox(ctx, query, row, status, now)
+	}
+	// A candidate revived since it was listed is looked at again later.
+	expires := row.CreatedAt.Time.Add(alertsdomain.CandidateTTL)
+	switch {
+	case !now.Before(expires):
+		return mark("dropped")
+	case !readable:
+		return mark("unknown")
+	case ended:
+		return mark("dropped")
+	case expired:
+		return "", nil
+	// Switching a rule off and on moves its revision but not its content.
+	case !found || rule.Deleted || !rule.Enabled || candidate.RuleRevision < rule.ContentRevision:
+		return mark("dropped")
+	}
+	// A waiting candidate comes back no later than its expiry.
+	wait := func(until time.Time) (string, error) {
+		if until.After(expires) {
+			until = expires
+		}
+		n, err := query.DeferInbox(ctx, q.DeferInboxParams{AccountID: row.AccountID, InboxID: row.InboxID, DueAt: pgTimestamptz(until)})
+		if err != nil || n == 0 {
+			return "", errUnavailable()
+		}
+		return "skipped", nil
+	}
+	if lapsed != nil {
+		return wait(now.Add(lapsedRetry))
 	}
 	parsed, _, err := parseRule(rule.Payload)
 	if err != nil {
-		return s.markInbox(ctx, query, accountID, row.InboxID, row.Payload, "unknown")
+		return mark("unknown")
 	}
-	if !inDispatchWindow(parsed, now) {
-		return "skipped", nil
-	}
-	if cooled, err := s.inCooldown(ctx, query, accountID, candidate.RuleID, parsed, now); err != nil {
+	cooled, err := s.cooledUntil(ctx, query, accountID, candidate.RuleID, parsed)
+	if err != nil {
 		return "", err
-	} else if cooled {
-		return "skipped", nil
 	}
-	if fresh, err := s.recheckPrice(ctx, query, parsed, candidate, now); err != nil {
+	open := dispatchWindow(parsed)
+	if now.Before(cooled) || !open(now) {
+		from := now.Add(time.Minute).Truncate(time.Minute)
+		if cooled.After(now) {
+			from = cooled
+			// The cooldown outlives the candidate: it goes now, so that a later
+			// pass can create it again in time for its window.
+			if !nextOpen(open, from, expires).Before(expires) {
+				return mark("dropped")
+			}
+		}
+		return wait(nextOpen(open, from, expires))
+	}
+	if matches, err := s.recheck(ctx, query, parsed, candidate, now); err != nil {
 		return "", err
-	} else if !fresh {
-		return s.markInbox(ctx, query, accountID, row.InboxID, row.Payload, "dropped")
+	} else if !matches {
+		return mark("dropped")
 	}
-	return s.markInbox(ctx, query, accountID, row.InboxID, row.Payload, "dispatched")
+	return mark("dispatched")
 }
 
-func (s *Store) markInbox(ctx context.Context, query *q.Queries, accountID string, inboxID pgtype.UUID, payload []byte, status string) (string, error) {
+func (s *Store) markInbox(ctx context.Context, query *q.Queries, row q.DueInboxRow, status string, now time.Time) (string, error) {
 	var documented map[string]any
-	if json.Unmarshal(payload, &documented) != nil {
+	if json.Unmarshal(row.Payload, &documented) != nil {
 		documented = map[string]any{}
 	}
 	documented["dispatch_status"] = status
 	recorded, _ := json.Marshal(documented)
-	n, err := query.MarkInbox(ctx, q.MarkInboxParams{AccountID: uid(accountID), InboxID: inboxID, Status: status, Payload: recorded})
+	var dispatchedAt pgtype.Timestamptz
+	if status == "dispatched" {
+		dispatchedAt = pgTimestamptz(now)
+	}
+	n, err := query.MarkInbox(ctx, q.MarkInboxParams{AccountID: row.AccountID, InboxID: row.InboxID, Status: status, Payload: recorded, DispatchedAt: dispatchedAt})
 	if err != nil || n == 0 {
 		return "", errUnavailable()
 	}
 	return status, nil
 }
 
-func inDispatchWindow(rule alertsdomain.Rule, now time.Time) bool {
-	loc, err := time.LoadLocation(rule.Schedule.Timezone)
+// dispatchWindow tells whether an instant is inside the delivery days and
+// window of the rule and outside its quiet hours. An unreadable schedule is
+// never open.
+func dispatchWindow(rule alertsdomain.Rule) func(time.Time) bool {
+	schedule := rule.Schedule
+	loc, err := alertsdomain.Location(schedule.Timezone)
 	if err != nil {
-		return false
+		return func(time.Time) bool { return false }
 	}
-	local := now.In(loc)
-	weekday := int(local.Weekday())
-	dayOK := false
-	for _, d := range rule.Schedule.Days {
-		if d == weekday {
-			dayOK = true
+	return func(at time.Time) bool {
+		local := at.In(loc)
+		if !slices.Contains(schedule.Days, int(local.Weekday())) {
+			return false
 		}
+		minute := local.Hour()*60 + local.Minute()
+		inside, err := alertsdomain.WindowContains(minute, schedule.WindowStart, schedule.WindowEnd)
+		if err != nil || !inside {
+			return false
+		}
+		if schedule.QuietStart == schedule.QuietEnd {
+			return true
+		}
+		quiet, err := alertsdomain.WindowContains(minute, schedule.QuietStart, schedule.QuietEnd)
+		return err == nil && !quiet
 	}
-	if !dayOK {
-		return false
-	}
-	inside, err := alertsdomain.WindowContains(local.Hour()*60+local.Minute(), rule.Schedule.WindowStart, rule.Schedule.WindowEnd)
-	if err != nil || !inside {
-		return false
-	}
-	quietStart, quietEnd, err := quietBounds(rule.Schedule.QuietStart, rule.Schedule.QuietEnd)
-	if err != nil {
-		return false
-	}
-	quiet, err := alertsdomain.WindowContains(local.Hour()*60+local.Minute(), rule.Schedule.QuietStart, rule.Schedule.QuietEnd)
-	if err != nil {
-		return false
-	}
-	return quietStart == quietEnd || !quiet
 }
 
-func quietBounds(start, end string) (int, int, error) {
-	parse := func(s string) (int, error) {
-		if len(s) != 5 || s[2] != ':' {
-			return 0, errInvalid()
+// nextOpen is the first whole minute from "from" at which the window is open, or
+// "until" if there is none before it. At most one day is walked.
+func nextOpen(open func(time.Time) bool, from, until time.Time) time.Time {
+	for at := from; at.Before(until); at = at.Truncate(time.Minute).Add(time.Minute) {
+		if open(at) {
+			return at
 		}
-		hour, minute := 0, 0
-		for _, r := range s[:2] {
-			if r < '0' || r > '9' {
-				return 0, errInvalid()
-			}
-			hour = hour*10 + int(r-'0')
-		}
-		for _, r := range s[3:] {
-			if r < '0' || r > '9' {
-				return 0, errInvalid()
-			}
-			minute = minute*10 + int(r-'0')
-		}
-		if hour > 23 || minute > 59 {
-			return 0, errInvalid()
-		}
-		return hour*60 + minute, nil
 	}
-	from, err := parse(start)
-	if err != nil {
-		return 0, 0, err
-	}
-	to, err := parse(end)
-	if err != nil {
-		return 0, 0, err
-	}
-	return from, to, nil
+	return until
 }
 
-func (s *Store) inCooldown(ctx context.Context, query *q.Queries, accountID, ruleID string, rule alertsdomain.Rule, now time.Time) (bool, error) {
+// cooledUntil is when the rule may dispatch again; zero if it may now.
+func (s *Store) cooledUntil(ctx context.Context, query *q.Queries, accountID, ruleID string, rule alertsdomain.Rule) (time.Time, error) {
 	if rule.Schedule.CooldownHours <= 0 {
-		return false, nil
+		return time.Time{}, nil
 	}
 	last, err := query.LastDispatch(ctx, q.LastDispatchParams{AccountID: uid(accountID), RuleID: uid(ruleID)})
 	if err != nil {
-		return false, errUnavailable()
+		return time.Time{}, errUnavailable()
 	}
-	return last.Valid && now.Sub(last.Time) < time.Duration(rule.Schedule.CooldownHours)*time.Hour, nil
+	if !last.Valid {
+		return time.Time{}, nil
+	}
+	return last.Time.Add(time.Duration(rule.Schedule.CooldownHours) * time.Hour), nil
 }
 
-func (s *Store) recheckPrice(ctx context.Context, query *q.Queries, rule alertsdomain.Rule, candidate dispatchCandidate, now time.Time) (bool, error) {
-	for _, p := range rule.Predicates {
-		if string(p.Source) != candidate.Source {
+// recheck evaluates the rule again on the candidate's station: the same price
+// must still be the public one and the rule, baseline included, must still
+// match it (B-BR-PR22).
+func (s *Store) recheck(ctx context.Context, query *q.Queries, rule alertsdomain.Rule, candidate dispatchCandidate, now time.Time) (bool, error) {
+	for _, key := range priceKeys(rule) {
+		if string(key.source) != candidate.Source || string(key.fuel) != candidate.Fuel || string(key.unit) != candidate.Unit || string(key.condition) != candidate.Condition {
 			continue
 		}
-		if candidate.Source == "official" {
-			rows, err := query.OfficialPrices(ctx, q.OfficialPricesParams{Column1: []pgtype.UUID{uid(candidate.StationID)}, FuelProduct: string(p.Fuel), Unit: string(p.Unit), CollectedOn: pgDate(now.AddDate(0, 0, -8)), Limit: 100})
-			if err != nil {
-				return false, errUnavailable()
-			}
-			for _, row := range rows {
-				if idString(row.ID) == candidate.PriceID {
-					return true, nil
-				}
-			}
-			continue
-		}
-		rows, err := query.CommunityPrices(ctx, q.CommunityPricesParams{Column1: []pgtype.UUID{uid(candidate.StationID)}, FuelProduct: string(p.Fuel), Unit: string(p.Unit), ReceivedAt: pgTimestamptz(now.Add(-24 * time.Hour)), Limit: 100})
+		prices, err := s.snapshotPrices(ctx, query, key, []pgtype.UUID{uid(candidate.StationID)}, now)
 		if err != nil {
-			return false, errUnavailable()
+			return false, err
 		}
-		for _, row := range rows {
-			if idString(row.ID) == candidate.PriceID {
+		for _, price := range prices {
+			// A republished row is the same price; another survey date is not.
+			if price.Qualifier != candidate.Qualifier || price.Price.Milli != candidate.Milli ||
+				(key.source == alertsdomain.Official && price.Price.At.Format(time.RFC3339) != candidate.At) {
+				continue
+			}
+			if matched, _ := alertsdomain.Evaluate(rule, price.Price, price.baseline, now, nil); matched {
 				return true, nil
 			}
 		}

@@ -231,6 +231,10 @@ func TestJourneyFullBackend(t *testing.T) {
 	if _, err := pool.Exec(ctx, "INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version) SELECT $1,id,1,'VALIDATED','v1' FROM community_observations WHERE client_submission_id='synthetic-journey'", newid(t)); err != nil {
 		t.Fatal(err)
 	}
+	// Alerts read the public current price, not the raw report (B-BR-PR30).
+	if _, err := pool.Exec(ctx, "INSERT INTO community_current_prices(station_id,fuel_product,unit,condition_kind,qualifier_key,amount_milli_brl,availability,representative_observation_id,anchor_received_at,expires_at,algorithm_version,policy_config_version) SELECT station_id,fuel_product,unit,condition_kind,qualifier_key,amount_milli_brl,'AVAILABLE',id,received_at,received_at+interval '48 hours','v1','v1' FROM community_observations WHERE client_submission_id='synthetic-journey'"); err != nil {
+		t.Fatal(err)
+	}
 	evaluated, err := alertsStore.Evaluate(ctx, owner.AccountID, ruleID, "", 100, now)
 	if err != nil || evaluated.Candidates != 1 {
 		t.Fatalf("evaluate %+v %v", evaluated, err)

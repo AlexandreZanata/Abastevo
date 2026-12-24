@@ -2,6 +2,9 @@
 -- name: LockOwner :one
 SELECT id FROM accounts WHERE id=sqlc.arg(account_id)::uuid AND status='active' FOR UPDATE;
 
+-- name: ActiveOwner :one
+SELECT id FROM accounts WHERE id=sqlc.arg(account_id)::uuid AND status='active';
+
 -- name: LockSession :one
 SELECT id FROM account_session_families
 WHERE id=sqlc.arg(family_id)::uuid AND account_id=sqlc.arg(account_id)::uuid
