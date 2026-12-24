@@ -55,6 +55,7 @@ func validNativeKind(kind string) bool {
 		"quality-enforcement-import", "quality-enforcement-discovery",
 		"enterprise-export-build", "enterprise-portal-refresh",
 		"org-export-build", "org-export-cleanup", "org-document-safety",
+		"alerts-evaluate",
 		officialjobs.HistoryImportKind:
 		return true
 	}

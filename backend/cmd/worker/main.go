@@ -32,6 +32,7 @@ import (
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
+	alertsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters/jobs"
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
 	communityjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters/jobs"
 	communityapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
@@ -1209,6 +1210,15 @@ func run() error {
 		handlers[handler.Kind()] = handler
 		nativeKinds = append(nativeKinds, handler.Kind())
 	}
+	// B-BR-PR37: saved price alerts, on their own slot while switched on.
+	alertCapability := premiumStore.RequireAdminCapability
+	if premiumService.Configured() {
+		alertCapability = premiumStore.RequireCapability
+	}
+	registerAlerts(handlers, cfg.AlertEvaluationEnabled, raw, alertEntitlement(alertCapability), logger)
+	if cfg.AlertEvaluationEnabled {
+		nativeKinds = append(nativeKinds, alertsjobs.EvaluateKind)
+	}
 	weekNotice, weekNoticeSchedule := weekNoticeSetup(cfg, raw, logger)
 	if weekNotice != nil {
 		handlers[weekNotice.Kind()] = weekNotice
@@ -1220,7 +1230,7 @@ func run() error {
 	for _, dispatcher := range dispatchers {
 		dispatcher.Log = logger
 	}
-	scheduler := jobs.NewScheduler(raw, []jobs.Schedule{
+	scheduler := jobs.NewScheduler(raw, append(alertSchedules(cfg.AlertEvaluationEnabled), []jobs.Schedule{
 		weekNoticeSchedule,
 		{
 			Name: "anp-discovery-daily", Kind: "anp-discovery", Version: 1,
@@ -1318,7 +1328,7 @@ func run() error {
 			Interval: time.Minute, Enabled: true,
 			Build: func(string) map[string]any { return map[string]any{"version": 1} },
 		},
-	})
+	}...))
 	if err := scheduler.Validate(); err != nil {
 		return err
 	}

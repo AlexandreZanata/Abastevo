@@ -195,7 +195,8 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`.
 - Feature switches: `ANPFUEL_STATION_CLAIMS_ENABLED` (requests to represent a
   station, needs R2), `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
-  `ANPFUEL_ANP_DISCOVERY_ENABLED`,
+  `ANPFUEL_ANP_DISCOVERY_ENABLED`, `ANPFUEL_ALERT_EVALUATION_ENABLED` (worker,
+  default false),
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
   the database),
