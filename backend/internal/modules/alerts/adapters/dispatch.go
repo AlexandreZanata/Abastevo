@@ -152,6 +152,11 @@ func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.D
 		from := now.Add(time.Minute).Truncate(time.Minute)
 		if cooled.After(now) {
 			from = cooled
+			// The cooldown outlives the candidate: it goes now, so that a later
+			// pass can create it again in time for its window.
+			if !nextOpen(open, from, expires).Before(expires) {
+				return mark("dropped")
+			}
 		}
 		return wait(nextOpen(open, from, expires))
 	}

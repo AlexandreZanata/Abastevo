@@ -5,6 +5,7 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"testing"
 	"time"
 
@@ -277,4 +278,19 @@ func TestEvaluatePagesStationsAndRepeatsForANewRevision(t *testing.T) {
 	if err != nil || again.Candidates != 3 {
 		t.Fatalf("edited rule %+v %v", again, err)
 	}
+}
+
+// withSchedule replaces the given schedule fields of a rule payload.
+func withSchedule(t *testing.T, raw json.RawMessage, fields map[string]any) json.RawMessage {
+	t.Helper()
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	maps.Copy(payload["schedule"].(map[string]any), fields)
+	out, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

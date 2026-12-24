@@ -97,7 +97,12 @@ func (s *Store) readMatches(ctx context.Context, accountID, ruleID, afterStation
 	if err != nil {
 		return nil, "", err
 	}
-	found.cooling = now.Before(cooled)
+	// The cooldown is judged at the next instant the rule may deliver, not at
+	// this one: it may end before the window closes (B-BR-PR33).
+	if cooled.After(now) {
+		limit := now.Add(alertsdomain.DueLookahead)
+		found.cooling = !nextOpen(dispatchWindow(rule), cooled, limit).Before(limit)
+	}
 	for _, key := range priceKeys(rule) {
 		prices, err := s.snapshotPrices(ctx, query, key, stationIDs, now)
 		if err != nil {
