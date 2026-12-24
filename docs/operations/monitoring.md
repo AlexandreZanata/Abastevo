@@ -300,19 +300,16 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
   Reasons are `cause_fixed`, `database_fixed` and `config_fixed`. A refusal
   names what no longer holds and changes nothing. A cancelled closure or an
   ended watch is acknowledged instead.
-- After a rollback to a release without price alerts, scheduled company work
-  or the account export, acknowledge the dead `alerts-evaluate`,
-  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule` and
-  `account-export-build` jobs: the older worker parks them as `unknown kind`.
-  The first four are queued again by the next release, and an export request
-  left open reads as `FAILED` after one hour and no longer blocks a new one.
 - Always acknowledge a dead `moderation-applied` job. The kind has no handler
   and is no longer enqueued; the decision it names is already complete in
   `moderation_actions`.
-- After a rollback, the previous worker fails the kinds it does not know as
+- After a rollback, the older worker fails the kinds it does not know as
   `unknown kind`, so they can park as dead and page. Acknowledge
-  `coins-sweep` and `account-erasure-survivors`: their schedules queue a new
-  job after the next release. Keep `coins-visit` and replay it once a worker
+  `coins-sweep`, `account-erasure-survivors`, `alerts-evaluate`,
+  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule` and
+  `account-export-build`: the scheduled kinds are queued again by the next
+  release, and an export request left open reads as `FAILED` after one hour and
+  no longer blocks a new one. Keep `coins-visit` and replay it once a worker
   that knows it is back, within 24 hours of the photo, before its receipt is
   deleted.
 - Re-running `ack-dead` on an acknowledged death is a no-op (`already
