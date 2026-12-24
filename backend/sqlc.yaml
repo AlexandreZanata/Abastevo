@@ -553,6 +553,7 @@ sql:
       - db/migrations/000002_directory.sql
       - db/migrations/000003_official.sql
       - db/migrations/000008_community.sql
+      - db/migrations/000014_trust.sql
       - db/migrations/000015_community_projection.sql
       - db/migrations/000020_accounts.sql
       - db/migrations/000054_community_helpfulness.sql

@@ -91,6 +91,7 @@ LEFT JOIN LATERAL (
   AND h.hidden_at IS NULL AND h.deleted_at IS NULL
   AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
   AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+  AND NOT EXISTS (SELECT 1 FROM trust_current t WHERE t.contributor_ref=h.contributor_ref AND t.tier='BLOCKED')
  ORDER BY h.received_at DESC,h.id LIMIT 1
 ) b ON true
 LEFT JOIN LATERAL (
@@ -102,6 +103,7 @@ LEFT JOIN LATERAL (
   AND h.hidden_at IS NULL AND h.deleted_at IS NULL
   AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
   AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+  AND NOT EXISTS (SELECT 1 FROM trust_current t WHERE t.contributor_ref=h.contributor_ref AND t.tier='BLOCKED')
 ) low ON true
 WHERE p.station_id=ANY(sqlc.arg(stations)::uuid[]) AND p.fuel_product=sqlc.arg(fuel_product) AND p.unit=sqlc.arg(unit) AND p.condition_kind=sqlc.arg(condition_kind)
  AND p.availability='AVAILABLE' AND p.amount_milli_brl IS NOT NULL
@@ -165,6 +167,7 @@ WITH seen AS (
   AND h.received_at>sqlc.arg(since)::timestamptz AND h.received_at<=sqlc.arg(now)::timestamptz
   AND h.hidden_at IS NULL AND h.deleted_at IS NULL
   AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM trust_current t WHERE t.contributor_ref=h.contributor_ref AND t.tier='BLOCKED')
 )
 SELECT COALESCE(bool_and(COALESCE(g.gap<=make_interval(hours => sqlc.arg(window_hours)::int),true)),true)::boolean
 FROM (SELECT at-lag(at) OVER (ORDER BY at) AS gap FROM seen) g;
