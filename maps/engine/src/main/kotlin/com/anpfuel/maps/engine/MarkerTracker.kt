@@ -42,6 +42,9 @@ private const val ANSWER_TOLERANCE_PX = 0.05
 /** How far, in pixels, a chosen place may rest from its anchor. */
 private const val LANDED_PX = 8.0
 
+/** A finger that is not heard of for this long after another one left the map may have left a marker, which keeps its end. */
+private const val LAST_FINGER_MS = 2_000L
+
 /** First wait for a centring that does not come, and how often it is asked again. */
 private const val MISSED_MS = 1_000L
 private const val MISSED_ASKS = 3
@@ -93,6 +96,9 @@ class MarkerTracker(private val visualScale: Double = 1.35, private val scrollDo
     private var view: MapLiveView? = null
     private var finger = false
 
+    /** When one of two fingers left and nothing came after it. */
+    private var otherLeftAt: Long? = null
+
     /** Null while the camera moves, until it is measured. */
     private var pixel: Vector? = null
     private var shown = false
@@ -124,14 +130,15 @@ class MarkerTracker(private val visualScale: Double = 1.35, private val scrollDo
 
     /** One touch, before the engine handles it. */
     fun touch(touch: MapSurfaceTouch) {
+        otherLeftAt = null
         when (touch.action) {
             MapSurfaceTouch.Action.DOWN -> {
                 finger = true
                 wanted = null
             }
-            MapSurfaceTouch.Action.UP -> if (touch.points.size == 1) finger = false
+            MapSurfaceTouch.Action.UP -> if (touch.points.size == 1) finger = false else otherLeftAt = touch.timeMillis
             MapSurfaceTouch.Action.CANCEL -> finger = false
-            MapSurfaceTouch.Action.MOVE -> Unit
+            MapSurfaceTouch.Action.MOVE -> finger = true
         }
         forget()
     }
@@ -148,6 +155,12 @@ class MarkerTracker(private val visualScale: Double = 1.35, private val scrollDo
         if (sent || moved && measure == null) forget()
         wanted?.let { if (it.epoch == null) it.epoch = live.epoch else if (it.epoch != live.epoch) wanted = null }
 
+        otherLeftAt?.let {
+            if (now - it >= LAST_FINGER_MS) {
+                otherLeftAt = null
+                finger = false
+            }
+        }
         if (moved) stillFrames = 0
         if (stillFrames++ == 0) stillSince = now
         if (pixel == null && !finger) measure(live.center.vector(), moved, now)

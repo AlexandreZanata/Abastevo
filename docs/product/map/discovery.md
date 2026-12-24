@@ -170,6 +170,9 @@ another engine. It exists only while the Abastevo Coins program answers.
   The last two answers must agree within 0.05 pixel, which no other movement does;
   otherwise it tries again, with other steps and after a longer rest. An engine
   that gives no answer is asked about every 20 seconds.
+- A finger on a marker belongs to the marker, so after a gesture of two fingers
+  the map may never hear the last one leave. Two seconds after the first one left,
+  without another touch, the map counts as free.
 - Limits. The markers come back about 0.5 seconds after the map rests, and later
   on a phone that draws slowly. A map that never rests has none. The engine
   reports no move below 0.00001 degree, so a marker may be 1 metre off. When the

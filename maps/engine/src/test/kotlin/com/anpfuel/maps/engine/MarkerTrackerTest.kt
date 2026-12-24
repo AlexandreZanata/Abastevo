@@ -322,6 +322,36 @@ class MarkerTrackerTest {
     }
 
     @Test
+    fun `a finger that ends on a marker does not hide the markers for ever`() {
+        val engine = Engine()
+        engine.settle()
+        // The second finger is on a marker, so the map hears the first one leave and never the last one.
+        engine.touch(DOWN, MapPixel(400.0, 700.0))
+        engine.touch(DOWN, MapPixel(400.0, 700.0), MapPixel(700.0, 700.0))
+        engine.touch(MOVE, MapPixel(300.0, 700.0), MapPixel(700.0, 700.0)) { engine.camera = engine.camera.turned(middle, 1.4, 0.0) }
+        engine.touch(UP, MapPixel(300.0, 700.0), MapPixel(700.0, 700.0))
+        assertFalse(engine.run(100), "the other finger may still be there")
+        assertTrue(engine.untilShown() < 80)
+        engine.assertAtRest()
+    }
+
+    @Test
+    fun `the finger that stays and moves goes on hiding the markers`() {
+        val engine = Engine()
+        engine.settle()
+        val stays = MapPixel(700.0, 700.0)
+        engine.touch(DOWN, MapPixel(400.0, 700.0))
+        engine.touch(DOWN, MapPixel(400.0, 700.0), stays)
+        engine.touch(UP, MapPixel(400.0, 700.0), stays)
+        engine.run(60)
+        engine.touch(MOVE, stays)
+        assertFalse(engine.run(300), "a finger that was heard of again is still down")
+        engine.touch(UP, stays)
+        engine.untilShown()
+        engine.assertAtRest()
+    }
+
+    @Test
     fun `nothing moves the map while a finger is down`() {
         val engine = Engine()
         engine.untilShown()
