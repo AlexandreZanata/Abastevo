@@ -69,6 +69,12 @@ func (h *factorHarness) later(d time.Duration) { h.now = h.now.Add(d) }
 
 func (h *factorHarness) begin(session app.Session) []byte {
 	h.t.Helper()
+	secret, _ := h.enrolment(session)
+	return secret
+}
+
+func (h *factorHarness) enrolment(session app.Session) ([]byte, []string) {
+	h.t.Helper()
 	enrolment, err := h.start(session)
 	if err != nil {
 		h.t.Fatal(err)
@@ -77,14 +83,13 @@ func (h *factorHarness) begin(session app.Session) []byte {
 	if err != nil || len(secret) != domain.TOTPSecretBytes || !strings.Contains(enrolment.URI, "secret="+enrolment.Secret) {
 		h.t.Fatal("unusable enrolment")
 	}
-	return secret
+	return secret, enrolment.RecoveryCodes
 }
 
 func (h *factorHarness) enrol(session app.Session) ([]byte, []string) {
 	h.t.Helper()
-	secret := h.begin(session)
-	codes, err := h.store.ConfirmSecondFactor(context.Background(), h.at(session), h.code(secret))
-	if err != nil {
+	secret, codes := h.enrolment(session)
+	if err := h.store.ConfirmSecondFactor(context.Background(), h.at(session), h.code(secret)); err != nil {
 		h.t.Fatal(err)
 	}
 	h.later(time.Minute)
@@ -138,7 +143,7 @@ func TestSecondFactorEnrolment(t *testing.T) {
 	if state := h.state(""); state.State != app.SecondFactorOff {
 		t.Fatalf("state=%+v", state)
 	}
-	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), "000000"); !errors.Is(err, domain.ErrState) {
+	if err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), "000000"); !errors.Is(err, domain.ErrState) {
 		t.Fatalf("confirm without start: %v", err)
 	}
 	first := h.begin(h.owner)
@@ -149,12 +154,18 @@ func TestSecondFactorEnrolment(t *testing.T) {
 		t.Fatalf("a pending factor was asked: %v %v", asked, err)
 	}
 	// A new start replaces the pending secret.
-	secret := h.begin(h.owner)
-	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(first)); !errors.Is(err, domain.ErrCodeRefused) {
+	secret, codes := h.enrolment(h.owner)
+	if asked, _, err := h.check("", codes[0]); asked || err != nil {
+		t.Fatalf("a pending factor was asked: %v %v", asked, err)
+	}
+	if h.count("SELECT count(*) FROM admin_recovery_codes") != domain.RecoveryCodeCount {
+		t.Fatal("a new start must replace the codes of the pending one")
+	}
+	if err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(first)); !errors.Is(err, domain.ErrCodeRefused) {
 		t.Fatalf("replaced secret confirmed: %v", err)
 	}
 	confirmation := h.code(secret)
-	codes, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), confirmation)
+	err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), confirmation)
 	if err != nil || len(codes) != domain.RecoveryCodeCount {
 		t.Fatalf("codes=%d err=%v", len(codes), err)
 	}
@@ -167,7 +178,7 @@ func TestSecondFactorEnrolment(t *testing.T) {
 	if _, err := h.start(h.owner); !errors.Is(err, domain.ErrState) {
 		t.Fatalf("start over a confirmed factor: %v", err)
 	}
-	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), confirmation); !errors.Is(err, domain.ErrState) {
+	if err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), confirmation); !errors.Is(err, domain.ErrState) {
 		t.Fatalf("second confirmation: %v", err)
 	}
 	// Nothing readable is stored, in the tables or in the audit.
@@ -208,7 +219,7 @@ func TestSecondFactorOffWithoutKey(t *testing.T) {
 	if _, err := h.start(h.owner); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("begin: %v", err)
 	}
-	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.Is(err, domain.ErrNotFound) {
+	if err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("confirm: %v", err)
 	}
 	if err := h.store.DisableSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.Is(err, domain.ErrNotFound) {
@@ -289,13 +300,13 @@ func TestSecondFactorRestartKeepsTheCount(t *testing.T) {
 	ctx := context.Background()
 	secret := h.begin(h.owner)
 	for range domain.SecondFactorFailureLimit {
-		if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), wrongCode(h.code(secret))); !errors.Is(err, domain.ErrCodeRefused) {
+		if err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), wrongCode(h.code(secret))); !errors.Is(err, domain.ErrCodeRefused) {
 			t.Fatal(err)
 		}
 	}
 	secret = h.begin(h.owner)
 	var limited *domain.RateLimitedError
-	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.As(err, &limited) {
+	if err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.As(err, &limited) {
 		t.Fatalf("restart cleared the limit: %v", err)
 	}
 }
@@ -584,7 +595,7 @@ func TestSecondFactorStartAsksThePersonsKey(t *testing.T) {
 	}
 	// The pending enrolment of the real person was never replaced.
 	h.later(time.Hour)
-	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(mine), h.code(secret)); err != nil {
+	if err := h.store.ConfirmSecondFactor(ctx, h.at(mine), h.code(secret)); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
 }

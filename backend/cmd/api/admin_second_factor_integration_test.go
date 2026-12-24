@@ -81,8 +81,8 @@ func TestAdminSecondFactorInTheRunningAPI(t *testing.T) {
 	}
 	// The next step is already accepted and stays ahead of the confirmation.
 	step := admindomain.TOTPStep(time.Now())
-	confirmed := session.call(http.MethodPost, "/v1/admin/second-factor/confirm", `{"code":"`+admindomain.TOTPCode(secret, step)+`"}`, 200)
-	recovery, _ := confirmed["recovery_codes"].([]any)
+	session.call(http.MethodPost, "/v1/admin/second-factor/confirm", `{"code":"`+admindomain.TOTPCode(secret, step)+`"}`, 204)
+	recovery, _ := enrolment["recovery_codes"].([]any)
 	if len(recovery) != admindomain.RecoveryCodeCount {
 		t.Fatalf("recovery codes %d", len(recovery))
 	}

@@ -88,14 +88,18 @@ func (s *Store) BeginSecondFactor(ctx context.Context, m app.Mutation, proof app
 		if err != nil {
 			return false, domain.ErrUnavailable
 		}
-		n, err := q.StartSecondFactor(ctx, qadmin.StartSecondFactorParams{ID: uid(id), MemberID: actor, SealedSecret: sealed, CreatedAt: stamp(m.Now)})
+		factor, err := q.StartSecondFactor(ctx, qadmin.StartSecondFactorParams{ID: uid(id), MemberID: actor, SealedSecret: sealed, CreatedAt: stamp(m.Now)})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, domain.ErrState
+		}
 		if err != nil {
 			return false, domain.ErrUnavailable
 		}
-		if n != 1 {
-			return false, domain.ErrState
+		codes, err := s.newRecoveryCodes(ctx, q, factor)
+		if err != nil {
+			return false, err
 		}
-		out = app.Enrolment{Secret: domain.EncodeTOTPSecret(secret), URI: domain.TOTPURI(secret, account)}
+		out = app.Enrolment{Secret: domain.EncodeTOTPSecret(secret), URI: domain.TOTPURI(secret, account), RecoveryCodes: codes}
 		return true, factorAudit(ctx, q, auditFactorBegin, proofOf(m, member, ""), m.Reason)
 	})
 	// The limiter answers a wrong key as a refused login, which the panel
@@ -125,10 +129,36 @@ func ownKey(ctx context.Context, q *qadmin.Queries, member string, proof app.Key
 	return idstr(row.ID) == member, nil
 }
 
-// ConfirmSecondFactor turns a pending enrolment on with a valid code and
-// answers the recovery codes once (B-BR-BO-44).
-func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code string) ([]string, error) {
-	var codes []string
+// newRecoveryCodes replaces the codes of a pending factor and answers them
+// once. They open nothing until the factor is confirmed.
+func (s *Store) newRecoveryCodes(ctx context.Context, q *qadmin.Queries, factor pgtype.UUID) ([]string, error) {
+	hashes := make([]string, domain.RecoveryCodeCount)
+	codes := make([]string, domain.RecoveryCodeCount)
+	raw := make([]byte, domain.RecoveryCodeBytes)
+	for i := range codes {
+		if _, err := io.ReadFull(s.Random, raw); err != nil {
+			return nil, domain.ErrUnavailable
+		}
+		codes[i] = domain.NewRecoveryCode(raw)
+		normalized, ok := domain.NormalizeRecoveryCode(codes[i])
+		if !ok {
+			return nil, domain.ErrUnavailable
+		}
+		hashes[i] = domain.HashRecoveryCode(normalized)
+	}
+	if err := q.DeleteRecoveryCodes(ctx, factor); err != nil {
+		return nil, domain.ErrUnavailable
+	}
+	if err := q.AddRecoveryCodes(ctx, qadmin.AddRecoveryCodesParams{FactorID: factor, CodeHashes: hashes}); err != nil {
+		return nil, domain.ErrUnavailable
+	}
+	return codes, nil
+}
+
+// ConfirmSecondFactor turns a pending enrolment on with a valid code
+// (B-BR-BO-44). Nothing that the person still needs is in the answer, so a lost
+// one locks nobody out.
+func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code string) error {
 	refused := false
 	err := s.ownFactor(ctx, m, func(q *qadmin.Queries, member string) error {
 		row, err := q.LockSecondFactor(ctx, uid(member))
@@ -154,24 +184,7 @@ func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code st
 			refused = true
 			return refuse(ctx, q, row.ID, failures, proofOf(m, member, code), m.Now)
 		}
-		hashes := make([]string, domain.RecoveryCodeCount)
-		codes = make([]string, domain.RecoveryCodeCount)
-		raw := make([]byte, domain.RecoveryCodeBytes)
-		for i := range codes {
-			if _, err := io.ReadFull(s.Random, raw); err != nil {
-				return domain.ErrUnavailable
-			}
-			codes[i] = domain.NewRecoveryCode(raw)
-			normalized, ok := domain.NormalizeRecoveryCode(codes[i])
-			if !ok {
-				return domain.ErrUnavailable
-			}
-			hashes[i] = domain.HashRecoveryCode(normalized)
-		}
 		if err := q.ConfirmSecondFactor(ctx, qadmin.ConfirmSecondFactorParams{ConfirmedAt: stamp(m.Now), LastUsedStep: step, ID: row.ID}); err != nil {
-			return domain.ErrUnavailable
-		}
-		if err := q.AddRecoveryCodes(ctx, qadmin.AddRecoveryCodesParams{FactorID: row.ID, CodeHashes: hashes}); err != nil {
 			return domain.ErrUnavailable
 		}
 		// A session opened with the key alone may not outlive the factor.
@@ -180,13 +193,10 @@ func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code st
 		}
 		return factorAudit(ctx, q, auditFactorConfirm, proofOf(m, member, ""), m.Reason)
 	})
-	if err != nil {
-		return nil, err
+	if err == nil && refused {
+		return domain.ErrCodeRefused
 	}
-	if refused {
-		return nil, domain.ErrCodeRefused
-	}
-	return codes, nil
+	return err
 }
 
 // DisableSecondFactor needs a code of the factor that it removes

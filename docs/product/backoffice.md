@@ -153,9 +153,11 @@ its sealing key.
   Starting asks for the person's own key again, so a session alone cannot bind
   an authenticator. A wrong one is `403 admin.key-refused`, counts against the
   login limits and starts nothing.
-- **BO-44** Confirming gives 10 recovery codes of 80 random bits, shown once,
-  stored as SHA-256 and each usable once in place of the authenticator code.
-  Confirming also ends every other session of the same person in the same
+- **BO-44** Starting gives 10 recovery codes of 80 random bits with the secret,
+  shown once, stored as SHA-256 and each usable once in place of the
+  authenticator code after the confirmation. They come before activation so
+  that a lost answer to the confirmation locks nobody out. A new start replaces
+  them. Confirming also ends every other session of the same person in the same
   transaction, so a session opened with the key alone does not outlive it.
 - **BO-45** At most 5 refused codes per person in any 15 minutes, from any
   address. Then every code, a right one included, is refused until the oldest
@@ -187,7 +189,7 @@ no session is opened. The person's own state and changes are under
 | BUC-BO-04 | Moderator | Opens a case, reads the content, decides | missing permission 403, closed case 409 |
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
-| BUC-BO-08 | Anyone in the team | Starts an enrolment, adds the secret to the authenticator, confirms with a code, keeps the recovery codes | wrong code refused, too many 429 |
+| BUC-BO-08 | Anyone in the team | Starts an enrolment with their key, keeps the recovery codes, adds the secret to the authenticator, confirms with a code | wrong code refused, too many 429 |
 | BUC-BO-09 | Anyone in the team | Disables their own second factor with a code | wrong code refused |
 | BUC-BO-10 | Operator | Resets the second factor of a person who lost the authenticator and the recovery codes | nobody enrolled: nothing changes |
 | BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |

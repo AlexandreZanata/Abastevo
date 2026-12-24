@@ -92,8 +92,8 @@ func (h Handler) confirmSecondFactor(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	codes, err := h.Service.ConfirmSecondFactor(r.Context(), m, code)
-	h.finishSecondFactor(w, r, http.StatusOK, map[string][]string{"recovery_codes": codes}, err)
+	err := h.Service.ConfirmSecondFactor(r.Context(), m, code)
+	h.FinishMutation(w, r, app.MutationResult{Status: http.StatusNoContent}, err, false)
 }
 
 func (h Handler) disableSecondFactor(w http.ResponseWriter, r *http.Request) {

@@ -87,7 +87,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.accounts TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.admin_audit_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_idempotency TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_login_attempts TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_recovery_codes TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_recovery_codes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_second_factors TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.alert_inbox TO :"runtime_role";

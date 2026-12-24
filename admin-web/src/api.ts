@@ -119,6 +119,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
   'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
+  'team.state': 'A situação mudou. Atualize a página e confira.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
   'entitlement.account-ineligible': 'Conta suspensa, excluída ou inexistente.',

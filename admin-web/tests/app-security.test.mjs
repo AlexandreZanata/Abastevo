@@ -42,6 +42,11 @@ async function start(page, key = 'right-key') {
   await settle();
 }
 
+const enrolment = () => jsonResponse(201, {
+  secret: 'ABCDEFGH', otpauth_uri: 'otpauth://totp/x?secret=ABCDEFGH',
+  recovery_codes: ['aaaa-bbbb-cccc-dddd', 'eeee-ffff-gggg-hhhh'],
+});
+
 const sent = (page) => page.calls.filter((call) => call.method === 'POST').map((call) => [call.input, call.body]);
 
 test('login: an enrolled person is asked for the code and keeps the typed key', async () => {
@@ -89,8 +94,8 @@ test('security: without the feature there is no page and no menu entry', async (
 
 test('security: enrolment shows the secret, then the recovery codes once', async () => {
   const page = await mount(server('NONE', {
-    [PATH]: () => jsonResponse(201, { secret: 'ABCDEFGH', otpauth_uri: 'otpauth://totp/x?secret=ABCDEFGH' }),
-    [`${PATH}/confirm`]: () => jsonResponse(200, { recovery_codes: ['aaaa-bbbb-cccc-dddd', 'eeee-ffff-gggg-hhhh'] }),
+    [PATH]: enrolment,
+    [`${PATH}/confirm`]: () => new Response(null, { status: 204 }),
   }));
   await openSecurity(page);
   assert.equal(page.byId('view-security').hidden, false);
@@ -100,10 +105,12 @@ test('security: enrolment shows the secret, then the recovery codes once', async
   assert.equal(page.byId('security-key').value, '', 'the typed key is not kept');
   assert.equal(page.byId('security-secret').value, 'ABCD EFGH');
   assert.equal(page.byId('security-link').getAttribute('href'), 'otpauth://totp/x?secret=ABCDEFGH');
+  assert.match(page.byId('security-recovery').textContent, /aaaa-bbbb-cccc-dddd\neeee-ffff-gggg-hhhh/, 'codes come before activation');
   page.byId('security-code').value = '123456';
   page.byId('security-code-form').dispatch('submit');
   await settle();
-  assert.match(page.byId('security-recovery').textContent, /aaaa-bbbb-cccc-dddd\neeee-ffff-gggg-hhhh/);
+  assert.match(page.byId('security-status').textContent, /^Ativada/);
+  assert.match(page.byId('security-recovery').textContent, /aaaa-bbbb-cccc-dddd/);
   assert.equal(page.byId('security-secret').value, '');
   assert.deepEqual(sent(page).slice(1), [[PATH, { key: 'right-key' }], [`${PATH}/confirm`, { code: '123456' }]]);
   page.window.popTo('/admin/overview/');
@@ -141,4 +148,28 @@ test('security: starting asks for the key again and a wrong one shows why', asyn
   assert.equal(page.window.location.pathname, '/admin/security/', 'not signed out');
   assert.match(page.byId('security-error').textContent, /Chave recusada/);
   assert.equal(page.byId('security-enrolment').hidden, true);
+});
+
+test('security: a lost confirmation is read back instead of reported as a failure', async () => {
+  let state = 'NONE';
+  const page = await mount((input, init) => {
+    if (input === '/v1/admin/session') return init.method === 'POST' ? session() : whoami();
+    if (input === PATH && init.method === 'GET') return jsonResponse(200, { state, recovery_codes_left: 10 });
+    if (input === PATH) return enrolment();
+    if (input === `${PATH}/confirm`) {
+      state = 'ACTIVE';
+      throw new TypeError('connection lost');
+    }
+    return refused(404, 'admin.not-found');
+  });
+  await openSecurity(page);
+  await start(page);
+  page.byId('security-code').value = '123456';
+  page.byId('security-code-form').dispatch('submit');
+  await settle();
+  assert.equal(page.byId('security-error').textContent, '');
+  assert.match(page.byId('security-status').textContent, /^Ativada/);
+  assert.equal(page.byId('security-code-form').hidden, true);
+  assert.equal(page.byId('security-secret').value, '');
+  assert.match(page.byId('security-recovery').textContent, /aaaa-bbbb-cccc-dddd/);
 });

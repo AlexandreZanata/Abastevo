@@ -14436,7 +14436,7 @@ paths:
       - admin
       summary: Start or restart a pending enrolment
       description: >
-        Takes the person's own key again, checked under the login limits, so a session alone cannot enrol; a wrong one is 403 admin.key-refused. Answers the secret once and it is never stored in this form. A confirmed enrolment answers 409 (B-BR-BO-43). No answer is replayed for a repeated Idempotency-Key.
+        Takes the person's own key again, checked under the login limits, so a session alone cannot enrol; a wrong one is 403 admin.key-refused. Answers the secret and the recovery codes once; neither is stored in this form (B-BR-BO-42 and 44). A confirmed enrolment answers 409 (B-BR-BO-43). No answer is replayed for a repeated Idempotency-Key.
       operationId: adminSecondFactorBegin
       x-implementation-status: source-local-done
       parameters:
@@ -14485,7 +14485,7 @@ paths:
       - admin
       summary: Confirm the enrolment with a code
       description: >
-        Turns the factor on and answers the recovery codes once (B-BR-BO-44). A refused code is 403 admin.code-refused.
+        Turns the factor on and ends the other sessions of the person (B-BR-BO-44). The answer carries nothing, so a lost one is read back from GET /v1/admin/second-factor. A refused code is 403 admin.code-refused.
       operationId: adminSecondFactorConfirm
       x-implementation-status: source-local-done
       parameters:
@@ -14504,12 +14504,8 @@ paths:
             schema:
               $ref: '#/components/schemas/AdminSecondFactorCode'
       responses:
-        '200':
-          description: Recovery codes, shown once.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminSecondFactorRecovery'
+        '204':
+          description: The second factor is on.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -55693,15 +55689,10 @@ components:
     AdminSecondFactorEnrolment:
       type: object
       additionalProperties: false
-      required: [secret, otpauth_uri]
+      required: [secret, otpauth_uri, recovery_codes]
       properties:
         secret: {type: string}
         otpauth_uri: {type: string}
-    AdminSecondFactorRecovery:
-      type: object
-      additionalProperties: false
-      required: [recovery_codes]
-      properties:
         recovery_codes: {type: array, items: {type: string}}
     AdminLoginResponse:
       type: object

@@ -17,12 +17,17 @@ WHERE f.member_id IS NOT DISTINCT FROM sqlc.narg('member_id')::uuid;
 
 -- A pending enrolment is replaced and keeps its refused codes; a confirmed one
 -- is not touched and returns no row.
--- name: StartSecondFactor :execrows
+-- name: StartSecondFactor :one
 INSERT INTO admin_second_factors (id, member_id, sealed_secret, created_at)
 VALUES (@id, sqlc.narg('member_id')::uuid, @sealed_secret, @created_at)
 ON CONFLICT (member_id) DO UPDATE
 SET sealed_secret = EXCLUDED.sealed_secret, created_at = EXCLUDED.created_at, last_used_step = 0
-WHERE admin_second_factors.confirmed_at IS NULL;
+WHERE admin_second_factors.confirmed_at IS NULL
+RETURNING id;
+
+-- The codes of a replaced pending enrolment.
+-- name: DeleteRecoveryCodes :exec
+DELETE FROM admin_recovery_codes WHERE factor_id = @factor_id;
 
 -- name: ConfirmSecondFactor :exec
 UPDATE admin_second_factors

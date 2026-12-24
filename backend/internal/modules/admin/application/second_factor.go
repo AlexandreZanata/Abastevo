@@ -19,11 +19,12 @@ type SecondFactor struct {
 	RecoveryLeft int    `json:"recovery_codes_left"`
 }
 
-// Enrolment carries the secret once, to the person who started it
-// (B-BR-BO-42). It is never stored in this form or audited.
+// Enrolment carries the secret and the recovery codes once, to the person who
+// started it (B-BR-BO-42 and 44). Neither is stored in this form or audited.
 type Enrolment struct {
-	Secret string `json:"secret"`
-	URI    string `json:"otpauth_uri"`
+	Secret        string   `json:"secret"`
+	URI           string   `json:"otpauth_uri"`
+	RecoveryCodes []string `json:"recovery_codes"`
 }
 
 // SecondFactorProof is one code presented by one person. An empty MemberID is
@@ -63,7 +64,7 @@ func (s *Service) KeyProof(rawKey string) KeyProof {
 type SecondFactorStore interface {
 	SecondFactorStatus(ctx context.Context, member string) (SecondFactor, error)
 	BeginSecondFactor(ctx context.Context, m Mutation, proof KeyProof, account string) (Enrolment, error)
-	ConfirmSecondFactor(ctx context.Context, m Mutation, code string) ([]string, error)
+	ConfirmSecondFactor(ctx context.Context, m Mutation, code string) error
 	DisableSecondFactor(ctx context.Context, m Mutation, code string) error
 }
 
@@ -74,7 +75,7 @@ func (s *Service) BeginSecondFactor(ctx context.Context, m Mutation, rawKey, acc
 	return s.Factors.BeginSecondFactor(ctx, m, s.KeyProof(rawKey), account)
 }
 
-func (s *Service) ConfirmSecondFactor(ctx context.Context, m Mutation, code string) ([]string, error) {
+func (s *Service) ConfirmSecondFactor(ctx context.Context, m Mutation, code string) error {
 	m.Now = s.now()
 	return s.Factors.ConfirmSecondFactor(ctx, m, code)
 }

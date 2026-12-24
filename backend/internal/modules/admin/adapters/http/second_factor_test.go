@@ -29,12 +29,12 @@ func (f *fakeFactors) BeginSecondFactor(_ context.Context, m app.Mutation, proof
 	if m.Now.IsZero() {
 		return app.Enrolment{}, domain.ErrInvalid
 	}
-	return app.Enrolment{Secret: "SYNTHETIC", URI: "otpauth://totp/synthetic"}, f.err
+	return app.Enrolment{Secret: "SYNTHETIC", URI: "otpauth://totp/synthetic", RecoveryCodes: []string{"aaaa-bbbb-cccc-dddd"}}, f.err
 }
 
-func (f *fakeFactors) ConfirmSecondFactor(_ context.Context, _ app.Mutation, code string) ([]string, error) {
+func (f *fakeFactors) ConfirmSecondFactor(_ context.Context, _ app.Mutation, code string) error {
 	f.code = code
-	return []string{"aaaa-bbbb-cccc-dddd"}, f.err
+	return f.err
 }
 
 func (f *fakeFactors) DisableSecondFactor(_ context.Context, _ app.Mutation, code string) error {
@@ -78,14 +78,14 @@ func TestSecondFactorRoutes(t *testing.T) {
 	}
 	want(sessionRequest(http.MethodGet, factorPath, ""), 200, `{"state":"ACTIVE","recovery_codes_left":9}`)
 	start := `{"key":"` + testKey + `"}`
-	want(sessionRequest(http.MethodPost, factorPath, start), 201, `{"secret":"SYNTHETIC","otpauth_uri":"otpauth://totp/synthetic"}`)
+	want(sessionRequest(http.MethodPost, factorPath, start), 201, `{"secret":"SYNTHETIC","otpauth_uri":"otpauth://totp/synthetic","recovery_codes":["aaaa-bbbb-cccc-dddd"]}`)
 	if factors.account != "owner" || factors.need != domain.OwnSession || factors.proof.PresentedHash != domain.HashKey(testKey) || !factors.proof.Verify() {
 		t.Errorf("begin got %q %q", factors.account, factors.need)
 	}
 	for _, body := range []string{`{}`, `{"key":""}`, `{"key":"` + strings.Repeat("k", 257) + `"}`} {
 		want(sessionRequest(http.MethodPost, factorPath, body), 400, "admin.invalid")
 	}
-	want(sessionRequest(http.MethodPost, factorPath+"/confirm", `{"code":" 123456 "}`), 200, `{"recovery_codes":["aaaa-bbbb-cccc-dddd"]}`)
+	want(sessionRequest(http.MethodPost, factorPath+"/confirm", `{"code":" 123456 "}`), 204, "")
 	if factors.code != "123456" {
 		t.Errorf("code %q", factors.code)
 	}

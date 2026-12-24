@@ -8,7 +8,7 @@ export const SECURITY_PATH = '/admin/security/';
 const FACTOR = '/v1/admin/second-factor';
 
 interface Factor { state: string; recovery_codes_left: number }
-interface Enrolment { secret: string; otpauth_uri: string }
+interface Enrolment { secret: string; otpauth_uri: string; recovery_codes: string[] }
 
 export class SecurityView {
   // False while the server does not have the feature: no menu entry, no page.
@@ -83,6 +83,8 @@ export class SecurityView {
       node('security-status').textContent = 'Adicione a chave no autenticador e confirme com o código que ele mostrar.';
       node('security-start-form').hidden = true;
       node('security-enrolment').hidden = false;
+      node('security-recovery').textContent = enrolment.recovery_codes.join('\n');
+      node('security-codes').hidden = false;
       node('security-code-form').hidden = false;
       node('security-submit').textContent = 'Confirmar';
     });
@@ -99,17 +101,31 @@ export class SecurityView {
         if (current()) this.show(factor);
         return;
       }
-      const answer = await this.api.send<{ recovery_codes: string[] }>(`${FACTOR}/confirm`, { code }, crypto.randomUUID());
-      if (!current()) return;
-      this.enrolling = false;
-      this.input('security-secret').value = '';
-      node('security-link').setAttribute('href', '#');
-      node('security-enrolment').hidden = true;
-      node('security-code-form').hidden = true;
-      node('security-recovery').textContent = answer.recovery_codes.join('\n');
-      node('security-codes').hidden = false;
-      node('security-status').textContent = 'Ativada. A partir de agora entrar pede a chave e um código.';
+      await this.confirm(code);
+      if (current()) this.activated();
     });
+  }
+
+  // A lost answer does not say whether the factor is on, so the state is read
+  // back before the panel calls it a failure.
+  private async confirm(code: string): Promise<void> {
+    try {
+      await this.api.send<void>(`${FACTOR}/confirm`, { code }, crypto.randomUUID());
+    } catch (failure) {
+      if (isUnauthorized(failure)) throw failure;
+      const factor = await this.api.read<Factor>(FACTOR).catch(() => null);
+      if (factor?.state !== 'ACTIVE') throw failure;
+    }
+  }
+
+  // The recovery codes stay on the screen until the person leaves the view.
+  private activated(): void {
+    this.enrolling = false;
+    this.input('security-secret').value = '';
+    node('security-link').setAttribute('href', '#');
+    node('security-enrolment').hidden = true;
+    node('security-code-form').hidden = true;
+    node('security-status').textContent = 'Ativada. A partir de agora entrar pede a chave e um código. Guarde os códigos de recuperação antes de sair desta tela.';
   }
 
   private input(id: string): HTMLInputElement {

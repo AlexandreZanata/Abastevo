@@ -58,6 +58,16 @@ func (q *Queries) ConfirmSecondFactor(ctx context.Context, arg ConfirmSecondFact
 	return err
 }
 
+const deleteRecoveryCodes = `-- name: DeleteRecoveryCodes :exec
+DELETE FROM admin_recovery_codes WHERE factor_id = $1
+`
+
+// The codes of a replaced pending enrolment.
+func (q *Queries) DeleteRecoveryCodes(ctx context.Context, factorID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRecoveryCodes, factorID)
+	return err
+}
+
 const deleteSecondFactor = `-- name: DeleteSecondFactor :execrows
 DELETE FROM admin_second_factors
 WHERE member_id IS NOT DISTINCT FROM $1::uuid
@@ -161,12 +171,13 @@ func (q *Queries) SetSecondFactorFailures(ctx context.Context, arg SetSecondFact
 	return err
 }
 
-const startSecondFactor = `-- name: StartSecondFactor :execrows
+const startSecondFactor = `-- name: StartSecondFactor :one
 INSERT INTO admin_second_factors (id, member_id, sealed_secret, created_at)
 VALUES ($1, $2::uuid, $3, $4)
 ON CONFLICT (member_id) DO UPDATE
 SET sealed_secret = EXCLUDED.sealed_secret, created_at = EXCLUDED.created_at, last_used_step = 0
 WHERE admin_second_factors.confirmed_at IS NULL
+RETURNING id
 `
 
 type StartSecondFactorParams struct {
@@ -178,17 +189,16 @@ type StartSecondFactorParams struct {
 
 // A pending enrolment is replaced and keeps its refused codes; a confirmed one
 // is not touched and returns no row.
-func (q *Queries) StartSecondFactor(ctx context.Context, arg StartSecondFactorParams) (int64, error) {
-	result, err := q.db.Exec(ctx, startSecondFactor,
+func (q *Queries) StartSecondFactor(ctx context.Context, arg StartSecondFactorParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, startSecondFactor,
 		arg.ID,
 		arg.MemberID,
 		arg.SealedSecret,
 		arg.CreatedAt,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const useRecoveryCode = `-- name: UseRecoveryCode :execrows
