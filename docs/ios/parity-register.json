@@ -62,7 +62,12 @@
         "AnpFuelShell/OpenPages",
         "AnpFuelShell/CardPage",
         "AnpFuelCore/PageStack"
-      ]
+      ],
+      "reviewed": {
+        "change": "17ae5b31b84d",
+        "as": "equivalent",
+        "why": "A radar notice opens the station page in WeeklyNoticeSheet.swift and the radar opens Premium with host.activeSheet in PriceRadarViews.swift"
+      }
     },
     "design": {
       "android": [
@@ -901,12 +906,7 @@
         "AccountDataExport",
         "PublishedDocuments"
       ],
-      "acceptance": "Exportação parcial, revogação e exclusão.",
-      "reviewed": {
-        "change": "c0880acecf60",
-        "as": "equivalent",
-        "why": "CoinsText.termsAddress opens the same terms from the join page and from the rules"
-      }
+      "acceptance": "Exportação parcial, revogação e exclusão."
     },
     "settings": {
       "android": [
@@ -1411,12 +1411,7 @@
         "StationPageState",
         "StationRepresentation",
         "StationScreenRules"
-      ],
-      "reviewed": {
-        "change": "9ae4d3128715",
-        "as": "equivalent",
-        "why": "DeviceCityRule in AbastevoBackendClient.swift follows the same rule with matching cases"
-      }
+      ]
     },
     "rules-contribution": {
       "android": [
@@ -1623,9 +1618,9 @@
         "PublishedDocuments"
       ],
       "reviewed": {
-        "change": "bfa3e359dd8c",
+        "change": "65c3a241b936",
         "as": "equivalent",
-        "why": "TermsAcceptance.currentPrivacy in IosLocalStore.swift is 1.4 too, with the same documents in PublishedDocuments.json"
+        "why": "TermsAcceptance.currentPrivacy in IosLocalStore.swift is 1.5 too, with the same documents in PublishedDocuments.json"
       }
     },
     "rules-premium": {

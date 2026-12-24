@@ -11,7 +11,7 @@ reviewedBy: AI review (Claude)
 reviewedAt: 2026-12-24
 ---
 
-**Versión 1.4 · Actualizada el 24 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Versión 1.5 · Actualizada el 24 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 Esta política explica qué datos se usan en el sitio y la aplicación, cuáles permanecen en tu dispositivo, cuándo se envía información al servicio y cómo ejercer tus derechos.
 

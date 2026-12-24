@@ -63,7 +63,7 @@ def article(page, version):
 
 
 def generate():
-    content = {"terms": article("termos", "2026-12"), "privacy": article("privacidade", "1.4")}
+    content = {"terms": article("termos", "2026-12"), "privacy": article("privacidade", "1.5")}
     return json.dumps(content, ensure_ascii=False, indent=2) + "\n"
 
 
