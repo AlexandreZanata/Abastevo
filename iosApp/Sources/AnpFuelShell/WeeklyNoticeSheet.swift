@@ -1,7 +1,7 @@
 import SwiftUI
 import AnpFuelCore
 
-/// What a weekly ANP notice says, without leaving the notifications (Android `WeeklyNoticeSheet`, B-BR-IOS-INBOX).
+/// What a notice of the device says, without leaving the notifications (Android `WeeklyNoticeSheet`, B-BR-IOS-INBOX).
 struct WeeklyNoticeSheet: View {
     private enum Survey {
         case loading
@@ -14,6 +14,7 @@ struct WeeklyNoticeSheet: View {
     @Environment(\.colorScheme) private var scheme
     let host: AppStateViewModel
     let notice: PersonalNotice
+    let openStation: (StationRecord) -> Void
     @State private var survey = Survey.loading
 
     var body: some View {
@@ -36,6 +37,18 @@ struct WeeklyNoticeSheet: View {
                             tint: AbastevoTheme.primary(scheme)
                         )
                         WeatherAlertDetail(alert: alert, city: city)
+                    case .radar(let found, let week):
+                        heading("trending_down", String(localized: "android.radar_official_heading"))
+                        period(found.city, current: week, previous: nil)
+                        RadarNoticeDetail(
+                            host: host, notice: found, note: String(localized: "android.radar_official_note"), openStation: openStation
+                        )
+                    case .communityRadar(let found):
+                        heading("trending_down", String(localized: "android.radar_community_heading"))
+                        cityName(found.city)
+                        RadarNoticeDetail(
+                            host: host, notice: found, note: String(localized: "android.radar_community_note"), openStation: openStation
+                        )
                     case .reply, .decision, .vehicle:
                         EmptyView()
                     }
@@ -97,9 +110,13 @@ struct WeeklyNoticeSheet: View {
         }
     }
 
+    private func cityName(_ city: Municipality) -> some View {
+        Text(city.displayTitle).font(.headlineSmall).accessibilityAddTraits(.isHeader)
+    }
+
     private func period(_ city: Municipality, current: AnpSurveyWeekRef?, previous: AnpSurveyWeekRef?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(city.displayTitle).font(.headlineSmall).accessibilityAddTraits(.isHeader)
+            cityName(city)
             Text(current.map(AnpWeekText.compact) ?? String(localized: "android.notice_undated")).font(.bodyLarge)
             if let previous {
                 Text(String(format: String(localized: "android.notice_compared"), AnpWeekText.compact(previous)))
@@ -131,27 +148,17 @@ struct WeeklyNoticeSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(product.localizedName).font(.bodyMedium)
                 if let decrease {
-                    Text(String(format: String(localized: "android.notice_decrease"), money(decrease)))
+                    Text(String(format: String(localized: "android.notice_decrease"), PersonalNoticeText.money(decrease)))
                         .font(.labelLarge)
                         .foregroundStyle(AbastevoTheme.accent(scheme))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let price {
-                Text(String(format: unit(product), money(price))).font(.titleMediumBold)
+                Text(PersonalNoticeText.unitPrice(price, product)).font(.titleMediumBold)
             }
         }
         .padding(14)
         .accessibilityElement(children: .combine)
-    }
-
-    private func money(_ milli: Int64) -> String { AnpPriceRounding.formatBrl(milli: milli, locale: .current) }
-
-    private func unit(_ product: FuelProduct) -> String {
-        switch product.unitWire {
-        case "M3": return String(localized: "android.notice_cubic")
-        case "KG_13": return String(localized: "android.notice_cylinder")
-        default: return String(localized: "android.notice_litre")
-        }
     }
 }

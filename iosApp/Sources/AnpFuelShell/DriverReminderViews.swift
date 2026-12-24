@@ -82,7 +82,7 @@ struct ReminderControls: View {
 }
 
 /// Android's reminder dialogs as a native sheet: a title, white cards and the two buttons at the end.
-private struct ReminderSheet<Content: View>: View {
+struct ReminderSheet<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     let title: String
     let isBusy: Bool
@@ -109,7 +109,7 @@ private struct ReminderSheet<Content: View>: View {
     }
 }
 
-private struct ReminderError: View {
+struct ReminderError: View {
     let text: String
 
     var body: some View {

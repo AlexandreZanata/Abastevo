@@ -141,10 +141,14 @@ private struct PremiumBenefitRows: View {
         VStack(alignment: .leading, spacing: 12) {
             row("directions_car_outlined", String(localized: "android.premium_vehicle_benefit"),
                 String(localized: "android.premium_vehicle_benefit_short"))
+            row("trending_down", String(localized: "android.premium_benefit_radar_title"),
+                String(localized: "android.premium_benefit_radar_detail"))
             row("notifications_outlined", String(localized: "android.premium_benefit_alerts_title"),
                 String(localized: "android.premium_benefit_alerts_detail"))
             row("assessment_outlined", String(localized: "android.premium_benefit_report_title"),
                 String(localized: "android.premium_benefit_report_detail"))
+            row("calculate_outlined", String(localized: "android.road_open_calculator"),
+                String(localized: "android.road_calculator_summary"))
         }
     }
 
@@ -220,8 +224,7 @@ private struct PremiumTrialCard: View {
                 AbIcon("directions_car_outlined", size: 20)
                 Text(String(localized: "android.premium_vehicle_benefit"))
             }
-            Text(String(localized: "android.watch_title"))
-            Text(String(localized: "android.garage_name"))
+            PremiumBenefitNames()
             ForEach(offers) { offer in
                 Rectangle().fill(Color.white.opacity(0.24)).frame(height: 1)
                 PremiumTrialOption(offer: offer, showsName: single == nil, guest: guest) { select(offer) }
@@ -364,10 +367,19 @@ struct PremiumVehicleBenefit: View {
             Text(String(localized: "android.premium_vehicle_benefit_detail"))
                 .font(.bodyMedium)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
-            Text(String(localized: "android.watch_title")).font(.titleSmall)
-            Text(String(localized: "android.garage_name")).font(.titleSmall)
+            PremiumBenefitNames().font(.titleSmall)
         }
         .foregroundStyle(AbastevoTheme.primary(scheme))
+    }
+}
+
+/// What comes after the vehicles, in the order of `PremiumBenefit`.
+private struct PremiumBenefitNames: View {
+    var body: some View {
+        Text(String(localized: "android.premium_benefit_radar_title"))
+        Text(String(localized: "android.watch_title"))
+        Text(String(localized: "android.garage_name"))
+        Text(String(localized: "android.road_open_calculator"))
     }
 }
 
@@ -391,8 +403,10 @@ struct PremiumBenefitsCard: View {
     private func label(_ benefit: PremiumBenefit) -> String {
         switch benefit {
         case .vehicles: return String(localized: "android.premium_vehicle_benefit")
+        case .radar: return String(localized: "android.premium_benefit_radar_title")
         case .targets: return String(localized: "android.watch_title")
         case .reports: return String(localized: "android.garage_name")
+        case .calculator: return String(localized: "android.road_open_calculator")
         }
     }
 }
@@ -421,7 +435,7 @@ struct PremiumBenefitsSkeleton: View {
 
     var body: some View {
         FormCard(spacing: 10) {
-            ForEach(0..<3, id: \.self) { index in
+            ForEach(PremiumBenefit.allCases.indices, id: \.self) { index in
                 HStack(spacing: 10) {
                     AbIcon("check").foregroundStyle(AbastevoTheme.outline(scheme))
                     SkeletonBlock(width: index.isMultiple(of: 2) ? 190 : 150, height: 16)

@@ -289,24 +289,42 @@ private struct TripCityField: View {
     let title: String
     let id: String
     let city: WritableKeyPath<TripPlan, RoadCity?>
+
+    var body: some View {
+        RoadCityField(
+            title: title, chosen: trip.state.plan[keyPath: city].map { "\($0.name) - \($0.uf)" }, id: id,
+            cities: trip.state.cities, failed: trip.state.citiesFailed, load: { trip.loadCities() }
+        ) { chosen in trip.edit { $0[keyPath: city] = chosen } }
+    }
+}
+
+/// A city from the list the server can join by road. Whoever shows the field keeps the list and loads it on the first tap.
+struct RoadCityField: View {
+    let title: String
+    let chosen: String?
+    let id: String
+    let cities: [RoadCity]?
+    let failed: Bool
+    let load: () -> Void
+    let choose: (RoadCity) -> Void
     @State private var isChoosing = false
 
     var body: some View {
-        let chosen = trip.state.plan[keyPath: city].map { "\($0.name) - \($0.uf)" } ?? String(localized: "android.road_choose_city")
+        let label = chosen ?? String(localized: "android.road_choose_city")
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.labelLarge).accessibilityHidden(true)
-            Button(chosen) {
-                if trip.state.cities == nil { trip.loadCities() }
+            Button(label) {
+                if cities == nil { load() }
                 isChoosing = true
             }
             .buttonStyle(.abastevoWideOutlined)
-            .accessibilityLabel(Text(verbatim: title + ": " + chosen))
+            .accessibilityLabel(Text(verbatim: title + ": " + label))
             .accessibilityIdentifier(id)
         }
         .sheet(isPresented: $isChoosing) {
-            TripCitySheet(trip: trip) { chosen in
+            RoadCitySheet(cities: cities, failed: failed, load: load) { city in
                 isChoosing = false
-                trip.edit { $0[keyPath: city] = chosen }
+                choose(city)
             }
             .abastevoDefaults()
         }
@@ -314,12 +332,14 @@ private struct TripCityField: View {
 }
 
 /// Searches the cities the server can join by road.
-private struct TripCitySheet: View {
+private struct RoadCitySheet: View {
     private static let maximumCharacters = 80
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject var trip: TripCalculatorModel
+    let cities: [RoadCity]?
+    let failed: Bool
+    let load: () -> Void
     let choose: (RoadCity) -> Void
     @State private var query = ""
     @State private var search: RoadCitySearch?
@@ -343,13 +363,13 @@ private struct TripCitySheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
-        .onChange(of: trip.state.cities, initial: true) { _, cities in search = cities.map(RoadCitySearch.init) }
+        .onChange(of: cities, initial: true) { _, cities in search = cities.map(RoadCitySearch.init) }
     }
 
     @ViewBuilder private var found: some View {
-        if trip.state.citiesFailed {
+        if failed {
             Text(String(localized: "android.road_unavailable")).font(.bodyMedium).foregroundStyle(AbastevoTheme.error(scheme))
-            Button(String(localized: "android.driver_hub_retry")) { trip.loadCities() }.buttonStyle(.abastevoWideFilled)
+            Button(String(localized: "android.driver_hub_retry"), action: load).buttonStyle(.abastevoWideFilled)
         } else if let search {
             let cities = search.find(query)
             if cities.isEmpty {

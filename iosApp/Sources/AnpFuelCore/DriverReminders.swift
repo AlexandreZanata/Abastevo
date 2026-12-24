@@ -1,6 +1,6 @@
 import Foundation
 
-/// B-BR-NOTIF-08/09. Stored with the protected, origin- and owner-scoped inbox.
+/// B-BR-NOTIF-08/09/11. Stored with the protected, origin- and owner-scoped inbox.
 public struct DriverReminders: Codable, Equatable, Sendable {
     public struct Mileage: Codable, Equatable, Sendable {
         public let ethanol: String
@@ -80,9 +80,14 @@ public struct DriverReminders: Codable, Equatable, Sendable {
     public var monthSent: String?
     public var weekSent: String?
     public var lastLookupMillis: Int64?
+    // Optional, because reminders saved by earlier versions have none of the price radar.
+    private var savedRadars: [PriceRadar]?
+    private var surveysTold: [String: String]?
+    private var communityTold: [RadarAnnouncement]?
+    private var radarsCheckedMillis: Int64?
 
     public init() {}
-    public var enabled: Bool { monthly || mileage != nil || !watches.isEmpty }
+    public var enabled: Bool { monthly || mileage != nil || !watches.isEmpty || !radars.isEmpty }
 
     public func dueMonth(at now: Date, zone: TimeZone) -> (id: String, year: Int, month: Int)? {
         guard monthly else { return nil }
@@ -107,5 +112,91 @@ public struct DriverReminders: Codable, Equatable, Sendable {
               let ethanol = Mileage.read(mileage.ethanol), let gasoline = Mileage.read(mileage.gasoline),
               let e = average(.ethanol), let g = average(.gasolineRegular) else { return false }
         return e * gasoline < g * ethanol
+    }
+}
+
+/// The city price radar (B-BR-NOTIF-11).
+extension DriverReminders {
+    private static let mostCommunityTold = 200
+
+    public var radars: [PriceRadar] { savedRadars ?? [] }
+
+    /// Each city once, in the order in which the driver saved them.
+    public var radarCities: [Municipality] {
+        var seen: Set<String> = []
+        return radars.map(\.city).filter { seen.insert($0.ibgeCode).inserted }
+    }
+
+    public func radars(in city: Municipality) -> [PriceRadar] {
+        radars.filter { $0.city.ibgeCode == city.ibgeCode }
+    }
+
+    /// Takes the place of the radar being edited and of the one with the same city and fuel.
+    /// False when the driver already has the most radars, and then nothing changes.
+    public mutating func save(_ radar: PriceRadar, replacing edited: String? = nil) -> Bool {
+        func leaves(_ other: PriceRadar) -> Bool { other.id == radar.id || other.id == edited }
+        var next = radars.filter { !leaves($0) }
+        guard next.count < PriceRadar.mostSaved else { return false }
+        next.insert(radar, at: radars.firstIndex(where: leaves) ?? next.endIndex)
+        savedRadars = next
+        radarsCheckedMillis = nil
+        return true
+    }
+
+    /// What was told stays known: the same radar made again must not ring twice for one survey.
+    public mutating func removeRadar(id: String) {
+        savedRadars = radars.filter { $0.id != id }
+    }
+
+    public func radarsDue(now: Int64) -> Bool {
+        guard !radars.isEmpty else { return false }
+        guard let last = radarsCheckedMillis, last <= now else { return true }
+        return now - last >= PriceRadar.periodHours * 3_600_000
+    }
+
+    public mutating func radarsChecked(now: Int64) { radarsCheckedMillis = now }
+
+    /// The ANP notice of a city, or nil. A fuel that did not load, or answers from two surveys, leave the city for the next run.
+    public func officialRadar(
+        in city: Municipality, surveys: [FuelProduct: RadarSurvey], today: String
+    ) -> (notice: RadarNotice, week: AnpSurveyWeekRef)? {
+        let radars = radars(in: city)
+        let read = radars.compactMap { surveys[$0.fuel] }
+        guard read.count == radars.count, let week = read.first?.week, read.allSatisfy({ $0.week == week }) else { return nil }
+        let told = surveysTold?[city.ibgeCode]
+        let notice = Self.notice(city, radars) { radar in
+            PriceRadar.official(
+                surveys[radar.fuel]?.stations ?? [], limit: radar.limitMilli, today: today, surveyEnd: week.endIso, announced: told
+            )
+        }
+        return notice.map { ($0, week) }
+    }
+
+    /// The community notice of a city, or nil. A fuel that did not load does not hold the others.
+    public func communityRadar(
+        in city: Municipality, prices: [FuelProduct: [CachedCommunityItem]], now: Int64
+    ) -> RadarNotice? {
+        Self.notice(city, radars(in: city)) { radar in
+            PriceRadar.community(prices[radar.fuel] ?? [], limit: radar.limitMilli, announced: communityTold ?? [], now: now)
+        }
+    }
+
+    private static func notice(
+        _ city: Municipality, _ radars: [PriceRadar], pick: (PriceRadar) -> [RadarStation]
+    ) -> RadarNotice? {
+        let fuels = radars.map { RadarNotice.Fuel(fuel: $0.fuel, limitMilli: $0.limitMilli, stations: pick($0)) }
+            .filter { !$0.stations.isEmpty }
+        return fuels.isEmpty ? nil : RadarNotice(city: city, fuels: fuels)
+    }
+
+    mutating func told(_ survey: AnpSurveyWeekRef, in city: Municipality) {
+        surveysTold = (surveysTold ?? [:]).merging([city.ibgeCode: survey.endIso], uniquingKeysWith: max)
+    }
+
+    mutating func told(_ notice: RadarNotice, now: Int64) {
+        let news = notice.fuels.flatMap { row in
+            row.stations.map { RadarAnnouncement(station: $0.id, fuel: row.fuel, amountMilli: $0.amountMilli, at: now) }
+        }
+        communityTold = Array(((communityTold ?? []).filter { $0.isRecent(now: now) } + news).suffix(Self.mostCommunityTold))
     }
 }

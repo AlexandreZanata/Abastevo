@@ -25,6 +25,7 @@ final class PersonalInboxModel: ObservableObject {
     private let store = PersonalInboxStore()
     private var generation = UUID()
     private var evaluating = false
+    private var checkingRadars = false
     private var loadFailed = false
     private var state = PersonalInboxState()
     private var remote: [PersonalNotice] = []
@@ -330,6 +331,12 @@ extension PersonalInboxModel {
             guard host.weatherAlerts.reserveRing(alert) else { return }
             title = WeatherAlertText.title(alert)
             message = WeatherAlertText.body(alert, city: city)
+        case .radar(let notice, let survey):
+            title = PriceRadarText.title(notice)
+            message = PriceRadarText.body(notice, survey)
+        case .communityRadar(let notice):
+            title = PriceRadarText.communityTitle(notice)
+            message = PriceRadarText.communityBody(notice)
         default: return // Vehicles use the existing per-vehicle alert path.
         }
         _ = await present(id: item.id, title: title, body: message, host: host, token: token)
@@ -377,7 +384,7 @@ extension PersonalInboxModel {
 #if os(iOS)
 extension PersonalInboxModel {
     typealias Settings = DriverReminders
-    private static let entitlement: Set<String> = ["alerts.advanced"]
+    static let entitlement: Set<String> = ["alerts.advanced"]
     var settings: Settings { state.reminders ?? Settings() }
 
     func loadSettings(on host: AppStateViewModel) {
@@ -500,10 +507,15 @@ extension PersonalInboxModel {
     }
 
     func evaluateReminders(on host: AppStateViewModel) async {
-        guard host.hasAcceptedTerms, UIApplication.shared.isProtectedDataAvailable,
-              let input = Context(host), !evaluating else { return }
+        guard host.hasAcceptedTerms, UIApplication.shared.isProtectedDataAvailable, let input = Context(host) else { return }
         prepare(input)
         guard !loadFailed, settings.enabled else { return }
+        if !evaluating { await remind(on: host, input: input) }
+        // The inbox needs no permission, so the radars do not wait for one.
+        await checkRadars(on: host)
+    }
+
+    private func remind(on host: AppStateViewModel, input: Context) async {
         evaluating = true
         defer { evaluating = false }
         let token = generation
@@ -571,6 +583,97 @@ extension PersonalInboxModel {
                 valid() && host.premiumStore.status == proof && proof.permits(Self.entitlement, at: now)
             }, sent: { $0.watches[key]?.seen = observation })
         }
+    }
+}
+#endif
+
+#if os(iOS)
+/// The city price radar (B-BR-NOTIF-11).
+extension PersonalInboxModel {
+    private typealias RadarRun = (owner: AccountDataExportScope, token: UUID, client: AbastevoHttpClient)
+
+    func saveRadar(on host: AppStateViewModel, input: Context, radar: PriceRadar, replacing edited: String?) async -> Bool {
+        guard context == input, Context(host) == input, let owner = input.owner, !loadFailed else { return false }
+        let before = settings.radars
+        guard await holdsPremium(host, owner, generation), settings.radars == before else { return false }
+        var saved = false
+        guard change({ saved = $0.save(radar, replacing: edited) }), saved else { return false }
+        schedule(on: host)
+        return true
+    }
+
+    /// Never asks for Premium, a connection or a permission.
+    func removeRadar(on host: AppStateViewModel, input: Context, id: String) -> Bool {
+        guard context == input, Context(host) == input else { return false }
+        return change { $0.removeRadar(id: id) }
+    }
+
+    /// Every 3 hours, and as soon as a radar is saved.
+    func checkRadars(on host: AppStateViewModel) async {
+        guard !checkingRadars else { return }
+        checkingRadars = true
+        defer { checkingRadars = false }
+        // A radar saved during a check is due again when it ends.
+        while await checkDueRadars(on: host) {}
+    }
+
+    /// False when nothing was due or the check stopped.
+    private func checkDueRadars(on host: AppStateViewModel) async -> Bool {
+        guard host.hasAcceptedTerms, UIApplication.shared.isProtectedDataAvailable, let input = Context(host),
+              let owner = input.owner, !input.offline, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return false }
+        prepare(input)
+        guard !loadFailed, settings.radarsDue(now: now), let client = try? host.socialReadClient() else { return false }
+        let run = (owner: owner, token: generation, client: client)
+        guard await holdsPremium(host, run.owner, run.token), change({ $0.radarsChecked(now: now) }) else { return false }
+        for city in settings.radarCities {
+            await tellSurvey(of: city, on: host, run)
+            await tellCommunityPrices(of: city, on: host, run)
+            guard current(host, run.token) else { return false }
+        }
+        return true
+    }
+
+    /// Asks the server again each time: the subscription or the account may have changed.
+    private func holdsPremium(_ host: AppStateViewModel, _ owner: AccountDataExportScope, _ token: UUID) async -> Bool {
+        guard current(host, token), host.accountDataExportScope == owner,
+              let proof = await host.premiumStore.verifiedAccess(Self.entitlement, for: owner),
+              current(host, token), host.accountDataExportScope == owner, host.premiumStore.status == proof else { return false }
+        return proof.permits(Self.entitlement, at: now)
+    }
+
+    private func tellSurvey(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async {
+        let radars = settings.radars(in: city)
+        var surveys: [FuelProduct: RadarSurvey] = [:]
+        for radar in radars {
+            // One notice speaks for every fuel of the city, so a fuel that did not load leaves all of them for the next check.
+            guard current(host, run.token),
+                  let survey = try? await run.client.latestSurvey(of: radar.fuel, in: city) else { return }
+            surveys[radar.fuel] = survey
+        }
+        guard current(host, run.token),
+              let found = settings.officialRadar(in: city, surveys: surveys, today: AnpCalendar.localTodayIso()),
+              await holdsPremium(host, run.owner, run.token), settings.radars(in: city) == radars else { return }
+        await tell(host) { state, now in state.recordRadar(found.notice, survey: found.week, now: now) }
+    }
+
+    private func tellCommunityPrices(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async {
+        let radars = settings.radars(in: city)
+        var prices: [FuelProduct: [CachedCommunityItem]] = [:]
+        for radar in radars {
+            guard current(host, run.token) else { return }
+            // Each report stands alone, so a fuel that did not load does not hold the others.
+            prices[radar.fuel] = try? await run.client.fetchCommunityFeedItems(
+                state: city.state, municipalityCode: city.ibgeCode, fuel: radar.fuel, sort: .cheapest
+            )
+        }
+        guard current(host, run.token), let notice = settings.communityRadar(in: city, prices: prices, now: now),
+              await holdsPremium(host, run.owner, run.token), settings.radars(in: city) == radars else { return }
+        await tell(host) { state, now in state.recordCommunityRadar(notice, now: now) }
+    }
+
+    /// The notice and the memory of it are saved together before it rings, so a check that stops here never rings again.
+    private func tell(_ host: AppStateViewModel, _ update: (inout PersonalInboxState, Int64) -> Void) async {
+        for delivery in record(on: host, update: update) { await delivery.value }
     }
 }
 #endif

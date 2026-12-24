@@ -208,6 +208,7 @@ final class FirstLaunchUITests: XCTestCase {
         app.buttons["detour.close"].tap()
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         page("driver-inbox", tab: "explore", ["android.notifications_screen_title"], in: app)
+        checkPriceRadarForAGuest(in: app)
         let reminders = app.buttons[text("android.reminder_title")].firstMatch
         reach(reminders, in: app)
         reminders.tap()
@@ -237,6 +238,37 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(monthly.waitForNonExistence(timeout: 10))
         XCTAssertTrue(reminders.waitForExistence(timeout: 10))
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
+    }
+
+    /// The survey of a city and a fuel is free to read. Only saving a radar needs Premium.
+    @MainActor
+    private func checkPriceRadarForAGuest(in app: XCUIApplication) {
+        let create = app.buttons["radar-create"].firstMatch
+        reach(create, in: app)
+        create.tap()
+        func survey(_ part: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "radar-coverage", part)).firstMatch
+        }
+        XCTAssertTrue(survey("6,19").waitForExistence(timeout: 10), "The lowest price of the invented survey")
+        let premium = app.buttons["radar-open-premium"].firstMatch
+        XCTAssertTrue(premium.exists)
+        XCTAssertFalse(app.buttons[text("android.radar_save")].firstMatch.exists)
+        capture(app, "radar-editor")
+        let city = app.buttons["radar-city"].firstMatch
+        reach(city, in: app)
+        city.tap()
+        let search = app.textFields["trip-city-search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("modelo")
+        let found = app.buttons["Cidade Modelo - MT"].firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10))
+        found.tap()
+        XCTAssertTrue(survey("Cidade Modelo").waitForExistence(timeout: 10), "The survey has no price in this city")
+        let cancel = app.buttons[text("android.action_cancel")].firstMatch
+        reach(cancel, in: app)
+        cancel.tap()
+        XCTAssertTrue(premium.waitForNonExistence(timeout: 10))
     }
 
     @MainActor
@@ -784,6 +816,16 @@ final class FirstLaunchUITests: XCTestCase {
         reach(note, in: app)
         capture(app, "notice-week")
         app.buttons[text("android.feed_close")].firstMatch.tap()
+        let radar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "POSTO EXEMPLO CENTRO: ")).firstMatch
+        reach(radar, in: app)
+        radar.tap()
+        XCTAssertTrue(app.staticTexts[text("android.radar_official_note")].waitForExistence(timeout: 10))
+        capture(app, "notice-radar")
+        // The row behind the sheet starts with the title of the notice, and the station with its own name.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "POSTO EXEMPLO CENTRO")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch.waitForExistence(timeout: 20))
+        capture(app, "notice-radar-station")
+        back(in: app)
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
         page("questions-answer", tab: "explore", ["android.nav_stations", "android.master_explore_open", "questions.high"], in: app, parts: 2)

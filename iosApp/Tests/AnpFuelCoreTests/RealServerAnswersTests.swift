@@ -101,6 +101,17 @@ final class RealServerAnswersTests: XCTestCase {
         XCTAssertEqual(areas.areas.first?.meanMilliBrl, 6190)
     }
 
+    func testTheLatestSurveyOfACityForThePriceRadar() throws {
+        var question = URLComponents()
+        question.path = ExploreRanking.path
+        question.queryItems = RadarSurvey.query(city: city, fuel: .gasolineRegular)
+        let survey = try RadarSurvey(data: answer(XCTUnwrap(question.string)), city: city, fuel: .gasolineRegular)
+        XCTAssertEqual(survey.week, AnpSurveyWeekRef(startIso: "2026-01-11", endIso: "2026-01-17"))
+        XCTAssertEqual(survey.stationsWithPrice, 2)
+        XCTAssertEqual(survey.stations.map(\.name), ["Posto Beta", "Posto Alfa"])
+        XCTAssertEqual(survey.stations.map(\.amountMilli), [6090, 6290])
+    }
+
     func testCommunitySummaryAndFeedOfACityWithoutPrices() throws {
         let summary = try AbastevoHttpClient.decodeCommunitySummary(
             answer("/v1/community/summary?state=MT&municipality_code=5107925"), state: .MT, code: "5107925"

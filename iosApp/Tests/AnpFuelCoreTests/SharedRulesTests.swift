@@ -7,7 +7,7 @@ import XCTest
 final class SharedRulesTests: XCTestCase {
     private static let files = [
         "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "premium-coins-v1", "limits-v1",
-        "format-v1", "account-input-v1", "invitation-code-v1",
+        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1",
     ]
 
     func testTheIPhoneGivesTheSharedResults() throws {
@@ -62,6 +62,18 @@ final class SharedRulesTests: XCTestCase {
         case "premium":
             let status = try premium(parts)
             return "\(status.isPremiumActive);\(status.onlyEarned)"
+        case "radar-official":
+            return ids(PriceRadar.official(
+                try surveyRows(parts[4]), limit: try number(parts[0]), today: parts[1], surveyEnd: parts[2],
+                announced: parts[3] == "none" ? nil : parts[3]
+            ))
+        case "radar-community":
+            return ids(PriceRadar.community(
+                try reports(parts[3]), limit: try number(parts[0]), announced: try announced(parts[2], at: try number(parts[1])),
+                now: try number(parts[1]) * 1_000
+            ))
+        case "radar-limit":
+            return PriceRadar.limit(input).map { "\($0)" } ?? "none"
         case "limit":
             return "\(try XCTUnwrap(limits[input], input))"
         case "brl":
@@ -88,7 +100,39 @@ final class SharedRulesTests: XCTestCase {
         "photo.life-millis": PortablePhoto.transientTTLMillis,
         "photo.attempts": Int64(PortablePhoto.maxAttempts),
         "price.largest-milli": PortableMoney.maxMilli,
+        "radar.most-saved": Int64(PriceRadar.mostSaved),
+        "radar.survey-days": Int64(PriceRadar.surveyDays),
+        "radar.notice-stations": Int64(PriceRadar.noticeStations),
+        "radar.detail-stations": Int64(PriceRadar.detailStations),
+        "radar.repeat-days": PriceRadar.repeatDays,
+        "radar.period-hours": PriceRadar.periodHours,
     ]
+
+    private func ids(_ stations: [RadarStation]) -> String {
+        stations.isEmpty ? "none" : stations.map(\.id).joined(separator: " ")
+    }
+
+    private func cells(_ rows: String) -> [[String]] {
+        rows.split(separator: " ").map { $0.split(separator: ":").map(String.init) }
+    }
+
+    private func surveyRows(_ rows: String) throws -> [RadarStation] {
+        try cells(rows).map { RadarStation(id: $0[0], name: $0[0], amountMilli: try number($0[1]), seen: .collected(on: "2026-12-16")) }
+    }
+
+    private func announced(_ rows: String, at seconds: Int64) throws -> [RadarAnnouncement] {
+        try cells(rows).map { RadarAnnouncement(station: $0[0], fuel: .ethanol, amountMilli: try number($0[1]), at: seconds * 1_000) }
+    }
+
+    private func reports(_ rows: String) throws -> [CachedCommunityItem] {
+        try cells(rows).map { row in
+            CachedCommunityItem(observation: CommunityPriceObservation(
+                id: row[0], stationId: row[0], stationName: row[0], municipalityCode: "", product: .ethanol,
+                amountMilli: try number(row[1]), condition: .standard, confirmations: 0, disputes: 0, helpfulCount: 0,
+                notHelpfulCount: 0, observedAtLabel: "", observedEpochSeconds: try number(row[2]), hasPhotoEvidence: false
+            ), expiresAtEpochSeconds: try number(row[3]))
+        }
+    }
 
     private func typed(_ text: String) -> String {
         text.replacingOccurrences(of: "\\s", with: " ").replacingOccurrences(of: "\\n", with: "\n")

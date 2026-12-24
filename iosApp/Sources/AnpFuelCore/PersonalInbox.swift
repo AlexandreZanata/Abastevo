@@ -15,6 +15,9 @@ public struct PersonalNotice: Codable, Equatable, Identifiable, Sendable {
         case city(Municipality, [Drop])
         case vehicle(name: String, price: Int64)
         case weather(WeatherAlert, Municipality)
+        /// Prices of one ANP survey within the limits of the driver's radars (B-BR-NOTIF-11).
+        case radar(RadarNotice, AnpSurveyWeekRef)
+        case communityRadar(RadarNotice)
     }
 
     /// The two surveys a city notice compares. Notices saved by earlier versions have none.
@@ -36,7 +39,7 @@ public struct PersonalNotice: Codable, Equatable, Identifiable, Sendable {
 
     public var local: Bool {
         switch content {
-        case .week, .city, .vehicle, .weather: return true
+        case .week, .city, .vehicle, .weather, .radar, .communityRadar: return true
         case .reply, .decision: return false
         }
     }
@@ -324,6 +327,18 @@ public struct PersonalInboxState: Codable, Sendable {
             PersonalNotice(id: Self.weatherNoticeId(alert.id), content: .weather(alert, city), created: now - Int64(index), read: false)
         }
         trim(now: now)
+    }
+
+    /// One ANP notice per city and survey. The city remembers the survey in the same save as the notice.
+    public mutating func recordRadar(_ notice: RadarNotice, survey: AnpSurveyWeekRef, now: Int64) {
+        add("local.price_radar:\(notice.city.ibgeCode):\(survey.endIso)", .radar(notice, survey), now: now)
+        reminders?.told(survey, in: notice.city)
+    }
+
+    /// One community notice per city and run, with the prices that were not told yet.
+    public mutating func recordCommunityRadar(_ notice: RadarNotice, now: Int64) {
+        add("local.price_radar_community:\(notice.city.ibgeCode):\(now)", .communityRadar(notice), now: now)
+        reminders?.told(notice, now: now)
     }
 }
 
