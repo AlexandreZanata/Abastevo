@@ -1,4 +1,4 @@
-// Roles and people of the backoffice, for the owner (B-BR-BO-01..11, -47).
+// Roles and people of the backoffice, for the owner (B-BR-BO-01..11, -52).
 
 import { errorMessage, isUnauthorized, type AdminApi } from './api.js';
 import { add, button, checkbox, clear, Commands, field, node, when } from './dom.js';

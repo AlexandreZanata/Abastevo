@@ -216,7 +216,7 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 
 // B-BR-BO-50: the team sees how long the photos still last, before a visit
 // closes with zero coins because nobody looked.
-func TestCoinReviews_BO45_TimeLeft(t *testing.T) {
+func TestCoinReviews_BO50_TimeLeft(t *testing.T) {
 	p, photos := newCoins(t)
 	reviewer := p.employee("Moedas", "", "coins.review")
 	overview := func() map[string]any {
