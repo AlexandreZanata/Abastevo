@@ -32,10 +32,15 @@ const ownerColumn = `account_id = $1::uuid`
 const boundContributor = `b.account_id = $1::uuid`
 
 // sentWhileHeld keeps out what an earlier holder of a bound identity sent: once
-// another account appears in its audit, only what arrived since this binding
-// counts.
-const sentWhileHeld = boundContributor + ` AND (o.received_at >= b.bound_at OR NOT EXISTS (
-	SELECT 1 FROM account_binding_audit h WHERE h.contributor_id = b.contributor_id AND h.account_id <> $1::uuid))`
+// another account appears in its audit, only what arrived since this account
+// took it over counts, which is its first bind after the last entry of another
+// account. bound_at does not say that: every later bind rewrites it.
+const sentWhileHeld = boundContributor + ` AND (NOT EXISTS (
+	SELECT 1 FROM account_binding_audit h WHERE h.contributor_id = b.contributor_id AND h.account_id <> $1::uuid)
+	OR o.received_at >= (SELECT min(m.occurred_at) FROM account_binding_audit m
+		WHERE m.contributor_id = b.contributor_id AND m.account_id = $1::uuid AND m.action = 'bind' AND NOT EXISTS (
+			SELECT 1 FROM account_binding_audit n WHERE n.contributor_id = m.contributor_id
+				AND n.account_id <> $1::uuid AND n.occurred_at >= m.occurred_at)))`
 
 var accountLists = []accountList{
 	{"profile", "account", `'account_id', id, 'alias', alias, 'public_name', display_name, 'status', status, 'created_at', created_at`,
@@ -89,7 +94,7 @@ var accountLists = []accountList{
 		`ledger_segments`, ownerColumn, []string{"vehicle_id::uuid", "segment_no::bigint"}},
 	{"ledger", "gaps", `'id', gap_id, 'vehicle_id', vehicle_id, 'after_id', after_id, 'before_id', before_id, 'note', note, 'created_at', created_at`,
 		`ledger_gaps`, ownerColumn, []string{"gap_id::uuid"}},
-	{"ledger", "reports", `'year', year, 'month', month, 'timezone', timezone, 'totals', totals, 'generated_at', generated_at`,
+	{"ledger", "reports", `'year', year, 'month', month, 'timezone', timezone, 'totals', totals - '_source_fingerprint' - '_projection_version', 'generated_at', generated_at`,
 		`ledger_reports`, ownerColumn, []string{"year::int", "month::int", "timezone::text"}},
 
 	{"cloud", "consent", `'mask', consent_mask, 'revision', consent_revision`,

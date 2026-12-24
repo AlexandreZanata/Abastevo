@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
+	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
@@ -714,4 +715,56 @@ func notIncludedGroup(table string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// Binding the same identity again is not a new takeover: what this account sent
+// since it took the identity over stays in its document (B-BR-EXP-08).
+func TestAccountExportKeepsOwnObservationsAfterBindingAgain(t *testing.T) {
+	_, pool := freshStore(t)
+	first, second := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+	if _, err := pool.Exec(context.Background(), strings.NewReplacer(
+		"{A}", first, "{B}", second, "{C}", exportID(1, 2), "{U}", exportID(3, 1),
+		"{V}", exportID(3, 2), "{W}", exportID(3, 3), "{R}", exportID(3, 4), "{S}", exportID(1, 5),
+	).Replace(`
+UPDATE community_observations SET received_at = now() - interval '5 hours' WHERE contributor_ref = 'mine-1-ref';
+UPDATE account_binding_audit SET occurred_at = now() - interval '6 hours' WHERE account_id = '{A}';
+DELETE FROM account_contributor_bindings WHERE account_id = '{A}';
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{U}', '{A}', '{C}', 'unbind', now() - interval '4 hours');
+INSERT INTO account_contributor_bindings (account_id, contributor_id, key_fingerprint, bound_at) VALUES ('{B}', '{C}', 'SECRET-fingerprint-1', now());
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{V}', '{B}', '{C}', 'bind', now() - interval '3 hours');
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{R}', '{B}', '{C}', 'bind', now());
+INSERT INTO community_observations (id, contributor_ref, client_submission_id, station_id, fuel_product, unit, amount_milli_brl, condition_kind, qualifier_key, policy_version, received_at)
+ VALUES ('{W}', 'mine-1-ref', 'SECRET-later', '{S}', 'GASOLINE_REGULAR', 'L', 6000, 'REGULAR', '', 'p', now() - interval '2 hours');`),
+		pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+	_, raw := buildExport(t, exportPorts(pool), second)
+	if !strings.Contains(string(raw), exportID(3, 3)) {
+		t.Error("an own observation is missing after binding again")
+	}
+	if strings.Contains(string(raw), exportID(1, 8)) {
+		t.Error("the new account holds a price sent by the earlier one")
+	}
+}
+
+// The ledger keeps internal keys beside the totals of a report; neither a key
+// with an underscore nor the hash leaves in the document (B-BR-EXP-09).
+func TestAccountExportLeavesOutInternalReportKeys(t *testing.T) {
+	_, pool := freshStore(t)
+	account := seedExportOwner(t, pool, 1)
+	ledger := ledgeradapters.NewStore(pool)
+	if _, err := ledger.BuildReport(context.Background(), account, 2026, 11, "UTC"); err != nil {
+		t.Fatal(err)
+	}
+	var stored string
+	if err := pool.QueryRow(context.Background(), `SELECT totals::text FROM ledger_reports WHERE account_id = $1 AND month = 11`, account).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stored, "_source_fingerprint") {
+		t.Fatal("the report no longer stores the internal key:", stored)
+	}
+	_, raw := buildExport(t, exportPorts(pool), account)
+	if strings.Contains(string(raw), `"_`) {
+		t.Error("the document holds an internal key")
+	}
 }

@@ -316,8 +316,8 @@ off, the routes do not exist. The signed contributor export of BUC-007
   `FAILED`: the status says so from then on, it is not built any more and it no
   longer blocks a new one.
 - **EXP-03** An account can create at most 3 exports in any 24 hours (`429
-  account.export-limit`, `Retry-After`). A `FAILED` one does not count: only the
-  server can fail a build. Downloads have their own allowance.
+  account.export-limit`, `Retry-After`). One that the server failed does not
+  count; one that the person's own erasure cancelled does (EXP-06). Downloads have their own allowance.
 - **EXP-04** A worker job builds the document in pages and stores it in parts.
   Memory does not grow with the size of the account.
 - **EXP-05** A ready document can be downloaded for 24 hours, then `410`. A
@@ -326,12 +326,17 @@ off, the routes do not exist. The signed contributor export of BUC-007
   older than 30 days.
 - **EXP-06** Deleting the account removes its export requests and bytes in the
   same transaction. A build that is running then writes nothing more.
+  Erasing all ledger data or all alerts, and asking for the erasure of a linked
+  contributor identity, do the same to the documents already made in that
+  transaction: a ready one answers `410` and its bytes are removed, an open one
+  is `FAILED` and counts for EXP-03. This also happens with the switch off. A
+  single cloud record erased stays in a ready copy for its 24 hours.
 - **EXP-07** Every answer is `no-store`.
 - **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
   `forum`, `ledger`, `cloud`, `subscription`, `alerts`. Every query filters by
   the owner. Fields are listed one by one. A contributor identity that another
   account also held gives only the observations received since this account
-  took it over.
+  took it over (its first bind after the last entry of another account).
 - **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
   provider grants, push tokens, purchase tokens, key fingerprints, private
   object keys, precise location and the data of other people.
