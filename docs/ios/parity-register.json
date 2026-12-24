@@ -1376,7 +1376,12 @@
         "StationPageState",
         "StationRepresentation",
         "StationScreenRules"
-      ]
+      ],
+      "reviewed": {
+        "change": "9ae4d3128715",
+        "as": "equivalent",
+        "why": "DeviceCityRule in AbastevoBackendClient.swift follows the same rule with matching cases"
+      }
     },
     "rules-contribution": {
       "android": [
