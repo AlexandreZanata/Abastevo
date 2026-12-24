@@ -255,6 +255,7 @@ type Config struct {
 	EnterpriseExportEnabled     bool
 	EnterpriseExportRoot        string
 	EnterpriseExportWindowWeeks int
+	EnterprisePriceHistory      bool
 	// Enterprise portal refresh builds and promotes a verified static release
 	// from the export candidate. It is off by default and requires the export
 	// builder plus an absolute private root and a public origin.
@@ -399,6 +400,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_ENTERPRISE_EXPORT_ENABLED must be boolean")
 		}
 		cfg.EnterpriseExportEnabled = enabled
+	}
+	var historyErr error
+	if cfg.EnterprisePriceHistory, historyErr = priceHistorySwitch(getenv); historyErr != nil {
+		return Config{}, historyErr
 	}
 	cfg.EnterpriseExportWindowWeeks = 5
 	if raw, present := getenv("ANPFUEL_ENTERPRISE_EXPORT_WINDOW_WEEKS"); present {

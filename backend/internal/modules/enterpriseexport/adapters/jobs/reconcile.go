@@ -33,6 +33,9 @@ type Reconcile struct {
 	// ForumEditorial mirrors Build.ForumEditorial so a published, edited or
 	// hidden editorial post enqueues a rebuild (B-BR-SEO-08).
 	ForumEditorial func(pool *pgxpool.Pool) forumapp.EditorialExportReader
+	// PriceHistory mirrors Build.PriceHistory so a week that appears or is
+	// corrected anywhere in the series enqueues a rebuild (B-BR-HIST-17).
+	PriceHistory bool
 }
 
 func (Reconcile) Kind() string { return ReconcileKind }
@@ -104,13 +107,20 @@ func (r Reconcile) Handle(ctx context.Context, job platformjobs.Job) error {
 	if err != nil {
 		return err
 	}
+	historyKey := ""
+	if r.PriceHistory {
+		if historyKey, err = priceHistoryKey(ctx, officialReader, toSurvey); err != nil {
+			return err
+		}
+	}
 	state, hasState := LoadState(r.Root)
-	if hasState && stateMatches(state, fingerprint, pins, fromSurvey, toSurvey, currentOfficial, currentForumState) && state.Valid() {
+	if hasState && state.PriceHistory == historyKey && stateMatches(state, fingerprint, pins, fromSurvey, toSurvey, currentOfficial, currentForumState) && state.Valid() {
 		return nil
 	}
 	_, err = r.Enqueue(ctx, BuildPayload{
 		Version: 1, Trigger: "reconcile", RevisionID: latest.ID,
-	}, "enterprise-export:reconcile:"+period+":"+exportStateKey(fingerprint, pins, currentOfficial, currentForumState))
+	}, "enterprise-export:reconcile:"+period+":"+
+		withHistoryKey(exportStateKey(fingerprint, pins, currentOfficial, currentForumState), historyKey))
 	return err
 }
 

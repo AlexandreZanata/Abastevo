@@ -1071,6 +1071,7 @@ func run() error {
 				return enterprisejobs.NewQualityOfficialProvider(qualityread.NewExportReader(tx))
 			},
 			ForumEditorial: forumEditorialTx,
+			PriceHistory:   cfg.EnterprisePriceHistory,
 			Log:            logger,
 		}
 		handlers[enterprisejobs.ReconcileKind] = enterprisejobs.Reconcile{
@@ -1081,6 +1082,7 @@ func run() error {
 				return enterprisejobs.NewQualityOfficialProvider(qualityread.NewExportReader(pool))
 			},
 			ForumEditorial: forumEditorialPool,
+			PriceHistory:   cfg.EnterprisePriceHistory,
 		}
 		if cfg.EnterprisePortalRefreshEnabled {
 			handlers[enterprisejobs.RefreshKind] = enterprisejobs.Refresh{
