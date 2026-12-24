@@ -192,6 +192,13 @@ class LocalNotificationStoreTest {
     }
 
     @Test
+    fun `removes only the given ids`() = runTest {
+        listOf("a", "b", "c").forEach { store.add(local(it)) }
+        store.remove(setOf("a", "c", "missing"))
+        assertEquals(listOf("b"), store.list().map { it.id })
+    }
+
+    @Test
     fun `marks read by id and all`() = runTest {
         store.add(local("a"))
         store.add(local("b", now - 1))

@@ -18,19 +18,19 @@ import org.junit.jupiter.api.assertThrows
 class ReadRadarCoverageUseCaseTest {
     private val city = FeedCity("5103403", BrazilianState.MATO_GROSSO, "Cuiabá")
     private val week = SurveyWeek.fromIsoDates("2026-12-13", "2026-12-19")
-    private val cheapest = SurveyedPrice("a", "Posto A", 119_900, LocalDate.parse("2026-12-15"))
+    private val cheapest = SurveyedPrice("a", "Posto A", 4_890, LocalDate.parse("2026-12-15"))
 
     private suspend fun coverage(answer: () -> CityFuelSurvey) =
         ReadRadarCoverageUseCase { asked, fuel ->
-            assertEquals(city to FuelProduct.LPG_P13, asked to fuel)
+            assertEquals(city to FuelProduct.CNG, asked to fuel)
             answer()
-        }(city, FuelProduct.LPG_P13)
+        }(city, FuelProduct.CNG)
 
     @Test
     fun `says how many stations, the lowest price and the survey, or that there is none`() = runTest {
         assertEquals(
-            RadarCoverage.Found(stations = 31, lowestMilliBrl = 119_900, survey = week),
-            coverage { CityFuelSurvey(week, 31, listOf(cheapest, cheapest.copy(stationId = "b", amountMilliBrl = 121_000))) },
+            RadarCoverage.Found(stations = 31, lowestMilliBrl = 4_890, survey = week),
+            coverage { CityFuelSurvey(week, 31, listOf(cheapest, cheapest.copy(stationId = "b", amountMilliBrl = 4_990))) },
         )
         assertEquals(RadarCoverage.None, coverage { CityFuelSurvey(week, 0, emptyList()) })
     }

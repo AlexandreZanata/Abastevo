@@ -11,7 +11,6 @@
     <string name="radar_rule">%1$s 不超过%2$s</string>
     <string name="radar_paused">雷达已暂停。高级版生效后会恢复。你仍可删除它们。</string>
     <string name="radar_price_cubic">最高价格（R$/m³）</string>
-    <string name="radar_price_cylinder">最高价格（每13公斤气瓶R$）</string>
     <string name="radar_price_invalid">请输入不超过1000雷亚尔的价格，例如5.99。</string>
     <string name="radar_coverage_loading">正在读取ANP调查…</string>
     <string name="radar_coverage_found">ANP调查：%1$s至%2$s。有此燃油的加油站：%3$d家。最低价：%4$s。</string>

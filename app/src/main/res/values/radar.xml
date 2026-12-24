@@ -11,7 +11,6 @@
     <string name="radar_rule">%1$s up to %2$s</string>
     <string name="radar_paused">Radars paused. They start again when Premium is active. You can still remove them.</string>
     <string name="radar_price_cubic">Maximum price (R$/m³)</string>
-    <string name="radar_price_cylinder">Maximum price (R$ per 13 kg cylinder)</string>
     <string name="radar_price_invalid">Type a price up to R$ 1,000, such as 5.99.</string>
     <string name="radar_coverage_loading">Reading the ANP survey…</string>
     <string name="radar_coverage_found">ANP survey from %1$s to %2$s. Stations with this fuel: %3$d. Lowest price: %4$s.</string>

@@ -11,7 +11,6 @@
     <string name="radar_rule">%1$s hasta %2$s</string>
     <string name="radar_paused">Radares en pausa. Vuelven cuando Premium esté activo. Aún puedes eliminarlos.</string>
     <string name="radar_price_cubic">Precio máximo (R$/m³)</string>
-    <string name="radar_price_cylinder">Precio máximo (R$ por bombona de 13 kg)</string>
     <string name="radar_price_invalid">Escribe un precio de hasta R$ 1.000, como 5,99.</string>
     <string name="radar_coverage_loading">Consultando la encuesta de la ANP…</string>
     <string name="radar_coverage_found">Encuesta de la ANP del %1$s al %2$s. Estaciones con este combustible: %3$d. Precio más bajo: %4$s.</string>

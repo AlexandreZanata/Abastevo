@@ -11,7 +11,6 @@
     <string name="radar_rule">%1$s bis %2$s</string>
     <string name="radar_paused">Radare pausiert. Sie laufen weiter, sobald Premium aktiv ist. Entfernen geht weiterhin.</string>
     <string name="radar_price_cubic">Höchstpreis (R$/m³)</string>
-    <string name="radar_price_cylinder">Höchstpreis (R$ pro 13-kg-Flasche)</string>
     <string name="radar_price_invalid">Gib einen Preis bis 1.000 R$ ein, zum Beispiel 5,99.</string>
     <string name="radar_coverage_loading">ANP-Erhebung wird gelesen…</string>
     <string name="radar_coverage_found">ANP-Erhebung vom %1$s bis %2$s. Tankstellen mit diesem Kraftstoff: %3$d. Niedrigster Preis: %4$s.</string>

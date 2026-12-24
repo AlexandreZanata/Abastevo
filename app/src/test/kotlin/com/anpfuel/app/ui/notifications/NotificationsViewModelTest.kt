@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.notifications
 
+import com.anpfuel.application.port.InboxArrivals
 import com.anpfuel.application.usecase.notification.AccountFeedState
 import com.anpfuel.application.usecase.notification.LoadNotificationsUseCase
 import com.anpfuel.application.usecase.notification.MarkNotificationsReadUseCase
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -47,6 +49,8 @@ class NotificationsViewModelTest {
     private val load = mockk<LoadNotificationsUseCase>()
     private val mark = mockk<MarkNotificationsReadUseCase>(relaxed = true)
     private val readWeek = mockk<ReadNoticeWeekUseCase>()
+    private val arrived = MutableSharedFlow<Unit>()
+    private val inbox = object : InboxArrivals { override val arrivals = arrived }
 
     private val reply = AppNotification("a1", AppNotificationSource.ACCOUNT,
         AppNotificationContent.ForumReply("7b0e2a54-0000-4000-8000-000000000001", "Topic", "Ana"), 30, read = false)
@@ -60,7 +64,32 @@ class NotificationsViewModelTest {
 
     private fun loaded(): NotificationsViewModel {
         coEvery { load() } returns NotificationFeed(listOf(reply, drop, decided), 2, AccountFeedState.FRESH)
-        return NotificationsViewModel(load, mark, readWeek)
+        return NotificationsViewModel(load, mark, readWeek, inbox)
+    }
+
+    @Test
+    fun `a notice that arrives shows in the open list`() = runTest(dispatcher) {
+        val vm = loaded()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.items.isEmpty())
+        arrived.emit(Unit); advanceUntilIdle()
+        assertEquals(3, vm.state.value.items.size)
+    }
+
+    @Test
+    fun `a notice that arrives leaves the open page as it is until the list is read`() = runTest(dispatcher) {
+        coEvery { load() } returns NotificationFeed(emptyList(), 0, AccountFeedState.FRESH)
+        val vm = NotificationsViewModel(load, mark, readWeek, inbox)
+        vm.refresh(); advanceUntilIdle()
+        val slow = CompletableDeferred<NotificationFeed>()
+        coEvery { load() } coAnswers { slow.await() }
+        arrived.emit(Unit); runCurrent()
+        assertEquals(false, vm.state.value.loading)
+
+        coEvery { load() } returns NotificationFeed(listOf(drop), 1, AccountFeedState.FRESH)
+        arrived.emit(Unit); advanceUntilIdle()
+        slow.complete(NotificationFeed(emptyList(), 0, AccountFeedState.FRESH)); advanceUntilIdle()
+        assertEquals(listOf(drop), vm.state.value.items, "the answer of an older reading never replaces a newer one")
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.anpfuel.data.di
 
+import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.usecase.mapsaved.SavedOwnerResolver
 import com.anpfuel.application.usecase.notification.CheckPriceRadarsUseCase
 import com.anpfuel.application.usecase.notification.PriceRadarAccount
@@ -37,12 +38,19 @@ object PriceRadarModule {
     fun surveys(reader: RankingCitySurveyReader): CitySurveyReader = reader
 
     @Provides
-    fun account(owners: SavedOwnerResolver, premium: GetPremiumStatusUseCase): RadarAccount = PriceRadarAccount(owners, premium)
+    fun account(owners: SavedOwnerResolver, premium: GetPremiumStatusUseCase, auth: AuthFlow): RadarAccount =
+        PriceRadarAccount(owners, premium, { auth.refreshSession() })
 
     /** One instance, so two saves never read and write the list at the same time. */
     @Provides
     @Singleton
-    fun radars(store: PriceRadarStore, account: RadarAccount, work: PriceRadarWork): PriceRadars = PriceRadars(store, account, work)
+    fun radars(
+        store: PriceRadarStore,
+        account: RadarAccount,
+        work: PriceRadarWork,
+        inbox: LocalNotificationInbox,
+        poster: SystemNotificationPoster,
+    ): PriceRadars = PriceRadars(store, account, work, inbox, poster)
 
     @Provides
     fun coverage(surveys: CitySurveyReader): ReadRadarCoverageUseCase = ReadRadarCoverageUseCase(surveys)

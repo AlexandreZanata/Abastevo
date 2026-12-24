@@ -73,7 +73,7 @@ class RadarNoticeTextTest {
             ),
             text(
                 official(
-                    RadarFuelPrices(FuelProduct.LPG_P13, 120_000, listOf(surveyed("Gama", 119_900))),
+                    RadarFuelPrices(FuelProduct.GASOLINE_PREMIUM, 6_990, listOf(surveyed("Gama", 6_890))),
                     RadarFuelPrices(FuelProduct.DIESEL_S10, 6_000, listOf(surveyed("Delta", 5_900))),
                     RadarFuelPrices(FuelProduct.ETHANOL, 3_990, listOf(surveyed("Alfa", 3_590), surveyed("Beta", 3_690))),
                     RadarFuelPrices(FuelProduct.CNG, 4_990, listOf(surveyed("Beta", 4_890))),
@@ -83,17 +83,18 @@ class RadarNoticeTextTest {
     }
 
     @Test
-    fun `a limit of cooking gas is a price of the cylinder`() {
-        val notice = official(RadarFuelPrices(FuelProduct.LPG_P13, 120_000, listOf(surveyed("Gama", 119_900))))
-        assertEquals("LPG (13 kg) up to R$ 120,00 per cylinder in Cuiabá", text(notice).title)
+    fun `a third decimal is shown and never rounded up`() {
+        val notice = text(official(RadarFuelPrices(FuelProduct.ETHANOL, 5_999, listOf(surveyed("Alfa", 5_989)))))
+        assertEquals("Ethanol up to R$ 5,999/L in Cuiabá", notice.title)
+        assertEquals("Alfa: R$ 5,989/L. ANP survey from Dec 13, 2026 to Dec 19, 2026.", notice.body)
     }
 
     @Test
-    fun `the community notice says when the latest price was reported`() {
+    fun `the community notice names its fuel and says when the latest price was reported`() {
         assertEquals(
             NotificationText(
                 "Community price in Cuiabá",
-                "Alfa: R$ 3,59/L; Beta: R$ 3,69/L. Reported by drivers, latest on Dec 24, 2026, 11:30 AM.",
+                "Ethanol: Alfa: R$ 3,59/L; Beta: R$ 3,69/L. Reported by drivers, latest on Dec 24, 2026, 11:30 AM.",
             ),
             text(
                 AppNotificationContent.RadarCommunityPrices(

@@ -2,10 +2,20 @@ package com.anpfuel.application.usecase.notification
 
 import com.anpfuel.domain.community.FeedCity
 import com.anpfuel.domain.map.saved.SavedOwner
+import com.anpfuel.domain.notification.AppNotification
+import com.anpfuel.domain.notification.AppNotificationContent
+import com.anpfuel.domain.notification.AppNotificationSource
 import com.anpfuel.domain.radar.PriceRadar
 import com.anpfuel.domain.radar.PriceRadarRule
+import com.anpfuel.domain.radar.RadarFuelPrices
+import com.anpfuel.domain.radar.RadarPrice
+import com.anpfuel.domain.radar.ReportedPrice
+import com.anpfuel.domain.radar.SurveyedPrice
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.SurveyWeek
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -23,12 +33,18 @@ class PriceRadarsTest {
     private val store = MemoryRadars()
     private val account = MemoryAccount(ana)
     private val work = RecordedWork()
-    private val radars = PriceRadars(store, account, work)
+    private val inbox = MemoryInbox()
+    private val poster = MemoryPoster()
+    private val radars = PriceRadars(store, account, work, inbox, poster)
 
     @Test
-    fun `saving keeps the radar, starts the check and evaluates once soon`() = runTest {
+    fun `saving keeps the radar and starts the check, and the first one waits for the caller`() = runTest {
+        radars.checkSoon()
+        assertTrue(work.calls.isEmpty(), "nothing runs without a radar")
         assertEquals(RadarSave.SAVED, radars.save(ethanol))
         assertEquals(listOf(ethanol), radars.list())
+        assertEquals(listOf("start"), work.calls)
+        radars.checkSoon()
         assertEquals(listOf("start", "check"), work.calls)
 
         val cheaper = ethanol.copy(limitMilliBrl = 3_790)
@@ -54,7 +70,7 @@ class PriceRadarsTest {
         assertEquals(RadarSave.FAILED, radars.save(ethanol))
         store.writable = true
         store.radars[ana] = FuelProduct.entries.take(PriceRadarRule.MOST_SAVED).map { PriceRadar(cuiaba, it, 1_000) }
-        assertEquals(RadarSave.FULL, radars.save(PriceRadar(cuiaba, FuelProduct.LPG_P13, 120_000)))
+        assertEquals(RadarSave.FULL, radars.save(PriceRadar(cuiaba, FuelProduct.GASOLINE_PREMIUM_GRADE, 7_000)))
         assertTrue(work.calls.isEmpty())
     }
 
@@ -78,13 +94,51 @@ class PriceRadarsTest {
         store.radars[ana] = listOf(ethanol)
         account.owner = bia
         assertTrue(radars.list().isEmpty())
-        radars.maintainWork()
+        radars.accountChanged()
         account.owner = null
-        radars.maintainWork()
+        radars.accountChanged()
         account.owner = ana
-        radars.maintainWork()
+        radars.accountChanged()
 
         assertEquals(listOf(ethanol), radars.list())
         assertEquals(listOf("stop", "stop", "start"), work.calls)
+    }
+
+    @Test
+    fun `the start of the app never stops the check, because the session may be unreadable`() {
+        store.radars[ana] = listOf(ethanol)
+        account.owner = null
+        radars.ensureWork()
+        assertTrue(work.calls.isEmpty())
+
+        account.owner = ana
+        radars.ensureWork()
+        assertEquals(listOf("start"), work.calls)
+    }
+
+    @Test
+    fun `the next account never reads the radar notices of the last one`() = runTest {
+        val week = SurveyWeek.fromIsoDates("2026-12-13", "2026-12-19")
+        val surveyed = SurveyedPrice("a", "Posto A", 3_790, LocalDate.parse("2026-12-15"))
+        val reported = ReportedPrice("a", "Posto A", 3_790, Instant.EPOCH, Instant.MAX)
+        fun <P : RadarPrice> fuels(price: P) = listOf(RadarFuelPrices(FuelProduct.ETHANOL, 3_990, listOf(price)))
+        listOf(
+            "radar" to AppNotificationContent.RadarSurveyPrices("Cuiabá", "MT", week, fuels(surveyed)),
+            "community" to AppNotificationContent.RadarCommunityPrices("Cuiabá", "MT", fuels(reported)),
+            "week" to AppNotificationContent.NewSurveyWeek("2026-12-13", "2026-12-19"),
+        ).forEach { (id, content) ->
+            val notice = AppNotification(id, AppNotificationSource.LOCAL, content, 1, read = false)
+            inbox.add(notice)
+            poster.postLocal(notice)
+        }
+        store.radars[ana] = listOf(ethanol)
+        account.owner = bia
+
+        radars.accountChanged()
+
+        assertEquals(listOf("week"), inbox.items.map { it.id })
+        assertEquals(listOf("week"), poster.posted.map { it.id })
+        assertEquals(listOf("stop"), work.calls)
+        assertEquals(listOf(ethanol), store.radars(ana))
     }
 }

@@ -20,7 +20,6 @@ import com.anpfuel.data.local.auth.KeystoreAccountKey
 import com.anpfuel.data.local.auth.KeystoreSessionStore
 import com.anpfuel.data.local.auth.SerializedAuthOperations
 import com.anpfuel.data.local.auth.SessionKeyProvider
-import com.anpfuel.data.radar.RadarErasingAccountApi
 import com.anpfuel.data.radar.RadarSessionStore
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.domain.map.saved.SavedOwner
@@ -35,6 +34,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
 /**
@@ -90,7 +90,7 @@ object AuthModule {
         keys: SessionKeyProvider,
         fence: EnterpriseSessionFence,
         radars: Lazy<PriceRadars>,
-    ): AuthSessionStore = RadarSessionStore(provideSessionStore(prefs, keys, fence)) { radars.get().maintainWork() }
+    ): AuthSessionStore = RadarSessionStore(provideSessionStore(prefs, keys, fence)) { runBlocking { radars.get().accountChanged() } }
 
     @Provides
     @Singleton
@@ -105,14 +105,12 @@ object AuthModule {
         @Named("apiOrigin") environment: ApiEnvironment,
         sessions: AuthSessionStore,
         erasure: EnterpriseVaultErasure,
-        radars: PriceRadarStore,
     ): AuthAccountApi {
         val client = OkHttpClient.Builder()
             .connectTimeout(10L, TimeUnit.SECONDS)
             .readTimeout(10L, TimeUnit.SECONDS)
             .build()
-        val api = EnterpriseRevokingAccountApi(AccountHttpApi(client, environment.origin), sessions, environment.origin, erasure)
-        return RadarErasingAccountApi(api) { accountId -> radars.erase(SavedOwner(accountId, environment.origin)) }
+        return EnterpriseRevokingAccountApi(AccountHttpApi(client, environment.origin), sessions, environment.origin, erasure)
     }
 
     @Provides
@@ -121,6 +119,8 @@ object AuthModule {
         store: AuthSessionStore,
         keyStore: AuthKeyStore,
         api: AuthAccountApi,
+        @Named("apiOrigin") environment: ApiEnvironment,
+        radars: PriceRadarStore,
     ): AuthFlow {
         val ports = AuthPorts(
             store = store,
@@ -129,6 +129,7 @@ object AuthModule {
             nonces = PortableNonceSource { UUID.randomUUID().toString() },
             api = api,
             lock = SerializedAuthOperations(),
+            onAccountErased = { accountId -> radars.erase(SavedOwner(accountId, environment.origin)) },
         )
         return AuthFlow(ports)
     }

@@ -100,6 +100,7 @@ fun NotificationsScreen(
     var settingsMissing by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         access = handler.weeklyAlertAccess(context)
+        radarViewModel.checkSoon()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         access = handler.weeklyAlertAccess(context)
@@ -107,8 +108,9 @@ fun NotificationsScreen(
         viewModel.refresh()
         radarViewModel.refresh()
     }
+    val asksHere = access == WeeklyAlertAccess.REQUEST_PERMISSION && Build.VERSION.SDK_INT >= 33
     fun allow() {
-        if (access == WeeklyAlertAccess.REQUEST_PERMISSION && Build.VERSION.SDK_INT >= 33) {
+        if (asksHere) {
             handler.recordNotificationRequest()
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -120,6 +122,7 @@ fun NotificationsScreen(
         radarViewModel.permissionAsked()
         // The radar is already saved, so a refusal only leaves its notices in the inbox.
         if (access == WeeklyAlertAccess.REQUEST_PERMISSION) allow()
+        if (!asksHere) radarViewModel.checkSoon()
     }
     NotificationsContent(
         state = state,
@@ -381,11 +384,23 @@ private fun NotificationRow(item: AppNotification, now: Long, onClick: () -> Uni
                     )
                     if (!item.read) Box(Modifier.size(8.dp).background(scheme.secondary, CircleShape))
                 }
-                Text(text.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text.body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = bodyLines(item.content),
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(time, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
             }
         }
     }
+}
+
+/** The source and the dates of a radar notice come last, and without them its prices would read as today's. */
+private fun bodyLines(content: AppNotificationContent): Int = when (content) {
+    is AppNotificationContent.RadarSurveyPrices, is AppNotificationContent.RadarCommunityPrices -> Int.MAX_VALUE
+    else -> 3
 }
 
 @Composable

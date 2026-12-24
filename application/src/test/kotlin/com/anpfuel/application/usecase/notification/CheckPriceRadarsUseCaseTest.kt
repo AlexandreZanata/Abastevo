@@ -11,7 +11,6 @@ import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent.RadarCommunityPrices
 import com.anpfuel.domain.notification.AppNotificationContent.RadarSurveyPrices
 import com.anpfuel.domain.notification.AppNotificationSource
-import com.anpfuel.domain.notification.SystemNotificationPoster
 import com.anpfuel.domain.radar.CityFuelSurvey
 import com.anpfuel.domain.radar.CitySurveyReader
 import com.anpfuel.domain.radar.PriceRadar
@@ -69,16 +68,13 @@ class CheckPriceRadarsUseCaseTest {
     private val radars = MemoryRadars()
     private val account = MemoryAccount(ana)
     private val inbox = MemoryInbox()
-    private val poster = object : SystemNotificationPoster {
+    private val poster = object : MemoryPoster() {
         var allowed = true
-        val posted = mutableListOf<AppNotification>()
         override fun canPost() = allowed
-        override suspend fun postAccount(notification: AppNotification) = error("not an account notice")
-        override suspend fun postAccountSummary(moreCount: Int) = error("not an account notice")
         override suspend fun postLocal(notification: AppNotification) {
             // The survey is remembered before the phone rings, so a stop here never rings again.
             assertTrue(notification.content !is RadarSurveyPrices || radars.surveys.isNotEmpty())
-            posted += notification
+            super.postLocal(notification)
         }
     }
     private val check = CheckPriceRadarsUseCase(radars, account, survey, feed, inbox, poster, { now }, ZoneOffset.UTC)
@@ -289,6 +285,21 @@ class CheckPriceRadarsUseCaseTest {
         check()
         assertEquals(3, poster.posted.size)
         assertEquals(2, radars.reports.getValue(ana).size)
+    }
+
+    @Test
+    fun `a notice lists ten reports and the ones it had no room for are not news later`() = runTest {
+        save(ethanol)
+        val twelve = Array(12) { report("00000000-0000-4000-8000-${"%012d".format(it)}", 3_700L + it) }
+        reports(ethanol, *twelve)
+        check()
+        now = now.plus(Duration.ofHours(3))
+        reports(ethanol, *twelve)
+        check()
+
+        val told = (inbox.items.single().content as RadarCommunityPrices).fuels.single().stations
+        assertEquals(twelve.take(10).map { it.stationId }, told.map { it.stationId })
+        assertEquals(12, radars.reports.getValue(ana).size)
     }
 
     @Test

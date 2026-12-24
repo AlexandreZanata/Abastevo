@@ -111,7 +111,7 @@ class WeeklyNoticeSheetTest {
     }
 
     @Test fun radarNoticeNamesItsSourceAndOpensTheStation() {
-        val limits = listOf(FuelProduct.ETHANOL to 3_990L, FuelProduct.LPG_P13 to 120_000L)
+        val limits = listOf(FuelProduct.ETHANOL to 3_990L, FuelProduct.CNG to 4_990L)
         val survey = AppNotificationContent.RadarSurveyPrices("CUIABÁ", "MT", later, limits.map { (fuel, limit) ->
             RadarFuelPrices(fuel, limit, listOf(SurveyedPrice("anp-$fuel", "Posto $fuel", limit - 500, LocalDate.parse("2026-06-10"))))
         })
@@ -120,8 +120,8 @@ class WeeklyNoticeSheetTest {
         compose.onNodeWithText("CUIABÁ, MT").assertIsDisplayed()
         compose.onNodeWithText(range(later)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(text(R.string.radar_official_note)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Posto LPG_P13").performScrollTo().performClick()
-        assertEquals(listOf("anp-LPG_P13" to FuelProduct.LPG_P13), opened)
+        compose.onNodeWithText("Posto CNG").performScrollTo().performClick()
+        assertEquals(listOf("anp-CNG" to FuelProduct.CNG), opened)
 
         val report = ReportedPrice("driver", "Posto Beta", 3_690, Instant.parse("2026-06-12T12:00:00Z"), Instant.MAX)
         val community = AppNotificationContent.RadarCommunityPrices("CUIABÁ", "MT", listOf(RadarFuelPrices(FuelProduct.ETHANOL, 3_990, listOf(report))))

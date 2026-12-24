@@ -119,6 +119,20 @@ class PriceRadarViewModelTest {
     }
 
     @Test
+    fun `Premium bought somewhere else shows when the editor opens again`() = runTest(dispatcher) {
+        account.permits = false
+        val vm = viewModel()
+        vm.refresh(); advanceUntilIdle()
+        vm.create(); advanceUntilIdle()
+        assertEquals(false, vm.state.value.premium)
+        vm.close()
+
+        account.permits = true
+        vm.create(); advanceUntilIdle()
+        assertEquals(true, vm.state.value.premium)
+    }
+
+    @Test
     fun `Premium saves the radar and only then asks for the notification permission`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.refresh(); advanceUntilIdle()
@@ -189,7 +203,7 @@ class PriceRadarViewModelTest {
     fun `an invalid price is pointed out and never saved`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.refresh(); vm.create(); advanceUntilIdle()
-        for (typed in listOf("0", "1000,01", "5,9999", "abc")) {
+        for (typed in listOf("0", "1000,01", "5,9999", "5,99,", "5,,", "abc")) {
             vm.changePrice(typed)
             assertTrue(vm.draft.priceInvalid, typed)
             assertNull(vm.draft.radar, typed)
@@ -273,6 +287,19 @@ class PriceRadarViewModelTest {
         assertNull(vm.state.value.draft)
         assertFalse(vm.state.value.paused)
         assertFalse(vm.state.value.askPermission)
+    }
+
+    @Test
+    fun `without a connection the last answer about Premium still counts`() = runTest(dispatcher) {
+        stored = listOf(saved)
+        account.permits = false
+        val vm = viewModel()
+        vm.refresh(); advanceUntilIdle()
+        account.permits = null
+        vm.edit(saved); advanceUntilIdle()
+        assertTrue(vm.state.value.paused)
+        vm.refresh(); advanceUntilIdle()
+        assertTrue(vm.state.value.paused)
     }
 
     @Test

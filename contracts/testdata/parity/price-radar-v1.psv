@@ -23,6 +23,8 @@ radar-community | 5990;1000;;a:5790:1001:2000 | none
 radar-community | 5990;1000;;a:5790:900:1000 | none
 radar-community | 5990;1000;;a:0:900:2000 | none
 radar-community | 5990;1000;; | none
+# A notice lists the first ones, up to radar.detail-stations, and all of them count as told.
+radar-community | 9000;1000;;a:1:900:2000 b:2:900:2000 c:3:900:2000 d:4:900:2000 e:5:900:2000 f:6:900:2000 g:7:900:2000 h:8:900:2000 i:9:900:2000 j:10:900:2000 k:11:900:2000 | a b c d e f g h i j k
 # radar-limit | typed maximum price | thousandths or none
 radar-limit | 5,99 | 5990
 radar-limit | 5.999 | 5999
@@ -33,6 +35,8 @@ radar-limit | 0 | none
 radar-limit | 5,9999 | none
 radar-limit | -5 | none
 radar-limit |  | none
+# radar-fuels | nothing | the fuels of a radar, in the order of the alphabet
+radar-fuels |  | CNG DIESEL_S10 DIESEL_S500 ETHANOL GASOLINE_PREMIUM GASOLINE_PREMIUM_GRADE GASOLINE_REGULAR
 limit | radar.most-saved | 5
 limit | radar.survey-days | 14
 limit | radar.notice-stations | 3

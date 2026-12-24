@@ -3,6 +3,7 @@ package com.anpfuel.application.usecase.notification
 import com.anpfuel.domain.map.saved.SavedOwner
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.LocalNotificationInbox
+import com.anpfuel.domain.notification.SystemNotificationPoster
 import com.anpfuel.domain.radar.AnnouncedReport
 import com.anpfuel.domain.radar.PriceRadar
 import com.anpfuel.domain.radar.PriceRadarStore
@@ -48,10 +49,21 @@ internal class RecordedWork : PriceRadarWork {
     override fun checkSoon() { calls += "check" }
 }
 
+/** Android notifications by id, as they stand in the shade. */
+internal open class MemoryPoster : SystemNotificationPoster {
+    val posted = mutableListOf<AppNotification>()
+    override fun canPost() = true
+    override suspend fun postAccount(notification: AppNotification) = error("not an account notice")
+    override suspend fun postAccountSummary(moreCount: Int) = error("not an account notice")
+    override suspend fun postLocal(notification: AppNotification) { posted += notification }
+    override fun cancelLocal(id: String) { posted.removeAll { it.id == id } }
+}
+
 internal class MemoryInbox : LocalNotificationInbox {
     val items = mutableListOf<AppNotification>()
     override suspend fun list() = items.toList()
     override suspend fun add(notification: AppNotification) { items.removeAll { it.id == notification.id }; items += notification }
+    override suspend fun remove(ids: Set<String>) { items.removeAll { it.id in ids } }
     override suspend fun markRead(ids: Set<String>) { items.replaceAll { if (it.id in ids) it.copy(read = true) else it } }
     override suspend fun markAllRead() { items.replaceAll { it.copy(read = true) } }
 }

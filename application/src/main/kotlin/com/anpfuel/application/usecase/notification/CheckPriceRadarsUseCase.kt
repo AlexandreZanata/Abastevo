@@ -89,22 +89,22 @@ class CheckPriceRadarsUseCase(
         radars.forEach { separately { readings += it to feed.read(FeedQuery(city, it.fuel, FeedSort.CHEAPEST)) } }
         val instant = now()
         val announced = store.announcedReports(owner).filter { PriceRadarRule.stillAnnounced(it, instant) }
-        val fuels = readings.mapNotNull { (radar, page) ->
-            radar.fuelPrices(
-                PriceRadarRule.community(
-                    radar.limitMilliBrl, instant,
-                    announced = announced.filter { it.fuel == radar.fuel }.map { it.stationId to it.amountMilliBrl }.toSet(),
-                    reports = page.items.map { ReportedPrice(it.stationId, it.stationName, it.amountMilliBrl, it.updatedAt, it.expiresAt) },
-                ),
+        val news = readings.map { (radar, page) ->
+            radar to PriceRadarRule.community(
+                radar.limitMilliBrl, instant,
+                announced = announced.filter { it.fuel == radar.fuel }.map { it.stationId to it.amountMilliBrl }.toSet(),
+                reports = page.items.map { ReportedPrice(it.stationId, it.stationName, it.amountMilliBrl, it.updatedAt, it.expiresAt) },
             )
         }
+        val fuels = news.mapNotNull { (radar, reports) -> radar.fuelPrices(reports.take(PriceRadarRule.DETAIL_STATIONS)) }
         if (fuels.isEmpty() || !stillWanted(owner, radars)) return
         announce(
             id = "local.price_radar_community:${city.code}:${instant.toEpochMilli()}",
             content = AppNotificationContent.RadarCommunityPrices(city.name, city.state.abbreviation, fuels),
             at = instant,
         ) {
-            val told = fuels.flatMap { fuel -> fuel.stations.map { AnnouncedReport(it.stationId, fuel.fuel, it.amountMilliBrl, instant) } }
+            // The ones that the notice does not list were there too, so they are not news in the next run.
+            val told = news.flatMap { (radar, reports) -> reports.map { AnnouncedReport(it.stationId, radar.fuel, it.amountMilliBrl, instant) } }
             store.saveAnnouncedReports(owner, (announced + told).takeLast(PriceRadarRule.MOST_REMEMBERED))
         }
     }

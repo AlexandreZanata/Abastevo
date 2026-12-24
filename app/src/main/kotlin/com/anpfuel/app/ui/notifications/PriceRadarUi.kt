@@ -51,6 +51,7 @@ import com.anpfuel.app.ui.roadcost.CityField
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.usecase.notification.RadarCoverage
 import com.anpfuel.domain.radar.PriceRadar
+import com.anpfuel.domain.radar.PriceRadarRule
 import com.anpfuel.domain.roadcost.RoadCity
 import com.anpfuel.domain.valueobject.FuelProduct
 
@@ -102,8 +103,12 @@ internal fun PriceRadarCard(
                 if (state.full) {
                     Text(stringResource(R.string.radar_full, state.radars.size), style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().testTag("radar-create")) {
-                        Text(stringResource(R.string.radar_create))
+                    val button = Modifier.fillMaxWidth().testTag("radar-create")
+                    // Beside saved radars, another one is not the main step of the card.
+                    if (state.radars.isEmpty()) {
+                        Button(onClick = onCreate, modifier = button) { Text(stringResource(R.string.radar_create)) }
+                    } else {
+                        OutlinedButton(onClick = onCreate, modifier = button) { Text(stringResource(R.string.radar_create)) }
                     }
                 }
                 if (state.radars.isNotEmpty() && access != WeeklyAlertAccess.READY) {
@@ -221,20 +226,14 @@ private fun FuelField(draft: RadarDraft, onSelect: (FuelProduct) -> Unit) {
         FuelProductSelectorButton(draft.fuel, { selecting = true }, Modifier.testTag("radar-fuel"), enabled = !draft.busy)
     }
     if (selecting) {
-        FuelProductSelectorDialog(draft.fuel, { selecting = false; onSelect(it) }, { selecting = false })
+        FuelProductSelectorDialog(draft.fuel, { selecting = false; onSelect(it) }, { selecting = false }, products = PriceRadarRule.FUELS)
     }
 }
 
-/** The label stands above the field, because the one of a cylinder does not fit in its border with large text. */
+/** The label stands above the field, because a long one does not fit in its border with large text. */
 @Composable
 private fun PriceField(draft: RadarDraft, onChange: (String) -> Unit) {
-    val label = stringResource(
-        when (draft.fuel) {
-            FuelProduct.CNG -> R.string.radar_price_cubic
-            FuelProduct.LPG_P13 -> R.string.radar_price_cylinder
-            else -> R.string.watch_amount
-        },
-    )
+    val label = stringResource(if (draft.fuel == FuelProduct.CNG) R.string.radar_price_cubic else R.string.watch_amount)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(
@@ -262,7 +261,7 @@ private fun CoverageText(draft: RadarDraft, city: String, onRetry: () -> Unit) {
             NotificationTextFormatter.mediumDate(coverage.survey.startDate, locale),
             NotificationTextFormatter.mediumDate(coverage.survey.endDate, locale),
             coverage.stations,
-            NotificationTextFormatter.fuelPrice(context, draft.fuel, coverage.lowestMilliBrl, locale),
+            NotificationTextFormatter.fuelPrice(context, draft.fuel, coverage.lowestMilliBrl),
         )
         RadarCoverage.None -> stringResource(R.string.radar_coverage_none, city)
         RadarCoverage.Failed -> stringResource(R.string.radar_coverage_failed)
@@ -280,6 +279,5 @@ private fun CoverageText(draft: RadarDraft, city: String, onRetry: () -> Unit) {
 internal fun radarRule(fuel: FuelProduct, limitMilliBrl: Long): String = stringResource(
     R.string.radar_rule,
     stringResource(FuelProductI18n.toStringRes(fuel)),
-    NotificationTextFormatter.fuelPrice(LocalContext.current, fuel, limitMilliBrl, LocalConfiguration.current.locales[0])
-        .replace("/", "/\u2060"),
+    NotificationTextFormatter.fuelPrice(LocalContext.current, fuel, limitMilliBrl).replace("/", "/\u2060"),
 )

@@ -102,6 +102,7 @@ class SharedRulesTest {
                     },
                 ),
             )
+            "radar-fuels" -> PriceRadarRule.FUELS.map { it.name }.sorted().joinToString(" ")
             "radar-limit" -> PriceRadarRule.parseLimit(input)?.toString() ?: "none"
             else -> throw AssertionError("Android has no reader for the rule $rule")
         }

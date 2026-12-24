@@ -11,7 +11,6 @@
     <string name="radar_rule">%1$s jusqu’à %2$s</string>
     <string name="radar_paused">Radars en pause. Ils reprennent quand Premium est actif. Vous pouvez toujours les supprimer.</string>
     <string name="radar_price_cubic">Prix maximum (R$/m³)</string>
-    <string name="radar_price_cylinder">Prix maximum (R$ par bouteille de 13 kg)</string>
     <string name="radar_price_invalid">Saisissez un prix jusqu’à 1 000 R$, par exemple 5,99.</string>
     <string name="radar_coverage_loading">Lecture de l’enquête de l’ANP…</string>
     <string name="radar_coverage_found">Enquête de l’ANP du %1$s au %2$s. Stations avec ce carburant : %3$d. Prix le plus bas : %4$s.</string>

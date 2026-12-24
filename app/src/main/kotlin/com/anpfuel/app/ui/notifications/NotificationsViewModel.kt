@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.notifications
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.application.port.InboxArrivals
 import com.anpfuel.application.usecase.notification.AccountFeedState
 import com.anpfuel.application.usecase.notification.LoadNotificationsUseCase
 import com.anpfuel.application.usecase.notification.MarkNotificationsReadUseCase
@@ -56,15 +57,22 @@ class NotificationsViewModel @Inject constructor(
     private val load: LoadNotificationsUseCase,
     private val markRead: MarkNotificationsReadUseCase,
     private val readWeek: ReadNoticeWeekUseCase,
+    inbox: InboxArrivals,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(NotificationsUiState())
     val state: StateFlow<NotificationsUiState> = _state.asStateFlow()
+    private var refreshJob: Job? = null
     private var detailJob: Job? = null
 
+    init {
+        viewModelScope.launch { inbox.arrivals.collect { refresh() } }
+    }
+
+    /** Only the first one shows the loading state: a notice may arrive while the person uses the page. */
     fun refresh() {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = it.items.isEmpty()) }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val feed = load()
             _state.update { it.copy(loading = false, items = feed.items, unread = feed.unread, accountState = feed.accountState) }
         }

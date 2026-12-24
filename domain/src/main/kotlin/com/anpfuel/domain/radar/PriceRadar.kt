@@ -69,6 +69,9 @@ object PriceRadarRule {
     const val REPEAT_DAYS = 30L
     const val PERIOD_HOURS = 3L
 
+    /** The directory knows most sellers of cooking gas only by CNPJ, without a city or an address. */
+    val FUELS: List<FuelProduct> = FuelProduct.entries - FuelProduct.LPG_P13
+
     /** Device memory of the community prices already told. */
     const val MOST_REMEMBERED = 200
 
@@ -88,10 +91,13 @@ object PriceRadarRule {
     ): List<SurveyedPrice> {
         if (lastAnnounced != null && !surveyEnd.isAfter(lastAnnounced)) return emptyList()
         if (today.isAfter(surveyEnd.plusDays(SURVEY_DAYS))) return emptyList()
-        return cheapestWithin(limitMilliBrl, prices)
+        return cheapestWithin(limitMilliBrl, prices).take(DETAIL_STATIONS)
     }
 
-    /** Reports to announce, the cheapest first: current ones whose station and price are not in [announced]. */
+    /**
+     * Reports to announce, the cheapest first: current ones whose station and price are not in [announced].
+     * A notice lists the first [DETAIL_STATIONS] of them and stands for all.
+     */
     fun community(
         limitMilliBrl: Long,
         now: Instant,
@@ -122,5 +128,5 @@ object PriceRadarRule {
 
     // Equal prices keep the order of the server.
     private fun <P : RadarPrice> cheapestWithin(limitMilliBrl: Long, prices: List<P>): List<P> =
-        prices.filter { it.amountMilliBrl in 1..limitMilliBrl }.sortedBy { it.amountMilliBrl }.take(DETAIL_STATIONS)
+        prices.filter { it.amountMilliBrl in 1..limitMilliBrl }.sortedBy { it.amountMilliBrl }
 }

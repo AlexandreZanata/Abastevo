@@ -43,9 +43,9 @@ data class RadarDraft(
     val busy: Boolean = false,
     val problem: RadarProblem? = null,
 ) {
-    /** A price that ends in the separator is still being typed. */
+    /** A price that one more digit completes, such as "5,", is still being typed. */
     val priceInvalid: Boolean
-        get() = price.isNotEmpty() && PriceRadarRule.parseLimit(if (price.last() in ",.") price.dropLast(1) else price) == null
+        get() = price.isNotEmpty() && PriceRadarRule.parseLimit(price) == null && PriceRadarRule.parseLimit(price + "0") == null
 
     /** Null while something is missing. */
     val radar: PriceRadar? get() = city?.let { city -> PriceRadarRule.parseLimit(price)?.let { PriceRadar(city, fuel, it) } }
@@ -111,7 +111,8 @@ class PriceRadarViewModel @Inject constructor(
     private suspend fun verifyPremium() {
         val current = owner ?: return
         if (_state.value.radars.isEmpty() && _state.value.draft == null) return
-        val permitted = quietly { account.permitted(current) }
+        // Without an answer the last one of this account still counts.
+        val permitted = quietly { account.permitted(current) } ?: return
         _state.update { it.copy(premium = permitted) }
     }
 
@@ -134,7 +135,8 @@ class PriceRadarViewModel @Inject constructor(
         cityJob?.cancel()
         coverageJob?.cancel()
         _state.update { it.copy(draft = draft) }
-        if (_state.value.premium == null) viewModelScope.launch { verifyPremium() }
+        // The person may have bought Premium somewhere else since the last answer.
+        if (_state.value.premium != true) viewModelScope.launch { verifyPremium() }
     }
 
     fun close() {
@@ -224,6 +226,11 @@ class PriceRadarViewModel @Inject constructor(
     }
 
     fun permissionAsked() = _state.update { it.copy(askPermission = false) }
+
+    /** The answer about notifications is known, so what the first check finds can ring. */
+    fun checkSoon() {
+        viewModelScope.launch { quietly { radars.checkSoon() } }
+    }
 
     /** A change by the person. A radar that is being saved does not change. */
     private fun change(block: (RadarDraft) -> RadarDraft) = updateDraft { if (it.busy) it else block(it).copy(problem = null) }

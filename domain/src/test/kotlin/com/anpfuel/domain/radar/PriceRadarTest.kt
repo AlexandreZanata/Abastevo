@@ -44,7 +44,7 @@ class PriceRadarTest {
     @Test
     fun `a sixth radar has no room but an edit of the fifth does`() {
         val five = FuelProduct.entries.take(PriceRadarRule.MOST_SAVED).map { radar(it) }
-        val sixth = radar(FuelProduct.LPG_P13, limit = 120_000)
+        val sixth = radar(FuelProduct.CNG)
 
         assertNull(PriceRadarRule.saved(five, sixth))
         assertEquals(five.dropLast(1) + sixth, PriceRadarRule.saved(five, sixth, edited = five.last()))

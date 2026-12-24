@@ -67,14 +67,13 @@ internal fun RadarPrices(fuels: List<RadarFuelPrices<*>>, note: Int, onOpenStati
 @Composable
 private fun StationRow(station: RadarPrice, fuel: FuelProduct, onOpen: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    val price = NotificationTextFormatter.fuelPrice(LocalContext.current, fuel, station.amountMilliBrl, locale)
+    val price = NotificationTextFormatter.fuelPrice(LocalContext.current, fuel, station.amountMilliBrl)
     // Never today's price: the day of the ANP visit, or when a driver reported it.
     val seen = when (station) {
         is SurveyedPrice -> stringResource(R.string.radar_visited, NotificationTextFormatter.mediumDate(station.collectedOn, locale))
         is ReportedPrice -> stringResource(R.string.radar_reported, LastSyncFormatter.format(station.reportedAt, locale).orEmpty())
     }
-    // "R$ 104,90 per cylinder" would leave no room for the name beside it.
-    val stack = fuel == FuelProduct.LPG_P13 || LocalDensity.current.fontScale > 1.15f || LocalConfiguration.current.screenWidthDp < 360
+    val stack = LocalDensity.current.fontScale > 1.15f || LocalConfiguration.current.screenWidthDp < 360
     Row(
         Modifier.fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.radar_open_station, station.stationName), role = Role.Button, onClick = onOpen)

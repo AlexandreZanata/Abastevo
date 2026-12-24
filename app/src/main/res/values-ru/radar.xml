@@ -11,10 +11,9 @@
     <string name="radar_rule">%1$s до %2$s</string>
     <string name="radar_paused">Радары приостановлены. Они заработают, когда Premium будет активен. Удалить их можно и сейчас.</string>
     <string name="radar_price_cubic">Максимальная цена (R$/м³)</string>
-    <string name="radar_price_cylinder">Максимальная цена (R$ за баллон 13 кг)</string>
     <string name="radar_price_invalid">Введите цену до 1000 R$, например 5,99.</string>
     <string name="radar_coverage_loading">Читаем опрос ANP…</string>
-    <string name="radar_coverage_found">Опрос ANP с %1$s по %2$s. Заправок с этим топливом: %3$d. Самая низкая цена: %4$s.</string>
+    <string name="radar_coverage_found">Опрос ANP (%1$s – %2$s). Заправок с этим топливом: %3$d. Самая низкая цена: %4$s.</string>
     <string name="radar_coverage_none">В последнем опросе ANP нет цены на это топливо в городе %1$s. Радар всё равно может сообщать о ценах сообщества.</string>
     <string name="radar_coverage_failed">Не удалось загрузить опрос ANP.</string>
     <string name="radar_save_failed">Радар не сохранён. Проверьте подключение и Premium и попробуйте снова.</string>
@@ -22,7 +21,7 @@
     <string name="radar_needs_permission">Уведомления хранятся в разделе уведомлений. Чтобы видеть их на экране телефона, разрешите уведомления.</string>
     <string name="radar_official_title">%1$s до %2$s: %3$s</string>
     <string name="radar_official_title_many">Цены в пределах вашего лимита: %1$s</string>
-    <string name="radar_official_body">%1$s. Опрос ANP с %2$s по %3$s.</string>
+    <string name="radar_official_body">%1$s. Опрос ANP (%2$s – %3$s).</string>
     <string name="radar_community_title">Цена от сообщества: %1$s</string>
     <string name="radar_community_body">%1$s. Сообщили водители, последнее: %2$s.</string>
     <string name="radar_station_price">%1$s: %2$s</string>
