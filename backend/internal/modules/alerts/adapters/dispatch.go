@@ -163,7 +163,9 @@ func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.D
 			from = cooled
 			// The cooldown outlives the candidate: it goes now, so that a later
 			// pass can create it again in time for its window.
-			if !nextOpen(open, from, expires).Before(expires) {
+			// Judged without the slack: it decides when to send, not which
+			// candidate is left waiting.
+			if !nextOpen(open, cooled.Add(cooldownSlack), expires).Before(expires) {
 				return mark("dropped")
 			}
 		}
@@ -233,6 +235,11 @@ func nextOpen(open func(time.Time) bool, from, until time.Time) time.Time {
 	return until
 }
 
+// cooldownSlack is one dispatch interval: the job never runs at exactly the same
+// instant, so a cooldown of a day measured exactly would end just after the run
+// of the next day and push the delivery later until a window is missed.
+const cooldownSlack = time.Minute
+
 // cooledUntil is when the rule may dispatch again; zero if it may now.
 func (s *Store) cooledUntil(ctx context.Context, query *q.Queries, accountID, ruleID string, rule alertsdomain.Rule) (time.Time, error) {
 	if rule.Schedule.CooldownHours <= 0 {
@@ -245,7 +252,7 @@ func (s *Store) cooledUntil(ctx context.Context, query *q.Queries, accountID, ru
 	if !last.Valid {
 		return time.Time{}, nil
 	}
-	return last.Time.Add(time.Duration(rule.Schedule.CooldownHours) * time.Hour), nil
+	return last.Time.Add(time.Duration(rule.Schedule.CooldownHours)*time.Hour - cooldownSlack), nil
 }
 
 // recheck evaluates the rule again on the candidate's station: the same price

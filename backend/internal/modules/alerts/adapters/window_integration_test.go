@@ -38,7 +38,10 @@ func TestDailyCooldownDoesNotSkipAWindow(t *testing.T) {
 					scan(t, store, application.RuleCursor{}, at)
 				}
 				if busy || at.Minute()%15 == 0 {
-					if _, err := store.Dispatch(context.Background(), at, 25); err != nil {
+					// The job never runs at exactly the same instant: up to 900 ms late,
+					// less on each day, as a run a day later may be.
+					late := time.Duration(9-int(at.Sub(now)/(24*time.Hour))) * 100 * time.Millisecond
+					if _, err := store.Dispatch(context.Background(), at.Add(late), 25); err != nil {
 						t.Fatal(err)
 					}
 				}
