@@ -120,6 +120,35 @@ other.
   were identical, and 36 889 of 36 891 comparisons; the other two differ by
   0.001 BRL of rounding.
 
+## Community feed and summary
+
+Both answer `no-store` and no `304`, on purpose. Measured on 2026-12-23:
+
+| | Feed, 20 items | City summary |
+|---|---|---|
+| Production, São Paulo and Sinop, sent gzipped | 178 to 179 B, no item yet | 128 B, no item yet |
+| Seeded city of 1 500 priced stations, 7 fuels: body, gzipped | 9.7 KB, 1.0 KB | 2.5 KB, 0.34 KB |
+| Same seed: database read, median and slowest 5 % of 100 | 13 to 14 ms, 19 to 21 ms | 18 ms, 22 ms |
+| Answer from the in-process cache, in a test without a network | 7 to 17 µs | 5 µs |
+
+The seeded times come from a shared development computer: read them as an order
+of magnitude. The [in-process cache](edge-cache.md#in-process-shared-cache) holds
+each answer for 5 s, so one city and filter reaches the database at most once in
+that time, unless a write empties the cache.
+
+A `304` would save at most the body above, and today nobody would ask for one:
+Android configures no HTTP cache and the iPhone app sets none, so neither sends
+`If-None-Match`. It would also need:
+
+- another cache header than `no-store`: the shared `304` path accepts only
+  `public` answers, which lets browsers and the CDN store a copy, and a price
+  removed by moderation could then be served from it;
+- an entity tag that leaves out `generated_at` and `next_cursor`, both new on
+  every render. A client that kept the old body would keep a cursor that expires
+  after 15 minutes.
+
+Look again when an app keeps these answers and revalidates them.
+
 ## When something fails
 
 Drills on the same copy, with 200 requests per second arriving:
