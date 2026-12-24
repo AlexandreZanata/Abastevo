@@ -53,7 +53,7 @@ func (p *panel) resets() string {
 	return p.scan(`SELECT count(*)::text FROM admin_audit_events WHERE action='admin.account.public-name-reset'`)
 }
 
-func TestPublicName_BO40_BO42_ResetFallsBackToTheAliasEverywhere(t *testing.T) {
+func TestPublicName_BO45_BO47_ResetFallsBackToTheAliasEverywhere(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seedNames()
 	moderator := p.employee("Nomes", "", "accounts.read", "accounts.names")
@@ -106,7 +106,7 @@ func TestPublicName_BO40_BO42_ResetFallsBackToTheAliasEverywhere(t *testing.T) {
 	p.refused(moderator, "POST", resetPath(namedAccount), map[string]any{"reason": "another synthetic reason"}, 409, "admin.conflict")
 }
 
-func TestPublicName_BO43_Refusals(t *testing.T) {
+func TestPublicName_BO48_Refusals(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seedNames()
 	body := map[string]any{"reason": "synthetic offensive name"}
@@ -148,7 +148,7 @@ func TestPublicName_BO03_WithdrawnPersonIsRefused(t *testing.T) {
 	}
 }
 
-func TestPublicName_BO43_NameForumAndAuditCommitTogether(t *testing.T) {
+func TestPublicName_BO48_NameForumAndAuditCommitTogether(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seedNames()
 	p.exec(`CREATE FUNCTION refuse_name_audit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -161,7 +161,7 @@ func TestPublicName_BO43_NameForumAndAuditCommitTogether(t *testing.T) {
 	}
 }
 
-func TestPublicName_BO43_ConcurrentResetsChangeOnce(t *testing.T) {
+func TestPublicName_BO48_ConcurrentResetsChangeOnce(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seedNames()
 	codes := make([]int, 2)
@@ -179,7 +179,7 @@ func TestPublicName_BO43_ConcurrentResetsChangeOnce(t *testing.T) {
 
 // An account made by username sign-up has that login as its alias. The reset
 // never puts it on a forum topic: the topic keeps no signature (B-BR-BO-45).
-func TestPublicName_BO40_ResetNeverSignsTopicsWithAChosenLogin(t *testing.T) {
+func TestPublicName_BO45_ResetNeverSignsTopicsWithAChosenLogin(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seedNames()
 	p.exec(`UPDATE accounts SET alias='syntheticlogin84' WHERE id=$1`, namedAccount)
