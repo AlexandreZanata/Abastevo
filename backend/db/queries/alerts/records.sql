@@ -45,7 +45,9 @@ SELECT rule_id,revision,enabled,payload FROM alert_rules WHERE account_id=$1 AND
 -- transaction, locking account, rule and inbox item in that order (B-BR-PR33).
 -- name: DueInbox :many
 SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
-WHERE status='evaluated' AND due_at<=sqlc.arg(now)::timestamptz ORDER BY due_at,inbox_id LIMIT sqlc.arg(row_limit)::int;
+WHERE status='evaluated' AND due_at<=sqlc.arg(now)::timestamptz
+ AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id=alert_inbox.account_id AND a.status='deleted')
+ORDER BY due_at,inbox_id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: LockDueInbox :one
 SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
@@ -186,6 +188,11 @@ DELETE FROM alert_inbox WHERE account_id=$1;
 -- name: PurgeAlertOperations :exec
 DELETE FROM alert_operations WHERE account_id=$1;
 
+-- The owner's erasure takes the account first and alone, so no rule change,
+-- evaluation or dispatch of the account runs inside it (B-BR-PR33).
+-- name: LockAccount :one
+SELECT id FROM accounts WHERE id=$1 FOR NO KEY UPDATE;
+
 -- Writers share the account row while they insert, so nothing is accepted once
 -- the deletion is committed (B-BR-PR12a). Share mode: it is taken after the
 -- entitlement check, which already holds the row for update.
@@ -229,16 +236,21 @@ WHERE EXISTS (SELECT 1 FROM alert_rules r WHERE r.account_id=a.id AND (NOT r.del
 
 -- Retention (B-BR-PR34): one batch of the oldest items past the horizon. A
 -- delivered community item whose price still stands stays as what was already
--- said: out of the inbox and looked at again one retention later.
+-- said: out of the inbox and looked at again one retention later. A deleted
+-- account keeps no such marker. The account is shared so that its status holds;
+-- an item whose account is busy waits for a later batch, and nothing here ever
+-- waits for a lock.
 -- name: PurgeInbox :one
 WITH doomed AS (
- SELECT account_id,inbox_id,rule_id,payload,dispatched_at,created_at FROM alert_inbox WHERE created_at<=sqlc.arg(cutoff)::timestamptz
- ORDER BY created_at LIMIT sqlc.arg(row_limit)::int FOR UPDATE SKIP LOCKED
+ SELECT i.account_id,i.inbox_id,i.rule_id,i.payload,i.dispatched_at,i.created_at,o.status AS owner_status
+ FROM alert_inbox i JOIN accounts o ON o.id=i.account_id
+ WHERE i.created_at<=sqlc.arg(cutoff)::timestamptz
+ ORDER BY i.created_at LIMIT sqlc.arg(row_limit)::int FOR UPDATE OF i SKIP LOCKED FOR SHARE OF o SKIP LOCKED
 ), standing AS (
  SELECT d.account_id,d.inbox_id FROM doomed d
  JOIN alert_rules r ON r.account_id=d.account_id AND r.rule_id=d.rule_id AND NOT r.deleted
   AND r.content_revision::text=split_part(d.payload->>'series','|',2)
- WHERE d.dispatched_at IS NOT NULL AND d.payload->>'ended' IS DISTINCT FROM 'true'
+ WHERE d.owner_status<>'deleted' AND d.dispatched_at IS NOT NULL AND d.payload->>'ended' IS DISTINCT FROM 'true'
   AND ((d.payload->>'until')::timestamptz>sqlc.arg(now)::timestamptz OR EXISTS(
    SELECT 1 FROM community_current_prices p WHERE p.station_id=(d.payload->>'station_id')::uuid
     AND p.fuel_product=d.payload->>'fuel' AND p.unit=d.payload->>'unit' AND p.condition_kind=d.payload->>'condition'

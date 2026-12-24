@@ -45,7 +45,6 @@ func (s *Store) EraseAccountBatch(ctx context.Context, accountID string, limit i
 		}
 		return false, fmt.Errorf("alerts: erase: lock account: %w", err)
 	}
-	done := true
 	for _, step := range []struct {
 		kind  string
 		erase func() (int64, error)
@@ -63,16 +62,20 @@ func (s *Store) EraseAccountBatch(ctx context.Context, accountID string, limit i
 			return query.PurgeAlertPushTokensBatch(ctx, q.PurgeAlertPushTokensBatchParams{AccountID: id, RowLimit: rows})
 		}},
 	} {
-		n, err := step.erase()
-		if err != nil {
+		if _, err := step.erase(); err != nil {
 			return false, fmt.Errorf("alerts: erase %s: %w", step.kind, err)
 		}
-		done = done && n < int64(limit)
+	}
+	// A short batch does not prove the end: retention may remove rows the batch
+	// had picked. Only what is left does.
+	left, err := query.AlertContentAccounts(ctx, []pgtype.UUID{id})
+	if err != nil {
+		return false, fmt.Errorf("alerts: erase: check what is left: %w", err)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return false, fmt.Errorf("alerts: erase: commit: %w", err)
 	}
-	return done, nil
+	return len(left) == 0, nil
 }
 
 // ContentAccounts returns which of the accounts still hold alert content.

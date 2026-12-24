@@ -86,10 +86,18 @@ func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.D
 	var lapsed error
 	var rule q.GetRuleRow
 	found := false
+	if readable && !expired && s.Paid != nil {
+		lapsed = s.Paid(ctx, tx, accountID)
+	}
+	// Nothing of a deleted account is written, also if the deletion was
+	// committed after the candidate was listed (B-BR-PR12a). After the
+	// entitlement check, which holds the account row for update.
+	if err := lockActiveAlertOwner(ctx, tx, accountID); errors.Is(err, errNotFound()) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
 	if readable && !expired {
-		if s.Paid != nil {
-			lapsed = s.Paid(ctx, tx, accountID)
-		}
 		var err error
 		rule, err = query.GetRule(ctx, q.GetRuleParams{AccountID: due.AccountID, RuleID: uid(candidate.RuleID)})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

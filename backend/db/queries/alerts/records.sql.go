@@ -189,7 +189,9 @@ func (q *Queries) DeleteRule(ctx context.Context, arg DeleteRuleParams) (int64, 
 
 const dueInbox = `-- name: DueInbox :many
 SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
-WHERE status='evaluated' AND due_at<=$1::timestamptz ORDER BY due_at,inbox_id LIMIT $2::int
+WHERE status='evaluated' AND due_at<=$1::timestamptz
+ AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id=alert_inbox.account_id AND a.status='deleted')
+ORDER BY due_at,inbox_id LIMIT $2::int
 `
 
 type DueInboxParams struct {
@@ -514,6 +516,19 @@ func (q *Queries) ListRules(ctx context.Context, accountID pgtype.UUID) ([]ListR
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAccount = `-- name: LockAccount :one
+SELECT id FROM accounts WHERE id=$1 FOR NO KEY UPDATE
+`
+
+// The owner's erasure takes the account first and alone, so no rule change,
+// evaluation or dispatch of the account runs inside it (B-BR-PR33).
+func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const lockDeletedAccount = `-- name: LockDeletedAccount :one
@@ -857,13 +872,15 @@ func (q *Queries) PurgeAlertPushTokensBatch(ctx context.Context, arg PurgeAlertP
 
 const purgeInbox = `-- name: PurgeInbox :one
 WITH doomed AS (
- SELECT account_id,inbox_id,rule_id,payload,dispatched_at,created_at FROM alert_inbox WHERE created_at<=$1::timestamptz
- ORDER BY created_at LIMIT $2::int FOR UPDATE SKIP LOCKED
+ SELECT i.account_id,i.inbox_id,i.rule_id,i.payload,i.dispatched_at,i.created_at,o.status AS owner_status
+ FROM alert_inbox i JOIN accounts o ON o.id=i.account_id
+ WHERE i.created_at<=$1::timestamptz
+ ORDER BY i.created_at LIMIT $2::int FOR UPDATE OF i SKIP LOCKED FOR SHARE OF o SKIP LOCKED
 ), standing AS (
  SELECT d.account_id,d.inbox_id FROM doomed d
  JOIN alert_rules r ON r.account_id=d.account_id AND r.rule_id=d.rule_id AND NOT r.deleted
   AND r.content_revision::text=split_part(d.payload->>'series','|',2)
- WHERE d.dispatched_at IS NOT NULL AND d.payload->>'ended' IS DISTINCT FROM 'true'
+ WHERE d.owner_status<>'deleted' AND d.dispatched_at IS NOT NULL AND d.payload->>'ended' IS DISTINCT FROM 'true'
   AND ((d.payload->>'until')::timestamptz>$3::timestamptz OR EXISTS(
    SELECT 1 FROM community_current_prices p WHERE p.station_id=(d.payload->>'station_id')::uuid
     AND p.fuel_product=d.payload->>'fuel' AND p.unit=d.payload->>'unit' AND p.condition_kind=d.payload->>'condition'
@@ -892,7 +909,10 @@ type PurgeInboxRow struct {
 
 // Retention (B-BR-PR34): one batch of the oldest items past the horizon. A
 // delivered community item whose price still stands stays as what was already
-// said: out of the inbox and looked at again one retention later.
+// said: out of the inbox and looked at again one retention later. A deleted
+// account keeps no such marker. The account is shared so that its status holds;
+// an item whose account is busy waits for a later batch, and nothing here ever
+// waits for a lock.
 func (q *Queries) PurgeInbox(ctx context.Context, arg PurgeInboxParams) (PurgeInboxRow, error) {
 	row := q.db.QueryRow(ctx, purgeInbox, arg.Cutoff, arg.RowLimit, arg.Now)
 	var i PurgeInboxRow

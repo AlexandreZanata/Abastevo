@@ -323,6 +323,9 @@ func (s *Store) EraseAll(ctx context.Context, accountID string) error {
 	}
 	defer rollback(tx)
 	query := q.New(tx)
+	if _, err = query.LockAccount(ctx, uid(accountID)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return errUnavailable()
+	}
 	if err = query.EraseAlertRules(ctx, uid(accountID)); err != nil {
 		return errUnavailable()
 	}
