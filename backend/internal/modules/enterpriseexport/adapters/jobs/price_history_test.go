@@ -32,7 +32,8 @@ func TestPriceHistoryKeyFollowsTheWeeks(t *testing.T) {
 	if key() != "" {
 		t.Error("no weeks, but a key")
 	}
-	if key(week) == "" || key(week) != key(week) || key(week) == key(replaced) || key(week) == key(week, replaced) {
+	first, again := key(week), key(week)
+	if first == "" || first != again || first == key(replaced) || first == key(week, replaced) {
 		t.Error("the key does not follow the weeks")
 	}
 }
