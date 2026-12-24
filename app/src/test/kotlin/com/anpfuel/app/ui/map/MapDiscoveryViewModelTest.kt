@@ -1220,4 +1220,25 @@ class MapDiscoveryViewModelTest {
         assertEquals(-12.54, vm.ui.value.cityLatitude)
         assertEquals(-55.71, vm.ui.value.cityLongitude)
     }
+
+    @Test fun `without the server the camera comes from the saved stations of the city`() = runTest {
+        val gateway = io.mockk.mockk<ServerStationGateway>(relaxed = true)
+        io.mockk.coEvery { gateway.listInMunicipality("5107925", 100, null) } throws java.io.IOException("offline")
+        val saved = station(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            lat = -12.54, lon = -55.71,
+            quality = StationLocationQuality.ANP_REPORTED,
+            name = "Posto Sorriso",
+        )
+        val cache = FakeStationCache()
+        cache.saveScopedPage("map:5107925", ServerStationPage(listOf(saved), null))
+        val engine = FakeEngine()
+        val vm = MapDiscoveryViewModel(
+            gateway, ChargingMarkersSource { emptyList() }, engine,
+            null, null, cache,
+        )
+        vm.onSelectCity("5107925", "Sorriso")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(-12.54 to -55.71, engine.viewports.last())
+    }
 }

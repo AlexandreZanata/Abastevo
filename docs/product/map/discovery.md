@@ -119,6 +119,22 @@ estimates of what the pump charges today.
 - Co-located services expose both service types without duplicate selectable
   pins or duplicated prices.
 
+### B-BR-MAP-OPEN-01 — The map opens where it was asked
+
+- Opening the map shows the stored or chosen city without any tap.
+- Before its first frame the engine answers with the view of an empty screen
+  (latitude 88.26, longitude 320). A camera outside Web Mercator (latitude
+  beyond 85.06 or longitude beyond 180) is never believed, applied or stored.
+  Cameras stored by versions that could believe it are not read.
+- Without the server, the camera of a chosen city comes from its saved
+  stations.
+- While it starts, the engine also reports views on the way to the asked one.
+  A camera is owed until the engine is seen showing it: meanwhile the engine's
+  report is neither believed nor stored, and the camera is sent again for up to
+  eight seconds. A touch on the map, a station or a route ends the debt.
+- Tests: `MapOpensWhereAskedTest`, `CameraKeeperTest` and
+  `MapDiscoveryViewModelTest`.
+
 ### B-BR-MAP-FOCUS-01 — Focused station
 
 - A tapped fuel or charging station becomes the focused station. The map

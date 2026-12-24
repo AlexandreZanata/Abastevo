@@ -536,7 +536,12 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
+      "reviewed": {
+        "change": "7a39d20034cd",
+        "as": "equivalent",
+        "why": "The blank map came from the CoMaps engine before its first frame, which MapKit does not have; the iPhone map already frames the chosen city from the stations it holds, saved ones included, and again when they arrive"
+      }
     },
     "navigation": {
       "android": [
@@ -901,12 +906,7 @@
         "AccountDataExport",
         "PublishedDocuments"
       ],
-      "acceptance": "Exportação parcial, revogação e exclusão.",
-      "reviewed": {
-        "change": "c0880acecf60",
-        "as": "equivalent",
-        "why": "CoinsText.termsAddress opens the same terms from the join page and from the rules"
-      }
+      "acceptance": "Exportação parcial, revogação e exclusão."
     },
     "settings": {
       "android": [
@@ -1404,12 +1404,7 @@
         "StationPageState",
         "StationRepresentation",
         "StationScreenRules"
-      ],
-      "reviewed": {
-        "change": "9ae4d3128715",
-        "as": "equivalent",
-        "why": "DeviceCityRule in AbastevoBackendClient.swift follows the same rule with matching cases"
-      }
+      ]
     },
     "rules-contribution": {
       "android": [
@@ -1614,12 +1609,7 @@
       "suites": [
         "TrainingConsent",
         "PublishedDocuments"
-      ],
-      "reviewed": {
-        "change": "bfa3e359dd8c",
-        "as": "equivalent",
-        "why": "TermsAcceptance.currentPrivacy in IosLocalStore.swift is 1.4 too, with the same documents in PublishedDocuments.json"
-      }
+      ]
     },
     "rules-premium": {
       "android": [
