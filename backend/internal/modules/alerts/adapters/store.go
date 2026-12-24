@@ -21,9 +21,12 @@ import (
 const maxRules = 20
 
 type Store struct {
-	Pool   *pgxpool.Pool
-	Paid   func(context.Context, pgx.Tx, string) error
-	Sender application.PushProvider
+	Pool *pgxpool.Pool
+	Paid func(context.Context, pgx.Tx, string) error
+	// Entitled is Paid without row locks, which the scan asks once per account
+	// before it reads the rules; nil falls back to Paid.
+	Entitled func(context.Context, pgx.Tx, string) error
+	Sender   application.PushProvider
 }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }

@@ -42,7 +42,7 @@ VALUES(gen_random_uuid(),$1,'PRO','ACTIVE',1,now()-interval '1 hour','synthetic 
 	handlers := map[string]jobs.Handler{}
 	premium := subscriptionadapters.NewStore(pool)
 	logger, _ := testLogger(t)
-	registerAlerts(handlers, true, pool, alertEntitlement(premium.RequireAdminCapability), logger)
+	registerAlerts(handlers, true, pool, alertEntitlement(premium.RequireAdminCapability), alertEntitlement(premium.PeekAdminCapability), logger)
 	for _, kind := range []string{alertsjobs.EvaluateKind, alertsjobs.DispatchKind} {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		if err := handlers[kind].Handle(ctx, jobs.Job{Kind: kind}); err != nil {

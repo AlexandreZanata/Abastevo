@@ -120,6 +120,26 @@ func TestScanSkipsLapsedAccountsAndSurvivesABrokenRule(t *testing.T) {
 	}
 }
 
+// B-BR-PR35: the rules of a lapsed account are not read at all, also when they
+// would match nothing, and the account is asked about once.
+func TestScanNeverReadsTheRulesOfALapsedAccount(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	now := alertEvaluationTime()
+	priced := pricedStation(t, pool, now)
+	lapsed := newAccount(t, pool)
+	for range 3 {
+		saveRule(t, store, lapsed, 0, []string{priced}, threshold("community", "STANDARD", 5000))
+	}
+	checks := 0
+	store.Paid = func(context.Context, pgx.Tx, string) error { t.Error("locking check"); return nil }
+	store.Entitled = func(context.Context, pgx.Tx, string) error { checks++; return ErrNotEntitled }
+	got := scan(t, store, application.RuleCursor{}, now)
+	if want := (application.ScanResult{Read: 3, Lapsed: 3, Done: true}); got != want || checks != 1 {
+		t.Fatalf("pass %+v want %+v, %d checks", got, want, checks)
+	}
+}
+
 // A store that cannot read anything stops the run instead of walking every rule.
 func TestScanStopsWhenEveryRuleFails(t *testing.T) {
 	pool := freshDB(t)

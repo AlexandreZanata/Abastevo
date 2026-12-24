@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -114,4 +115,34 @@ func newLockID(t *testing.T, pool interface {
 		t.Error(err)
 	}
 	return id
+}
+
+// B-BR-PR35: the check the scan makes does not wait for the account lock.
+func TestAlertScanEntitlementTakesNoAccountLock(t *testing.T) {
+	pool := freshNativeWorkerDB(t)
+	const account = "00000000-0000-4000-8000-000000000001"
+	if _, err := pool.Exec(t.Context(), "INSERT INTO accounts(id,alias,status) VALUES($1,'synthetic','active')", account); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(t.Context()) }()
+	if _, err = holder.Exec(t.Context(), "SELECT 1 FROM accounts FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+	premium := subscriptionadapters.NewStore(pool)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	for name, check := range map[string]capabilityCheck{"admin": premium.PeekAdminCapability, "paid": premium.PeekCapability} {
+		tx, err := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = alertEntitlement(check)(ctx, tx, account); !errors.Is(err, alertsadapters.ErrNotEntitled) {
+			t.Errorf("%s: %v", name, err)
+		}
+		_ = tx.Rollback(ctx)
+	}
 }

@@ -38,7 +38,9 @@ func (s *Store) EvaluateDue(ctx context.Context, after application.RuleCursor, n
 		return result, errInvalid()
 	}
 	started := time.Now()
-	lapsed, failures := "", 0
+	var account string
+	var refused error // why the rules of account are not evaluated
+	failures := 0
 	for {
 		rules, priced, err := s.scanRules(ctx, result.Next, now)
 		if err != nil {
@@ -49,15 +51,20 @@ func (s *Store) EvaluateDue(ctx context.Context, after application.RuleCursor, n
 				return result, nil
 			}
 			candidates := 0
+			priced := slices.ContainsFunc(rule.stations, func(id string) bool { return priced[id] })
+			if !rule.broken && priced && rule.cursor.AccountID != account {
+				account, refused = rule.cursor.AccountID, s.entitled(ctx, rule.cursor.AccountID)
+			}
 			switch {
 			case rule.broken:
 				result.Failed++
-			case !slices.ContainsFunc(rule.stations, func(id string) bool { return priced[id] }):
+			case !priced:
 				result.Skipped++
-			case rule.cursor.AccountID == lapsed:
-				result.Lapsed++
 			default:
-				candidates, err = s.evaluateRule(ctx, rule.cursor, now)
+				err = refused
+				if err == nil {
+					candidates, err = s.evaluateRule(ctx, rule.cursor, now)
+				}
 				switch {
 				case ctx.Err() != nil:
 					// The rule was not evaluated: the next run takes it again.
@@ -65,7 +72,7 @@ func (s *Store) EvaluateDue(ctx context.Context, after application.RuleCursor, n
 				case err == nil:
 					failures = 0
 				case errors.Is(err, ErrNotEntitled):
-					lapsed = rule.cursor.AccountID
+					refused = ErrNotEntitled
 					result.Lapsed++
 				case errors.Is(err, errNotFoundValue):
 					result.Skipped++ // disabled or deleted since the page was read
@@ -86,6 +93,25 @@ func (s *Store) EvaluateDue(ctx context.Context, after application.RuleCursor, n
 			return result, nil
 		}
 	}
+}
+
+// entitled asks, without locking the account, whether its rules are evaluated.
+func (s *Store) entitled(ctx context.Context, accountID string) error {
+	check := s.Entitled
+	if check == nil {
+		check = s.Paid
+	}
+	if check == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return errUnavailable()
+	}
+	defer rollback(tx)
+	return check(ctx, tx, accountID)
 }
 
 func (s *Store) evaluateRule(ctx context.Context, rule application.RuleCursor, now time.Time) (int, error) {

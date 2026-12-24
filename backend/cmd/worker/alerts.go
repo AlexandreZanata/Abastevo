@@ -29,9 +29,9 @@ func alertEntitlement(check capabilityCheck) func(context.Context, pgx.Tx, strin
 
 // registerAlerts adds both handlers, also while the switch is off, so that a
 // job queued before it went off still finishes.
-func registerAlerts(handlers map[string]jobs.Handler, enabled bool, pool *pgxpool.Pool, paid func(context.Context, pgx.Tx, string) error, log jobs.Logger) {
+func registerAlerts(handlers map[string]jobs.Handler, enabled bool, pool *pgxpool.Pool, paid, entitled func(context.Context, pgx.Tx, string) error, log jobs.Logger) {
 	store := alertsadapters.NewStore(pool)
-	store.Paid = paid
+	store.Paid, store.Entitled = paid, entitled
 	handlers[alertsjobs.EvaluateKind] = &alertsjobs.Evaluate{Enabled: enabled, Store: store, Now: time.Now, Log: log}
 	handlers[alertsjobs.DispatchKind] = alertsjobs.Dispatch{Enabled: enabled, Store: store, Now: time.Now, Log: log}
 }

@@ -259,7 +259,8 @@ func TestAlertFanOutUnderSeededLoad(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	store := alertsadapters.NewStore(pool)
-	store.Paid = alertEntitlement(subscriptionadapters.NewStore(pool).RequireCapability)
+	premium := subscriptionadapters.NewStore(pool)
+	store.Paid, store.Entitled = alertEntitlement(premium.RequireCapability), alertEntitlement(premium.PeekCapability)
 
 	for pass, name := range []string{"first pass", "repeat pass"} {
 		before := walPosition(t, plain)
@@ -275,9 +276,8 @@ func TestAlertFanOutUnderSeededLoad(t *testing.T) {
 		t.Logf("%s: %d KiB of WAL", name, written>>10)
 		stats := tracer.report(t, plain, name)
 		// One community read a rule: its threshold and its change predicate
-		// are on the same price. A lapsed account is noticed only when there
-		// is something to write, so its rule may have been read.
-		if evaluated, reads := got.Read-got.Skipped, stats["CommunityPrices"].calls; reads > int64(evaluated) {
+		// are on the same price. A lapsed account's rules are not read.
+		if evaluated, reads := got.Read-got.Skipped-got.Lapsed, stats["CommunityPrices"].calls; reads > int64(evaluated) {
 			t.Errorf("%s: %d community reads for %d evaluated rules", name, reads, evaluated)
 		}
 		if got.Read != rules || got.Failed != 0 || (pass == 0) != (got.Candidates > 0) {

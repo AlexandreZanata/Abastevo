@@ -1211,11 +1211,11 @@ func run() error {
 		nativeKinds = append(nativeKinds, handler.Kind())
 	}
 	// B-BR-PR37: saved price alerts, on their own slots while switched on.
-	alertCapability := premiumStore.RequireAdminCapability
+	alertCapability, alertPeek := premiumStore.RequireAdminCapability, premiumStore.PeekAdminCapability
 	if premiumService.Configured() {
-		alertCapability = premiumStore.RequireCapability
+		alertCapability, alertPeek = premiumStore.RequireCapability, premiumStore.PeekCapability
 	}
-	registerAlerts(handlers, cfg.AlertEvaluationEnabled, raw, alertEntitlement(alertCapability), logger)
+	registerAlerts(handlers, cfg.AlertEvaluationEnabled, raw, alertEntitlement(alertCapability), alertEntitlement(alertPeek), logger)
 	if cfg.AlertEvaluationEnabled {
 		nativeKinds = append(nativeKinds, alertsjobs.EvaluateKind, alertsjobs.DispatchKind)
 	}
