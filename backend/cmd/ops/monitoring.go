@@ -29,6 +29,13 @@ const (
 	// A request nobody answered in two weeks stops reminding; it stays in the
 	// administrative queue (B-BR-EMP-647).
 	pilotReminderWindow = 14 * 24 * time.Hour
+	// The operator tools read no coin, so they know only the name of the job;
+	// a test compares it with the coins module.
+	coinVisitKind = "coins-visit"
+	// A coins visit reaches its third failure about six minutes after the
+	// first one, so a short fault stays quiet and a real one is told while the
+	// team can still review the photo (B-BR-COIN-11).
+	coinVisitFailures = 3
 )
 
 // errDBDown stops the database-backed checks once db_down fired in the
@@ -168,7 +175,6 @@ func monitoringEval(m monitoringArgs) error {
 			return waiting > 0, fmt.Sprintf("waiting=%d", waiting), nil
 		}),
 	}, alerts.Rule{
-		// The last rule, so that a login without the newer grant blinds no other.
 		Name: "coin_reviews_due", Severity: alerts.SeverityWarning,
 		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
 			soon := pgtype.Timestamptz{Time: time.Now().Add(backoffice.CoinReviewDue), Valid: true}
@@ -177,6 +183,18 @@ func monitoringEval(m monitoringArgs) error {
 				return false, "", err
 			}
 			return due > 0, fmt.Sprintf("due=%d", due), nil
+		}),
+	}, alerts.Rule{
+		// The last rule, so that a login without the newer grant blinds no other.
+		// The count grows with every visit while the fault lasts, so a change of
+		// it does not notify again.
+		Name: "coin_visits_waiting", Severity: alerts.SeverityWarning,
+		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
+			waiting, err := queue.Retrying(ctx, coinVisitKind, coinVisitFailures)
+			if err != nil {
+				return false, "", err
+			}
+			return waiting > 0, fmt.Sprintf("waiting=%d", waiting), nil
 		}),
 	})
 

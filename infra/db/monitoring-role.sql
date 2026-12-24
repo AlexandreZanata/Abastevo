@@ -1,6 +1,6 @@
 -- Read-only login of the scheduled alert evaluator (`ops monitoring eval`,
 -- docs/operations/monitoring.md). It can read only the job-queue columns the
--- backlog rules need, the lifecycle facts that count companies waiting for
+-- job rules need, the lifecycle facts that count companies waiting for
 -- approval and the state and deadline that count coin photos about to expire:
 -- no payload, no error text, no company, account or station, no other table.
 -- Apply after 000391 as the migration owner to an existing ordinary login;
@@ -35,7 +35,7 @@ END
 $monitoring_role$;
 
 GRANT USAGE ON SCHEMA public TO :"monitoring_role";
-GRANT SELECT (id, status, lease_token, created_at) ON TABLE public.job_queue TO :"monitoring_role";
+GRANT SELECT (id, kind, status, attempts, lease_token, created_at) ON TABLE public.job_queue TO :"monitoring_role";
 GRANT SELECT (job_id, lease_token) ON TABLE public.job_dead_acknowledgements TO :"monitoring_role";
 GRANT SELECT (state, pilot, approved, requested_at) ON TABLE public.org_platform_index TO :"monitoring_role";
 GRANT SELECT (review_state, review_deadline) ON TABLE public.coin_visits TO :"monitoring_role";

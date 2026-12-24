@@ -78,8 +78,10 @@ func (s *Service) SetVisibility(ctx context.Context, commentID, visibility strin
 }
 
 // ReportQuota bounds report volume per reporter. The composition root
-// injects the shared limiter; handlers map denials onto 429.
-type ReportQuota func(ctx context.Context, subject, operation string) (time.Duration, error)
+// injects the shared limiter and turns the account and this module's
+// operation name into a subject that the limiter knows; handlers map
+// denials onto 429.
+type ReportQuota func(ctx context.Context, accountID, operation string) (time.Duration, error)
 
 // OpenCase files the moderation case for a reported comment and
 // returns its ID. The composition root injects the moderation-owned
