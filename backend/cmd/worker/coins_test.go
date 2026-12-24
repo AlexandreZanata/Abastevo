@@ -26,6 +26,10 @@ func (f *fakeRecorder) RecordValidated(_ context.Context, _ pgx.Tx, id string) (
 	return f.err == nil, f.err
 }
 
+func (f *fakeRecorder) RecordPostponed(context.Context, pgx.Tx, string) (bool, error) {
+	return false, errors.New("a price validation postponed its own visit")
+}
+
 // A coins failure postpones the visit and never refuses the price; only a
 // transaction that cannot even hold the job fails.
 func TestCoinsVisitNeverBlocksAPrice(t *testing.T) {

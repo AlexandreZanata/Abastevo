@@ -163,6 +163,17 @@ func (s *Service) RecordValidated(ctx context.Context, tx pgx.Tx, observationID 
 	if !s.On() {
 		return false, nil
 	}
+	return s.RecordPostponed(ctx, tx, observationID)
+}
+
+// RecordPostponed is RecordValidated for a price that was validated while the
+// program was on and whose first recording failed. Switching the program off
+// meanwhile does not take the visit away, as with every visit already made
+// (B-BR-COIN-19).
+func (s *Service) RecordPostponed(ctx context.Context, tx pgx.Tx, observationID string) (bool, error) {
+	if !s.ready() {
+		return false, domain.ErrUnavailable
+	}
 	if tx == nil || !domain.ValidID(observationID) || s.NewID == nil {
 		return false, domain.ErrInvalid
 	}

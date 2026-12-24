@@ -94,7 +94,7 @@ jobs_dead
 |---|---|---|---|
 | `db_down` | critical | `db_up == 0` (pool ping fails) | Writes already 503 with readiness false; restore connectivity/disk per the failure-mode runbook; never pretend writes stored |
 | `jobs_dead` | critical | unacknowledged dead jobs > 0 (`dead=N`) | [Dead-job review](#dead-job-review): fix the cause, replay only a job that can now succeed, otherwise acknowledge it; never delete |
-| `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week, and a price history plan queues its weeks one minute apart: look for `jobs.finished` with `retry` and for waiting `anp-history-import` jobs first. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
+| `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week, and a price history plan queues its weeks one minute apart: look for `jobs.finished` with `retry` and for waiting `anp-history-import` jobs first. A waiting `coins-visit` is a fault of the coins to repair now: it retries for almost twenty hours before `jobs_dead` tells, and visits lose their review meanwhile. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
 | `pilots_waiting` | warning | companies that asked for the pilot in the last 14 days and are not approved (`waiting=N`) | Open "Empresas" in the administration panel, confirm the company and approve it; `ops enterprise pending` prints the same list. Reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
@@ -247,7 +247,9 @@ the schema is not the one it was built for.
   - an ANP week (`anp-import`): eight attempts over almost seven hours. If they
     all fail, the next daily discovery of the same file queues it again, at
     most twice. Each of those can become a dead job of its own;
-  - a store acknowledgement (`subscription-acknowledge`): up to one hour.
+  - a store acknowledgement (`subscription-acknowledge`): up to one hour;
+  - a postponed coins visit (`coins-visit`): 1, 5, 15 and 30 minutes, then every
+    hour, 24 attempts over almost twenty hours.
 - **Lease superseded** (`jobs.lease-superseded`). Another worker claimed the
   job while this one still ran it, for example after a database outage longer
   than a lease. The handler is cancelled, its late outcome is dropped and the

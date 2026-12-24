@@ -667,7 +667,7 @@ func run() error {
 		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
 		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
 		coinsjobs.SweepKind:           coinsSweepHandler(coins, logger),
-		coinsjobs.VisitKind:           coinsVisitHandler(coins, raw),
+		coinsjobs.VisitKind:           coinsVisitHandler(coins, raw, logger),
 		"payment-inbox":               composePaymentInbox(cfg, raw, time.Now),
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		"anp-discovery": officialjobs.Discovery{
