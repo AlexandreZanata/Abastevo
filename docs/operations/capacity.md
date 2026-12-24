@@ -165,6 +165,13 @@ The worker rebuilds the public station pages when their data changes. With a
 disk, because the page cache counts against the limit. It has 1 GiB and
 `GOMEMLIMIT=640MiB` since 2026-12-22.
 
+A national-size build (45,700 stations, 152,000 pages) measured on 2026-12-23 on
+a development machine with one processor and a 1 GiB limit peaked at 640 MiB of
+memory that cannot be reclaimed, with or without the two-year price history; the
+page cache filled the rest of the limit both times. The series added 0.8 s of
+processor time to 349 s, 159 pages and 13 MB. Run it again with
+`history_measure_test.go` (build tag `measure`, in the enterprise export jobs).
+
 The deploy agent changes images only: apply a new limit with `kubectl patch`.
 The namespace quota (8 CPU, 8 GiB of limits) must hold the old and the new API
 pod together, 2 CPU and 1 GiB each. When it does not, the agent refuses the
