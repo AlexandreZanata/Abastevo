@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,7 +30,9 @@ func erasedAccountSurvivorsSchedule() jobs.Schedule {
 
 // erasedAccountSurvivors reports, in numbers only, how many accounts deleted
 // before still hold ledger or alert content and which deletions are still
-// open. It reads and never erases: that decision is the owner's.
+// open. It reads and never erases: that decision is the owner's. A deletion
+// requested since the rule that a previous release completed, before this one
+// or during a rollback, is counted apart (completed_since_rule).
 type erasedAccountSurvivors struct {
 	pool   *pgxpool.Pool
 	logger *telemetry.Logger
@@ -42,7 +46,7 @@ func (s erasedAccountSurvivors) Handle(ctx context.Context, _ jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	scanned, held, ledger, alerts, complete, err := countErasedAccountData(ctx, s.pool)
+	found, err := countErasedAccountData(ctx, s.pool)
 	if err != nil {
 		return err
 	}
@@ -51,39 +55,52 @@ func (s erasedAccountSurvivors) Handle(ctx context.Context, _ jobs.Job) error {
 		age = int(time.Since(oldest).Hours())
 	}
 	s.logger.Info(ctx, "account-erasure.survivors", "deleted accounts that still hold ledger or alert content, nothing erased",
-		slog.Int("scanned", scanned), slog.Int("accounts_with_data", held),
-		slog.Int("with_ledger", ledger), slog.Int("with_alerts", alerts), slog.Bool("complete", complete),
+		slog.Int("scanned", found.scanned), slog.Int("accounts_with_data", found.held),
+		slog.Int("with_ledger", found.ledger), slog.Int("with_alerts", found.alerts), slog.Bool("complete", found.complete),
+		slog.Int("completed_since_rule", found.sinceRule),
 		slog.Int("open_requests", open), slog.Int("open_before_rule", beforeRule), slog.Int("oldest_open_hours", age))
 	return nil
 }
 
-func countErasedAccountData(ctx context.Context, pool *pgxpool.Pool) (scanned, held, ledger, alerts int, complete bool, err error) {
+type erasedAccountData struct {
+	scanned, held, ledger, alerts, sinceRule int
+	// complete is false when the page limit ended the count early.
+	complete bool
+}
+
+func countErasedAccountData(ctx context.Context, pool *pgxpool.Pool) (erasedAccountData, error) {
 	accounts := accountadapters.NewPGStore(pool)
 	ledgerStore, alertStore := ledgeradapters.NewStore(pool), alertsadapters.NewStore(pool)
+	var found erasedAccountData
 	after := ""
 	for range erasedAccountsPages {
 		page, err := accounts.ErasedAccounts(ctx, after, erasedAccountsPage)
 		if err != nil {
-			return 0, 0, 0, 0, false, err
+			return found, err
 		}
 		if len(page) == 0 {
-			return scanned, held, ledger, alerts, true, nil
+			found.complete = true
+			return found, nil
 		}
 		withLedger, err := ledgerStore.ContentAccounts(ctx, page)
 		if err != nil {
-			return 0, 0, 0, 0, false, err
+			return found, err
 		}
 		withAlerts, err := alertStore.ContentAccounts(ctx, page)
 		if err != nil {
-			return 0, 0, 0, 0, false, err
+			return found, err
 		}
 		either := map[string]bool{}
 		for _, id := range append(withLedger, withAlerts...) {
 			either[id] = true
 		}
-		scanned, held = scanned+len(page), held+len(either)
-		ledger, alerts = ledger+len(withLedger), alerts+len(withAlerts)
+		sinceRule, err := accounts.CompletedErasuresSince(ctx, slices.Collect(maps.Keys(either)), privateErasureRuleSince)
+		if err != nil {
+			return found, err
+		}
+		found.scanned, found.held, found.sinceRule = found.scanned+len(page), found.held+len(either), found.sinceRule+sinceRule
+		found.ledger, found.alerts = found.ledger+len(withLedger), found.alerts+len(withAlerts)
 		after = page[len(page)-1]
 	}
-	return scanned, held, ledger, alerts, false, nil
+	return found, nil
 }

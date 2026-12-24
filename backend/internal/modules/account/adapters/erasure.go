@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"github.com/jackc/pgx/v5/pgtype"
 	"time"
 
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/account"
@@ -96,6 +97,23 @@ func (s *PGStore) ErasedAccounts(ctx context.Context, after string, limit int) (
 		out[i] = uuidString(row)
 	}
 	return out, nil
+}
+
+// CompletedErasuresSince counts, of the given accounts, those with a deletion
+// requested since the instant and already completed.
+func (s *PGStore) CompletedErasuresSince(ctx context.Context, accountIDs []string, since time.Time) (int, error) {
+	ids := make([]pgtype.UUID, len(accountIDs))
+	for i, id := range accountIDs {
+		parsed, err := mustUUID(id)
+		if err != nil {
+			return 0, err
+		}
+		ids[i] = parsed
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	n, err := account.New(s.pool).CountCompletedErasuresSince(ctx, account.CountCompletedErasuresSinceParams{AccountIds: ids, RuleSince: stamp(since.Unix())})
+	return int(n), err
 }
 
 // OpenErasureRequests counts the deletions still running, how many of them

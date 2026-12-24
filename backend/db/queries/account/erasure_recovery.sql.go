@@ -56,6 +56,26 @@ func (q *Queries) CompleteAccountErasureContributor(ctx context.Context, arg Com
 	return err
 }
 
+const countCompletedErasuresSince = `-- name: CountCompletedErasuresSince :one
+SELECT count(*)::int FROM account_erasure_requests
+WHERE account_id = ANY($1::uuid[]) AND completed_at IS NOT NULL
+ AND requested_at >= $2::timestamptz
+`
+
+type CountCompletedErasuresSinceParams struct {
+	AccountIds []pgtype.UUID      `json:"account_ids"`
+	RuleSince  pgtype.Timestamptz `json:"rule_since"`
+}
+
+// Of these accounts, those whose deletion was requested since the rule and is
+// completed: the request ended without erasing what they still hold.
+func (q *Queries) CountCompletedErasuresSince(ctx context.Context, arg CountCompletedErasuresSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countCompletedErasuresSince, arg.AccountIds, arg.RuleSince)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const finishAccountErasure = `-- name: FinishAccountErasure :exec
 UPDATE account_erasure_requests r SET lease_nonce = NULL, lease_until = NULL,
 next_attempt_at = $1,
