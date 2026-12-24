@@ -221,7 +221,7 @@ class MapDiscoveryViewModel @Inject constructor(
         engine.setSurfaceTouchObserver(observer)
     }
 
-    override fun nudge(place: com.anpfuel.maps.engine.MapCenter?, shift: Int, surface: IntSize) = engine.nudge(place, shift, surface)
+    override fun scrollDown(pixels: Double) = engine.scrollDown(pixels)
 
     suspend fun stationDistance(context: android.content.Context, marker: MapOverlayMarker): Int? {
         if (!marker.canRouteByCoordinates) return null

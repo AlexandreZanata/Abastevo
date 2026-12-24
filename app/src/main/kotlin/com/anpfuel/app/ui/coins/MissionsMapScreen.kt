@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,12 +102,13 @@ import com.anpfuel.domain.coins.CommunityMission
 import com.anpfuel.domain.coins.NoCoinsYet
 import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentStation
-import com.anpfuel.maps.engine.FocusPinTracker
+import com.anpfuel.maps.engine.MARKERS_LEAVE_FRAMES
 import com.anpfuel.maps.engine.MapCenter
 import com.anpfuel.maps.engine.MapOverlayMarker
 import com.anpfuel.maps.engine.MapStationLocationQuality
+import com.anpfuel.maps.engine.MarkerTracker
 import com.anpfuel.maps.engine.engineVisualScale
-import com.anpfuel.maps.engine.rememberPinPositions
+import com.anpfuel.maps.engine.rememberMarkerPositions
 import com.anpfuel.maps.engine.stationAnchor
 import kotlinx.coroutines.delay
 
@@ -133,8 +135,11 @@ internal class MissionsMapLayers(
     val onTolls: (Boolean) -> Unit = {},
 )
 
-/** Frames without a known place after which the engine shows its own pins again; a double tap takes less. */
+/** Without a known place for this long, as in a long drag, the engine shows its own pins again. */
 private const val PINS_BACK_MILLIS = 1_200L
+
+/** And after this long, as on a map that never rests, a button centres the mission again. */
+private const val MARKERS_LOST_MILLIS = 5_000L
 
 /**
  * The missions over the shared map of the app (the host lives under the
@@ -170,20 +175,14 @@ internal fun MissionsMapScreen(
 
     var visible by remember { mutableStateOf(IntRect.Zero) }
     var surface by remember { mutableStateOf(IntSize.Zero) }
-    val tracker = remember { FocusPinTracker(engineVisualScale(density.density)) { place, shift -> discovery.nudge(place, shift, surface) } }
+    val tracker = remember { MarkerTracker(engineVisualScale(density.density), discovery::scrollDown) }
     var attempt by remember { mutableIntStateOf(0) }
     val focus = state.focus
     val focusPin = focus?.pin
-    val others = remember(state.board, focusPin) { markedMissions(state).mapNotNull { it.pin }.filter { it != focusPin } }
+    val pins = remember(state.board, focus) { markedMissions(state).mapNotNull { it.pin }.distinct() }
     val positions = if (focusPin != null && mapReady) {
-        // The engine may drop a centring, as during a fling; asked again once, the camera rests.
-        var again by remember(focusPin) { mutableStateOf(false) }
-        rememberPinPositions(focusPin, others, tracker, surface, discovery) {
-            if (!again) {
-                again = true
-                attempt++
-            }
-        }
+        // The engine may drop a centring, as during a fling.
+        rememberMarkerPositions(pins, tracker, surface, discovery) { attempt++ }
     } else {
         remember { mutableStateOf<Map<MapCenter, com.anpfuel.maps.engine.MapPixel>?>(null) }
     }
@@ -193,10 +192,13 @@ internal fun MissionsMapScreen(
     LaunchedEffect(focusPin, visible, surface, mapReady, attempt) {
         val marker = focus?.toMarker()
         if (!mapReady || marker == null || visible.width < 100 || visible.height < 100) return@LaunchedEffect
+        val anchor = stationAnchor(marker, visible, surface) ?: return@LaunchedEffect
+        val pin = MapCenter(marker.latitude, marker.longitude)
+        tracker.centered(pin, anchor)
+        repeat(MARKERS_LEAVE_FRAMES) { withFrameNanos { } }
         discovery.showStreetsAround(marker.latitude, marker.longitude)
-        val before = discovery.liveView()?.center
         discovery.setStationViewport(marker, visible, surface)
-        stationAnchor(marker, visible, surface)?.let { tracker.centered(it, before) }
+        tracker.centered(pin, anchor)
     }
     val marked = remember(state.board, focus) { markedMissions(state).map { it.stationId }.toSet() }
     var lost by remember { mutableStateOf(false) }
@@ -204,8 +206,9 @@ internal fun MissionsMapScreen(
         map.selectedUuid?.let(viewModel::select)
         if (map.selectedUuid != null || map.expandedClusterId != null) discovery.clearSelection()
         if (!placed) delay(PINS_BACK_MILLIS)
-        lost = !placed && focus?.hasPin == true
         discovery.showMissions(if (placed) marked else emptySet(), if (placed) null else focus?.toMarker())
+        if (!placed) delay(MARKERS_LOST_MILLIS - PINS_BACK_MILLIS)
+        lost = !placed && focus?.hasPin == true
     }
     DisposableEffect(discovery) {
         // Open before the city: its other stations load, and the camera stays with the mission.
