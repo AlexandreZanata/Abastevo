@@ -37,6 +37,21 @@ Dispute reasons: PRICE_CHANGED, WRONG_STATION, WRONG_PRODUCT, WRONG_CONDITION, E
 
 These rules stop “last request wins” but do not solve Sybil attacks. A new-price minority remains LOW; organized multiple identities can still deceive. Rate limits, evidence independence, conservative trust maturation and review are part of the MVP gate. Do not market HIGH as a guaranteed live price.
 
+## Shadow policy `consensus-community-v3` (measured, never published)
+
+`consensus-community-v2` ([ADR-021](../decisions/021-community-first-contribution.md)) stays the only published version. v3 is computed beside it only to count how many verdicts would change. Publishing v3 needs an owner decision and calibration on real labelled photos.
+
+v3 is v2 with two differences:
+
+1. **Near-duplicate photos.** Two validated photo anchors whose 64-bit difference hashes differ in at most 4 bits are one independent photograph. The relation is transitive (a chain of near copies is one photograph), so the input order never matters. A media key that is not a 16-digit hash counts only by equality. The distance is an uncalibrated experiment: two honest photos of one price board may look alike. Photo independence only gates HIGH above one photo, so this rule can only lower HIGH to MEDIUM.
+2. **Real moderation cases.** A substantiated unresolved case is a moderation case in `IN_REVIEW` (an operator looked and kept it open) whose target is an eligible anchor observation (`OBSERVATION`) or its photo (`EVIDENCE`) of the same price key. It yields DISPUTED. An `OPEN` case is only a report and never counts: any contributor's dispute opens one. `CONTRIBUTION` cases are about social abuse, not price accuracy, and do not count. v2 publication keeps ignoring cases.
+
+The shadow run has these limits:
+
+- Switch `ANPFUEL_CONSENSUS_SHADOW_ENABLED`, default off. Off means no extra query or computation.
+- It runs after the v2 projection is saved, on the same votes and clock. It writes nothing, and its failure or timeout (2 s) never fails or retries the recomputation.
+- It logs only counts since the worker started, under the code `community.consensus_shadow`: `evaluated`, `would_change`, `would_dispute`, `would_lower_confidence` and `failed`. No station, price, contributor or observation appears. A price key recomputed again is counted again, so these are evaluations, not distinct prices. The line is written on the first evaluation, then at most once an hour, and when the worker stops.
+
 ## Trust policy `trust-v1`
 
 New identity starts NEW. ESTABLISHED requires account-key age ≥14 days and ≥10 independently reviewed successful observations across ≥5 days with no upheld abuse decision. Ordinary consensus success alone does not promote trust: circular reinforcement would let colluding identities train their own reputation. Moderator review or independently validated pilot labels establish outcomes. Store contributing case IDs and policy version.

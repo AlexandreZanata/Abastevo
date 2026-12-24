@@ -1,0 +1,1133 @@
+[
+  {
+    "name": "no_votes",
+    "votes": [],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "UNKNOWN",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "UNKNOWN",
+        "expires_at": "0001-01-01T00:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 0,
+        "reasons": null,
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "UNKNOWN",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "UNKNOWN",
+        "expires_at": "0001-01-01T00:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 0,
+        "reasons": null,
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "UNKNOWN",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "UNKNOWN",
+        "expires_at": "0001-01-01T00:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 0,
+        "reasons": null,
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "single_photo_anchor",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "media": "f0f0f0f0f0f0f0f0"
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 1,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 1,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 1,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "two_supporters_one_photo_without_proximity",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 2,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 2,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 2,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "high_quorum_distinct_photos",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0",
+        "proximity": true
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "f0f0f0f00f0f0f0f",
+        "proximity": true
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3,
+        "proximity": true
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "photo_distance_0",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "photo_distance_1",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f1"
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "photo_distance_4_limit",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0ff"
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "photo_distance_5",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0ef"
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "photo_distance_1_with_proximity",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0",
+        "proximity": true
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f1",
+        "proximity": true
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3,
+        "proximity": true
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "photo_chain_of_near_copies",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "f0f0f0f0f0f0f0ff"
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3,
+        "media": "f0f0f0f0f0f0f00f"
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "photo_key_that_is_not_a_hash",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "established": true,
+        "media": "object-one"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2,
+        "established": true,
+        "media": "object-two"
+      },
+      {
+        "voter": "c",
+        "amount": 5999,
+        "age_hours": 3
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "HIGH",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": null,
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b",
+          "obs-c"
+        ],
+        "winner_confirmation_ids": [],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "open_moderation_case",
+    "moderation": true,
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 2
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "DISPUTED",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "open-moderation-case"
+        ],
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "DISPUTED",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "open-moderation-case"
+        ],
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "DISPUTED",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 1,
+        "reasons": [
+          "open-moderation-case"
+        ],
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "supported_conflict",
+    "votes": [
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 1
+      },
+      {
+        "voter": "c",
+        "amount": 6099,
+        "age_hours": 1
+      },
+      {
+        "voter": "d",
+        "amount": 6099,
+        "age_hours": 1
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "DISPUTED",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 2,
+        "reasons": [
+          "runner-up-conflict"
+        ],
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "DISPUTED",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 2,
+        "reasons": [
+          "runner-up-conflict"
+        ],
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "DISPUTED",
+        "amount_milli": 0,
+        "confidence": "",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 0,
+        "confirmations": 0,
+        "groups": 2,
+        "reasons": [
+          "runner-up-conflict"
+        ],
+        "winner_observation_ids": null,
+        "winner_confirmation_ids": null,
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  },
+  {
+    "name": "mixed_exclusions",
+    "votes": [
+      {
+        "voter": "z",
+        "amount": 5999,
+        "age_hours": 60
+      },
+      {
+        "voter": "y",
+        "amount": 5999,
+        "age_hours": 1,
+        "blocked": true
+      },
+      {
+        "voter": "a",
+        "amount": 5999,
+        "age_hours": 1,
+        "media": "f0f0f0f0f0f0f0f0"
+      },
+      {
+        "voter": "a2",
+        "amount": 5999,
+        "age_hours": 1,
+        "confirms": "a"
+      },
+      {
+        "voter": "b",
+        "amount": 5999,
+        "age_hours": 30
+      }
+    ],
+    "want": {
+      "consensus-community-v2": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 1,
+        "groups": 1,
+        "reasons": [
+          "stale-vote-excluded",
+          "blocked-voter-excluded"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b"
+        ],
+        "winner_confirmation_ids": [
+          "conf-a2"
+        ],
+        "algorithm_version": "consensus-community-v2"
+      },
+      "consensus-community-v3": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "MEDIUM",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 1,
+        "groups": 1,
+        "reasons": [
+          "blocked-voter-excluded",
+          "stale-vote-excluded"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b"
+        ],
+        "winner_confirmation_ids": [
+          "conf-a2"
+        ],
+        "algorithm_version": "consensus-community-v3"
+      },
+      "consensus-v1": {
+        "verdict": "PRICE",
+        "amount_milli": 5999,
+        "confidence": "LOW",
+        "freshness": "FRESH",
+        "expires_at": "2026-10-03T11:00:00Z",
+        "computed_at": "2026-10-01T12:00:00Z",
+        "supporters": 3,
+        "confirmations": 1,
+        "groups": 1,
+        "reasons": [
+          "stale-vote-excluded",
+          "blocked-voter-excluded",
+          "photo-gate"
+        ],
+        "winner_observation_ids": [
+          "obs-a",
+          "obs-b"
+        ],
+        "winner_confirmation_ids": [
+          "conf-a2"
+        ],
+        "algorithm_version": "consensus-v1"
+      }
+    }
+  }
+]
