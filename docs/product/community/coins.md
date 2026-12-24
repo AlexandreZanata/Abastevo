@@ -172,7 +172,8 @@ moderation decision or a ranking. The program is off until
 
 - **B-BR-COIN-18 — Trust and freedom.** Coins, joining, leaving and exchanging
   never change trust, validation, consensus, moderation or any ranking, and no
-  free feature needs them.
+  free feature needs them. Outside the program, its review and the Premium it
+  pays for, only the account's own data export reads them (B-BR-COIN-20).
 - **B-BR-COIN-19 — Off by default.** With `ANPFUEL_COINS_ENABLED` unset or
   false, the wallet answers `enabled: false`, join and exchange answer `503
   coins.off`, no band is stored and no visit is created. Turning the program off
