@@ -8,7 +8,7 @@ A02: Email codes are short-lived, single-use, hashed at rest with bounded attemp
 
 A03: Google/Apple use established OIDC flows, system browser/native supported integration and PKCE where applicable. Backend verifies issuer, audience, signature/JWKS, expiry, nonce and replay; client identity flags are untrusted. Apple relay emails are supported. Do not merge accounts solely by equal email without authenticated linking proof. Provider key rotation, revoked grants, wrong-client tokens and unavailable providers get tests.
 
-A04: Bind account to device contributor key only with fresh account reauthentication and key proof. Recovery cannot transfer another contributor's observations/reputation. Sessions are short-lived with rotating/revocable refresh families; logout, lost device, email/provider change and deletion invalidate appropriate access. Native secure storage stays behind ports. An explicitly confirmed public name replaces the alias in public author projections. The recovery address, its hint and provider identity are private. No tenant model.
+A04: Bind account to device contributor key only with fresh account reauthentication and key proof. Recovery cannot transfer another contributor's observations/reputation. Sessions are short-lived with rotating/revocable refresh families; logout, lost device, email/provider change and deletion invalidate appropriate access. Every removed binding, by unbind or by account deletion, is audited as `unbind` in the same transaction. Native secure storage stays behind ports. An explicitly confirmed public name replaces the alias in public author projections. The recovery address, its hint and provider identity are private. No tenant model.
 
 A05: FREE access includes registration and social participation. Future paid entitlements buy explicitly validated hosted benefits and never trust. Server roles control moderation; device/app signing proof remains required by the applicable write contract. Export/erasure covers account subjects, linked keys, social revisions/votes and replicas/deletion ledger without leaking identity.
 
@@ -329,17 +329,22 @@ The signed contributor export of BUC-007
   older than 30 days.
 - **EXP-06** Deleting the account removes its export requests and bytes in the
   same transaction. A build that is running then writes nothing more.
-  Erasing all ledger data or all alerts, and asking for the erasure of a linked
-  contributor identity, do the same to the documents already made in that
-  transaction: a ready one answers `410` and its bytes are removed, an open one
-  is `FAILED` and counts for EXP-03. This also happens with the switch off. A
-  single cloud record erased stays in a ready copy for its 24 hours.
+  Erasing all ledger data, all alerts, a whole cloud dataset or all cloud data,
+  and asking for the erasure of a linked contributor identity, do the same to
+  the documents already made in that transaction: a ready one answers `410` and
+  its bytes are removed, an open one is `FAILED` and counts for EXP-03. This
+  also happens with the switch off. A single cloud record erased stays in a
+  ready copy for its 24 hours.
 - **EXP-07** Every answer is `no-store`.
 - **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
   `forum`, `ledger`, `cloud`, `subscription`, `alerts`, `coins`. Every query
   filters by the owner. Fields are listed one by one. A contributor identity that another
   account also held gives only the observations received since this account
-  took it over (its first bind after the last entry of another account).
+  took it over: its first bind at or after the last release by another account
+  (unbind or account deletion), and never earlier than one second after that
+  account's last entry, because the audit holds whole seconds. Where an earlier
+  holder has no recorded release, only what arrived since this account's latest
+  bind is certain.
   `coins` gives what the program keeps about the account
   ([B-BR-COIN-20](../product/community/coins.md)): the membership with the
   balance, the time each installation was first seen, the ledger and the visits

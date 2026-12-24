@@ -124,6 +124,14 @@ func (s *Store) Erase(ctx context.Context, p app.Principal, dataset, id string) 
 		return 0, err
 	}
 	defer rollback(tx)
+	// The account export copy of a whole dataset goes too (B-BR-EXP-06), also
+	// when the cloud itself has nothing left. readTx holds the account row, so
+	// the lock order is the one of every export write.
+	if id == "" && s.DiscardExports != nil {
+		if err = s.DiscardExports(ctx, tx, p.AccountID); err != nil {
+			return 0, domain.ErrUnavailable
+		}
+	}
 	if err = query.EnsureState(ctx, uid(p.AccountID)); err != nil {
 		return 0, domain.ErrUnavailable
 	}
@@ -144,6 +152,9 @@ func (s *Store) Erase(ctx context.Context, p app.Principal, dataset, id string) 
 		return 0, domain.ErrUnavailable
 	}
 	if !needs.Bool && (id != "" || state.ConsentMask&mask == 0) {
+		if err = tx.Commit(ctx); err != nil {
+			return 0, domain.ErrUnavailable
+		}
 		return state.Epoch, nil
 	}
 	if err = query.EraseSelectedIDs(ctx, q.EraseSelectedIDsParams(args)); err != nil {

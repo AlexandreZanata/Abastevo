@@ -735,6 +735,10 @@ func (m *MemStore) DeleteAccount(_ context.Context, accountID string, nowUnix in
 		for contributor := range set {
 			contributors = append(contributors, contributor)
 			delete(m.byContributor, contributor)
+			m.audit[accountID] = append(m.audit[accountID], domain.BindingAudit{
+				ID: "erasure-" + accountID + "-" + contributor, AccountID: accountID,
+				ContributorID: contributor, Action: domain.BindingActionUnbind, OccurredAt: nowUnix,
+			})
 			m.intents[erasureIntentKey{accountID: accountID, contributorID: contributor}] = nowUnix
 		}
 		delete(m.bindings, accountID)

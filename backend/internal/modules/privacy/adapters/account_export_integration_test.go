@@ -19,6 +19,8 @@ import (
 
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
+	cloudadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/adapters"
+	cloudapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/application"
 	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
@@ -584,6 +586,135 @@ INSERT INTO community_observations (id, contributor_ref, client_submission_id, s
 	}
 }
 
+// The audit holds whole seconds, so a bind in the second of the earlier
+// holder's last entry is a takeover, counted from the next second on: what the
+// shared second holds may be the earlier holder's (B-BR-EXP-08).
+func TestAccountExportOfAContributorReboundInTheSameSecond(t *testing.T) {
+	_, pool := freshStore(t)
+	first, second := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+	if _, err := pool.Exec(context.Background(), strings.NewReplacer(
+		"{A}", first, "{B}", second, "{C}", exportID(1, 2), "{U}", exportID(3, 1),
+		"{V}", exportID(3, 2), "{W}", exportID(3, 3), "{S}", exportID(1, 5),
+		"{T}", "(date_trunc('second', now()) - interval '1 hour')",
+	).Replace(`
+UPDATE community_observations SET received_at = {T} + interval '500 milliseconds' WHERE contributor_ref = 'mine-1-ref';
+UPDATE account_binding_audit SET occurred_at = {T} - interval '1 hour' WHERE account_id = '{A}';
+DELETE FROM account_contributor_bindings WHERE account_id = '{A}';
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{U}', '{A}', '{C}', 'unbind', {T});
+INSERT INTO account_contributor_bindings (account_id, contributor_id, key_fingerprint, bound_at) VALUES ('{B}', '{C}', 'SECRET-fingerprint-1', {T});
+INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at) VALUES ('{V}', '{B}', '{C}', 'bind', {T});
+INSERT INTO community_observations (id, contributor_ref, client_submission_id, station_id, fuel_product, unit, amount_milli_brl, condition_kind, qualifier_key, policy_version, received_at)
+ VALUES ('{W}', 'mine-1-ref', 'SECRET-later', '{S}', 'GASOLINE_REGULAR', 'L', 6000, 'REGULAR', '', 'p', {T} + interval '1 second');`),
+		pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+	_, raw := buildExport(t, exportPorts(pool), second)
+	if !strings.Contains(string(raw), exportID(3, 3)) {
+		t.Error("an own observation is missing after a takeover in the same second")
+	}
+	if strings.Contains(string(raw), exportID(1, 8)) {
+		t.Error("the new account holds a price of the shared second")
+	}
+}
+
+// One contributor identity goes from the first account to the second. Times are
+// seconds after a base ten hours ago; the observation {X} is the one that must
+// stay out of the second account's document and {Y} the one it must hold.
+func TestAccountExportKeepsOutWhatAPreviousHolderSent(t *testing.T) {
+	bind := func(audit, account, action string, at int) string {
+		return fmt.Sprintf(`INSERT INTO account_binding_audit (id, account_id, contributor_id, action, occurred_at)
+ VALUES ('{%s}', '{%s}', '{C}', '%s', {T} + interval '%d seconds');`, audit, account, action, at)
+	}
+	observe := func(id string, at float64) string {
+		return fmt.Sprintf(`INSERT INTO community_observations (id, contributor_ref, client_submission_id, station_id, fuel_product, unit, amount_milli_brl, condition_kind, qualifier_key, policy_version, received_at)
+ VALUES ('{%s}', 'mine-1-ref', 'SECRET-%s', '{S}', 'GASOLINE_REGULAR', 'L', 6000, 'REGULAR', '', 'p', {T} + %f * interval '1 second');`, id, id, at)
+	}
+	holds := func(account string, at int) string {
+		return fmt.Sprintf(`DELETE FROM account_contributor_bindings WHERE contributor_id = '{C}';
+INSERT INTO account_contributor_bindings (account_id, contributor_id, key_fingerprint, bound_at)
+ VALUES ('{%s}', '{C}', 'SECRET-fingerprint-1', {T} + interval '%d seconds');`, account, at)
+	}
+	type step struct {
+		sql      string
+		deleteAt int // the first account is deleted through the real store
+	}
+	for name, steps := range map[string][]step{
+		// B held it, then A, who is deleted: B's binds and A's share a second.
+		"rebound, unbound and taken in one second, then deleted": {
+			{sql: bind("U1", "B", "bind", 0) + bind("U2", "B", "unbind", 0) + holds("A", 0) + observe("X", 100)},
+			{deleteAt: 200},
+			{sql: holds("B", 300) + bind("U3", "B", "bind", 300) + observe("Y", 400)},
+		},
+		"deleted and bound again in the same second": {
+			{sql: observe("X", 200.2)},
+			{deleteAt: 200},
+			{sql: holds("B", 200) + bind("U1", "B", "bind", 200) + observe("Y", 201)},
+		},
+		// Between the deletion and the new bind nobody held the identity.
+		"held before, deleted holder in between": {
+			{sql: bind("U1", "B", "bind", -200) + bind("U2", "B", "unbind", -100) + holds("A", 0) + observe("Z", 100)},
+			{deleteAt: 200},
+			{sql: observe("X", 250) + holds("B", 300) + bind("U3", "B", "bind", 300) + observe("Y", 400)},
+		},
+		"bound again after the takeover": {
+			{sql: holds("A", 0) + observe("X", 100)},
+			{deleteAt: 200},
+			{sql: holds("B", 300) + bind("U1", "B", "bind", 300) + observe("Y", 400) + bind("U2", "B", "bind", 500) + holds("B", 500)},
+		},
+		// Accounts deleted before the deletion wrote an audit row left the
+		// time of the release in their erasure intent.
+		"older deletion with an erasure intent": {
+			{sql: `DELETE FROM account_contributor_bindings WHERE contributor_id = '{C}';
+INSERT INTO account_erasure_intents (account_id, contributor_id, created_at) VALUES ('{A}', '{C}', {T} + interval '200 seconds');` +
+				bind("U1", "B", "bind", -200) + bind("U2", "B", "unbind", -100) + observe("X", 150) +
+				holds("B", 300) + bind("U3", "B", "bind", 300) + observe("Y", 400) + bind("U4", "B", "bind", 500)},
+		},
+		// With no record of the release only the latest bind is certain.
+		"release without any record": {
+			{sql: bind("U1", "B", "bind", -200) + bind("U2", "B", "unbind", -100) + `DELETE FROM account_contributor_bindings WHERE contributor_id = '{C}';` +
+				observe("X", 350) + holds("B", 500) + bind("U3", "B", "bind", 300) + bind("U4", "B", "bind", 500) + observe("Y", 600)},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, pool := freshStore(t)
+			first, second := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+			ctx := context.Background()
+			base := time.Now().Add(-10 * time.Hour).Unix()
+			replacer := strings.NewReplacer("{A}", first, "{B}", second, "{C}", exportID(1, 2), "{S}", exportID(1, 5),
+				"{U1}", exportID(3, 1), "{U2}", exportID(3, 2), "{U3}", exportID(3, 5), "{U4}", exportID(3, 6),
+				"{X}", exportID(3, 3), "{Y}", exportID(3, 4), "{Z}", exportID(3, 7),
+				"{T}", fmt.Sprintf("to_timestamp(%d)", base))
+			exec := func(script string) {
+				t.Helper()
+				if _, err := pool.Exec(ctx, replacer.Replace(script), pgx.QueryExecModeSimpleProtocol); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// The first account took the identity an hour before the base.
+			exec(`UPDATE account_binding_audit SET occurred_at = {T} - interval '1 hour' WHERE account_id = '{A}';
+UPDATE community_observations SET received_at = {T} - interval '30 minutes' WHERE contributor_ref = 'mine-1-ref';`)
+			for _, s := range steps {
+				if s.sql != "" {
+					exec(s.sql)
+					continue
+				}
+				if _, err := accountadapters.NewPGStore(pool).DeleteAccount(ctx, first, base+int64(s.deleteAt)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, raw := buildExport(t, exportPorts(pool), second)
+			if !strings.Contains(string(raw), exportID(3, 4)) {
+				t.Error("an own observation is missing")
+			}
+			for _, other := range []string{exportID(1, 8), exportID(3, 3), exportID(3, 7)} {
+				if strings.Contains(string(raw), other) {
+					t.Errorf("the document holds %s, sent while another held the identity", other)
+				}
+			}
+		})
+	}
+}
+
 // A build that never finished reads as failed after one hour, is not built any
 // more and does not use up the daily limit (B-BR-EXP-02, EXP-03).
 func TestAccountExportAbandonedRequestsFailAndCostNothing(t *testing.T) {
@@ -776,6 +907,20 @@ func TestAccountExportLeavesOutInternalReportKeys(t *testing.T) {
 	}
 }
 
+// eraseCloud is the owner's signed erasure of a whole cloud dataset or of all.
+func eraseCloud(dataset string) func(context.Context, *pgxpool.Pool, string) error {
+	return func(ctx context.Context, pool *pgxpool.Pool, account string) error {
+		if _, err := pool.Exec(ctx, `UPDATE account_session_families SET access_expires = now() + interval '1 hour' WHERE account_id = $1`, account); err != nil {
+			return err
+		}
+		store := cloudadapters.NewStore(pool)
+		store.DiscardExports = DiscardAccountExports
+		_, err := store.Erase(ctx, cloudapp.Principal{AccountID: account, FamilyID: exportID(1, 4),
+			ContributorID: exportID(1, 2), KeyID: exportID(1, 3)}, dataset, "")
+		return err
+	}
+}
+
 // The owner's own erasures leave no copy of what they removed: a ready export
 // answers 410, an open one fails and still counts for the daily limit, and
 // another account's export stays (B-BR-EXP-06).
@@ -791,6 +936,8 @@ func TestAccountExportIsDiscardedByTheOwnersErasures(t *testing.T) {
 			store.DiscardExports = DiscardAccountExports
 			return store.EraseAll(ctx, account)
 		},
+		"cloud all":     eraseCloud("all"),
+		"cloud dataset": eraseCloud("vehicles"),
 		"contributor": func(ctx context.Context, pool *pgxpool.Pool, _ string) error {
 			id, err := jobs.NewUUIDv4()
 			if err != nil {
@@ -837,6 +984,13 @@ func TestAccountExportIsDiscardedByTheOwnersErasures(t *testing.T) {
 			}
 			if err := erase(ctx, pool, mine); err != nil {
 				t.Fatal(err)
+			}
+			// Also when the erasure finds nothing left to remove.
+			if _, parts := storedParts(t, pool, mine); parts != 0 {
+				t.Error("parts are left after the second erasure:", parts)
+			}
+			if got, _, err := application.AccountExportStatus(ctx, p, mine, ""); err != nil || got.Status != "FAILED" {
+				t.Error("the second erasure left an export open:", got.Status, err)
 			}
 			var limit domain.ExportLimitError
 			if _, _, err := application.RequestAccountExport(ctx, p, mine); !errors.As(err, &limit) {
