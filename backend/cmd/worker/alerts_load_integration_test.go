@@ -262,11 +262,17 @@ func TestAlertFanOutUnderSeededLoad(t *testing.T) {
 	store.Paid = alertEntitlement(subscriptionadapters.NewStore(pool).RequireCapability)
 
 	for pass, name := range []string{"first pass", "repeat pass"} {
+		before := walPosition(t, plain)
 		memory := peakHeap()
 		got, runs, spent := runPass(t, store, now.Add(time.Duration(pass)*time.Minute))
 		peak, allocated := memory()
 		t.Logf("%s: %+v in %d runs, %s (%.0f rules/s); heap peak %d KiB, allocated %d MiB", name, got, runs,
 			spent.Round(time.Millisecond), float64(got.Read)/spent.Seconds(), peak>>10, allocated>>20)
+		var written int64
+		if err := plain.QueryRow(t.Context(), `SELECT pg_wal_lsn_diff(pg_current_wal_lsn(),$1::pg_lsn)::bigint`, before).Scan(&written); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s: %d KiB of WAL", name, written>>10)
 		stats := tracer.report(t, plain, name)
 		// One community read a rule: its threshold and its change predicate
 		// are on the same price. A lapsed account is noticed only when there
@@ -321,4 +327,12 @@ func TestAlertFanOutUnderSeededLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("alert_inbox: %d rows, %s", waiting, size)
+}
+
+func walPosition(t *testing.T, pool *pgxpool.Pool) (position string) {
+	t.Helper()
+	if err := pool.QueryRow(t.Context(), `SELECT pg_current_wal_lsn()::text`).Scan(&position); err != nil {
+		t.Fatal(err)
+	}
+	return position
 }
