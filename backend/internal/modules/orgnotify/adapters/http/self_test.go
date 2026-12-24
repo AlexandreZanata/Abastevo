@@ -27,6 +27,10 @@ func (r *nopRepo) ListInbox(context.Context, kernel.OrgScope, app.Self, app.Inbo
 	r.calls++
 	return app.InboxPage{}, nil
 }
+func (r *nopRepo) CountUnread(context.Context, kernel.OrgScope, app.Self) (app.UnreadCount, error) {
+	r.calls++
+	return app.UnreadCount{}, nil
+}
 func (r *nopRepo) MarkRead(context.Context, kernel.OrgScope, app.Self, app.ReadCommand) (app.ReadResult, error) {
 	r.calls++
 	return app.ReadResult{}, nil
@@ -72,7 +76,7 @@ func TestSelfNoticeRoutesRegisterOnlyCompleteSpecialBoundary(t *testing.T) {
 	if err := notifyweb.Register(router, options(t, repo)); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{notifyweb.ListPath: "list", notifyweb.ReadPath: "read", notifyweb.PreferencesReadPath: "preferences_read", notifyweb.PreferencesUpdatePath: "preferences_update"}
+	want := map[string]string{notifyweb.ListPath: "list", notifyweb.ReadPath: "read", notifyweb.PreferencesReadPath: "preferences_read", notifyweb.PreferencesUpdatePath: "preferences_update", notifyweb.CountPath: "count"}
 	seen := 0
 	if err := chi.Walk(router, func(method, path string, h http.Handler, _ ...func(http.Handler) http.Handler) error {
 		action, ok := want[path]
@@ -92,7 +96,7 @@ func TestSelfNoticeRoutesRegisterOnlyCompleteSpecialBoundary(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if seen != 4 {
+	if seen != 5 {
 		t.Fatal("routes", seen)
 	}
 	if w := notifyweb.WriteRule(); w.Permission != notifyweb.WriteClass || !w.Write || w.Fresh || w.RequireRevision || w.Success != 200 {
@@ -173,6 +177,9 @@ func TestSelfNoticeRoutesRefuseBeforeStorage(t *testing.T) {
 		"update null muted":   {base + "/notification-preferences/self/update", `{"schema_version":1,` + op + `,"kind":"test.a.b","muted":null}`, nil, 400},
 		"update zero rev":     {base + "/notification-preferences/self/update", `{"schema_version":1,` + op + `,"kind":"test.a.b","muted":true,"revision":0}`, nil, 400},
 		"credentials in body": {base + "/notifications/self/list", `{"family_id":"7b0e2a54-0000-4000-8000-000000002305"}`, nil, 400},
+		"count with a filter": {base + "/notifications/self/count", `{"unread_only":false}`, nil, 400},
+		"count query":         {base + "/notifications/self/count?limit=1", `{}`, nil, 400},
+		"count no cookie":     {base + "/notifications/self/count", `{}`, nil, 401},
 		"no cookie":           {base + "/notifications/self/list", `{}`, nil, 401},
 		"foreign origin":      {base + "/notifications/self/list", `{}`, func(r *http.Request) { r.Header.Set("Origin", "https://evil.example.invalid") }, 403},
 		"signed headers":      {base + "/notifications/self/list", `{}`, func(r *http.Request) { r.Header.Set("Signature", "x") }, 401},

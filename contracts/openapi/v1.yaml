@@ -32972,6 +32972,68 @@ paths:
         csrf: true
         binding: true
         success: 200
+  /v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/count:
+    post:
+      tags:
+      - enterprise-notifications
+      operationId: enterpriseSelfNoticeCount
+      summary: Count own unread notices, capped at 99
+      description: EMP-NOTIF-001 own in-app inbox. Private no-store response without ETag. Dedicated company cookie, exact Origin/Host and CSRF are mandatory; current AUTH-003 membership authority is reloaded in the scoped transaction. Only the account-bound current membership may be selected; this is not an organization permission grant. Notices carry only references, enumerated codes, counts, dates and a relative panel link that its own route re-authorizes when opened.
+      security:
+      - CompanySessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: membership_id
+        in: path
+        required: true
+        description: The caller's own current scoped membership identity.
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseNoticeCountRequest'
+            example: {}
+      responses:
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '200':
+          description: Current own result or the original committed acknowledgement of a replayed command.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseNoticeCount'
+              example:
+                unread: 3
+                more: false
+                data_mode: SYNTHETIC
+      x-abastevo-self-notice:
+        action: count
+        cookie: true
+        csrf: true
+        binding: true
+        success: 200
   /v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/{notice_id}/read:
     post:
       tags:
@@ -34089,6 +34151,136 @@ paths:
         '409':
           $ref: '#/components/responses/EnterprisePrivateError'
         '410':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reports/schedules/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReportSchedulesList
+      summary: List the report schedules of the company
+      description: Lists the report schedules the member may see and the members who may receive one, under rpt.export.run (B-BR-EMP-858). enabled is false while unattended work or private storage is off.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: rpt.export.run
+        write: false
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseEmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: Schedules, candidates and whether schedules run.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '413':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '415':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reports/schedules/save:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReportSchedulesSave
+      summary: Create, pause, resume or end a report schedule
+      description: CREATE takes report_kind, cadence and recipients; PAUSE, RESUME and END take schedule_id and revision. Creating and resuming answer 503 while schedules are off (B-BR-EMP-857..859).
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: rpt.export.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [schema_version, operation_id, action]
+              properties:
+                schema_version: {type: integer, const: 1}
+                operation_id: {type: string, format: uuid}
+                revision: {type: integer, minimum: 1}
+                action: {type: string, enum: [CREATE, PAUSE, RESUME, END]}
+                schedule_id: {type: string, format: uuid}
+                report_kind: {type: string, enum: [rpt.period_summary.pdf, rpt.trip_logbook.pdf, rpt.fueling_statement.pdf]}
+                cadence: {type: string, enum: [WEEKLY, MONTHLY]}
+                recipient_membership_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  uniqueItems: true
+                  items: {type: string, format: uuid}
+            example: {schema_version: 1, operation_id: 7b0e2a54-0000-4000-8000-000000009002, action: CREATE, report_kind: rpt.period_summary.pdf, cadence: WEEKLY, recipient_membership_ids: [7b0e2a54-0000-4000-8000-000000009003]}
+      responses:
+        '200':
+          description: The schedule after the change.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '413':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '415':
           $ref: '#/components/responses/EnterprisePrivateError'
         '422':
           $ref: '#/components/responses/EnterprisePrivateError'
@@ -66479,6 +66671,37 @@ components:
         limit: 20
         unread_only: false
       description: Own inbox page; the cursor is bound to organization, account, membership, route, limit and filter.
+    EnterpriseNoticeCountRequest:
+      type: object
+      additionalProperties: false
+      properties: {}
+      required: []
+      example: {}
+      description: No selector or filter; the path names the caller's own membership.
+    EnterpriseNoticeCount:
+      type: object
+      additionalProperties: false
+      properties:
+        unread:
+          type: integer
+          minimum: 0
+          maximum: 99
+        more:
+          type: boolean
+          description: There are more unread notices than the number told.
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+      required:
+      - unread
+      - more
+      - data_mode
+      example:
+        unread: 99
+        more: true
+        data_mode: SYNTHETIC
+      description: Own unread notices (B-BR-EMP-854); no notice content.
     EnterpriseNoticeView:
       type: object
       additionalProperties: false

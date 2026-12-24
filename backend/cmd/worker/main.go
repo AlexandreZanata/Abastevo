@@ -1163,7 +1163,7 @@ func run() error {
 	for _, handler := range fleetHandlers {
 		handlers[handler.Kind()] = handler
 	}
-	findingHandlers, err := findingWorkerHandlers(cfg.EnterpriseEnabled, raw)
+	findingHandlers, err := findingWorkerHandlers(cfg.EnterpriseEnabled, cfg.EnterpriseBillingEnabled, raw)
 	if err != nil {
 		return err
 	}
@@ -1319,6 +1319,8 @@ func run() error {
 		erasedAccountSurvivorsSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
+		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
+		reportSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled && cfg.R2 != nil),
 		{Name: "account-erasure-every-minute", Kind: "account-erasure-reconcile", Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{Name: "account-provider-revoke-every-minute", Kind: accountjobs.GrantRevocationKind, Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{

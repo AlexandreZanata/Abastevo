@@ -471,6 +471,11 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
 def export_and_audit_checks(page, context, origin, headers, org, foreign, asset):
     """Run with the same manager session and mission as the operational panels."""
     open_section(page, "exports")
+    # Unattended work is off here: the real list says so and offers no new schedule.
+    schedules = capture_panel_response(page, "/reports/schedules/list", lambda: page.locator("#schedules-load").click())
+    assert schedules["enabled"] is False and schedules["schedules"] == []
+    expect(page.locator("#schedules-status")).to_contain_text("desligados")
+    expect(page.locator("#schedules-create")).to_be_hidden()
     page.locator("#exports-kind").select_option("fleet.asset_list.csv")
     page.locator("#exports-kind-filter").select_option("VEHICLE")
     page.locator("#exports-state").select_option("ACTIVE")

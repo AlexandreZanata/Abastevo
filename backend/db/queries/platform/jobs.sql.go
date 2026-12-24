@@ -328,7 +328,9 @@ func (q *Queries) JobDedupePrefixStats(ctx context.Context, prefix string) ([]Jo
 }
 
 const listUnacknowledgedDeadJobs = `-- name: ListUnacknowledgedDeadJobs :many
-SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at
+SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at,
+    COALESCE(CASE j.kind WHEN 'org.lifecycle.close' THEN j.payload->>'org_id'
+        WHEN 'org_data_watch' THEN j.payload->>'organization_id' END, '')::text AS org_id
 FROM job_queue AS j
 WHERE j.status = 'dead' AND NOT EXISTS (
     SELECT 1 FROM job_dead_acknowledgements AS a
@@ -343,8 +345,10 @@ type ListUnacknowledgedDeadJobsRow struct {
 	Attempts  int32              `json:"attempts"`
 	LastError string             `json:"last_error"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	OrgID     string             `json:"org_id"`
 }
 
+// org_id is filled only for the two kinds an operator replays per company.
 func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32) ([]ListUnacknowledgedDeadJobsRow, error) {
 	rows, err := q.db.Query(ctx, listUnacknowledgedDeadJobs, rowLimit)
 	if err != nil {
@@ -360,6 +364,7 @@ func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32
 			&i.Attempts,
 			&i.LastError,
 			&i.CreatedAt,
+			&i.OrgID,
 		); err != nil {
 			return nil, err
 		}
@@ -369,6 +374,37 @@ func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockJob = `-- name: LockJob :one
+SELECT id, kind, payload, dedupe_key, status, attempts, max_attempts,
+    lease_token, lease_expires_at, worker_id, not_before, last_error, created_at
+FROM job_queue
+WHERE id = $1
+FOR UPDATE
+`
+
+// Holds the row while an operator replay is decided, so one death is
+// replayed once.
+func (q *Queries) LockJob(ctx context.Context, id pgtype.UUID) (JobQueue, error) {
+	row := q.db.QueryRow(ctx, lockJob, id)
+	var i JobQueue
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Payload,
+		&i.DedupeKey,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.LeaseToken,
+		&i.LeaseExpiresAt,
+		&i.WorkerID,
+		&i.NotBefore,
+		&i.LastError,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const postponeJob = `-- name: PostponeJob :execrows

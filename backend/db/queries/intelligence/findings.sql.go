@@ -245,6 +245,23 @@ func (q *Queries) FuelingOwners(ctx context.Context, arg FuelingOwnersParams) ([
 	return items, nil
 }
 
+const HasOverdueFinding = `-- name: HasOverdueFinding :one
+SELECT EXISTS(SELECT 1 FROM org_findings WHERE org_id=$1::text::uuid AND state='OPEN' AND assigned_membership_id IS NULL
+ AND escalated_at IS NULL AND created_at<=$2)::boolean AS due
+`
+
+type HasOverdueFindingParams struct {
+	OrgID        string             `json:"org_id"`
+	RaisedBefore pgtype.Timestamptz `json:"raised_before"`
+}
+
+func (q *Queries) HasOverdueFinding(ctx context.Context, arg HasOverdueFindingParams) (bool, error) {
+	row := q.db.QueryRow(ctx, HasOverdueFinding, arg.OrgID, arg.RaisedBefore)
+	var due bool
+	err := row.Scan(&due)
+	return due, err
+}
+
 const InsertDetectedFinding = `-- name: InsertDetectedFinding :execrows
 INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,unit_id,cost_centre_id,author_membership_id,severity,state,method_version,title,non_proof_note,evidence_json,run_id)
 SELECT $1::text::uuid,$2::text::uuid,$3,$4,$5::text::uuid,
@@ -305,6 +322,42 @@ func (q *Queries) LastFindingRun(ctx context.Context, orgID string) (pgtype.Time
 	var started_at pgtype.Timestamptz
 	err := row.Scan(&started_at)
 	return started_at, err
+}
+
+const LockFindingCompany = `-- name: LockFindingCompany :one
+SELECT org_id::text FROM organizations WHERE org_id=$1::text::uuid FOR UPDATE
+`
+
+// The company before its findings, the order of every other writer.
+func (q *Queries) LockFindingCompany(ctx context.Context, orgID string) (string, error) {
+	row := q.db.QueryRow(ctx, LockFindingCompany, orgID)
+	var org_id string
+	err := row.Scan(&org_id)
+	return org_id, err
+}
+
+const MarkOverdueFindings = `-- name: MarkOverdueFindings :execrows
+UPDATE org_findings SET escalated_at=clock_timestamp()
+WHERE org_findings.org_id=$1::text::uuid AND id IN (
+ SELECT o.id FROM org_findings o WHERE o.org_id=$1::text::uuid AND o.state='OPEN' AND o.assigned_membership_id IS NULL
+  AND o.escalated_at IS NULL AND o.created_at<=$2 ORDER BY o.created_at,o.id LIMIT $3)
+ AND state='OPEN' AND assigned_membership_id IS NULL AND escalated_at IS NULL
+`
+
+type MarkOverdueFindingsParams struct {
+	OrgID        string             `json:"org_id"`
+	RaisedBefore pgtype.Timestamptz `json:"raised_before"`
+	RowLimit     int32              `json:"row_limit"`
+}
+
+// B-BR-EMP-851. The oldest first and a bounded number in one run; the mark
+// moves no revision. A second run finds them already marked.
+func (q *Queries) MarkOverdueFindings(ctx context.Context, arg MarkOverdueFindingsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, MarkOverdueFindings, arg.OrgID, arg.RaisedBefore, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const RepeatedFuelings = `-- name: RepeatedFuelings :many

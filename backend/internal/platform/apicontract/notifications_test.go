@@ -20,6 +20,7 @@ func TestSelfNoticeRoutesMatchContractAndRejectGuardDrift(t *testing.T) {
 		"/v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/{notice_id}/read":  "read",
 		"/v1/orgs/{org_id}/memberships/{membership_id}/notification-preferences/self/read":   "preferences_read",
 		"/v1/orgs/{org_id}/memberships/{membership_id}/notification-preferences/self/update": "preferences_update",
+		"/v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/count":             "count",
 	}
 	originals := map[string]http.Handler{}
 	if err := chi.Walk(router, func(method, path string, h http.Handler, _ ...func(http.Handler) http.Handler) error {
@@ -125,6 +126,7 @@ func TestSelfNoticeRoutesMatchContractAndRejectGuardDrift(t *testing.T) {
 func TestSelfNoticeSchemasCarryOnlyBoundedReferences(t *testing.T) {
 	doc := loadSpec(t)
 	for _, name := range []string{"EnterpriseNoticeListRequest", "EnterpriseNoticeView", "EnterpriseNoticePage", "EnterpriseNoticeReadRequest", "EnterpriseNoticeReadResult",
+		"EnterpriseNoticeCountRequest", "EnterpriseNoticeCount",
 		"EnterpriseNoticePreferencesRequest", "EnterpriseNoticePreference", "EnterpriseNoticePreferences", "EnterpriseNoticePreferenceUpdateRequest", "EnterpriseNoticePreferenceResult"} {
 		ref := doc.Components.Schemas[name]
 		if ref == nil || ref.Value == nil || ref.Value.Example == nil {

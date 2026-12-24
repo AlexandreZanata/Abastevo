@@ -1129,6 +1129,7 @@ sql:
       - db/migrations/000347_organization_fueling_late_entry.sql
       - db/migrations/000354_organization_expense_splits.sql
       - db/migrations/000357_organization_fueling_imports.sql
+      - db/migrations/000410_organization_scheduled_work.sql
     gen:
       go:
         package: intelligence

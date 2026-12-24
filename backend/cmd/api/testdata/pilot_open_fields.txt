@@ -263,6 +263,7 @@ revocation_class
 role
 role_key
 role_name
+schedule_id
 scheduled_at
 schema_version
 scope

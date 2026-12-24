@@ -199,6 +199,8 @@ type Config struct {
 	ForumEnabled bool
 	// EnterpriseEnabled gates private organization surfaces; default off.
 	EnterpriseEnabled bool
+	// EnterpriseScheduledWorkEnabled: see enterprise_scheduled.go; default off.
+	EnterpriseScheduledWorkEnabled bool
 	// EnterpriseBillingEnabled adds the organization's plan capability provider.
 	EnterpriseBillingEnabled    bool
 	EnterpriseWebhookKeyRoot    string
@@ -333,6 +335,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("forum_enabled", c.ForumEnabled),
 		slog.Bool("alert_evaluation_enabled", c.AlertEvaluationEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
+		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
 		slog.Bool("commercial_api_enabled", c.CommercialAPI.Enabled),
@@ -536,6 +539,11 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		}
 		cfg.EnterpriseEnabled = enabled
 	}
+	scheduledWork, err := loadEnterpriseScheduledWork(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.EnterpriseScheduledWorkEnabled = scheduledWork
 	if raw, present := getenv(keyEnterpriseBillingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {

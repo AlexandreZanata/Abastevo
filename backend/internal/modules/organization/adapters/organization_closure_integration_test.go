@@ -174,6 +174,13 @@ VALUES($1,$2,$3,'Synthetic fleet','PROPOSED',clock_timestamp(),clock_timestamp()
 		t.Fatal("cancellation changed the archived state")
 	}
 	cancelledID := schedule["operation_id"].(string)
+	replay := enterprisesuite.Options{Enabled: true, BillingEnabled: true, Pool: fx.f.Runtime}
+	cancelledJob := closureJobID(t, fx, cancelledID)
+	killJob(t, fx.f.Admin, cancelledJob)
+	refusedReplay(t, replay, replayRequest(t, fx.scope, cancelledJob), adapters.ErrClosureReplayMoot)
+	if _, err := fx.f.Admin.Exec(ctx, `UPDATE job_queue SET status='queued' WHERE id=$1`, cancelledJob); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := fx.f.Admin.Exec(ctx, `UPDATE job_queue SET not_before=clock_timestamp() WHERE id=(SELECT job_id FROM org_closure_requests WHERE org_id=$1 AND operation_id=$2)`, org, cancelledID); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +192,32 @@ VALUES($1,$2,$3,'Synthetic fleet','PROPOSED',clock_timestamp(),clock_timestamp()
 	schedule["confirmation"], schedule["closure_days"] = name, 7
 	matrixCall(t, fx, router, owner, changePath, schedule, 200, "", "", nil)
 	dueID := schedule["operation_id"].(string)
+	// The job dies before its date (B-BR-EMP-862..864).
+	dueJob := closureJobID(t, fx, dueID)
+	request := replayRequest(t, fx.scope, dueJob)
+	refusedReplay(t, replay, request, enterprisesuite.ErrJobNotDead)
+	killJob(t, fx.f.Admin, dueJob)
+	refusedReplay(t, replay, request, adapters.ErrClosureReplayNotDue)
+	listed, err := queue.ListDead(ctx, 10)
+	if err != nil || len(listed) != 1 || listed[0].ID != dueJob || listed[0].OrgID != org {
+		t.Fatalf("dead listing did not name the company: %+v %v", listed, err)
+	}
 	ageClosureFixture(t, fx, dueID)
+	foreignScope := fx.f.Organizations[1].Scope(t)
+	refusedReplay(t, replay, replayRequest(t, foreignScope, dueJob), enterprisesuite.ErrJobNotFound)
+	refusedReplay(t, replay, replayRequest(t, fx.scope, onboardingID(t)), enterprisesuite.ErrJobNotFound)
+	late := onboardingID(t)
+	inScope(`INSERT INTO org_station_agreements(org_id,id,station_id,org_label,state,valid_from,valid_until,proposed_by_membership_id)
+VALUES($1,$2,$3,'Synthetic fleet','PROPOSED',clock_timestamp(),clock_timestamp()+interval '30 days',$4)`, org, late, station, owner.member)
+	refusedReplay(t, replay, request, adapters.ErrClosureReplayOpenItems)
+	inScope(`UPDATE org_station_agreements SET state='ENDED',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, late)
+	disabled := replay
+	disabled.Enabled = false
+	refusedReplay(t, disabled, request, enterprisesuite.ErrJobRecoveryDisabled)
+	replayedOnce(t, fx.f.Admin, replay, request, "org.lifecycle.closure_replayed", 1)
+	// The same job dies again and two operators answer at the same moment.
+	killJob(t, fx.f.Admin, dueJob)
+	replayedOnce(t, fx.f.Admin, replay, request, "org.lifecycle.closure_replayed", 2)
 	matrixCall(t, fx, router, owner, previewPath, map[string]any{}, 404, "NOT_FOUND", "", nil)
 	matrixCall(t, fx, router, owner, exportPath+"/access", map[string]any{}, 404, "NOT_FOUND", "", nil)
 	if found, err := closeWorker.RunOnce(ctx); err != nil || !found {

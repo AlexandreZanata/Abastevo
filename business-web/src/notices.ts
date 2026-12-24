@@ -10,7 +10,12 @@ const reimbursed = 'exp.reimbursement.changed';
 const advanced = 'exp.advance.changed';
 const delegated = 'auth.delegation.changed';
 const decided = 'appr.record.decided';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados' };
+const overdue = 'find.finding.overdue';
+const ready = 'rpt.report.ready';
+const paused = 'rpt.schedule.paused';
+const skipped = 'rpt.schedule.skipped';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues' };
+const REPORTS = { PERIOD_SUMMARY: 'Resumo do período', TRIP_LOGBOOK: 'Diário de viagens', FUELING_STATEMENT: 'Extrato de abastecimentos' };
 const ADVANCE = {
   GIVEN: 'A empresa registrou um adiantamento entregue a você.', SETTLEMENT: 'A empresa acertou uma despesa sua com um adiantamento.',
   RETURN: 'A empresa registrou a devolução de um adiantamento seu.', REVERSAL: 'A empresa estornou um registro de um adiantamento seu.',
@@ -18,12 +23,19 @@ const ADVANCE = {
 const RECORDS = { FUELING: 'Um abastecimento seu foi ', EXPENSE: 'Uma despesa sua foi ', TRIP: 'Uma viagem sua foi ' };
 const localDay = (day: string) => day.split('-').reverse().join('/');
 
+// A newer server may send a kind added after this page was loaded.
+const NEWER = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const RELOAD = 'Este aviso é de um tipo que esta tela ainda não mostra. Recarregue a página para ler.';
+
 // Render only registered local templates. Neither current producer issues
 // links. A returned link must never become a navigation or confer access.
 function notice(raw: unknown) {
   const v = record(raw), params = record(v.params);
-  check(isUuid(v.id) && known(KINDS, v.kind) && v.template === v.kind && v.link_path === null &&
-    instant(v.created_at) && (v.read_at === null || instant(v.read_at) && Date.parse(v.read_at) >= Date.parse(v.created_at)));
+  check(isUuid(v.id) && typeof v.kind === 'string' && v.kind.length <= 64 && NEWER.test(v.kind) && instant(v.created_at) &&
+    (v.read_at === null || instant(v.read_at) && Date.parse(v.read_at) >= Date.parse(v.created_at)));
+  // B-BR-EMP-856: nothing an unknown notice carries is rendered or followed.
+  if (!known(KINDS, v.kind)) return { id: v.id, kind: v.kind, title: 'Aviso', text: RELOAD, created: v.created_at, read: v.read_at };
+  check(v.template === v.kind && v.link_path === null);
   let text: string;
   if (v.kind === closure) {
     check(day(params.closes_on) && Object.keys(params).length === 1);
@@ -32,6 +44,18 @@ function notice(raw: unknown) {
     const raised = params.count;
     check(Object.keys(params).length === 1 && typeof raised === 'string' && /^[1-9]\d{0,8}$/.test(raised));
     text = raised === '1' ? 'Há 1 novo achado para conferir em Achados operacionais.' : 'Há ' + raised + ' novos achados para conferir em Achados operacionais.';
+  } else if (v.kind === overdue) {
+    const waiting = params.count;
+    check(Object.keys(params).length === 1 && typeof waiting === 'string' && /^[1-9]\d{0,8}$/.test(waiting));
+    text = waiting + (waiting === '1' ? ' achado está' : ' achados estão') + ' há 15 dias ou mais sem responsável. Confira em Achados operacionais.';
+  } else if (v.kind === ready || v.kind === paused) {
+    check(Object.keys(params).length === 1 && known(REPORTS, params.report));
+    text = v.kind === ready ? 'O relatório agendado ' + REPORTS[params.report] + ' está pronto. Baixe em Exportações em até 24 horas.' :
+      'O agendamento de ' + REPORTS[params.report] + ' foi pausado porque o responsável perdeu o acesso. Confira em Exportações.';
+  } else if (v.kind === skipped) {
+    const left = params.count;
+    check(Object.keys(params).length === 1 && typeof left === 'string' && /^[1-9]\d{0,8}$/.test(left));
+    text = (left === '1' ? 'Um destinatário ficou' : left + ' destinatários ficaram') + ' sem o relatório agendado. Confira o agendamento em Exportações.';
   } else if (v.kind === reimbursed) {
     check(Object.keys(params).length === 1 && (params.change === 'PAYMENT' || params.change === 'REVERSAL'));
     text = params.change === 'PAYMENT' ? 'A empresa registrou um reembolso para você. Confira em Reembolsos.' :
@@ -56,6 +80,8 @@ function notice(raw: unknown) {
   }
   return { id: v.id, kind: v.kind, title: KINDS[v.kind], text, created: v.created_at, read: v.read_at };
 }
+// A kind this page cannot name gets no choice until the next reload.
+const offered = (raw: unknown) => { const kind = record(raw).kind; return typeof kind !== 'string' || !NEWER.test(kind) || known(KINDS, kind); };
 function preference(raw: unknown) {
   const v = record(raw);
   check(known(KINDS, v.kind) && v.mandatory === (v.kind === closure || v.kind === delegated) && typeof v.muted === 'boolean' &&
@@ -69,8 +95,10 @@ type Operation = (base: string, signal: AbortSignal) => Promise<Partial<State>>;
 interface State {
   authority: Authority | null; busy: boolean; message: string; unread: boolean;
   items: Notice[]; cursor: string; preferences: Preference[];
+  // The unread number of the menu; empty shows nothing (B-BR-EMP-855).
+  waiting: string;
 }
-const fresh = (): State => ({ authority: null, busy: false, message: '', unread: true, items: [], cursor: '', preferences: [] });
+const fresh = (): State => ({ authority: null, busy: false, message: '', unread: true, items: [], cursor: '', preferences: [], waiting: '' });
 function receipt(v: Json, id: string) {
   check(isDataMode(v.data_mode) && v.operation_id === id && typeof v.replayed === 'boolean');
 }
@@ -79,6 +107,7 @@ export class Inbox {
   state = fresh();
   #scope = new AbortController();
   #retry: Operation | null = null;
+  #counts = 0;
   constructor(private readonly api: CompanyTransport, private readonly render: (state: State) => void,
     private readonly lost: (message: string) => void) {}
   get retryable(): boolean { return !!this.#retry; }
@@ -113,13 +142,35 @@ export class Inbox {
       this.#retry = write && kind === 'unavailable' ? work : null;
       if (this.#retry) this.state.message = 'O servidor não confirmou a alteração. Tente novamente com o mesmo pedido.';
       else {
-        this.state = { ...fresh(), authority, message: kind === 'denied' ? 'Acesso ao vínculo negado. Atualize seus acessos.' :
+        this.state = { ...fresh(), authority, waiting: this.state.waiting, message: kind === 'denied' ? 'Acesso ao vínculo negado. Atualize seus acessos.' :
           kind === 'conflict' ? 'As preferências mudaram. Consulte novamente antes de alterá-las.' :
           kind === 'limited' ? 'Muitas tentativas. Aguarde um instante.' : 'Não foi possível confirmar as notificações. Consulte novamente.' };
       }
     } finally {
       if (!signal.aborted) { this.state.busy = false; this.render(this.state); }
     }
+  }
+  // Beside the inbox requests: it never blocks them, and its failure is silent.
+  async count(): Promise<void> {
+    const { authority } = this.state;
+    if (!authority) return;
+    const signal = this.#scope.signal, turn = ++this.#counts;
+    const { id, membershipId } = authority.organization;
+    let waiting = '';
+    try {
+      const raw = await this.api.privatePost('/v1/orgs/' + id + '/memberships/' + membershipId + '/notifications/self/count', {}, signal);
+      const { unread, more } = raw;
+      check(isDataMode(raw.data_mode) && typeof unread === 'number' && Number.isInteger(unread) && unread >= 0 && unread <= 99 &&
+        typeof more === 'boolean' && (!more || unread === 99));
+      waiting = more ? '99+' : unread ? String(unread) : '';
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof ApiError && (error.kind === 'fresh' || error.kind === 'unauthenticated')) {
+        this.clear(); this.lost('Sua sessão expirou. Entre novamente.'); return;
+      }
+    }
+    if (signal.aborted || turn !== this.#counts) return;
+    this.state.waiting = waiting; this.render(this.state);
   }
   async retry(): Promise<void> { if (this.#retry) await this.#run(this.#retry, true); }
   async list(unread = true, append = false): Promise<void> {
@@ -152,7 +203,7 @@ export class Inbox {
   async #read(base: string, signal: AbortSignal) {
     const raw = await this.api.privatePost(base + 'notification-preferences/self/read', {}, signal);
     check(isDataMode(raw.data_mode) && Array.isArray(raw.preferences));
-    const choices = raw.preferences.map(preference);
+    const choices = raw.preferences.filter(offered).map(preference);
     check(new Set(choices.map(p => p.kind)).size === choices.length);
     return choices;
   }

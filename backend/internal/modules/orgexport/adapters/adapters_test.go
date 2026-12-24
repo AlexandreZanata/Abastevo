@@ -165,11 +165,15 @@ func TestQueuePayloadIsReferenceOnly(t *testing.T) {
 func TestAuditVocabularyAndStorageConfiguration(t *testing.T) {
 	defs := adapters.AuditDefinitions()
 	catalog, err := audit.NewCatalog(defs)
-	if err != nil || len(defs) != 3 {
+	if err != nil || len(defs) != 4 {
 		t.Fatal("export audit vocabulary", err)
 	}
 	if defs[0].Action != "rpt.export.requested" || defs[0].TargetType != "export" || defs[0].RequireReason || len(defs[0].Reasons) != 0 {
 		t.Fatal("request event definition drifted", defs[0])
+	}
+	// A file queued by a report schedule has its own action (B-BR-EMP-859).
+	if defs[1].Action != "rpt.export.scheduled" || defs[1].TargetType != "export" || defs[1].RequireReason {
+		t.Fatal("scheduled event definition drifted", defs[1])
 	}
 	if catalog.Validate(audit.Event{OperationID: uid(1), ActorID: uid(2), Action: "export.access.issued", TargetType: "export", TargetID: uid(3), ReasonCode: audit.AccessReason, RequestHash: strings.Repeat("a", 64)}) != nil {
 		t.Fatal("EXPORT_FILE issuance not registered")
