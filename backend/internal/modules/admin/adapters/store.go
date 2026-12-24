@@ -96,6 +96,7 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 		return app.LoginResult{}, domain.ErrInvalid
 	}
 	var out app.LoginResult
+	var refused error
 	err := s.attempt(ctx, in.IPHash, in.RequestID, in.Now, func(q *qadmin.Queries) (bool, error) {
 		fingerprint, ok := in.Verify()
 		var member pgtype.UUID
@@ -105,19 +106,35 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 				return false, domain.ErrUnavailable
 			}
 			if err == nil {
-				if err := q.RecordMemberLogin(ctx, qadmin.RecordMemberLoginParams{Now: stamp(in.Now), ID: row.ID}); err != nil {
-					return false, domain.ErrUnavailable
-				}
 				fingerprint, member, ok = domain.Fingerprint(in.PresentedHash), row.ID, true
 			}
 		}
 		if !ok {
 			return false, nil
 		}
-		var err error
+		// The key is right. A refused code has its own limit per person and
+		// must commit its count, so it is not a failure of the address.
+		asked, passed, err := s.checkSecondFactor(ctx, q, app.SecondFactorProof{
+			MemberID: idstr(member), Code: in.Code, RequestID: in.RequestID, IPHash: in.IPHash,
+		}, in.Now)
+		if err != nil {
+			return false, err
+		}
+		if asked && !passed {
+			refused = domain.ErrCodeRefused
+			return true, nil
+		}
+		if member.Valid {
+			if err := q.RecordMemberLogin(ctx, qadmin.RecordMemberLoginParams{Now: stamp(in.Now), ID: member}); err != nil {
+				return false, domain.ErrUnavailable
+			}
+		}
 		out, err = s.openSession(ctx, q, in, fingerprint, member)
 		return err == nil, err
 	})
+	if err == nil {
+		err = refused
+	}
 	if err != nil {
 		return app.LoginResult{}, err
 	}

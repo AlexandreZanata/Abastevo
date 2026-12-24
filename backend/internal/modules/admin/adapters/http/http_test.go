@@ -39,10 +39,12 @@ type fakeStore struct {
 	authErr     error
 	mutationErr error
 	logouts     int
+	loginCode   string
 	revokes     int
 }
 
 func (f *fakeStore) Login(_ context.Context, in app.LoginInput) (app.LoginResult, error) {
+	f.loginCode = in.Code
 	if f.loginErr != nil {
 		return app.LoginResult{}, f.loginErr
 	}

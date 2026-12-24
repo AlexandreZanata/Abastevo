@@ -12938,8 +12938,8 @@ paths:
     post:
       tags:
       - admin
-      summary: Exchange the owner key for an administrative session
-      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed.
+      summary: Exchange a backoffice key for an administrative session
+      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-40..45).
       operationId: adminLogin
       x-implementation-status: source-local-done
       requestBody:
@@ -14407,6 +14407,170 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/second-factor:
+    get:
+      tags:
+      - admin
+      summary: Second factor of the current person
+      description: >
+        Present only while the server has ANPFUEL_ADMIN_TOTP_KEY (B-BR-BO-40); without it the route is 404.
+      operationId: adminSecondFactor
+      x-implementation-status: source-local-done
+      responses:
+        '200':
+          description: State and unused recovery codes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSecondFactor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+      - admin
+      summary: Start or restart a pending enrolment
+      description: >
+        Answers the secret once and it is never stored in this form. A confirmed enrolment answers 409 (B-BR-BO-43). No answer is replayed for a repeated Idempotency-Key.
+      operationId: adminSecondFactorBegin
+      x-implementation-status: source-local-done
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminEmptyRequest'
+      responses:
+        '201':
+          description: Secret for the authenticator application.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSecondFactorEnrolment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/second-factor/confirm:
+    post:
+      tags:
+      - admin
+      summary: Confirm the enrolment with a code
+      description: >
+        Turns the factor on and answers the recovery codes once (B-BR-BO-44). A refused code is 403 admin.code-refused.
+      operationId: adminSecondFactorConfirm
+      x-implementation-status: source-local-done
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSecondFactorCode'
+      responses:
+        '200':
+          description: Recovery codes, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSecondFactorRecovery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/second-factor/disable:
+    post:
+      tags:
+      - admin
+      summary: Disable the second factor with a code
+      description: >
+        Takes an authenticator or recovery code (B-BR-BO-46). A refused code is 403 admin.code-refused.
+      operationId: adminSecondFactorDisable
+      x-implementation-status: source-local-done
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSecondFactorCode'
+      responses:
+        '204':
+          description: Secret and recovery codes deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/admin/team:
@@ -55498,6 +55662,41 @@ components:
         key:
           type: string
           maxLength: 16384
+        code:
+          type: string
+          maxLength: 64
+          description: >-
+            One-time or recovery code of an enrolled person. Accepted only while the server has
+            ANPFUEL_ADMIN_TOTP_KEY; without it this field is 400 like any unknown field.
+    AdminEmptyRequest:
+      type: object
+      additionalProperties: false
+    AdminSecondFactorCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 64}
+    AdminSecondFactor:
+      type: object
+      additionalProperties: false
+      required: [state, recovery_codes_left]
+      properties:
+        state: {type: string, enum: [NONE, PENDING, ACTIVE]}
+        recovery_codes_left: {type: integer, minimum: 0}
+    AdminSecondFactorEnrolment:
+      type: object
+      additionalProperties: false
+      required: [secret, otpauth_uri]
+      properties:
+        secret: {type: string}
+        otpauth_uri: {type: string}
+    AdminSecondFactorRecovery:
+      type: object
+      additionalProperties: false
+      required: [recovery_codes]
+      properties:
+        recovery_codes: {type: array, items: {type: string}}
     AdminLoginResponse:
       type: object
       additionalProperties: false

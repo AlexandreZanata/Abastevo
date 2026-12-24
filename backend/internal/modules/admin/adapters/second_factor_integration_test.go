@@ -434,3 +434,75 @@ func TestSecondFactorUnderRuntimeGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// B-BR-BO-40..45 and 47: what the login itself does.
+func TestLoginAsksTheConfirmedSecondFactor(t *testing.T) {
+	h := newFactor(t)
+	id, key := h.member("Synthetic Person", h.role("synthetic role", string(domain.AuditRead)))
+	person := h.login(key)
+	login := func(presented, code string) error {
+		t.Helper()
+		_, err := h.store.Login(context.Background(), app.LoginInput{
+			PresentedHash: domain.HashKey(presented), IPHash: hashIP("198.51.100.77"), Now: h.now, MemberKey: true, Code: code,
+			Verify: func() (string, bool) { return "", false },
+		})
+		return err
+	}
+	sessions := func() int { return h.count("SELECT count(*) FROM admin_sessions") }
+	failures := func() int {
+		return h.count("SELECT COALESCE(sum(failures),0)::int FROM admin_login_attempts WHERE scope='ip'")
+	}
+
+	// A pending enrolment is never asked.
+	h.begin(person)
+	if err := login(key, ""); err != nil {
+		t.Fatalf("pending: %v", err)
+	}
+	secret, recovery := h.enrol(person)
+	before := sessions()
+
+	if err := login(key, ""); !errors.Is(err, domain.ErrCodeRequired) {
+		t.Fatalf("without code: %v", err)
+	}
+	if h.audits(auditFactorRefused) != 0 || failures() != 0 {
+		t.Fatal("a missing code was counted")
+	}
+	seen := h.count("SELECT count(*) FROM backoffice_members WHERE id=$1 AND last_login_at=$2", id, h.now)
+	if err := login(key, wrongCode(h.code(secret))); !errors.Is(err, domain.ErrCodeRefused) {
+		t.Fatalf("wrong code: %v", err)
+	}
+	if h.audits(auditFactorRefused) != 1 || sessions() != before ||
+		h.count("SELECT count(*) FROM backoffice_members WHERE id=$1 AND last_login_at=$2", id, h.now) != seen {
+		t.Fatal("a refused code was not counted, or it logged in")
+	}
+	used := h.code(secret)
+	if err := login(key, used); err != nil {
+		t.Fatalf("right code: %v", err)
+	}
+	if err := login(key, used); !errors.Is(err, domain.ErrCodeRefused) {
+		t.Fatalf("replayed code: %v", err)
+	}
+	h.later(time.Minute)
+	if err := login(key, recovery[0]); err != nil {
+		t.Fatalf("recovery code: %v", err)
+	}
+	if err := login(key, recovery[0]); !errors.Is(err, domain.ErrCodeRefused) {
+		t.Fatalf("recovery code twice: %v", err)
+	}
+	for range domain.SecondFactorFailureLimit {
+		_ = login(key, wrongCode(h.code(secret)))
+	}
+	var limited *domain.RateLimitedError
+	if err := login(key, h.code(secret)); !errors.As(err, &limited) {
+		t.Fatalf("locked: %v", err)
+	}
+	// A wrong key is refused as always, whatever code comes with it.
+	if err := login("abv_staff_"+strings.Repeat("A", 43), "123456"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("wrong key: %v", err)
+	}
+	// Without the server key the login is as before, enrolled or not.
+	h.store.Sealer = nil
+	if err := login(key, ""); err != nil {
+		t.Fatalf("feature off: %v", err)
+	}
+}

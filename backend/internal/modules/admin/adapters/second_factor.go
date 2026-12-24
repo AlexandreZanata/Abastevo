@@ -223,6 +223,9 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 	if retry, locked := domain.SecondFactorLocked(failures, now); locked {
 		return true, false, &domain.RateLimitedError{RetryAfter: retry}
 	}
+	if proof.Code == "" {
+		return true, false, domain.ErrCodeRequired
+	}
 	// A recovery code needs no server key, so it still works after the key
 	// was replaced by mistake.
 	if normalized, is := domain.NormalizeRecoveryCode(proof.Code); is {

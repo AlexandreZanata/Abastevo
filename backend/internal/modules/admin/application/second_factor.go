@@ -1,5 +1,7 @@
 package application
 
+import "context"
+
 // Second factor states of one person.
 const (
 	SecondFactorOff     = "NONE"
@@ -28,4 +30,12 @@ type SecondFactorProof struct {
 	SessionID string
 	RequestID string
 	IPHash    string
+}
+
+// SecondFactorStore persists the second factor of the person of a session.
+type SecondFactorStore interface {
+	SecondFactorStatus(ctx context.Context, member string) (SecondFactor, error)
+	BeginSecondFactor(ctx context.Context, m Mutation, account string) (Enrolment, error)
+	ConfirmSecondFactor(ctx context.Context, m Mutation, code string) ([]string, error)
+	DisableSecondFactor(ctx context.Context, m Mutation, code string) error
 }

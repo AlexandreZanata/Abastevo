@@ -36,8 +36,13 @@ const (
 	sealedVersion = 1
 )
 
-// ErrCodeRefused is a one-time or recovery code that opens nothing.
-var ErrCodeRefused = errors.New("admin: code refused")
+var (
+	// ErrCodeRefused is a one-time or recovery code that opens nothing.
+	ErrCodeRefused = errors.New("admin: code refused")
+	// ErrCodeRequired is a right key of an enrolled person with no code. It
+	// opens nothing and counts nothing.
+	ErrCodeRequired = errors.New("admin: code required")
+)
 
 var unpadded = base32.StdEncoding.WithPadding(base32.NoPadding)
 
