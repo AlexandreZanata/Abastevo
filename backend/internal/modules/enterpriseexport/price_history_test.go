@@ -130,7 +130,7 @@ func TestExportCarriesThePriceHistory(t *testing.T) {
 	if _, err := ReadSnapshot(output); err != nil {
 		t.Error(err)
 	}
-	if _, _, err := ReadVerifiedCore(context.Background(), output, manifest.ContentSHA256, func(Manifest) error { return nil }); !errors.Is(err, ErrUnverifiedSnapshot) {
+	if _, _, err := ReadVerifiedCore(context.Background(), output, manifest.ContentSHA256, func(Manifest) error { return nil }); !errors.Is(err, ErrUnverifiedSnapshot) || !errors.Is(err, ErrSnapshotHasExtraSection) {
 		t.Errorf("verified core accepted an extra section: %v", err)
 	}
 }
