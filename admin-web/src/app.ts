@@ -91,6 +91,7 @@ const ROUTE_NEEDS: Record<string, string> = {
 const SECTION_NEEDS: Record<string, string> = {
   'grant-section': 'accounts.benefits',
   'roles-section': 'accounts.badges',
+  'name-section': 'accounts.names',
   'link-section': 'contributors.manage',
   'visibility-section': 'contributors.manage',
   'forum-create-section': 'forum.publish',
