@@ -1,0 +1,436 @@
+//go:build integration
+
+package adapters
+
+import (
+	"bytes"
+	"context"
+	"encoding/base32"
+	"errors"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	qadmin "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/admin"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
+)
+
+type factorHarness struct {
+	*teamHarness
+	now time.Time
+}
+
+func newFactor(t *testing.T) *factorHarness {
+	h := &factorHarness{teamHarness: newTeam(t), now: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)}
+	h.store.Sealer = sealer(t, 1)
+	return h
+}
+
+func sealer(t *testing.T, fill byte) *domain.SecretSealer {
+	t.Helper()
+	s, err := domain.NewSecretSealer(bytes.Repeat([]byte{fill}, domain.SealingKeyBytes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// at is one change of the session's own factor at the harness time.
+func (h *factorHarness) at(session app.Session) app.Mutation {
+	m := h.command(session, domain.OwnSession, "second-factor")
+	m.Now = h.now
+	return m
+}
+
+func (h *factorHarness) code(secret []byte) string {
+	return domain.TOTPCode(secret, domain.TOTPStep(h.now))
+}
+
+// later moves past the step that was just used.
+func (h *factorHarness) later(d time.Duration) { h.now = h.now.Add(d) }
+
+func (h *factorHarness) begin(session app.Session) []byte {
+	h.t.Helper()
+	enrolment, err := h.store.BeginSecondFactor(context.Background(), h.at(session), "synthetic")
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	secret, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(enrolment.Secret)
+	if err != nil || len(secret) != domain.TOTPSecretBytes || !strings.Contains(enrolment.URI, "secret="+enrolment.Secret) {
+		h.t.Fatal("unusable enrolment")
+	}
+	return secret
+}
+
+func (h *factorHarness) enrol(session app.Session) ([]byte, []string) {
+	h.t.Helper()
+	secret := h.begin(session)
+	codes, err := h.store.ConfirmSecondFactor(context.Background(), h.at(session), h.code(secret))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.later(time.Minute)
+	return secret, codes
+}
+
+// check is the judgement that a login makes, in its own transaction.
+func (h *factorHarness) check(member, code string) (asked, ok bool, err error) {
+	ctx := context.Background()
+	tx, err := h.pool.Begin(ctx)
+	if err != nil {
+		return false, false, err
+	}
+	defer rollback(tx)
+	asked, ok, err = h.store.checkSecondFactor(ctx, qadmin.New(tx), app.SecondFactorProof{MemberID: member, Code: code, IPHash: hashIP("198.51.100.9")}, h.now)
+	if err != nil {
+		return asked, ok, err
+	}
+	return asked, ok, tx.Commit(ctx)
+}
+
+func (h *factorHarness) count(sql string, args ...any) (n int) {
+	h.t.Helper()
+	if err := h.pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		h.t.Fatal(err)
+	}
+	return n
+}
+
+func (h *factorHarness) audits(action string) int {
+	return h.count("SELECT count(*) FROM admin_audit_events WHERE action=$1", action)
+}
+
+func (h *factorHarness) state(member string) app.SecondFactor {
+	h.t.Helper()
+	state, err := h.store.SecondFactorStatus(context.Background(), member)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return state
+}
+
+func wrongCode(right string) string {
+	return string('0'+(right[0]-'0'+1)%10) + right[1:]
+}
+
+// B-BR-BO-42..44 and 47.
+func TestSecondFactorEnrolment(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	if state := h.state(""); state.State != app.SecondFactorOff {
+		t.Fatalf("state=%+v", state)
+	}
+	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), "000000"); !errors.Is(err, domain.ErrState) {
+		t.Fatalf("confirm without start: %v", err)
+	}
+	first := h.begin(h.owner)
+	if state := h.state(""); state.State != app.SecondFactorPending {
+		t.Fatalf("state=%+v", state)
+	}
+	if asked, _, err := h.check("", h.code(first)); asked || err != nil {
+		t.Fatalf("a pending factor was asked: %v %v", asked, err)
+	}
+	// A new start replaces the pending secret.
+	secret := h.begin(h.owner)
+	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(first)); !errors.Is(err, domain.ErrCodeRefused) {
+		t.Fatalf("replaced secret confirmed: %v", err)
+	}
+	confirmation := h.code(secret)
+	codes, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), confirmation)
+	if err != nil || len(codes) != domain.RecoveryCodeCount {
+		t.Fatalf("codes=%d err=%v", len(codes), err)
+	}
+	if state := h.state(""); state.State != app.SecondFactorActive || state.RecoveryLeft != domain.RecoveryCodeCount {
+		t.Fatalf("state=%+v", state)
+	}
+	if asked, ok, err := h.check("", confirmation); !asked || ok || err != nil {
+		t.Fatalf("the confirmation code was accepted again: %v %v %v", asked, ok, err)
+	}
+	if _, err := h.store.BeginSecondFactor(ctx, h.at(h.owner), "synthetic"); !errors.Is(err, domain.ErrState) {
+		t.Fatalf("start over a confirmed factor: %v", err)
+	}
+	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), confirmation); !errors.Is(err, domain.ErrState) {
+		t.Fatalf("second confirmation: %v", err)
+	}
+	// Nothing readable is stored, in the tables or in the audit.
+	var stored []byte
+	if err := h.pool.QueryRow(ctx, "SELECT sealed_secret FROM admin_second_factors").Scan(&stored); err != nil || bytes.Contains(stored, secret) {
+		t.Fatalf("secret stored in the clear: %v", err)
+	}
+	var dump string
+	if err := h.pool.QueryRow(ctx, `SELECT coalesce((SELECT string_agg(c::text, ' ') FROM admin_recovery_codes c), '') ||
+		coalesce((SELECT string_agg(e::text, ' ') FROM admin_audit_events e), '')`).Scan(&dump); err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range codes {
+		normalized, _ := domain.NormalizeRecoveryCode(code)
+		if strings.Contains(dump, code) || strings.Contains(dump, normalized) {
+			t.Fatal("a recovery code was stored or audited")
+		}
+	}
+	for _, never := range []string{confirmation, domain.EncodeTOTPSecret(secret)} {
+		if strings.Contains(dump, never) && len(never) > 6 {
+			t.Fatal("the secret reached the audit")
+		}
+	}
+	if h.audits(auditFactorBegin) != 2 || h.audits(auditFactorConfirm) != 1 || h.audits(auditFactorRefused) != 2 {
+		t.Fatalf("audit begin=%d confirm=%d refused=%d", h.audits(auditFactorBegin), h.audits(auditFactorConfirm), h.audits(auditFactorRefused))
+	}
+}
+
+// B-BR-BO-40: without the key nothing exists and nothing is asked.
+func TestSecondFactorOffWithoutKey(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	secret, _ := h.enrol(h.owner)
+	h.store.Sealer = nil
+	if _, err := h.store.SecondFactorStatus(ctx, ""); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("status: %v", err)
+	}
+	if _, err := h.store.BeginSecondFactor(ctx, h.at(h.owner), "synthetic"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("begin: %v", err)
+	}
+	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("confirm: %v", err)
+	}
+	if err := h.store.DisableSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("disable: %v", err)
+	}
+	if asked, _, err := h.check("", ""); asked || err != nil {
+		t.Fatalf("asked with the feature off: %v %v", asked, err)
+	}
+}
+
+// B-BR-BO-41, 44 and 49.
+func TestSecondFactorCodesAreSingleUse(t *testing.T) {
+	h := newFactor(t)
+	secret, codes := h.enrol(h.owner)
+	expect := func(code string, want bool) {
+		t.Helper()
+		asked, ok, err := h.check("", code)
+		if !asked || ok != want || err != nil {
+			t.Fatalf("asked=%v ok=%v err=%v, want ok=%v", asked, ok, err, want)
+		}
+	}
+	code := h.code(secret)
+	expect(code, true)
+	expect(code, false)
+	expect(domain.TOTPCode(secret, domain.TOTPStep(h.now)-1), false)
+	expect(domain.TOTPCode(secret, domain.TOTPStep(h.now)+1), true)
+	h.later(time.Hour)
+	expect(domain.TOTPCode(secret, domain.TOTPStep(h.now)+2), false)
+	expect(strings.ToUpper(codes[0]), true)
+	expect(codes[0], false)
+	if h.state("").RecoveryLeft != domain.RecoveryCodeCount-1 || h.audits(auditFactorRecovery) != 1 {
+		t.Fatalf("left=%d audit=%d", h.state("").RecoveryLeft, h.audits(auditFactorRecovery))
+	}
+	// Another key cannot open the secret; a recovery code still works.
+	h.later(time.Hour)
+	h.store.Sealer = sealer(t, 2)
+	if _, ok, err := h.check("", h.code(secret)); ok || !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("another key: ok=%v err=%v", ok, err)
+	}
+	expect(codes[1], true)
+}
+
+// B-BR-BO-45.
+func TestSecondFactorLimitsRefusedCodes(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	secret, codes := h.enrol(h.owner)
+	for range domain.SecondFactorFailureLimit {
+		if _, ok, err := h.check("", wrongCode(h.code(secret))); ok || err != nil {
+			t.Fatalf("ok=%v err=%v", ok, err)
+		}
+		h.later(time.Second)
+	}
+	var limited *domain.RateLimitedError
+	for _, code := range []string{h.code(secret), codes[0]} {
+		if _, ok, err := h.check("", code); ok || !errors.As(err, &limited) || limited.RetryAfter <= 0 {
+			t.Fatalf("locked: ok=%v err=%v", ok, err)
+		}
+	}
+	if err := h.store.DisableSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.As(err, &limited) {
+		t.Fatalf("disable while locked: %v", err)
+	}
+	if h.audits(auditFactorRefused) != domain.SecondFactorFailureLimit {
+		t.Fatal("refused codes are not audited once each")
+	}
+	h.later(domain.SecondFactorWindow)
+	if _, ok, err := h.check("", h.code(secret)); !ok || err != nil {
+		t.Fatalf("after the window: ok=%v err=%v", ok, err)
+	}
+	if h.count("SELECT cardinality(failed_at) FROM admin_second_factors") != 0 {
+		t.Fatal("an accepted code must clear the count")
+	}
+}
+
+// A pending enrolment keeps its count when it starts again.
+func TestSecondFactorRestartKeepsTheCount(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	secret := h.begin(h.owner)
+	for range domain.SecondFactorFailureLimit {
+		if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), wrongCode(h.code(secret))); !errors.Is(err, domain.ErrCodeRefused) {
+			t.Fatal(err)
+		}
+	}
+	secret = h.begin(h.owner)
+	var limited *domain.RateLimitedError
+	if _, err := h.store.ConfirmSecondFactor(ctx, h.at(h.owner), h.code(secret)); !errors.As(err, &limited) {
+		t.Fatalf("restart cleared the limit: %v", err)
+	}
+}
+
+// B-BR-BO-43, 46 and 48, and BUC-BO-09/10.
+func TestSecondFactorDisableResetAndRemoval(t *testing.T) {
+	h := newFactor(t)
+	ctx := context.Background()
+	role := h.role("Synthetic reader", string(domain.AuditRead))
+	firstID, firstKey := h.member("Synthetic One", role)
+	secondID, secondKey := h.member("Synthetic Two", role)
+	first, second := h.login(firstKey), h.login(secondKey)
+
+	ownerSecret, _ := h.enrol(h.owner)
+	firstSecret, _ := h.enrol(first)
+	_, secondCodes := h.enrol(second)
+	if h.count("SELECT count(*) FROM admin_second_factors") != 3 {
+		t.Fatal("one factor per person expected")
+	}
+	// A code of one person opens nothing for another.
+	if _, ok, err := h.check(secondID, h.code(firstSecret)); ok || err != nil {
+		t.Fatalf("foreign code: %v %v", ok, err)
+	}
+	if _, ok, err := h.check(firstID, secondCodes[0]); ok || err != nil {
+		t.Fatalf("foreign recovery code: %v %v", ok, err)
+	}
+	if err := h.store.DisableSecondFactor(ctx, h.at(first), wrongCode(h.code(firstSecret))); !errors.Is(err, domain.ErrCodeRefused) {
+		t.Fatalf("disable with a wrong code: %v", err)
+	}
+	if h.state(firstID).State != app.SecondFactorActive {
+		t.Fatal("a wrong code disabled the factor")
+	}
+	if err := h.store.DisableSecondFactor(ctx, h.at(first), h.code(firstSecret)); err != nil {
+		t.Fatal(err)
+	}
+	if h.state(firstID).State != app.SecondFactorOff || h.state("").State != app.SecondFactorActive || h.audits(auditFactorDisable) != 1 {
+		t.Fatal("disable must remove only the person's own")
+	}
+	if err := h.store.DisableSecondFactor(ctx, h.at(first), "000000"); !errors.Is(err, domain.ErrState) {
+		t.Fatalf("disable with nothing enrolled: %v", err)
+	}
+
+	if _, err := h.store.ResetSecondFactor(ctx, "", "short"); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("reset without a reason: %v", err)
+	}
+	if _, err := h.store.ResetSecondFactor(ctx, "not-a-uuid", "synthetic reason"); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("reset of a malformed id: %v", err)
+	}
+	// The reset works without the server key.
+	h.store.Sealer = nil
+	if removed, err := h.store.ResetSecondFactor(ctx, "", "synthetic reason"); !removed || err != nil {
+		t.Fatalf("reset: %v %v", removed, err)
+	}
+	if removed, err := h.store.ResetSecondFactor(ctx, "", "synthetic reason"); removed || err != nil {
+		t.Fatalf("second reset: %v %v", removed, err)
+	}
+	h.store.Sealer = sealer(t, 1)
+	if _, ok, err := h.check(secondID, secondCodes[0]); !ok || err != nil {
+		t.Fatalf("reset removed another person: %v %v", ok, err)
+	}
+	if asked, _, err := h.check("", h.code(ownerSecret)); asked || err != nil {
+		t.Fatalf("owner still asked: %v %v", asked, err)
+	}
+	if h.audits(auditFactorReset) != 1 {
+		t.Fatal("reset audit")
+	}
+
+	if _, err := h.service.SetMemberState(ctx, h.own("remove"), secondID, domain.MemberRemoved); err != nil {
+		t.Fatal(err)
+	}
+	if h.count("SELECT count(*) FROM admin_second_factors") != 0 || h.count("SELECT count(*) FROM admin_recovery_codes") != 0 {
+		t.Fatal("removal must delete the factor and its codes")
+	}
+	// A removed person's session can start nothing.
+	if _, err := h.store.BeginSecondFactor(ctx, h.at(second), "synthetic"); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("removed person: %v", err)
+	}
+}
+
+// One code, many requests at once: exactly one is accepted and refused codes
+// never pass the limit.
+func TestSecondFactorConcurrentUse(t *testing.T) {
+	h := newFactor(t)
+	secret, codes := h.enrol(h.owner)
+	race := func(code string) (accepted, limited int32) {
+		var wg sync.WaitGroup
+		var okCount, limitedCount atomic.Int32
+		for range 12 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, ok, err := h.check("", code)
+				var wait *domain.RateLimitedError
+				switch {
+				case errors.As(err, &wait):
+					limitedCount.Add(1)
+				case err != nil:
+					t.Error(err)
+				case ok:
+					okCount.Add(1)
+				}
+			}()
+		}
+		wg.Wait()
+		return okCount.Load(), limitedCount.Load()
+	}
+	for _, code := range []string{h.code(secret), codes[0]} {
+		accepted, limited := race(code)
+		if accepted != 1 || limited != 12-1-domain.SecondFactorFailureLimit {
+			t.Fatalf("accepted=%d limited=%d", accepted, limited)
+		}
+		h.later(domain.SecondFactorWindow)
+	}
+}
+
+// Every statement of the second factor runs on the login that the migration
+// grants, and nothing more is needed.
+func TestSecondFactorUnderRuntimeGrants(t *testing.T) {
+	fixture := orgtest.New(t)
+	role, secret := fixture.ProvisionScriptRole(t)
+	pool := fixture.ScriptRuntimePool(t, role, secret, 4)
+	store := NewStore(pool)
+	store.Sealer = sealer(t, 1)
+	key := syntheticKey('o')
+	team := &teamHarness{t: t, pool: pool, store: store, service: &app.Service{Store: store, Team: store, NewID: newUUID,
+		Keys: []domain.ConfiguredKey{{Hash: domain.HashKey(key), Fingerprint: domain.Fingerprint(domain.HashKey(key))}}}}
+	team.owner = team.login(key)
+	h := &factorHarness{teamHarness: team, now: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)}
+	ctx := context.Background()
+
+	totp, codes := h.enrol(h.owner)
+	if _, ok, err := h.check("", wrongCode(h.code(totp))); ok || err != nil {
+		t.Fatalf("refused: %v %v", ok, err)
+	}
+	if _, ok, err := h.check("", codes[0]); !ok || err != nil {
+		t.Fatalf("recovery: %v %v", ok, err)
+	}
+	if h.state("").State != app.SecondFactorActive {
+		t.Fatal("state")
+	}
+	if err := h.store.DisableSecondFactor(ctx, h.at(h.owner), h.code(totp)); err != nil {
+		t.Fatal(err)
+	}
+	h.enrol(h.owner)
+	if removed, err := h.store.ResetSecondFactor(ctx, "", "synthetic reason"); !removed || err != nil {
+		t.Fatalf("reset: %v %v", removed, err)
+	}
+	id, _ := h.member("Synthetic Runtime", h.role("Synthetic reader", string(domain.AuditRead)))
+	if _, err := h.service.SetMemberState(ctx, h.own("remove"), id, domain.MemberRemoved); err != nil {
+		t.Fatal(err)
+	}
+}

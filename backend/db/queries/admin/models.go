@@ -84,6 +84,22 @@ type AdminLoginAttempt struct {
 	BlockedUntil pgtype.Timestamptz `json:"blocked_until"`
 }
 
+type AdminRecoveryCode struct {
+	FactorID pgtype.UUID        `json:"factor_id"`
+	CodeHash string             `json:"code_hash"`
+	UsedAt   pgtype.Timestamptz `json:"used_at"`
+}
+
+type AdminSecondFactor struct {
+	ID           pgtype.UUID          `json:"id"`
+	MemberID     pgtype.UUID          `json:"member_id"`
+	SealedSecret []byte               `json:"sealed_secret"`
+	CreatedAt    pgtype.Timestamptz   `json:"created_at"`
+	ConfirmedAt  pgtype.Timestamptz   `json:"confirmed_at"`
+	LastUsedStep int64                `json:"last_used_step"`
+	FailedAt     []pgtype.Timestamptz `json:"failed_at"`
+}
+
 type AdminSession struct {
 	ID             pgtype.UUID        `json:"id"`
 	TokenLookup    string             `json:"token_lookup"`

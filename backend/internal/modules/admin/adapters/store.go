@@ -40,6 +40,9 @@ type Store struct {
 	Pool   *pgxpool.Pool
 	NewID  func() (string, error)
 	Random io.Reader
+	// Sealer holds the server key of the second factor. Nil means that the
+	// feature does not exist (B-BR-BO-40).
+	Sealer *domain.SecretSealer
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
