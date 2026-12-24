@@ -139,12 +139,12 @@ func runAdminClient(args []string, getenv func(string) string, in io.Reader, out
 			return invalidKey
 		}
 	}
-	raw, err := io.ReadAll(io.LimitReader(in, int64(admin.KeyLength+3)))
-	key := strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
-	if err != nil || !admin.ValidKey(key) {
+	credentials, ok := readAdminCredentials(in)
+	if !ok {
 		return invalidKey
 	}
-	login, _ := json.Marshal(map[string]string{"key": key})
+	key := credentials["key"]
+	login, _ := json.Marshal(credentials)
 	if _, err := client.request(http.MethodPost, adminSessionPath, login); err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
@@ -171,4 +171,24 @@ func runAdminClient(args []string, getenv func(string) string, in io.Reader, out
 		return errors.New("admin output failed, verify the outcome before retrying")
 	}
 	return nil
+}
+
+// readAdminCredentials takes the key from the first line of the pipe and, for a
+// person with a second factor, the code from the second.
+func readAdminCredentials(in io.Reader) (map[string]string, bool) {
+	const maxCode = 64
+	raw, err := io.ReadAll(io.LimitReader(in, int64(admin.KeyLength+maxCode+5)))
+	if err != nil {
+		return nil, false
+	}
+	key, rest, _ := strings.Cut(string(raw), "\n")
+	out := map[string]string{"key": strings.TrimSuffix(key, "\r")}
+	if rest != "" {
+		code := strings.TrimSuffix(strings.TrimSuffix(rest, "\n"), "\r")
+		if code == "" || len(code) > maxCode || strings.ContainsAny(code, "\r\n") {
+			return nil, false
+		}
+		out["code"] = code
+	}
+	return out, admin.ValidKey(out["key"])
 }
