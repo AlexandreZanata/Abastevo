@@ -31,6 +31,7 @@ import (
 	accountjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/jobs"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
 	communityjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters/jobs"
 	communityapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
@@ -519,6 +520,7 @@ func run() error {
 			return privacyapp.CategoryReport{Purged: 0, OldestOverdue: oldest}, err
 		}},
 	}
+	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
 	// resolvePhoto verifies one evidence object for both consumers:
 	// the signals loader counts independent duplicates, the recompute
 	// loader binds validated bytes with proximity. Absent or

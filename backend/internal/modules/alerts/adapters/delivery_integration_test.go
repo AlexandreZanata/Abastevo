@@ -190,3 +190,30 @@ func TestConcurrentDispatchersShareOneCooldown(t *testing.T) {
 		t.Fatalf("dispatched %d %v", dispatched, err)
 	}
 }
+
+func TestInboxItemsArePurgedAfterThirtyDaysInBatches(t *testing.T) {
+	pool := freshDB(t)
+	owner := newAccount(t, pool)
+	store := NewStore(pool)
+	now := alertEvaluationTime()
+	age := 30 * 24 * time.Hour
+	for _, created := range []time.Time{now.Add(-age - 2*time.Hour), now.Add(-age - time.Hour), now.Add(-age), now.Add(-time.Hour)} {
+		if _, err := pool.Exec(context.Background(), "INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status,created_at) VALUES($1,$2,$3,'{}','dispatched',$4)", owner, newid(t), newid(t), created); err != nil {
+			t.Fatal(err)
+		}
+	}
+	purge := func(wantPurged int64, wantOldest time.Time) {
+		t.Helper()
+		purged, oldest, err := store.PurgeInbox(context.Background(), now, 2)
+		if err != nil || purged != wantPurged || !oldest.Equal(wantOldest) {
+			t.Fatalf("purge %d %s %v, want %d %s", purged, oldest, err, wantPurged, wantOldest)
+		}
+	}
+	purge(2, now.Add(-age-2*time.Hour))
+	purge(1, now.Add(-age))
+	purge(0, time.Time{})
+	var left int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM alert_inbox").Scan(&left); err != nil || left != 1 {
+		t.Fatalf("left %d %v", left, err)
+	}
+}
