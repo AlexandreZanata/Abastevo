@@ -41,6 +41,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -1052,6 +1053,61 @@ class MapDiscoveryViewModelTest {
         vm.onSelectCity("5107925", "Sorriso")
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(listOf(-12.54 to -55.71), engine.viewports)
+    }
+
+    @Test fun `the missions map takes its stations from the engine and gives them back`() = runTest {
+        val gateway = io.mockk.mockk<ServerStationGateway>()
+        val mission = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        io.mockk.coEvery { gateway.listInMunicipality("5107925", 100, null) } returns
+            ServerStationPage(listOf(station(mission), station(other)), null)
+        val engine = FakeEngine()
+        val vm = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, engine)
+        vm.showMissions(setOf(mission), null)
+        // A city that finishes loading must not take the camera away from the mission.
+        vm.onSelectCity("5107925", "Sorriso")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf(other), engine.markers.map { it.uuid })
+        assertTrue(engine.viewports.isEmpty())
+        val focus = engine.markers.first()
+        vm.showMissions(emptySet(), focus)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(setOf(mission, other), engine.markers.map { it.uuid }.toSet())
+        assertEquals(focus, engine.highlights.last())
+        vm.hideMissions()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(setOf(mission, other), engine.markers.map { it.uuid }.toSet())
+        assertNull(engine.highlights.last())
+        assertNull(vm.ui.value.searchFocus)
+    }
+
+    @Test fun `a city chosen before the missions map is shown when the map comes back`() = runTest {
+        val gateway = io.mockk.mockk<ServerStationGateway>()
+        io.mockk.coEvery { gateway.listInMunicipality(any(), 100, null) } returns ServerStationPage(emptyList(), null)
+        io.mockk.coEvery { gateway.nearby(any(), any(), any(), any()) } returns emptyList()
+        val engine = FakeEngine()
+        val vm = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, engine)
+        vm.onSelectCity("4106902", "Curitiba")
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.showMissions(emptySet(), null)
+        vm.onSelectCity("3550308", "São Paulo")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(-25.4284, engine.viewports.last().first, 1e-4)
+        vm.hideMissions()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(-23.5505, engine.viewports.last().first, 1e-4)
+        val moves = engine.viewports.size
+        vm.showMissions(emptySet(), null)
+        vm.hideMissions()
+        assertEquals(moves, engine.viewports.size, "only a move that was held back is made")
+        // A route from a mission keeps the camera, and the city can still be chosen again.
+        vm.showMissions(emptySet(), null)
+        vm.onSelectCity("4106902", "Curitiba")
+        vm.leaveMissionsForRoute()
+        vm.hideMissions()
+        assertEquals(moves, engine.viewports.size)
+        vm.onSelectCity("4106902", "Curitiba")
+        assertEquals(-25.4284, engine.viewports.last().first, 1e-4)
     }
 
     @Test fun `resume refresh with unchanged preferred city never moves the camera`() = runTest {

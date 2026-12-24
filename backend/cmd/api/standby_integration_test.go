@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
+	coinsdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/domain"
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
 	directoryapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters"
@@ -179,7 +180,7 @@ func TestAnAPIBesideAStandby(t *testing.T) {
 	}
 	metricsAddr := metrics.Addr().String()
 	metrics.Close()
-	settings := []string{"ANPFUEL_SHUTDOWN_DRAIN_DELAY=0s", "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_QUALITY_COMPANY_READS_ENABLED=true"}
+	settings := []string{"ANPFUEL_SHUTDOWN_DRAIN_DELAY=0s", "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_COINS_ENABLED=true", "ANPFUEL_QUALITY_COMPANY_READS_ENABLED=true"}
 	a, _ := startAPIProcess(t, pair.Primary, settings...)
 	b, _ := startAPIProcess(t, pair.Standby, append(settings, "ANPFUEL_TEST_MAX_REPLAY_AGE="+replayLimit.String(), "ANPFUEL_METRICS_ADDR="+metricsAddr)...)
 	a.becomesReady()
@@ -266,13 +267,21 @@ func TestAnAPIBesideAStandby(t *testing.T) {
 	login, _ := json.Marshal(map[string]any{"account_key": account["account_key"]})
 	session := a.call(a.req(http.MethodPost, "/v1/accounts/keys/login", login), http.StatusOK)["session"].(map[string]any)
 	refresh, _ := json.Marshal(map[string]any{"family_id": session["family_id"], "refresh_token": session["refresh_token"]})
+	proof := map[string]any{"family_id": session["family_id"], "access_token": session["access_token"]}
+	wallet, _ := json.Marshal(proof)
+	proof["installation_id"], proof["terms_version"] = "c0000000-0000-4000-8000-000000000001", coinsdomain.CurrentTermsVersion
+	join, _ := json.Marshal(proof)
 	t.Run("refuses writes as an outage", func(t *testing.T) {
 		pair.CatchUp(t)
 		signed := a.signed(key, http.MethodGet, "/v1/contributors/me/observations", nil)
+		// B-BR-COIN-01: the 401 of a coins command would sign the driver out.
+		joining := a.signed(key, http.MethodPost, "/v1/coins/join", join)
 		pair.CatchUp(t)
 		signed.URL.Host = strings.TrimPrefix(b.base, "http://")
+		joining.URL.Host = signed.URL.Host
 		for name, request := range map[string]*http.Request{
 			"signed read":     signed,
+			"coins join":      joining,
 			"challenge":       b.req(http.MethodPost, "/v1/identity/challenges", []byte(`{"fingerprint":"`+key.fp+`","purpose":"SIGN"}`)),
 			"new account":     b.req(http.MethodPost, "/v1/accounts/keys", newAccount),
 			"login":           b.req(http.MethodPost, "/v1/accounts/keys/login", login),
@@ -369,6 +378,10 @@ func TestAnAPIBesideAStandby(t *testing.T) {
 			t.Fatal("no account key")
 		}
 		b.call(b.signed(key, http.MethodGet, "/v1/contributors/me/observations", nil), http.StatusOK)
+		// Abastevo Coins goes on with the switch and the terms of the first server.
+		if coins := b.call(b.req(http.MethodPost, "/v1/coins/wallet", wallet), http.StatusOK); coins["enabled"] != true || coins["current_terms_version"] != coinsdomain.CurrentTermsVersion {
+			t.Errorf("wallet after the promotion: %v", coins)
+		}
 
 		logged := func(text string) int {
 			data, _ := os.ReadFile(b.log)

@@ -1,7 +1,7 @@
 // Package backoffice composes the admin screens that cross modules: moderation
 // (B-BR-BO-20..23), station requests (B-BR-BO-30..37), the company list
-// (B-BR-EMP-686..689), the public-name reset (B-BR-BO-45..49) and the pending
-// counts.
+// (B-BR-EMP-686..689), the public-name reset (B-BR-BO-45..49), the review of
+// coin visits (B-BR-COIN-11, -13) and the pending counts.
 // Permissions, sessions and audit belong to the admin module.
 package backoffice
 
@@ -20,6 +20,7 @@ import (
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	coinsapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/application"
 )
 
 // Suite serves the cross-module admin screens.
@@ -31,6 +32,10 @@ type Suite struct {
 	Documents DocumentBytes
 	// Companies mounts the company list together with Abastevo Empresas.
 	Companies bool
+	// Coins decides visits; without it the coin routes do not exist.
+	Coins *coinsapp.Service
+	// CoinPhotos is absent without object storage: openings answer 503.
+	CoinPhotos CoinPhotos
 }
 
 // RegisterRoutes mounts the screens behind the admin middleware.
@@ -42,6 +47,9 @@ func (s Suite) RegisterRoutes(router chi.Router) {
 		s.registerStations(r)
 		if s.Companies {
 			s.registerCompanies(r)
+		}
+		if s.Coins != nil {
+			s.registerCoins(r)
 		}
 	})
 }
@@ -56,6 +64,7 @@ func (s Suite) Pending() []adminhttp.PendingWork {
 		{Area: "forum-comments", Need: admindomain.ForumComments, Count: count(q.CountPendingForumComments)},
 		{Area: "forum-agenda", Need: admindomain.ForumRead, Count: count(q.CountForumAgendaProblems)},
 		{Area: "pilots", Need: admindomain.CompaniesRead, Count: count(q.CountWaitingPilots)},
+		{Area: "coin-reviews", Need: admindomain.CoinsReview, Count: count(q.CountWaitingCoinReviews)},
 	}
 }
 

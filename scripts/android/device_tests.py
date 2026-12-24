@@ -15,7 +15,8 @@ import xml.etree.ElementTree as ElementTree
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = '-Pandroid.testInstrumentationRunnerArguments.'
 
-# App start, terms, onboarding, home, tabs, station list, station detail, station page and contribution entry.
+# App start, terms, onboarding, home, tabs, station list, station detail, station page, contribution entry and
+# Abastevo Coins.
 # Not here: AppStartupPerformanceTest, frame, map and guidance tests, which judge speed or need the map engine of a real
 # phone; AppendixA2 and Staging tests, which need the network; and PhotoReviewDeviceTest, which needs private photos.
 # The other classes of the module were not tried on the virtual phone.
@@ -30,6 +31,8 @@ APP = (
     'com.anpfuel.app.ui.stations.ServerStationDetailSheetTest',
     'com.anpfuel.app.ui.stationprofile.StationProfileUiDeviceTest',
     'com.anpfuel.app.capture.ContributionSheetsTest',
+    'com.anpfuel.app.ui.coins.CoinsScreensTest',
+    'com.anpfuel.app.ui.community.CommunityDriversScreenTest',
 )
 
 FIXTURE = 'needs a private fixture of a disposable company, in stages'

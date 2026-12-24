@@ -223,9 +223,9 @@ test('the owner creates a role and an invitation that is shown once', async () =
 // BO-01: the owner report and the affiliate ledger belong to no role.
 const shell = renderShell(readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8'));
 
-test('an employee with every other permission neither sees nor loads the owner sections', async () => {
+test('an employee with every other permission neither sees nor loads the sections that ask for more', async () => {
   const permissions = ['accounts.read', 'accounts.benefits', 'usage.read', 'audit.read', 'companies.manage'];
-  for (const path of ['/admin/indicators/', '/admin/affiliates/']) {
+  for (const path of ['/admin/indicators/', '/admin/affiliates/', '/admin/coins/']) {
     const page = await open('/admin/overview/', () => assert.fail('no request expected'), { who: { owner: false, member_name: 'Caio', permissions } });
     // The fake document starts empty: give it the links of the real page.
     for (const [, target] of shell.matchAll(/<a [^>]*data-route="([^"]+)"/g)) {
@@ -242,6 +242,7 @@ test('an employee with every other permission neither sees nor loads the owner s
     assert.ok(shown.includes('/admin/accounts/') && !shown.includes(path), shown.join(' '));
     assert.equal(page.byId('view-indicators').hidden, true);
     assert.equal(page.byId('view-affiliates').hidden, true);
+    assert.equal(page.byId('view-coins').hidden, true);
   }
 });
 

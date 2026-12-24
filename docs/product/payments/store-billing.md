@@ -22,8 +22,9 @@ provider API details live in the
   off. The website sells through Stripe and Asaas and never through a store.
 - **B-BR-STORE-02 — One entitlement.** Every channel grants the frozen PRO
   capability bundle. The status read merges Play, App Store, web, rewarded-ad
-  ([rewarded ads](rewarded-ads.md)) and admin sources for the account. A
-  purchase from one channel unlocks the account on every platform. The status
+  ([rewarded ads](rewarded-ads.md)), coin
+  ([Abastevo Coins](../community/coins.md)) and admin sources for the account.
+  A purchase from one channel unlocks the account on every platform. The status
   lists each active source with its own paid-through time.
 - **B-BR-STORE-03 — Server authority.** A client result, receipt, signed
   transaction or notification never grants access by itself. The server asks
@@ -177,7 +178,7 @@ store:
 }
 ```
 
-`tiers[].source` is `play`, `app_store`, `web`, `ads` or `admin`.
+`tiers[].source` is `play`, `app_store`, `web`, `ads`, `coins` or `admin`.
 
 `/v1/premium/purchases/verify` and `/v1/premium/purchases/restore` take the
 session proof, a fresh UUID `operation_id`, `purchase_token` and `provider`

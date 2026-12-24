@@ -44,7 +44,7 @@ STUB = """{
 	header @detail Cache-Control "public, max-age=30, s-maxage=60"
 	@hour path /v1/road-costs/*
 	header @hour Cache-Control "public, max-age=3600"
-	@private path /v1/stations/nearby /v1/account/*
+	@private path /v1/stations/nearby /v1/stations/*/guardian /v1/account/*
 	header @private Cache-Control "no-store"
 	respond /v1/stations/missing "" 404
 	@dropped path /v1/account/dropped
@@ -213,7 +213,7 @@ def check_edge_ttl(edge: Edge):
         headers = edge.get(host, path)[1]
         assert headers.get_all(name) == ["public, max-age=60, stale-if-error=600"], (path, headers.items())
     for host, path in ((APEX, "/v1/stations/nearby?lat=1&lon=2"), (APEX, "/v1/charging/places?lat=1&lon=2"),
-                       (APEX, "/v1/account/me"), (APEX, "/v1/contributors"), (APEX, "/v1/road-costs/tolls"),
+                       (APEX, "/v1/stations/1/guardian"), (APEX, "/v1/account/me"), (APEX, "/v1/contributors"), (APEX, "/v1/road-costs/tolls"),
                        (APEX, "/v1/stations/missing"), (APEX, "/health/ready"), (ADMIN, "/v1/stations")):
         assert not edge.get(host, path)[1].get(name), f"{host}{path} offers itself to a shared cache"
     assert not edge.get(APEX, "/v1/stations", method="POST")[1].get(name), "a write offers itself to a shared cache"
@@ -301,7 +301,8 @@ SPLIT_LIST = json.loads((HERE.parents[2] / "backend/cmd/api/testdata/split_reads
 SPLIT = [request for entry in SPLIT_LIST["either"] for request in entry["requests"]]
 FIRST = SPLIT[0]
 MAIN = ([("GET", request, {}) for entry in SPLIT_LIST["primary"] for request in entry["requests"]]
-        + [("GET", "/v1/account/me", {}), ("GET", "/v1/admin/me", {}), ("POST", "/v1/stations", {})]
+        + [("GET", "/v1/account/me", {}), ("GET", "/v1/admin/me", {}), ("POST", "/v1/stations", {}),
+           ("POST", "/v1/coins/wallet", {}), ("POST", "/v1/community/drivers/standing", {})]
         + [("GET", FIRST, headers) for headers in (
             {"Signature": "sig1=:AA==:"}, {"Authorization": "Bearer x"}, {"Cookie": "a=b"}, {"Cache-Control": "no-cache"})])
 

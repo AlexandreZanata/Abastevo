@@ -90,6 +90,10 @@ type Ports struct {
 	// StationDistance measures PostGIS distance between two
 	// stations for teleport review. Nil skips teleport checks.
 	StationDistance func(ctx context.Context, a, b string) (distanceM float64, err error)
+	// Presence turns the accepted location of a photo receipt into the band
+	// that the receipt keeps: NEAR, FAR, UNKNOWN or NO_PIN, or empty for
+	// none (B-BR-COIN-03). It handles its own failures. Nil stores none.
+	Presence func(ctx context.Context, check PresenceCheck) string
 }
 
 // Store is the owned persistence port.

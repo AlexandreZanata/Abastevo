@@ -79,7 +79,7 @@ WeekPicker|AnpWeekViews|AnpSurveyCatalog AnpXlsxImport|Importar, atualizar, canc
 """
 
 # Screens that the iPhone app does not have yet. A new one also goes to ROADMAP, iOS app.
-ANDROID_ONLY = set()
+ANDROID_ONLY = {"CoinsJoin", "CoinsWallet", "MissionsMap", "PriceSent"}
 
 
 def test_results(log):

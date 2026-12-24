@@ -515,6 +515,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/MissionsMapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
@@ -845,6 +846,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/MissionsMapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt",
@@ -1162,6 +1164,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/MissionsMapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
@@ -1700,6 +1703,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CoinsWalletScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
@@ -1755,6 +1759,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CoinsWalletScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
@@ -1918,6 +1923,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CommunityCoinsSection.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt"

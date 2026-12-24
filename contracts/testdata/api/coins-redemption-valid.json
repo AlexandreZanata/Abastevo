@@ -1,0 +1,18 @@
+{
+  "id": "coins-redemption-valid",
+  "version": 1,
+  "schema": "CoinsRedemption",
+  "valid": true,
+  "provenance": "B-BR-COIN-16; synthetic",
+  "value": {
+    "operation_id": "c0000000-0000-4000-8000-000000000077",
+    "offer": {
+      "id": "premium-7d",
+      "coins": 100,
+      "days": 7
+    },
+    "balance": 10,
+    "premium_until": "2026-12-29T12:00:00Z",
+    "redeemed_at": "2026-12-22T12:00:00Z"
+  }
+}

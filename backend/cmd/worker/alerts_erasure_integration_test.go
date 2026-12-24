@@ -38,7 +38,7 @@ VALUES('20000000-0000-4000-8000-000000000001','synthetic','synthetic-1',$1,'ETHA
 SELECT station_id,fuel_product,unit,condition_kind,qualifier_key,amount_milli_brl,'AVAILABLE',id,received_at,received_at+interval '48 hours','a','p' FROM community_observations`)
 	premium := subscriptionadapters.NewStore(pool)
 	store := alertsadapters.NewStore(pool)
-	store.Paid = alertEntitlement(premium.RequireAdminCapability)
+	store.Paid = alertEntitlement(premium.RequireOwnGrant)
 	store.Entitled = alertEntitlement(premium.PeekAdminCapability)
 	for _, account := range []string{gone, kept} {
 		exec("INSERT INTO accounts(id,alias,status) VALUES($1::uuid,'synthetic-'||$1,'active')", account)

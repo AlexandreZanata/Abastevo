@@ -33,8 +33,8 @@ func unseenWrite(path string) bool {
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
-// A nearby request holds the reader's position, so not even its URL may be
-// kept in memory. Young answers are for screens whose data comes from imports
+// A nearby or mission request holds the reader's position, so not even its URL
+// may be kept in memory. Young answers are for screens whose data comes from imports
 // or from a station owner; a price or a charging report that a person has just
 // sent stays out. The community boards say no-store to every client and are
 // kept only here.
@@ -42,7 +42,8 @@ func sharedPublicRead(path string) publiccache.Rule {
 	switch {
 	case path == "/v1/stations/nearby":
 		return publiccache.Rule{}
-	case path == "/v1/community/feed", path == "/v1/community/summary", path == "/v1/community/drivers/ranking", path == "/v1/forum/categories":
+	case path == "/v1/community/feed", path == "/v1/community/summary", path == "/v1/community/drivers/ranking", path == "/v1/forum/categories",
+		path == "/v1/community/goal", path == "/v1/community/drivers/monthly":
 		return publiccache.Rule{Lifetime: boardLifetime}
 	case strings.HasPrefix(path, "/v1/quality/"):
 		return publiccache.Rule{Shared: true, Young: youngAnswer}
@@ -50,6 +51,9 @@ func sharedPublicRead(path string) publiccache.Rule {
 		_, part, _ := strings.Cut(strings.TrimPrefix(path, "/v1/stations/"), "/")
 		if part == "" || part == "profile" {
 			return publiccache.Rule{Shared: true, Young: youngAnswer}
+		}
+		if part == "guardian" { // turning the title off counts on the next read
+			return publiccache.Rule{}
 		}
 		return publiccache.Rule{Shared: true}
 	}
@@ -63,7 +67,8 @@ func costlyPublicRead(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking":
+	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking",
+		"/v1/community/drivers/monthly", "/v1/community/goal", "/v1/community/missions":
 		return true
 	}
 	return false

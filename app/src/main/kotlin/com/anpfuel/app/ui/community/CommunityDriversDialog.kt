@@ -1,6 +1,8 @@
 package com.anpfuel.app.ui.community
 
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -38,8 +40,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -47,12 +52,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
@@ -73,7 +82,7 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * The contributor ranking, or with [mine] only My public profile (B-BR-DRIVER-PHOTO-05), as opened
- * from Profile and Manage account.
+ * from Profile and Manage account, or with [driver] only the public profile of that driver.
  */
 @Composable
 internal fun CommunityDriversDialog(
@@ -81,10 +90,20 @@ internal fun CommunityDriversDialog(
     onClose: () -> Unit,
     onNavigate: (String) -> Unit,
     mine: Boolean = false,
+    driver: DriverProfile? = null,
+    onTab: (String) -> Unit = onNavigate,
+    /** The ranking of the month, while the coins program runs. */
+    month: Boolean = false,
     viewModel: CommunityDriversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(city, mine) { if (mine) viewModel.openMine() else viewModel.open(city) }
+    LaunchedEffect(city, mine, driver?.alias, month) {
+        when {
+            mine -> viewModel.openMine()
+            driver != null -> viewModel.openDriver(driver)
+            else -> viewModel.open(city, month)
+        }
+    }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { viewModel.picked(it) }
     val pick = {
         viewModel.beginPick()
@@ -100,7 +119,7 @@ internal fun CommunityDriversDialog(
         onNavigate(route)
     }
 
-    Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !month)) {
         val list = state.page == DriverPage.RANKING
         val title = when (state.page) {
             DriverPage.RANKING -> R.string.drivers_ranking
@@ -110,6 +129,29 @@ internal fun CommunityDriversDialog(
             DriverPage.PREVIEW -> R.string.drivers_preview
             DriverPage.REMOVE -> R.string.drivers_remove
             DriverPage.REPORT -> R.string.drivers_report
+        }
+        val shownMonth = state.month?.takeIf { list }
+        // The black bars of the app are only on the ranking.
+        if (month) WholeScreenWindow(darkIcons = shownMonth == null && MaterialTheme.colorScheme.surface.luminance() > 0.5f)
+        if (shownMonth != null) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                MonthlyRankingContent(
+                    state, shownMonth, city,
+                    MonthlyRankingActions(
+                        onBack = back,
+                        onArea = viewModel::ranking,
+                        onChooseCity = { navigate(Routes.LOCATION) },
+                        onDriver = viewModel::profile,
+                        onMine = { viewModel.profile(null) },
+                        onRetry = viewModel::retry,
+                        onTab = { route ->
+                            viewModel.close()
+                            if (route == Routes.COMMUNITY) onClose() else onTab(route)
+                        },
+                    ),
+                ) { driver, size, initials -> DriverAvatar(driver, true, viewModel, size, initials) }
+            }
+            return@Dialog
         }
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -206,9 +248,40 @@ internal fun CommunityDriversDialog(
     }
 }
 
+/**
+ * The ranking of the month has the black bars of the app at both ends. Since
+ * Android 15 a dialog measures its content as high as the screen, while its
+ * window leaves the system bars out and cuts the end. So the window takes the
+ * whole screen, and the content gets the insets of the bars. Before Android 15
+ * both are as high as the space between the bars.
+ */
+@Composable
+private fun WholeScreenWindow(darkIcons: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    LaunchedEffect(window, darkIcons) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.attributes = window.attributes.apply {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = darkIcons
+                isAppearanceLightNavigationBars = darkIcons
+            }
+        }
+    }
+}
+
+/** City, state and Brazil; without a chosen city the first two ask for one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (DriverArea) -> Unit, onCity: () -> Unit) {
+internal fun DriverAreaChips(
+    city: FeedCity?,
+    selected: DriverArea,
+    onSelect: (DriverArea) -> Unit,
+    onCity: () -> Unit,
+    colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (area in DriverArea.entries) {
@@ -221,6 +294,7 @@ private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (Drive
                     selected = selected == area,
                     onClick = { if (area != DriverArea.BRAZIL && city == null) onCity() else onSelect(area) },
                     label = { Text(stringResource(label)) },
+                    colors = colors,
                 )
             }
         }
@@ -228,7 +302,15 @@ private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (Drive
             OutlinedButton(onClick = onCity, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.feed_choose_city))
             }
-        } else {
+        }
+    }
+}
+
+@Composable
+private fun AreaSelector(city: FeedCity?, selected: DriverArea, onSelect: (DriverArea) -> Unit, onCity: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DriverAreaChips(city, selected, onSelect, onCity)
+        if (city != null) {
             val name = when (selected) {
                 DriverArea.CITY -> "${city.name}, ${city.state.abbreviation}"
                 DriverArea.STATE -> city.state.displayName
@@ -260,7 +342,7 @@ private fun RankedDriver(position: Int, driver: DriverProfile, viewModel: Commun
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(position.toString(), style = MaterialTheme.typography.titleMedium)
-            Avatar(driver, true, viewModel)
+            DriverAvatar(driver, true, viewModel)
             Column(Modifier.weight(1f)) {
                 Text(driver.shownName, style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -287,7 +369,7 @@ private fun PublicDriver(driver: DriverProfile, viewModel: CommunityDriversViewM
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Avatar(driver, false, viewModel)
+            DriverAvatar(driver, false, viewModel)
             Text(driver.shownName, style = MaterialTheme.typography.titleMedium)
             Text(NumberFormat.getIntegerInstance().format(driver.contributions), style = MaterialTheme.typography.displaySmall)
             Text(stringResource(R.string.drivers_total), textAlign = TextAlign.Center)
@@ -295,8 +377,17 @@ private fun PublicDriver(driver: DriverProfile, viewModel: CommunityDriversViewM
     }
 }
 
+private const val INITIALS_SHARE = 0.29f
+private const val PERSON_SHARE = 0.5f
+
 @Composable
-private fun Avatar(driver: DriverProfile, thumbnail: Boolean, viewModel: CommunityDriversViewModel) {
+internal fun DriverAvatar(
+    driver: DriverProfile,
+    thumbnail: Boolean,
+    viewModel: CommunityDriversViewModel,
+    size: Dp = if (thumbnail) 44.dp else 132.dp,
+    initials: Boolean = false,
+) {
     var bitmap by remember(driver.alias, driver.hasPhoto, thumbnail) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(driver.alias, driver.hasPhoto, thumbnail) {
         if (driver.hasPhoto) bitmap = try {
@@ -307,12 +398,19 @@ private fun Avatar(driver: DriverProfile, thumbnail: Boolean, viewModel: Communi
             null
         }
     }
-    val size = if (thumbnail) 44.dp else 132.dp
     val modifier = Modifier.size(size).clip(CircleShape)
+    val letters = if (initials) initialsOf(driver) else null
     bitmap?.let {
         Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop)
     } ?: Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-        Icon(Icons.Default.Person, null, Modifier.size(size / 2), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        val color = MaterialTheme.colorScheme.onSecondaryContainer
+        if (letters != null) {
+            // Letters of a drawing: they follow the circle, not the text size.
+            val letter = with(LocalDensity.current) { (size * INITIALS_SHARE).toSp() }
+            Text(letters, style = MaterialTheme.typography.titleMedium.copy(fontSize = letter, fontWeight = FontWeight.Bold), color = color)
+        } else {
+            Icon(Icons.Default.Person, null, Modifier.size(size * PERSON_SHARE), tint = color)
+        }
     }
 }
 

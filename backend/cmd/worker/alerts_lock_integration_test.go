@@ -43,7 +43,7 @@ FROM generate_series(1,$1::int) a, generate_series(1,$2::int) r`, accounts, perA
 
 	premium := subscriptionadapters.NewStore(pool)
 	store := alertsadapters.NewStore(pool)
-	store.Paid = alertEntitlement(premium.RequireAdminCapability)
+	store.Paid = alertEntitlement(premium.RequireOwnGrant)
 	var owners []string
 	rows, err := pool.Query(t.Context(), "SELECT id::text FROM accounts ORDER BY id")
 	if err != nil {

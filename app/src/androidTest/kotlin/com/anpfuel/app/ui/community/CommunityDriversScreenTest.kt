@@ -16,12 +16,22 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.community.CommunityDrivers
 import com.anpfuel.data.local.media.DriverPhotoCodec
+import com.anpfuel.domain.coins.CoinsFailure
+import com.anpfuel.domain.coins.CoinsResult
+import com.anpfuel.domain.coins.CommunityMissionsGateway
+import com.anpfuel.domain.coins.MissionQuery
+import com.anpfuel.domain.coins.MonthlyDriver
+import com.anpfuel.domain.coins.MonthlyRanking
 import com.anpfuel.domain.community.*
+import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.valueobject.BrazilianState
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,12 +47,12 @@ class CommunityDriversScreenTest {
     private val directory = Fixture()
     private val model = CommunityDriversViewModel(CommunityDrivers(directory), DriverPhotoCodec(context))
 
-    private fun render(dark: Boolean = false) {
+    private fun render(dark: Boolean = false, month: Boolean = false, model: CommunityDriversViewModel = this.model) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, if (dark) 1.5f else 1f)) {
                 AnpFuelTheme(darkTheme = dark) {
-                    CommunityDriversDialog(city, onClose = {}, onNavigate = {}, viewModel = model)
+                    CommunityDriversDialog(city, onClose = {}, onNavigate = {}, month = month, viewModel = model)
                 }
             }
         }
@@ -83,6 +93,25 @@ class CommunityDriversScreenTest {
         compose.onNode(label(R.string.drivers_total)).assertIsDisplayed()
         compose.onNode(label(R.string.drivers_pick)).assertDoesNotExist()
         capture("public")
+    }
+
+    /** The ranking of the month, with the tabs of the app at its end (B-BR-COIN-19). The window is as high as the
+     * screen without its bars; content made for the whole screen loses its last row. */
+    @Test
+    fun theTabsStayInsideTheWindow() {
+        val signedOut = object : AuthSessionStore {
+            override fun save(session: PortableAuth.Session) = Unit
+            override fun load(): PortableAuth.Session? = null
+            override fun clear() = Unit
+        }
+        val missions = CommunityMissions(Month(), signedOut)
+        render(month = true, model = CommunityDriversViewModel(CommunityDrivers(directory), DriverPhotoCodec(context), missions))
+        // The podium speaks as one button for each driver.
+        compose.onNodeWithContentDescription("Marina Souza", substring = true).assertIsDisplayed()
+        for (tab in listOf(R.string.nav_community, R.string.nav_profile)) {
+            val label = compose.onAllNodes(label(tab), useUnmergedTree = true).onLast().assertIsDisplayed().fetchSemanticsNode()
+            assertEquals(label.size.height.toFloat(), label.boundsInWindow.height, 1f)
+        }
     }
 
     @Test
@@ -171,6 +200,16 @@ class CommunityDriversScreenTest {
         compose.onNode(label(R.string.action_back) and hasClickAction() and !hasContentDescription(context.getString(R.string.action_back)))
             .performClick()
         compose.onNodeWithText("82").assertIsDisplayed()
+    }
+
+    private inner class Month : CommunityMissionsGateway {
+        override suspend fun monthlyRanking(area: DriverRanking) =
+            CoinsResult.Ok(MonthlyRanking(YearMonth.of(2026, 12), listOf(MonthlyDriver(1, 9, directory.first))))
+        override suspend fun missions(query: MissionQuery) = off
+        override suspend fun goal(city: FeedCity) = off
+        override suspend fun guardian(stationId: String) = off
+        override suspend fun standing(owner: String, city: FeedCity) = off
+        private val off = CoinsResult.Failed(CoinsFailure.OFF)
     }
 
     private class Fixture : DriverDirectory {

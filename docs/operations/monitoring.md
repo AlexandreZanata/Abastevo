@@ -309,6 +309,12 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
 - Always acknowledge a dead `moderation-applied` job. The kind has no handler
   and is no longer enqueued; the decision it names is already complete in
   `moderation_actions`.
+- After a rollback, the previous worker fails the kinds it does not know as
+  `unknown kind`, so they can park as dead and page. Acknowledge
+  `coins-sweep` and `account-erasure-survivors`: their schedules queue a new
+  job after the next release. Keep `coins-visit` and replay it once a worker
+  that knows it is back, within 24 hours of the photo, before its receipt is
+  deleted.
 - Re-running `ack-dead` on an acknowledged death is a no-op (`already
   acknowledged`); a job that is not dead is reported and fails the command.
 

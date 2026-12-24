@@ -25,6 +25,7 @@ final class RealServerAnswersTests: XCTestCase {
         for (placeholder, value) in [
             "<generated_at>": generatedAt, "<fetched_at>": generatedAt, "<policy_version>": "mex-exploration-v1",
             "<next_cursor>": cursor, "<trace_id>": String(repeating: "0", count: 32),
+            "<month>": "2026-01", "<week_starts_at>": "2026-01-19T03:00:00Z", "<week_ends_at>": "2026-01-26T03:00:00Z",
         ] {
             text = text.replacingOccurrences(of: placeholder, with: value)
         }
