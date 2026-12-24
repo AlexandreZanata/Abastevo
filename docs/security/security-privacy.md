@@ -19,7 +19,7 @@ Server stores public keys, hashed expiring nonces, key/contributor state and ope
 
 ## Evidence protocol and race safety
 
-Initial policy: JPEG only, maximum 3 MiB and 12 megapixels, one still image per observation; reject invalid dimensions, animated/polyglot/unsupported formats and decoder resource exhaustion. Client crop/compression is helpful but untrusted. Validate magic bytes plus full bounded decode, strip EXIF and re-encode to a server-owned sanitized object. Compute SHA-256 and perceptual hash server-side; metadata claims are never sufficient.
+Initial policy: JPEG only, maximum 3 MiB and 12 megapixels, one still image per observation; reject invalid dimensions, progressive frames (their coefficients make one decode cost about 2.5 times the baseline one), animated/polyglot/unsupported formats and decoder resource exhaustion. Client crop/compression is helpful but untrusted. Validate magic bytes plus full bounded decode, strip EXIF and re-encode to a server-owned sanitized object. Compute SHA-256 and perceptual hash server-side; metadata claims are never sufficient.
 
 The [R2 presigned URL API](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) allows direct object uploads. A signed Content-Type does not prove file contents, and presigned PUT must not be assumed to enforce a size range. Reserve per-contributor quota before URL issuance; verify actual length/checksum afterward and delete oversize objects. Test storage-side supported constraints; residual bandwidth abuse is capped by issuance quotas and budget alerts.
 

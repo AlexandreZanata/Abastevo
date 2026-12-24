@@ -20,9 +20,9 @@ import (
 // magic prefix suffices.
 type JPEGInspector struct{}
 
-// A progressive four-component image at the 12 MP cap holds about 240 MB of
-// coefficients and planes while it decodes, so the process runs one full
-// decode at a time instead of multiplying that peak by its transfer slots.
+// A four-component image at the 12 MP cap holds more than 100 MB while it
+// decodes (progressive frames, which held more, are refused by the structure
+// walk), so the process runs one full decode at a time instead of multiplying that peak by its transfer slots.
 // A wait ends with the transfer's context.
 var (
 	decodeSlot  = make(chan struct{}, 1)
