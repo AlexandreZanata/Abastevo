@@ -123,9 +123,17 @@ public enum EnterpriseCompanyWire {
     public static let noticeText = "The organization sees your employee record, accepted account alias and actions within this organization. It cannot see your personal credentials, personal vehicles, private history or other organizations."
     public static let maxResponseBytes = 64 * 1024
 
-    /// Only the locator's optional UUID hyphens are normalized; the secret is opaque.
+    /// The typed value may be the whole invitation link; it also needs both parts of the code.
+    public static func isInvitationCodeComplete(_ raw: String) -> Bool {
+        normalizeInvitationCode(raw).range(
+            of: #"\AAIN1\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[A-Za-z0-9_-]{1,120}\z"#, options: .regularExpression
+        ) != nil
+    }
+
+    /// A pasted invitation link gives its code. Then only the locator's optional UUID hyphens are normalized; the secret is opaque.
     public static func normalizeInvitationCode(_ raw: String) -> String {
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = typed.range(of: "#invitation=").map { String(typed[$0.upperBound...]) } ?? typed
         let parts = value.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 3, parts[0] == "AIN1", parts[1].count == 32, isLowerHex(parts[1]) else {
             return value

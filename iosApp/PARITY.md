@@ -2,6 +2,8 @@
 
 The iOS journeys below follow the Android behavior and backend contracts cited in each section. Acceptance still requires matching behavior on the same app revision, with staging and physical-device evidence for the cases listed below. Use the shared [contract fixtures](../contracts/testdata) to reproduce success, refusal, recovery and persistence.
 
+This file holds the behavior of each journey. What must be equal, what is still missing and the check that every Android change passes are in [Android and iOS stay equal](../docs/ios/parity.md).
+
 ## B-BR-IOS-WIDTH / BUC-IOS-WIDTH
 
 Use the available window width for Explore. Display the tank and city savings side by side when two readable columns fit. Keep a single column for small windows and accessibility sizes. Give both savings actions their full visible touch area, at least 48 points high. On a compact iPhone with large text, one center tap or a tap near the leading edge of Simulate must open the same editable price comparison. Keep the city and week buttons reachable without a horizontal swipe. When the full date does not fit, use the calendar icon with the same complete VoiceOver label. For accessibility sizes keep the survey source above the price fields and place the longer explanation immediately after the fields. Allow scrolling to focus and edit the reference price. Preserve the same content, actions, week and selected vehicle. Limit line lengths in the station list and history. Check that changing window size retains the selection and that accessible touch targets remain disjoint.

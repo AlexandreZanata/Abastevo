@@ -270,4 +270,22 @@ final class CommunityWriteWireTests: XCTestCase {
         XCTAssertNil(CommunityWire.parseRfc3339Millis("2025-11-24T16:00:00.Z"))
         XCTAssertNil(CommunityWire.parseRfc3339Millis("yesterday"))
     }
+
+    /// Android `a photo that is ready a moment later is sent in the same attempt`.
+    func testAPhotoThatTheServerIsCheckingIsAskedAgainInTheSameAttempt() async throws {
+        let first = UploadStatus(uploadId: "b2000000-0000-4000-8000-000000000001", state: "VERIFYING", evidenceId: nil)
+        for (readyAfter, asked, state) in [(3, 3, "READY"), (99, 8, "VERIFYING")] {
+            var waits = 0
+            var reads = 0
+            let status = try await CommunityWriteClient.checked(first, wait: { waits += 1 }) { id in
+                reads += 1
+                return UploadStatus(uploadId: id, state: reads < readyAfter ? "VERIFYING" : "READY", evidenceId: nil)
+            }
+            XCTAssertEqual(status.state, state)
+            XCTAssertEqual([waits, reads], [asked, asked])
+        }
+        let ready = UploadStatus(uploadId: first.uploadId, state: "READY", evidenceId: first.uploadId)
+        let same = try await CommunityWriteClient.checked(ready, wait: { XCTFail("no wait") }) { _ in first }
+        XCTAssertEqual(same, ready)
+    }
 }

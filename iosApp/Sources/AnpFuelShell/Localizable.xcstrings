@@ -8066,6 +8066,112 @@
       },
       "comment": "Android resource: auth_change_email"
     },
+    "android.auth_code_destination": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the 6-digit code sent to %1$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite o código de 6 dígitos enviado para %1$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el código de 6 dígitos enviado a %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib den 6-stelligen Code ein, der an %1$@ gesendet wurde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez le code à 6 chiffres envoyé à %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ に送信した6桁のコードを入力してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите 6-значный код, отправленный на %1$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入发送至 %1$@ 的 6 位验证码。"
+          }
+        }
+      }
+    },
+    "android.auth_code_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing arrived? Check your spam folder and make sure the email is right. The code is valid for 10 minutes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não chegou? Procure no spam e confira se o e-mail está certo. O código vale por 10 minutos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿No llegó? Mira en la carpeta de spam y comprueba que el correo sea correcto. El código vale 10 minutos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts angekommen? Sieh im Spam-Ordner nach und prüfe die Adresse. Der Code gilt 10 Minuten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien reçu ? Vérifiez vos indésirables et l’adresse saisie. Le code est valable 10 minutes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "届かない場合は、迷惑メールフォルダとメールアドレスをご確認ください。コードの有効期限は10分です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не пришло? Проверьте папку «Спам» и адрес почты. Код действует 10 минут."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有收到？请查看垃圾邮件并确认邮箱是否正确。验证码 10 分钟内有效。"
+          }
+        }
+      }
+    },
     "android.auth_code_label": {
       "extractionState": "manual",
       "localizations": {
@@ -8547,60 +8653,6 @@
       },
       "comment": "Android resource: auth_edit_name"
     },
-    "android.auth_email_check_inbox": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check your email for the 6-digit code."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Procure no seu e-mail o código de 6 dígitos."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Busca en tu correo el código de 6 dígitos."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prüfe dein Postfach auf den sechsstelligen Code."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recherchez le code à 6 chiffres dans votre messagerie."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "メールに届いた6桁のコードを確認してください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Найдите шестизначный код в письме."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请查看邮件中的 6 位验证码。"
-          }
-        }
-      },
-      "comment": "Android resource: auth_email_check_inbox"
-    },
     "android.auth_email_helper": {
       "extractionState": "manual",
       "localizations": {
@@ -8978,6 +9030,112 @@
       },
       "comment": "Android resource: auth_error_deleted"
     },
+    "android.auth_error_device_limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account is open on too many devices. Sign out of one of them and try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua conta está aberta em aparelhos demais. Saia de um deles e tente de novo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu cuenta está abierta en demasiados dispositivos. Cierra la sesión en uno e inténtalo de nuevo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto ist auf zu vielen Geräten geöffnet. Melde dich auf einem ab und versuche es erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre compte est ouvert sur trop d’appareils. Déconnectez-vous de l’un d’eux, puis réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを開いている端末が多すぎます。いずれかの端末でログアウトしてから、もう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш аккаунт открыт на слишком многих устройствах. Выйдите на одном из них и попробуйте снова."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的账户已在过多设备上登录。请先在其中一台设备上退出，然后重试。"
+          }
+        }
+      }
+    },
+    "android.auth_error_email": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a complete email, like name@example.com."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite um e-mail completo, como nome@exemplo.com."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un correo completo, como nombre@ejemplo.com."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine vollständige E-Mail-Adresse ein, z. B. name@beispiel.de."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez une adresse complète, comme nom@exemple.com."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "name@example.com のように、メールアドレスを最後まで入力してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите адрес почты полностью, например name@example.com."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入完整的邮箱地址，例如 name@example.com。"
+          }
+        }
+      }
+    },
     "android.auth_error_expired": {
       "extractionState": "manual",
       "localizations": {
@@ -9193,6 +9351,112 @@
         }
       },
       "comment": "Android resource: auth_error_key"
+    },
+    "android.auth_error_key_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The key has 32 letters and numbers, not counting dashes. It never uses i, l, o, 0 or 1."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A chave tem 32 letras e números, sem contar os traços. Ela nunca usa i, l, o, 0 ou 1."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clave tiene 32 letras y números, sin contar los guiones. Nunca usa i, l, o, 0 ni 1."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Schlüssel hat 32 Buchstaben und Ziffern, ohne Bindestriche gezählt. i, l, o, 0 und 1 kommen nie vor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé compte 32 lettres et chiffres, sans les tirets. Elle n’utilise jamais i, l, o, 0 ni 1."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーはハイフンを除いて32文字の英数字です。i、l、o、0、1 は使われません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В ключе 32 буквы и цифры, не считая дефисов. В нём не бывает i, l, o, 0 и 1."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥由 32 个字母和数字组成（不含连字符），不会出现 i、l、o、0 或 1。"
+          }
+        }
+      }
+    },
+    "android.auth_error_last_owner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are the only owner of a company on Abastevo. Hand it over to someone else before deleting your account."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você é a única pessoa dona de uma empresa no Abastevo. Passe a empresa para outra pessoa antes de excluir sua conta."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eres la única persona propietaria de una empresa en Abastevo. Transfiérela a otra persona antes de eliminar tu cuenta."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Unternehmen auf Abastevo gehört nur dir. Übertrage es an eine andere Person, bevor du dein Konto löschst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes seul propriétaire d’une entreprise sur Abastevo. Transférez-la à une autre personne avant de supprimer votre compte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたはAbastevo上の会社の唯一のオーナーです。アカウントを削除する前に、別の人に会社を引き継いでください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы единственный владелец компании в Abastevo. Передайте её другому человеку, прежде чем удалять аккаунт."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您是 Abastevo 上某家公司的唯一所有者。请先将公司转交他人，再删除账户。"
+          }
+        }
+      }
     },
     "android.auth_error_locked": {
       "extractionState": "manual",
@@ -9572,6 +9836,59 @@
       },
       "comment": "Android resource: auth_error_session"
     },
+    "android.auth_error_signups_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Many accounts are being created right now. Try again later."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muitas contas estão sendo criadas agora. Tente de novo mais tarde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se están creando muchas cuentas ahora. Inténtalo más tarde."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerade werden sehr viele Konten erstellt. Versuche es später erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beaucoup de comptes sont créés en ce moment. Réessayez plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在、多くのアカウントが作成されています。後でもう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейчас создаётся очень много аккаунтов. Попробуйте позже."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前创建账户的人数较多，请稍后再试。"
+          }
+        }
+      }
+    },
     "android.auth_error_suspended": {
       "extractionState": "manual",
       "localizations": {
@@ -9625,6 +9942,59 @@
         }
       },
       "comment": "Android resource: auth_error_suspended"
+    },
+    "android.auth_error_too_many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many requests in a row. Wait a while and try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muitos pedidos seguidos. Espere um pouco e tente de novo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas solicitudes seguidas. Espera un poco e inténtalo de nuevo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu viele Anfragen hintereinander. Warte etwas und versuche es erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop de demandes à la suite. Patientez un peu, puis réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエストが続きすぎています。しばらく待ってからもう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком много запросов подряд. Подождите немного и попробуйте снова."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求过于频繁。请稍等片刻再试。"
+          }
+        }
+      }
     },
     "android.auth_error_unknown": {
       "extractionState": "manual",
@@ -39080,6 +39450,59 @@
       },
       "comment": "Android resource: enterprise_invitation_busy"
     },
+    "android.enterprise_invitation_code_incomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This code isn’t complete. Copy the invitation code or link again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este código não está completo. Copie de novo o código ou o link do convite."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este código no está completo. Copia de nuevo el código o el enlace de la invitación."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Code ist nicht vollständig. Kopieren Sie den Einladungscode oder den Link erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce code n’est pas complet. Copiez à nouveau le code ou le lien de l’invitation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードが途中で切れています。招待コードまたはリンクをもう一度コピーしてください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код введён не полностью. Скопируйте код или ссылку приглашения ещё раз."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此代码不完整。请重新复制邀请代码或链接。"
+          }
+        }
+      }
+    },
     "android.enterprise_invitation_code_label": {
       "extractionState": "manual",
       "localizations": {
@@ -39187,6 +39610,59 @@
         }
       },
       "comment": "Android resource: enterprise_invitation_confirmation_required"
+    },
+    "android.enterprise_invitation_conflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invitation was already answered or has changed. Ask the administrator for a new one."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este convite já foi respondido ou mudou. Peça um novo ao responsável."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta invitación ya se respondió o cambió. Pide una nueva al responsable."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Einladung wurde bereits beantwortet oder geändert. Bitten Sie die verantwortliche Person um eine neue."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette invitation a déjà reçu une réponse ou a changé. Demandez-en une nouvelle au responsable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この招待は回答済みか、内容が変更されています。担当者に新しい招待を依頼してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На это приглашение уже ответили, или оно изменилось. Попросите ответственного сотрудника выдать новое."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此邀请已被答复或已更改。请向负责人索取新的邀请。"
+          }
+        }
+      }
     },
     "android.enterprise_invitation_consent": {
       "extractionState": "manual",
@@ -39516,49 +39992,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter the code the company administrator sent you."
+            "value": "Enter the code or paste the link the company administrator sent you."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Digite o código que o responsável da empresa enviou para você."
+            "value": "Digite o código ou cole o link que o responsável da empresa enviou para você."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Introduce el código que te envió el responsable de la empresa."
+            "value": "Introduce el código o pega el enlace que te envió el responsable de la empresa."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geben Sie den Code ein, den Ihnen die verantwortliche Person des Unternehmens gesendet hat."
+            "value": "Geben Sie den Code ein oder fügen Sie den Link ein, den Ihnen die verantwortliche Person des Unternehmens gesendet hat."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saisissez le code que le responsable de l’entreprise vous a envoyé."
+            "value": "Saisissez le code ou collez le lien que le responsable de l’entreprise vous a envoyé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "企業の担当者から受け取ったコードを入力してください。"
+            "value": "企業の担当者から受け取ったコードを入力するか、リンクを貼り付けてください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Введите код, который вам отправил ответственный сотрудник организации."
+            "value": "Введите код или вставьте ссылку, которую вам отправил ответственный сотрудник организации."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入企业负责人发送给您的代码。"
+            "value": "请输入企业负责人发送给您的代码，或粘贴邀请链接。"
           }
         }
       },
@@ -39671,6 +40147,59 @@
         }
       },
       "comment": "Android resource: enterprise_invitation_limited"
+    },
+    "android.enterprise_invitation_managed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account is managed by a company and can’t join another one. Use your personal account."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta é administrada por uma empresa e não pode entrar em outra. Use sua conta pessoal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cuenta la administra una empresa y no puede unirse a otra. Usa tu cuenta personal."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Konto wird von einem Unternehmen verwaltet und kann keinem anderen beitreten. Nutzen Sie Ihr persönliches Konto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce compte est géré par une entreprise et ne peut pas en rejoindre une autre. Utilisez votre compte personnel."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアカウントは会社が管理しているため、別の会社には参加できません。個人のアカウントをご利用ください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этим аккаунтом управляет компания, поэтому он не может присоединиться к другой. Используйте личный аккаунт."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此账户由公司管理，无法加入其他公司。请使用您的个人账户。"
+          }
+        }
+      }
     },
     "android.enterprise_invitation_offline": {
       "extractionState": "manual",
@@ -40157,6 +40686,59 @@
         }
       },
       "comment": "Android resource: enterprise_invitation_sign_in"
+    },
+    "android.enterprise_invitation_stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This lookup is no longer valid. View the invite again before deciding."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta consulta deixou de ser válida. Consulte o convite novamente antes de decidir."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta consulta ya no es válida. Vuelve a consultar la invitación antes de decidir."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Ansicht ist nicht mehr gültig. Rufen Sie die Einladung erneut auf, bevor Sie entscheiden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette consultation n’est plus valide. Consultez de nouveau l’invitation avant de décider."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この確認内容は無効になりました。回答する前に、もう一度招待を確認してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта информация больше не действительна. Просмотрите приглашение снова, прежде чем принять решение."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此查看结果已失效。请重新查看邀请后再决定。"
+          }
+        }
+      }
     },
     "android.enterprise_invitation_title": {
       "extractionState": "manual",
@@ -83941,49 +84523,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This purchase could not be confirmed for this account, so no access was granted."
+            "value": "This purchase could not be confirmed for this account, so no access was granted. If you bought it with another Abastevo account, sign in to that one."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível confirmar esta compra para esta conta, então nenhum acesso foi liberado."
+            "value": "Não foi possível confirmar esta compra para esta conta, então nenhum acesso foi liberado. Se você comprou com outra conta do Abastevo, entre nela."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudo confirmar esta compra para esta cuenta, así que no se concedió acceso."
+            "value": "No se pudo confirmar esta compra para esta cuenta, así que no se concedió acceso. Si la compraste con otra cuenta de Abastevo, entra en ella."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Kauf konnte für dieses Konto nicht bestätigt werden, daher wurde kein Zugang gewährt."
+            "value": "Dieser Kauf konnte für dieses Konto nicht bestätigt werden, daher wurde kein Zugang gewährt. Wenn du mit einem anderen Abastevo-Konto gekauft hast, melde dich dort an."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet achat n’a pas pu être confirmé pour ce compte, aucun accès n’a donc été accordé."
+            "value": "Cet achat n’a pas pu être confirmé pour ce compte, aucun accès n’a donc été accordé. Si vous l’avez acheté avec un autre compte Abastevo, connectez-vous à celui-ci."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このアカウントでは購入を確認できなかったため、アクセスは付与されていません。"
+            "value": "このアカウントでは購入を確認できなかったため、アクセスは付与されていません。別のAbastevoアカウントで購入した場合は、そのアカウントでログインしてください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось подтвердить эту покупку для этого аккаунта, поэтому доступ не предоставлен."
+            "value": "Не удалось подтвердить эту покупку для этого аккаунта, поэтому доступ не предоставлен. Если вы покупали с другого аккаунта Abastevo, войдите в него."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法为此账号确认这笔购买，因此未授予访问权限。"
+            "value": "无法为此账号确认这笔购买，因此未授予访问权限。如果您是用另一个 Abastevo 账户购买的，请登录该账户。"
           }
         }
       }
@@ -112119,60 +112701,6 @@
         }
       },
       "comment": "Shown when the retired passwordless email login answers 410 account.email-login-retired."
-    },
-    "auth.error.throttled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Too many attempts. Try again later."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muitas tentativas. Tente novamente mais tarde."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demasiados intentos. Inténtalo de nuevo más tarde."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu viele Versuche. Versuche es später erneut."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trop de tentatives. Réessayez plus tard."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "試行回数が多すぎます。後でもう一度お試しください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Слишком много попыток. Повторите позже."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "尝试次数过多。请稍后重试。"
-          }
-        }
-      },
-      "comment": "Account API budget refusals (429 admission-exhausted or session-budget-exhausted)."
     },
     "auth.google.already_bound": {
       "extractionState": "manual",
@@ -190256,6 +190784,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "请稍等片刻再申请新的验证码。"
+          }
+        }
+      }
+    },
+    "android.auth_error_code_used": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This code was already used. Request another one. If your account was created, sign in with your key or recover it."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este código já foi usado. Peça outro. Se a conta já foi criada, entre com a chave ou recupere-a."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este código ya se usó. Pide otro. Si la cuenta ya se creó, entra con tu clave o recupérala."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Code wurde schon benutzt. Fordere einen neuen an. Falls das Konto schon besteht, melde dich mit deinem Schlüssel an oder stelle ihn wieder her."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce code a déjà été utilisé. Demandez-en un autre. Si le compte existe déjà, connectez-vous avec votre clé ou récupérez-la."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードは使用済みです。新しいコードを請求してください。アカウントが作成済みの場合は、キーでログインするか、キーを再取得してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот код уже использован. Запросите новый. Если аккаунт уже создан, войдите с ключом или восстановите его."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此验证码已被使用，请重新获取。如果账户已创建，请用密钥登录或找回密钥。"
           }
         }
       }

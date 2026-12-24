@@ -1,0 +1,11 @@
+# rule | name | number
+limit | survey.stale-days | 8
+limit | history.minimum-weeks | 2
+limit | saving.reference-litres | 50
+limit | saving.minimum-stations | 5
+limit | photo.largest-bytes | 262144
+limit | photo.longest-edge | 1600
+limit | photo.most-pixels | 2000000
+limit | photo.life-millis | 86400000
+limit | photo.attempts | 3
+limit | price.largest-milli | 1000000

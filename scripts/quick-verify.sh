@@ -112,9 +112,13 @@ for suite in test-merge-checks test-ci-cadence test-ci-verified-tree test-backen
     test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql; do
     python3 "$ROOT/scripts/tests/$suite.py"
 done
-# ios.yml does not start for Android files, so a new Android screen without an
-# iOS mapping would only fail the next change of the iOS app.
+# ios.yml does not start for Android files, so an Android change would only
+# show in the iPhone app when somebody looks. This reads both without a Mac
+# (docs/ios/parity.md).
+echo "== Android and iOS stay equal =="
+python3 -m unittest discover -s "$ROOT/scripts/ios_parity" -p 'test_*.py'
 python3 -m unittest scripts.tests.test_ios_flow_evidence
+python3 "$ROOT/scripts/ios_parity" check
 fi
 
 # Collect changed files from working tree (tracked + untracked) and, when

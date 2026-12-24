@@ -47,7 +47,13 @@ public enum PortableAuth {
         public static let nameInvalid = "name-invalid"
         public static let emailInvalid = "email-invalid"
         public static let providerUnavailable = "provider-unavailable"
+        /// This client asked too often.
+        public static let clientRateLimited = "client-rate-limited"
+        /// Too many accounts were created by everyone in this hour.
         public static let admissionExhausted = "admission-exhausted"
+        /// Deletion refused: the account is the only owner of a company.
+        public static let lastOwner = "last-owner"
+        /// The account is signed in on too many devices.
         public static let sessionBudgetExhausted = "session-budget-exhausted"
     }
 

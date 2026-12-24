@@ -1795,7 +1795,11 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     private func tabButton(_ key: String, in app: XCUIApplication) -> XCUIElement {
         let matches = app.buttons.matching(identifier: text("android.nav_\(key)"))
-        return matches.allElementsBoundByIndex.max { $0.frame.midY < $1.frame.midY } ?? matches.firstMatch
+        // A button that leaves the screen after the list was read has no frame, and asking for it fails the test.
+        let placed = matches.allElementsBoundByIndex.compactMap { button in
+            (try? button.snapshot()).map { (button: button, middle: $0.frame.midY) }
+        }
+        return placed.max { $0.middle < $1.middle }?.button ?? matches.firstMatch
     }
 
     @MainActor

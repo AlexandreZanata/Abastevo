@@ -118,6 +118,10 @@ public final class AccountAccessModel: ObservableObject {
             error = .invalidName
             return
         }
+        guard AccountInput.isEmail(form.email) else {
+            error = .invalidEmail
+            return
+        }
         if host.isOfflineSimulation {
             error = .offline
             return
@@ -254,6 +258,10 @@ public final class AccountAccessModel: ObservableObject {
         guard let host, !host.isAuthWorking else { return }
         guard let accountId = host.currentAccountIdOrNil else {
             error = .sessionExpired
+            return
+        }
+        guard AccountInput.isAccountKey(keyEntry) else {
+            error = .invalidKeyFormat
             return
         }
         if host.isOfflineSimulation {

@@ -1,0 +1,10 @@
+# rule | typed or pasted text (\s space, \n line) | complete;the code that is sent
+invitation | AIN1.7b0e2a54-0000-4000-8000-000000000001.opaque-secret | true;AIN1.7b0e2a54-0000-4000-8000-000000000001.opaque-secret
+invitation | \sAIN1.7b0e2a54000040008000000000000001.opaque-secret\s | true;AIN1.7b0e2a54-0000-4000-8000-000000000001.opaque-secret
+invitation | \shttps://empresas.example.invalid/convite/#invitation=AIN1.7b0e2a54-0000-4000-8000-000000000001.opaque-secret\n | true;AIN1.7b0e2a54-0000-4000-8000-000000000001.opaque-secret
+invitation | https://empresas.example.invalid/convite/ | false;https://empresas.example.invalid/convite/
+invitation | \sbad-code\s | false;bad-code
+invitation | AIN1.7b0e2a54-0000-4000-8000-000000000001 | false;AIN1.7b0e2a54-0000-4000-8000-000000000001
+invitation | AIN1.7b0e2a54-0000-4000-8000-000000000001. | false;AIN1.7b0e2a54-0000-4000-8000-000000000001.
+invitation | AIN1.7b0e2a54-0000-4000-8000-000000000001.two\swords | false;AIN1.7b0e2a54-0000-4000-8000-000000000001.two words
+invitation | | false;

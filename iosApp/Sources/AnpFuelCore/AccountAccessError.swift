@@ -2,13 +2,15 @@ import Foundation
 
 /// Refusal categories the account screens explain (Android `AuthUiError`).
 ///
-/// Wrong and already used codes share one message, as on Android. The
-/// retired passwordless e-mail login and the account API's 429 budgets have
-/// their own categories so a stale path or a throttled request never reads
-/// as a generic failure.
+/// The retired passwordless e-mail login and each budget of the account API
+/// have their own categories, so a stale path or a throttled request never
+/// reads as a generic failure.
 public enum AccountAccessError: Equatable, Sendable {
     case invalidInput
+    case invalidEmail
+    case invalidKeyFormat
     case wrongCode
+    case usedCode
     case wrongKey
     case expiredCode
     case lockedCode
@@ -25,6 +27,9 @@ public enum AccountAccessError: Equatable, Sendable {
     case reauthenticationRequired
     case emailLoginRetired
     case throttled
+    case signUpsFull
+    case deviceLimit
+    case lastOwner
     case mailDelivery
     case codeCooldown
     case providerEmailInUse
@@ -38,12 +43,16 @@ public enum AccountAccessError: Equatable, Sendable {
 
     public init(verdict: String) {
         switch verdict {
-        case AuthFlow.clientInvalid, "username-invalid", "bad-body", PortableAuth.Verdict.emailInvalid:
+        case AuthFlow.clientInvalid, "username-invalid", "bad-body":
             self = .invalidInput
+        case PortableAuth.Verdict.emailInvalid:
+            self = .invalidEmail
         case AuthFlow.secureStorageUnavailable:
             self = .secureStorage
-        case PortableAuth.Verdict.codeUnknown, PortableAuth.Verdict.codeConsumed:
+        case PortableAuth.Verdict.codeUnknown:
             self = .wrongCode
+        case PortableAuth.Verdict.codeConsumed:
+            self = .usedCode
         case "key-invalid":
             self = .wrongKey
         case PortableAuth.Verdict.codeExpired:
@@ -67,8 +76,14 @@ public enum AccountAccessError: Equatable, Sendable {
             self = .reauthenticationRequired
         case PortableAuth.Verdict.emailLoginRetired:
             self = .emailLoginRetired
-        case PortableAuth.Verdict.admissionExhausted, PortableAuth.Verdict.sessionBudgetExhausted:
+        case PortableAuth.Verdict.clientRateLimited:
             self = .throttled
+        case PortableAuth.Verdict.admissionExhausted:
+            self = .signUpsFull
+        case PortableAuth.Verdict.sessionBudgetExhausted:
+            self = .deviceLimit
+        case PortableAuth.Verdict.lastOwner:
+            self = .lastOwner
         case "mail-delivery-unavailable":
             self = .mailDelivery
         case "code-resend-cooldown":

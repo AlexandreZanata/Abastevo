@@ -889,6 +889,7 @@ public final class AppStateViewModel: ObservableObject {
     public func loginWithAccountKey(_ rawKey: String) {
         let flow = authFlow
         accountAccess.clearError()
+        guard AccountInput.isAccountKey(rawKey) else { return accountAccess.show(.invalidKeyFormat) }
         runAuth({ flow.loginWithKey(rawKey: rawKey) }) { viewModel, result in
             switch result {
             case .ok:

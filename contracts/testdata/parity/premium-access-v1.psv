@@ -1,0 +1,12 @@
+# rule | state;capabilities;sources of the active tiers | access;only earned, so a subscription is still offered
+premium | ACTIVE;1;play | true;false
+premium | CANCELED;1;app_store | true;false
+premium | GRACE;1;web | true;false
+premium | ACTIVE;1;ads | true;true
+premium | ACTIVE;1;ads play | true;false
+premium | ACTIVE;1; | true;false
+premium | ACTIVE;0;play | false;false
+premium | HOLD;1;play | false;false
+premium | PAUSED;1;play | false;false
+premium | EXPIRED;0;ads | false;false
+premium | REVOKED;1;ads | false;false

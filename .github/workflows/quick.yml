@@ -97,6 +97,9 @@ jobs:
           python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
       - name: Bounded integration gate
         run: make quick-verify PART=${{ matrix.part }}
+      - name: What the iPhone app still lacks
+        if: always() && matrix.part == 'repository'
+        run: python3 scripts/ios_parity pending >> "$GITHUB_STEP_SUMMARY"
 
   record:
     needs: [parts]

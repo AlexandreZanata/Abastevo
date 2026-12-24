@@ -499,6 +499,7 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
     private let sessions: SignedSessionSource
     private let photoBytes: @Sendable (String) throws -> Data?
     private let nowMillis: @Sendable () -> Int64
+    static let photoChecks = 8
 
     public init(
         transport: SignedRequestTransport,
@@ -595,11 +596,7 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
         }
         if let saved = photo.uploadSessionId {
             guard CommunityWire.isUuid(saved) else { throw CommunityWriteError.invalidReceipt }
-            let response = try await transport.signedRequest(method: "GET", path: CommunityWire.uploadsPath + "/" + saved, body: nil)
-            guard let status = CommunityWire.decodeUploadStatus(response.body), status.uploadId == saved else {
-                throw CommunityWriteError.invalidReceipt
-            }
-            if let progress = try Self.progress(from: status) {
+            if let progress = try Self.progress(from: try await checked(try await uploadStatus(saved))) {
                 return progress
             }
         }
@@ -640,10 +637,37 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
         guard let status = CommunityWire.decodeUploadStatus(complete.body), status.uploadId == authorization.uploadId else {
             throw CommunityWriteError.invalidReceipt
         }
-        if let progress = try Self.progress(from: status) {
+        if let progress = try Self.progress(from: try await checked(status)) {
             return progress
         }
         return EvidenceProgress(uploadSessionId: authorization.uploadId, evidenceId: nil)
+    }
+
+    private func uploadStatus(_ id: String) async throws -> UploadStatus {
+        let response = try await transport.signedRequest(method: "GET", path: CommunityWire.uploadsPath + "/" + id, body: nil)
+        guard let status = CommunityWire.decodeUploadStatus(response.body), status.uploadId == id else {
+            throw CommunityWriteError.invalidReceipt
+        }
+        return status
+    }
+
+    private func checked(_ first: UploadStatus) async throws -> UploadStatus {
+        try await Self.checked(
+            first, wait: { try await Task.sleep(nanoseconds: 1_000_000_000) }, read: { try await self.uploadStatus($0) }
+        )
+    }
+
+    /// The server checks a photo in a second or two. Without this short wait every price of the photo would fail
+    /// and pay the wait of the next attempt (Android `ContributionUploadHttpClient.verified`).
+    static func checked(
+        _ first: UploadStatus, wait: () async throws -> Void, read: (String) async throws -> UploadStatus
+    ) async throws -> UploadStatus {
+        var status = first
+        for _ in 0..<photoChecks where status.state == "VERIFYING" {
+            try await wait()
+            status = try await read(status.uploadId)
+        }
+        return status
     }
 
     static func progress(from status: UploadStatus) throws -> EvidenceProgress? {
