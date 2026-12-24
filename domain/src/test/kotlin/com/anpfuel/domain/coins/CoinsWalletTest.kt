@@ -107,7 +107,8 @@ class CoinsWalletTest {
             wallet(offers = listOf(offer(CoinsExchangeReason.SUSPENDED))) to EarningRoom.Suspended,
             // B-BR-COIN-09: what still settles counts here as on the map and in the wallet.
             wallet(visits = listOf(visit(CoinVisitState.OPEN))) to EarningRoom.Open(1),
-            wallet(dayVisits = 0, visits = List(3) { visit(CoinVisitState.OPEN) }) to EarningRoom.DayFull(NOW.plusSeconds(3600)),
+            wallet(dayVisits = 0, visits = List(3) { visit(CoinVisitState.OPEN, station = "s$it") }) to EarningRoom.DayFull(NOW.plusSeconds(3600)),
+            wallet(dayVisits = 0, visits = List(3) { visit(CoinVisitState.OPEN) }) to EarningRoom.Open(2),
             wallet(dayVisits = 0, visits = List(3) { visit(CoinVisitState.CLOSED) }) to EarningRoom.Open(3),
         ).forEach { (wallet, expected) -> assertEquals(expected, EarningRoom.of(wallet, NOW)) }
     }
@@ -118,8 +119,14 @@ class CoinsWalletTest {
         val yesterday = visit(CoinVisitState.OPEN, at = NOW.minus(Duration.ofDays(1)))
         listOf(
             wallet() to 1,
-            wallet(dayVisits = 0, visits = listOf(open, yesterday, visit())) to 1,
-            wallet(dayVisits = 2, visits = listOf(open, open)) to 3,
+            wallet(dayVisits = 0, visits = listOf(open, yesterday, visit(station = "another"))) to 1,
+            wallet(dayVisits = 2, visits = listOf(open, visit(CoinVisitState.OPEN, station = "another"))) to 3,
+            // B-BR-COIN-09: a station pays once a day, whatever the number of photos.
+            wallet(dayVisits = 0, visits = listOf(open, open, open)) to 1,
+            wallet(visits = listOf(open, visit(CoinVisitState.PENDING))) to 1,
+            wallet(visits = listOf(open, visit(CoinVisitState.CREDITED))) to 1,
+            wallet(dayVisits = 0, visits = listOf(open, visit(CoinVisitState.CLOSED))) to 1,
+            wallet(visits = listOf(open, visit(CoinVisitState.PENDING, station = "another"))) to 2,
         ).forEach { (wallet, expected) -> assertEquals(expected, wallet.stationsToday(NOW)) }
         val far = wallet(dayVisits = 0, visits = listOf(open, visit(CoinVisitState.OPEN, station = "no-location")))
         assertEquals(1, far.stationsToday(NOW, unpaid = setOf("no-location")), "a visit that earns nothing takes no place of the day")

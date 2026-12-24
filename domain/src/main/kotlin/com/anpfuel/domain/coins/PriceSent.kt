@@ -71,8 +71,8 @@ sealed interface SentCoins {
             }
             val coins = facts.missionsBefore?.coins ?: return Checking
             val mission = facts.mission ?: return Checking
-            // Visits that the server still settles do not count in the limits yet.
-            val settling = wallet.settlingVisits(facts.now, facts.unpaid)
+            // Stations that the server still settles do not count in the limits yet.
+            val settling = wallet.settlingStations(facts.now, facts.unpaid)
             val certain = mission.hasPin && mission.surelyNear && !facts.externalCamera && !facts.stillValidating &&
                 wallet.limits.weekCoinsLeft >= coins * (settling + 1)
             return if (certain) Pending(coins) else Checking
