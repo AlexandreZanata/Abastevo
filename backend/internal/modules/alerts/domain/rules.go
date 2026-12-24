@@ -247,6 +247,12 @@ const (
 	OfficialBaselineSlack  = 14 * 24 * time.Hour
 )
 
+// Lifetimes of an inbox item (B-BR-PR33 and B-BR-PR34).
+const (
+	CandidateTTL   = 24 * time.Hour
+	InboxRetention = 30 * 24 * time.Hour
+)
+
 // BaselineFunc returns the price a change predicate compares with, or nil.
 type BaselineFunc func(Predicate) *Price
 

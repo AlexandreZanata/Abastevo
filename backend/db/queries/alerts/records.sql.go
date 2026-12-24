@@ -107,6 +107,24 @@ func (q *Queries) CountRules(ctx context.Context, accountID pgtype.UUID) (int64,
 	return count, err
 }
 
+const deferInbox = `-- name: DeferInbox :execrows
+UPDATE alert_inbox SET due_at=$3 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated'
+`
+
+type DeferInboxParams struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	DueAt     pgtype.Timestamptz `json:"due_at"`
+}
+
+func (q *Queries) DeferInbox(ctx context.Context, arg DeferInboxParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deferInbox, arg.AccountID, arg.InboxID, arg.DueAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteRule = `-- name: DeleteRule :one
 UPDATE alert_rules SET deleted=true,revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id=$1 AND rule_id=$2 AND NOT deleted RETURNING revision
@@ -125,18 +143,25 @@ func (q *Queries) DeleteRule(ctx context.Context, arg DeleteRuleParams) (int64, 
 }
 
 const dueInbox = `-- name: DueInbox :many
-SELECT account_id,inbox_id,rule_id,payload FROM alert_inbox WHERE status='evaluated' ORDER BY created_at,inbox_id LIMIT $1 FOR UPDATE SKIP LOCKED
+SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
+WHERE status='evaluated' AND due_at<=$1::timestamptz ORDER BY due_at,inbox_id LIMIT $2::int FOR UPDATE SKIP LOCKED
 `
 
-type DueInboxRow struct {
-	AccountID pgtype.UUID `json:"account_id"`
-	InboxID   pgtype.UUID `json:"inbox_id"`
-	RuleID    pgtype.UUID `json:"rule_id"`
-	Payload   []byte      `json:"payload"`
+type DueInboxParams struct {
+	Now      pgtype.Timestamptz `json:"now"`
+	RowLimit int32              `json:"row_limit"`
 }
 
-func (q *Queries) DueInbox(ctx context.Context, limit int32) ([]DueInboxRow, error) {
-	rows, err := q.db.Query(ctx, dueInbox, limit)
+type DueInboxRow struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	RuleID    pgtype.UUID        `json:"rule_id"`
+	Payload   []byte             `json:"payload"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) DueInbox(ctx context.Context, arg DueInboxParams) ([]DueInboxRow, error) {
+	rows, err := q.db.Query(ctx, dueInbox, arg.Now, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -149,6 +174,7 @@ func (q *Queries) DueInbox(ctx context.Context, limit int32) ([]DueInboxRow, err
 			&i.InboxID,
 			&i.RuleID,
 			&i.Payload,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -280,14 +306,16 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (GetRuleRow, e
 }
 
 const insertInboxCandidate = `-- name: InsertInboxCandidate :execrows
-INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status) VALUES($1,$2,$3,$4,'evaluated') ON CONFLICT DO NOTHING
+INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status,created_at,due_at)
+VALUES($1,$2,$3,$4,'evaluated',$5::timestamptz,$5::timestamptz) ON CONFLICT DO NOTHING
 `
 
 type InsertInboxCandidateParams struct {
-	AccountID pgtype.UUID `json:"account_id"`
-	InboxID   pgtype.UUID `json:"inbox_id"`
-	RuleID    pgtype.UUID `json:"rule_id"`
-	Payload   []byte      `json:"payload"`
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	RuleID    pgtype.UUID        `json:"rule_id"`
+	Payload   []byte             `json:"payload"`
+	Now       pgtype.Timestamptz `json:"now"`
 }
 
 func (q *Queries) InsertInboxCandidate(ctx context.Context, arg InsertInboxCandidateParams) (int64, error) {
@@ -296,6 +324,7 @@ func (q *Queries) InsertInboxCandidate(ctx context.Context, arg InsertInboxCandi
 		arg.InboxID,
 		arg.RuleID,
 		arg.Payload,
+		arg.Now,
 	)
 	if err != nil {
 		return 0, err
@@ -304,7 +333,7 @@ func (q *Queries) InsertInboxCandidate(ctx context.Context, arg InsertInboxCandi
 }
 
 const lastDispatch = `-- name: LastDispatch :one
-SELECT MAX(created_at)::timestamptz FROM alert_inbox WHERE account_id=$1 AND rule_id=$2 AND status='dispatched'
+SELECT MAX(dispatched_at)::timestamptz FROM alert_inbox WHERE account_id=$1 AND rule_id=$2 AND dispatched_at IS NOT NULL
 `
 
 type LastDispatchParams struct {
@@ -320,7 +349,7 @@ func (q *Queries) LastDispatch(ctx context.Context, arg LastDispatchParams) (pgt
 }
 
 const listInbox = `-- name: ListInbox :many
-SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 ORDER BY created_at,inbox_id LIMIT $2
+SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 ORDER BY created_at DESC,inbox_id DESC LIMIT $2
 `
 
 type ListInboxParams struct {
@@ -397,14 +426,15 @@ func (q *Queries) ListRules(ctx context.Context, accountID pgtype.UUID) ([]ListR
 }
 
 const markInbox = `-- name: MarkInbox :execrows
-UPDATE alert_inbox SET status=$3,payload=$4 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated'
+UPDATE alert_inbox SET status=$3,payload=$4,dispatched_at=$5 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated'
 `
 
 type MarkInboxParams struct {
-	AccountID pgtype.UUID `json:"account_id"`
-	InboxID   pgtype.UUID `json:"inbox_id"`
-	Status    string      `json:"status"`
-	Payload   []byte      `json:"payload"`
+	AccountID    pgtype.UUID        `json:"account_id"`
+	InboxID      pgtype.UUID        `json:"inbox_id"`
+	Status       string             `json:"status"`
+	Payload      []byte             `json:"payload"`
+	DispatchedAt pgtype.Timestamptz `json:"dispatched_at"`
 }
 
 func (q *Queries) MarkInbox(ctx context.Context, arg MarkInboxParams) (int64, error) {
@@ -413,6 +443,7 @@ func (q *Queries) MarkInbox(ctx context.Context, arg MarkInboxParams) (int64, er
 		arg.InboxID,
 		arg.Status,
 		arg.Payload,
+		arg.DispatchedAt,
 	)
 	if err != nil {
 		return 0, err
@@ -526,6 +557,34 @@ DELETE FROM alert_operations WHERE account_id=$1
 func (q *Queries) PurgeAlertOperations(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, purgeAlertOperations, accountID)
 	return err
+}
+
+const purgeInbox = `-- name: PurgeInbox :one
+WITH doomed AS (
+ SELECT account_id,inbox_id FROM alert_inbox WHERE created_at<=$1::timestamptz
+ ORDER BY created_at LIMIT $2::int FOR UPDATE SKIP LOCKED
+), gone AS (
+ DELETE FROM alert_inbox a USING doomed d WHERE a.account_id=d.account_id AND a.inbox_id=d.inbox_id RETURNING a.created_at
+)
+SELECT count(*) AS purged, min(created_at)::timestamptz AS oldest FROM gone
+`
+
+type PurgeInboxParams struct {
+	Cutoff   pgtype.Timestamptz `json:"cutoff"`
+	RowLimit int32              `json:"row_limit"`
+}
+
+type PurgeInboxRow struct {
+	Purged int64              `json:"purged"`
+	Oldest pgtype.Timestamptz `json:"oldest"`
+}
+
+// Retention (B-BR-PR34): one batch of the oldest items past the horizon.
+func (q *Queries) PurgeInbox(ctx context.Context, arg PurgeInboxParams) (PurgeInboxRow, error) {
+	row := q.db.QueryRow(ctx, purgeInbox, arg.Cutoff, arg.RowLimit)
+	var i PurgeInboxRow
+	err := row.Scan(&i.Purged, &i.Oldest)
+	return i, err
 }
 
 const revokePushToken = `-- name: RevokePushToken :execrows

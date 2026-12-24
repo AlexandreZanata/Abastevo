@@ -31,22 +31,26 @@ SELECT payload_hash,receipt FROM alert_operations WHERE account_id=$1 AND operat
 INSERT INTO alert_operations(account_id,operation_id,payload_hash,receipt) VALUES($1,$2,$3,$4);
 
 -- name: ListInbox :many
-SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 ORDER BY created_at,inbox_id LIMIT $2;
+SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 ORDER BY created_at DESC,inbox_id DESC LIMIT $2;
 
 -- name: ListRules :many
 SELECT rule_id,revision,enabled,payload FROM alert_rules WHERE account_id=$1 AND NOT deleted ORDER BY rule_id;
 
 -- name: DueInbox :many
-SELECT account_id,inbox_id,rule_id,payload FROM alert_inbox WHERE status='evaluated' ORDER BY created_at,inbox_id LIMIT $1 FOR UPDATE SKIP LOCKED;
+SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
+WHERE status='evaluated' AND due_at<=sqlc.arg(now)::timestamptz ORDER BY due_at,inbox_id LIMIT sqlc.arg(row_limit)::int FOR UPDATE SKIP LOCKED;
 
 -- name: MarkInbox :execrows
-UPDATE alert_inbox SET status=$3,payload=$4 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated';
+UPDATE alert_inbox SET status=$3,payload=$4,dispatched_at=sqlc.narg(dispatched_at) WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated';
+
+-- name: DeferInbox :execrows
+UPDATE alert_inbox SET due_at=$3 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated';
 
 -- name: MarkInboxSent :execrows
 UPDATE alert_inbox SET status='sent',payload=$3 WHERE account_id=$1 AND inbox_id=$2 AND status='dispatched';
 
 -- name: LastDispatch :one
-SELECT MAX(created_at)::timestamptz FROM alert_inbox WHERE account_id=$1 AND rule_id=$2 AND status='dispatched';
+SELECT MAX(dispatched_at)::timestamptz FROM alert_inbox WHERE account_id=$1 AND rule_id=$2 AND dispatched_at IS NOT NULL;
 
 -- name: EnrollPushToken :exec
 INSERT INTO alert_push_tokens(account_id,token,revoked_at) VALUES($1,$2,NULL) ON CONFLICT(account_id,token) DO UPDATE SET revoked_at=NULL;
@@ -113,7 +117,8 @@ WHERE s.id=ANY(sqlc.arg(stations)::uuid[])
 ORDER BY s.id;
 
 -- name: InsertInboxCandidate :execrows
-INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status) VALUES($1,$2,$3,$4,'evaluated') ON CONFLICT DO NOTHING;
+INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status,created_at,due_at)
+VALUES(sqlc.arg(account_id),sqlc.arg(inbox_id),sqlc.arg(rule_id),sqlc.arg(payload),'evaluated',sqlc.arg(now)::timestamptz,sqlc.arg(now)::timestamptz) ON CONFLICT DO NOTHING;
 
 -- name: EraseAlertRules :exec
 UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND NOT deleted;
@@ -123,3 +128,13 @@ DELETE FROM alert_inbox WHERE account_id=$1;
 
 -- name: PurgeAlertOperations :exec
 DELETE FROM alert_operations WHERE account_id=$1;
+
+-- Retention (B-BR-PR34): one batch of the oldest items past the horizon.
+-- name: PurgeInbox :one
+WITH doomed AS (
+ SELECT account_id,inbox_id FROM alert_inbox WHERE created_at<=sqlc.arg(cutoff)::timestamptz
+ ORDER BY created_at LIMIT sqlc.arg(row_limit)::int FOR UPDATE SKIP LOCKED
+), gone AS (
+ DELETE FROM alert_inbox a USING doomed d WHERE a.account_id=d.account_id AND a.inbox_id=d.inbox_id RETURNING a.created_at
+)
+SELECT count(*) AS purged, min(created_at)::timestamptz AS oldest FROM gone;
