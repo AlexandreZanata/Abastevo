@@ -161,6 +161,8 @@ func TestInboxListsNewestFirst(t *testing.T) {
 	evaluateAt(t, store, owner, older, now, 1)
 	newer := scheduledRule(t, store, owner, "00:00", "00:00", 0, station)
 	evaluateAt(t, store, owner, newer, now.Add(time.Minute), 1)
+	dispatchAt(t, store, now.Add(time.Minute), 1, application.DispatchResult{Dispatched: 1})
+	dispatchAt(t, store, now.Add(2*time.Minute), 1, application.DispatchResult{Dispatched: 1})
 
 	rows, err := store.ListInbox(context.Background(), owner, 1)
 	if err != nil || len(rows) != 1 || rows[0].RuleID != newer {

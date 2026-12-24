@@ -367,7 +367,7 @@ func (q *Queries) LastDispatch(ctx context.Context, arg LastDispatchParams) (pgt
 }
 
 const listInbox = `-- name: ListInbox :many
-SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 ORDER BY created_at DESC,inbox_id DESC LIMIT $2
+SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND dispatched_at IS NOT NULL ORDER BY dispatched_at DESC,inbox_id DESC LIMIT $2
 `
 
 type ListInboxParams struct {
@@ -382,6 +382,7 @@ type ListInboxRow struct {
 	Status  string      `json:"status"`
 }
 
+// Delivered items only (B-BR-PR34).
 func (q *Queries) ListInbox(ctx context.Context, arg ListInboxParams) ([]ListInboxRow, error) {
 	rows, err := q.db.Query(ctx, listInbox, arg.AccountID, arg.Limit)
 	if err != nil {

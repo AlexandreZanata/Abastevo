@@ -34,8 +34,9 @@ SELECT payload_hash,receipt FROM alert_operations WHERE account_id=$1 AND operat
 -- name: SaveAlertOperation :exec
 INSERT INTO alert_operations(account_id,operation_id,payload_hash,receipt) VALUES($1,$2,$3,$4);
 
+-- Delivered items only (B-BR-PR34).
 -- name: ListInbox :many
-SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 ORDER BY created_at DESC,inbox_id DESC LIMIT $2;
+SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND dispatched_at IS NOT NULL ORDER BY dispatched_at DESC,inbox_id DESC LIMIT $2;
 
 -- name: ListRules :many
 SELECT rule_id,revision,enabled,payload FROM alert_rules WHERE account_id=$1 AND NOT deleted ORDER BY rule_id;

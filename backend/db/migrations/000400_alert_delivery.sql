@@ -13,7 +13,8 @@ CREATE INDEX alert_inbox_due_idx ON alert_inbox (due_at, inbox_id) WHERE status 
 -- The last dispatch of a rule.
 CREATE INDEX alert_inbox_dispatched_idx ON alert_inbox (account_id, rule_id, dispatched_at)
     WHERE dispatched_at IS NOT NULL;
--- The inbox of an account, newest first.
-CREATE INDEX alert_inbox_recent_idx ON alert_inbox (account_id, created_at, inbox_id);
+-- The delivered inbox of an account, newest first.
+CREATE INDEX alert_inbox_recent_idx ON alert_inbox (account_id, dispatched_at, inbox_id)
+    WHERE dispatched_at IS NOT NULL;
 -- Retention, oldest first.
 CREATE INDEX alert_inbox_created_idx ON alert_inbox (created_at);

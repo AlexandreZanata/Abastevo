@@ -221,3 +221,22 @@ func withCooldown(t *testing.T, raw json.RawMessage, hours int) json.RawMessage 
 	}
 	return out
 }
+
+// B-BR-PR34: only delivered items are listed.
+func TestInboxListsOnlyDeliveredItems(t *testing.T) {
+	pool := freshDB(t)
+	owner := newAccount(t, pool)
+	store := NewStore(pool)
+	now := alertEvaluationTime()
+	stations := []string{pricedStation(t, pool, now), pricedStation(t, pool, now), pricedStation(t, pool, now)}
+	rule := saveRule(t, store, owner, 24, stations, threshold("community", "STANDARD", 6200))
+	evaluateAt(t, store, owner, rule, now, 3)
+	dispatchAt(t, store, now, 25, application.DispatchResult{Dispatched: 1, Skipped: 2})
+	execute(t, pool, "UPDATE alert_inbox SET status='dropped' WHERE inbox_id=(SELECT inbox_id FROM alert_inbox WHERE status='evaluated' LIMIT 1)")
+	// Waiting candidates, however many and however new, take no place.
+	execute(t, pool, "INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status,created_at) SELECT $1,gen_random_uuid(),$2,'{}','evaluated',$3 FROM generate_series(1,150)", owner, rule, now.Add(time.Hour))
+	rows, err := store.ListInbox(context.Background(), owner, 100)
+	if err != nil || len(rows) != 1 || rows[0].Status != "dispatched" {
+		t.Fatalf("listed %+v %v", rows, err)
+	}
+}
