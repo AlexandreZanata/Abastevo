@@ -100,13 +100,16 @@ extension TankFillUseCase {
               let quote = officialUnitPrice(
                   rows: rows, city: city, product: vehicle.primaryFuel, station: preference.stationCNPJ
               ) else { return nil }
-        // milli-BRL per litre × millilitres gives micro-BRL. Round once, directly to centavos.
-        let (micro, overflow) = quote.unitMilli.multipliedReportingOverflow(by: volume)
-        guard !overflow else { return nil }
-        let total = micro / 10_000 + (micro % 10_000 >= 5_000 ? 1 : 0)
+        guard let total = totalCentavos(unitMilli: quote.unitMilli, milliLiters: volume) else { return nil }
         return VehicleTankEstimate(
             source: quote.source, station: quote.station, unitMilli: quote.unitMilli, totalCentavos: total
         )
+    }
+
+    /// Milli-BRL per litre × millilitres gives micro-BRL. Round once, directly to centavos.
+    static func totalCentavos(unitMilli: Int64, milliLiters: Int64) -> Int64? {
+        let (micro, overflow) = unitMilli.multipliedReportingOverflow(by: milliLiters)
+        return overflow ? nil : micro / 10_000 + (micro % 10_000 >= 5_000 ? 1 : 0)
     }
 
     static func officialUnitPrice(

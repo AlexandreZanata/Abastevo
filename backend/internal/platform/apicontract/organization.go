@@ -510,6 +510,7 @@ var selfNoticePaths = map[string]string{
 	"read":               "/v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/{notice_id}/read",
 	"preferences_read":   "/v1/orgs/{org_id}/memberships/{membership_id}/notification-preferences/self/read",
 	"preferences_update": "/v1/orgs/{org_id}/memberships/{membership_id}/notification-preferences/self/update",
+	"count":              "/v1/orgs/{org_id}/memberships/{membership_id}/notifications/self/count",
 }
 
 func exactTripReferenceRequest(schema *openapi3.Schema) bool {

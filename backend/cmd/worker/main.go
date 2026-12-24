@@ -31,6 +31,8 @@ import (
 	accountjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/jobs"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
+	alertsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters/jobs"
 	coinsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/adapters/jobs"
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
 	communityjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters/jobs"
@@ -520,6 +522,7 @@ func run() error {
 			purged, oldest, err := privacyStore.PurgeExpiredArchives(ctx, time.Now(), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: purged, OldestOverdue: oldest}, err
 		}},
+		accountExportPurge(pool.Underlying()),
 		{Name: "privacy-ledger", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			purged, oldest, err := privacyStore.PurgeOldLedger(ctx, time.Now().Add(-privacyapp.LedgerHorizon), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: purged, OldestOverdue: oldest}, err
@@ -529,6 +532,7 @@ func run() error {
 			return privacyapp.CategoryReport{Purged: 0, OldestOverdue: oldest}, err
 		}},
 	}
+	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
 	// resolvePhoto verifies one evidence object for both consumers:
 	// the signals loader counts independent duplicates, the recompute
 	// loader binds validated bytes with proximity. Absent or
@@ -663,7 +667,7 @@ func run() error {
 		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
 		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
 		coinsjobs.SweepKind:           coinsSweepHandler(coins, logger),
-		coinsjobs.VisitKind:           coinsVisitHandler(coins, raw),
+		coinsjobs.VisitKind:           coinsVisitHandler(coins, raw, logger),
 		"payment-inbox":               composePaymentInbox(cfg, raw, time.Now),
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		"anp-discovery": officialjobs.Discovery{
@@ -940,6 +944,7 @@ func run() error {
 				return privacyapp.Build(ctx, privacyPorts, requestID)
 			},
 		},
+		privacyjobs.AccountExportKind: accountExportBuild(pool.Underlying()),
 		// Owner erasure (P07-T04): durable deletion requests revoke and
 		// purge scope by scope with ledger rows; terminal replays
 		// converge and scope failures park for audited retry.
@@ -1169,7 +1174,7 @@ func run() error {
 	for _, handler := range fleetHandlers {
 		handlers[handler.Kind()] = handler
 	}
-	findingHandlers, err := findingWorkerHandlers(cfg.EnterpriseEnabled, raw)
+	findingHandlers, err := findingWorkerHandlers(cfg.EnterpriseEnabled, cfg.EnterpriseBillingEnabled, raw)
 	if err != nil {
 		return err
 	}
@@ -1224,6 +1229,15 @@ func run() error {
 		handlers[handler.Kind()] = handler
 		nativeKinds = append(nativeKinds, handler.Kind())
 	}
+	// B-BR-PR37: saved price alerts, on their own slots while switched on.
+	alertCapability, alertPeek := premiumStore.RequireOwnGrant, premiumStore.PeekOwnGrant
+	if premiumService.Configured() {
+		alertCapability, alertPeek = premiumStore.RequireCapability, premiumStore.PeekCapability
+	}
+	registerAlerts(handlers, cfg.AlertEvaluationEnabled, raw, alertEntitlement(alertCapability), alertEntitlement(alertPeek), logger)
+	if cfg.AlertEvaluationEnabled {
+		nativeKinds = append(nativeKinds, alertsjobs.EvaluateKind, alertsjobs.DispatchKind)
+	}
 	weekNotice, weekNoticeSchedule := weekNoticeSetup(cfg, raw, logger)
 	if weekNotice != nil {
 		handlers[weekNotice.Kind()] = weekNotice
@@ -1235,7 +1249,7 @@ func run() error {
 	for _, dispatcher := range dispatchers {
 		dispatcher.Log = logger
 	}
-	scheduler := jobs.NewScheduler(raw, []jobs.Schedule{
+	scheduler := jobs.NewScheduler(raw, append(alertSchedules(cfg.AlertEvaluationEnabled), []jobs.Schedule{
 		weekNoticeSchedule,
 		{
 			Name: "anp-discovery-daily", Kind: "anp-discovery", Version: 1,
@@ -1317,6 +1331,8 @@ func run() error {
 		coinsjobs.SweepSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
+		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
+		reportSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled && cfg.R2 != nil),
 		{Name: "account-erasure-every-minute", Kind: "account-erasure-reconcile", Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{Name: "account-provider-revoke-every-minute", Kind: accountjobs.GrantRevocationKind, Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{
@@ -1335,7 +1351,7 @@ func run() error {
 			Interval: time.Minute, Enabled: true,
 			Build: func(string) map[string]any { return map[string]any{"version": 1} },
 		},
-	})
+	}...))
 	if err := scheduler.Validate(); err != nil {
 		return err
 	}

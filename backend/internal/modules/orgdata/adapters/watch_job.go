@@ -79,14 +79,8 @@ func (WatchWorker) Kind() string { return WatchJobKind }
 func (WatchWorker) Version() int { return 1 }
 
 func (w WatchWorker) Handle(ctx context.Context, job jobs.Job) error {
-	var input watchJob
-	if job.Kind != WatchJobKind || httpapi.DecodeJSON(job.Payload, &input) != nil ||
-		input.Version != 1 || input.Due <= 0 || !audit.ValidID(input.Org) || !audit.ValidID(input.Watch) || job.DedupeKey != input.dedupe() {
-		return domain.ErrInvalidDataset
-	}
-	org, _ := kernel.ParseOrgID(input.Org)
-	scope, err := kernel.NewOrgScope(org)
-	if err != nil {
+	input, scope, ok := decodeWatchJob(job)
+	if !ok {
 		return domain.ErrInvalidDataset
 	}
 	if !w.Store.Enabled || w.Store.Pool == nil || w.Store.Plans == nil || w.Store.Now == nil ||
@@ -97,6 +91,21 @@ func (w WatchWorker) Handle(ctx context.Context, job jobs.Job) error {
 		return app.ErrUnavailable
 	}
 	return nil
+}
+
+// decodeWatchJob accepts only the payload scheduleWatch writes.
+func decodeWatchJob(job jobs.Job) (watchJob, kernel.OrgScope, bool) {
+	var input watchJob
+	if job.Kind != WatchJobKind || httpapi.DecodeJSON(job.Payload, &input) != nil ||
+		input.Version != 1 || input.Due <= 0 || !audit.ValidID(input.Org) || !audit.ValidID(input.Watch) || job.DedupeKey != input.dedupe() {
+		return watchJob{}, kernel.OrgScope{}, false
+	}
+	org, err := kernel.ParseOrgID(input.Org)
+	if err != nil {
+		return watchJob{}, kernel.OrgScope{}, false
+	}
+	scope, err := kernel.NewOrgScope(org)
+	return input, scope, err == nil
 }
 
 func (w WatchWorker) process(ctx context.Context, scope kernel.OrgScope, job watchJob) error {

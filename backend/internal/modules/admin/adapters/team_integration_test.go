@@ -449,3 +449,30 @@ func TestTeam_BO10_AuditNamesThePerson(t *testing.T) {
 		t.Fatalf("owner events=%+v err=%v", owned, err)
 	}
 }
+
+// Taking a role away is as visible in the audit as giving it.
+func TestTeam_BO10_AuditKeepsTheRolesBeforeAndAfter(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	usage, photos := h.role("Uso", "usage.read"), h.role("Revisor de fotos", "coins.review")
+	id, _ := h.member("Inês", usage)
+	edit := func(action string, roles ...string) {
+		if _, err := h.service.EditMember(ctx, h.own(action), app.MemberInput{ID: id, Revision: h.find(id).Revision, Name: "Inês", RoleIDs: roles}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("give", usage, photos)
+	edit("take", usage)
+	if _, err := h.service.SetMemberState(ctx, h.own("leave"), id, domain.MemberRemoved); err != nil {
+		t.Fatal(err)
+	}
+	for action, want := range map[string][2]int{"give": {1, 2}, "take": {2, 1}, "leave": {1, 0}} {
+		var before, after int
+		if err := h.pool.QueryRow(ctx, `SELECT COALESCE(jsonb_array_length(before->'role_ids'),0),COALESCE(jsonb_array_length(after->'role_ids'),0) FROM admin_audit_events WHERE action=$1`, action).Scan(&before, &after); err != nil {
+			t.Fatal(err)
+		}
+		if got := [2]int{before, after}; got != want {
+			t.Errorf("%s: %v roles before and after, want %v", action, got, want)
+		}
+	}
+}

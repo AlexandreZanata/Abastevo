@@ -16,6 +16,7 @@ func TestAccountAuthorizationInventoryCoversProductionRouter(t *testing.T) {
 	appleCompositionEnv(t, map[string]string{
 		"ANPFUEL_GOOGLE_NATIVE_AUDIENCE":    "",
 		"ANPFUEL_GOOGLE_AUTHORIZED_PARTIES": "",
+		"ANPFUEL_ACCOUNT_EXPORT_ENABLED":    "true",
 	})
 	spec, err := openapi3.NewLoader().LoadFromFile(filepath.Join("..", "..", "..", "contracts", "openapi", "v1.yaml"))
 	if err != nil {
@@ -35,6 +36,7 @@ func TestAccountAuthorizationInventoryCoversProductionRouter(t *testing.T) {
 		"profile": session, "profile/name": session, "recovery-email": fresh,
 		"providers/login": anonymous, "providers/link": session, "providers/link-native": fresh,
 		"providers/unlink": session, "providers/list": session, "deletion": session,
+		"exports": session, "exports/status": session, "exports/download": session,
 		"bindings/bind": session, "bindings/unbind": session, "bindings/list": session,
 	}
 	stopped := errors.New("account route composition checkpoint")

@@ -3,15 +3,15 @@ title: "Eliminar tu Cuenta y tus Datos"
 description: "Elimina tu cuenta de Abastevo desde la aplicación o por el canal privado oficial. Consulta la verificación de identidad, la retención y las copias de respaldo."
 slug: eliminar-cuenta
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-24
 translationOf: /excluir-conta/
-sourceRevision: 2026-11-05
+sourceRevision: 2026-12-24
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-24
 ---
 
-**Actualizada el 5 de noviembre de 2026.** Responsable del tratamiento: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
+**Actualizada el 24 de diciembre de 2026.** Responsable del tratamiento: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
 
 Puedes eliminar tu cuenta desde la aplicación o solicitarlo por un canal privado sin reinstalar Abastevo. La solicitud incluye los datos personales asociados, con las excepciones legales que se explican a continuación.
 
@@ -44,6 +44,7 @@ Ejercer los derechos ante el responsable es gratuito. Recibirás orientación so
 - **Cuenta y acceso.** Tras la recepción válida por el servidor, se revocan las credenciales y comienza la eliminación y desvinculación de la identidad. Una confirmación de recepción no certifica que se hayan borrado físicamente todas las copias.
 - **Datos personales asociados.** Se eliminan o anonimizan cuando corresponde, incluidos los vínculos con los aportes y los datos personales de su contenido. Es más que un bloqueo temporal de la cuenta.
 - **Fotos de comprobación.** Son evidencias temporales con acceso operativo de hasta 24 horas desde la primera recepción. Las 24 horas no son un plazo aplicable a todos los archivos de la aplicación.
+- **Abastevo Coins.** El saldo, los movimientos, las visitas, la participación y el tiempo de Premium canjeado por monedas se borran junto con la cuenta. No se pueden recuperar.
 - **Historial público.** Los precios y estadísticas efectivamente anónimos pueden conservarse. Los datos de fuentes públicas o sujetos a retención legal se tratan por separado.
 - **Seguridad, documentación y obligaciones.** Se pueden conservar los registros estrictamente necesarios para prevenir fraudes, defender derechos o cumplir la ley. Se informa de su categoría, finalidad y plazo o criterio.
 - **Copias de respaldo y otros dispositivos.** La eliminación de copias restringidas sigue el ciclo de retención y recuperación, sin volver a utilizar los datos eliminados. Los archivos que exportaste y los dispositivos apagados dependen de los controles locales o del destino de la copia.

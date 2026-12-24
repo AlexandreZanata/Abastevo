@@ -11,6 +11,7 @@ const NAMES: Record<string, string> = {
   'admin.grant.revoke': 'Benefício revogado',
   'admin.staff.assign': 'Papel atribuído',
   'admin.staff.revoke': 'Papel retirado',
+  'admin.account.public-name-reset': 'Nome público redefinido',
   'admin.team.accept': 'Convite aceito',
   'admin.team.member-invite': 'Pessoa convidada',
   'admin.team.member-reinvite': 'Novo convite para a pessoa',

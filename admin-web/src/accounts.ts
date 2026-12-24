@@ -19,9 +19,9 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
     selected = null;
     resetRoleEvents();
     for (const id of ['detail-alias', 'detail-id', 'detail-status', 'detail-created', 'detail-paid']) el(id).textContent = '—';
-    for (const id of ['detail-error', 'grant-success', 'grant-error', 'role-error', 'revoke-grant-error', 'grants']) el(id).textContent = '';
-    for (const id of ['grant-panel', 'role-panel', 'detail-facts', 'subscription-note']) el(id).hidden = true;
-    for (const id of ['role-reason', 'grant-reason']) el<HTMLTextAreaElement>(id).value = '';
+    for (const id of ['name-error', 'name-success', 'detail-error', 'grant-success', 'grant-error', 'role-error', 'revoke-grant-error', 'grants']) el(id).textContent = '';
+    for (const id of ['grant-panel', 'role-panel', 'name-panel', 'detail-facts', 'subscription-note']) el(id).hidden = true;
+    for (const id of ['role-reason', 'grant-reason', 'name-reason']) el<HTMLTextAreaElement>(id).value = '';
     el<HTMLInputElement>('grant-no-end').checked = false;
     el<HTMLInputElement>('role-no-end').checked = false;
     el<HTMLInputElement>('role-end').value = '';
@@ -126,6 +126,8 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
     el('detail-id').textContent = detail.account_id;
     for (const id of ['grant-panel', 'detail-facts', 'subscription-note']) el(id).hidden = false;
     const active = detail.status.toLowerCase() === 'active';
+    el('name-panel').hidden = !detail.display_name || detail.status.toLowerCase() === 'deleted';
+    el<HTMLButtonElement>('name-reset').disabled = false;
     el('grant-form').hidden = el('grant-subtitle').hidden = el('role-panel').hidden = !active;
     el<HTMLButtonElement>('grant-save').disabled = false;
     refreshGrantMode();
@@ -201,7 +203,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
     return row;
   }
 
-  async function loadDetail(accountId: string, message = ''): Promise<void> {
+  async function loadDetail(accountId: string, message = '', status = 'grant-success'): Promise<void> {
     if (selected?.account_id !== accountId) clearDetail();
     const ticket = ++detailGeneration;
     el('detail-prompt').textContent = 'Consultando conta…';
@@ -212,7 +214,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
       if (ticket !== detailGeneration) return;
       if (detail.account_id !== accountId) throw new Error('Account mismatch');
       renderDetail(detail);
-      el('grant-success').textContent = message;
+      el(status).textContent = message;
       if (message) {
         el<HTMLInputElement>('grant-replace').checked = false;
         // Access filters and summary badges can have changed after the mutation.
@@ -321,6 +323,33 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
           if (selected === owner && !isUnauthorized(error)) setAlert('grant-error', errorMessage(error));
         } finally {
           if (selected === owner) button.disabled = false;
+        }
+      })();
+    });
+  }
+
+  function wireName(): void {
+    el('name-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const button = el<HTMLButtonElement>('name-reset');
+      const account = selected;
+      if (button.disabled || !account?.display_name) return;
+      const reason = el<HTMLTextAreaElement>('name-reason').value.trim();
+      const invalid = reasonError(reason);
+      if (invalid !== null) return setAlert('name-error', invalid);
+      if (!window.confirm(`Remover o nome público "${account.display_name}" de ${account.alias}?`)) return;
+      button.disabled = true;
+      setAlert('name-error', '');
+      void (async () => {
+        try {
+          await api.resetPublicName(account.account_id, reason);
+          if (selected !== account) return;
+          el<HTMLTextAreaElement>('name-reason').value = '';
+          await loadDetail(account.account_id, 'Nome removido. A conta aparece pelo apelido.', 'name-success');
+        } catch (error) {
+          if (selected === account && !isUnauthorized(error)) setAlert('name-error', errorMessage(error));
+        } finally {
+          if (selected === account) button.disabled = false;
         }
       })();
     });
@@ -436,5 +465,6 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
 
   wireAccounts();
   wireRoles();
+  wireName();
   return clearAccounts;
 }

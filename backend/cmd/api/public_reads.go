@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
@@ -23,11 +24,12 @@ const youngAnswer = 5 * time.Second
 // this process, such as one by the worker, shows after this time at most.
 const boardLifetime = 5 * time.Second
 
-// unseenWrite names the frequent requests that write and change no shared
-// answer: a counted page view, the challenge before a signed request and the
-// renewal of a session.
+// unseenWrite names the frequent requests that change no shared answer: a
+// counted page view, the challenge before a signed request, the renewal of a
+// session and the reads of an account export, which are POSTs.
 func unseenWrite(path string) bool {
-	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh"
+	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
+		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
@@ -190,6 +192,7 @@ func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
 			r.Method == http.MethodPost && (path == "/v1/community/drivers/me/photo" ||
+				path == privacyhttp.AccountExportDownloadPath ||
 				strings.HasPrefix(path, "/v1/profile/claims/") && strings.HasSuffix(path, "/proof") ||
 				strings.HasPrefix(path, "/v1/orgs/") && strings.HasSuffix(path, "/content/upload")) {
 			return 30 * time.Second

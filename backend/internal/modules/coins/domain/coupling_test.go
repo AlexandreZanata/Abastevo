@@ -11,10 +11,11 @@ import (
 	"testing"
 )
 
-// B-BR-COIN-18: only the program, its review and the Premium that it pays read
-// a coin. Trust, moderation, consensus, community and every ranking stay
-// without a query of the coin tables and without an import of this module. A
-// new reader fails here until somebody adds it on purpose.
+// B-BR-COIN-18: only the program, its review, the Premium that it pays and the
+// owner's own data export (B-BR-COIN-20) read a coin. Trust, moderation,
+// consensus, community and every ranking stay without a query of the coin
+// tables and without an import of this module. A new reader fails here until
+// somebody adds it on purpose.
 func TestNobodyElseReadsACoin(t *testing.T) {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -26,6 +27,7 @@ func TestNobodyElseReadsACoin(t *testing.T) {
 	readers := []string{
 		"cmd/api/", "cmd/worker/", "db/queries/backoffice/coins.sql", "db/queries/coins/", "db/queries/subscription/coin_time.sql",
 		"internal/e2e/coins.go", "internal/modules/coins/", "internal/platform/backoffice/",
+		"internal/modules/privacy/adapters/account_export_sections.go",
 	}
 	found := map[string]bool{}
 	for _, root := range []string{"cmd", "db/queries", "internal"} {

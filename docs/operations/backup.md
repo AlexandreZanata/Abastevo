@@ -45,7 +45,9 @@ host's own disk:
 
 - **Daily:** CronJob [`abastevo-daily-backup`](../../infra/k8s/staging/daily-backup-cronjob.yaml)
   runs at 02:37 America/Cuiaba, before the registry sync. It writes
-  `pg_dump -Fc` of the database (owner DSN) and a tar of the private media
+  `pg_dump -Fc` of the database (owner DSN, without the account export documents
+  of `account_export_chunks`, which live 24 hours, once the live CronJob is
+  [up to date](#before-turning-the-account-export-on)) and a tar of the private media
   hostPath into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
   dump with `pg_restore --list` and the tar with `tar -t`, writes and verifies
   `SHA256SUMS`, and only then renames it to `daily-<ts>`. Retention runs only
@@ -65,6 +67,35 @@ Provisioning, once, as root on the host: `install -d -m 0700
 `PRIVATE_MEDIA_PATH` in a render file outside Git (mode 600), then render and
 apply only this manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
 run it once with `kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup <name>`.
+
+### Before turning the account export on
+
+Both dump commands leave `account_export_chunks` out only in the files of this
+repository. A release changes images, not them. Before setting
+`ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`, on both servers, as root, from a checkout
+of the released commit:
+
+1. Install the agent's adapter, under its lock:
+   `flock /var/lib/abastevo-deploy/agent.lock install -m 0644 infra/deploy/agent/runtime/k8s.sh /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh`
+2. Render `daily-backup-cronjob.yaml` alone
+   ([render](../../infra/k8s/staging/README.md#render-and-compare)) into
+   `daily-backup.yaml` and apply it. The manifest says `"suspend": false`, but
+   the CronJobs of a [follower](two-servers.md) stay suspended, so on the
+   follower change the rendered file first, then apply and check:
+
+   ```sh
+   sed -i 's/"suspend": false/"suspend": true/' daily-backup.yaml
+   kubectl apply -f daily-backup.yaml
+   kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o jsonpath='{.spec.suspend}'  # true
+   ```
+
+3. Check both; each must print a number above zero:
+   `kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o yaml | grep -c account_export_chunks`
+   and
+   `grep -c account_export_chunks /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh`
+
+The dump flag works on a database without that table, so this can be done at
+any time.
 
 Restore a daily copy: `sha256sum --check SHA256SUMS` in its directory, then
 `pg_restore` `db.dump` into an isolated database first

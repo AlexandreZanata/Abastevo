@@ -148,7 +148,9 @@ WHERE account_id = sqlc.arg(account_id)::uuid AND coin_week = sqlc.arg(coin_week
 -- joined when the receipt was issued and did not leave since (B-BR-COIN-01).
 -- The receipt of the development preview is not an on-site capture. A review
 -- ends when the evidence cleanup starts to delete the photo, whose life begins
--- with the upload and not with the receipt (B-BR-COIN-11).
+-- with the upload and not with the receipt (B-BR-COIN-11). An identity that was
+-- another account's when the receipt was issued pays nobody: the binding of
+-- today does not say who took the photo. The audit holds whole seconds.
 SELECT o.photo_capture_id AS capture_id, o.station_id, m.account_id,
        COALESCE(c.presence_band, 'UNKNOWN')::text AS presence,
        (c.camera_expires_at = c.issued_at + interval '10 minutes')::boolean AS external_camera,
@@ -164,7 +166,10 @@ JOIN account_contributor_bindings b ON b.contributor_id = i.id::text
 JOIN coin_accounts m ON m.account_id = b.account_id
 WHERE o.id = sqlc.arg(observation_id)::uuid
   AND c.policy_version <> 'photo-capture-ui-test-v1'
-  AND c.issued_at >= m.joined_at AND m.left_at IS NULL;
+  AND c.issued_at >= m.joined_at AND m.left_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM account_binding_audit h
+      WHERE h.contributor_id = b.contributor_id AND h.account_id <> b.account_id
+        AND h.occurred_at + interval '1 second' > c.issued_at);
 
 -- name: InsertVisit :execrows
 INSERT INTO coin_visits (id, account_id, capture_id, station_id, received_at, coin_day, coin_week, presence,

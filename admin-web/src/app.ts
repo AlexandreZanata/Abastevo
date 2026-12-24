@@ -94,6 +94,7 @@ const ROUTE_NEEDS: Record<string, string | string[]> = {
 const SECTION_NEEDS: Record<string, string> = {
   'grant-section': 'accounts.benefits',
   'roles-section': 'accounts.badges',
+  'name-section': 'accounts.names',
   'link-section': 'contributors.manage',
   'visibility-section': 'contributors.manage',
   'forum-create-section': 'forum.publish',
@@ -133,6 +134,19 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
 function navigate(path: string): void {
   window.history.pushState({}, '', path);
   route();
+}
+
+// The owner may change the roles of a person whose panel is open. Each page
+// asks again, so the menu follows on the next click (B-BR-BO-52).
+async function followRoles(): Promise<void> {
+  try {
+    const { owner, permissions } = await api.whoami();
+    if (!api.hasSession() || permissions.join() === access.permissions.join()) return;
+    access = { owner, permissions };
+    route();
+  } catch {
+    // The page that opened says what failed.
+  }
 }
 
 function goLogin(): void {
@@ -199,6 +213,7 @@ function route(): void {
   if (api.hasSession() && !opens(window.location.pathname)) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
   }
+  if (api.hasSession() && !access.owner) void followRoles();
   const path = window.location.pathname;
   const simple = api.hasSession() ? SIMPLE_VIEWS[path] : undefined;
   if (simple !== undefined) {

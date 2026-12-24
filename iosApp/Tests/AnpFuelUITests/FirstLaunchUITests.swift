@@ -966,6 +966,152 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Abastevo Coins for a member: Community, the missions map, the wallet with an exchange, the ranking of the month,
+    /// the guardian of a station and what a sent price says. Everything is invented and no server takes part.
+    @MainActor
+    func testCoinsForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchWithRecords(prefix: "moedas", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestCoins"])
+        tabButton("community", in: app).tap()
+        let hero = app.buttons["coins.hero.contribute"].firstMatch
+        XCTAssertTrue(hero.waitForExistence(timeout: 20), "Community must open with the nearest mission")
+        XCTAssertTrue(missionAmount(in: app).exists)
+        captureWithScroll(app, "community", parts: 2)
+
+        let map = app.buttons["coins.missions.map"].firstMatch
+        reach(map, in: app)
+        map.tap()
+        XCTAssertTrue(app.buttons["coins.map.contribute"].firstMatch.waitForExistence(timeout: 20))
+        capture(app, "map")
+        back(in: app)
+
+        let tile = app.buttons["coins.tile"].firstMatch
+        reach(tile, in: app)
+        tile.tap()
+        let exchange = app.buttons["coins.exchange"].firstMatch
+        XCTAssertTrue(exchange.waitForExistence(timeout: 10), "The wallet must offer the exchange")
+        captureWithScroll(app, "wallet", parts: 3)
+        reach(exchange, in: app)
+        exchange.tap()
+        let confirm = app.alerts.buttons[text("android.coins_exchange_confirm")].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Coins are never spent without a question")
+        capture(app, "wallet-question")
+        confirm.tap()
+        XCTAssertTrue(exchange.waitForNonExistence(timeout: 10), "20 coins are not enough for another exchange")
+        capture(app, "wallet-after")
+        back(in: app)
+
+        let ranking = app.buttons["coins.ranking"].firstMatch
+        reach(ranking, in: app)
+        ranking.tap()
+        XCTAssertTrue(app.buttons[text("android.drivers_mine")].firstMatch.waitForExistence(timeout: 10))
+        captureWithScroll(app, "ranking", parts: 2)
+        app.buttons[text("android.feed_close")].firstMatch.tap()
+
+        let guardian = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Posto Exemplo Centro")).firstMatch
+        XCTAssertTrue(guardian.waitForExistence(timeout: 10))
+        try sendPriceForCoins(in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// What a mission is worth, as VoiceOver reads it. These tests run in Portuguese.
+    @MainActor
+    private func missionAmount(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "vale 20 moedas")).firstMatch
+    }
+
+    /// Types one price for the nearest mission. The answer comes after the page was left, so Community tells it.
+    @MainActor
+    private func sendPriceForCoins(in app: XCUIApplication) throws {
+        let hero = app.buttons["coins.hero.contribute"].firstMatch
+        reach(hero, in: app)
+        hero.tap()
+        let ways = app.buttons["other-ways"].firstMatch
+        XCTAssertTrue(ways.waitForExistence(timeout: 10), "The station of the mission is already chosen")
+        reach(ways, in: app)
+        ways.tap()
+        let type = app.buttons[text("capture.type_prices")].firstMatch
+        XCTAssertTrue(type.waitForExistence(timeout: 5))
+        type.tap()
+        let price = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH %@", "price-")).firstMatch
+        XCTAssertTrue(price.waitForExistence(timeout: 10))
+        reach(price, in: app)
+        price.tap()
+        // The field keeps what is typed, as on Android: without the comma this is six thousand reais, which is refused.
+        price.typeText("6,199")
+        app.swipeDown()
+        let send = app.buttons["send-prices"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        send.tap()
+        // The usual message waits a moment for the answer of the server, which never comes here.
+        let leave = app.alerts.buttons[text("android.capture_back_community")].firstMatch
+        XCTAssertTrue(leave.waitForExistence(timeout: 30), "The usual message must tell that the price is kept")
+        leave.tap()
+        let done = app.buttons["coins.sent.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 30), "Community must tell what the price did")
+        captureWithScroll(app, "price-sent", parts: 1)
+        app.buttons["coins.sent.next"].firstMatch.tap()
+        XCTAssertTrue(app.buttons[text("android.coins_next_go")].firstMatch.waitForExistence(timeout: 20))
+        capture(app, "map-sent")
+    }
+
+    /// Joining from the invitation with its rules, the missions of a day that is full, then the wallet that only shows
+    /// while the program is off.
+    @MainActor
+    func testCoinsInvitationAndPauseForVisualReview() throws {
+        continueAfterFailure = true
+        let invited = try launchWithRecords(prefix: "convite", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestCoinsInvite"])
+        tabButton("community", in: invited).tap()
+        let pill = invited.buttons["coins.pill"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 20))
+        capture(invited, "community")
+        pill.tap()
+        let join = invited.buttons["coins.join"].firstMatch
+        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        capture(invited, "join")
+        let rules = invited.buttons[text("android.coins_see_rules")].firstMatch
+        reach(rules, in: invited)
+        rules.tap()
+        let understood = invited.buttons[text("android.coins_rules_close")].firstMatch
+        XCTAssertTrue(invited.staticTexts[text("android.coins_rules_worth_title")].firstMatch.waitForExistence(timeout: 5))
+        capture(invited, "rules")
+        reach(understood, in: invited)
+        understood.tap()
+        XCTAssertTrue(understood.waitForNonExistence(timeout: 5))
+        reach(join, in: invited)
+        join.tap()
+        // The system asks for the location before the joining, and "no" still joins (B-BR-COIN-01). It asks only once, so
+        // a simulator that answered before goes on without the question.
+        dismissSystemAlert(within: 10)
+        XCTAssertTrue(
+            invited.staticTexts[text("android.coins_balance_label")].firstMatch.waitForExistence(timeout: 10),
+            "Joining must open the wallet, whatever the answer about the location"
+        )
+        capture(invited, "wallet-new")
+
+        let full = try launchWithRecords(prefix: "dia-cheio", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestCoinsFullDay"])
+        tabButton("community", in: full).tap()
+        XCTAssertTrue(full.buttons["coins.hero.contribute"].firstMatch.waitForExistence(timeout: 20), "The station still needs its price")
+        XCTAssertFalse(missionAmount(in: full).exists, "No amount is promised when the day is full")
+        captureWithScroll(full, "community", parts: 2)
+        let map = full.buttons["coins.missions.map"].firstMatch
+        reach(map, in: full)
+        map.tap()
+        XCTAssertTrue(full.buttons["coins.map.contribute"].firstMatch.waitForExistence(timeout: 20))
+        capture(full, "map")
+
+        let paused = try launchWithRecords(prefix: "pausa", extra: ["-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestCoinsPaused"])
+        tabButton("community", in: paused).tap()
+        let row = paused.buttons["coins.paused"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        XCTAssertFalse(paused.buttons["coins.pill"].firstMatch.exists, "The header is the usual one while the program is off")
+        capture(paused, "community")
+        row.tap()
+        XCTAssertTrue(paused.staticTexts[text("android.coins_balance_label")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(paused.buttons["coins.exchange"].firstMatch.exists, "Nothing is exchanged while the program is off")
+        captureWithScroll(paused, "wallet", parts: 2)
+    }
+
     /// The closed calculator, then the calculator, the tolls of a route and one toll, all from invented roads.
     @MainActor
     func testRoadCostPagesForVisualReview() throws {
@@ -1795,7 +1941,11 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     private func tabButton(_ key: String, in app: XCUIApplication) -> XCUIElement {
         let matches = app.buttons.matching(identifier: text("android.nav_\(key)"))
-        return matches.allElementsBoundByIndex.max { $0.frame.midY < $1.frame.midY } ?? matches.firstMatch
+        // A button that leaves the screen after the list was read has no frame, and asking for it fails the test.
+        let placed = matches.allElementsBoundByIndex.compactMap { button in
+            (try? button.snapshot()).map { (button: button, middle: $0.frame.midY) }
+        }
+        return placed.max { $0.middle < $1.middle }?.button ?? matches.firstMatch
     }
 
     @MainActor

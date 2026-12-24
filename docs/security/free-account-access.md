@@ -8,7 +8,7 @@ A02: Email codes are short-lived, single-use, hashed at rest with bounded attemp
 
 A03: Google/Apple use established OIDC flows, system browser/native supported integration and PKCE where applicable. Backend verifies issuer, audience, signature/JWKS, expiry, nonce and replay; client identity flags are untrusted. Apple relay emails are supported. Do not merge accounts solely by equal email without authenticated linking proof. Provider key rotation, revoked grants, wrong-client tokens and unavailable providers get tests.
 
-A04: Bind account to device contributor key only with fresh account reauthentication and key proof. Recovery cannot transfer another contributor's observations/reputation. Sessions are short-lived with rotating/revocable refresh families; logout, lost device, email/provider change and deletion invalidate appropriate access. Native secure storage stays behind ports. An explicitly confirmed public name replaces the alias in public author projections. The recovery address, its hint and provider identity are private. No tenant model.
+A04: Bind account to device contributor key only with fresh account reauthentication and key proof. Recovery cannot transfer another contributor's observations/reputation. Sessions are short-lived with rotating/revocable refresh families; logout, lost device, email/provider change and deletion invalidate appropriate access. Every removed binding, by unbind or by account deletion, is audited as `unbind` in the same transaction. Native secure storage stays behind ports. An explicitly confirmed public name replaces the alias in public author projections. The recovery address, its hint and provider identity are private. No tenant model.
 
 A05: FREE access includes registration and social participation. Future paid entitlements buy explicitly validated hosted benefits and never trust. Server roles control moderation; device/app signing proof remains required by the applicable write contract. Export/erasure covers account subjects, linked keys, social revisions/votes and replicas/deletion ledger without leaking identity.
 
@@ -63,6 +63,8 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
   consumption after a correct code. Wrong guesses against a suspended
   account keep the generic verdict and use the same attempt budget as other
   guesses. Deleted accounts have no bound address or public display name.
+- A moderator can remove a public name ([backoffice](../product/backoffice.md),
+  B-BR-BO-45). The alias shows again and the person may choose another name.
 - An active session can change the public name. Adding or replacing the
   single recovery address requires a login family at most 600 seconds old
   and a valid email code. A bound address owned by another account cannot
@@ -298,6 +300,73 @@ never to make a failing test pass. Executable mirror:
 - Versioning: new account routes and fields are additive. The old email
   login route has an explicit retirement verdict. Legacy key sign-up and
   existing provider linking remain compatible.
+
+## Server account data export (B-BR-EXP-01…11 / BUC-A04)
+
+The server can produce one JSON document with the data of one account (LGPD
+access right). It is off unless `ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`; while
+off, the routes do not exist. Before turning it on, the backup commands of both
+servers must be
+[updated by hand](../operations/backup.md#before-turning-the-account-export-on).
+The signed contributor export of BUC-007
+(`privacy_requests`) is a separate record and does not change.
+
+- **EXP-01** Request, status and download need a live account session
+  (`family_id`, `access_token`). The owner always comes from the session. A
+  missing export and another account's export give the same `404`.
+- **EXP-02** An account has at most one open (`REQUESTED`) export. A request
+  while one is open returns it. A request open for more than one hour is
+  `FAILED`: the status says so from then on, it is not built any more and it no
+  longer blocks a new one.
+- **EXP-03** An account can create at most 3 exports in any 24 hours (`429
+  account.export-limit`, `Retry-After`). One that the server failed does not
+  count; one that the person's own erasure cancelled does (EXP-06). Downloads have their own allowance.
+- **EXP-04** A worker job builds the document in pages and stores it in parts.
+  Memory does not grow with the size of the account.
+- **EXP-05** A ready document can be downloaded for 24 hours, then `410`. A
+  newer ready export removes the bytes of the older ones. The daily retention
+  run removes expired bytes, fails abandoned builds and removes request rows
+  older than 30 days.
+- **EXP-06** Deleting the account removes its export requests and bytes in the
+  same transaction. A build that is running then writes nothing more.
+  Erasing all ledger data, all alerts, a whole cloud dataset or all cloud data,
+  and asking for the erasure of a contributor identity, do the same to
+  the documents already made in that transaction: a ready one answers `410` and
+  its bytes are removed, an open one is `FAILED` and counts for EXP-03. The end
+  of the identity's erasure does it again, for a document made in between. Both
+  reach the account that holds the identity and, for what it asked for before it
+  let the identity go, each earlier holder. This
+  also happens with the switch off. A single cloud record erased stays in a
+  ready copy for its 24 hours.
+- **EXP-07** Every answer is `no-store`.
+- **EXP-08** Sections: `profile`, `sign_in_methods`, `contributor_links`,
+  `forum`, `ledger`, `cloud`, `subscription`, `alerts`, `coins`. Every query
+  filters by the owner. Fields are listed one by one. A contributor identity that another
+  account also held gives only the observations received since this account
+  took it over: its first bind at or after the last release by another account
+  (unbind or account deletion), and never earlier than one second after that
+  account's last entry, because the audit holds whole seconds. Where an earlier
+  holder has no recorded release, only what arrived since this account's latest
+  bind is certain. Such an identity shows neither its first day nor its trust.
+  What it sent between two holders is in nobody's document. If no other account
+  ever held the identity, what it sent before the first bind counts as this
+  account's.
+  `coins` gives what the program keeps about the account
+  ([B-BR-COIN-20](../product/community/coins.md)): the membership with the
+  balance, the time each installation was first seen, the ledger and the visits
+  with their location band, with no installation digest, review flag or
+  reviewer. The Premium end earned with coins is in `subscription`.
+- **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
+  provider grants, push tokens, purchase tokens, key fingerprints, private
+  object keys, precise location and the data of other people.
+- **EXP-10** Each list holds at most 20 000 entries and the document at most
+  32 MiB. A list cut by a limit is named in `capped`. Data the document does
+  not carry is named in `not_included` and can be asked from support.
+- **EXP-11** A download is not cut by the request time limit: a write may wait
+  up to 2 minutes for the client, enough to drain a full send buffer on a slow
+  link, and each part is read within 10 seconds. If the bytes are removed or the account is deleted
+  meanwhile, the answer ends shorter than its declared length, so it is never
+  taken for a complete document.
 
 ## Native iOS account data export
 

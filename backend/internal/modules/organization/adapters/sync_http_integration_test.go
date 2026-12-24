@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgquota"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type syncHTTPClock struct{}
@@ -252,35 +254,42 @@ type syncHTTPFixtureState struct {
 func syncHTTPFixture(t *testing.T) syncHTTPFixtureState {
 	t.Helper()
 	fx := syncFixture(t)
+	return syncHTTPFixtureOn(t, fx, fx.f.Runtime)
+}
+
+// syncHTTPFixtureOn serves the signed intake from the given pool, for a test
+// that must order the server's connections against another writer.
+func syncHTTPFixtureOn(t *testing.T, fx syncFixtureState, pool *pgxpool.Pool) syncHTTPFixtureState {
+	t.Helper()
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 	var super, bypass bool
-	if err := fx.f.Runtime.QueryRow(t.Context(), `SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`).Scan(&super, &bypass); err != nil || super || bypass {
+	if err := pool.QueryRow(t.Context(), `SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`).Scan(&super, &bypass); err != nil || super || bypass {
 		t.Fatal("signed intake runtime must be ordinary", err)
 	}
 	consumers := map[string]eventpg.Effect{syncTestConsumer: func(ctx context.Context, scope kernel.OrgScope, tx pgx.Tx, value event.Event) error {
 		_, err := tx.Exec(ctx, `INSERT INTO org_sync_test_followups(org_id,operation_id,event_name)VALUES($1,$2,$3)`, scope.OrgID().String(), value.ID, value.Name)
 		return err
 	}}
-	_, followup, err := enterprisesuite.IntakeEvents(fx.f.Runtime, consumers)
+	_, followup, err := enterprisesuite.IntakeEvents(pool, consumers)
 	if err != nil || followup == nil {
 		t.Fatal("actual intake follow-up registration", err)
 	}
 	accounts := *fx.accounts
-	accounts.Store, accounts.Clock = accountpg.NewPGStore(fx.f.Runtime), syncHTTPClock{}
+	accounts.Store, accounts.Clock = accountpg.NewPGStore(pool), syncHTTPClock{}
 	quota := identity.OperationQuota{Limit: 2000, Window: time.Hour}
 	budget := orgquota.TransportDefinition{Class: "validation.intake", Organization: quota, Account: quota, Device: quota,
 		Rationale: "Explicit synthetic HTTP acceptance only:2000 operations/hour exceeds this named test's bounded attempts; no production default."}
 	router := chi.NewRouter()
 	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin,
-		CursorSecret: bytes.Repeat([]byte{93}, 32), Pool: fx.f.Runtime, Accounts: &accounts,
+		CursorSecret: bytes.Repeat([]byte{93}, 32), Pool: pool, Accounts: &accounts,
 		IntakeHandlers: []syncapp.Handler{fx.handler}, IntakeBudget: &budget, IntakePlans: fx.config.Plans, IntakeConsumers: consumers}); err != nil {
 		t.Fatal(err)
 	}
 	return syncHTTPFixtureState{syncFixtureState: fx, router: router,
 		path: "/v1/orgs/" + fx.scope.OrgID().String() + "/sync/operations",
-		dispatcher: jobs.Dispatcher{Queue: jobs.NewQueue(fx.f.Runtime), Handlers: map[string]jobs.Handler{followup.Kind(): followup},
+		dispatcher: jobs.Dispatcher{Queue: jobs.NewQueue(pool), Handlers: map[string]jobs.Handler{followup.Kind(): followup},
 			Kind: followup.Kind(), WorkerID: "synthetic-sync-http", RetryDelay: time.Microsecond}}
 }
 
@@ -428,13 +437,37 @@ func TestOrganizationSyncActualSignedIndependentRecoveryAndQueue(t *testing.T) {
 }
 
 func TestOrganizationSyncLateSourceDenialWithholdsCommittedPrefix(t *testing.T) {
-	fx := syncHTTPFixture(t)
+	base := syncFixture(t)
+	var waiting atomic.Bool
+	var revocation error // Read only after revoked is closed.
+	revoked := make(chan struct{})
+	// The first commit only unblocks the revocation. The server may check the
+	// source again before the revocation commits, and then its 200 is right. So
+	// the server gets its next connection only after the revocation committed.
+	config := base.f.Runtime.Config()
+	config.PrepareConn = func(acquire context.Context, _ *pgx.Conn) (bool, error) {
+		if !waiting.Load() {
+			return true, nil
+		}
+		select {
+		case <-revoked:
+			return true, revocation
+		case <-acquire.Done():
+			return true, acquire.Err()
+		}
+	}
+	pool, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	fx := syncHTTPFixtureOn(t, base, pool)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	done := make(chan error, 1)
 	fx.handler.afterApply = func(context.Context, syncapp.DBTX) error {
 		go func() {
-			done <- accountpg.NewPGStore(fx.f.Runtime).RevokeFamily(ctx, fx.source.Actor.FamilyID, time.Now().Unix())
+			defer close(revoked)
+			revocation = accountpg.NewPGStore(fx.f.Runtime).RevokeFamily(ctx, fx.source.Actor.FamilyID, time.Now().Unix())
 		}()
 		ticker := time.NewTicker(10 * time.Millisecond)
 		defer ticker.Stop()
@@ -442,9 +475,9 @@ func TestOrganizationSyncLateSourceDenialWithholdsCommittedPrefix(t *testing.T) 
 			select {
 			case <-ctx.Done():
 				return errors.New("synthetic source revocation wait was not observed")
-			case err := <-done:
-				if err != nil {
-					return err
+			case <-revoked:
+				if revocation != nil {
+					return revocation
 				}
 				return errors.New("source revocation bypassed retained source locks")
 			case <-ticker.C:
@@ -453,6 +486,7 @@ func TestOrganizationSyncLateSourceDenialWithholdsCommittedPrefix(t *testing.T) 
 					return err
 				}
 				if blocked {
+					waiting.Store(true)
 					return nil
 				}
 			}
@@ -462,9 +496,9 @@ func TestOrganizationSyncLateSourceDenialWithholdsCommittedPrefix(t *testing.T) 
 	unknown := syncHTTPOperation(t, fx.deviceFixtureState, fx.source.EnrollmentID, nil)
 	syncHTTPCall(t, fx, http.StatusUnauthorized, accepted, unknown)
 	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal("actual source revocation", err)
+	case <-revoked:
+		if revocation != nil {
+			t.Fatal("actual source revocation", revocation)
 		}
 	case <-ctx.Done():
 		t.Fatal("actual source revocation did not complete")

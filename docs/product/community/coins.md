@@ -25,7 +25,7 @@ moderation decision or a ranking. The program is off until
 | Visit | Coins |
 |---|---:|
 | The station had no community price in the last 7 days | 20 |
-| A price changed, or the last one for that fuel is more than 24 hours old | 10 |
+| A price changed, or the station had no price for that fuel in the last 24 hours | 10 |
 | First independent confirmation: same price, another account, own photo | 5 |
 | Anything else, including a tap on "confirm" without a photo | 0 |
 
@@ -40,7 +40,15 @@ moderation decision or a ranking. The program is off until
   once and keeps the balance: a price that is validated after leaving makes no
   visit, also when its receipt is older, while a visit already recorded still
   finishes. Joining again starts a new period: only a receipt issued in the
-  current period can become a visit.
+  current period can become a visit. A receipt issued while another account held
+  the device identity pays nobody.
+  The complete terms are the public page
+  [`/regulamento-abastevo-coins/`](../../../landing/static/regulamento-abastevo-coins/index.html),
+  in Portuguese, linked from the joining screen, the rules inside the app and
+  the general terms of use. The page, the server and the app name one version,
+  and [a test](../../../landing/tests/coins-terms.test.mjs) compares every number
+  of the page and of the app's rules with the policy. A text that changes a
+  rule needs a new version in the three places.
 - **B-BR-COIN-02 — One account per installation.** Joining sends a random
   installation identifier that the app creates for this program and shares
   between the accounts of that phone. The server keeps only its SHA-256 digest.
@@ -172,11 +180,13 @@ moderation decision or a ranking. The program is off until
 
 - **B-BR-COIN-18 — Trust and freedom.** Coins, joining, leaving and exchanging
   never change trust, validation, consensus, moderation or any ranking, and no
-  free feature needs them.
+  free feature needs them. Outside the program, its review and the Premium it
+  pays for, only the account's own data export reads them (B-BR-COIN-20).
 - **B-BR-COIN-19 — Off by default.** With `ANPFUEL_COINS_ENABLED` unset or
   false, the wallet answers `enabled: false`, join and exchange answer `503
   coins.off`, no band is stored and no visit is created. Turning the program off
-  stops new visits; visits already pending still finish and the balance stays.
+  stops new visits; visits already pending, and one of an earlier price that is
+  still being recorded, finish and the balance stays.
   The app then shows nothing about coins, except to who has a balance, pending
   coins or a membership: one quiet row of Comunidade opens the wallet, where the
   balance and the movements can be read, exchanges are paused and the person can
@@ -184,8 +194,9 @@ moderation decision or a ranking. The program is off until
   [all-time one](public-drivers.md) in the app.
   The API and the worker need the same value, on
   [both servers](../../operations/two-servers.md#settings-of-each-server).
-  The owner turns it on after the privacy policy, the Play Data safety form and
-  the program terms describe it.
+  The owner turns it on after the privacy policy, the
+  [Play Data safety form](../../store/coins-store-answers.md) and the program
+  terms describe it.
 - **B-BR-COIN-20 — Retention and deletion.** A visit forgets its station and its
   receipt 90 days after it was made; the ledger keeps the amount and the time. A
   visit that still waits at that age closes with zero coins first (`expired`).
@@ -193,7 +204,9 @@ moderation decision or a ranking. The program is off until
   account's data export includes the membership, the balance, the ledger and the
   visits with their band, at most the latest 1,000 of each, and says when a list
   was cut. It leaves out the installation digest and the reasons of a review,
-  which would show how the sample of B-BR-COIN-10 is drawn.
+  which would show how the sample of B-BR-COIN-10 is drawn. The
+  [account data export](../../security/free-account-access.md#server-account-data-export-b-br-exp-0110--buc-a04)
+  carries the same program data and follows its own list limits (B-BR-EXP-10).
 
 ## Community reads
 
@@ -341,5 +354,11 @@ Reviews need the permission `coins.review`; account state and suspension need
 
 The visit is recorded inside the transaction that validates the price, in a
 savepoint. When it fails, the price is still validated and a `coins-visit` job
-of the same transaction records the visit later. A `coins-sweep` job every
-minute settles, releases and forgets up to 100 visits of each step.
+of the same transaction records the visit later. It tries for almost 20 hours,
+in the end once an hour, also when the program is switched off meanwhile. A
+fault should still be repaired soon: nobody can review a visit that is recorded
+after the time limit of its photo, and one flagged by B-BR-COIN-04, -05 or -06
+then closes with zero coins (B-BR-COIN-11). A driver who left, an account that is not active and a receipt
+already deleted give no visit. The log `coins.visit-recorded` says whether one was
+created. A `coins-sweep` job every minute settles, releases and forgets up to
+100 visits of each step.

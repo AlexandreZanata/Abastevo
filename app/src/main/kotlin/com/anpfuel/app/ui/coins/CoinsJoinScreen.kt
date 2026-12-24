@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sell
@@ -88,6 +89,7 @@ internal fun CoinsJoinContent(
     onParticipate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val terms = rememberCoinsTermsLink()
     var showRules by rememberSaveable { mutableStateOf(false) }
     if (showRules) CoinsRulesDialog(onDismiss = { showRules = false })
     AnpScaffold(
@@ -108,6 +110,14 @@ internal fun CoinsJoinContent(
                     JoinHero()
                     EarningRows()
                     TermsRows()
+                    EntryRowCard(
+                        Icons.Outlined.Description,
+                        stringResource(R.string.coins_terms),
+                        stringResource(R.string.coins_terms_hint),
+                        onClick = terms.open,
+                        onClickLabel = null,
+                    )
+                    terms.message?.let { NoticeCard(it, Modifier.liveRegionSemantics()) }
                 }
                 Column(Modifier.padding(top = AbastevoSpacing.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.error?.let { NoticeCard(stringResource(failureText(it)), Modifier.liveRegionSemantics()) }

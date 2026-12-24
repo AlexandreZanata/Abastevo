@@ -303,7 +303,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)"])
+        self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)"])
         self.assertIn("default_transaction_read_only = on",role)
 
     def test_daily_backup_cronjob_is_bounded_and_isolated(self):
@@ -359,6 +359,17 @@ class StagingManifests(unittest.TestCase):
             (backup/name/"SHA256SUMS").write_text("seed\n")
             names.append((age,name))
         return names
+
+    def test_backups_leave_out_account_export_documents(self):
+        # B-BR-EXP-05: a document promised for 24 hours is not kept in dumps.
+        flag="--exclude-table-data=public.account_export_chunks"
+        infra=Path(__file__).resolve().parents[2]
+        for name in ("k8s/staging/daily-backup-cronjob.yaml","scripts/backup.sh","deploy/agent/runtime/k8s.sh"):
+            dumps=[line for line in (infra/name).read_text().replace("\\n","\n").splitlines()
+                   if re.search(r"\bpg_dump\b.* -Fc",line)]
+            self.assertTrue(dumps,name)
+            for line in dumps:
+                self.assertIn(flag,line,name)
 
     def test_daily_backup_verifies_then_keeps_7_daily_and_4_sundays(self):
         with tempfile.TemporaryDirectory() as directory:

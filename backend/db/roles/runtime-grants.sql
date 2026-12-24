@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000393.
+-- Schema version: 000420.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -7,6 +7,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_contributor_binding
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_email_codes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_intents TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_requests TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_chunks TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_requests TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_admission_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_credentials TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_notifications TO :"runtime_role";
@@ -359,7 +361,8 @@ GRANT SELECT, INSERT ON TABLE public.org_reference_feed_entries TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_reference_feed_heads TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_reimbursement_entries TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_reimbursements TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.org_report_schedules TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_report_schedule_runs TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_report_schedules TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_retention_and_holds TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_role_assignments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_role_commands TO :"runtime_role";

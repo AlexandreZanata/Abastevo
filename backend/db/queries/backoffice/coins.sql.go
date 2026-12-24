@@ -198,6 +198,23 @@ func (q *Queries) CoinReviewPrices(ctx context.Context, captureID pgtype.UUID) (
 	return items, nil
 }
 
+const coinReviewTimes = `-- name: CoinReviewTimes :one
+SELECT min(review_deadline)::timestamptz AS first_photo_until, min(received_at)::timestamptz AS oldest_received_at
+FROM coin_visits WHERE review_state = 'WAITING' AND review_deadline > now()
+`
+
+type CoinReviewTimesRow struct {
+	FirstPhotoUntil  pgtype.Timestamptz `json:"first_photo_until"`
+	OldestReceivedAt pgtype.Timestamptz `json:"oldest_received_at"`
+}
+
+func (q *Queries) CoinReviewTimes(ctx context.Context) (CoinReviewTimesRow, error) {
+	row := q.db.QueryRow(ctx, coinReviewTimes)
+	var i CoinReviewTimesRow
+	err := row.Scan(&i.FirstPhotoUntil, &i.OldestReceivedAt)
+	return i, err
+}
+
 const coinReviews = `-- name: CoinReviews :many
 SELECT v.id, v.station_id, s.display_name, COALESCE(s.state, '')::text AS uf, v.received_at, v.review_deadline, v.coins, v.flags, v.presence
 FROM coin_visits v JOIN directory_stations s ON s.id = v.station_id
@@ -271,6 +288,20 @@ func (q *Queries) CoinTotals(ctx context.Context) (CoinTotalsRow, error) {
 	var i CoinTotalsRow
 	err := row.Scan(&i.Pending, &i.Credited, &i.Exchanged)
 	return i, err
+}
+
+const countDueCoinReviews = `-- name: CountDueCoinReviews :one
+SELECT count(*) FROM coin_visits
+WHERE review_state = 'WAITING' AND review_deadline > now() AND review_deadline <= $1::timestamptz
+`
+
+// Photos whose time ends before the given moment (B-BR-BO-50). The alert
+// evaluator runs it too, with a login that reads only these two columns.
+func (q *Queries) CountDueCoinReviews(ctx context.Context, dueBefore pgtype.Timestamptz) (int64, error) {
+	row := q.db.QueryRow(ctx, countDueCoinReviews, dueBefore)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countWaitingCoinReviews = `-- name: CountWaitingCoinReviews :one

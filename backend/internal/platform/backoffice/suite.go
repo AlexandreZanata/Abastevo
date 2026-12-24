@@ -1,7 +1,7 @@
 // Package backoffice composes the admin screens that cross modules: moderation
 // (B-BR-BO-20..23), station requests (B-BR-BO-30..37), the company list
-// (B-BR-EMP-686..689), the review of coin visits (B-BR-COIN-11, -13) and the
-// pending counts.
+// (B-BR-EMP-686..689), the public-name reset (B-BR-BO-45..49), the review of
+// coin visits (B-BR-COIN-11, -13) and the pending counts.
 // Permissions, sessions and audit belong to the admin module.
 package backoffice
 
@@ -43,6 +43,7 @@ func (s Suite) RegisterRoutes(router chi.Router) {
 	router.Group(func(r chi.Router) {
 		r.Use(s.Admin.AdminMiddleware()...)
 		s.registerModeration(r)
+		s.registerNames(r)
 		s.registerStations(r)
 		if s.Companies {
 			s.registerCompanies(r)
@@ -63,7 +64,7 @@ func (s Suite) Pending() []adminhttp.PendingWork {
 		{Area: "forum-comments", Need: admindomain.ForumComments, Count: count(q.CountPendingForumComments)},
 		{Area: "forum-agenda", Need: admindomain.ForumRead, Count: count(q.CountForumAgendaProblems)},
 		{Area: "pilots", Need: admindomain.CompaniesRead, Count: count(q.CountWaitingPilots)},
-		{Area: "coin-reviews", Need: admindomain.CoinsReview, Count: count(q.CountWaitingCoinReviews)},
+		{Area: "coin-reviews", Need: admindomain.CoinsReview, Count: count(q.CountWaitingCoinReviews), Due: count(dueCoinReviews(q))},
 	}
 }
 

@@ -211,7 +211,22 @@
           <div><dt>Assinatura na loja</dt><dd id="detail-paid" aria-describedby="subscription-note">—</dd></div>
         </dl>
         <p id="subscription-note" hidden>O status pode incluir testes e períodos gratuitos. Ele não comprova pagamento.</p>
+        <p id="name-success" role="status"></p>
       </section>
+      <div class="account-gate" id="name-section">
+      <section class="admin-card" id="name-panel" aria-labelledby="name-title" hidden>
+        <h2 id="name-title" data-find="redefinir nome ofensivo">Nome público</h2>
+        <p>Para um nome ofensivo ou que se passa por outra pessoa. As linhas públicas passam a mostrar o apelido. A conta não é avisada nem bloqueada e pode escolher outro nome.</p>
+        <form class="admin-form" id="name-form" method="post" action="#">
+          <label class="admin-control" for="name-reason">
+            Motivo (10 a 500 caracteres, sem repetir o nome)
+            <textarea id="name-reason" name="reason" rows="3" required></textarea>
+          </label>
+          <p id="name-error" class="error" role="alert"></p>
+          <button class="btn-dark" type="submit" id="name-reset">Redefinir nome público</button>
+        </form>
+      </section>
+      </div>
       <div class="account-gate" id="grant-section">
       <section class="admin-card" id="grant-panel" aria-labelledby="grants-title" hidden>
         <h2 id="grants-title" data-find="revogar premium">Histórico de benefícios</h2>
@@ -684,7 +699,9 @@
         <p class="lp-lead">Compare a foto de cada visita com os preços enviados. A foto que vence primeiro aparece primeiro.</p>
       </div>
       <section class="admin-card" id="coins-review-section" aria-labelledby="coins-queue-title" data-tab="Visitas" data-find="analisar foto placa aprovar recusar fraude fila moedas">
-        <h2 id="coins-queue-title" tabindex="-1">Visitas para analisar</h2>
+        <div class="admin-title"><h2 id="coins-queue-title" tabindex="-1">Visitas para analisar</h2><button class="admin-secondary" id="coins-queue-refresh" type="button">Atualizar fila</button></div>
+        <p id="coins-queue-summary"></p>
+        <p id="coins-queue-due" class="admin-badge" hidden></p>
         <p id="coins-queue-status" role="status"></p>
         <p id="coins-queue-error" class="error" role="alert"></p>
         <ul class="admin-list" id="coins-queue-list"></ul>
@@ -748,7 +765,7 @@
         <div class="admin-form" id="team-form"></div>
         <p id="team-form-error" class="error" role="alert"></p>
       </section>
-      <section class="admin-card" aria-labelledby="team-roles-title" data-tab="Cargos" data-find="permissão novo cargo arquivar">
+      <section class="admin-card" aria-labelledby="team-roles-title" data-tab="Cargos" data-find="permissão novo cargo arquivar pronto revisor fotos">
         <h2 id="team-roles-title">Cargos</h2>
         <p>Uma mudança no cargo vale no próximo clique de quem o tem.</p>
         <ul class="admin-list" id="team-roles"></ul>

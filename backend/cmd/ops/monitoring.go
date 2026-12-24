@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	qviews "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/backoffice"
 	qorg "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/backoffice"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -164,6 +166,17 @@ func monitoringEval(m monitoringArgs) error {
 				return false, "", err
 			}
 			return waiting > 0, fmt.Sprintf("waiting=%d", waiting), nil
+		}),
+	}, alerts.Rule{
+		// The last rule, so that a login without the newer grant blinds no other.
+		Name: "coin_reviews_due", Severity: alerts.SeverityWarning,
+		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
+			soon := pgtype.Timestamptz{Time: time.Now().Add(backoffice.CoinReviewDue), Valid: true}
+			due, err := qviews.New(pool.Underlying()).CountDueCoinReviews(ctx, soon)
+			if err != nil {
+				return false, "", err
+			}
+			return due > 0, fmt.Sprintf("due=%d", due), nil
 		}),
 	})
 

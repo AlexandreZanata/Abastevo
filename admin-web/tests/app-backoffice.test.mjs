@@ -220,6 +220,119 @@ test('the owner creates a role and an invitation that is shown once', async () =
   assert.equal(page.byId('team-invited').hidden, true);
 });
 
+// BO-52: the owner hands the photos over without knowing the permissions.
+const usage = { id: id(1), name: 'Uso', permissions: ['usage.read'], revision: 1, people: 1, updated_at: '2026-12-22T12:00:00Z' };
+const ana = { id: id(2), name: 'Ana', state: 'ACTIVE', role_ids: [usage.id], account_id: id(5), revision: 2, invite_expires_at: null, access_until: '2099-01-10T02:59:59Z', created_at: '', activated_at: null, last_login_at: null };
+const REVIEWER = { name: 'Revisor de fotos', permissions: ['coins.review'] };
+
+// Keeps the team as the server would, so a lost answer can be tried again.
+async function openTeam({ refuse = () => null, permissions = ['coins.review', 'coins.manage', 'usage.read'] } = {}) {
+  const team = { permissions, roles: [usage], members: [ana] };
+  const sent = [];
+  const page = await open('/admin/team/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, team);
+    const body = JSON.parse(init.body);
+    sent.push([input, body, init.headers['Idempotency-Key']]);
+    const refusal = refuse(input, sent);
+    if (refusal !== null) return refusal;
+    if (input.endsWith('/roles')) {
+      team.roles = [...team.roles, { ...usage, id: id(9), name: body.name, permissions: body.permissions, people: 0 }];
+      return jsonResponse(201, { id: id(9), revision: 1 });
+    }
+    if (input.endsWith('/members')) return jsonResponse(201, { member_id: id(3), expires_at: '2026-12-25T12:00:00Z', invitation: 'abv_invite_once' });
+    team.members = [{ ...ana, role_ids: body.role_ids, revision: body.revision + 1 }];
+    return jsonResponse(200, { id: ana.id, revision: body.revision + 1 });
+  });
+  const form = page.byId('team-form');
+  const box = (label) => form.querySelectorAll('label').find((l) => l.textContent.startsWith(label)).querySelector('input');
+  return { page, sent, form, box, reason: (text) => { form.querySelector('[id="team-reason"]').value = text; } };
+}
+
+test('one click creates the ready role for photo reviewers, and only when it is missing', async () => {
+  const { page, sent } = await openTeam();
+  const roles = page.byId('team-roles');
+  assert.match(roles.textContent, /Revisor de fotos.*Cargo pronto.*visitas com moedas.*decide/s);
+  await press(roles, 'Criar “Revisor de fotos”');
+  assert.deepEqual(sent.map(([path, body]) => [path, body.name, body.permissions]), [['/v1/admin/team/roles', REVIEWER.name, REVIEWER.permissions]]);
+  assert.ok(sent[0][1].reason.length >= 10);
+  assert.doesNotMatch(roles.textContent, /Cargo pronto/);
+  assert.match(page.byId('team-status').textContent, /^Cargo criado\./);
+});
+
+test('a server without the coin permission offers no role that it would refuse', async () => {
+  const { page } = await openTeam({ permissions: ['usage.read'] });
+  assert.doesNotMatch(page.byId('team-roles').textContent, /Revisor de fotos/);
+});
+
+test('a new person gets the ready role in the same form, and a lost answer makes neither twice', async () => {
+  let lost = true;
+  const { page, sent, form, box, reason } = await openTeam({ refuse: (input) => {
+    if (!input.endsWith('/members') || !lost) return null;
+    lost = false;
+    throw new TypeError('network');
+  } });
+  await press(page.byId('team-actions'), 'Convidar pessoa');
+  form.querySelector('[id="team-name"]').value = 'Rita';
+  box('Revisor de fotos').checked = true;
+  reason('Vai conferir as fotos todo dia');
+  await press(form, 'Criar convite');
+  assert.match(page.byId('team-error').textContent, /Falha de rede/);
+  await press(form, 'Criar convite');
+  const paths = sent.map(([path]) => path.replace('/v1/admin/team/', ''));
+  assert.deepEqual(paths, ['roles', 'members', 'members'], 'the role is created once');
+  assert.deepEqual(sent[1], sent[2], 'the same invitation, with the same operation');
+  assert.deepEqual(sent[2][1].role_ids, [id(9)]);
+  assert.equal(page.byId('team-invitation').value, 'abv_invite_once');
+});
+
+test('the roles of a person who already works here change in one short form and nothing else does', async () => {
+  const { page, sent, form, box, reason } = await openTeam();
+  await press(page.byId('team-members'), 'Mudar cargos');
+  assert.equal(page.byId('team-editor-title').textContent, 'Cargos de Ana');
+  assert.equal(form.querySelector('[id="team-name"]'), null);
+  assert.equal(box('Uso').checked, true);
+  box('Revisor de fotos').checked = true;
+  await press(form, 'Salvar cargos');
+  assert.match(page.byId('team-form-error').textContent, /10 a 500/);
+  assert.equal(sent.length, 0);
+  reason('Também vai conferir as fotos');
+  await press(form, 'Salvar cargos');
+  const same = { name: 'Ana', account_id: ana.account_id, access_until: ana.access_until };
+  assert.deepEqual(sent[1].slice(0, 2), [`/v1/admin/team/members/${ana.id}/edit`, { ...same, role_ids: [usage.id, id(9)], reason: 'Também vai conferir as fotos', revision: 2 }]);
+  assert.match(page.byId('team-status').textContent, /próximo clique/);
+  assert.match(page.byId('team-members').textContent, /Uso, Revisor de fotos/);
+
+  await press(page.byId('team-members'), 'Mudar cargos');
+  box('Revisor de fotos').checked = false;
+  reason('Outra pessoa assumiu as fotos');
+  await press(form, 'Salvar cargos');
+  assert.deepEqual(sent[2][1], { ...same, role_ids: [usage.id], reason: 'Outra pessoa assumiu as fotos', revision: 3 });
+  assert.equal(sent.length, 3);
+});
+
+// BO-52: the server follows the roles at once, and so does the open panel.
+test('a role given or taken while the panel is open reaches the menu on the next click', async () => {
+  const who = { owner: false, member_name: 'Ana', permissions: ['usage.read'] };
+  const page = await open('/admin/overview/', () => jsonResponse(200, { items: [], next_cursor: '', days: [] }), { who, background: ['/v1/admin/usage', '/v1/admin/coins'] });
+  const link = page.document.createElement('a');
+  link.setAttribute('data-route', '/admin/coins/');
+  page.byId('main-nav').appendChild(link);
+  const go = async (path) => { page.window.popTo(path); await settle(); };
+  await go('/admin/usage/');
+  assert.equal(link.hidden, true);
+  who.permissions = ['usage.read', 'coins.review'];
+  await go('/admin/overview/');
+  assert.equal(link.hidden, false);
+  await go('/admin/coins/');
+  assert.equal(page.byId('view-coins').hidden, false);
+  who.permissions = ['usage.read'];
+  await go('/admin/usage/');
+  assert.equal(link.hidden, true);
+  await go('/admin/coins/');
+  assert.equal(page.window.location.pathname, '/admin/overview/');
+  assert.equal(page.byId('view-coins').hidden, true);
+});
+
 // BO-01: the owner report and the affiliate ledger belong to no role.
 const shell = renderShell(readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8'));
 
@@ -279,15 +392,15 @@ test('the first screen shows what waits, the last actions by name and the owner 
   };
   const events = Array.from({ length: 7 }, (_, n) => ({ id: n, at: '2026-12-22T12:00:00Z', session_id: 's', action: n === 0 ? 'admin.grant.create' : 'admin.future.action', target_type: '', target_id: '', reason: 'PRIVATE-REASON', request_id: '', client_ip_hash: '' }));
   const answers = {
-    '/v1/admin/overview': { items: [{ area: 'moderation', count: 4 }, { area: 'pilots', count: 1 }, { area: 'unknown', count: 9 }] },
+    '/v1/admin/overview': { items: [{ area: 'moderation', count: 4 }, { area: 'coin-reviews', count: 3, due: 2 }, { area: 'pilots', count: 1 }, { area: 'unknown', count: 9 }] },
     '/v1/admin/audit': { items: events, next_cursor: '' },
     '/v1/admin/owner-overview': report,
     '/v1/admin/usage': { time_zone: '', active_paid_accounts: 0, days: [{ day: '2026-12-21', price_reads: 1, premium_status_checks: 0, premium_catalog_reads: 0, purchase_verifications: 0, accounts_created: 5 }] },
   };
   const page = await open('/admin/overview/', (input) => jsonResponse(200, answers[input.split('?')[0]]), { home: false, background: null });
   const text = (name) => page.byId(name).textContent;
-  assert.deepEqual(buttons(page.byId('overview-list')).map((b) => b.textContent), ['4Denúncias para analisar', '1Empresas aguardando liberação']);
-  assert.match(text('overview-lead'), /5 itens esperam uma decisão/);
+  assert.deepEqual(buttons(page.byId('overview-list')).map((b) => b.textContent), ['4Denúncias para analisar', '3Visitas com moedas para analisar2 vencem em menos de 6 horas', '1Empresas aguardando liberação']);
+  assert.match(text('overview-lead'), /8 itens esperam uma decisão/);
   assert.equal(text('count-moderation'), '4 pendências');
   assert.equal(page.byId('count-moderation').hidden, false);
   assert.equal(page.byId('count-contributors').hidden, true);
@@ -319,4 +432,52 @@ test('a part of the first screen that fails says so and the rest stays', async (
   assert.notEqual(page.byId('overview-audit-error').textContent, '');
   assert.notEqual(page.byId('overview-month-error').textContent, '');
   assert.equal(page.byId('overview-visits').textContent, '—');
+});
+
+// BO-45, BO-47: a moderator removes a public name from the account page.
+const named = (extra) => ({ account_id: id(8), alias: 'aaaa-1111-aaaa', status: 'active', created_at: '2026-12-16T12:00:00Z', ...extra });
+
+async function openAccount(permissions, sent) {
+  let name = 'Synthetic Rude Name';
+  const page = await open('/admin/accounts/', (input, init) => {
+    if (input.endsWith('/public-name/reset')) {
+      sent.push([input, init.method, JSON.parse(init.body)]);
+      name = '';
+      return jsonResponse(200, { account_id: id(8), alias: 'aaaa-1111-aaaa' });
+    }
+    const account = named(name === '' ? {} : { display_name: name });
+    return jsonResponse(200, input.endsWith(id(8)) ? { ...account, grants: [], paid: { state: 'NONE', valid_until: null } } : { items: [account], next_cursor: '' });
+  }, { who: { owner: false, member_name: 'Eva', permissions } });
+  page.byId('search-q').value = 'aaaa';
+  page.byId('search-form').dispatch('submit');
+  await settle();
+  await press(page.byId('results'), 'Synthetic Rude Name');
+  return page;
+}
+
+test('a public name is reset with a reason and the alias shows again', async () => {
+  const sent = [];
+  const page = await openAccount(['accounts.read', 'accounts.names'], sent);
+  assert.equal(page.byId('name-section').hidden, false);
+  assert.equal(page.byId('name-panel').hidden, false);
+  page.byId('name-reason').value = 'short';
+  page.byId('name-form').dispatch('submit');
+  await settle();
+  assert.match(page.byId('name-error').textContent, /10/);
+  assert.deepEqual(sent, []);
+  page.byId('name-reason').value = 'synthetic offensive name';
+  page.byId('name-form').dispatch('submit');
+  await settle();
+  assert.deepEqual(sent, [[`/v1/admin/accounts/${id(8)}/public-name/reset`, 'POST', { reason: 'synthetic offensive name' }]]);
+  assert.equal(page.byId('detail-alias').textContent, 'aaaa-1111-aaaa');
+  assert.equal(page.byId('name-panel').hidden, true);
+  assert.match(page.byId('name-success').textContent, /apelido/);
+  assert.equal(page.byId('name-reason').value, '');
+});
+
+test('without accounts.names the reset is not offered', async () => {
+  const sent = [];
+  const page = await openAccount(['accounts.read', 'accounts.badges'], sent);
+  assert.equal(page.byId('name-section').hidden, true);
+  assert.deepEqual(sent, []);
 });

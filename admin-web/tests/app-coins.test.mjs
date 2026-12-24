@@ -28,8 +28,8 @@ beforeEach(() => {
 afterEach(() => mock.timers.reset());
 
 const station = { id: id(1), name: 'Posto Modelo', uf: 'MT' };
-const waiting = { id: id(2), station, coins: 20, flags: ['new-member', 'unusual-price'], presence: 'NEAR', received_at: at(-60), photo_until: at(200) };
-const later = { ...waiting, id: id(3), station: { ...station, name: 'Posto Central' }, coins: 5, flags: ['sample'], presence: 'NO_PIN', photo_until: at(1200) };
+const waiting = { id: id(2), station, coins: 20, flags: ['new-member', 'unusual-price'], presence: 'NEAR', received_at: at(-60), photo_until: at(200), unpaid_without_decision: true };
+const later = { ...waiting, id: id(3), station: { ...station, name: 'Posto Central' }, coins: 5, flags: ['sample'], presence: 'NO_PIN', photo_until: at(1200), unpaid_without_decision: false };
 const visit = {
   id: id(2), station, state: 'PENDING', review_state: 'WAITING', coins: 20, reason: null, flags: waiting.flags, presence: 'NEAR', external_camera: true,
   received_at: at(-60), decided_at: null, photo_until: at(200), photo_available: true,
@@ -44,7 +44,7 @@ const account = {
   account_id: id(4), public_alias: 'motorista-azul', account_status: 'active', joined_at: at(-9000), left_at: null, terms_version: 'coins-terms-v1',
   balance: 60, pending_coins: 40, visits: { pending: 2, credited: 3, approved: 3, rejected: 1, fraud: 0 }, suspension: null,
 };
-const totals = { enabled: false, waiting_reviews: 2, pending_coins: 1240, credited_coins: 3400, exchanged_coins: 900 };
+const totals = { enabled: false, waiting_reviews: 2, due_reviews: 1, first_photo_until: at(200), oldest_received_at: at(-1265), pending_coins: 1240, credited_coins: 3400, exchanged_coins: 900 };
 const REVIEWER = { owner: false, member_name: 'Rita', permissions: ['coins.review'] };
 const MANAGER = { owner: false, member_name: 'Gil', permissions: ['coins.review', 'coins.manage'] };
 
@@ -109,6 +109,41 @@ test('the queue keeps the order of the server and counts the time of each photo 
   assert.equal(page.byId('coins-waiting').textContent, '2');
   assert.equal(page.byId('coins-pending').textContent, '1.240');
   assert.equal(page.byId('coins-enabled').textContent, 'desligado');
+});
+
+// B-BR-BO-50: nobody has to open each visit to know that time is short.
+test('the page says how many photos wait, for how long, and warns before the time ends', async () => {
+  let now = totals;
+  const page = await open({ 'GET overview': () => now });
+  const summary = page.byId('coins-queue-summary');
+  const due = page.byId('coins-queue-due');
+  assert.equal(summary.textContent, '2 visitas esperam análise. A mais antiga chegou há 21 h 5 min. A primeira foto vence em 3 h 20 min.');
+  assert.equal(due.hidden, false);
+  assert.match(due.textContent, /^1 foto vence em menos de 6 horas\./);
+  const [first, second] = page.byId('coins-queue-list').children;
+  assert.match(first.textContent, /Sem decisão, fecha com zero moedas/);
+  assert.doesNotMatch(second.textContent, /Sem decisão/);
+  assert.match(page.byId('count-coin-reviews').textContent, /^2/);
+  mock.timers.tick(150 * 60_000);
+  assert.match(summary.textContent, /há 23 h 35 min\. A primeira foto vence em 50 min\./);
+
+  now = { ...totals, waiting_reviews: 1, due_reviews: 0, first_photo_until: at(1200), oldest_received_at: at(140) };
+  const before = page.reads.length;
+  page.byId('coins-queue-refresh').click();
+  await settle();
+  assert.deepEqual(page.reads.slice(before).sort(), ['overview', 'reviews']);
+  assert.equal(summary.textContent, '1 visita espera análise. Ela chegou há 10 min. A foto vence em 17 h 30 min.');
+  assert.equal(due.hidden, true);
+  assert.match(page.byId('count-coin-reviews').textContent, /^1/);
+
+  now = { ...totals, waiting_reviews: 0, due_reviews: 0, first_photo_until: null, oldest_received_at: null };
+  page.byId('coins-queue-refresh').click();
+  await settle();
+  assert.equal(summary.textContent, '');
+  assert.equal(page.byId('count-coin-reviews').hidden, true);
+  page.window.popTo('/admin/overview/');
+  await settle();
+  assert.equal(due.textContent, '');
 });
 
 test('the detail shows prices, station, reasons and the band, and never a position', async () => {

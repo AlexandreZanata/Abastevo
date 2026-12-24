@@ -3,6 +3,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -11,7 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/e2e"
+	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
+	privacyjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/jobs"
+	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
 // seedLedgerAndAlerts stores what the synced ledger and the alerts of an
@@ -30,6 +38,64 @@ func (s seam) seedLedgerAndAlerts(account string, records int) {
 	s.exec(s.t, `INSERT INTO alert_operations(account_id,operation_id,payload_hash,receipt) VALUES($1,gen_random_uuid(),$2,'{}')`, account, hash)
 	s.exec(s.t, `INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload) VALUES($1,gen_random_uuid(),gen_random_uuid(),'{}')`, account)
 	s.exec(s.t, `INSERT INTO alert_push_tokens(account_id,token) VALUES($1::uuid,'synthetic-token-'||$1::text)`, account)
+}
+
+// seamCompany is the company both drivers work for.
+const seamCompany = "00000000-0000-4000-8000-0000000005ea"
+
+// seamID is the SQL of a stable identifier that does not name the account.
+func seamID(kind, account string) string { return "md5('" + kind + ":" + account + "')::uuid" }
+
+// seedSchedule makes the account an active member of a company that owns a
+// report schedule, receives it and was once told that a file was ready. The
+// replica role skips the composition guards of a real onboarding.
+func (s seam) seedSchedule(account string) {
+	s.t.Helper()
+	member, schedule := seamID("member", account), seamID("schedule", account)
+	err := pgx.BeginFunc(s.t.Context(), s.owner, func(tx pgx.Tx) error {
+		for _, statement := range []string{
+			`SET LOCAL session_replication_role=replica`,
+			`INSERT INTO organizations(org_id,has_snapshot,display_name,time_zone,kind_tags,state,suspension_reason)
+				VALUES('` + seamCompany + `',true,'Synthetic company','UTC','{OTHER}','ACTIVE','') ON CONFLICT DO NOTHING`,
+			`INSERT INTO org_memberships(org_id,id,employee_id,account_id,access_model,state,created_at,started_at)
+				VALUES('` + seamCompany + `',` + member + `,gen_random_uuid(),'` + account + `','EXISTING_ACCOUNT','ACTIVE',now(),now())`,
+			`INSERT INTO org_report_schedules(org_id,id,operation_id,owner_membership_id,report_kind,cadence,state,recipient_membership_ids_json,next_due_at)
+				VALUES('` + seamCompany + `',` + schedule + `,gen_random_uuid(),` + member + `,'rpt.period_summary.pdf','WEEKLY','ACTIVE',jsonb_build_array(` + member + `),now()+interval '1 day')`,
+			`INSERT INTO org_report_schedule_runs(org_id,schedule_id,period_start,period_end,recipient_membership_id,state,export_job_id)
+				VALUES('` + seamCompany + `',` + schedule + `,'2026-12-14','2026-12-20',` + member + `,'NOTIFIED',gen_random_uuid())`,
+		} {
+			if _, err := tx.Exec(s.t.Context(), statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// export asks for the account data export, has the real worker build it under
+// the runtime role and returns the document.
+func (s seam) export(account string) []byte {
+	s.t.Helper()
+	ports := privacyapp.AccountExportPorts{
+		NewID: jobs.NewUUIDv4, Store: privacyadapters.AccountExportStore{Pool: s.owner},
+		Enqueue: func(ctx context.Context, tx pgx.Tx, id string) error {
+			_, err := jobs.Enqueue(ctx, tx, privacyjobs.AccountExportKind, privacyjobs.AccountExportPayload(id), "account-export:"+id, 5, time.Time{})
+			return err
+		},
+	}
+	request, _, err := privacyapp.RequestAccountExport(s.t.Context(), ports, account)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.until("the account export", "EXISTS (SELECT 1 FROM account_export_requests WHERE id=$1 AND status='READY')", request.ID)
+	var document []byte
+	if err := s.owner.QueryRow(s.t.Context(), "SELECT string_agg(body,''::bytea ORDER BY seq) FROM account_export_chunks WHERE request_id=$1", request.ID).Scan(&document); err != nil {
+		s.t.Fatal(err)
+	}
+	return document
 }
 
 // naming returns every table and column whose value is one of the identifiers,
@@ -79,6 +145,7 @@ var seamContent = map[string]string{
 	"ledger_records":    "NOT deleted OR payload<>'{}' OR occurred_at<>'epoch' OR vehicle_id<>'00000000-0000-0000-0000-000000000000'",
 	"ledger_operations": "true", "ledger_segments": "true", "ledger_gaps": "true", "ledger_reports": "true", "ledger_consent": "mask<>0",
 	"alert_rules": "NOT deleted OR payload<>'{}'", "alert_operations": "true", "alert_inbox": "true", "alert_push_tokens": "true",
+	"account_export_requests": "true", "org_memberships": "true",
 	"account_notifications": "true", "account_contributor_bindings": "true", "account_key_credentials": "true",
 }
 
@@ -94,7 +161,7 @@ func (s seam) held(account string) map[string]int {
 }
 
 // Deleting an account with coins, visits, Premium coin time, a synced ledger,
-// alerts and a push token: the deletion commits while a coins job holds the
+// alerts, a push token, a ready data export and a company report schedule: the deletion commits while a coins job holds the
 // account, a coins job and a coins pass run while an erasure batch is open, and
 // the real worker finishes every scope.
 func TestSeamAccountDeletionWithCoinsLedgerAndAlerts(t *testing.T) {
@@ -115,6 +182,18 @@ func TestSeamAccountDeletionWithCoinsLedgerAndAlerts(t *testing.T) {
 		}
 		s.threeDays(t, m.ID, coinsStation(station))
 		s.seedLedgerAndAlerts(m.ID, 25_000)
+		s.seedSchedule(m.ID)
+		var document struct {
+			Sections map[string]map[string][]any `json:"sections"`
+		}
+		if err := json.Unmarshal(s.export(m.ID), &document); err != nil {
+			t.Fatal(err)
+		}
+		coins := document.Sections["coins"]
+		if len(coins["membership"]) != 1 || len(coins["visits"]) == 0 || len(coins["ledger"]) == 0 ||
+			len(document.Sections["subscription"]["coin_balance"]) != 1 || len(document.Sections["alerts"]["rules"]) != 1 {
+			t.Fatalf("the export misses data of the account: %v", coins)
+		}
 		return m, shots
 	}
 	// What the public sees of the drivers: the station title and the month.
@@ -213,11 +292,25 @@ func TestSeamAccountDeletionWithCoinsLedgerAndAlerts(t *testing.T) {
 			}
 		}
 	}
-	s.drained("validate-observation", "community-consensus", "coins-visit", "coins-sweep", "account-erasure-reconcile")
+	s.drained("validate-observation", "community-consensus", "coins-visit", "coins-sweep", "account-erasure-reconcile", "account-export-build")
 	t.Logf("completed after %d more passes", passes)
 
 	if held := s.held(gone.ID); len(held) != 0 {
 		t.Errorf("content that survived the erasure: %v", held)
+	}
+	// The export leaves in the deleting transaction, its bytes with it. The
+	// company keeps its schedule, which no longer leads to the account.
+	if n := s.count("account_export_chunks c JOIN account_export_requests r ON r.id=c.request_id WHERE r.account_id=$1", kept.ID); n == 0 {
+		t.Error("the other account lost its export")
+	}
+	if all, mine := s.count("account_export_chunks"), s.count("account_export_chunks c JOIN account_export_requests r ON r.id=c.request_id WHERE r.account_id=$1", kept.ID); all != mine {
+		t.Errorf("export bytes left behind: %d of %d", all-mine, all)
+	}
+	if n := s.count("org_memberships WHERE id=" + seamID("member", gone.ID) + " AND account_id IS NULL AND state='ENDED' AND end_reason='ACCOUNT_DELETED'"); n != 1 {
+		t.Errorf("the membership of the deleted account: %d", n)
+	}
+	if n := s.count("org_report_schedules WHERE owner_membership_id=" + seamID("member", gone.ID)); n != 1 {
+		t.Errorf("the company schedule: %d", n)
 	}
 	after := s.held(kept.ID)
 	for table, n := range keptBefore {

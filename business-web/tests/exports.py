@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Private company exports and audit filters using a local synthetic origin."""
+"""Private company exports, report schedules and audit filters using a local synthetic origin."""
 import argparse
 import base64
 import hashlib
@@ -12,7 +12,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import ACCOUNT, AT, DIST, ORG, Dist, session, uid
-from tripreviews import BASE, DATA, SECOND, Reviews, viewport_checks
+from tripreviews import BASE, DATA, MEMBER, SECOND, Reviews, viewport_checks
 from panels import open_section
 
 REPORT = uid(707)
@@ -21,6 +21,9 @@ EXPIRES = "2099-01-08T09:30:00Z"
 KIND = "fin.accounting_cash.csv"
 PARAMS = dict(basis="CASH", layout_version=1, period_start="2026-11-01", period_end="2026-11-30")
 CSV = b"category,company_centavos\r\nPARKING,2750\r\n"
+FINANCE = uid(710)
+SCHEDULE = uid(711)
+SUMMARY = "rpt.period_summary.pdf"
 
 
 def encode(value):
@@ -30,7 +33,10 @@ def encode(value):
 class Reports(Reviews):
     def __init__(self):
         super().__init__()
-        self.permissions = ["rpt.export.run", "exp.expense.read", "fleet.asset.read", "audit.event.read"]
+        self.permissions = ["rpt.export.run", "exp.expense.read", "fleet.asset.read", "audit.event.read",
+                            "kpi.dashboard.read"]
+        self.schedules = []
+        self.saved = []
         self.downloads = 0
         self.swap = False
         self.audit = None
@@ -42,7 +48,33 @@ class Reports(Reviews):
         self.file = dict(export_id=REPORT, row_count=1, byte_count=len(CSV), sha256=hashlib.sha256(CSV).hexdigest(),
                          media_type="text/csv")
 
+    def schedule(self, path, body, csrf):
+        self.calls.append(path)
+        assert csrf
+        if path.endswith("/list"):
+            assert body == {}
+            people = [dict(membership_id=MEMBER, name="Ana Souza", report_kinds=[SUMMARY]),
+                      dict(membership_id=FINANCE, name="Bruno Lima", report_kinds=[SUMMARY])]
+            return 200, dict(enabled=True, schedules=self.schedules, candidates=people, data_mode="SYNTHETIC")
+        self.saved.append(body)
+        if body["action"] == "CREATE":
+            self.schedules = [dict(id=SCHEDULE, owner_membership_id=MEMBER, report_kind=body["report_kind"],
+                                   cadence=body["cadence"], recipient_membership_ids=body["recipient_membership_ids"],
+                                   state="ACTIVE", pause_reason="", revision=1,
+                                   next_due_at="2099-01-05T09:00:00Z", last_run_at="")]
+        else:
+            current = self.schedules[0]
+            assert body["schedule_id"] == SCHEDULE and body["revision"] == current["revision"]
+            state = {"PAUSE": "PAUSED", "RESUME": "ACTIVE", "END": "ENDED"}[body["action"]]
+            current.update(state=state, revision=current["revision"] + 1,
+                           pause_reason="OWNER_PAUSED" if state == "PAUSED" else "",
+                           next_due_at="2099-01-05T09:00:00Z" if state == "ACTIVE" else "")
+        return 200, dict(schedule=self.schedules[0], replayed=False, operation_id=body["operation_id"],
+                         data_mode="SYNTHETIC")
+
     def answer(self, path, body, csrf):
+        if path.startswith(BASE + "reports/schedules/"):
+            return self.schedule(path, body, csrf)
         root = BASE + "reports/exports/"
         if path.startswith(root):
             self.calls.append(path)
@@ -74,6 +106,33 @@ class Reports(Reviews):
         return super().answer(path, body, csrf)
 
 
+def schedule_flow(page, api, screenshots):
+    panel = page.locator("#schedules-panel")
+    expect(panel).to_be_visible()
+    expect(page.locator("#schedules-create")).to_be_hidden()
+    page.locator("#schedules-load").click()
+    expect(page.locator("#schedules-status")).to_have_text("Nenhum agendamento.")
+    page.locator("#schedules-kind").select_option(SUMMARY)
+    page.locator("#schedules-cadence").select_option("MONTHLY")
+    panel.get_by_label("Você").check()
+    panel.get_by_label("Bruno Lima").check()
+    page.locator("#schedules-save").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#schedules-list")).to_contain_text("Destinatários: Você, Bruno Lima")
+    expect(page.locator("#schedules-list")).to_contain_text("Mensal (dia 1, 6h) · Ativo")
+    assert api.saved[0]["recipient_membership_ids"] == [MEMBER, FINANCE]
+    viewport_checks(page, "schedules", screenshots)
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    page.locator(f"#schedules-pause-{SCHEDULE}").click()
+    expect(page.locator("#schedules-list")).to_contain_text("Pausado por uma pessoa autorizada.")
+    page.locator(f"#schedules-resume-{SCHEDULE}").click()
+    expect(page.locator("#schedules-list")).to_contain_text("· Ativo")
+    page.locator(f"#schedules-end-{SCHEDULE}").click()
+    expect(page.locator("#schedules-list")).to_contain_text("Encerrado")
+    expect(page.locator("#schedules-list button")).to_have_count(0)
+    assert [body["action"] for body in api.saved] == ["CREATE", "PAUSE", "RESUME", "END"]
+
+
 def exercise(browser, origin, screenshots):
     errors = []
     api = Reports()
@@ -81,7 +140,8 @@ def exercise(browser, origin, screenshots):
     exports, audit = page.locator("#exports-panel"), page.locator("#audit-panel")
     expect(exports).to_be_visible()
     expect(audit).to_be_hidden()
-    assert not any("/reports/exports/" in path for path in api.calls)
+    assert not any("/reports/exports/" in path or "/reports/schedules/" in path for path in api.calls)
+    schedule_flow(page, api, screenshots)
     kinds = page.locator("#exports-kind")
     assert "rpt.trip_logbook.pdf" not in kinds.locator("option").evaluate_all("opts => opts.map(o => o.value)")
     kinds.select_option("fleet.asset_list.csv")

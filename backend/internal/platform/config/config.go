@@ -198,11 +198,15 @@ type Config struct {
 	StationClaimsEnabled bool
 	// ForumEnabled gates forum read endpoints, news collection and admin surface.
 	ForumEnabled bool
+	// AccountExportEnabled serves the account data export; default off.
+	AccountExportEnabled bool
 	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
 	// (B-BR-COIN-19). Default off; off still finishes pending visits.
 	CoinsEnabled bool
 	// EnterpriseEnabled gates private organization surfaces; default off.
 	EnterpriseEnabled bool
+	// EnterpriseScheduledWorkEnabled: see enterprise_scheduled.go; default off.
+	EnterpriseScheduledWorkEnabled bool
 	// EnterpriseBillingEnabled adds the organization's plan capability provider.
 	EnterpriseBillingEnabled    bool
 	EnterpriseWebhookKeyRoot    string
@@ -296,6 +300,9 @@ type Config struct {
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
 	Push PushConfig
+	// AlertEvaluationEnabled lets the worker evaluate and dispatch saved price
+	// alerts (B-BR-PR37); off by default.
+	AlertEvaluationEnabled bool
 	// AdminKeyHashes are the accepted lowercase SHA-256 digests (current
 	// plus optional rotation value). Empty keeps the admin routes unmounted.
 	// AdminOrigin must exactly match the browser Origin for non-GET admin
@@ -332,8 +339,11 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("usage_db_configured", c.UsageDatabaseURL != ""),
 		slog.Bool("admin_configured", len(c.AdminKeyHashes) > 0),
 		slog.Bool("forum_enabled", c.ForumEnabled),
+		slog.Bool("alert_evaluation_enabled", c.AlertEvaluationEnabled),
+		slog.Bool("account_export_enabled", c.AccountExportEnabled),
 		slog.Bool("coins_enabled", c.CoinsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
+		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
 		slog.Bool("commercial_api_enabled", c.CommercialAPI.Enabled),
@@ -514,6 +524,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		cfg.DriverEnabled = enabled
 	}
 
+	if err := loadAccountExport(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+
 	if raw, present := getenv(keyForumEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -545,6 +559,11 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		}
 		cfg.EnterpriseEnabled = enabled
 	}
+	scheduledWork, err := loadEnterpriseScheduledWork(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.EnterpriseScheduledWorkEnabled = scheduledWork
 	if raw, present := getenv(keyEnterpriseBillingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -577,6 +596,11 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		cfg.EnterpriseMeterPlausibility = enabled
 	}
 
+	alerts, err := loadAlertEvaluation(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.AlertEvaluationEnabled = alerts
 	cfg.PriceRankingEnabled = true
 	if raw, present := getenv(keyPriceRankingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)

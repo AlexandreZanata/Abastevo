@@ -16,7 +16,10 @@ data class StationMunicipality(val ibgeCode: String, val state: BrazilianState)
  *   farther than [PRESELECT_MAX_METERS]. It is a suggestion the contributor
  *   can reject, never a proximity claim or a trust signal.
  * - B-BR-LOC-02 [municipalityOf]: the municipality of the nearest station no
- *   farther than [CITY_MAX_METERS] that names a valid IBGE code and UF.
+ *   farther than [CITY_MAX_METERS] that names a valid IBGE code and UF. A
+ *   station alone in its municipality is passed over when stations at
+ *   [STRAY_CONTRADICTION_POSITIONS] positions within
+ *   [STRAY_CONTRADICTION_METERS] name another one: its position is wrong.
  */
 object DeviceProximityRule {
     /** A driver photographing a board stands at the station; GPS and pin error stay inside this. */
@@ -24,6 +27,10 @@ object DeviceProximityRule {
 
     /** The nearest station names the city only while it is reasonably close. */
     const val CITY_MAX_METERS = 15_000.0
+
+    /** Only stations this close to the fix can say that the nearest one is in the wrong city. */
+    const val STRAY_CONTRADICTION_METERS = 3_000.0
+    const val STRAY_CONTRADICTION_POSITIONS = 3
 
     /** One bounded lookup serves both rules (the directory accepts 100..15000 m). */
     const val LOOKUP_RADIUS_METERS = 15_000
@@ -71,13 +78,30 @@ object DeviceProximityRule {
         }
     }
 
-    fun municipalityOf(stations: List<NearbyServerStation>): StationMunicipality? =
-        stations
+    fun municipalityOf(stations: List<NearbyServerStation>): StationMunicipality? {
+        val named = stations
             .filter { it.distanceMeters.isFinite() && it.distanceMeters in 0.0..CITY_MAX_METERS }
             .sortedBy { it.distanceMeters }
-            .firstNotNullOfOrNull { candidate ->
-                val code = candidate.station.municipalityCode?.takeIf(IBGE_CODE::matches)
-                val state = candidate.station.state?.let(BrazilianState::fromAbbreviation)
-                if (code != null && state != null) StationMunicipality(code, state) else null
-            }
+            .mapNotNull { candidate -> municipalityNamedBy(candidate.station)?.let { candidate to it } }
+        val page = positionsByMunicipality(named)
+        val close = positionsByMunicipality(named.filter { (it, _) -> it.distanceMeters <= STRAY_CONTRADICTION_METERS })
+        return named.firstOrNull { (_, municipality) ->
+            page.getValue(municipality) > 1 ||
+                close.none { (other, positions) -> other != municipality && positions >= STRAY_CONTRADICTION_POSITIONS }
+        }?.second
+    }
+
+    private fun municipalityNamedBy(station: ServerStation): StationMunicipality? {
+        val code = station.municipalityCode?.takeIf(IBGE_CODE::matches) ?: return null
+        val state = station.state?.let(BrazilianState::fromAbbreviation) ?: return null
+        return StationMunicipality(code, state)
+    }
+
+    /** Stations on the same coordinates count once; without a pin, each station counts for itself. */
+    private fun positionsByMunicipality(
+        named: List<Pair<NearbyServerStation, StationMunicipality>>,
+    ): Map<StationMunicipality, Int> =
+        named.groupBy({ it.second }, { it.first.station }).mapValues { (_, stations) ->
+            stations.distinctBy { if (it.hasPin) it.latitude to it.longitude else it.stationId }.size
+        }
 }

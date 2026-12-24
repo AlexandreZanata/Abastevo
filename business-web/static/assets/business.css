@@ -266,3 +266,6 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 .invitation-steps { margin: 0 0 18px; padding-left: 20px; color: var(--text-muted); line-height: 1.6; }
 #invitation-copy { margin-top: 12px; }
 #invitation-status:empty { display: none; }
+
+/* The unread count of a group is told only while the group is closed. */
+#workspace-nav details[open] > summary .portal-count { display: none; }

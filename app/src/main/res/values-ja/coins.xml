@@ -164,6 +164,8 @@
     <string name="coins_error_generic">問題が発生しました。もう一度お試しください。</string>
 
     <!-- Rules -->
+    <string name="coins_terms">プログラム規約</string>
+    <string name="coins_terms_hint">参加すると規約に同意したことになります（ポルトガル語）</string>
     <string name="coins_rules_title">プログラムのルール</string>
     <string name="coins_rules_close">OK</string>
     <string name="coins_rules_worth_title">訪問ごとのコイン</string>
@@ -173,13 +175,13 @@
     <string name="coins_rules_location_title">写真と位置情報</string>
     <string name="coins_rules_location">写真は新しく、スタンドの近くで撮影したものに限ります。位置情報はその時だけ読み取り、近いか遠いかだけを保存し、場所は保存しません。位置情報がなくても価格は役立ちますが、コインはもらえません。</string>
     <string name="coins_rules_review_title">確認と反映</string>
-    <string name="coins_rules_review">チームは最初の5回と一部の訪問を確認します。コインは48時間以内、他のドライバーが確認すればより早く反映されます。異議のある価格は回答を待ちます。</string>
+    <string name="coins_rules_review">チームは最初の5回と一部の訪問を確認します。価格は早めに送信してください。期限内に確認できない写真は0コインになることがあります。コインは48時間以内、他のドライバーが確認すればより早く反映されます。異議のある価格は回答を待ちます。</string>
     <string name="coins_rules_exchange_title">交換</string>
-    <string name="coins_rules_exchange">100コインでPremium 7日間。初回の交換には、作成から14日以上のアカウントと、異なる3日間でコインを獲得した5回の訪問が必要です。すでにPremiumの場合は終了後に交換できます。</string>
+    <string name="coins_rules_exchange">100コインでPremium 7日間。初回の交換には、作成から14日以上のアカウントと、異なる3日間でコインを獲得した5回の訪問が必要です。日数は最大31日まで加算できます。他の方法で得たPremiumがある場合は、終了後に交換できます。</string>
     <string name="coins_rules_money_title">コインはお金ではありません</string>
     <string name="coins_rules_money">販売、譲渡、換金はできません。信頼度、価格、ランキングには影響せず、ランキングに賞品はありません。このルールの間は失効しません。チームは予告のうえ終了することがあります。</string>
     <string name="coins_rules_account_title">アカウント</string>
-    <string name="coins_rules_account">1台につき1アカウント。いつでも退会でき、残高は保持されます。アカウントを削除するとすべて消えます。偽の写真や使い回しの写真は、残高の没収や獲得停止につながることがあります。</string>
+    <string name="coins_rules_account">1台につき1アカウント。いつでも退会でき、残高は保持されます。アカウントを削除するとすべて消えます。偽の写真や使い回しの写真は、残高の没収や獲得停止につながることがあります。ブロックされたアカウントの残高は保持されますが、獲得も交換もできません。</string>
 
     <!-- Monthly ranking -->
     <string name="coins_month_ranking">%1$sのランキング</string>

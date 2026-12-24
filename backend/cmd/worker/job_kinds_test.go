@@ -395,7 +395,7 @@ func (s *kindSource) registeredKinds(t *testing.T) map[string]bool {
 				Storage: &orgexport.StorageConfig{Endpoint: endpoint, Bucket: bucket, Region: "auto", Credentials: key}})
 		},
 		"fleet":    func() ([]jobs.Handler, error) { return fleetWorkerHandlers(true, pool) },
-		"finding":  func() ([]jobs.Handler, error) { return findingWorkerHandlers(true, pool) },
+		"finding":  func() ([]jobs.Handler, error) { return findingWorkerHandlers(true, true, pool) },
 		"data":     func() ([]jobs.Handler, error) { return enterprisesuite.DataHandlers(suite) },
 		"webhook":  func() ([]jobs.Handler, error) { return one(enterprisesuite.FleetWebhookHandler(suite, nil)) },
 		"closure":  func() ([]jobs.Handler, error) { return one(orgpg.OrganizationClosureWorker{Pool: pool}, nil) },
@@ -428,10 +428,6 @@ var unservedKinds = map[string]struct {
 	switches []string
 	reason   string
 }{
-	"alerts-dispatch": {
-		[]string{"method Evaluate of internal/modules/alerts/adapters.Store"},
-		"no job evaluates price alerts",
-	},
 	"forum-source-fetch": {
 		[]string{"internal/modules/forum/adapters/jobs.NewForumSourceFetchSchedule"},
 		"the news collector has no licensed source",

@@ -17,6 +17,7 @@ these permissions that the owner creates and edits.
 | `accounts.read` | [Account directory](admin-accounts.md), search and detail |
 | `accounts.benefits` | Granting and revoking tiers |
 | `accounts.badges` | Public staff badges |
+| `accounts.names` | Resetting the public name of an app account (BO-45) |
 | `contributors.read`, `contributors.manage` | Contributor queue; decisions, links and hiding |
 | `forum.read`, `forum.publish`, `forum.comments` | Editorial list and [agenda](forum/contract.md) (B-BR-FOR-20); writing, scheduling and publishing; pending comments |
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
@@ -66,6 +67,14 @@ only.
 - **BO-10** Every mutation and every opened document writes the append-only
   audit in the same transaction, with the person who acted.
 - **BO-11** At most 200 people who are not removed and 50 active roles.
+- **BO-52** The panel offers ready roles that most teams need. The first is
+  "Revisor de fotos", with `coins.review` only. A ready role is created at its
+  first use, by its own button or together with the person who gets it, and is
+  then a role like any other: the owner may edit or archive it. "Mudar cargos"
+  changes only the roles of a person who already works here, without a new
+  invitation. The change takes effect on the next request (BO-02), and the open
+  panel of that person shows or hides the areas on the next click. The audit
+  keeps the roles before and after.
 
 ### Moderation
 
@@ -161,6 +170,41 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
   there, because the review is that comparison (B-BR-COIN-10). An approval without
   a written reason is audited as "Preços conferidos com a foto"; the other
   decisions need one. Every decision asks for a confirmation that says its effect.
+- **BO-50** The page says how many visits wait, for how long the oldest one has
+  waited and when the first photo expires. Photos with less than six hours left
+  are counted apart, there and on the first screen. A visit that closes with zero
+  coins when nobody decides (B-BR-COIN-11) carries that warning in the queue; the
+  server answers it from the rule of the release itself. The page asks again
+  only when a person asks, so an empty chair does not keep a session alive.
+- **BO-51** Six hours before the first waiting photo expires, the operator
+  route sends `coin_reviews_due` with the number of photos, and again four hours
+  later ([monitoring](../operations/monitoring.md#alert-catalog)). It names
+  no visit, station or person.
+
+### Public names
+
+- **BO-45** A person with `accounts.names` can reset the public name of an app
+  account that is not deleted, with a reason. The stored name is removed and
+  every public line that carried it shows the account alias: station comments
+  read it live, and the forum topics of that account signed with exactly that
+  name (ignoring case and repeated spaces) are signed again in the same
+  transaction: with the alias when it is a generated one, and with no signature
+  when it is a username the person chose, which topics never showed.
+- **BO-46** A reset is not a sanction. It sends no notice, blocks nothing and
+  does not end a session: the person may choose a name again, under the usual
+  [name rules](../security/free-account-access.md).
+- **BO-47** The removed name is personal data: the audit, the stored command
+  result and the answer never repeat it. The audit keeps who acted, the account,
+  the reason and that a name existed.
+- **BO-48** The reset, its forum lines and the audit commit together. A repeated
+  command returns the first answer; an account without a name, or a deleted one,
+  answers `409 account.no-public-name` and records nothing.
+- **BO-49** The command does not reach text the person typed elsewhere: a topic
+  signed with another name is moderated in the forum, and contributor and driver
+  profiles keep their own controls.
+
+`POST /v1/admin/accounts/{id}/public-name/reset` takes `{"reason": "..."}` and
+answers `{"account_id": "...", "alias": "..."}`.
 
 ## 3. Use cases
 
@@ -175,3 +219,5 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
 | BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |
 | BUC-BO-08 | Reviewer | Opens a coin visit, compares the photo with the prices, decides | expired photo 404, own visit 403, already closed 409 |
 | BUC-BO-09 | Manager | Finds an account by its ID or from a visit, reads its balance and visits, suspends it or lifts the suspension | never joined 404, own account 403 |
+| BUC-BO-10 | Moderator | Opens an account, resets an offensive public name with a reason | missing permission 403, no name or deleted 409, unknown 404 |
+| BUC-BO-11 | Owner | Gives the ready role of photo reviewer to a new or an existing person, and takes it away | access already ended, stale revision 409 |

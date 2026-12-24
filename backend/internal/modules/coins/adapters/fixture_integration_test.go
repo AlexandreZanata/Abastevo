@@ -134,6 +134,13 @@ func (w *world) bind(account, contributor string) {
 	w.exec(`INSERT INTO account_contributor_bindings(account_id,contributor_id,key_fingerprint) VALUES($1,$2,'synthetic')`, account, contributor)
 }
 
+// unbind ends the binding of a contributor now, as an unbind and the deletion
+// of an account both do.
+func (w *world) unbind(account, contributor string) {
+	w.exec(`DELETE FROM account_contributor_bindings WHERE account_id=$1 AND contributor_id=$2`, account, contributor)
+	w.exec(`INSERT INTO account_binding_audit(id,account_id,contributor_id,action,occurred_at) VALUES($1,$2,$3,'unbind',$4)`, newID(w), account, contributor, w.now())
+}
+
 // member is a driver who joined an hour before the clock.
 func (w *world) member() app.Principal {
 	w.Helper()

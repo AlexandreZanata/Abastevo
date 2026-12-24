@@ -64,7 +64,7 @@ func TestDispatchRestartExpiredChangedLapseDelete(t *testing.T) {
 	if _, err = store.Evaluate(ctx, owner, expiredRule, "", 100, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = pool.Exec(ctx, "UPDATE community_observations SET received_at=$1", now.Add(-48*time.Hour)); err != nil {
+	if _, err = pool.Exec(ctx, "UPDATE community_current_prices SET expires_at=$1", now.Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	dropped, err := store.Dispatch(ctx, now, 25)
@@ -146,14 +146,22 @@ func TestDispatchQuietBacklogStaleLease(t *testing.T) {
 	afterAt, _ := time.Parse(time.RFC3339, "2026-03-10T08:00:00-03:00")
 	_ = afterAt
 	morningPriceAt := base.Add(20 * time.Hour)
-	if _, err = pool.Exec(ctx, "UPDATE community_observations SET received_at=$1", morningPriceAt.Add(-time.Hour)); err != nil {
+	// The same price is still the public one the next morning.
+	if _, err = pool.Exec(ctx, "UPDATE community_current_prices SET expires_at=$1", morningPriceAt.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	woken, err := store.Dispatch(ctx, morningPriceAt, 25)
 	if err != nil || woken.Dispatched != 1 {
 		t.Fatalf("delayed backlog %+v %v", woken, err)
 	}
+	// Evaluation queues nothing: the worker schedules one dispatch job at a time.
 	queue := jobs.NewQueue(pool)
+	if _, err = queue.Claim(ctx, "alerts-dispatch", "test-worker", time.Minute); !errors.Is(err, jobs.ErrNoJob) {
+		t.Fatalf("evaluation queued a job %v", err)
+	}
+	if _, err = jobs.Enqueue(ctx, pool, "alerts-dispatch", []byte(`{"version":1}`), "schedule:test", 3, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
 	claimed, err := queue.Claim(ctx, "alerts-dispatch", "test-worker", time.Minute)
 	if err != nil {
 		t.Fatalf("no job to lease %v", err)

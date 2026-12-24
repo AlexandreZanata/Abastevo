@@ -88,6 +88,20 @@ targets:
         buildPhase: resources
       - path: ../contracts/testdata/premium/energy-v1.json
         buildPhase: resources
+      - path: ../contracts/testdata/api/coins-ledger-valid.json
+        buildPhase: resources
+      - path: ../contracts/testdata/api/coins-membership-valid.json
+        buildPhase: resources
+      - path: ../contracts/testdata/api/coins-redemption-valid.json
+        buildPhase: resources
+      - path: ../contracts/testdata/api/coins-wallet-valid.json
+        buildPhase: resources
+      - path: ../contracts/testdata/api/community-guardian-valid.json
+        buildPhase: resources
+      - path: ../contracts/testdata/api/community-monthly-valid.json
+        buildPhase: resources
+      - path: ../contracts/testdata/api/community-standing-valid.json
+        buildPhase: resources
       - path: ../contracts/testdata/api/feedback-comment-view-valid.json
         buildPhase: resources
       - path: ../contracts/testdata/api/feedback-rating-receipt-valid.json

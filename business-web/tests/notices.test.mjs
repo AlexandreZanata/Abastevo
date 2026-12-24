@@ -24,7 +24,7 @@ const fixture=(handler,selected=auth)=>{
  const box=new Inbox(api,()=>{},v=>lost.push(v));box.select(selected);
  return {box,calls,lost};
 };
-test('only the four private own-member inbox and preference endpoints are admitted',async()=>{
+test('only the five private own-member inbox and preference endpoints are admitted',async()=>{
  const calls=[];
  const api=new CompanyApi(async (path,init)=>{
    if(path.endsWith('/session/read'))return json({},401);
@@ -33,10 +33,10 @@ test('only the four private own-member inbox and preference endpoints are admitt
    calls.push(path);return json({});
  });
  await api.signIn('synthetic');
- for(const route of [notices+'list',notices+id+'/read',preferences+'read',preferences+'update']) await api.privatePost(root+route,{});
- for(const route of ['notifications/list','notifications/admin/list',notices+'read',notices+'list?filter=all',notices+'bad/read',notices+id+'/delete',
+ for(const route of [notices+'list',notices+'count',notices+id+'/read',preferences+'read',preferences+'update']) await api.privatePost(root+route,{});
+ for(const route of ['notifications/list','notifications/admin/list',notices+'read',notices+'count/',notices+'list?filter=all',notices+'bad/read',notices+id+'/delete',
    preferences+'list',preferences+'update/',preferences+'../read'])await assert.rejects(api.privatePost(root+route,{}),{kind:'denied'});
- assert.equal(calls.length,4);
+ assert.equal(calls.length,5);
 });
 test('selected member only, no unrelated role hint, bound unread pagination and receipt before removing the item',async()=>{
  const wait=deferred();
@@ -135,4 +135,65 @@ test('scope replacement aborts reads and commands, permission loss purges privat
   await box.list();await box.preferences();assert.equal(box.state.items.length,0);assert.equal(box.retryable,false);
   assert.equal(lost.length,refusal==='denied'?0:1);
  }
+});
+// B-BR-EMP-852: the overdue findings are one notice with only their number.
+test('overdue findings say how many wait without a responsible person',async()=>{
+ const kind='find.finding.overdue',overdue=params=>({...first,kind,template:kind,params});
+ for(const [count,text] of [['1',/^1 achado está há 15 dias ou mais sem responsável/],['500',/^500 achados estão há 15 dias/]]){
+  const {box}=fixture(()=>page([overdue({count})]));await box.list();assert.match(box.state.items[0].text,text);
+ }
+ for(const bad of [{},{count:'0'},{count:'1',record:'x'}]){const {box}=fixture(()=>page([overdue(bad)]));await box.list();assert.equal(box.state.items.length,0);}
+});
+// B-BR-EMP-856.
+test('a kind this panel does not know keeps the rest of the inbox, is never a link and has no preference',async()=>{
+ const newer={...first,id:uuid(9),kind:'rpt.schedule.ready',template:'rpt.schedule.ready',params:{secret:'private'},link_path:'https://invalid.invalid/'};
+ const {box}=fixture((path,b)=>{
+  if(path===notices+'list')return page([newer,first]);
+  if(path===preferences+'read')return prefs([mandatory,{kind:newer.kind,mandatory:false,muted:false,revision:0},preference]);
+  return {...mode,operation_id:b.operation_id,replayed:false,notice:{...newer,read_at:at}};
+ });
+ await box.list();await box.preferences();
+ assert.equal(box.state.items.length,2);assert.equal(box.state.items[0].title,'Aviso');assert.match(box.state.items[0].text,/Recarregue a página/);
+ assert.doesNotMatch(JSON.stringify(box.state.items[0]),/private|invalid\.invalid/);
+ assert.deepEqual(box.state.preferences.map(p=>p.kind),[required,optional]);
+ await box.mark(newer.id,op);assert.deepEqual(box.state.items.map(v=>v.id),[id]);
+ for(const bad of [{kind:'<b>',template:'<b>'},{kind:7},{id:'x'},{created_at:'yesterday'},{read_at:'never'}]){
+  const {box}=fixture(()=>page([{...newer,...bad}]));await box.list();assert.equal(box.state.items.length,0);
+ }
+});
+// B-BR-EMP-854, B-BR-EMP-855.
+test('the unread count is read on its own route and any failure or odd shape shows nothing',async()=>{
+ let answer={...mode,unread:3,more:false};
+ const {box,calls,lost}=fixture(()=>{if(answer instanceof Error)throw answer;return answer;});
+ await box.count();assert.equal(box.state.waiting,'3');
+ assert.deepEqual(calls[0].slice(0,2),[root+notices+'count',{}]);
+ answer={...mode,unread:99,more:true};await box.count();assert.equal(box.state.waiting,'99+');
+ for(const bad of [{...mode,unread:0,more:false},{...mode,unread:100,more:false},{...mode,unread:5,more:true},{...mode,unread:-1,more:false},{...mode,unread:'3',more:false},{unread:3,more:false},
+   new ApiError('unavailable'),new ApiError('denied'),new ApiError('limited')]){
+  answer={...mode,unread:2,more:false};await box.count();assert.equal(box.state.waiting,'2');
+  answer=bad;await box.count();assert.equal(box.state.waiting,'');
+ }
+ assert.equal(lost.length,0);assert.equal(box.state.message,'');
+ answer=new ApiError('unauthenticated');await box.count();assert.equal(lost.length,1);
+});
+test('a count of another company or an older request never reaches the menu',async()=>{
+ const waits=[deferred(),deferred(),deferred()];let n=0;
+ const {box}=fixture(()=>waits[n++].promise);
+ const old=box.count(),current=box.count();
+ waits[1].resolve({...mode,unread:1,more:false});await current;
+ waits[0].resolve({...mode,unread:7,more:false});await old;assert.equal(box.state.waiting,'1');
+ const pending=box.count();box.select(other);assert.equal(box.state.waiting,'');
+ waits[2].resolve({...mode,unread:8,more:false});await pending;assert.equal(box.state.waiting,'');
+});
+
+// B-BR-EMP-859, 860: a schedule tells with a report code or a number.
+test('report schedules say which report is ready, paused or skipped',async()=>{
+ const of=(kind,params)=>({...first,kind,template:kind,params});
+ const said=async(kind,params)=>{const {box}=fixture(()=>page([of(kind,params)]));await box.list();return box.state.items[0]?.text;};
+ assert.equal(await said('rpt.report.ready',{report:'TRIP_LOGBOOK'}),'O relatório agendado Diário de viagens está pronto. Baixe em Exportações em até 24 horas.');
+ assert.equal(await said('rpt.schedule.paused',{report:'PERIOD_SUMMARY'}),'O agendamento de Resumo do período foi pausado porque o responsável perdeu o acesso. Confira em Exportações.');
+ assert.equal(await said('rpt.schedule.skipped',{count:'1'}),'Um destinatário ficou sem o relatório agendado. Confira o agendamento em Exportações.');
+ assert.match(await said('rpt.schedule.skipped',{count:'3'}),/^3 destinatários ficaram sem/);
+ for(const [kind,bad] of [['rpt.report.ready',{}],['rpt.report.ready',{report:'OTHER'}],['rpt.schedule.paused',{report:'TRIP_LOGBOOK',x:'1'}],['rpt.schedule.skipped',{count:'0'}]])
+  assert.equal(await said(kind,bad),undefined);
 });

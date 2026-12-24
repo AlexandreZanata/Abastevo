@@ -284,7 +284,7 @@ final class AccountAccessTests: XCTestCase {
         let flow = makeFlow()
         exchange.reply("/v1/accounts/keys/signup", status: 401, Self.error("account.code-consumed"))
         XCTAssertEqual(flow.signUp(name: "Ana Lima", email: "ana@example.invalid", code: "482916"), .err(PortableAuth.Verdict.codeConsumed))
-        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.codeConsumed), .wrongCode)
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.codeConsumed), .usedCode)
 
         exchange.reply("/v1/accounts/keys/signup", status: 409, Self.error("account.address-linked"))
         XCTAssertEqual(flow.signUp(name: "Ana Lima", email: "ana@example.invalid", code: "482916"), .err(PortableAuth.Verdict.addressLinked))
@@ -305,8 +305,10 @@ final class AccountAccessTests: XCTestCase {
         let refusal = flow.signUp(name: "Ana Lima", email: "ana@example.invalid", code: "482916")
 
         XCTAssertEqual(refusal, .err(PortableAuth.Verdict.admissionExhausted))
-        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.admissionExhausted), .throttled)
-        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.sessionBudgetExhausted), .throttled)
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.admissionExhausted), .signUpsFull)
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.sessionBudgetExhausted), .deviceLimit)
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.clientRateLimited), .throttled)
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.lastOwner), .lastOwner)
         XCTAssertNil(store.load())
     }
 

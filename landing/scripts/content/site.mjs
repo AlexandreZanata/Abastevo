@@ -16,7 +16,7 @@ export class ContentError extends Error {}
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TAG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ROUTE_RE = /^\/(?:[a-z0-9-]+\/)*$/;
-const LEGAL_ROUTES = new Set(['/privacidade/', '/excluir-conta/', '/termos/']);
+const LEGAL_ROUTES = new Set(['/privacidade/', '/excluir-conta/', '/termos/', '/regulamento-abastevo-coins/']);
 export const TITLE_BOUNDS = [25, 65];
 export const DESCRIPTION_BOUNDS = [110, 165];
 // Element ids emitted by the layouts; Markdown headings never reuse them.

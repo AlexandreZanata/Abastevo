@@ -121,6 +121,12 @@ declared ephemeral. Independent security review: **no**.
 Not collected: contacts, SMS, call logs, calendar, audio, health, web history,
 installed apps, payment card data (Google Play handles payment).
 
+### Abastevo Coins
+
+Applies before the program is turned on: one new type, one new purpose and
+three checks, screen by screen in the
+[store answers for Abastevo Coins](coins-store-answers.md).
+
 ### Push notices (FCM)
 
 Applies from the first Play build with the `ANPFUEL_FIREBASE_*` values

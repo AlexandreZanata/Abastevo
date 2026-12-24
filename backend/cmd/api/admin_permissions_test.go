@@ -38,8 +38,7 @@ func TestEveryAdminRouteNamesItsPermission(t *testing.T) {
 			if _, named := admindomain.RoutePermission(method, pattern); named == open[route] {
 				t.Errorf("%s: named %v", route, named)
 			}
-			// The editorial routes are older than this rule and stay in ROADMAP.
-			if item := document.Paths.Value(pattern); !strings.HasPrefix(pattern, "/v1/admin/forum/") && (item == nil || item.GetOperation(method) == nil) {
+			if item := document.Paths.Value(pattern); item == nil || item.GetOperation(method) == nil {
 				t.Errorf("%s is not in the contract", route)
 			}
 			return nil

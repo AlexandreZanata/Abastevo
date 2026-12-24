@@ -190,6 +190,8 @@
     <string name="coins_error_generic">Algo salió mal. Inténtalo de nuevo.</string>
 
     <!-- Rules -->
+    <string name="coins_terms">Reglamento del programa</string>
+    <string name="coins_terms_hint">Al participar, lo aceptas. Texto en portugués</string>
     <string name="coins_rules_title">Reglas del programa</string>
     <string name="coins_rules_close">Entendido</string>
     <string name="coins_rules_worth_title">Cuánto vale cada visita</string>
@@ -199,13 +201,13 @@
     <string name="coins_rules_location_title">Foto y ubicación</string>
     <string name="coins_rules_location">La foto debe ser nueva y tomada cerca de la estación. La ubicación se lee solo en ese momento. Guardamos solo si estabas cerca o lejos, nunca el lugar. Sin ubicación el precio ayuda igual, pero no da monedas.</string>
     <string name="coins_rules_review_title">Revisión y liberación</string>
-    <string name="coins_rules_review">El equipo revisa tus 5 primeras visitas y algunas más. Las monedas entran al saldo en hasta 48 horas, o antes si otro conductor confirma. Un precio en disputa espera la respuesta.</string>
+    <string name="coins_rules_review">El equipo revisa tus 5 primeras visitas y algunas más. Envía los precios pronto: una foto sin revisar a tiempo puede valer cero. Las monedas entran al saldo en hasta 48 horas, o antes si otro conductor confirma. Un precio en disputa espera la respuesta.</string>
     <string name="coins_rules_exchange_title">Canje</string>
-    <string name="coins_rules_exchange">100 monedas valen 7 días de Premium. El primer canje pide una cuenta de 14 días y 5 visitas que ganaron monedas, en 3 días distintos. Si ya tienes Premium, canjea cuando termine.</string>
+    <string name="coins_rules_exchange">100 monedas valen 7 días de Premium. El primer canje pide una cuenta de 14 días y 5 visitas que ganaron monedas, en 3 días distintos. Los días se suman hasta 31. Con Premium de otro origen, canjea cuando termine.</string>
     <string name="coins_rules_money_title">Las monedas no son dinero</string>
     <string name="coins_rules_money">No se venden, transfieren ni cambian por dinero. No cambian la confianza, los precios ni el ranking, y el ranking no da premios. No vencen mientras valgan estas reglas. El equipo puede terminar el programa con aviso.</string>
     <string name="coins_rules_account_title">Tu cuenta</string>
-    <string name="coins_rules_account">Una cuenta por teléfono. Puedes salir cuando quieras y el saldo se guarda. Eliminar la cuenta borra todo. Una foto falsa o repetida puede dejar el saldo en cero y suspender las ganancias.</string>
+    <string name="coins_rules_account">Una cuenta por teléfono. Puedes salir cuando quieras y el saldo se guarda. Eliminar la cuenta borra todo. Una foto falsa o repetida puede dejar el saldo en cero y suspender las ganancias. Una cuenta bloqueada guarda el saldo, pero no gana ni canjea.</string>
 
     <!-- Monthly ranking -->
     <string name="coins_month_ranking">Ranking de %1$s</string>

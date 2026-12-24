@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"strings"
 	"time"
 
@@ -365,44 +364,6 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 				return mapPGErr(err)
 			}
 			out = map[string]any{"statement_id": id, "kind": kind, "state": state, "total_centavos": in.AmountCentavos, "settled_centavos": settled}
-
-		case "REPORT_SCHEDULE":
-			cad := strings.ToUpper(strings.TrimSpace(in.Cadence))
-			if strings.TrimSpace(in.ReportKind) == "" || (cad != "DAILY" && cad != "WEEKLY" && cad != "MONTHLY") {
-				return app.ErrInvalid
-			}
-			recs := in.RecipientIDs
-			if recs == nil {
-				recs = []string{}
-			}
-			state := "ACTIVE"
-			pauseReason := ""
-			for _, rID := range recs {
-				if !validUUID(rID) {
-					return app.ErrInvalid
-				}
-				var mState string
-				err := tx.QueryRow(ctx, `SELECT state FROM org_memberships WHERE org_id=$1::uuid AND id=$2::uuid`, org, rID).Scan(&mState)
-				if errors.Is(err, pgx.ErrNoRows) || mState != "ACTIVE" {
-					state = "PAUSED"
-					pauseReason = "RECIPIENT_REVOKED"
-				} else if err != nil {
-					return mapPGErr(err)
-				}
-			}
-			id, err := s.NewID()
-			if err != nil {
-				return app.ErrUnavailable
-			}
-			entityID = id
-			recsRaw, _ := json.Marshal(recs)
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO org_report_schedules(org_id,id,operation_id,owner_membership_id,report_kind,cadence,recipient_membership_ids_json,state,pause_reason)
-				VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7::jsonb,$8,$9)`,
-				org, id, in.OperationID, member, in.ReportKind, cad, recsRaw, state, pauseReason); err != nil {
-				return mapPGErr(err)
-			}
-			out = map[string]any{"schedule_id": id, "report_kind": in.ReportKind, "cadence": cad, "state": state, "pause_reason": pauseReason}
 
 		case "RETENTION_POLICY", "LEGAL_HOLD", "DELETION_REPLAY", "DSR_ROUTE", "ERASURE_TOMBSTONE":
 			if strings.TrimSpace(in.Category) == "" {

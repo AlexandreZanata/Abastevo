@@ -541,6 +541,22 @@ class IosAppIntegrityTests(unittest.TestCase):
                         self.assertTrue(any(debug), f"{path.name}:{number}")
         self.assertTrue(all(controls.values()), controls)
 
+    def test_every_contract_example_a_core_test_names_is_in_the_test_bundle(self):
+        # On Linux the tests read the examples by path; on a Mac only the bundle has them.
+        examples = {}
+        for path in (ROOT / "contracts/testdata").rglob("*"):
+            if path.suffix in {".json", ".psv"}:
+                examples.setdefault(path.stem, []).append("../" + path.relative_to(ROOT).as_posix())
+        project = (ROOT / "iosApp/project.yml").read_text(encoding="utf-8")
+        missing = set()
+        for source in (ROOT / "iosApp/Tests/AnpFuelCoreTests").glob("*.swift"):
+            text = source.read_text(encoding="utf-8")
+            if "Bundle(for:" in text:
+                for name in set(re.findall(r'"([a-z0-9]+(?:-[a-z0-9]+)+)"', text)) & examples.keys():
+                    if not any(f"- path: {path}\n" in project for path in examples[name]):
+                        missing.add(f"{source.name}: {name}")
+        self.assertEqual(sorted(missing), [])
+
     def test_ledger_uses_a_selected_vehicle_exact_rules_and_real_sync_routes(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         core = IOS_ROOT / "Sources/AnpFuelCore"
@@ -785,6 +801,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(names, {"NSPrivacyCollectedDataType" + field for field in [
             "Name", "EmailAddress", "UserID", "DeviceID", "CoarseLocation", "PhotosorVideos",
             "OtherUserContent", "CustomerSupport", "PurchaseHistory", "OtherFinancialInfo",
+            "OtherUsageData",
         ]})
         for item in collected:
             self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)

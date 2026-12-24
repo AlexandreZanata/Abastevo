@@ -30,6 +30,9 @@ import com.anpfuel.app.ui.theme.AnpContainerDefaults
 internal object PrivacyDocumentLinks {
     const val POLICY = "https://abastevo.com.br/privacidade/"
     const val DELETION = "https://abastevo.com.br/excluir-conta/"
+
+    /** The complete terms of Abastevo Coins, in Portuguese; the app shows their summary. */
+    const val COINS_TERMS = "https://abastevo.com.br/regulamento-abastevo-coins/"
 }
 
 @Composable

@@ -28,6 +28,7 @@ const (
 	ReadPath              = MembershipPrefix + "/notifications/self/{notice_id}/read"
 	PreferencesReadPath   = MembershipPrefix + "/notification-preferences/self/read"
 	PreferencesUpdatePath = MembershipPrefix + "/notification-preferences/self/update"
+	CountPath             = MembershipPrefix + "/notifications/self/count"
 	// WriteClass keys the dedicated self-notice write admission. It is a
 	// route class, never an authorization catalog permission.
 	WriteClass = "notif.self.write"
@@ -173,7 +174,7 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err == nil && read.SchemaVersion != 1 {
 			err = orgapi.Malformed
 		}
-	case "preferences_read":
+	case "preferences_read", "count":
 		err = decode(raw, &struct{}{})
 	case "preferences_update":
 		err = decode(raw, &preference, "schema_version", "operation_id", "kind", "muted")
@@ -221,6 +222,12 @@ func (e endpoint) serve(r *http.Request, scope kernel.OrgScope, self app.Self, p
 	switch e.action {
 	case "list":
 		return e.list(ctx, scope, self, p, list)
+	case "count":
+		count, err := service.Unread(ctx, scope, self)
+		if err != nil {
+			return nil, mapped(err)
+		}
+		return map[string]any{"unread": count.Unread, "more": count.More, "data_mode": "SYNTHETIC"}, nil
 	case "preferences_read":
 		preferences, err := service.Preferences(ctx, scope, self)
 		if err != nil {
@@ -332,7 +339,7 @@ func validOrigin(raw string) bool {
 	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == ""
 }
 
-// Register mounts the four SELF_NOTICE routes. Disabled composition mounts none.
+// Register mounts the five SELF_NOTICE routes. Disabled composition mounts none.
 func Register(router chi.Router, o Options) error {
 	if !o.Enabled {
 		return nil
@@ -341,7 +348,7 @@ func Register(router chi.Router, o Options) error {
 		!o.Service.Enabled || o.Service.Repository == nil || o.Admission == nil || o.Admission.Validate(WriteRule()) != nil {
 		return fmt.Errorf("orgnotify: incomplete self notice composition")
 	}
-	for path, action := range map[string]string{ListPath: "list", ReadPath: "read", PreferencesReadPath: "preferences_read", PreferencesUpdatePath: "preferences_update"} {
+	for path, action := range map[string]string{ListPath: "list", ReadPath: "read", PreferencesReadPath: "preferences_read", PreferencesUpdatePath: "preferences_update", CountPath: "count"} {
 		router.Method(http.MethodPost, path, endpoint{options: o, action: action})
 	}
 	return nil

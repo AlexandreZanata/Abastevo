@@ -67,7 +67,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Confirm that it is you to access your account key.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Abastevo uses your location when you request it to center the map, sort stations by distance, and calculate routes. Navigation can continue while the screen is locked during a route you start. Optional driver distance uses location only during a GPS-enabled shift. A trip recording you start keeps its points only on this device and can continue while the screen is locked.</string>
+	<string>Abastevo uses your location when you request it to center the map, sort stations by distance, and calculate routes. Navigation can continue while the screen is locked during a route you start. Optional driver distance uses location only during a GPS-enabled shift. A trip recording you start keeps its points only on this device and can continue while the screen is locked. If you join Abastevo Coins, your position goes once with each photo you take, to confirm that you are at the station.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select photos of fuel station signs to recognize prices on your device (OCR).</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>

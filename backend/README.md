@@ -114,6 +114,9 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
 - `migratetest.Apply` gives a test its own migrated database by copying a
   template that is built once per chain of migrations; it runs the real
   migrator whenever the target is not an empty local database.
+- `TestAlertFanOutUnderSeededLoad` (`./cmd/worker`) checks the plans and reads of
+  the alert job on 2,000 rules. `ANPFUEL_ALERT_LOAD_RULES=50000` with `-v
+  -timeout 25m` measures it: time per statement, `EXPLAIN` and Go heap.
 - CI (`.github/workflows/backend.yml`) splits integration into eight parallel
   legs: `organization/adapters` in 3 shards, `platform/apicontract` and
   `cmd/api` in one each and the other packages in 3, balanced by the seconds in
@@ -195,9 +198,10 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`.
 - Feature switches: `ANPFUEL_STATION_CLAIMS_ENABLED` (requests to represent a
   station, needs R2), `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
+  `ANPFUEL_ANP_DISCOVERY_ENABLED`, `ANPFUEL_ALERT_EVALUATION_ENABLED` (worker,
+  default false),
   `ANPFUEL_COINS_ENABLED` (default off; same value for API and worker, on both servers;
   [Abastevo Coins](../docs/product/community/coins.md)),
-  `ANPFUEL_ANP_DISCOVERY_ENABLED`,
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
   the database),
@@ -208,6 +212,7 @@ unsafe combinations; staging and production require an explicit DSN.
 - Enterprise: `ANPFUEL_ENTERPRISE_ENABLED` (default false),
   `ANPFUEL_ENTERPRISE_DEVICE_LIMIT` (1–5, default 3),
   `ANPFUEL_ENTERPRISE_METER_PLAUSIBILITY` (rollback switch),
+  `ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED` (API and worker, default false),
   `ANPFUEL_ENTERPRISE_EXPORT_{ENABLED,ROOT,WINDOW_WEEKS,PRICE_HISTORY}`,
   `ANPFUEL_ENTERPRISE_PORTAL_{ROOT,SITE_URL,LANDING_URL,SEARCH_JS,INDEXABLE,OFFICIAL_ONLY,REFRESH_ENABLED}`.
 - Accounts: `ANPFUEL_APPLE_NATIVE_AUDIENCE` (iOS bundle ID; unset keeps native
@@ -215,6 +220,8 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_APPLE_{TEAM_ID,KEY_ID,PRIVATE_KEY_FILE,GRANT_KEY_FILE}` (all or
   none, absolute file paths, read by API and worker at start) enable Apple
   token revocation on account deletion.
+  `ANPFUEL_ACCOUNT_EXPORT_ENABLED` (default false; API only) mounts the
+  [account data export](../docs/security/free-account-access.md#server-account-data-export-b-br-exp-0110--buc-a04).
 - Push (worker): `ANPFUEL_FCM_SERVICE_ACCOUNT_FILE` or
   `ANPFUEL_FCM_SERVICE_ACCOUNT_BASE64` (one of them; the FCM sender's
   service account JSON key with a `project_id`). Unset keeps the 15-minute

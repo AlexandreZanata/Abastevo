@@ -14,6 +14,8 @@ import (
 const (
 	DefaultLimit = 20
 	MaxLimit     = 100
+	// MaxUnread is the largest unread number told; above it only "more" (B-BR-EMP-854).
+	MaxUnread = 99
 )
 
 // Self is the server-resolved account and the membership selected by path.
@@ -61,10 +63,17 @@ type PreferenceResult struct {
 	Replayed   bool
 }
 
+// UnreadCount is the caller's own unread notices, capped at MaxUnread.
+type UnreadCount struct {
+	Unread int
+	More   bool
+}
+
 // Repository rechecks current own membership inside every transaction.
 type Repository interface {
 	ListInbox(context.Context, kernel.OrgScope, Self, InboxQuery) (InboxPage, error)
 	MarkRead(context.Context, kernel.OrgScope, Self, ReadCommand) (ReadResult, error)
+	CountUnread(context.Context, kernel.OrgScope, Self) (UnreadCount, error)
 	Preferences(context.Context, kernel.OrgScope, Self) ([]Preference, error)
 	SetPreference(context.Context, kernel.OrgScope, Self, PreferenceCommand) (PreferenceResult, error)
 }
@@ -118,6 +127,13 @@ func (s Service) MarkRead(ctx context.Context, scope kernel.OrgScope, self Self,
 		return ReadResult{}, domain.ErrInvalid
 	}
 	return s.Repository.MarkRead(ctx, scope, self, c)
+}
+
+func (s Service) Unread(ctx context.Context, scope kernel.OrgScope, self Self) (UnreadCount, error) {
+	if err := s.ready(scope, self); err != nil {
+		return UnreadCount{}, err
+	}
+	return s.Repository.CountUnread(ctx, scope, self)
 }
 
 // Preferences lists every registered kind: stored IN_APP choice or the

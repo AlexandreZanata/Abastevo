@@ -20,6 +20,18 @@ final class DriverRankingActionsTests: XCTestCase {
         }
     }
 
+    /// Android `MonthlyRankingViewModelTest`: a public code has no initials.
+    func testInitialsComeOnlyFromAPublicName() throws {
+        func initials(_ name: String?) throws -> String? {
+            try CommunityDriver(alias: "abcd-1234-efgh", contributions: 1, hasPhoto: false, publicName: name).initials
+        }
+        XCTAssertEqual(try initials("Ana L."), "AL")
+        XCTAssertEqual(try initials("Ana Maria de Lima"), "AL")
+        XCTAssertEqual(try initials("maria"), "M")
+        XCTAssertNil(try initials(nil))
+        XCTAssertNil(try initials("..."))
+    }
+
     func testVotingTwiceRemovesAndOppositeTapSwitchesDirectly() {
         for choice in CommunityHelpfulnessChoice.allCases {
             XCTAssertEqual(choice.tap(current: nil), .helpfulness(choice))

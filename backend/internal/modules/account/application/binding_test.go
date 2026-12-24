@@ -260,4 +260,8 @@ func TestDeleteDropsBindings(t *testing.T) {
 	if listed, _ := svc.Store.ListBindings(ctx, accID); len(listed) != 0 {
 		t.Errorf("deleted bindings must list empty, got %+v", listed)
 	}
+	audit, err := svc.Store.ListBindingAudit(ctx, accID)
+	if err != nil || len(audit) != 2 || audit[1].Action != domain.BindingActionUnbind || audit[1].ContributorID != "contrib-6" {
+		t.Errorf("deletion must audit the unbind, got %+v err=%v", audit, err)
+	}
 }

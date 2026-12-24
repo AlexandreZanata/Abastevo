@@ -1,0 +1,26 @@
+# rule | typed text (\s space, \n line) | accepted before the request
+email | case-01@example.invalid | true
+email | \scase@example.com.br\s | true
+email | first.last+fuel@sub.example.com | true
+email | o'neil@example.com | true
+email | a@b.co | true
+email | case@example | false
+email | case@@example.com | false
+email | case@example..com | false
+email | .case@example.com | false
+email | ca..se@example.com | false
+email | case\s@example.com | false
+email | case@example,com | false
+email | case@example.com;b | false
+email | case@-example.com | false
+email | case@example.c | false
+email | case@\nexample.com | false
+email | | false
+account-key | abcdefghabcdefghabcdefghabcdefgh | true
+account-key | ABCD-EFGH-ABCD-EFGH-ABCD-EFGH-ABCD-EFGH | true
+account-key | \sabcdefgh\sabcdefgh_abcdefgh\sabcdefgh\n | true
+account-key | abcdefghabcdefghabcdefghabcdefg | false
+account-key | abcdefghabcdefghabcdefghabcdefgha | false
+account-key | abcdefghabcdefghabcdefghabcdefg1 | false
+account-key | abcdefghabcdefghabcdefghabcdefgo | false
+account-key | abcdefghabcdefghabcdefghabcdefgé | false

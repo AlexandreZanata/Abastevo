@@ -747,7 +747,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		defer accountingKeys.Close()
 	}
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session
@@ -1237,6 +1237,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}
 	registerCommunitySafety(router, safetyDeps, newSafetyStore(safetyDeps))
 	registerDriverProfiles(router, safetyDeps, cfg.R2, monthlyVisits)
+	registerAccountExport(router, cfg, pool.Underlying(), accountService)
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
 	// the open SSE streams; no websocket, broker or polling (B-BR-FOR-16).
@@ -1363,6 +1364,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	cloudStore := cloudadapters.NewStore(pool.Underlying())
 	cloudStore.Origin = cfg.CanonicalHost
 	cloudStore.Station = stations.ActiveReference
+	cloudStore.DiscardExports = privacyadapters.DiscardAccountExports
 	mapCloudError := func(err error) error {
 		if err == nil {
 			return nil
@@ -1406,6 +1408,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}.RegisterRoutes(router)
 	ledgerStore := ledgeradapters.NewStore(pool.Underlying())
+	ledgerStore.DiscardExports = privacyadapters.DiscardAccountExports
 	ledgerStore.Paid = func(ctx context.Context, tx pgx.Tx, owner string) error {
 		if err := requireCapability(ctx, tx, owner, "professional.write"); err != nil {
 			if errors.Is(err, subscriptiondomain.ErrUnauthorized) {
@@ -1442,6 +1445,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}.RegisterRoutes(router)
 	alertsStore := alertsadapters.NewStore(pool.Underlying())
+	alertsStore.DiscardExports = privacyadapters.DiscardAccountExports
 	alertsStore.Paid = func(ctx context.Context, tx pgx.Tx, owner string) error {
 		if err := requireCapability(ctx, tx, owner, "professional.write"); err != nil {
 			if errors.Is(err, subscriptiondomain.ErrUnauthorized) {

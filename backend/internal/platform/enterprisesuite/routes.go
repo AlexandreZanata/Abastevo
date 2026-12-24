@@ -142,6 +142,9 @@ type Options struct {
 	// with identity quotas (SEC02-B). Per-client network budgets bill the
 	// address it resolves; empty trusts nothing and bills the socket peer.
 	TrustedProxies []netip.Prefix
+	// ScheduledWork offers the notice kinds of the unattended company work
+	// (B-BR-EMP-850).
+	ScheduledWork bool
 }
 
 // CapabilityCodes are the organization capabilities this composition
@@ -218,6 +221,8 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, agreepg.AuditDefinitions()...)
 	definitions = append(definitions, datapg.KeyAuditDefinitions()...)
 	definitions = append(definitions, datapg.WatchAuditDefinitions()...)
+	definitions = append(definitions, orgpg.ClosureReplayAuditDefinitions()...)
+	definitions = append(definitions, datapg.WatchReplayAuditDefinitions()...)
 	definitions = append(definitions, billpg.VehicleSelectionAuditDefinitions()...)
 	definitions = append(definitions, billpg.AdjustmentAuditDefinitions()...)
 	definitions = append(definitions, billpg.StationPlanAuditDefinitions()...)
@@ -786,6 +791,10 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 
+	if err := registerReportSchedules(router, o, cookies, gateway, intelStore, exportAuthority, auditStore, intelAuthorization); err != nil {
+		return err
+	}
+
 	// EMP-AGREE-001..006 (Phase F7): station agreements, negotiated price
 	// terms, bounded fueling authorizations and the station's once-only
 	// redemption settlement reads under agree.agreement.manage and
@@ -804,6 +813,10 @@ func Register(router chi.Router, o Options) error {
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
 	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
+	if o.ScheduledWork {
+		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
+		definitions = append(definitions, intelpg.ReportNoticeKinds()...)
+	}
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())
 	}

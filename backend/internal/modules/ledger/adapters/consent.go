@@ -73,6 +73,13 @@ func (s *Store) EraseAll(ctx context.Context, accountID string) error {
 	}
 	defer rollback(tx)
 	query := q.New(tx)
+	// First, because it locks the account row: every ledger write takes that
+	// lock before the ledger rows, and the other order deadlocks.
+	if s.DiscardExports != nil {
+		if err = s.DiscardExports(ctx, tx, accountID); err != nil {
+			return errUnavailable()
+		}
+	}
 	if err = lockLedgerOwner(ctx, tx, accountID); err != nil {
 		return err
 	}

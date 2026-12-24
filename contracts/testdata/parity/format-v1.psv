@@ -1,0 +1,5 @@
+# rule | thousandths of a real | text, with a common space
+brl | 5890 | R$ 5,89
+brl | 6000 | R$ 6,00
+brl | 1234560 | R$ 1.234,56
+brl | 50 | R$ 0,05

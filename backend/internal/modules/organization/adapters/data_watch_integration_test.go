@@ -18,6 +18,7 @@ import (
 	data "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgdata/application"
 	notifypg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgnotify/adapters"
 	notice "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgnotify/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -89,6 +90,7 @@ func TestScopedDataWatchNotifiesOnceAndStopsAtWithdrawnSource(t *testing.T) {
 			"GRANT SELECT,INSERT ON job_queue,org_notification_recipients,org_notification_notices,org_notification_deliveries TO ",
 			"GRANT SELECT,INSERT,UPDATE ON org_data_watchlists,org_notification_requests,org_notification_budgets TO ",
 			"GRANT USAGE ON SEQUENCE org_notification_notices_position_seq TO ",
+			"GRANT UPDATE ON job_queue TO ",
 		} {
 			if _, err := fx.f.Admin.Exec(ctx, grant+role); err != nil {
 				t.Fatal(err)
@@ -188,6 +190,32 @@ VALUES ('data','synthetic',1,$1,$2,'synthetic-watch-plan')`, dataset, revision);
 		return j
 	}
 	first := nextJob()
+	// The job dies; only current rights bring it back (B-BR-EMP-863).
+	recovery := enterprisesuite.Options{Enabled: true, BillingEnabled: true, Pool: env.pool}
+	request := replayRequest(t, fx.scope, first.ID)
+	killJob(t, fx.f.Admin, first.ID)
+	refusedReplay(t, recovery, replayRequest(t, foreign, first.ID), enterprisesuite.ErrJobNotFound)
+	noBilling := recovery
+	noBilling.BillingEnabled = false
+	refusedReplay(t, noBilling, request, enterprisesuite.ErrJobRecoveryDisabled)
+	exec := func(query string) {
+		t.Helper()
+		if err := pgx.BeginFunc(ctx, fx.f.Admin, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SELECT set_config('anpfuel.org_id',$1,true)", org); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, query, org, w.ID)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const switchData = `INSERT INTO org_capabilities(org_id,capability,enabled) SELECT $1,'data',false WHERE $2<>''
+ ON CONFLICT (org_id,capability) DO UPDATE SET enabled=NOT org_capabilities.enabled,revision=org_capabilities.revision+1`
+	exec(switchData)
+	refusedReplay(t, recovery, request, datapg.ErrWatchReplayRights)
+	exec(switchData)
+	replayedOnce(t, fx.f.Admin, recovery, request, "data.watch.replayed", 1)
 	if err := worker.Handle(ctx, first); err != nil {
 		t.Fatalf("scheduled watch delivery failed: %v", err)
 	}
@@ -253,6 +281,9 @@ JOIN org_notification_requests r ON (r.org_id,r.id)=(n.org_id,n.request_id) WHER
 	if row, _, err := store.DisableWatch(ctx, fx.scope, fx.actor, fx.member, w.ID, onboardingID(t)); err != nil || row.Active {
 		t.Fatalf("cannot close watch: %+v %v", row, err)
 	}
+	// A dead job of an ended watch is acknowledged, never replayed.
+	killJob(t, fx.f.Admin, pending.ID)
+	refusedReplay(t, recovery, replayRequest(t, fx.scope, pending.ID), datapg.ErrWatchReplayMoot)
 	if err := worker.Handle(ctx, pending); err != nil {
 		t.Fatal("disabled watch was not a terminal no-op", err)
 	}

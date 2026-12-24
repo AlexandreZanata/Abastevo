@@ -43,6 +43,10 @@ func (f *fakeRepo) MarkRead(_ context.Context, _ kernel.OrgScope, s app.Self, c 
 	f.read = c
 	return f.readOut, f.err
 }
+func (f *fakeRepo) CountUnread(context.Context, kernel.OrgScope, app.Self) (app.UnreadCount, error) {
+	f.calls++
+	return app.UnreadCount{Unread: app.MaxUnread, More: true}, nil
+}
 func (f *fakeRepo) Preferences(_ context.Context, _ kernel.OrgScope, s app.Self) ([]app.Preference, error) {
 	f.calls++
 	f.selfCalls = append(f.selfCalls, s)

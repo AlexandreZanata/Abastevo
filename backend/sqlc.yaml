@@ -555,15 +555,21 @@ sql:
       - db/migrations/000002_directory.sql
       - db/migrations/000003_official.sql
       - db/migrations/000008_community.sql
+      - db/migrations/000014_trust.sql
+      - db/migrations/000015_community_projection.sql
       - db/migrations/000020_accounts.sql
+      - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000089_alert_rules.sql
       - db/migrations/000090_alert_push_tokens.sql
+      - db/migrations/000400_alert_delivery.sql
+      - db/migrations/000403_alert_rule_content.sql
     gen:
       go:
         package: alerts
         out: db/queries/alerts
         sql_package: pgx/v5
         emit_json_tags: true
+        omit_unused_structs: true
 
   # Account notification inbox (B-BR-NOTIF-02/03). accounts is listed for
   # the recipient status check only.
@@ -1125,6 +1131,7 @@ sql:
       - db/migrations/000347_organization_fueling_late_entry.sql
       - db/migrations/000354_organization_expense_splits.sql
       - db/migrations/000357_organization_fueling_imports.sql
+      - db/migrations/000410_organization_scheduled_work.sql
     gen:
       go:
         package: intelligence

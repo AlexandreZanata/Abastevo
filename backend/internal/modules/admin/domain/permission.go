@@ -19,6 +19,7 @@ const (
 	AccountsRead       Permission = "accounts.read"
 	AccountsBenefits   Permission = "accounts.benefits"
 	AccountsBadges     Permission = "accounts.badges"
+	AccountsNames      Permission = "accounts.names"
 	ContributorsRead   Permission = "contributors.read"
 	ContributorsManage Permission = "contributors.manage"
 	ForumRead          Permission = "forum.read"
@@ -47,7 +48,7 @@ const (
 
 // Permissions is the grantable catalog in display order.
 var Permissions = []Permission{
-	AccountsRead, AccountsBenefits, AccountsBadges, ContributorsRead, ContributorsManage,
+	AccountsRead, AccountsBenefits, AccountsBadges, AccountsNames, ContributorsRead, ContributorsManage,
 	ForumRead, ForumPublish, ForumComments, ModerationRead, ModerationDecide, ModerationBlock,
 	ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
 	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, AuditRead,
@@ -78,6 +79,7 @@ var routePermissions = map[string]Permission{
 	"GET /v1/admin/roles":                                     AccountsRead,
 	"POST /v1/admin/accounts/{id}/roles":                      AccountsBadges,
 	"POST /v1/admin/role-assignments/{id}/revoke":             AccountsBadges,
+	"POST /v1/admin/accounts/{id}/public-name/reset":          AccountsNames,
 	"GET /v1/admin/audit":                                     AuditRead,
 	"GET /v1/admin/usage":                                     UsageRead,
 	"GET /v1/admin/owner-overview":                            OwnerOnly,

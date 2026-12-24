@@ -177,6 +177,8 @@
     <string name="coins_error_generic">Etwas ist schiefgelaufen. Versuche es erneut.</string>
 
     <!-- Rules -->
+    <string name="coins_terms">Programmbedingungen</string>
+    <string name="coins_terms_hint">Mit dem Mitmachen stimmst du ihnen zu. Text auf Portugiesisch</string>
     <string name="coins_rules_title">Programmregeln</string>
     <string name="coins_rules_close">Verstanden</string>
     <string name="coins_rules_worth_title">Was ein Besuch bringt</string>
@@ -186,13 +188,13 @@
     <string name="coins_rules_location_title">Foto und Standort</string>
     <string name="coins_rules_location">Das Foto muss neu sein und nahe der Tankstelle entstehen. Der Standort wird nur dann gelesen. Wir speichern nur nah oder fern, nie den Ort. Ohne Standort hilft der Preis trotzdem, bringt aber keine Münzen.</string>
     <string name="coins_rules_review_title">Prüfung und Freigabe</string>
-    <string name="coins_rules_review">Das Team prüft deine ersten 5 Besuche und einige weitere. Münzen kommen innerhalb von 48 Stunden aufs Guthaben, früher bei Bestätigung durch andere. Ein strittiger Preis wartet auf die Klärung.</string>
+    <string name="coins_rules_review">Das Team prüft deine ersten 5 Besuche und einige weitere. Sende die Preise bald: Ein Foto, das nicht rechtzeitig geprüft wird, kann null zählen. Münzen kommen innerhalb von 48 Stunden aufs Guthaben, früher bei Bestätigung durch andere. Ein strittiger Preis wartet auf die Klärung.</string>
     <string name="coins_rules_exchange_title">Einlösen</string>
-    <string name="coins_rules_exchange">100 Münzen sind 7 Tage Premium wert. Für die erste Einlösung brauchst du ein 14 Tage altes Konto und 5 Besuche mit Münzen an 3 verschiedenen Tagen. Mit Premium löst du ein, wenn es endet.</string>
+    <string name="coins_rules_exchange">100 Münzen sind 7 Tage Premium wert. Für die erste Einlösung brauchst du ein 14 Tage altes Konto und 5 Besuche mit Münzen an 3 verschiedenen Tagen. Die Tage summieren sich bis 31. Mit Premium aus anderer Quelle löst du ein, wenn es endet.</string>
     <string name="coins_rules_money_title">Münzen sind kein Geld</string>
     <string name="coins_rules_money">Sie werden nie verkauft, übertragen oder ausgezahlt. Sie ändern weder Vertrauen noch Preise oder Rangliste, und die Rangliste gibt keinen Preis. Unter diesen Regeln verfallen sie nicht. Das Team kann das Programm mit Ankündigung beenden.</string>
     <string name="coins_rules_account_title">Dein Konto</string>
-    <string name="coins_rules_account">Ein Konto pro Handy. Du kannst jederzeit gehen, das Guthaben bleibt. Kontolöschung löscht alles. Ein falsches oder wiederholtes Foto kann das Guthaben löschen und den Verdienst sperren.</string>
+    <string name="coins_rules_account">Ein Konto pro Handy. Du kannst jederzeit gehen, das Guthaben bleibt. Kontolöschung löscht alles. Ein falsches oder wiederholtes Foto kann das Guthaben löschen und den Verdienst sperren. Ein gesperrtes Konto behält das Guthaben, verdient aber nichts und löst nichts ein.</string>
 
     <!-- Monthly ranking -->
     <string name="coins_month_ranking">Rangliste %1$s</string>

@@ -13,7 +13,7 @@ test('learning and legal routes share the home header/footer and resolve home-se
   try {
     build({ projectRoot: root, outDir });
     const home = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
-    for (const section of ['guias', 'como-usar', 'ferramentas', 'privacidade', 'excluir-conta', 'termos', 'sobre', 'politica-editorial']) {
+    for (const section of ['guias', 'como-usar', 'ferramentas', 'privacidade', 'excluir-conta', 'termos', 'regulamento-abastevo-coins', 'sobre', 'politica-editorial']) {
       const files = fs.readdirSync(path.join(outDir, section), { recursive: true })
         .filter((file) => file.endsWith('index.html'));
       const learning = section === 'guias' || section === 'como-usar' || section === 'ferramentas';

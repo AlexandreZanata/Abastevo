@@ -49,6 +49,11 @@ final class PremiumPresentationTests: XCTestCase {
         XCTAssertNil(ads.shownAccessEnd)
         XCTAssertEqual(ads.adEarnedUntil, end)
         XCTAssertNil(try status("NONE").adEarnedUntil)
+        // Time of Abastevo Coins has no line of its own, so the access date tells its end (B-BR-COIN-16).
+        let coins = #"{"tier":"premium","source":"coins","valid_until":"\#(end)"}"#
+        XCTAssertEqual(try status("ACTIVE", until: end, tiers: "[\(coins)]").shownAccessEnd, end)
+        XCTAssertNil(try status("ACTIVE", until: end, tiers: "[\(coins)]").adEarnedUntil)
+        XCTAssertFalse(try status("ACTIVE", until: end, tiers: "[\(coins)]").isActiveElsewhere)
     }
 
     func testOnlyAccessFromAnotherStoreIsActiveElsewhere() throws {

@@ -19,9 +19,16 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 )
 
-// coinsVisitAttempts is the number of tries of a visit whose first one, inside
-// the price validation, failed. The receipt lives for 24 hours.
-const coinsVisitAttempts = 5
+// coinsVisitWaits space the tries of a visit whose first one, inside the price
+// validation, failed. The last wait repeats, so a repaired fault costs at most
+// one more hour.
+var coinsVisitWaits = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour}
+
+// coinsVisitAttempts keep the job alive for almost twenty hours, so a fault
+// that starts in the evening can still be repaired in the morning. More would
+// help little: the receipt expires 24 hours after its issue, and the team loses
+// the photo 22 hours after its upload began.
+const coinsVisitAttempts = 24
 
 func newCoins(raw *pgxpool.Pool, premium coinsapp.Premium, enabled bool) *coinsapp.Service {
 	return &coinsapp.Service{
@@ -34,6 +41,7 @@ func newCoins(raw *pgxpool.Pool, premium coinsapp.Premium, enabled bool) *coinsa
 type visitRecorder interface {
 	On() bool
 	RecordValidated(ctx context.Context, tx pgx.Tx, observationID string) (bool, error)
+	RecordPostponed(ctx context.Context, tx pgx.Tx, observationID string) (bool, error)
 }
 
 // coinsVisits records the visit of a validated price inside the transaction
@@ -86,14 +94,22 @@ func decided(hooks ...communityapp.DecisionNotifier) communityapp.DecisionNotifi
 	}
 }
 
-// coinsVisitHandler creates a postponed visit in its own transaction.
-func coinsVisitHandler(service visitRecorder, raw *pgxpool.Pool) jobs.Handler {
-	return coinsjobs.Visit{Record: func(ctx context.Context, observationID string) error {
-		return pgx.BeginFunc(ctx, raw, func(tx pgx.Tx) error {
-			_, err := service.RecordValidated(ctx, tx, observationID)
+// coinsVisitHandler creates a postponed visit in its own transaction. It also
+// logs when no visit was created, for example because another fuel of the same
+// board made it, the contributor had not joined or left, the account is not
+// active or the receipt is gone.
+func coinsVisitHandler(service visitRecorder, raw *pgxpool.Pool, logger *telemetry.Logger) jobs.Handler {
+	return spaced(coinsjobs.Visit{Record: func(ctx context.Context, observationID string) error {
+		var created bool
+		err := pgx.BeginFunc(ctx, raw, func(tx pgx.Tx) (err error) {
+			created, err = service.RecordPostponed(ctx, tx, observationID)
 			return err
 		})
-	}}
+		if err == nil {
+			logger.Info(ctx, "coins.visit-recorded", "a postponed coins visit ended", slog.Bool("created", created))
+		}
+		return err
+	}}, coinsVisitWaits)
 }
 
 // coinsSweepHandler logs only counts.

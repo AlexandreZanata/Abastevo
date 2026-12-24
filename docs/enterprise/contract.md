@@ -11265,3 +11265,136 @@ operator path; it does not enable anything by itself.
   wrong litres. She undoes the batch and writes "Planilha errada". Its lines leave the
   consumption and the months, João's fuelings stay as they were, and she imports the
   right sheet. Both batches stay in the list, one of them undone.
+- **B-BR-EMP-850 — One switch for unattended company work.** The escalation of
+  overdue findings and the run of report schedules start only with
+  `ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED=true` beside the enterprise switch.
+  It is off when absent. While it is off nothing is queued, nothing is marked and
+  no new notice kind is offered in the preferences.
+- **B-BR-EMP-851 — A finding that nobody took is told once.** Once a day the
+  worker marks, per `ACTIVE` company, the findings that are `OPEN`, have no
+  responsible member and were raised 15 days ago or more, at most 500 in one
+  run, oldest first. A finding is marked once and never told again, also after a
+  member takes and releases it, and with two runs at once.
+- **B-BR-EMP-852 — Who is told about the overdue ones.** The findings marked in
+  one run make one batch: one audit event (`find.escalation.notified`) and one
+  `find.finding.overdue` notice with only their number to every active member who
+  holds the `OWNER` or `ADMIN` role for the whole company, or received it by
+  delegation. The notice can be muted and asks nobody to decide on their own
+  record (BR-FIND-007). A company without such a member keeps its findings
+  unmarked, so they are told later.
+- **B-BR-EMP-853 — A stored schedule waits for a confirmation.** A report
+  schedule runs only when it has a next due instant. Schedules stored before
+  this release have none and stay idle; an ended schedule never has one. The
+  confirmation is its owner resuming it, which needs a listed kind and cadence.
+- **BUC-EMP-424 — The question nobody answered.** A fueling of truck 12 looks
+  repeated. Fifteen days later nobody took it. Carla, the owner, finds one notice
+  saying that one finding waits without a responsible member, opens the findings
+  and takes it. The next day nothing is sent again.
+- **B-BR-EMP-854 — The unread count is one's own and capped.** The self route
+  `notifications/self/count` answers how many notices of the caller's own current
+  membership are unread: a number from 0 to 99 and whether there are more. It has
+  the admission and the refusals of the inbox (B-BR-EMP-218), reads no notice
+  content and never looks at more than 100 rows. A muted notice is not delivered,
+  so it is not counted.
+- **B-BR-EMP-855 — The count in the menu never gets in the way.** The panel asks
+  for it when the company is opened, after the inbox is consulted and after a
+  notice is marked read; never by a timer. It is shown beside "Minhas
+  notificações" and on the closed menu group around it, as "99+" above 99. Zero,
+  a failed request or a malformed answer shows nothing. An ended session returns
+  to the sign-in like any other request.
+- **B-BR-EMP-856 — A newer kind of notice does not break the panel.** A notice
+  whose kind the open panel does not know is listed as "Aviso", asks the person
+  to reload the page, can be marked read and never follows a link. Its preference
+  is left out. A known kind with an unexpected shape is still refused. The server
+  offers a new kind only after the served panel knows it.
+- **BUC-EMP-425 — Something is waiting.** Carla opens Vitória and sees 2 beside
+  "Minhas notificações". She reads one and marks it; the menu shows 1. Her tab
+  from yesterday receives a notice of a kind added today: it says "Aviso" and the
+  other notices are still there.
+- **B-BR-EMP-857 — What can be scheduled.** Three PDF reports: period summary,
+  trip logbook and fueling statement; weekly or monthly. A schedule is due on
+  Monday, or on day 1, at 06:00 in the company time zone. The period summary
+  covers the last complete week (Monday to Sunday) or calendar month. The
+  logbook and the statement take no period: they carry the most recent records at
+  the moment they are produced.
+- **B-BR-EMP-858 — Who manages a schedule.** Creating one needs `rpt.export.run`
+  and the read permission of the report, both for the whole company; the creator
+  owns it. It has 1 to 10 recipients, active members who hold the same rights
+  now; a recipient without them refuses the whole request. An `AUDITOR` holds
+  `rpt.export.run`, so may schedule what they may export. A company keeps at
+  most 20 schedules that are not ended. `OWNER` and `ADMIN` see every schedule
+  and may pause or end it; other members see and change their own; only its
+  owner resumes it, and only when every recipient is a membership of the
+  company (one who left is skipped at run time) and fewer than 20 others are
+  running. The schedule route is the only way to store one. A recipient is
+  offered only when their roles cover the export right and the report; the
+  list of offers is capped at 100 such members, and members who cannot receive
+  do not count toward it. Creating and resuming need the company capability and
+  plan as any configuration change; pausing and ending only reduce work and stay
+  open when the capability is off or the plan has ended. While
+  the switch of B-BR-EMP-850 is off, or private storage
+  is absent, nothing is created or resumed and the list says it is off.
+- **B-BR-EMP-859 — A run checks the rights again.** An owner who lost the rights
+  pauses the schedule; the owner, also without the export right, and the
+  administrators are told. A recipient who lost them, or left, is skipped and
+  the owner is told. A stored recipient that is not a membership of the company
+  gets no file and no ledger row, is counted in the same notice and never stops
+  the run. One export job is created per schedule, period and recipient, and a
+  second run of the same period creates none. Runs that were missed give one
+  report, for the last complete period. A recipient whose three open exports
+  leave no room is tried again for 24 hours from the first refusal, then
+  skipped; a stop of more than 24 hours starts the wait again. A schedule that
+  waits goes behind the other due ones. One pass takes at most 5 schedules of a
+  company and requests at most 100 files. A company that is not `ACTIVE` runs
+  nothing. A run asks for no file while an interactive export request would be
+  refused for the `organizations` capability: the schedule stays due, nothing
+  is caught up, and it runs again when the capability returns. A company whose
+  paid plan ended keeps the export of its history, scheduled or not.
+- **B-BR-EMP-860 — The notice waits for the file.** The recipient is told only
+  when the export is `READY`, after their rights are checked once more. A failed
+  or expired export tells nobody that it is ready: the owner is told that a
+  recipient was left without the report, and no new file is asked for in that
+  period. The recipients of one schedule found without the file in one pass are
+  told to the owner in one notice with their number. A scheduled file expires 24 hours after it is ready.
+- **B-BR-EMP-861 — The schedules live in Exports.** A member with
+  `rpt.export.run` consults them there; nothing is read before that. The panel
+  offers only the kinds whose data the member reads for the whole company and
+  only the recipients the server listed for the chosen kind. While schedules are
+  off it says so and offers no creation or resumption. Pause and end are offered
+  on every listed schedule that is not ended; resume and confirmation only to its
+  owner.
+- **BUC-EMP-426 — The summary every Monday.** Ana schedules the weekly period
+  summary for herself and for Bruno of finance. On Monday at 06:00 two files are
+  produced; each of them is told when their own is ready and downloads it in
+  Exports. Bruno leaves in March: the next Monday only Ana gets a file, and a
+  notice says that one recipient was skipped. The worker was stopped for three
+  weeks in July: one file comes, for the last week.
+
+## Operator recovery of dead closure and Data watch jobs (2026-12-24)
+
+A dead closure job leaves an archived company that never closes. A dead Data
+watch job ends that watch's chain, because only a finished run schedules the
+next one.
+
+- **B-BR-EMP-862 — Recovery is scoped, named and limited to two kinds.** The
+  operator command `ops jobs replay-dead` takes one job, the company it
+  belongs to, a canonical operator UUID and one closed reason
+  (`cause_fixed`, `database_fixed`, `config_fixed`). It accepts only
+  `org.lifecycle.close` and `org_data_watch`. A job of another company
+  answers exactly like a missing one. It runs on the runtime login.
+- **B-BR-EMP-863 — Rights are rechecked before the job goes back.** A closure
+  is replayed only while its own request is still pending for this job, its
+  date has passed, the company can still close and no trip or agreement is
+  open. A watch is replayed only while the watch is active and still expects
+  this run, the company is active with the Data capability and a current Data
+  plan, and the owner is an active member who may still read Data. A refusal
+  changes nothing. The handler checks again when it runs.
+- **B-BR-EMP-864 — One death is replayed once, with a record.** The job keeps
+  its identity and gets a fresh attempt budget. In the same transaction the
+  company audit log receives `org.lifecycle.closure_replayed` or
+  `data.watch.replayed` with the operator and the reason. Repeating the
+  command, or two operators at once, changes the job once and records once.
+- **BUC-EMP-427 — Recover after the fix.** The operator reads `ops jobs
+  dead`, fixes the cause and replays the closure of one company. The worker
+  closes it. A request that was cancelled meanwhile is refused, and the
+  operator acknowledges that job instead.

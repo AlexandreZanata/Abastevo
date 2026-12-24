@@ -97,6 +97,7 @@ const usage = `usage:
   ops prices compare [--operator <id>]
   ops jobs dead [--limit <n>]
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
+  ops jobs replay-dead --org <uuid> --reason cause_fixed|database_fixed|config_fixed [--operator <uuid>] <job-uuid>
   ops evidence-url --case <id> --evidence-id <id> [--operator <id>]
   ops admin help|keygen|accounts|account|grants|grant|revoke|audit|overview|usage|affiliates
   ops overview show [--days 30] --operator <id>

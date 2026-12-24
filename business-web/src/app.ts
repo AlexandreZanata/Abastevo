@@ -59,6 +59,7 @@ import { mountPlanPanel } from './subscriptionpanel.js';
 import { DataApi } from './data.js';
 import { mountDataPanel } from './datapanel.js';
 import { mountPriceWatches } from './pricewatchpanel.js';
+import { mountSchedules } from './schedulepanel.js';
 
 const COPY: Partial<Record<Phase, [string, string]>> = {
   loading: ['Carregando seu espaço', 'Verificando seu acesso. Aguarde um instante.'],
@@ -131,6 +132,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const connectors = api ? mountConnections(doc, browser, api, message => controller.reset(message)) : null;
   const inbox = api ? mountInbox(doc, browser, api, message => controller.reset(message)) : null;
   const reports = api ? mountExportPanel(doc, browser, api, message => controller.reset(message)) : null;
+  const schedules = api ? mountSchedules(doc, browser, api, message => controller.reset(message)) : null;
   const templates = api ? mountTemplatePanel(doc, browser, api, message => controller.reset(message)) : null;
   const checks = api ? mountCheckPanel(doc, browser, new CheckPanelApi(api), message => controller.reset(message)) : null;
   const ops = api ? mountOperationsPanel(doc, browser, new OperationsApi(api), message => controller.reset(message)) : null;
@@ -154,7 +156,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     sections.open(section + '-title');
     void open[key]();
   }) : null;
-  const panels = [approvals, triplist, panel, people, roles, delegations, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, consumption, pastFuels, limits, levels, categories, inbox, maintenance, periods, budgets, reimbursed, advances, payables, support, reports, connectors, agreements, billing, data, watches];
+  const panels = [approvals, triplist, panel, people, roles, delegations, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, consumption, pastFuels, limits, levels, categories, inbox, maintenance, periods, budgets, reimbursed, advances, payables, support, reports, schedules, connectors, agreements, billing, data, watches];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);

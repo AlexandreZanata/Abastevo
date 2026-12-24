@@ -358,10 +358,20 @@ extension PremiumStoreBillingTests {
                                                           status: status(freeWithOffer)))
         XCTAssertTrue(pending.matches(access))
         XCTAssertEqual(PremiumStoreBilling.availability(for: access), try PremiumStoreBilling.availability(for: status(freeWithOffer)))
-        for source in ["play", "web", "app_store", "admin", "unknown", "future", "ADS"] {
+        for source in ["play", "web", "app_store", "admin", "unknown", "future", "ADS", "COINS"] {
             let mixed = try status(json.replacingOccurrences(of: tier, with: tier + "," + tier.replacingOccurrences(of: "ads", with: source)))
             XCTAssertEqual(PremiumStoreBilling.availability(for: mixed), .active)
             XCTAssertFalse(pending.matches(mixed))
+        }
+        // B-BR-COIN-16: coin time is not a purchase and does not close one.
+        let coins = tier.replacingOccurrences(of: "ads", with: "coins")
+        for tiers in [coins, tier + "," + coins] {
+            let earned = try status(json.replacingOccurrences(of: tier, with: tiers))
+            XCTAssertTrue(earned.isPremiumActive)
+            XCTAssertFalse(earned.hasPaidSource)
+            XCTAssertTrue(earned.allowsAdOffer)
+            XCTAssertTrue(pending.matches(earned))
+            XCTAssertEqual(PremiumStoreBilling.availability(for: earned), try PremiumStoreBilling.availability(for: status(freeWithOffer)))
         }
         XCTAssertEqual(try PremiumStoreBilling.availability(for: status(json.replacingOccurrences(of: tier, with: ""))), .active)
         XCTAssertEqual(try PremiumStoreBilling.availability(for: status(json.replacingOccurrences(of: "app_store", with: "other"))), .unavailable)
