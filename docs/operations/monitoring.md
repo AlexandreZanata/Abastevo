@@ -247,8 +247,8 @@ the schema is not the one it was built for.
   A handler can also postpone its job in the same way while another process
   holds a resource it needs (`jobs.Postpone`).
 - **Retries.** A failed job runs again after one minute, except:
-  - a photo check (`verify-evidence`): 1, 4, 15 and 40 minutes, so a private
-    storage outage of 15 minutes loses no photo;
+  - a photo check (`verify-evidence`): 1, 4, 10 and 30 minutes, so a private
+    storage outage of half an hour loses no photo;
   - an ANP week (`anp-import`): eight attempts over almost seven hours. If they
     all fail, the next daily discovery of the same file queues it again, at
     most twice. Each of those can become a dead job of its own;
