@@ -23,6 +23,7 @@ final class PersonalInboxModel: ObservableObject {
     }
 
     private let store = PersonalInboxStore()
+    private let radarStore = PriceRadarStore()
     private var generation = UUID()
     private var evaluating = false
     private var checkingRadars = false
@@ -43,6 +44,7 @@ final class PersonalInboxModel: ObservableObject {
     @Published private(set) var storageError = false
     @Published private(set) var markFailed = false
     @Published private(set) var next: String?
+    @Published private(set) var radars = PriceRadars()
 
     var hasUnread: Bool { unread > 0 || rows.contains { !$0.read } }
 
@@ -54,10 +56,16 @@ final class PersonalInboxModel: ObservableObject {
         #endif
     }
 
+    /// Signing out keeps the radars hidden on the device. Only erasing the account removes them.
+    func eraseRadars(origin: String, account: String) {
+        radarStore.erase(origin: origin, account: account)
+    }
+
     private func reset() {
         generation = UUID()
         context = nil
         state = PersonalInboxState()
+        radars = PriceRadars()
         remote = []
         next = nil
         usedCursors = []
@@ -78,6 +86,9 @@ final class PersonalInboxModel: ObservableObject {
             state = try store.load(origin: input.origin, scope: input.owner, now: now)
             remote = state.cached
             unread = remote.filter { !$0.read }.count
+            if let owner = input.owner {
+                radars = try radarStore.load(origin: owner.origin, account: owner.accountId)
+            }
         } catch {
             loadFailed = true
             storageError = true
@@ -270,7 +281,13 @@ extension PersonalInboxModel {
         await host.weatherAlerts.check(on: host)
         await host.anpSurvey.checkAutomaticSurvey()
         guard !Task.isCancelled, context == input, Context(host) == input else { return }
-        await evaluateReminders(on: host)
+        await remindIfWanted(on: host)
+        await tellAccountNotices(on: host, input: input)
+        // Several lookups for each city, so the radars come last: a run that ends early goes on in the next one.
+        await checkRadars(on: host)
+    }
+
+    private func tellAccountNotices(on host: AppStateViewModel, input: Context) async {
         guard input.owner != nil, Context(host) == input, context == input,
               !busy, !loadFailed, state.reserveRefresh(now: now) else { return }
         persist()
@@ -507,12 +524,16 @@ extension PersonalInboxModel {
     }
 
     func evaluateReminders(on host: AppStateViewModel) async {
-        guard host.hasAcceptedTerms, UIApplication.shared.isProtectedDataAvailable, let input = Context(host) else { return }
-        prepare(input)
-        guard !loadFailed, settings.enabled else { return }
-        if !evaluating { await remind(on: host, input: input) }
+        await remindIfWanted(on: host)
         // The inbox needs no permission, so the radars do not wait for one.
         await checkRadars(on: host)
+    }
+
+    private func remindIfWanted(on host: AppStateViewModel) async {
+        guard host.hasAcceptedTerms, UIApplication.shared.isProtectedDataAvailable, let input = Context(host) else { return }
+        prepare(input)
+        guard !loadFailed, settings.enabled, !evaluating else { return }
+        await remind(on: host, input: input)
     }
 
     private func remind(on host: AppStateViewModel, input: Context) async {
@@ -594,10 +615,10 @@ extension PersonalInboxModel {
 
     func saveRadar(on host: AppStateViewModel, input: Context, radar: PriceRadar, replacing edited: String?) async -> Bool {
         guard context == input, Context(host) == input, let owner = input.owner, !loadFailed else { return false }
-        let before = settings.radars
-        guard await holdsPremium(host, owner, generation), settings.radars == before else { return false }
+        let before = radars.list
+        guard await holdsPremium(host, owner, generation), radars.list == before else { return false }
         var saved = false
-        guard change({ saved = $0.save(radar, replacing: edited) }), saved else { return false }
+        guard changeRadars({ saved = $0.save(radar, replacing: edited) }), saved else { return false }
         schedule(on: host)
         return true
     }
@@ -605,10 +626,25 @@ extension PersonalInboxModel {
     /// Never asks for Premium, a connection or a permission.
     func removeRadar(on host: AppStateViewModel, input: Context, id: String) -> Bool {
         guard context == input, Context(host) == input else { return false }
-        return change { $0.removeRadar(id: id) }
+        return changeRadars { $0.remove(id: id) }
     }
 
-    /// Every 3 hours, and as soon as a radar is saved.
+    private func changeRadars(_ edit: (inout PriceRadars) -> Void) -> Bool {
+        guard !loadFailed, let owner = context?.owner else { return false }
+        var changed = radars
+        edit(&changed)
+        do {
+            try radarStore.save(changed, origin: owner.origin, account: owner.accountId)
+            radars = changed
+            storageError = false
+            return true
+        } catch {
+            storageError = true
+            return false
+        }
+    }
+
+    /// Each city every 3 hours, and as soon as one of its radars is saved.
     func checkRadars(on host: AppStateViewModel) async {
         guard !checkingRadars else { return }
         checkingRadars = true
@@ -622,13 +658,18 @@ extension PersonalInboxModel {
         guard host.hasAcceptedTerms, UIApplication.shared.isProtectedDataAvailable, let input = Context(host),
               let owner = input.owner, !input.offline, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return false }
         prepare(input)
-        guard !loadFailed, settings.radarsDue(now: now), let client = try? host.socialReadClient() else { return false }
+        let cities = loadFailed ? [] : radars.due(now: now)
+        guard !cities.isEmpty, let client = try? host.socialReadClient() else { return false }
         let run = (owner: owner, token: generation, client: client)
-        guard await holdsPremium(host, run.owner, run.token), change({ $0.radarsChecked(now: now) }) else { return false }
-        for city in settings.radarCities {
+        guard await holdsPremium(host, run.owner, run.token) else { return false }
+        for city in cities {
+            let asked = radars.of(city)
             await tellSurvey(of: city, on: host, run)
             await tellCommunityPrices(of: city, on: host, run)
             guard current(host, run.token) else { return false }
+            // A radar saved in the meantime is still to be checked.
+            guard radars.of(city) == asked else { continue }
+            guard changeRadars({ $0.checked(city, now: now) }) else { return false }
         }
         return true
     }
@@ -642,38 +683,54 @@ extension PersonalInboxModel {
     }
 
     private func tellSurvey(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async {
-        let radars = settings.radars(in: city)
+        let asked = radars.of(city)
         var surveys: [FuelProduct: RadarSurvey] = [:]
-        for radar in radars {
+        for radar in asked {
             // One notice speaks for every fuel of the city, so a fuel that did not load leaves all of them for the next check.
             guard current(host, run.token),
                   let survey = try? await run.client.latestSurvey(of: radar.fuel, in: city) else { return }
             surveys[radar.fuel] = survey
         }
         guard current(host, run.token),
-              let found = settings.officialRadar(in: city, surveys: surveys, today: AnpCalendar.localTodayIso()),
-              await holdsPremium(host, run.owner, run.token), settings.radars(in: city) == radars else { return }
-        await tell(host) { state, now in state.recordRadar(found.notice, survey: found.week, now: now) }
+              let found = radars.official(in: city, surveys: surveys, today: AnpCalendar.localTodayIso()),
+              await holdsPremium(host, run.owner, run.token), radars.of(city) == asked else { return }
+        await tell(host, { state, now in state.recordRadar(found.notice, survey: found.week, now: now) }) { radars, _ in
+            radars.told(found.week, in: city)
+        }
     }
 
     private func tellCommunityPrices(of city: Municipality, on host: AppStateViewModel, _ run: RadarRun) async {
-        let radars = settings.radars(in: city)
+        let asked = radars.of(city)
         var prices: [FuelProduct: [CachedCommunityItem]] = [:]
-        for radar in radars {
+        for radar in asked {
             guard current(host, run.token) else { return }
             // Each report stands alone, so a fuel that did not load does not hold the others.
             prices[radar.fuel] = try? await run.client.fetchCommunityFeedItems(
                 state: city.state, municipalityCode: city.ibgeCode, fuel: radar.fuel, sort: .cheapest
             )
         }
-        guard current(host, run.token), let notice = settings.communityRadar(in: city, prices: prices, now: now),
-              await holdsPremium(host, run.owner, run.token), settings.radars(in: city) == radars else { return }
-        await tell(host) { state, now in state.recordCommunityRadar(notice, now: now) }
+        guard current(host, run.token), let found = radars.community(in: city, prices: prices, now: now),
+              await holdsPremium(host, run.owner, run.token), radars.of(city) == asked else { return }
+        await tell(host, { state, now in state.recordCommunityRadar(found.notice, now: now) }) { radars, now in
+            radars.told(found.told, now: now)
+        }
     }
 
-    /// The notice and the memory of it are saved together before it rings, so a check that stops here never rings again.
-    private func tell(_ host: AppStateViewModel, _ update: (inout PersonalInboxState, Int64) -> Void) async {
-        for delivery in record(on: host, update: update) { await delivery.value }
+    /// Keeps the notice, then remembers it, and only then lets it ring: a check that stops here never rings again for a survey.
+    private func tell(
+        _ host: AppStateViewModel, _ add: (inout PersonalInboxState, Int64) -> Void, remember: (inout PriceRadars, Int64) -> Void
+    ) async {
+        let before = state
+        let deliveries = record(on: host, update: add)
+        // Not kept, so the next check adds it again and it still rings.
+        guard !storageError else {
+            state = before
+            display()
+            return
+        }
+        let time = now
+        _ = changeRadars { remember(&$0, time) }
+        for delivery in deliveries { await delivery.value }
     }
 }
 #endif

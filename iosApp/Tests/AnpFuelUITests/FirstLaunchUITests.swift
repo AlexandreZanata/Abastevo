@@ -254,6 +254,20 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(premium.exists)
         XCTAssertFalse(app.buttons[text("android.radar_save")].firstMatch.exists)
         capture(app, "radar-editor")
+        // A trip to Premium keeps what was typed.
+        let price = app.textFields["radar-price"].firstMatch
+        reach(price, in: app)
+        price.tap()
+        price.typeText("5,99")
+        reach(premium, in: app)
+        premium.tap()
+        XCTAssertTrue(price.waitForNonExistence(timeout: 10))
+        // The page underneath may still offer its own way back, so the last one that can be touched counts.
+        let backs = app.buttons.matching(NSPredicate(format: "label == %@", text("android.action_back")))
+        XCTAssertTrue(backs.firstMatch.waitForExistence(timeout: 10))
+        backs.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssertTrue(price.waitForExistence(timeout: 10))
+        XCTAssertEqual(price.value as? String, "5,99")
         let city = app.buttons["radar-city"].firstMatch
         reach(city, in: app)
         city.tap()

@@ -329,16 +329,14 @@ public struct PersonalInboxState: Codable, Sendable {
         trim(now: now)
     }
 
-    /// One ANP notice per city and survey. The city remembers the survey in the same save as the notice.
+    /// One ANP notice per city and survey.
     public mutating func recordRadar(_ notice: RadarNotice, survey: AnpSurveyWeekRef, now: Int64) {
         add("local.price_radar:\(notice.city.ibgeCode):\(survey.endIso)", .radar(notice, survey), now: now)
-        reminders?.told(survey, in: notice.city)
     }
 
     /// One community notice per city and run, with the prices that were not told yet.
     public mutating func recordCommunityRadar(_ notice: RadarNotice, now: Int64) {
         add("local.price_radar_community:\(notice.city.ibgeCode):\(now)", .communityRadar(notice), now: now)
-        reminders?.told(notice, now: now)
     }
 }
 

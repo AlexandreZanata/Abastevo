@@ -1,6 +1,13 @@
 import SwiftUI
 import AnpFuelCore
 
+/// A station that a notice names, with the fuel it was about.
+struct NoticeStation: Identifiable {
+    let station: StationRecord
+    let fuel: FuelProduct
+    var id: String { station.id }
+}
+
 /// What a notice of the device says, without leaving the notifications (Android `WeeklyNoticeSheet`, B-BR-IOS-INBOX).
 struct WeeklyNoticeSheet: View {
     private enum Survey {
@@ -14,7 +21,7 @@ struct WeeklyNoticeSheet: View {
     @Environment(\.colorScheme) private var scheme
     let host: AppStateViewModel
     let notice: PersonalNotice
-    let openStation: (StationRecord) -> Void
+    let openStation: (NoticeStation) -> Void
     @State private var survey = Survey.loading
 
     var body: some View {

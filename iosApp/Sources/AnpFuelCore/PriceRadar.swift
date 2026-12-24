@@ -8,6 +8,8 @@ public struct PriceRadar: Codable, Equatable, Identifiable, Sendable {
     public static let detailStations = 10
     public static let repeatDays: Int64 = 30
     public static let periodHours: Int64 = 3
+    /// The directory knows most sellers of cooking gas only by CNPJ, without a city or an address.
+    public static let fuels = FuelProduct.allCases.filter { $0 != .lpgP13 }
 
     public let city: Municipality
     public let fuel: FuelProduct
@@ -42,10 +44,11 @@ public struct PriceRadar: Codable, Equatable, Identifiable, Sendable {
         _ stations: [RadarStation], limit: Int64, today: String, surveyEnd: String, announced: String?
     ) -> [RadarStation] {
         guard surveyEnd > (announced ?? ""), let age = AnpCalendar.daysBetween(surveyEnd, today), age <= surveyDays else { return [] }
-        return cheapest(stations, limit: limit)
+        return Array(cheapest(stations, limit: limit).prefix(detailStations))
     }
 
-    /// The live community prices within the limit that were not told in the last 30 days. `now` is in milliseconds.
+    /// The live community prices within the limit that were not told in the last 30 days, the cheapest first. A notice
+    /// lists the first `detailStations` of them. `now` is in milliseconds.
     public static func community(
         _ rows: [CachedCommunityItem], limit: Int64, announced: [RadarAnnouncement], now: Int64
     ) -> [RadarStation] {
@@ -67,8 +70,7 @@ public struct PriceRadar: Codable, Equatable, Identifiable, Sendable {
 
     private static func cheapest(_ stations: [RadarStation], limit: Int64) -> [RadarStation] {
         // Equal prices stay in the order of the server.
-        let within = stations.filter { $0.amountMilli > 0 && $0.amountMilli <= limit }.sorted { $0.amountMilli < $1.amountMilli }
-        return Array(within.prefix(detailStations))
+        stations.filter { $0.amountMilli > 0 && $0.amountMilli <= limit }.sorted { $0.amountMilli < $1.amountMilli }
     }
 }
 

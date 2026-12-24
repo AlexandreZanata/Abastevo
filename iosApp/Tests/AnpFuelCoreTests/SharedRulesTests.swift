@@ -72,6 +72,8 @@ final class SharedRulesTests: XCTestCase {
                 try reports(parts[3]), limit: try number(parts[0]), announced: try announced(parts[2], at: try number(parts[1])),
                 now: try number(parts[1]) * 1_000
             ))
+        case "radar-fuels":
+            return PriceRadar.fuels.map(\.rawValue).sorted().joined(separator: " ")
         case "radar-limit":
             return PriceRadar.limit(input).map { "\($0)" } ?? "none"
         case "limit":

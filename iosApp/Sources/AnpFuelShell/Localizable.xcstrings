@@ -112177,49 +112177,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signed out and private data removed."
+            "value": "Signed out."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sessão encerrada e dados privados limpos."
+            "value": "Sessão encerrada."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sesión cerrada y datos privados eliminados."
+            "value": "Sesión cerrada."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abgemeldet und private Daten gelöscht."
+            "value": "Abgemeldet."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Déconnexion effectuée et données privées supprimées."
+            "value": "Déconnexion effectuée."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サインアウトし、プライベートデータを消去しました。"
+            "value": "サインアウトしました。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы вышли из аккаунта. Личные данные удалены."
+            "value": "Вы вышли из аккаунта."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已退出登录并清除私密数据。"
+            "value": "已退出登录。"
           }
         }
       }
@@ -221954,7 +221954,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Опрос ANP с %1$@ по %2$@. Заправок с этим топливом: %3$lld. Самая низкая цена: %4$@."
+            "value": "Опрос ANP (%1$@ – %2$@). Заправок с этим топливом: %3$lld. Самая низкая цена: %4$@."
           }
         },
         "zh-Hans": {
@@ -222431,7 +222431,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@. Опрос ANP с %2$@ по %3$@."
+            "value": "%1$@. Опрос ANP (%2$@ – %3$@)."
           }
         },
         "zh-Hans": {
@@ -222809,59 +222809,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最高价格（R$/m³）"
-          }
-        }
-      }
-    },
-    "android.radar_price_cylinder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maximum price (R$ per 13 kg cylinder)"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preço máximo (R$ por botijão de 13 kg)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Precio máximo (R$ por bombona de 13 kg)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Höchstpreis (R$ pro 13-kg-Flasche)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prix maximum (R$ par bouteille de 13 kg)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上限価格（13kgボンベあたりR$）"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Максимальная цена (R$ за баллон 13 кг)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最高价格（每13公斤气瓶R$）"
           }
         }
       }

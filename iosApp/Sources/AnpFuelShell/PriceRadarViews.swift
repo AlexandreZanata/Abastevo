@@ -3,8 +3,13 @@ import SwiftUI
 
 /// The words of the city price radar, the same in the list, in the system notification and in the detail (B-BR-NOTIF-11).
 enum PriceRadarText {
+    /// With the unit of the fuel. A limit of R$ 5,999 never reads as R$ 6,00.
+    static func amount(_ milli: Int64, _ fuel: FuelProduct) -> String {
+        PersonalNoticeText.unitPrice(CommunityFeedText.price(milli: milli), fuel)
+    }
+
     static func rule(_ fuel: FuelProduct, _ limit: Int64) -> String {
-        String(format: String(localized: "android.radar_rule"), fuel.localizedName, PersonalNoticeText.unitPrice(limit, fuel))
+        String(format: String(localized: "android.radar_rule"), fuel.localizedName, amount(limit, fuel))
     }
 
     static func title(_ notice: RadarNotice) -> String {
@@ -13,7 +18,7 @@ enum PriceRadarText {
         }
         return String(
             format: String(localized: "android.radar_official_title"), row.fuel.localizedName,
-            PersonalNoticeText.unitPrice(row.limitMilli, row.fuel), notice.city.name
+            amount(row.limitMilli, row.fuel), notice.city.name
         )
     }
 
@@ -28,10 +33,10 @@ enum PriceRadarText {
         String(format: String(localized: "android.radar_community_title"), notice.city.name)
     }
 
+    /// The title of this notice has no room for the fuel, so the text names it.
     static func communityBody(_ notice: RadarNotice) -> String {
-        String(
-            format: String(localized: "android.radar_community_body"), stations(notice), notice.latestReport.map(moment) ?? "—"
-        )
+        let list = notice.fuels.count == 1 ? price(notice.fuels[0].fuel.localizedName, stations(notice)) : stations(notice)
+        return String(format: String(localized: "android.radar_community_body"), list, notice.latestReport.map(moment) ?? "—")
     }
 
     /// Never today's price: the day of the ANP visit, or when a driver reported it.
@@ -45,7 +50,7 @@ enum PriceRadarText {
     private static func stations(_ notice: RadarNotice) -> String {
         notice.headline.compactMap { entry -> String? in
             guard let fuel = entry.fuel ?? notice.fuels.first?.fuel else { return nil }
-            let text = price(entry.station.name, PersonalNoticeText.unitPrice(entry.station.amountMilli, fuel))
+            let text = price(entry.station.name, amount(entry.station.amountMilli, fuel))
             return entry.fuel.map { price($0.localizedName, text) } ?? text
         }.joined(separator: "; ")
     }
@@ -62,12 +67,17 @@ enum PriceRadarText {
 /// Every station of a radar notice, with its price and its date. A tap opens the public page of the station.
 @MainActor
 struct RadarNoticeDetail: View {
+    private struct Row: Equatable {
+        let station: String
+        let fuel: FuelProduct
+    }
+
     @Environment(\.colorScheme) private var scheme
     let host: AppStateViewModel
     let notice: RadarNotice
     let note: String
-    let openStation: (StationRecord) -> Void
-    @State private var opening: String?
+    let openStation: (NoticeStation) -> Void
+    @State private var opening: Row?
     @State private var failed = false
 
     var body: some View {
@@ -87,14 +97,14 @@ struct RadarNoticeDetail: View {
             Text(note).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
         }
         .task(id: opening) {
-            if let id = opening { await open(id) }
+            if let row = opening { await open(row) }
         }
     }
 
     private func button(_ station: RadarStation, _ fuel: FuelProduct) -> some View {
         Button {
             failed = false
-            opening = station.id
+            opening = Row(station: station.id, fuel: fuel)
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -103,8 +113,8 @@ struct RadarNoticeDetail: View {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(PersonalNoticeText.unitPrice(station.amountMilli, fuel)).font(.titleMediumBold)
-                if opening == station.id {
+                Text(PriceRadarText.amount(station.amountMilli, fuel)).font(.titleMediumBold)
+                if opening == Row(station: station.id, fuel: fuel) {
                     ProgressView()
                 } else {
                     AbIcon("chevron_right").foregroundStyle(AbastevoTheme.outline(scheme))
@@ -119,11 +129,11 @@ struct RadarNoticeDetail: View {
     }
 
     /// The list on the device holds only the first stations of the city, so the others are read by their id.
-    private func open(_ id: String) async {
+    private func open(_ row: Row) async {
         let context = host.officialQualityScope
-        var station = host.stations.first { $0.id == id }
+        var station = host.stations.first { $0.id == row.station }
         if station == nil {
-            station = try? await host.socialReadClient().fetchStationDossier(.canonical(id)).station
+            station = try? await host.socialReadClient().fetchStationDossier(.canonical(row.station)).station
         }
         guard !Task.isCancelled else { return }
         opening = nil
@@ -131,7 +141,39 @@ struct RadarNoticeDetail: View {
             failed = true
             return
         }
-        openStation(station)
+        openStation(NoticeStation(station: station, fuel: row.fuel))
+    }
+}
+
+/// What the driver chose and typed in the editor of a radar.
+struct RadarDraft: Identifiable {
+    /// The saved radar that is being changed, or nil for a new one.
+    let edited: PriceRadar?
+    var city: Municipality?
+    var fuel: FuelProduct
+    var amount: String
+    var id: String { edited?.id ?? "new" }
+
+    init(city: Municipality?, fuel: FuelProduct) {
+        edited = nil
+        self.city = city
+        self.fuel = PriceRadar.fuels.contains(fuel) ? fuel : .gasolineRegular
+        amount = ""
+    }
+
+    init(_ radar: PriceRadar) {
+        edited = radar
+        city = radar.city
+        fuel = radar.fuel
+        amount = radar.typedLimit
+    }
+
+    /// Nil while something is missing.
+    var radar: PriceRadar? { city.flatMap { PriceRadar(city: $0, fuel: fuel, amount: amount) } }
+
+    /// A price that one more digit completes, such as "5,", is still being typed.
+    var isPriceInvalid: Bool {
+        !amount.isEmpty && PriceRadar.limit(amount) == nil && PriceRadar.limit(amount + "0") == nil
     }
 }
 
@@ -139,29 +181,26 @@ struct RadarNoticeDetail: View {
 /// The radars of the account, or what a radar does (Android `PriceRadarCard`).
 @MainActor
 struct PriceRadarCard: View {
-    private struct Edit: Identifiable {
-        let radar: PriceRadar?
-        var id: String { radar?.id ?? "new" }
-    }
-
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var phase
     @ObservedObject var host: AppStateViewModel
     @ObservedObject var model: PersonalInboxModel
     @ObservedObject var premium: PremiumStoreModel
     let input: PersonalInboxModel.Context
-    @State private var edit: Edit?
+    /// Kept by the page while Premium is open, because a guest who signs in there starts this card again.
+    @Binding var draft: RadarDraft?
+    @State private var edit: RadarDraft?
     @State private var access = NotificationAccess.ready
-    @State private var opensPremium = false
 
-    init(host: AppStateViewModel, model: PersonalInboxModel, input: PersonalInboxModel.Context) {
+    init(host: AppStateViewModel, model: PersonalInboxModel, input: PersonalInboxModel.Context, draft: Binding<RadarDraft?>) {
         self.host = host
         self.model = model
         self.premium = host.premiumStore
         self.input = input
+        _draft = draft
     }
 
-    private var radars: [PriceRadar] { model.settings.radars }
+    private var radars: [PriceRadar] { model.radars.list }
 
     /// Nil while the server has not said.
     private var hasPremium: Bool? {
@@ -177,7 +216,7 @@ struct PriceRadarCard: View {
                 SettingsRow(
                     icon: "local_gas_station_outlined", title: PriceRadarText.rule(radar.fuel, radar.limitMilli),
                     subtitle: radar.city.displayTitle
-                ) { edit = Edit(radar: radar) }
+                ) { edit = RadarDraft(radar) }
             }
             if !radars.isEmpty { RowDivider() }
             actions.padding(.top, radars.isEmpty ? 0 : 20)
@@ -190,12 +229,16 @@ struct PriceRadarCard: View {
             if !radars.isEmpty { await premium.refreshIfStale() }
         }
         .sheet(item: $edit, onDismiss: showPremium) { edit in
-            PriceRadarEditor(
-                host: host, model: model, input: input, hasPremium: hasPremium, radar: edit.radar, saved: saved
-            ) {
-                opensPremium = true
+            PriceRadarEditor(host: host, model: model, input: input, hasPremium: hasPremium, draft: edit, saved: saved) {
+                draft = $0
                 self.edit = nil
             }
+        }
+        // Back from Premium, the editor opens again with what was typed.
+        .inFront(host) {
+            guard edit == nil, let kept = draft else { return }
+            draft = nil
+            edit = kept
         }
     }
 
@@ -218,8 +261,9 @@ struct PriceRadarCard: View {
     private var actions: some View {
         VStack(alignment: .leading, spacing: 14) {
             if radars.count < PriceRadar.mostSaved {
-                Button(String(localized: "android.radar_create")) { edit = Edit(radar: nil) }
-                    .buttonStyle(.abastevoWideFilled)
+                // Beside saved radars, another one is not the main step of the card.
+                Button(String(localized: "android.radar_create")) { edit = RadarDraft(city: host.selectedMunicipality, fuel: host.snapshot.selectedFuel) }
+                    .buttonStyle(radars.isEmpty ? .abastevoWideFilled : .abastevoWideOutlined)
                     .disabled(model.storageError)
                     .accessibilityIdentifier("radar-create")
             } else {
@@ -245,9 +289,7 @@ struct PriceRadarCard: View {
     }
 
     private func showPremium() {
-        guard opensPremium else { return }
-        opensPremium = false
-        host.activeSheet = .premium
+        if draft != nil { host.activeSheet = .premium }
     }
 }
 
@@ -259,12 +301,9 @@ private struct PriceRadarEditor: View {
     @ObservedObject var model: PersonalInboxModel
     let input: PersonalInboxModel.Context
     let hasPremium: Bool?
-    let radar: PriceRadar?
     let saved: () -> Void
-    let openPremium: () -> Void
-    @State private var city: Municipality?
-    @State private var fuel: FuelProduct
-    @State private var amount: String
+    let openPremium: (RadarDraft) -> Void
+    @State private var draft: RadarDraft
     @State private var cities: [RoadCity]?
     @State private var citiesFailed = false
     @State private var saving = false
@@ -272,30 +311,23 @@ private struct PriceRadarEditor: View {
 
     init(
         host: AppStateViewModel, model: PersonalInboxModel, input: PersonalInboxModel.Context, hasPremium: Bool?,
-        radar: PriceRadar?, saved: @escaping () -> Void, openPremium: @escaping () -> Void
+        draft: RadarDraft, saved: @escaping () -> Void, openPremium: @escaping (RadarDraft) -> Void
     ) {
         self.host = host
         self.model = model
         self.input = input
         self.hasPremium = hasPremium
-        self.radar = radar
         self.saved = saved
         self.openPremium = openPremium
-        _city = State(initialValue: radar?.city ?? host.selectedMunicipality)
-        _fuel = State(initialValue: radar?.fuel ?? host.snapshot.selectedFuel)
-        _amount = State(initialValue: radar?.typedLimit ?? "")
-    }
-
-    private var candidate: PriceRadar? {
-        city.flatMap { PriceRadar(city: $0, fuel: fuel, amount: amount) }
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
         ReminderSheet(
-            title: radar == nil ? String(localized: "android.radar_create") : String(localized: "android.radar_edit"), isBusy: saving
+            title: draft.edited == nil ? String(localized: "android.radar_create") : String(localized: "android.radar_edit"), isBusy: saving
         ) {
             fields
-            if let city { RadarCoverageLine(host: host, city: city, fuel: fuel) }
+            if let city = draft.city { RadarCoverageLine(host: host, city: city, fuel: draft.fuel) }
             if failed { ReminderError(text: String(localized: "android.radar_save_failed")) }
             if model.storageError { ReminderError(text: String(localized: "inbox.storage_error")) }
             buttons
@@ -307,15 +339,15 @@ private struct PriceRadarEditor: View {
     @ViewBuilder
     private var fields: some View {
         RoadCityField(
-            title: String(localized: "android.map_city_label"), chosen: city?.displayTitle, id: "radar-city",
+            title: String(localized: "android.map_city_label"), chosen: draft.city?.displayTitle, id: "radar-city",
             cities: cities, failed: citiesFailed, load: { loadCities() }
-        ) { city = municipality($0) }
-        CardPicker(String(localized: "android.history_fuel_product_label"), selection: $fuel) {
-            ForEach(FuelProduct.allCases) { fuel in Text(fuel.localizedName).tag(fuel) }
+        ) { draft.city = municipality($0) }
+        CardPicker(String(localized: "android.history_fuel_product_label"), selection: $draft.fuel) {
+            ForEach(PriceRadar.fuels) { fuel in Text(fuel.localizedName).tag(fuel) }
         }
         CheckedField(
-            label: priceLabel, text: $amount,
-            error: amount.isEmpty || PriceRadar.limit(amount) != nil ? nil : String(localized: "android.radar_price_invalid")
+            label: priceLabel, text: $draft.amount,
+            error: draft.isPriceInvalid ? String(localized: "android.radar_price_invalid") : nil
         )
         .keyboardType(.decimalPad)
         .accessibilityIdentifier("radar-price")
@@ -325,15 +357,15 @@ private struct PriceRadarEditor: View {
     private var buttons: some View {
         if hasPremium == false {
             Text(String(localized: "android.radar_free_note")).font(.bodyMedium)
-            Button(String(localized: "android.radar_view_premium"), action: openPremium)
+            Button(String(localized: "android.radar_view_premium")) { openPremium(draft) }
                 .buttonStyle(.abastevoWideFilled)
                 .accessibilityIdentifier("radar-open-premium")
         } else {
             Button(String(localized: "android.radar_save"), action: save)
                 .buttonStyle(.abastevoWideFilled)
-                .disabled(candidate == nil || saving)
+                .disabled(draft.radar == nil || saving)
         }
-        if let radar {
+        if let radar = draft.edited {
             Button(String(localized: "android.radar_remove")) {
                 if model.removeRadar(on: host, input: input, id: radar.id) { dismiss() }
             }
@@ -343,11 +375,7 @@ private struct PriceRadarEditor: View {
     }
 
     private var priceLabel: String {
-        switch fuel.unitWire {
-        case "M3": return String(localized: "android.radar_price_cubic")
-        case "KG_13": return String(localized: "android.radar_price_cylinder")
-        default: return String(localized: "android.watch_amount")
-        }
+        draft.fuel == .cng ? String(localized: "android.radar_price_cubic") : String(localized: "android.watch_amount")
     }
 
     /// The app's own name of the city, so a radar reads the same however the city was chosen.
@@ -366,10 +394,10 @@ private struct PriceRadarEditor: View {
     }
 
     private func save() {
-        guard !saving, let candidate else { return }
+        guard !saving, let radar = draft.radar else { return }
         saving = true
         Task {
-            let done = await model.saveRadar(on: host, input: input, radar: candidate, replacing: radar?.id)
+            let done = await model.saveRadar(on: host, input: input, radar: radar, replacing: draft.edited?.id)
             saving = false
             failed = !done
             if done { saved() }
@@ -424,7 +452,7 @@ private struct RadarCoverageLine: View {
         case .found(let survey, let lowest)?:
             return String(
                 format: String(localized: "android.radar_coverage_found"), AnpWeekText.day(survey.week.startIso),
-                AnpWeekText.day(survey.week.endIso), survey.stationsWithPrice, PersonalNoticeText.unitPrice(lowest, fuel)
+                AnpWeekText.day(survey.week.endIso), survey.stationsWithPrice, PriceRadarText.amount(lowest, fuel)
             )
         case .empty?: return String(format: String(localized: "android.radar_coverage_none"), city.name)
         case .failed?: return String(localized: "android.radar_coverage_failed")
