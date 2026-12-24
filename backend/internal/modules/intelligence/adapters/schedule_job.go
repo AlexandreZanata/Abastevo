@@ -139,9 +139,19 @@ func (w ReportScheduler) settle(ctx context.Context, scope kernel.OrgScope) erro
 	if err != nil {
 		return err
 	}
-	var failed error
+	// The runs of one schedule commit together, so that the owner hears once of
+	// all the files of this pass that did not arrive.
+	bySchedule := map[string][]waitingRun{}
+	order := []string{}
 	for _, r := range finished {
-		failed = errors.Join(failed, w.deliver(ctx, scope, r))
+		if _, seen := bySchedule[r.schedule]; !seen {
+			order = append(order, r.schedule)
+		}
+		bySchedule[r.schedule] = append(bySchedule[r.schedule], r)
+	}
+	var failed error
+	for _, schedule := range order {
+		failed = errors.Join(failed, w.deliver(ctx, scope, bySchedule[schedule]))
 	}
 	return failed
 }
@@ -159,67 +169,87 @@ func lockCompany(ctx context.Context, tx pgx.Tx, org string, members []string) (
 	return state == "ACTIVE", companyZone(zone), nil
 }
 
-// deliver tells the recipient that the file is ready, after checking their
-// rights once more (B-BR-EMP-860).
-func (w ReportScheduler) deliver(ctx context.Context, scope kernel.OrgScope, r waitingRun) error {
+// deliver closes the finished runs of one schedule.
+func (w ReportScheduler) deliver(ctx context.Context, scope kernel.OrgScope, runs []waitingRun) error {
 	org := scope.OrgID().String()
-	report, ok := intel.ReportKind(r.kind)
-	if !ok {
-		return app.ErrUnavailable
+	schedule, owner := runs[0].schedule, runs[0].owner
+	members := []string{owner}
+	for _, r := range runs {
+		members = append(members, r.recipient)
 	}
 	return database.WithOrgTx(ctx, w.Pool, scope, func(tx pgx.Tx) error {
-		active, _, err := lockCompany(ctx, tx, org, []string{r.recipient, r.owner})
+		active, _, err := lockCompany(ctx, tx, org, members)
 		if err != nil || !active {
 			return err
 		}
-		var job string
-		err = tx.QueryRow(ctx, `SELECT export_job_id::text FROM org_report_schedule_runs
-			WHERE org_id=$1::uuid AND schedule_id=$2::uuid AND period_start=$3::date AND recipient_membership_id=$4::uuid AND state='REQUESTED'
-			FOR UPDATE SKIP LOCKED`, org, r.schedule, r.start, r.recipient).Scan(&job)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil // Another runner has it.
-		}
-		if err != nil {
-			return app.ErrUnavailable
-		}
-		file, err := w.Exports.StateTx(ctx, tx, scope, r.recipient, job)
-		if err != nil {
-			return err
-		}
-		state, reason := "NOTIFIED", ""
-		var recipient app.ReportMember
-		switch {
-		case file.RightsLost:
-			state, reason = "SKIPPED", skipNoRights
-		case file.Failure != "":
-			state, reason = "FAILED", file.Failure
-		case file.Expired:
-			state, reason = "FAILED", failExpired
-		case !file.Ready:
-			return nil
-		default:
-			recipient, err = entitled(ctx, tx, scope, w.Exports, r.recipient, report)
-			if errors.Is(err, app.ErrReportRights) {
-				state, reason = "SKIPPED", skipNoRights
-			} else if err != nil {
+		missing := 0
+		for _, r := range runs {
+			left, err := w.close(ctx, tx, scope, r)
+			if err != nil {
 				return err
 			}
+			if left {
+				missing++
+			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE org_report_schedule_runs SET state=$5,reason_code=$6,updated_at=clock_timestamp()
-			WHERE org_id=$1::uuid AND schedule_id=$2::uuid AND period_start=$3::date AND recipient_membership_id=$4::uuid`,
-			org, r.schedule, r.start, r.recipient, state, reason); err != nil {
-			return app.ErrUnavailable
+		if missing == 0 {
+			return nil
 		}
-		switch state {
-		case "NOTIFIED":
-			return w.tell(ctx, tx, scope, announcementOf{actor: recipient.AccountID, name: reportReadyNotice, action: reportDeliveredAudit,
-				targetType: "export", targetID: job, params: map[string]string{"report": report.Code}, members: []string{r.recipient}})
-		case "SKIPPED", "FAILED":
-			// The owner hears of every recipient left without the file.
-			return w.skipped(ctx, tx, scope, r.schedule, r.owner, 1)
-		}
-		return nil
+		return w.skipped(ctx, tx, scope, schedule, owner, missing)
 	})
+}
+
+// close tells the recipient that the file is ready, after checking their rights
+// once more (B-BR-EMP-860). It reports a recipient left without the file.
+func (w ReportScheduler) close(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, r waitingRun) (bool, error) {
+	org := scope.OrgID().String()
+	report, ok := intel.ReportKind(r.kind)
+	if !ok {
+		return false, app.ErrUnavailable
+	}
+	var job string
+	err := tx.QueryRow(ctx, `SELECT export_job_id::text FROM org_report_schedule_runs
+		WHERE org_id=$1::uuid AND schedule_id=$2::uuid AND period_start=$3::date AND recipient_membership_id=$4::uuid AND state='REQUESTED'
+		FOR UPDATE SKIP LOCKED`, org, r.schedule, r.start, r.recipient).Scan(&job)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // Another runner has it.
+	}
+	if err != nil {
+		return false, app.ErrUnavailable
+	}
+	file, err := w.Exports.StateTx(ctx, tx, scope, r.recipient, job)
+	if err != nil {
+		return false, err
+	}
+	state, reason := "NOTIFIED", ""
+	var recipient app.ReportMember
+	switch {
+	case file.RightsLost:
+		state, reason = "SKIPPED", skipNoRights
+	case file.Failure != "":
+		state, reason = "FAILED", file.Failure
+	case file.Expired:
+		state, reason = "FAILED", failExpired
+	case !file.Ready:
+		return false, nil
+	default:
+		recipient, err = entitled(ctx, tx, scope, w.Exports, r.recipient, report)
+		if errors.Is(err, app.ErrReportRights) {
+			state, reason = "SKIPPED", skipNoRights
+		} else if err != nil {
+			return false, err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE org_report_schedule_runs SET state=$5,reason_code=$6,updated_at=clock_timestamp()
+		WHERE org_id=$1::uuid AND schedule_id=$2::uuid AND period_start=$3::date AND recipient_membership_id=$4::uuid`,
+		org, r.schedule, r.start, r.recipient, state, reason); err != nil {
+		return false, app.ErrUnavailable
+	}
+	if state != "NOTIFIED" {
+		return true, nil
+	}
+	return false, w.tell(ctx, tx, scope, announcementOf{actor: recipient.AccountID, name: reportReadyNotice, action: reportDeliveredAudit,
+		targetType: "export", targetID: job, params: map[string]string{"report": report.Code}, members: []string{r.recipient}})
 }
 
 // run takes the due schedules of one company, each in its own transaction.

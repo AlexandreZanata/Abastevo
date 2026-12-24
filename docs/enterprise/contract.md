@@ -11354,7 +11354,8 @@ operator path; it does not enable anything by itself.
   when the export is `READY`, after their rights are checked once more. A failed
   or expired export tells nobody that it is ready: the owner is told that a
   recipient was left without the report, and no new file is asked for in that
-  period. A scheduled file expires 24 hours after it is ready.
+  period. The recipients of one schedule found without the file in one pass are
+  told to the owner in one notice with their number. A scheduled file expires 24 hours after it is ready.
 - **B-BR-EMP-861 — The schedules live in Exports.** A member with
   `rpt.export.run` consults them there; nothing is read before that. The panel
   offers only the kinds whose data the member reads for the whole company and
