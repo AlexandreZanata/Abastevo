@@ -10,11 +10,17 @@ import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
 import com.anpfuel.domain.notification.FuelDrop
+import com.anpfuel.domain.radar.RadarFuelPrices
+import com.anpfuel.domain.radar.ReportedPrice
+import com.anpfuel.domain.radar.SurveyedPrice
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.SurveyWeek
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -101,6 +107,26 @@ class NotificationsViewModelTest {
         assertEquals(NoticeDetail.Weather(content), vm.state.value.detail)
         vm.closeDetail()
         assertNull(vm.state.value.detail)
+    }
+
+    @Test
+    fun `each radar notice opens its own detail and marks itself read`() = runTest(dispatcher) {
+        val survey = AppNotificationContent.RadarSurveyPrices(
+            "CUIABÁ", "MT", SurveyWeek.fromIsoDates("2026-12-13", "2026-12-19"),
+            listOf(RadarFuelPrices(FuelProduct.ETHANOL, 3_990, listOf(SurveyedPrice("s1", "Alfa", 3_590, LocalDate.parse("2026-12-15"))))),
+        )
+        val community = AppNotificationContent.RadarCommunityPrices(
+            "CUIABÁ", "MT",
+            listOf(RadarFuelPrices(FuelProduct.ETHANOL, 3_990, listOf(ReportedPrice("s1", "Alfa", 3_590, Instant.EPOCH, Instant.MAX)))),
+        )
+        val vm = loaded()
+        for ((content, detail) in listOf(survey to NoticeDetail.RadarSurvey(survey), community to NoticeDetail.RadarCommunity(community))) {
+            val item = drop.copy(id = content.toString(), content = content)
+            assertNull(vm.open(item))
+            advanceUntilIdle()
+            assertEquals(detail, vm.state.value.detail)
+            coVerify(exactly = 1) { mark.mark(listOf(item)) }
+        }
     }
 
     @Test

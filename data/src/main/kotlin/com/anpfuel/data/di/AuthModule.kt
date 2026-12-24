@@ -10,6 +10,7 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.portable.AuthWallClock
 import com.anpfuel.application.portable.PortableNonceSource
 import com.anpfuel.application.enterprise.EnterpriseSessionFence
+import com.anpfuel.application.usecase.notification.PriceRadars
 import com.anpfuel.data.enterprise.EnterpriseFencedSessionStore
 import com.anpfuel.data.enterprise.EnterpriseRevokingAccountApi
 import com.anpfuel.data.enterprise.EnterpriseVaultErasure
@@ -19,7 +20,12 @@ import com.anpfuel.data.local.auth.KeystoreAccountKey
 import com.anpfuel.data.local.auth.KeystoreSessionStore
 import com.anpfuel.data.local.auth.SerializedAuthOperations
 import com.anpfuel.data.local.auth.SessionKeyProvider
+import com.anpfuel.data.radar.RadarErasingAccountApi
+import com.anpfuel.data.radar.RadarSessionStore
 import com.anpfuel.data.remote.ApiEnvironment
+import com.anpfuel.domain.map.saved.SavedOwner
+import com.anpfuel.domain.radar.PriceRadarStore
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -70,13 +76,21 @@ object AuthModule {
     @Singleton
     fun provideSessionKeys(): SessionKeyProvider = AndroidKeystoreKeys()
 
-    @Provides
-    @Singleton
     fun provideSessionStore(
-        @Named("auth") prefs: SharedPreferences,
+        prefs: SharedPreferences,
         keys: SessionKeyProvider,
         fence: EnterpriseSessionFence,
     ): AuthSessionStore = EnterpriseFencedSessionStore(KeystoreSessionStore(prefs, keys), fence)
+
+    /** [radars] is lazy because the radars read the account from this same store. */
+    @Provides
+    @Singleton
+    fun provideRadarSessionStore(
+        @Named("auth") prefs: SharedPreferences,
+        keys: SessionKeyProvider,
+        fence: EnterpriseSessionFence,
+        radars: Lazy<PriceRadars>,
+    ): AuthSessionStore = RadarSessionStore(provideSessionStore(prefs, keys, fence)) { radars.get().maintainWork() }
 
     @Provides
     @Singleton
@@ -91,12 +105,14 @@ object AuthModule {
         @Named("apiOrigin") environment: ApiEnvironment,
         sessions: AuthSessionStore,
         erasure: EnterpriseVaultErasure,
+        radars: PriceRadarStore,
     ): AuthAccountApi {
         val client = OkHttpClient.Builder()
             .connectTimeout(10L, TimeUnit.SECONDS)
             .readTimeout(10L, TimeUnit.SECONDS)
             .build()
-        return EnterpriseRevokingAccountApi(AccountHttpApi(client, environment.origin), sessions, environment.origin, erasure)
+        val api = EnterpriseRevokingAccountApi(AccountHttpApi(client, environment.origin), sessions, environment.origin, erasure)
+        return RadarErasingAccountApi(api) { accountId -> radars.erase(SavedOwner(accountId, environment.origin)) }
     }
 
     @Provides

@@ -88,9 +88,12 @@ fun NotificationsScreen(
     onOpenTarget: (NotificationTarget) -> Unit,
     onOpenSettings: () -> Unit,
     onSignIn: () -> Unit,
+    onOpenPremium: () -> Unit,
     viewModel: NotificationsViewModel = hiltViewModel(),
+    radarViewModel: PriceRadarViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val radar by radarViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val handler = remember(context) { NotificationPermissionHandler(context.applicationContext) }
     var access by remember(handler) { mutableStateOf(handler.weeklyAlertAccess(context)) }
@@ -102,19 +105,27 @@ fun NotificationsScreen(
         access = handler.weeklyAlertAccess(context)
         settingsMissing = false
         viewModel.refresh()
+        radarViewModel.refresh()
+    }
+    fun allow() {
+        if (access == WeeklyAlertAccess.REQUEST_PERMISSION && Build.VERSION.SDK_INT >= 33) {
+            handler.recordNotificationRequest()
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            settingsMissing = !handler.openWeeklyAlertSettings(context, access)
+        }
+    }
+    LaunchedEffect(radar.askPermission) {
+        if (!radar.askPermission) return@LaunchedEffect
+        radarViewModel.permissionAsked()
+        // The radar is already saved, so a refusal only leaves its notices in the inbox.
+        if (access == WeeklyAlertAccess.REQUEST_PERMISSION) allow()
     }
     NotificationsContent(
         state = state,
         access = access,
         settingsMissing = settingsMissing,
-        onAccessClick = {
-            if (access == WeeklyAlertAccess.REQUEST_PERMISSION && Build.VERSION.SDK_INT >= 33) {
-                handler.recordNotificationRequest()
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                settingsMissing = !handler.openWeeklyAlertSettings(context, access)
-            }
-        },
+        onAccessClick = ::allow,
         onNavigateBack = onNavigateBack,
         onMarkAllRead = viewModel::markAllRead,
         onOpenSettings = onOpenSettings,
@@ -123,12 +134,54 @@ fun NotificationsScreen(
         onOpenItem = { viewModel.open(it)?.let(onOpenTarget) },
         reminders = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (radar.loaded) {
+                    PriceRadarCard(
+                        state = radar,
+                        access = access,
+                        settingsMissing = settingsMissing,
+                        onAllow = ::allow,
+                        onCreate = radarViewModel::create,
+                        onEdit = radarViewModel::edit,
+                    )
+                }
                 WeatherAlertCard()
                 DriverReminderAction()
             }
         },
     )
-    state.detail?.let { WeeklyNoticeSheet(it, onClose = viewModel::closeDetail, onRetry = viewModel::retryDetail) }
+    state.detail?.let { detail ->
+        WeeklyNoticeSheet(
+            detail,
+            onClose = viewModel::closeDetail,
+            onRetry = viewModel::retryDetail,
+            onOpenStation = { station, fuel ->
+                viewModel.closeDetail()
+                onOpenTarget(NotificationTarget.Station(station, fuel))
+            },
+        )
+    }
+    // The draft stays while Premium is open, and the sheet is back with it when the person returns.
+    var leaving by remember { mutableStateOf(false) }
+    radar.draft?.takeUnless { leaving }?.let { draft ->
+        PriceRadarSheet(
+            radar,
+            draft,
+            PriceRadarActions(
+                onClose = radarViewModel::close,
+                onLoadCities = radarViewModel::loadCities,
+                onCity = radarViewModel::selectCity,
+                onFuel = radarViewModel::selectFuel,
+                onPrice = radarViewModel::changePrice,
+                onReadCoverage = radarViewModel::readCoverage,
+                onSave = radarViewModel::save,
+                onRemove = radarViewModel::remove,
+                onOpenPremium = {
+                    leaving = true
+                    onOpenPremium()
+                },
+            ),
+        )
+    }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -244,31 +297,41 @@ private fun WeeklyAlertCard(access: WeeklyAlertAccess, settingsMissing: Boolean,
         shape = AnpContainerDefaults.containerShape(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = CircleShape, color = scheme.primary, modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(if (request) Icons.AutoMirrored.Outlined.TrendingDown else Icons.Outlined.NotificationsNone, null)
-                    }
-                }
-                Text(
-                    stringResource(R.string.weekly_alert_title),
-                    modifier = Modifier.headingSemantics(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            AlertCardTitle(
+                if (request) Icons.AutoMirrored.Outlined.TrendingDown else Icons.Outlined.NotificationsNone,
+                stringResource(R.string.weekly_alert_title),
+            )
             Text(stringResource(description), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            if (!settingsMissing) {
-                if (request) {
-                    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.weekly_alert_allow), textAlign = TextAlign.Center)
-                    }
-                } else {
-                    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.weekly_alert_settings), textAlign = TextAlign.Center)
-                    }
-                }
-            }
+            if (!settingsMissing) AlertAccessButton(access, onClick)
+        }
+    }
+}
+
+@Composable
+internal fun AlertCardTitle(icon: ImageVector, title: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null) }
+        }
+        Text(
+            title,
+            modifier = Modifier.headingSemantics(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** Asks for the permission, or opens the Android settings when only they can turn the notifications on. */
+@Composable
+internal fun AlertAccessButton(access: WeeklyAlertAccess, onClick: () -> Unit) {
+    if (access == WeeklyAlertAccess.REQUEST_PERMISSION) {
+        Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.weekly_alert_allow), textAlign = TextAlign.Center)
+        }
+    } else {
+        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.weekly_alert_settings), textAlign = TextAlign.Center)
         }
     }
 }
@@ -371,7 +434,8 @@ private fun NotificationRowSkeleton() {
 private fun iconOf(content: AppNotificationContent): ImageVector = when (content) {
     is AppNotificationContent.ForumReply -> Icons.Outlined.Forum
     is AppNotificationContent.ContributionDecided -> if (content.validated) Icons.Outlined.CheckCircle else Icons.Outlined.HighlightOff
-    is AppNotificationContent.CityAverageDrop, is AppNotificationContent.VehiclePriceDrop -> Icons.AutoMirrored.Outlined.TrendingDown
+    is AppNotificationContent.CityAverageDrop, is AppNotificationContent.VehiclePriceDrop,
+    is AppNotificationContent.RadarSurveyPrices, is AppNotificationContent.RadarCommunityPrices -> Icons.AutoMirrored.Outlined.TrendingDown
     is AppNotificationContent.NewSurveyWeek -> Icons.Outlined.CalendarMonth
     is AppNotificationContent.WeatherWarning -> weatherIcon(content.alert.severity)
 }

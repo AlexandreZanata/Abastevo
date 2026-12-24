@@ -10,6 +10,7 @@ import com.anpfuel.application.usecase.notification.ReadNoticeWeekUseCase
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
+import com.anpfuel.domain.valueobject.FuelProduct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -34,6 +35,8 @@ data class NotificationsUiState(
 sealed interface NoticeDetail {
     data class Drop(val notice: AppNotificationContent.CityAverageDrop) : NoticeDetail
     data class Weather(val notice: AppNotificationContent.WeatherWarning) : NoticeDetail
+    data class RadarSurvey(val notice: AppNotificationContent.RadarSurveyPrices) : NoticeDetail
+    data class RadarCommunity(val notice: AppNotificationContent.RadarCommunityPrices) : NoticeDetail
     data object Loading : NoticeDetail
     data class Week(val data: NoticeWeek) : NoticeDetail
     data class Failed(val notice: AppNotificationContent.NewSurveyWeek) : NoticeDetail
@@ -44,6 +47,7 @@ sealed interface NotificationTarget {
     data class ForumTopic(val topicId: String) : NotificationTarget
     data object Contributions : NotificationTarget
     data object Explore : NotificationTarget
+    data class Station(val stationId: String, val fuel: FuelProduct) : NotificationTarget
 }
 
 /** B-BR-NOTIF-01 — the Notifications screen: one list, mark read, open the target. */
@@ -66,7 +70,7 @@ class NotificationsViewModel @Inject constructor(
         }
     }
 
-    /** Weekly details stay in the inbox. Only other kinds return a navigation target. */
+    /** Notices with a detail stay in the inbox. Only other kinds return a navigation target. */
     fun open(item: AppNotification): NotificationTarget? {
         closeDetail()
         if (!item.read) {
@@ -87,6 +91,14 @@ class NotificationsViewModel @Inject constructor(
             }
             is AppNotificationContent.WeatherWarning -> {
                 _state.update { it.copy(detail = NoticeDetail.Weather(notice)) }
+                null
+            }
+            is AppNotificationContent.RadarSurveyPrices -> {
+                _state.update { it.copy(detail = NoticeDetail.RadarSurvey(notice)) }
+                null
+            }
+            is AppNotificationContent.RadarCommunityPrices -> {
+                _state.update { it.copy(detail = NoticeDetail.RadarCommunity(notice)) }
                 null
             }
         }

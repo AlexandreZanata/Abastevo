@@ -6,12 +6,17 @@ import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
 import com.anpfuel.domain.notification.FuelDrop
 import com.anpfuel.domain.notification.NotificationFeedRule
+import com.anpfuel.domain.radar.RadarFuelPrices
+import com.anpfuel.domain.radar.ReportedPrice
+import com.anpfuel.domain.radar.SurveyedPrice
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.domain.weather.WeatherAlert
 import com.anpfuel.domain.weather.WeatherSeverity
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -67,6 +72,30 @@ class LocalNotificationStoreTest {
         "CURITIBA", "PR",
     )
 
+    private val station = "7b0e2a54-0000-4000-8000-000000000001"
+    private val radarSurvey = AppNotificationContent.RadarSurveyPrices(
+        "SORRISO", "MT", SurveyWeek.fromIsoDates("2026-12-13", "2026-12-19"),
+        listOf(
+            RadarFuelPrices(
+                FuelProduct.GASOLINE_PREMIUM_GRADE, 6_990,
+                listOf(SurveyedPrice(station, "Posto Alfa", 6_790, LocalDate.parse("2026-12-15"))),
+            ),
+            RadarFuelPrices(
+                FuelProduct.LPG_P13, 120_000,
+                listOf(SurveyedPrice(station, "Revenda Beta", 119_900, LocalDate.parse("2026-12-16"))),
+            ),
+        ),
+    )
+    private val radarCommunity = AppNotificationContent.RadarCommunityPrices(
+        "SORRISO", "MT",
+        listOf(
+            RadarFuelPrices(
+                FuelProduct.CNG, 4_990,
+                listOf(ReportedPrice(station, "Posto Alfa", 4_890, Instant.ofEpochMilli(now - 1_000), Instant.ofEpochMilli(now + 60_000))),
+            ),
+        ),
+    )
+
     @Test
     fun `every local kind survives a round trip`() = runTest {
         val kinds = listOf(
@@ -77,6 +106,8 @@ class LocalNotificationStoreTest {
             AppNotificationContent.ContributionDecided("Posto Vaca", FuelProduct.ETHANOL, validated = false),
             weather(sourceUrl = "https://alertas2.inmet.gov.br/54321"),
             weather(sourceUrl = null),
+            radarSurvey,
+            radarCommunity,
         )
         kinds.forEachIndexed { index, content -> store.add(local("n$index", now - index, content)) }
 
@@ -123,6 +154,30 @@ class LocalNotificationStoreTest {
         assertEquals(legacy, NotificationJsonCodec.decode(item))
         content.getJSONArray("drops").getJSONObject(0).put("drop", -1)
         assertNull(NotificationJsonCodec.decode(item))
+    }
+
+    @Test
+    fun `a malformed radar notice is skipped`() {
+        fun stored(content: AppNotificationContent) = NotificationJsonCodec.encode(local("radar", content = content))
+        fun JSONObject.fuel() = getJSONObject("content").getJSONArray("fuels").getJSONObject(0)
+        fun JSONObject.station() = fuel().getJSONArray("stations").getJSONObject(0)
+
+        listOf<(JSONObject) -> Unit>(
+            { it.getJSONObject("content").put("fuels", JSONArray()) },
+            { it.getJSONObject("content").remove("municipality") },
+            { it.fuel().put("fuel", "HYDROGEN") },
+            { it.fuel().put("limit", 1) },
+            { it.fuel().put("stations", JSONArray()) },
+            { it.station().put("name", " ") },
+            { it.station().put("price", "cheap") },
+            { it.station().remove("id") },
+        ).forEach { damage ->
+            assertNull(NotificationJsonCodec.decode(stored(radarSurvey).also(damage)))
+            assertNull(NotificationJsonCodec.decode(stored(radarCommunity).also(damage)))
+        }
+        assertNull(NotificationJsonCodec.decode(stored(radarSurvey).also { it.getJSONObject("content").put("start", "2026-12-01") }))
+        assertNull(NotificationJsonCodec.decode(stored(radarSurvey).also { it.station().put("on", "yesterday") }))
+        assertNull(NotificationJsonCodec.decode(stored(radarCommunity).also { it.station().put("at", "yesterday") }))
     }
 
     @Test

@@ -19,12 +19,17 @@ import com.anpfuel.application.usecase.price.MunicipalityPricesResult
 import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.FuelDrop
+import com.anpfuel.domain.radar.RadarFuelPrices
+import com.anpfuel.domain.radar.ReportedPrice
+import com.anpfuel.domain.radar.SurveyedPrice
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.PriceAmount
 import com.anpfuel.domain.valueobject.SurveyWeek
+import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +47,7 @@ class WeeklyNoticeSheetTest {
     private val city = AppNotificationContent.CityAverageDrop("Curitiba", "PR", drops, earlier, later)
     private val detail = mutableStateOf<NoticeDetail?>(null)
     private var retries = 0
+    private val opened = mutableListOf<Pair<String, FuelProduct>>()
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun range(week: SurveyWeek) =
@@ -52,7 +58,14 @@ class WeeklyNoticeSheetTest {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
                 AnpFuelTheme(darkTheme = dark, dynamicColor = false) {
-                    detail.value?.let { WeeklyNoticeSheet(it, onClose = { detail.value = null }, onRetry = { retries++ }) }
+                    detail.value?.let {
+                        WeeklyNoticeSheet(
+                            it,
+                            onClose = { detail.value = null },
+                            onRetry = { retries++ },
+                            onOpenStation = { station, fuel -> opened += station to fuel },
+                        )
+                    }
                 }
             }
         }
@@ -95,6 +108,30 @@ class WeeklyNoticeSheetTest {
         }
         compose.onNodeWithText(text(R.string.prices_empty_no_data_this_week)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("4,30", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun radarNoticeNamesItsSourceAndOpensTheStation() {
+        val limits = listOf(FuelProduct.ETHANOL to 3_990L, FuelProduct.LPG_P13 to 120_000L)
+        val survey = AppNotificationContent.RadarSurveyPrices("CUIABÁ", "MT", later, limits.map { (fuel, limit) ->
+            RadarFuelPrices(fuel, limit, listOf(SurveyedPrice("anp-$fuel", "Posto $fuel", limit - 500, LocalDate.parse("2026-06-10"))))
+        })
+        render(NoticeDetail.RadarSurvey(survey))
+        compose.onNodeWithText(text(R.string.radar_official_heading)).assertIsDisplayed()
+        compose.onNodeWithText("CUIABÁ, MT").assertIsDisplayed()
+        compose.onNodeWithText(range(later)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.radar_official_note)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Posto LPG_P13").performScrollTo().performClick()
+        assertEquals(listOf("anp-LPG_P13" to FuelProduct.LPG_P13), opened)
+
+        val report = ReportedPrice("driver", "Posto Beta", 3_690, Instant.parse("2026-06-12T12:00:00Z"), Instant.MAX)
+        val community = AppNotificationContent.RadarCommunityPrices("CUIABÁ", "MT", listOf(RadarFuelPrices(FuelProduct.ETHANOL, 3_990, listOf(report))))
+        compose.runOnIdle { detail.value = NoticeDetail.RadarCommunity(community) }
+        compose.onNodeWithText(text(R.string.radar_community_heading)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.radar_official_heading)).assertDoesNotExist()
+        compose.onNodeWithText(range(later)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.radar_community_note)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Posto Beta").performScrollTo().performClick()
+        assertEquals("driver" to FuelProduct.ETHANOL, opened.last())
     }
 
     @Test fun missingCityRemovedWeekAndReadErrorHaveDistinctActions() {

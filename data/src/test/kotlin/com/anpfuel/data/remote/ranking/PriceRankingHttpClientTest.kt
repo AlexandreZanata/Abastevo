@@ -24,7 +24,7 @@ class PriceRankingHttpClientTest {
         fuel = "GASOLINE_REGULAR", unit = "L", condition = "STANDARD",
         geography = "COUNTRY", uf = null, ibgeCode = null,
         metric = "OBSERVATION_PRICE", groupBy = "STATION", sort = "DESC",
-        revision = "eeeeeeee-6666-4666-8666-000000000001", limit = 20, cursor = cursor,
+        limit = 20, cursor = cursor,
     )
 
     @Test fun `typed pages preserve server order and bind revision`() = runTest {
@@ -39,8 +39,27 @@ class PriceRankingHttpClientTest {
             val request = server.takeRequest(1, TimeUnit.SECONDS)
             assertEquals("GASOLINE_REGULAR", request?.requestUrl?.queryParameter("fuel"))
             assertEquals("COUNTRY", request?.requestUrl?.queryParameter("geography"))
-            assertTrue(request?.requestUrl?.queryParameter("survey_week_start") == null)
+            // Without a week the server answers from the latest survey; it refuses a parameter that it does not know.
+            val asked = request?.requestUrl?.queryParameterNames.orEmpty()
+            assertEquals(setOf("source", "fuel", "unit", "condition", "geography", "metric", "group_by", "sort", "limit"), asked)
             assertNull(request?.getHeader("Authorization"))
+        }
+    }
+
+    @Test fun `the answer names its survey its coverage and the stations`() = runTest {
+        MockWebServer().use { server ->
+            val api = PriceRankingHttpClient(OkHttpClient(), server.url("/").toString())
+            server.enqueue(MockResponse().setBody(page().replace("\"currency\"", "\"name\":\" Posto Alfa \",\"currency\"")))
+            val named = api.rank(params())
+            assertEquals("Posto Alfa", named.stations.single().name)
+            assertEquals("2026-10-12" to "2026-10-18", named.surveyWeekStart to named.surveyWeekEnd)
+            assertEquals(8L, named.stationsWithPrice)
+
+            // An older server sends no name; the other readers of the ranking keep working.
+            for (name in listOf("", "\"name\":null,", "\"name\":\" \",", "\"name\":7,")) {
+                server.enqueue(MockResponse().setBody(page().replace("\"currency\"", "$name\"currency\"")))
+                assertNull(api.rank(params()).stations.single().name)
+            }
         }
     }
 
