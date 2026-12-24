@@ -154,7 +154,14 @@ func TestDispatchQuietBacklogStaleLease(t *testing.T) {
 	if err != nil || woken.Dispatched != 1 {
 		t.Fatalf("delayed backlog %+v %v", woken, err)
 	}
+	// Evaluation queues nothing: the worker schedules one dispatch job at a time.
 	queue := jobs.NewQueue(pool)
+	if _, err = queue.Claim(ctx, "alerts-dispatch", "test-worker", time.Minute); !errors.Is(err, jobs.ErrNoJob) {
+		t.Fatalf("evaluation queued a job %v", err)
+	}
+	if _, err = jobs.Enqueue(ctx, pool, "alerts-dispatch", []byte(`{"version":1}`), "schedule:test", 3, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
 	claimed, err := queue.Claim(ctx, "alerts-dispatch", "test-worker", time.Minute)
 	if err != nil {
 		t.Fatalf("no job to lease %v", err)

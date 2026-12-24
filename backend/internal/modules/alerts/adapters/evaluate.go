@@ -14,7 +14,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/application"
 	alertsdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -87,9 +86,6 @@ func (s *Store) Evaluate(ctx context.Context, accountID, ruleID, afterStationID 
 			}
 			if n > 0 {
 				candidates++
-				if _, err = jobs.Enqueue(ctx, tx, "alerts-dispatch", payload, inboxID, 5, now); err != nil {
-					return application.EvaluateResult{}, errUnavailable()
-				}
 			}
 		}
 	}

@@ -138,3 +138,18 @@ WITH doomed AS (
  DELETE FROM alert_inbox a USING doomed d WHERE a.account_id=d.account_id AND a.inbox_id=d.inbox_id RETURNING a.created_at
 )
 SELECT count(*) AS purged, min(created_at)::timestamptz AS oldest FROM gone;
+
+-- Fan-out (B-BR-PR37): one page of the enabled rules of every account.
+-- name: ScanRules :many
+SELECT account_id,rule_id,payload FROM alert_rules
+WHERE enabled AND NOT deleted AND (account_id,rule_id)>(sqlc.arg(after_account)::uuid,sqlc.arg(after_rule)::uuid)
+ORDER BY account_id,rule_id LIMIT sqlc.arg(row_limit)::int;
+
+-- The stations of a page that have a current price of any fuel; a rule with
+-- none of them has nothing to evaluate. Fuel, source and revision are checked
+-- by the evaluation itself.
+-- name: PricedStations :many
+SELECT s.id FROM directory_stations s
+WHERE s.id=ANY(sqlc.arg(stations)::uuid[]) AND (
+ EXISTS (SELECT 1 FROM community_current_prices p WHERE p.station_id=s.id AND p.availability='AVAILABLE' AND p.expires_at>sqlc.arg(now)::timestamptz)
+ OR EXISTS (SELECT 1 FROM official_station_prices o WHERE o.station_id=s.id AND o.collected_on>=sqlc.arg(since)::date));

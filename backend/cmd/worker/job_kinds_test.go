@@ -428,10 +428,6 @@ var unservedKinds = map[string]struct {
 	switches []string
 	reason   string
 }{
-	"alerts-dispatch": {
-		[]string{"method Evaluate of internal/modules/alerts/adapters.Store"},
-		"no job evaluates price alerts",
-	},
 	"forum-source-fetch": {
 		[]string{"internal/modules/forum/adapters/jobs.NewForumSourceFetchSchedule"},
 		"the news collector has no licensed source",

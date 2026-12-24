@@ -76,6 +76,7 @@ These rules govern the server job that evaluates saved rules. Its switch is off 
 - **B-BR-PR34 — Inbox and retention:** the inbox lists the newest 100 items first at most. Items are removed 30 days after they were created, in bounded batches. Delivery is the in-app inbox only; there is no push.
 - **B-BR-PR35 — Limits and access:** 20 rules per account, 10 stations and 3 predicates per rule, one evaluation runner at a time within a time budget. A lapsed subscription is not evaluated.
 - **B-BR-PR36 — Privacy:** evaluation reads no location and publishes nothing. Its counters and logs carry no account, rule, station or token identifiers. Account deletion removes rules, inbox, operations and push tokens.
+- **B-BR-PR37 — Server run and switch:** the worker evaluates and dispatches only while `ANPFUEL_ALERT_EVALUATION_ENABLED` is `true`; the default is `false`. Each minute a run walks the enabled rules of all accounts in id order, continues where the previous run stopped and ends after 20 seconds; a new pass starts at most every 15 minutes. A rule is not evaluated while its delivery days or window are closed, in quiet hours, or while none of its stations has a price current under B-BR-PR29. A rule that fails does not stop the others. A second job dispatches the due candidates each minute, also for at most 20 seconds. Runs log counts and durations only.
 
 ## Native iOS reports, comparisons and advanced alerts
 

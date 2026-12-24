@@ -550,6 +550,42 @@ func (q *Queries) OfficialPrices(ctx context.Context, arg OfficialPricesParams) 
 	return items, nil
 }
 
+const pricedStations = `-- name: PricedStations :many
+SELECT s.id FROM directory_stations s
+WHERE s.id=ANY($1::uuid[]) AND (
+ EXISTS (SELECT 1 FROM community_current_prices p WHERE p.station_id=s.id AND p.availability='AVAILABLE' AND p.expires_at>$2::timestamptz)
+ OR EXISTS (SELECT 1 FROM official_station_prices o WHERE o.station_id=s.id AND o.collected_on>=$3::date))
+`
+
+type PricedStationsParams struct {
+	Stations []pgtype.UUID      `json:"stations"`
+	Now      pgtype.Timestamptz `json:"now"`
+	Since    pgtype.Date        `json:"since"`
+}
+
+// The stations of a page that have a current price of any fuel; a rule with
+// none of them has nothing to evaluate. Fuel, source and revision are checked
+// by the evaluation itself.
+func (q *Queries) PricedStations(ctx context.Context, arg PricedStationsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, pricedStations, arg.Stations, arg.Now, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const purgeAlertOperations = `-- name: PurgeAlertOperations :exec
 DELETE FROM alert_operations WHERE account_id=$1
 `
@@ -668,6 +704,45 @@ func (q *Queries) SaveRule(ctx context.Context, arg SaveRuleParams) (SaveRuleRow
 	var i SaveRuleRow
 	err := row.Scan(&i.Revision, &i.Enabled)
 	return i, err
+}
+
+const scanRules = `-- name: ScanRules :many
+SELECT account_id,rule_id,payload FROM alert_rules
+WHERE enabled AND NOT deleted AND (account_id,rule_id)>($1::uuid,$2::uuid)
+ORDER BY account_id,rule_id LIMIT $3::int
+`
+
+type ScanRulesParams struct {
+	AfterAccount pgtype.UUID `json:"after_account"`
+	AfterRule    pgtype.UUID `json:"after_rule"`
+	RowLimit     int32       `json:"row_limit"`
+}
+
+type ScanRulesRow struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RuleID    pgtype.UUID `json:"rule_id"`
+	Payload   []byte      `json:"payload"`
+}
+
+// Fan-out (B-BR-PR37): one page of the enabled rules of every account.
+func (q *Queries) ScanRules(ctx context.Context, arg ScanRulesParams) ([]ScanRulesRow, error) {
+	rows, err := q.db.Query(ctx, scanRules, arg.AfterAccount, arg.AfterRule, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScanRulesRow
+	for rows.Next() {
+		var i ScanRulesRow
+		if err := rows.Scan(&i.AccountID, &i.RuleID, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setRuleEnabled = `-- name: SetRuleEnabled :one

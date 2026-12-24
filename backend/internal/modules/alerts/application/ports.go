@@ -61,6 +61,27 @@ type EvaluateStore interface {
 	Evaluate(ctx context.Context, accountID, ruleID, afterStationID string, limit int, now time.Time) (EvaluateResult, error)
 }
 
+// RuleCursor is the last rule a run examined; the zero value starts a pass.
+type RuleCursor struct {
+	AccountID string
+	RuleID    string
+}
+
+// ScanResult counts one evaluation run over the rules of all accounts.
+type ScanResult struct {
+	Read       int
+	Skipped    int // window closed or no current price
+	Candidates int
+	Lapsed     int
+	Failed     int
+	Next       RuleCursor
+	Done       bool // the pass reached the last rule
+}
+
+type ScanStore interface {
+	EvaluateDue(ctx context.Context, after RuleCursor, now time.Time, budget time.Duration) (ScanResult, error)
+}
+
 type DispatchResult struct {
 	Dispatched int `json:"dispatched"`
 	Dropped    int `json:"dropped"`
