@@ -81,6 +81,33 @@ Casing stays verbatim from the source. Title-casing is a separate owner
 decision. Official and community names stay distinct:
 `official.display_name` remains the source's own value.
 
+**B-BR-STATION-SURVEY-01 to 06, sellers that only the weekly survey knows
+(2026-12-24).** Most cooking-gas sellers are in no registry that the server
+loads. The weekly ANP sheet is the only official source of their name and city.
+
+- **01, name.** `FANTASIA` is the trade name and `RAZÃO` the legal name; the
+  spellings `NOME FANTASIA` and `RAZÃO SOCIAL` mean the same. The name follows
+  B-BR-STATION-NAME-01. A cell with a spreadsheet error, or without a letter,
+  is empty.
+- **02, no CPF.** Every CPF leaves the two names before the choice and before
+  anything is stored: the shapes of
+  [B-BR-017](../../backend/domain-model.md), `NNNNNNNNN-NN`, and a lone number
+  of ten digits, which is a CPF that lost one. When nothing is left the seller
+  stays `Posto <CNPJ>`.
+- **03, city.** The city is the one written in the sheet, by its IBGE code. A
+  city that is not in the IBGE table stays unknown; it is never guessed. A city
+  is not a position (B-BR-014), and the address of the sheet is not stored.
+- **04, which sheet.** Only the current sheet of a published week describes its
+  sellers; one that waits for review or was replaced does not. The newest
+  survey week wins. An older one fills only what is missing.
+- **05, precedence.** The ANP registry and an accepted community name win over
+  the survey, and the survey never replaces them or a curated value. Each
+  station remembers from which survey week its name and its city came.
+- **06, repair.** Every sheet that is read again describes its sellers again, so
+  a seller stored without a name or city is repaired by the next survey that
+  has it, or by reading the past weeks once more
+  ([price history](../../backend/anp-ingestion.md#weekly-price-history)).
+
 **B-BR-STATION-ADDRESS-01, address precedence.** The address shown is the
 first available of:
 

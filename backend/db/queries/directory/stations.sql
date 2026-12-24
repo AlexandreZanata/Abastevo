@@ -242,3 +242,36 @@ SELECT (SELECT count(*) FROM directory_stations)::bigint AS stations,
         FROM directory_identifiers
         WHERE kind = 'CNPJ' AND valid_to IS NULL
     ), '')::text AS identifiers_hash;
+
+-- Name and city of the sellers of one survey sheet (B-BR-STATION-SURVEY-04, 05).
+-- A value is open while it is missing or while an equal or older survey wrote it.
+-- The rows are locked in a stable order, and only those that change are written.
+-- name: DescribeSurveySellers :execrows
+WITH sheet AS (
+    SELECT unnest(@cnpjs::text[]) AS cnpj, unnest(@names::text[]) AS name,
+        unnest(@municipality_codes::text[]) AS municipality_code, unnest(@states::text[]) AS state
+), seller AS (
+    SELECT s.id, sheet.name, sheet.municipality_code, sheet.state,
+        sheet.name <> '' AND (s.name_survey_start <= @survey_start::date
+            OR (s.name_survey_start IS NULL AND s.display_name = 'Posto ' || sheet.cnpj)) IS TRUE AS names,
+        sheet.municipality_code <> '' AND (s.locality_survey_start <= @survey_start::date
+            OR (s.municipality_code IS NULL AND s.state IS NULL)) IS TRUE AS places
+    FROM sheet
+    JOIN directory_identifiers AS i ON i.kind = 'CNPJ' AND i.normalized_value = sheet.cnpj AND i.valid_to IS NULL
+    JOIN directory_stations AS s ON s.id = i.station_id
+    WHERE s.municipality_code IS NULL OR s.display_name = 'Posto ' || sheet.cnpj
+        OR s.name_survey_start IS NOT NULL OR s.locality_survey_start IS NOT NULL
+    ORDER BY s.id
+    FOR NO KEY UPDATE OF s
+)
+UPDATE directory_stations AS s
+SET display_name = CASE WHEN seller.names THEN seller.name ELSE s.display_name END,
+    name_survey_start = CASE WHEN seller.names THEN @survey_start::date ELSE s.name_survey_start END,
+    municipality_code = CASE WHEN seller.places THEN seller.municipality_code ELSE s.municipality_code END,
+    state = CASE WHEN seller.places THEN seller.state ELSE s.state END,
+    locality_survey_start = CASE WHEN seller.places THEN @survey_start::date ELSE s.locality_survey_start END
+FROM seller
+WHERE s.id = seller.id
+    AND ((seller.names AND (s.display_name, s.name_survey_start) IS DISTINCT FROM (seller.name, @survey_start::date))
+        OR (seller.places AND (s.municipality_code, s.state::text, s.locality_survey_start)
+            IS DISTINCT FROM (seller.municipality_code, seller.state, @survey_start::date)));
