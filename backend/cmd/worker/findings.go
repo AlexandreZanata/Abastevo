@@ -24,7 +24,12 @@ func findingWorkerHandlers(enabled bool, pool *pgxpool.Pool) ([]jobs.Handler, er
 	if err != nil {
 		return nil, err
 	}
-	return append(detection, escalation...), nil
+	// Report schedules run on the general dispatcher too (B-BR-EMP-859).
+	reports, err := enterprisesuite.ReportScheduleHandlers(o)
+	if err != nil {
+		return nil, err
+	}
+	return append(append(detection, escalation...), reports...), nil
 }
 
 // findingEscalationSchedule looks once a day for findings that nobody took.

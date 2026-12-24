@@ -789,6 +789,10 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 
+	if err := registerReportSchedules(router, o, cookies, gateway, intelStore, exportAuthority, auditStore, intelAuthorization); err != nil {
+		return err
+	}
+
 	// EMP-AGREE-001..006 (Phase F7): station agreements, negotiated price
 	// terms, bounded fueling authorizations and the station's once-only
 	// redemption settlement reads under agree.agreement.manage and
@@ -809,6 +813,7 @@ func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, g
 	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
 	if o.ScheduledWork {
 		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
+		definitions = append(definitions, intelpg.ReportNoticeKinds()...)
 	}
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())

@@ -34158,6 +34158,136 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reports/schedules/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReportSchedulesList
+      summary: List the report schedules of the company
+      description: Lists the report schedules the member may see and the members who may receive one, under rpt.export.run (B-BR-EMP-858). enabled is false while unattended work or private storage is off.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: rpt.export.run
+        write: false
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseEmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: Schedules, candidates and whether schedules run.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '413':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '415':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reports/schedules/save:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReportSchedulesSave
+      summary: Create, pause, resume or end a report schedule
+      description: CREATE takes report_kind, cadence and recipients; PAUSE, RESUME and END take schedule_id and revision. Creating and resuming answer 503 while schedules are off (B-BR-EMP-857..859).
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: rpt.export.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [schema_version, operation_id, action]
+              properties:
+                schema_version: {type: integer, const: 1}
+                operation_id: {type: string, format: uuid}
+                revision: {type: integer, minimum: 1}
+                action: {type: string, enum: [CREATE, PAUSE, RESUME, END]}
+                schedule_id: {type: string, format: uuid}
+                report_kind: {type: string, enum: [rpt.period_summary.pdf, rpt.trip_logbook.pdf, rpt.fueling_statement.pdf]}
+                cadence: {type: string, enum: [WEEKLY, MONTHLY]}
+                recipient_membership_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  uniqueItems: true
+                  items: {type: string, format: uuid}
+            example: {schema_version: 1, operation_id: 7b0e2a54-0000-4000-8000-000000009002, action: CREATE, report_kind: rpt.period_summary.pdf, cadence: WEEKLY, recipient_membership_ids: [7b0e2a54-0000-4000-8000-000000009003]}
+      responses:
+        '200':
+          description: The schedule after the change.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '413':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '415':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/stock/tanks/list:
     post:
       tags:

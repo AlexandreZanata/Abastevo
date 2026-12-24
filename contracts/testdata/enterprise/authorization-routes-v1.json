@@ -816,7 +816,9 @@
     "POST /v1/orgs/{org_id}/reports/exports/request",
     "POST /v1/orgs/{org_id}/reports/exports/{export_id}/access",
     "POST /v1/orgs/{org_id}/reports/exports/{export_id}/content",
-    "POST /v1/orgs/{org_id}/reports/exports/{export_id}/read"
+    "POST /v1/orgs/{org_id}/reports/exports/{export_id}/read",
+    "POST /v1/orgs/{org_id}/reports/schedules/list",
+    "POST /v1/orgs/{org_id}/reports/schedules/save"
    ],
    "reason": ""
   },

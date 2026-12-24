@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000410. Relations: 536 granted, 7 without access.
+-- Schema version: 000410. Relations: 537 granted, 6 without access.
 -- Sequences: 7. Explicit functions: 14.
 
 BEGIN;
@@ -427,8 +427,8 @@ GRANT SELECT, INSERT ON TABLE public.org_reference_feed_entries TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_reference_feed_heads TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_reimbursement_entries TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_reimbursements TO :"runtime_role";
--- no access: public.org_report_schedule_runs
-GRANT SELECT, INSERT ON TABLE public.org_report_schedules TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_report_schedule_runs TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_report_schedules TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_retention_and_holds TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_role_assignments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_role_commands TO :"runtime_role";
