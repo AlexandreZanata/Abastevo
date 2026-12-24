@@ -552,9 +552,10 @@ func (q *Queries) OfficialPrices(ctx context.Context, arg OfficialPricesParams) 
 
 const pricedStations = `-- name: PricedStations :many
 SELECT s.id FROM directory_stations s
-WHERE s.id=ANY($1::uuid[]) AND (
- EXISTS (SELECT 1 FROM community_current_prices p WHERE p.station_id=s.id AND p.availability='AVAILABLE' AND p.expires_at>$2::timestamptz)
- OR EXISTS (SELECT 1 FROM official_station_prices o WHERE o.station_id=s.id AND o.collected_on>=$3::date))
+WHERE s.id=ANY($1::uuid[]) AND COALESCE(
+ (SELECT true FROM community_current_prices p WHERE p.station_id=s.id AND p.availability='AVAILABLE' AND p.expires_at>$2::timestamptz LIMIT 1),
+ (SELECT true FROM official_station_prices o WHERE o.station_id=s.id AND o.collected_on>=$3::date LIMIT 1),
+ false)
 `
 
 type PricedStationsParams struct {
@@ -565,7 +566,9 @@ type PricedStationsParams struct {
 
 // The stations of a page that have a current price of any fuel; a rule with
 // none of them has nothing to evaluate. Fuel, source and revision are checked
-// by the evaluation itself.
+// by the evaluation itself. The scalar subqueries keep one index probe per
+// station: written as EXISTS, the planner reads every recent price of the
+// country to hash them, once per page of rules.
 func (q *Queries) PricedStations(ctx context.Context, arg PricedStationsParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, pricedStations, arg.Stations, arg.Now, arg.Since)
 	if err != nil {
