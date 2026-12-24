@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">Preço observado no posto</string>
+    <string name="master_explore_mean_state">Média por estado</string>
+    <string name="master_explore_mean_city">Média por município</string>
+    <string name="master_explore_survey_note">Levantamento semanal da ANP · Preço padrão. Os valores podem ter mudado desde a coleta.</string>
+    <string name="master_explore_inspections">Ações de fiscalização da ANP</string>
+    <string name="master_explore_quality">Análises de qualidade do combustível</string>
+    <string name="master_explore_infractions">Infrações informadas pela fonte</string>
+    <string name="master_explore_energy">Energia</string>
+    <string name="master_explore_current_ac">Corrente alternada (CA)</string>
+    <string name="master_explore_current_dc">Corrente contínua (CC)</string>
+    <string name="master_explore_charging_price">Preço da recarga</string>
+    <string name="master_explore_charging_cost">Custo total da recarga</string>
+    <string name="master_explore_charging_time">Tempo de recarga</string>
+    <string name="master_explore_session_fee">Taxa por sessão</string>
+</resources>

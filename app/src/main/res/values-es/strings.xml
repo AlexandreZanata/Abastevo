@@ -98,7 +98,6 @@
     <string name="master_explore_scenario_pending">Un escenario completo necesita la tarifa y los componentes del lugar elegido. Esta versión no inventa tarifas de operador; la interpretación sigue visible.</string>
     <string name="master_explore_alternatives">Quiso decir:</string>
     <string name="master_explore_results">Resultados</string>
-    <string name="master_explore_revision">Revisión %1$s</string>
     <string name="master_explore_empty">Aún sin resultados. Haga una pregunta arriba.</string>
     <string name="master_explore_more">Mostrar más</string>
     <string name="master_explore_open_official">Abrir registros oficiales</string>

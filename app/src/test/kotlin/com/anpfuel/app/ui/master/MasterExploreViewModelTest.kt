@@ -76,7 +76,6 @@ class MasterExploreViewModelTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertTrue(state.interpretation != null)
-        assertEquals("RESOLVED", state.interpretation!!.state)
         assertEquals(1, state.rows.size.coerceAtLeast(1).coerceAtMost(1))
     }
 
@@ -94,7 +93,6 @@ class MasterExploreViewModelTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
         coVerify(exactly = 1) { ranking.invoke(any(), null) }
-        assertEquals("rev-1", state.revisionId)
         assertTrue(state.rows.isNotEmpty() || state.empty)
     }
 

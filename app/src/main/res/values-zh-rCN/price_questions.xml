@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">加油站观测价格</string>
+    <string name="master_explore_mean_state">各州平均价</string>
+    <string name="master_explore_mean_city">各市平均价</string>
+    <string name="master_explore_survey_note">ANP 每周调查 · 标准价格。价格可能已发生变化。</string>
+    <string name="master_explore_inspections">ANP 检查</string>
+    <string name="master_explore_quality">燃料质量检测</string>
+    <string name="master_explore_infractions">来源报告的违规记录</string>
+    <string name="master_explore_energy">能耗</string>
+    <string name="master_explore_current_ac">交流（AC）</string>
+    <string name="master_explore_current_dc">直流（DC）</string>
+    <string name="master_explore_charging_price">充电价格</string>
+    <string name="master_explore_charging_cost">充电总费用</string>
+    <string name="master_explore_charging_time">充电时间</string>
+    <string name="master_explore_session_fee">每次充电费用</string>
+</resources>

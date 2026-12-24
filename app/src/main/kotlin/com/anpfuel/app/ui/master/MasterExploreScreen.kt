@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.EmptyState
@@ -158,18 +159,18 @@ internal fun MasterExploreContent(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = interpretation.kind,
+                            text = questionText(listOf(interpretation.title)),
                             style = MaterialTheme.typography.titleSmall,
                         )
                         interpretation.lines.forEach { line ->
-                            Text(text = line, style = MaterialTheme.typography.bodyMedium)
+                            Text(text = questionText(line), style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (interpretation.reason.isNotEmpty()) {
-                            Text(
-                                text = interpretation.reason,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                        interpretation.survey?.let {
+                            Text(text = SurveyWeekFormatter.formatRange(it, locale), style = MaterialTheme.typography.bodyMedium)
+                            Text(text = stringResource(R.string.master_explore_survey_note), style = MaterialTheme.typography.bodySmall)
+                        }
+                        interpretation.note?.let {
+                            Text(text = stringResource(it), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -184,7 +185,7 @@ internal fun MasterExploreContent(
                         FilterChip(
                             selected = false,
                             onClick = { onChooseAlternative(alternative.index) },
-                            label = { Text(text = alternative.label) },
+                            label = { Text(text = questionText(alternative.label)) },
                         )
                     }
                 }
@@ -248,12 +249,6 @@ internal fun MasterExploreContent(
                     text = stringResource(R.string.master_explore_results),
                     style = MaterialTheme.typography.titleSmall,
                 )
-                uiState.revisionId?.let {
-                    Text(
-                        text = stringResource(R.string.master_explore_revision, it.take(8)),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
                 uiState.rows.forEach { row ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -282,6 +277,14 @@ internal fun MasterExploreContent(
         }
     }
 }
+
+@Composable
+private fun questionText(texts: List<QuestionText>): String = texts.map {
+    when (it) {
+        is QuestionText.Label -> stringResource(it.id)
+        is QuestionText.Name -> it.value
+    }
+}.joinToString(" · ")
 
 @Composable
 private fun rankingPrice(unit: String, milliBrl: Long): String = NotificationTextFormatter.unitPrice(

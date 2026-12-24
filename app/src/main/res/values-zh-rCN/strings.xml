@@ -98,7 +98,6 @@
     <string name="master_explore_scenario_pending">完整场景需要所选地点的费率和组成。此版本不会编造运营商费率；解释仍会显示。</string>
     <string name="master_explore_alternatives">您的意思是:</string>
     <string name="master_explore_results">结果</string>
-    <string name="master_explore_revision">版本 %1$s</string>
     <string name="master_explore_empty">暂无结果。请在上方提问。</string>
     <string name="master_explore_more">显示更多</string>
     <string name="master_explore_open_official">打开官方记录</string>

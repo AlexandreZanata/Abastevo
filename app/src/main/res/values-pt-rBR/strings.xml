@@ -221,7 +221,6 @@
     <string name="master_explore_scenario_pending">Um cenário completo precisa da tarifa e dos componentes do local escolhido. Esta versão não inventa tarifa de operadora; a interpretação continua visível.</string>
     <string name="master_explore_alternatives">Você quis dizer:</string>
     <string name="master_explore_results">Resultados</string>
-    <string name="master_explore_revision">Revisão %1$s</string>
     <string name="master_explore_empty">Sem resultados ainda. Faça uma pergunta acima.</string>
     <string name="master_explore_more">Mostrar mais</string>
     <string name="master_explore_open_official">Abrir registros oficiais</string>

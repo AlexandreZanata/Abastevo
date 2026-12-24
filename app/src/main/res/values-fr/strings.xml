@@ -98,7 +98,6 @@
     <string name="master_explore_scenario_pending">Un scénario complet nécessite le tarif et les composants du lieu choisi. Cette version n’invente pas de tarif opérateur ; l’interprétation reste visible.</string>
     <string name="master_explore_alternatives">Vouliez-vous dire :</string>
     <string name="master_explore_results">Résultats</string>
-    <string name="master_explore_revision">Révision %1$s</string>
     <string name="master_explore_empty">Aucun résultat pour l’instant. Posez une question ci-dessus.</string>
     <string name="master_explore_more">Afficher plus</string>
     <string name="master_explore_open_official">Ouvrir les dossiers officiels</string>
