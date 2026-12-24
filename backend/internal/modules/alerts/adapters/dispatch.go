@@ -122,7 +122,8 @@ func (s *Store) settle(ctx context.Context, tx pgx.Tx, query *q.Queries, due q.D
 		return mark("dropped")
 	case expired:
 		return "", nil
-	case !found || rule.Deleted || !rule.Enabled || candidate.RuleRevision != rule.Revision:
+	// Switching a rule off and on moves its revision but not its content.
+	case !found || rule.Deleted || !rule.Enabled || candidate.RuleRevision < rule.ContentRevision:
 		return mark("dropped")
 	}
 	// A waiting candidate comes back no later than its expiry.

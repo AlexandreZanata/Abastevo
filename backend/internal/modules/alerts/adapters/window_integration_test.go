@@ -54,3 +54,31 @@ func TestDailyCooldownDoesNotSkipAWindow(t *testing.T) {
 		})
 	}
 }
+
+// B-BR-PR33: switching a rule off and on does not cost the waiting candidate,
+// also when no pass runs before the window opens.
+func TestSwitchingOffAndOnKeepsTheWaitingCandidate(t *testing.T) {
+	for _, source := range []string{"community", "official"} {
+		t.Run(source, func(t *testing.T) {
+			pool := freshDB(t)
+			owner, station := newAccount(t, pool), newStation(t, pool)
+			store := NewStore(pool)
+			now := alertEvaluationTime() // 13:00 UTC
+			insertCommunityPrice(t, pool, station, "ETHANOL", "L", 6000, "STANDARD", now.Add(-time.Hour), true)
+			officialWeek(t, pool, station, pgDate(now.AddDate(0, 0, -2)).Time, 6000, "published", true)
+			raw := alwaysPayload(t, map[string]any{"station_ids": []string{station}}, threshold(source, "STANDARD", 6200))
+			raw = withSchedule(t, raw, map[string]any{"window_start": "13:40", "window_end": "13:50"})
+			rule := newid(t)
+			if _, err := store.Apply(context.Background(), owner, application.Batch{Commands: []application.Command{{OperationID: newid(t), RuleID: rule, Payload: raw}}}); err != nil {
+				t.Fatal(err)
+			}
+			evaluateAt(t, store, owner, rule, now.Add(5*time.Minute), 1)
+			for revision, enabled := range []bool{false, true} {
+				if _, err := store.Apply(context.Background(), owner, application.Batch{Commands: []application.Command{{OperationID: newid(t), RuleID: rule, ExpectedRevision: int64(revision + 1), Enabled: &enabled}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dispatchAt(t, store, now.Add(40*time.Minute), 25, application.DispatchResult{Dispatched: 1})
+		})
+	}
+}
