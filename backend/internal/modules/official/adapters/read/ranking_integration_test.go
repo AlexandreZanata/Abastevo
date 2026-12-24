@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -260,6 +261,81 @@ func TestMEX28RankingExactCoverageAndCorrection(t *testing.T) {
 	}
 	if _, err := application.RankPrices(ctx, f.reader, rankingQuery("AREA_MEAN", "MUNICIPALITY", "ASC", country, 10)); !errors.Is(err, application.ErrRankingUnavailable) {
 		t.Fatalf("expired revision admitted: %v", err)
+	}
+}
+
+// Without a week the ranking is about the survey that ended last, whatever was
+// published last, and only among the published ones.
+func TestRankingWithoutAWeekReadsTheLatestPublishedSurvey(t *testing.T) {
+	f := freshRankingFixture(t)
+	ctx := context.Background()
+	q := rankingQuery("OBSERVATION_PRICE", "STATION", "ASC", application.RankingGeography{Level: "MUNICIPALITY", Country: "BR", UF: "SP", IBGECode: "3550308"}, 10)
+	q.Source.SurveyWeekStart = ""
+	if _, err := application.RankPrices(ctx, f.reader, q); !errors.Is(err, application.ErrRankingUnavailable) {
+		t.Fatalf("no survey at all: %v", err)
+	}
+	week := func(start time.Time, days int, checksum string, amount int64) string {
+		f.weekStart, f.weekEnd = start, start.AddDate(0, 0, days)
+		return f.publish(t, checksum, []domain.PriceRow{f.row(t, "a", "GASOLINE_REGULAR", "L", amount, start.AddDate(0, 0, 1).Format("2006-01-02"), 1)})
+	}
+	first := time.Date(2025, 1, 6, 0, 0, 0, 0, time.UTC)
+	week(first.AddDate(0, 0, 7), 6, "sha256:second", 5200)
+	newest := week(first.AddDate(0, 0, 14), 6, "sha256:third", 5300)
+	// Published last, but the survey ended first.
+	week(first, 6, "sha256:first", 5100)
+	// Same end, earlier start.
+	week(first.AddDate(0, 0, 12), 8, "sha256:wider", 5400)
+	check := func(wantStart string, wantRevision string, amount int64) {
+		t.Helper()
+		result, err := application.RankPrices(ctx, f.reader, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.Source.SurveyWeekStart != wantStart || wantRevision != "" && result.Source.RevisionID != wantRevision ||
+			len(result.Stations) != 1 || result.Stations[0].AmountMilliBrl != amount {
+			t.Fatalf("source %+v stations %+v", result.Source, result.Stations)
+		}
+	}
+	check("2025-01-20", newest, 5300)
+	corrected := week(first.AddDate(0, 0, 14), 6, "sha256:third-corrected", 5350)
+	check("2025-01-20", corrected, 5350)
+	if _, err := f.pool.Exec(ctx, "UPDATE official_revisions SET status='failed' WHERE survey_end='2025-01-26'"); err != nil {
+		t.Fatal(err)
+	}
+	check("2025-01-13", "", 5200)
+}
+
+// A station has the name that every public read gives it, so the number of a
+// person never leaves (B-BR-017), in the form for one city and in the other.
+func TestRankingNamesTheStationsAsThePublicReadsDo(t *testing.T) {
+	f := freshRankingFixture(t)
+	ctx := context.Background()
+	for key, name := range map[string]string{"a": "  Posto   Alfa ", "b": "Synthetic person 000.000.000-00", "c": "00000000000"} {
+		if _, err := f.pool.Exec(ctx, "UPDATE directory_stations SET display_name=$2, state='SP', municipality_code='3550308' WHERE id=$1", f.stations[key], name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.publish(t, "sha256:names", []domain.PriceRow{
+		f.row(t, "a", "GASOLINE_REGULAR", "L", 5100, "2025-01-08", 1),
+		f.row(t, "b", "GASOLINE_REGULAR", "L", 5200, "2025-01-08", 2),
+		f.row(t, "c", "GASOLINE_REGULAR", "L", 5300, "2025-01-08", 3),
+	})
+	for _, geography := range []application.RankingGeography{
+		{Level: "COUNTRY", Country: "BR"},
+		{Level: "STATE", Country: "BR", UF: "SP"},
+		{Level: "MUNICIPALITY", Country: "BR", UF: "SP", IBGECode: "3550308"},
+	} {
+		result, err := application.RankPrices(ctx, f.reader, rankingQuery("OBSERVATION_PRICE", "STATION", "ASC", geography, 10))
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := []string{}
+		for _, station := range result.Stations {
+			names = append(names, station.Name)
+		}
+		if want := []string{"Posto Alfa", "Synthetic person", "Posto"}; !slices.Equal(names, want) {
+			t.Errorf("%s: names %q, want %q", geography.Level, names, want)
+		}
 	}
 }
 

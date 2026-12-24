@@ -7113,7 +7113,13 @@ paths:
         invalidates both.
       parameters:
         - {name: source, in: query, required: true, schema: {type: string, enum: [ANP_WEEKLY]}}
-        - {name: survey_week_start, in: query, required: true, schema: {type: string, format: date}}
+        - name: survey_week_start
+          in: query
+          description: >-
+            First day of the survey. Without it the answer is about the latest
+            published survey, which `source` and `interpretation` name; a cursor
+            ends when a newer survey is published.
+          schema: {type: string, format: date}
         - {name: fuel, in: query, required: true, schema: {$ref: '#/components/schemas/FuelProduct'}}
         - {name: unit, in: query, required: true, schema: {type: string, enum: [L, M3, KG_13]}}
         - {name: condition, in: query, schema: {type: string, enum: [STANDARD], default: STANDARD}}
@@ -61467,9 +61473,10 @@ components:
     PriceRankingStation:
       type: object
       additionalProperties: false
-      required: [station_id, amount_milli_brl, currency, collected_on, state, ibge_code]
+      required: [station_id, name, amount_milli_brl, currency, collected_on, state, ibge_code]
       properties:
         station_id: {type: string, format: uuid}
+        name: {type: string, description: 'Public display name, without the number of a person.'}
         amount_milli_brl: {type: integer, minimum: 1}
         currency: {type: string, enum: [BRL]}
         collected_on: {type: string, format: date}

@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
@@ -72,6 +73,7 @@ func TestValidateRankingRefusesUnsupportedInputs(t *testing.T) {
 		}, ErrInvalidFilter},
 		{"bad limit", func(q *RankingQuery) { q.Limit = 101 }, ErrInvalidFilter},
 		{"bad week", func(q *RankingQuery) { q.Source.SurveyWeekStart = "2025-13-01" }, ErrInvalidFilter},
+		{"another word for the latest week", func(q *RankingQuery) { q.Source.SurveyWeekStart = "latest" }, ErrInvalidFilter},
 		{"bad policy", func(q *RankingQuery) { q.PolicyVersion = "v2" }, ErrInvalidFilter},
 	}
 	for _, tc := range cases {
@@ -82,6 +84,39 @@ func TestValidateRankingRefusesUnsupportedInputs(t *testing.T) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+type weekRecorder struct {
+	resolved string
+	read     string
+}
+
+func (r *weekRecorder) ResolveRankingRevision(_ context.Context, surveyWeekStart string) (RankingRevision, error) {
+	r.resolved = surveyWeekStart
+	return RankingRevision{RevisionID: "revision-9", SurveyWeekStart: "2025-03-03", SurveyWeekEnd: "2025-03-09"}, nil
+}
+
+func (r *weekRecorder) ReadRankingAt(_ context.Context, q RankingQuery, revision RankingRevision) (RankingData, error) {
+	r.read = q.Source.SurveyWeekStart
+	return RankingData{Revision: revision}, nil
+}
+
+// A question without a week is about the latest survey, and from the moment
+// that the survey is known the question names it.
+func TestRankPricesWithoutAWeekNamesTheSurveyItFound(t *testing.T) {
+	q := rankingQuery()
+	q.Source.SurveyWeekStart = ""
+	if _, err := ValidateRanking(q); err != nil {
+		t.Fatal(err)
+	}
+	reader := &weekRecorder{}
+	result, err := RankPrices(t.Context(), reader, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reader.resolved != "" || reader.read != "2025-03-03" || result.Source.SurveyWeekStart != "2025-03-03" || result.Source.RevisionID != "revision-9" {
+		t.Fatalf("resolved %q, read %q, source %+v", reader.resolved, reader.read, result.Source)
 	}
 }
 
@@ -168,7 +203,7 @@ func TestBuildStationRankingStableAndBounded(t *testing.T) {
 	data.Stations = []StationObservationRow{
 		{StationID: "bbbbbbbb-1111-4111-8111-000000000002", AmountMilliBrl: 5999, CollectedOn: "2025-01-08"},
 		{StationID: "aaaaaaaa-1111-4111-8111-000000000001", AmountMilliBrl: 5999, CollectedOn: "2025-01-08"},
-		{StationID: "cccccccc-1111-4111-8111-000000000003", AmountMilliBrl: 6100, CollectedOn: "2025-01-08"},
+		{StationID: "cccccccc-1111-4111-8111-000000000003", Name: "Posto Gama", AmountMilliBrl: 6100, CollectedOn: "2025-01-08"},
 	}
 	result, err := BuildRanking(q, data)
 	if err != nil {
@@ -189,6 +224,7 @@ func TestBuildStationRankingStableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(result.Stations) != 2 || result.Stations[0].StationID != "cccccccc-1111-4111-8111-000000000003" ||
+		result.Stations[0].Name != "Posto Gama" ||
 		result.Stations[1].StationID != "aaaaaaaa-1111-4111-8111-000000000001" {
 		t.Fatalf("descending stations %+v", result.Stations)
 	}

@@ -10,19 +10,29 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	official "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/official"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
 // ResolveRankingRevision resolves the current published revision for one ANP
-// survey week. This is the cheap freshness check the HTTP cache performs on
-// every request before serving a cached page.
+// survey week, or for the latest survey when no week is given. This is the
+// cheap freshness check the HTTP cache performs on every request before serving
+// a cached page.
 func (r *Reader) ResolveRankingRevision(ctx context.Context, surveyWeekStart string) (application.RankingRevision, error) {
-	week, err := time.Parse("2006-01-02", surveyWeekStart)
-	if err != nil {
-		return application.RankingRevision{}, application.ErrInvalidFilter
+	var revision official.CurrentRankingRevisionRow
+	var err error
+	if surveyWeekStart == "" {
+		var latest official.LatestRankingRevisionRow
+		latest, err = official.New(r.pool).LatestRankingRevision(ctx)
+		revision = official.CurrentRankingRevisionRow(latest)
+	} else {
+		week, parseErr := time.Parse("2006-01-02", surveyWeekStart)
+		if parseErr != nil {
+			return application.RankingRevision{}, application.ErrInvalidFilter
+		}
+		revision, err = official.New(r.pool).CurrentRankingRevision(ctx, pgtype.Date{Time: week, Valid: true})
 	}
-	revision, err := official.New(r.pool).CurrentRankingRevision(ctx, pgtype.Date{Time: week, Valid: true})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return application.RankingRevision{}, application.ErrRankingUnavailable
 	}
@@ -106,6 +116,7 @@ func (r *Reader) ReadRankingAt(ctx context.Context, q application.RankingQuery, 
 		for _, row := range rows {
 			data.Stations = append(data.Stations, application.StationObservationRow{
 				StationID:        uuidString(row.StationID),
+				Name:             kernel.PublicStationName(row.DisplayName, ""),
 				AmountMilliBrl:   row.AmountMilliBrl,
 				CollectedOn:      dateString(row.CollectedOn),
 				State:            optionalText(row.State),
