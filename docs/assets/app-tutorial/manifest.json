@@ -398,7 +398,8 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/master/MasterExploreViewModel.kt"
           ],
           "context": {
             "city": "sao-paulo-sp"
@@ -417,7 +418,8 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/master/MasterExploreViewModel.kt"
           ],
           "context": {
             "city": "sao-paulo-sp"
