@@ -42,6 +42,15 @@ func run() error {
 	if granted {
 		fmt.Fprintln(os.Stdout, "anpfuel migrate: runtime grants added")
 	}
+	// The schema and the grants are in place: slow searches are no reason to
+	// refuse the release.
+	analyzed, err := migrate.RefreshStatistics(ctx, cfg.DatabaseURL)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "anpfuel migrate: some searches may be slow until ANALYZE runs:", err)
+	}
+	if len(analyzed) > 0 {
+		fmt.Fprintf(os.Stdout, "anpfuel migrate: statistics refreshed for %v\n", analyzed)
+	}
 	if len(applied) == 0 {
 		fmt.Fprintln(os.Stdout, "anpfuel migrate: schema already current")
 		return nil
