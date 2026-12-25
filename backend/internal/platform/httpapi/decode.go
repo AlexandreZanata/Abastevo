@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode"
 )
 
 var ErrBodyTooLarge = errors.New("httpapi: body too large")
@@ -32,7 +33,8 @@ func ReadBody(r *http.Request, max int64) ([]byte, error) {
 }
 
 // DecodeJSON permits exactly one non-null JSON object, with no duplicate
-// fields (including case aliases), unknown DTO fields or trailing data.
+// fields (including the aliases that encoding/json folds together), unknown DTO
+// fields or trailing data.
 func DecodeJSON(raw []byte, dst any) error {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -49,6 +51,18 @@ func DecodeJSON(raw []byte, dst any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	return dec.Decode(dst)
+}
+
+// foldRune gives one rune for all runes that encoding/json takes as equal in a
+// field name.
+func foldRune(r rune) rune {
+	for {
+		next := unicode.SimpleFold(r)
+		if next <= r {
+			return next
+		}
+		r = next
+	}
 }
 
 func uniqueValue(dec *json.Decoder, depth int) error {
@@ -75,7 +89,7 @@ func uniqueValue(dec *json.Decoder, depth int) error {
 			if !ok {
 				return errors.New("httpapi: malformed key")
 			}
-			key = strings.ToLower(key)
+			key = strings.Map(foldRune, key)
 			if seen[key] {
 				return errors.New("httpapi: duplicate field")
 			}
