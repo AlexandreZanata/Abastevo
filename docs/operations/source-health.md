@@ -22,6 +22,7 @@ reads that list, so a change of a limit is a change of that file and of its copy
 | B-BR-HEALTH-06 | A source gets at most one request a day, to its known address, by a named client: ten seconds, 64 KB (1 MB for the page of ANP and the weather alerts), and redirects only inside the same host. An address that sends elsewhere is `CHANGED` and nothing is asked there. While one of the two known addresses of the survey is gone, the other is asked the next day. |
 | B-BR-HEALTH-07 | The check runs once a day, after 11:00 UTC, only where the database accepts writes. A source that is away is a result. Only a fault on this side fails the job, after the other sources were checked. A second try on the same day asks nobody again. Rows leave after 400 days. |
 | B-BR-HEALTH-08 | The freight table is late when the mean price of diesel S10 of the newest survey week is more than 5% away from the price in its act: the law asks for a new table then. |
+| B-BR-HEALTH-09 | An alert speaks when the list of sources with a problem changes, and again after 30 days. A held survey is told every 24 hours, because prices stop meanwhile. What somebody switched off (`OFF`, `import-off`) and the first two days without an answer are never told. The alerts have a switch of their own. |
 
 A source that a program outside of the worker loads can leave its last word in
 `source_reports`: `held` with the code of the reason, or `ok`. A program that wrote
@@ -75,3 +76,46 @@ SQL
 It shows the search for new files. When `waiting` grows by one each day, the search is
 on and the import itself is off, so nothing enters. `ops sources` has the answer too,
 after the first check: `switched-off` or `import-off` means off.
+
+## Turn it on
+
+Both switches are off by default. Do it on both servers, so that a change of the
+primary keeps them ([two servers](two-servers.md)).
+
+1. Release as usual: migration and runtime grants, then the images.
+2. Queue the first check by hand on the main server, and read it a minute later:
+
+   ```sql
+   INSERT INTO job_queue (id, kind, payload, dedupe_key, max_attempts)
+   VALUES (gen_random_uuid(), 'source-health', '{"version":1}', 'source-health-by-hand:' || now()::text, 1);
+   ```
+
+   ```sh
+   ops sources
+   ```
+
+3. Turn the daily check on. It runs at 11:00 UTC, after the imports of the night:
+
+   ```sh
+   kubectl -n abastevo-temp set env deployment/abastevo-temp-api -c worker \
+     ANPFUEL_SOURCE_HEALTH_ENABLED=true
+   ```
+
+4. For the first week `ops sources` is the only output. Compare each state with the
+   source itself, and correct in a release every limit that is wrong. A week with a
+   holiday and the days around New Year must bring no `LATE` survey or registry.
+5. Then turn the alerts on: apply the
+   [role script](monitoring.md#scheduled-evaluator-staging) again, pin the evaluator to
+   the image of the release and set its switch. Record the switch in
+   `infra/k8s/staging/monitoring-cronjob.yaml` too, or the next `apply` removes it:
+
+   ```sh
+   kubectl -n abastevo-temp set env cronjob/abastevo-monitoring -c monitoring \
+     ANPFUEL_SOURCE_ALERTS_ENABLED=true
+   ```
+
+To turn everything off, turn the alerts off first: without the daily check
+`source_health_stale` fires after 30 hours. Alerts that were open close by themselves.
+
+After a rollback the older worker does not know the kind `source-health`: turn the
+check off and [acknowledge](monitoring.md#dead-job-review) the job that ended dead.
