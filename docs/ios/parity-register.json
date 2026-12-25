@@ -667,7 +667,12 @@
         "AnpFuelShell/MapTollMarkers",
         "AnpFuelShell/RoadCostModels",
         "AnpFuelShell/RoadCostViews"
-      ]
+      ],
+      "reviewed": {
+        "change": "130ef4fed235",
+        "as": "equivalent",
+        "why": "Android only moved the city field to a file that the price radar also uses; the iOS app already shares its own"
+      }
     },
     "vehicles": {
       "android": [
@@ -1935,7 +1940,12 @@
       "suites": [
         "DomainAndFeatures",
         "AmountHeadline"
-      ]
+      ],
+      "reviewed": {
+        "change": "4d17da14fbda",
+        "as": "equivalent",
+        "why": "LedgerRational.displayText already rounds the same ratios and changes to one decimal place"
+      }
     },
     "rules-settings": {
       "android": [

@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,8 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
-import com.anpfuel.app.mapper.PriceFormatter
-import com.anpfuel.app.mapper.LedgerValueFormatter
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.EmptyState
@@ -49,11 +48,8 @@ import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.usecase.ledger.MonthlyVehicleIndicators
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
-import com.anpfuel.domain.valueobject.PriceAmount
-import java.math.BigDecimal
-import java.time.Month
+import java.time.YearMonth
 import java.time.ZoneId
-import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
@@ -108,14 +104,11 @@ internal fun MonthlyIndicatorsContent(
     onRetry: () -> Unit,
     onExport: () -> Unit,
     onDismissError: () -> Unit,
-    onGarage: (suspend (Int, Int) -> String?)? = null,
+    onGarage: (suspend (Int, Int) -> List<MonthlyVehicleIndicators>?)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val monthLabel = try {
-        Month.of(uiState.month).getDisplayName(TextStyle.FULL, locale) + " " + uiState.year
-    } catch (_: Exception) {
-        "${uiState.month}/${uiState.year}"
-    }
+    val sentences = rememberMonthlySentences(locale)
+    val monthLabel = sentences.month(uiState.year, uiState.month)
 
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
@@ -169,39 +162,14 @@ internal fun MonthlyIndicatorsContent(
                 )
             } else {
                 uiState.rows.forEach { row ->
-                    MonthlyIndicatorCard(row = row, locale = locale)
+                    MonthlyIndicatorCard(row = row, sentences = sentences)
                 }
                 TextButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
                     Text(text = stringResource(R.string.monthly_export))
                 }
                 if (onGarage != null) {
                     androidx.compose.runtime.key(uiState.year, uiState.month) {
-                        val context = LocalContext.current
-                        val scope = rememberCoroutineScope()
-                        val busy = remember { mutableStateOf(false) }
-                        val failed = remember { mutableStateOf(false) }
-                        Text(stringResource(R.string.garage_hint), style = MaterialTheme.typography.bodySmall)
-                        TextButton(
-                            enabled = !busy.value, modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                busy.value = true
-                                scope.launch {
-                                    try {
-                                        val report = onGarage(uiState.year, uiState.month)
-                                        failed.value = report == null
-                                        if (report != null) {
-                                            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                                .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.garage_name))
-                                                .putExtra(Intent.EXTRA_TEXT, report)
-                                            context.startActivity(Intent.createChooser(send, context.getString(R.string.monthly_export_title)))
-                                        }
-                                    } finally {
-                                        busy.value = false
-                                    }
-                                }
-                            },
-                        ) { Text(stringResource(R.string.garage_action)) }
-                        if (failed.value) Text(stringResource(R.string.garage_unavailable))
+                        GarageReportActions(uiState.year, uiState.month, sentences, onGarage)
                     }
                 }
             }
@@ -212,11 +180,59 @@ internal fun MonthlyIndicatorsContent(
     }
 }
 
+/** B-BR-PR26: every vehicle of the month in words, or as a spreadsheet. The driver picks where it goes. */
 @Composable
-private fun MonthlyIndicatorCard(row: MonthlyVehicleIndicators, locale: Locale) {
-    fun money(centavos: Long): String =
-        PriceFormatter.formatAmount(PriceAmount.of(BigDecimal.valueOf(centavos, 2)), locale).orEmpty()
+private fun GarageReportActions(
+    year: Int,
+    month: Int,
+    sentences: MonthlySentences,
+    onGarage: suspend (Int, Int) -> List<MonthlyVehicleIndicators>?,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val busy = remember { mutableStateOf(false) }
+    val failed = remember { mutableStateOf(false) }
 
+    fun share(write: (List<MonthlyVehicleIndicators>) -> String) {
+        busy.value = true
+        scope.launch {
+            try {
+                val rows = onGarage(year, month)
+                failed.value = rows == null
+                if (rows != null) {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.garage_name))
+                        .putExtra(Intent.EXTRA_TEXT, write(rows))
+                    context.startActivity(Intent.createChooser(send, context.getString(R.string.monthly_export_title)))
+                }
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    Text(stringResource(R.string.garage_hint), style = MaterialTheme.typography.bodySmall)
+    TextButton(
+        enabled = !busy.value,
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { share { rows -> sentences.report(year, month, rows) } },
+    ) { Text(stringResource(R.string.garage_action)) }
+    TextButton(
+        enabled = !busy.value,
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { share { rows -> garageSheet(YearMonth.of(year, month), rows) } },
+    ) { Text(stringResource(R.string.garage_sheet)) }
+    if (failed.value) Text(stringResource(R.string.garage_unavailable))
+}
+
+@Composable
+private fun rememberMonthlySentences(locale: Locale): MonthlySentences {
+    val context = LocalContext.current
+    return remember(context, locale) { MonthlySentences(locale) { id, values -> context.getString(id, *values) } }
+}
+
+@Composable
+private fun MonthlyIndicatorCard(row: MonthlyVehicleIndicators, sentences: MonthlySentences) {
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -225,153 +241,22 @@ private fun MonthlyIndicatorCard(row: MonthlyVehicleIndicators, locale: Locale) 
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text = row.vehicleName, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = stringResource(R.string.monthly_purchase, money(row.purchaseCentavos)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = stringResource(R.string.monthly_expense, money(row.expenseCentavos)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (row.chargeCostCentavos > 0 || row.chargeEnergyWh > 0) {
+            sentences.of(row).forEach { sentence ->
                 Text(
-                    text = stringResource(R.string.monthly_charge, money(row.chargeCostCentavos)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.monthly_energy_purchased,
-                        java.text.NumberFormat.getIntegerInstance(locale).format(row.chargeEnergyWh),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (row.energyMeasured.unknown.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.monthly_energy_measured, row.energyMeasured.whPerKm),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.monthly_energy_unavailable, displayUnknown(row.energyMeasured.unknown)),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                if (row.energyReference.unknown.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.monthly_energy_reference, row.energyReference.whPerKm),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.monthly_energy_reference_unavailable, displayUnknown(row.energyReference.unknown)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (row.energyComparison.unknown.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.monthly_energy_comparison, row.energyComparison.changePercent),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.monthly_energy_comparison_unknown, displayUnknown(row.energyComparison.unknown)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            // Nothing to calculate or compare yet: one sentence instead of a list of unavailable numbers.
-            if (row.recordCount == 0) {
-                Text(text = stringResource(R.string.monthly_empty), style = MaterialTheme.typography.bodyMedium)
-                return@Column
-            }
-            if (row.windowNote.hasUnverifiedOdometer) {
-                Text(stringResource(R.string.monthly_review_required))
-            } else if (row.measured.unknown.isEmpty()) {
-                Text(
-                    text = stringResource(
-                        R.string.monthly_measured,
-                        LedgerValueFormatter.efficiency(row.measured.kmPerUnit, locale).orEmpty(),
-                        money(row.measured.eligibleCostCentavos),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            } else {
-                val estimated = row.estimatedKmPerL
-                if (estimated != null) {
-                    Text(
-                        text = stringResource(R.string.monthly_estimated, estimated),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.monthly_window_unknown, displayUnknown(row.measured.unknown)),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-            val costPerKm = LedgerValueFormatter.costPerKilometre(row.costPerKm, locale)
-            if (costPerKm != null) {
-                Text(
-                    text = stringResource(R.string.monthly_cost_per_km, costPerKm),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            val combinedCost = LedgerValueFormatter.costPerKilometre(row.combinedCentavosPerKm, locale)
-            if (row.combinedUnknown.isEmpty() && combinedCost != null) {
-                Text(
-                    text = stringResource(R.string.monthly_combined, combinedCost),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (row.comparisonUnknown.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.monthly_comparison, row.comparisonChangePercent),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.monthly_comparison_unknown, displayUnknown(row.comparisonUnknown)),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (!row.windowNote.hasUnverifiedOdometer) Text(
-                text = stringResource(
-                    R.string.monthly_window,
-                    row.windowNote.recordCount,
-                    row.windowNote.anchorFills,
-                    LedgerValueFormatter.kilometres(row.windowNote.distanceMetres, locale),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            row.byCategory.entries.sortedBy { it.key.name }.forEach { (category, total) ->
-                Text(
-                    text = "${categoryLabel(category)}: ${money(total)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = sentence.text,
+                    style = when (sentence.tone) {
+                        MonthlyTone.BODY -> MaterialTheme.typography.bodyMedium
+                        MonthlyTone.SMALL, MonthlyTone.MUTED -> MaterialTheme.typography.bodySmall
+                    },
+                    color = when (sentence.tone) {
+                        MonthlyTone.MUTED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> Color.Unspecified
+                    },
                 )
             }
         }
     }
 }
-
-@Composable
-private fun displayUnknown(reason: String): String = stringResource(MonthlyMissingBasis.of(reason).text)
-
-@Composable
-private fun categoryLabel(category: com.anpfuel.domain.premium.ExpenseCategory): String = stringResource(
-    when (category) {
-        com.anpfuel.domain.premium.ExpenseCategory.MAINTENANCE -> R.string.ledger_entry_category_maintenance
-        com.anpfuel.domain.premium.ExpenseCategory.INSURANCE -> R.string.ledger_entry_category_insurance
-        com.anpfuel.domain.premium.ExpenseCategory.TAXES -> R.string.ledger_entry_category_taxes
-        com.anpfuel.domain.premium.ExpenseCategory.PARKING -> R.string.ledger_entry_category_parking
-        com.anpfuel.domain.premium.ExpenseCategory.TOLLS -> R.string.ledger_entry_category_tolls
-        com.anpfuel.domain.premium.ExpenseCategory.CLEANING -> R.string.ledger_entry_category_cleaning
-        com.anpfuel.domain.premium.ExpenseCategory.OTHER -> R.string.ledger_entry_category_other
-    },
-)
 
 @Preview(showBackground = true, name = "Monthly indicators")
 @Composable

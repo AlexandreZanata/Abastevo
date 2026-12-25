@@ -124,11 +124,19 @@ Follow [free/hosted boundaries](../open-source-business.md), [product contract](
 
 ## B-BR-PR26 / BUC-PR26 — Android monthly garage report
 
-Keep local indicators and the existing single-vehicle export available. A new
-on-demand multi-vehicle CSV requires a fresh professional.report capability
-for the current signed-in session. Use one local calendar month and zone, the
-same consumption windows, explicit unknowns and existing CSV escaping. Do not
-merge different vehicles into an average. An empty month, invalid response,
+Keep local indicators and the existing single-vehicle export available. The
+on-demand report of every vehicle requires a fresh professional.report
+capability for the current signed-in session. The driver picks the form:
+
+- **Report:** text in the language of the app, with the same sentences as the
+  card of each vehicle on the screen (one source: `MonthlySentences` on Android
+  and iOS). Money in reais, ratios rounded for reading, never a code, a fraction
+  or centavos. A vehicle without entries says so.
+- **Spreadsheet:** the CSV with stable codes and exact values, with the existing
+  escaping.
+
+Both use one local calendar month and zone, the same consumption windows and
+explicit unknowns. Do not merge different vehicles into an average. An empty month, invalid response,
 expired subscription, interrupted request or account switch must not open a
 share sheet. The driver chooses a destination explicitly.
 

@@ -79,8 +79,8 @@ class MonthlyIndicatorsViewModel @Inject constructor(
         }
     }
 
-    suspend fun garageReport(year: Int, month: Int): String? {
-        val result = report?.build(java.time.YearMonth.of(year, month), ZoneId.systemDefault())
+    suspend fun garageReport(year: Int, month: Int): List<MonthlyVehicleIndicators>? {
+        val result = report?.rows(java.time.YearMonth.of(year, month), ZoneId.systemDefault())
         return result.takeIf { uiState.value.year == year && uiState.value.month == month }
     }
 

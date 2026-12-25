@@ -19,6 +19,16 @@ class LedgerValueFormatterTest {
         assertEquals("12.5",LedgerValueFormatter.efficiency("25/2",Locale.US))
         assertEquals("14,29",LedgerValueFormatter.efficiency("100/7",pt))
     }
+    @Test fun `ratios and changes round to one decimal place and keep their sign`() {
+        assertEquals("266,7",LedgerValueFormatter.rounded("800/3",pt))
+        assertEquals("-8,3",LedgerValueFormatter.rounded("-25/3",pt))
+        assertEquals("0,3",LedgerValueFormatter.rounded("1/4",pt))
+        assertEquals("-0,3",LedgerValueFormatter.rounded("-1/4",pt))
+        assertEquals("100",LedgerValueFormatter.rounded("100",pt))
+        assertEquals("0",LedgerValueFormatter.rounded("-1/100",pt))
+        assertEquals("1,234.5",LedgerValueFormatter.rounded("2469/2",Locale.US))
+        for (value in listOf("", "-", "--1", "1/0", "-1/-2", "NaN")) assertNull(LedgerValueFormatter.rounded(value,pt), value)
+    }
     @Test fun `invalid or unknown internal values do not display a fake zero`() {
         for (value in listOf("", "1/0", "-1", "NaN", "1//2", "1/-2", "9".repeat(129))) {
             assertNull(LedgerValueFormatter.costPerKilometre(value,pt))
