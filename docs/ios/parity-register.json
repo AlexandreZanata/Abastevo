@@ -62,12 +62,7 @@
         "AnpFuelShell/OpenPages",
         "AnpFuelShell/CardPage",
         "AnpFuelCore/PageStack"
-      ],
-      "reviewed": {
-        "change": "0880fb5c1e41",
-        "as": "pending",
-        "why": "Navigation to the helpdesk list, new report and thread, kept on the Profile tab. The radar part is done: a radar notice opens the station page in WeeklyNoticeSheet.swift and the radar opens Premium with host.activeSheet in PriceRadarViews.swift"
-      }
+      ]
     },
     "design": {
       "android": [
@@ -263,9 +258,9 @@
       ],
       "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
       "reviewed": {
-        "change": "f6dd138c548b",
-        "as": "different",
-        "why": "The answer to a question that the app cannot read also points to the filters."
+        "change": "657a42d38727",
+        "as": "equivalent",
+        "why": "ExploreQuestionsViews.swift already shows the offline notice only from ConnectionWatch, keeps one request at a time with its ticket, shows the loading circle in place of the button and, on trying again, asks from the first page while the held rows stay"
       }
     },
     "occurrences": {
@@ -667,12 +662,7 @@
         "AnpFuelShell/MapTollMarkers",
         "AnpFuelShell/RoadCostModels",
         "AnpFuelShell/RoadCostViews"
-      ],
-      "reviewed": {
-        "change": "130ef4fed235",
-        "as": "equivalent",
-        "why": "Android only moved the city field to a file that the price radar also uses; the iOS app already shares its own"
-      }
+      ]
     },
     "vehicles": {
       "android": [
@@ -791,12 +781,7 @@
         "DriverGpsDistance",
         "DriverAccounting"
       ],
-      "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada.",
-      "reviewed": {
-        "change": "284d688e769e",
-        "as": "pending",
-        "why": "The name of another platform or service: Android takes a typed one, the iPhone stores only Other"
-      }
+      "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada."
     },
     "profile": {
       "android": [
@@ -818,12 +803,7 @@
         "DriverPhotoCrop",
         "OwnerDriverStore"
       ],
-      "acceptance": "Perfil público, foto removida e acesso de visitante.",
-      "reviewed": {
-        "change": "795148784d12",
-        "as": "pending",
-        "why": "The Help and reports row of the Profile screen, shown only to a signed account after the server answered the list for it; the answer is kept for the whole app, so a visit to Profile does not ask again"
-      }
+      "acceptance": "Perfil público, foto removida e acesso de visitante."
     },
     "account": {
       "android": [
@@ -979,12 +959,7 @@
         "HelpdeskThread"
       ],
       "ios": [],
-      "acceptance": "Abrir chamado com anexos pelo seletor de fotos, enviar em partes com conexão ruim, responder, encerrar, abrir pela notificação e gerar o código do computador.",
-      "reviewed": {
-        "change": "69262fb85378",
-        "as": "pending",
-        "why": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. Two views (Conversa, the default, and Protocolo) with a remembered switch, small copies of report pictures kept in memory and given up only when the server says the file has none, an open report read again every 30 seconds (60 and 120 after failures), a reply that the closing of its report caught shown to be copied, a busy upload waited on for about 90 seconds, and a new report offered only after the list was answered. With large text the lists, tiles, step bar and top bar make room, and a screen reader hears only the step reached. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released."
-      }
+      "acceptance": "Abrir chamado com anexos pelo seletor de fotos, enviar em partes com conexão ruim, responder, encerrar, abrir pela notificação e gerar o código do computador."
     },
     "games": {
       "android": [
@@ -1029,12 +1004,7 @@
         "AdvancedAlerts",
         "PriceRadar"
       ],
-      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta.",
-      "reviewed": {
-        "change": "d99e0a36de45",
-        "as": "pending",
-        "why": "The notice that support answered a report, opening that report."
-      }
+      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta."
     },
     "update-notice": {
       "android": [
@@ -1290,12 +1260,7 @@
         "DomainAndFeatures",
         "FirstSurveyDownload",
         "AmountHeadline"
-      ],
-      "reviewed": {
-        "change": "92a9b5e36f65",
-        "as": "equivalent",
-        "why": "RadarSurvey.swift already reads the survey week and coverage.stationsWithPrice of the city ranking; URLSession repeats by itself a GET whose kept connection the server had closed, only Android turned that off; the help report files touched here belong to the unit helpdesk"
-      }
+      ]
     },
     "rules-savings": {
       "android": [
@@ -1647,12 +1612,7 @@
         "PortableIdTime",
         "PublicName",
         "SignedRequestTransport"
-      ],
-      "reviewed": {
-        "change": "82b27d5ab2a6",
-        "as": "pending",
-        "why": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them."
-      }
+      ]
     },
     "rules-privacy": {
       "android": [
@@ -1672,12 +1632,7 @@
       "suites": [
         "TrainingConsent",
         "PublishedDocuments"
-      ],
-      "reviewed": {
-        "change": "65c3a241b936",
-        "as": "equivalent",
-        "why": "TermsAcceptance.currentPrivacy in IosLocalStore.swift is 1.5 too, with the same documents in PublishedDocuments.json"
-      }
+      ]
     },
     "rules-premium": {
       "android": [
@@ -1929,12 +1884,7 @@
         "AdvancedAlerts",
         "DriverReminders",
         "PriceRadar"
-      ],
-      "reviewed": {
-        "change": "9a3bf4d1a370",
-        "as": "pending",
-        "why": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it."
-      }
+      ]
     },
     "rules-contributors": {
       "android": [
@@ -1991,12 +1941,7 @@
       "suites": [
         "DomainAndFeatures",
         "AmountHeadline"
-      ],
-      "reviewed": {
-        "change": "babd5eb51744",
-        "as": "equivalent",
-        "why": "LedgerRational.displayText already rounds the same ratios and changes to one decimal place, and LedgerEstimatedEfficiency.formatted(locale:) already writes the driver's own estimate with the decimal mark of the language"
-      }
+      ]
     },
     "rules-settings": {
       "android": [
