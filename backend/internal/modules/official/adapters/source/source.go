@@ -16,6 +16,9 @@ const (
 	KindStationDetail = "station-detail"
 	KindWeeklySummary = "weekly-summary"
 	KindHistoricalCSV = "historical-csv"
+	// KindListedWorkbook is a workbook under the survey folder with a name that
+	// nobody predicted. Only the listing page leads to it (B-BR-SOURCE-02).
+	KindListedWorkbook = "listed-workbook"
 )
 
 // Entry is one approved origin. Host matches exactly (subdomains never
@@ -63,6 +66,9 @@ func DefaultAllowlist() []Entry {
 		{ID: "anp-history-page", Host: "www.gov.br",
 			PathPrefix: "/anp/pt-br/centrais-de-conteudo/dados-abertos/",
 			Kind:       KindHistoricalCSV},
+		// Last, so the known names keep their kind.
+		{ID: "anp-lpc-listed", Host: ANPHost, PathPrefix: lpc + "arquivos-lpc/",
+			Kind: KindListedWorkbook, FileGlob: "*.[xX][lL][sS][xX]"},
 	}
 }
 

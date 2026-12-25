@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"time"
 
@@ -156,6 +157,23 @@ func (f Fetcher) maxBytes() int64 {
 		return f.MaxBytes
 	}
 	return DefaultMaxBytes
+}
+
+// RedirectTarget returns the address that a refused redirect of rawURL led to.
+func RedirectTarget(rawURL string, err error) (string, bool) {
+	var refused *url.Error
+	if !errors.Is(err, ErrRedirectTarget) || !errors.As(err, &refused) {
+		return "", false
+	}
+	from, err := url.Parse(rawURL)
+	if err != nil {
+		return "", false
+	}
+	target, err := from.Parse(refused.URL)
+	if err != nil {
+		return "", false
+	}
+	return target.String(), true
 }
 
 // Result is one stored download. Close removes the temporary file and is
