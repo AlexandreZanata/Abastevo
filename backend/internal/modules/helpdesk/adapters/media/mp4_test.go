@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -34,6 +35,7 @@ type movie struct {
 	handlerName                  []byte
 	stcoTail                     []byte
 	sampleSize, chunkSamples     int
+	brand                        string // major brand of the file type
 }
 
 const frame = "frame-bytes"
@@ -89,7 +91,10 @@ func (m movie) bytes() []byte {
 	if m.codec == "" {
 		m.codec = "avc1"
 	}
-	ftyp := box("ftyp", []byte("isom"), u32(0), []byte("mp42"), m.ftypTail)
+	if m.brand == "" {
+		m.brand = "isom"
+	}
+	ftyp := box("ftyp", []byte(m.brand), u32(0), []byte("mp42"), m.ftypTail)
 	mdat := box("mdat", []byte(frame), m.hidden)
 	offset := or(m.offset, len(ftyp)+8)
 	var edts []byte
@@ -172,8 +177,8 @@ func TestRecordingRefused(t *testing.T) {
 		"encrypted":       {movie{codec: "encv"}.bytes(), ErrCodec},
 		"too-long":        {movie{seconds: 92}.bytes(), ErrDuration},
 		"two-sounds": {movie{moovTail: [][]byte{
-			track(sampled{handler: "soun", entry: box("mp4a", zeros(28)), offset: firstSample, size: len(frame)}),
-			track(sampled{handler: "soun", entry: box("mp4a", zeros(28)), offset: firstSample, size: len(frame)}),
+			soundTrack(soundEntry(0, esds(0x40, 0x12, 0x10))),
+			soundTrack(soundEntry(0, esds(0x40, 0x12, 0x10))),
 		}}.bytes(), ErrCodec},
 		"audio-only": {bytes.Replace(bytes.Clone(valid), []byte("vide"), []byte("soun"), 1), ErrCodec},
 	} {
@@ -256,6 +261,138 @@ func TestHiddenLengthAndShapeAreRefused(t *testing.T) {
 	}
 }
 
+// descriptor is one MPEG-4 descriptor with a length of one byte.
+func descriptor(tag byte, body ...[]byte) []byte {
+	b := bytes.Join(body, nil)
+	return append([]byte{tag, byte(len(b))}, b...)
+}
+
+func decoder(objectType byte, specific ...[]byte) []byte {
+	return descriptor(4, append([][]byte{{objectType, 0x15}, zeros(11)}, specific...)...)
+}
+
+func description(body ...[]byte) []byte {
+	return box("esds", append([][]byte{zeros(4)}, body...)...)
+}
+
+// esds says which audio a track holds; config is its AudioSpecificConfig.
+func esds(objectType byte, config ...byte) []byte {
+	var specific []byte
+	if config != nil {
+		specific = descriptor(5, config)
+	}
+	return description(descriptor(3, u16(1), []byte{0}, decoder(objectType, specific), descriptor(6, []byte{2})))
+}
+
+func soundEntry(version int, tail ...[]byte) []byte {
+	fields := [][]byte{zeros(6), u16(1), u16(version), zeros(6), u16(2), u16(16), zeros(4), u32(44100 << 16)}
+	if version == 1 {
+		fields = append(fields, u32(1024), u32(0), u32(0), u32(2))
+	}
+	return box("mp4a", append(fields, tail...)...)
+}
+
+func soundTrack(entry []byte) []byte {
+	return track(sampled{handler: "soun", entry: entry, offset: firstSample, size: len(frame)})
+}
+
+func withSound(brand string, entry []byte) []byte {
+	return movie{brand: brand, moovTail: [][]byte{soundTrack(entry)}}.bytes()
+}
+
+// wave is how QuickTime wraps the description of its audio.
+func wave(inner ...[]byte) []byte {
+	parts := append([][]byte{box("frma", []byte("mp4a")), box("mp4a", zeros(4))}, inner...)
+	return box("wave", append(parts, box("\x00\x00\x00\x00"))...)
+}
+
+// B-BR-HELP-03: the only audio is AAC.
+func TestAACAudioIsAccepted(t *testing.T) {
+	// ffmpeg writes every length in four bytes.
+	long := func(tag byte, body ...[]byte) []byte {
+		b := bytes.Join(body, nil)
+		return append([]byte{tag, 0x80, 0x80, 0x80, byte(len(b))}, b...)
+	}
+	for name, raw := range map[string][]byte{
+		"low complexity": withSound("", soundEntry(0, esds(0x40, 0x12, 0x10))),
+		"long lengths": withSound("", soundEntry(0, description(long(3, u16(1), []byte{0},
+			long(4, []byte{0x40, 0x15}, zeros(11), long(5, []byte{0x12, 0x10})), long(6, []byte{2}))))),
+		"high efficiency":       withSound("", soundEntry(0, esds(0x40, 0x2b, 0x92, 0x08, 0x00))),
+		"parametric stereo":     withSound("", soundEntry(0, esds(0x40, 0xeb, 0x8a, 0x08, 0x00))),
+		"enhanced low delay":    withSound("", soundEntry(0, esds(0x40, 0xf8, 0xe8, 0x50, 0x00))),
+		"mpeg-2 main":           withSound("", soundEntry(0, esds(0x66))),
+		"mpeg-2 low complexity": withSound("", soundEntry(0, esds(0x67, 0x12, 0x10))),
+		"mpeg-2 scalable rate":  withSound("", soundEntry(0, esds(0x68))),
+		"quicktime wave":        withSound("qt  ", soundEntry(1, wave(esds(0x40, 0x12, 0x10)))),
+	} {
+		if _, err := SanitizeRecording(raw); err != nil {
+			t.Errorf("%s: %v", name, err)
+		} else if _, err := SanitizeRecording(raw); err != nil {
+			t.Errorf("%s: sanitized output refused: %v", name, err)
+		}
+	}
+}
+
+func TestOtherAudioIsRefused(t *testing.T) {
+	aac, mp3 := esds(0x40, 0x12, 0x10), esds(0x6b)
+	config := decoder(0x40, descriptor(5, []byte{0x12, 0x10}))
+	cases := map[string][]byte{
+		"mp3":                        mp3,
+		"mpeg-2 layer 3":             esds(0x69),
+		"ac-3":                       esds(0xa5),
+		"layer 3 as mpeg-4 audio":    esds(0x40, 0xf8, 0x48, 0x40),
+		"lossless":                   esds(0x40, 0xf8, 0x88, 0x40),
+		"no audio object type":       esds(0x40, 0x00, 0x00),
+		"layer 3 under mpeg-2":       esds(0x67, 0xf8, 0x48, 0x40),
+		"layer 3 under extension":    esds(0x40, 0x2b, 0x92, 0x7c, 0x20),
+		"draft layer 3 as type 29":   esds(0x40, 0xea, 0x11, 0x00, 0x00),
+		"mpeg-4 without a config":    esds(0x40),
+		"short config":               esds(0x40, 0x12),
+		"no description":             nil,
+		"empty description":          box("esds"),
+		"version and flags only":     box("esds", zeros(4)),
+		"unknown version":            box("esds", u32(1<<24), descriptor(3, u16(1), []byte{0}, config)),
+		"not an ES descriptor":       description(descriptor(4, u16(1), []byte{0}, config)),
+		"address of a stream":        description(descriptor(3, u16(1), []byte{0x40, 0}, config)),
+		"no decoder configuration":   description(descriptor(3, u16(1), []byte{0}, descriptor(6, []byte{2}))),
+		"short decoder config":       description(descriptor(3, u16(1), []byte{0}, descriptor(4, []byte{0x40}))),
+		"length past the box":        description([]byte{3, 0x7f}, u16(1), []byte{0}, config),
+		"length of five bytes":       description([]byte{3, 0x80, 0x80, 0x80, 0x80, 25}, u16(1), []byte{0}, config),
+		"length that never ends":     description([]byte{3, 0x80, 0x80}),
+		"config past the box":        description(descriptor(3, u16(1), []byte{0}, decoder(0x66, []byte{5, 0x7f, 0x12}))),
+		"config outside the decoder": description(descriptor(3, u16(1), []byte{0}, decoder(0x66), descriptor(5, []byte{0xf8, 0x48, 0x40}))),
+		"mp3 behind a wave":          append(bytes.Clone(aac), wave(mp3)...),
+		"mp3 before a wave":          append(bytes.Clone(mp3), wave(aac)...),
+		"nested wave only":           wave(wave(aac)),
+		"oversized wave":             wave(aac, box("free", zeros(1100))),
+	}
+	// Every cut of a valid description is short.
+	for length := range len(aac) - 8 {
+		cases[fmt.Sprintf("cut at %d", length)] = box("esds", aac[8:8+length])
+	}
+	for name, tail := range cases {
+		raw := withSound("", soundEntry(0, tail))
+		if _, err := SanitizeRecording(raw); !errors.Is(err, ErrCodec) {
+			t.Errorf("%s: %v want %v", name, err, ErrCodec)
+		}
+	}
+	// A player of MPEG-4 files would not skip the longer fields of QuickTime.
+	if _, err := SanitizeRecording(withSound("", soundEntry(1, aac))); !errors.Is(err, ErrCodec) {
+		t.Errorf("quicktime entry in another file: %v want %v", err, ErrCodec)
+	}
+}
+
+func TestAWaveCarriesNothingElse(t *testing.T) {
+	secret := []byte("synthetic-hidden-payload")
+	raw := withSound("qt  ", soundEntry(1, wave(esds(0x40, 0x12, 0x10), box("uuid", secret), wave(box("zzzz", secret)))))
+	if _, err := SanitizeRecording(raw); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, secret) {
+		t.Fatal("the payload survived")
+	}
+}
+
 func TestBoxFloodIsRefused(t *testing.T) {
 	raw := movie{}.bytes()
 	for i := 0; i < maxBoxes; i++ {
@@ -270,6 +407,8 @@ func FuzzSanitizeRecording(f *testing.F) {
 	f.Add(movie{}.bytes())
 	f.Add(movie{edit: 30, entryTail: [][]byte{box("pasp", zeros(8))}, hidden: []byte("hidden")}.bytes())
 	f.Add(movie{moovTail: [][]byte{box("udta", zeros(4))}}.bytes())
+	f.Add(withSound("", soundEntry(0, esds(0x40, 0x12, 0x10))))
+	f.Add(withSound("qt  ", soundEntry(1, wave(esds(0x40, 0x2b, 0x92, 0x08, 0x00)))))
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		size := len(raw)
 		if _, err := SanitizeRecording(raw); err == nil {
@@ -279,4 +418,13 @@ func FuzzSanitizeRecording(f *testing.F) {
 			}
 		}
 	})
+}
+
+// The description is hostile input of its own, reached by few mutations of a
+// whole file.
+func FuzzDescribesAAC(f *testing.F) {
+	f.Add(esds(0x40, 0x12, 0x10)[8:])
+	f.Add(esds(0x40, 0x2b, 0x92, 0x08, 0x00)[8:])
+	f.Add(esds(0x67)[8:])
+	f.Fuzz(func(_ *testing.T, payload []byte) { describesAAC(payload) })
 }

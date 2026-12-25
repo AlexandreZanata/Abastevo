@@ -42,6 +42,9 @@ var (
 	}
 	audioExtensions    = map[string]int{"esds": 1024, "btrt": 12, "chan": 1024, "wave": 1024}
 	codecConfiguration = map[string]bool{"avcC": true, "hvcC": true, "esds": true}
+	// QuickTime repeats the format and ends with an empty box of no kind. A
+	// wave inside a wave is not listed, so it is blanked.
+	waveExtensions = map[string]int{"frma": 4, "mp4a": 4, "esds": 1024, "\x00\x00\x00\x00": 0}
 )
 
 // Recording describes an accepted file.
@@ -56,6 +59,8 @@ type walker struct {
 	raw   []byte
 	boxes int
 	media span // the one mdat payload
+	// quickTime is set by the file type and changes how sound is described.
+	quickTime bool
 	// drop and scrub are applied only once the whole file passed.
 	drop       []node
 	scrub      []span
@@ -169,6 +174,8 @@ func SanitizeRecording(raw []byte) (Recording, error) {
 	if len(top) == 0 || top[0].kind != "ftyp" || top[0].end-top[0].body > maxFileType {
 		return Recording{}, ErrContainer
 	}
+	brand := raw[top[0].body:top[0].end]
+	w.quickTime = len(brand) >= 4 && string(brand[:4]) == "qt  "
 	var moov []node
 	media := 0
 	for i, b := range top {
@@ -732,7 +739,8 @@ func (w *walker) description(stsd node, handler string) error {
 	w.zero(e.body+8, e.body+24)
 	w.zero(e.body+36, e.body+40)
 	w.zero(e.body+42, e.body+74)
-	return w.extensions(e.body+78, e.end, videoExtensions)
+	_, err = w.extensions(e.body+78, e.end, videoExtensions)
+	return err
 }
 
 func (w *walker) sound(e node) error {
@@ -742,11 +750,12 @@ func (w *walker) sound(e node) error {
 	if e.end-e.body < 28 {
 		return ErrContainer
 	}
-	// QuickTime writes a longer entry in version 1.
+	// QuickTime writes a longer entry in version 1. Players of other files
+	// would look for the description inside the added fields.
 	fixed := 28
-	switch binary.BigEndian.Uint16(w.raw[e.body+8:]) {
-	case 0:
-	case 1:
+	switch version := binary.BigEndian.Uint16(w.raw[e.body+8:]); {
+	case version == 0:
+	case version == 1 && w.quickTime:
 		fixed = 44
 	default:
 		return ErrCodec
@@ -758,30 +767,69 @@ func (w *walker) sound(e node) error {
 	// Reserved fields, revision and vendor.
 	w.zero(e.body, e.body+6)
 	w.zero(e.body+10, e.body+16)
-	return w.extensions(e.body+fixed, e.end, audioExtensions)
+	kept, err := w.extensions(e.body+fixed, e.end, audioExtensions)
+	if err != nil {
+		return err
+	}
+	described, err := w.described(kept)
+	if err == nil && described == 0 {
+		return ErrCodec
+	}
+	return err
+}
+
+// described counts the descriptions among the boxes of a sound entry, also
+// inside a wave, and refuses the file if any of them is not AAC: players do
+// not agree on which one to believe.
+func (w *walker) described(kept []node) (int, error) {
+	total := 0
+	for _, b := range kept {
+		switch b.kind {
+		case "esds":
+			if !describesAAC(w.raw[b.body:b.end]) {
+				return 0, ErrCodec
+			}
+			total++
+		case "wave":
+			inner, err := w.extensions(b.body, b.end, waveExtensions)
+			if err != nil {
+				return 0, err
+			}
+			count, err := w.described(inner)
+			if err != nil {
+				return 0, err
+			}
+			total += count
+		}
+	}
+	return total, nil
 }
 
 // extensions keeps one box of each allowed kind after the fixed fields of a
-// sample entry. Fewer than eight bytes at the end are padding.
-func (w *walker) extensions(from, to int, allowed map[string]int) error {
+// sample entry and returns those kept. Fewer than eight bytes at the end are
+// padding.
+func (w *walker) extensions(from, to int, allowed map[string]int) ([]node, error) {
+	var kept []node
 	seen := map[string]bool{}
 	for to-from >= 8 {
 		b, err := w.header(from, to)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		switch limit, listed := allowed[b.kind]; {
 		case !listed || seen[b.kind]:
 			w.drop = append(w.drop, b)
 		case b.end-b.body > limit:
 			if codecConfiguration[b.kind] {
-				return ErrContainer
+				return nil, ErrContainer
 			}
 			w.drop = append(w.drop, b)
+		default:
+			kept = append(kept, b)
 		}
 		seen[b.kind] = true
 		from = b.end
 	}
 	w.zero(from, to)
-	return nil
+	return kept, nil
 }
