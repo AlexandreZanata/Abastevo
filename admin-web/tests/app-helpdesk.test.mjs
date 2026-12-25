@@ -1,4 +1,4 @@
-// Problem reports of app accounts (B-BR-HELP, B-BR-BO-53..56).
+// Problem reports of app accounts (B-BR-HELP, B-BR-BO-53..57).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -54,10 +54,11 @@ const session = (who) => (input, init) => jsonResponse(200, (init.method ?? 'GET
 
 // Opens the page. `answers` maps "METHOD path" to a body, a Response, a promise
 // or a function that returns one.
-async function open(answers = {}, who = OWNER) {
+async function open(answers = {}, who = OWNER, address = '/admin/login/') {
   const sent = [];
   const reads = [];
   const page = await app.mount({
+    path: address,
     background: ['/v1/admin/overview'],
     fetchHandler(input, init) {
       if (input === '/v1/admin/session') return session(who)(input, init);
@@ -76,7 +77,10 @@ async function open(answers = {}, who = OWNER) {
     },
   });
   await signIn(page);
-  page.window.popTo('/admin/helpdesk/');
+  // The double does not select the first option by itself, as a browser does.
+  page.byId('helpdesk-filter').value = 'WAITING_SUPPORT';
+  // A sign-in that was asked for this page by its address comes back to it.
+  page.window.popTo(address === '/admin/login/' ? '/admin/helpdesk/' : address);
   await settle();
   const list = page.byId('helpdesk-list');
   const detail = page.byId('helpdesk-case');
@@ -84,6 +88,10 @@ async function open(answers = {}, who = OWNER) {
 }
 
 const names = (node) => node.querySelectorAll('button').map((b) => b.textContent);
+// Leaving the report and showing the reason field change nothing on the server.
+const actions = (node) => names(node).filter((name) => !name.startsWith('Abrir') && name !== 'Voltar à fila' && !name.startsWith('Motivo'));
+const byClass = (node, name) => node.querySelectorAll('[class]').filter((child) => child.getAttribute('class').split(' ').includes(name));
+const texts = (node, name) => byClass(node, name).map((child) => child.textContent);
 const press = (node, text) => {
   const found = node.querySelectorAll('button').find((b) => b.textContent === text);
   assert.ok(found, `no button "${text}" in ${names(node).join(' | ')}`);
@@ -102,12 +110,15 @@ const queueReads = (page) => page.reads.filter((url) => /^\/v1\/admin\/helpdesk\
 test('the queue shows who waits, follows the cursor and asks for the chosen state', async () => {
   const unnamed = { ...summary, id: id(8), number: 13, public_name: null, message_count: 1 };
   const page = await open({ 'GET reports': (url) => (url.includes('cursor=') ? { items: [unnamed], next_cursor: '' } : { items: [summary], next_cursor: 'next-1' }) });
-  assert.deepEqual(names(page.list), ['#12 · O mapa fica em branco']);
-  assert.match(page.list.textContent, /Aguardando suporte.*Mapa.*Ana Example.*2 mensagens/s);
+  assert.deepEqual(texts(page.list, 'hd-from'), ['Ana Example · #12 · Mapa']);
+  assert.match(page.list.textContent, /#12.*O mapa fica em branco.*Mapa · 2 mensagens.*Ana Example.*Aguardando suporte/s);
+  assert.doesNotMatch(page.list.textContent, /#0|000/);
+  assert.equal(page.byId('helpdesk-count').textContent, '1+ esperando resposta, o mais antigo primeiro');
   page.byId('helpdesk-more').click();
   await settle();
-  assert.deepEqual(names(page.list), ['#12 · O mapa fica em branco', '#13 · O mapa fica em branco']);
-  assert.match(page.list.children[1].textContent, /Sem nome público.*1 mensagem/s);
+  assert.deepEqual(texts(page.list, 'hd-from'), ['Ana Example · #12 · Mapa', 'Sem nome público · #13 · Mapa']);
+  assert.match(page.list.children[1].textContent, /1 mensagem.*Sem nome público/s);
+  assert.equal(page.byId('helpdesk-count').textContent, '2 esperando resposta, o mais antigo primeiro');
   assert.equal(new URLSearchParams(queueReads(page).at(-1).split('?')[1]).get('cursor'), 'next-1');
   assert.equal(page.byId('helpdesk-more').hidden, true);
 
@@ -117,11 +128,27 @@ test('the queue shows who waits, follows the cursor and asks for the chosen stat
   const query = new URLSearchParams(queueReads(page).at(-1).split('?')[1]);
   assert.equal(query.get('status'), 'RESOLVED');
   assert.equal(query.get('cursor'), null);
+  assert.equal(page.byId('helpdesk-count').textContent, '1+ chamados');
+});
+
+test('the queue shows the last message when the server sends it', async () => {
+  const items = [
+    { ...summary, last_message_author: 'OWNER', last_message_preview: 'Fechei e abri de novo.' },
+    { ...summary, id: id(8), number: 13, status: 'WAITING_USER', last_message_author: 'SUPPORT', last_message_preview: 'Qual cidade você escolheu?' },
+    { ...summary, id: id(9), number: 14, last_message_author: 'SUPPORT', last_message_preview: '' },
+    { ...summary, id: id(1), number: 15 },
+  ];
+  const page = await open({ 'GET reports': { items, next_cursor: '' } });
+  assert.deepEqual(texts(page.list, 'hd-preview'), ['Fechei e abri de novo.', 'Suporte: Qual cidade você escolheu?']);
+  // Only a report that waits for support carries the mark.
+  assert.deepEqual(page.list.children.map((row) => byClass(row, 'hd-dot').length), [1, 0, 1, 1]);
+  assert.doesNotMatch(page.list.textContent, /undefined|null/);
 });
 
 test('a state without reports says so', async () => {
   const page = await open({ 'GET reports': { items: [], next_cursor: '' } });
   assert.equal(page.byId('helpdesk-status').textContent, 'Nenhum chamado nesta situação.');
+  assert.equal(page.byId('helpdesk-count').textContent, '');
 });
 
 test('a report shows the diagnostics and the messages as plain text, and opens no file by itself', async () => {
@@ -137,7 +164,127 @@ test('a report shows the diagnostics and the messages as plain text, and opens n
   assert.deepEqual(names(page.detail).filter((name) => name.startsWith('Abrir')), ['Abrir imagem', 'Abrir gravação']);
   assert.match(shown, /Arquivo recusado/);
   assert.match(shown, /Apagado pelo prazo de guarda/);
-  assert.match(shown, /1 min 15 s.*3 MB/s);
+  assert.match(shown, /Gravação 1:15 · 3 MB/);
+  assert.match(shown, /#12/);
+  assert.equal(page.list.querySelector('button').getAttribute('aria-current'), 'true');
+});
+
+test('Protocolo has three steps, and says where the report is', async () => {
+  const stepsFor = async (status) => {
+    const page = await openReport(await open({ [DETAIL]: { ...report, status, closed_at: status === 'CLOSED' ? at : null, allowed: [] } }));
+    const steps = byClass(page.detail, 'hd-steps')[0].children;
+    return {
+      names: steps.map((step) => step.children[1].textContent),
+      now: steps.findIndex((step) => step.getAttribute('aria-current') === 'step'),
+      said: byClass(page.detail, 'hd-progress')[0].querySelector('p').textContent,
+    };
+  };
+  const open3 = ['Em análise', 'Respondido', 'Resolvido'];
+  assert.deepEqual(await stepsFor('WAITING_SUPPORT'), { names: open3, now: 0, said: 'Situação: Aguardando suporte' });
+  assert.deepEqual(await stepsFor('WAITING_USER'), { names: open3, now: 1, said: 'Situação: Aguardando a pessoa' });
+  assert.deepEqual(await stepsFor('RESOLVED'), { names: open3, now: 2, said: 'Situação: Resolvido' });
+  assert.deepEqual(await stepsFor('CLOSED'), { names: ['Em análise', 'Respondido', 'Encerrado'], now: 2, said: 'Situação: Encerrado' });
+});
+
+test('changing the view asks for nothing and keeps what was written and opened', async () => {
+  const page = await openReport(await open({ [openPath(picture)]: link(picture) }));
+  const view = () => page.byId('view-helpdesk').getAttribute('data-look');
+  const pressed = () => ['conversa', 'protocolo'].map((look) => page.byId(`helpdesk-look-${look}`).getAttribute('aria-pressed'));
+  assert.equal(view(), 'conversa');
+  assert.equal(page.window.location.search, '');
+  await press(page.detail, 'Abrir imagem');
+  const image = page.detail.querySelector('img');
+  const answer = input(page, 'helpdesk-reply');
+  answer.value = 'Ainda escrevendo';
+  page.detail.querySelector('input[type="checkbox"]').checked = true;
+  input(page, 'helpdesk-reason').value = 'Motivo escrito antes da troca';
+  const asked = [page.reads.length, page.sent.length];
+
+  for (const look of ['protocolo', 'conversa', 'protocolo']) {
+    page.byId(`helpdesk-look-${look}`).click();
+    await settle();
+    assert.equal(view(), look);
+    assert.equal(page.window.location.pathname, '/admin/helpdesk/');
+    assert.equal(page.window.location.search, look === 'conversa' ? '' : '?view=protocolo');
+  }
+  assert.deepEqual(pressed(), ['false', 'true']);
+  assert.deepEqual([page.reads.length, page.sent.length], asked);
+  assert.equal(page.detail.querySelector('img'), image, 'the opened file is the same element');
+  assert.equal(input(page, 'helpdesk-reply'), answer);
+  assert.equal(answer.value, 'Ainda escrevendo');
+  assert.equal(page.detail.querySelector('input[type="checkbox"]').checked, true);
+  assert.equal(input(page, 'helpdesk-reason').value, 'Motivo escrito antes da troca');
+  assert.equal(byClass(page.detail, 'hd-state')[0].getAttribute('data-open'), 'true', 'a written reason stays in sight');
+
+  // The choice is kept when the person leaves and comes back.
+  page.window.popTo('/admin/overview/');
+  await settle();
+  page.window.popTo('/admin/helpdesk/');
+  await settle();
+  assert.equal(view(), 'protocolo');
+  assert.equal(page.window.location.search, '?view=protocolo');
+});
+
+test('the address can ask for Protocolo, also from before the sign-in', async () => {
+  const early = await open({}, OWNER, '/admin/helpdesk/?view=protocolo');
+  assert.equal(early.byId('view-helpdesk').getAttribute('data-look'), 'protocolo');
+  // Sign-in lands on the first screen, whose address says nothing about the view.
+  early.window.popTo('/admin/overview/');
+  await settle();
+  early.window.popTo('/admin/helpdesk/');
+  await settle();
+  assert.equal(early.window.location.search, '?view=protocolo');
+  const page = await open();
+  page.window.popTo('/admin/helpdesk/?view=protocolo');
+  await settle();
+  assert.equal(page.byId('view-helpdesk').getAttribute('data-look'), 'protocolo');
+  assert.equal(page.window.location.search, '?view=protocolo');
+  page.window.popTo('/admin/helpdesk/?view=conversa');
+  await settle();
+  assert.equal(page.byId('view-helpdesk').getAttribute('data-look'), 'conversa');
+  assert.equal(page.window.location.search, '');
+  page.window.popTo('/admin/helpdesk/?view=other');
+  await settle();
+  assert.equal(page.byId('view-helpdesk').getAttribute('data-look'), 'conversa');
+});
+
+test('each side of the conversation is marked and named', async () => {
+  const messages = [...report.messages, { id: id(9), author: 'SUPPORT', actor: `member:${id(9)}`, body: 'Vou verificar.', created_at: '2026-12-25T12:00:00Z', files: [] }];
+  const page = await openReport(await open({ [DETAIL]: { ...report, messages } }));
+  const items = byClass(page.detail, 'hd-thread')[0].querySelector('ol').children;
+  assert.deepEqual(items.map((item) => item.getAttribute('data-from')), ['person', 'support', 'support']);
+  assert.deepEqual(texts(page.detail, 'hd-author').map((line) => line.split(' · ').slice(0, -1).join(' · ')), ['Ana Example', 'Suporte · Dono', 'Suporte · Equipe']);
+  assert.doesNotMatch(page.detail.textContent, /member:/);
+  // A new day is announced once.
+  assert.equal(byClass(page.detail, 'hd-day').length, 2);
+});
+
+test('the optional reason waits behind its own button in Conversa', async () => {
+  const page = await openReport(await open());
+  const state = byClass(page.detail, 'hd-state')[0];
+  const toggle = state.querySelectorAll('button').find((b) => b.textContent.startsWith('Motivo'));
+  assert.equal(state.getAttribute('data-open'), 'false');
+  toggle.click();
+  assert.equal(state.getAttribute('data-open'), 'true');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  toggle.click();
+  assert.equal(state.getAttribute('data-open'), 'false');
+  input(page, 'helpdesk-reason').value = 'Resolvido por telefone';
+  toggle.click();
+  toggle.click();
+  assert.equal(state.getAttribute('data-open'), 'true', 'what was written is not hidden');
+  assert.deepEqual(page.sent, []);
+});
+
+test('going back drops the report and returns to its row', async () => {
+  const page = await openReport(await open({ [openPath(picture)]: link(picture) }));
+  await press(page.detail, 'Abrir imagem');
+  const reads = page.reads.length;
+  await press(page.detail, 'Voltar à fila');
+  assert.equal(page.byId('helpdesk-detail').hidden, true);
+  assert.equal(page.detail.textContent, '');
+  assert.equal(page.list.querySelector('button').getAttribute('aria-current'), 'false');
+  assert.equal(page.reads.length, reads);
 });
 
 test('an attachment is pointed at only after the audited opening, and a recording waits for play', async () => {
@@ -265,10 +412,10 @@ test('a written reason is kept, and one too short is not sent', async () => {
 
 test('the panel offers only the actions the server lists', async () => {
   const reader = await openReport(await open({ [DETAIL]: { ...report, allowed: [] } }, READER));
-  assert.deepEqual(names(reader.detail).filter((name) => !name.startsWith('Abrir')), []);
+  assert.deepEqual(actions(reader.detail), []);
   assert.match(reader.detail.textContent, /ler, mas não responder/);
   const resolved = await openReport(await open({ [DETAIL]: { ...report, status: 'RESOLVED', allowed: ['reply', 'close'] } }));
-  assert.deepEqual(names(resolved.detail).filter((name) => !name.startsWith('Abrir')), ['Enviar resposta', 'Encerrar chamado']);
+  assert.deepEqual(actions(resolved.detail), ['Encerrar chamado', 'Enviar resposta']);
 });
 
 test('leaving the page drops the conversation, and a late address is not used', async () => {

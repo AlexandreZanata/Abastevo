@@ -693,35 +693,55 @@
         <p id="moderation-detail-error" class="error" role="alert"></p>
       </section>
     </div>
-    <div class="admin-view admin-grid" id="view-helpdesk" hidden>
-      <div class="admin-view-heading">
-        <h1 class="lp-title">Chamados</h1>
-        <p class="lp-lead">Responda quem relatou um problema no aplicativo. Quem espera há mais tempo aparece primeiro.</p>
-      </div>
-      <section class="admin-card" aria-labelledby="helpdesk-title">
-        <h2 id="helpdesk-title">Fila de chamados</h2>
-        <div class="admin-form">
-          <label class="admin-control" for="helpdesk-filter">
-            Situação
-            <select id="helpdesk-filter">
-              <option value="WAITING_SUPPORT" selected>Aguardando suporte</option>
-              <option value="WAITING_USER">Aguardando a pessoa</option>
-              <option value="RESOLVED">Resolvidos</option>
-              <option value="CLOSED">Encerrados</option>
-            </select>
-          </label>
+    <div class="admin-view" id="view-helpdesk" data-look="conversa" hidden>
+      <div class="admin-view-heading hd-heading">
+        <div>
+          <h1 class="lp-title">Chamados</h1>
+          <p class="lp-lead">Responda quem relatou um problema no aplicativo. Quem espera há mais tempo aparece primeiro.</p>
         </div>
-        <p id="helpdesk-status" role="status"></p>
-        <p id="helpdesk-error" class="error" role="alert"></p>
-        <ul class="admin-list" id="helpdesk-list"></ul>
-        <button class="admin-secondary" id="helpdesk-more" type="button" hidden>Carregar mais</button>
-      </section>
-      <section class="admin-card admin-detail" id="helpdesk-detail" aria-labelledby="helpdesk-detail-title" hidden>
-        <h2 id="helpdesk-detail-title" tabindex="-1">Chamado</h2>
-        <div class="admin-case" id="helpdesk-case"></div>
-        <p id="helpdesk-detail-status" role="status"></p>
-        <p id="helpdesk-detail-error" class="error" role="alert"></p>
-      </section>
+        <div class="hd-switch" role="group" aria-label="Como ver os chamados" data-find="visão modo trocar lista tabela protocolo linha do tempo">
+          <button id="helpdesk-look-conversa" type="button" aria-pressed="true">Conversa</button>
+          <button id="helpdesk-look-protocolo" type="button" aria-pressed="false">Protocolo</button>
+        </div>
+      </div>
+      <div class="hd-board">
+        <section class="hd-queue" aria-labelledby="helpdesk-title">
+          <h2 class="portal-sr" id="helpdesk-title" tabindex="-1">Fila de chamados</h2>
+          <div class="hd-queue-head">
+            <div class="admin-form">
+              <label class="admin-control" for="helpdesk-filter">
+                Situação
+                <select id="helpdesk-filter">
+                  <option value="WAITING_SUPPORT" selected>Aguardando suporte</option>
+                  <option value="WAITING_USER">Aguardando a pessoa</option>
+                  <option value="RESOLVED">Resolvidos</option>
+                  <option value="CLOSED">Encerrados</option>
+                </select>
+              </label>
+            </div>
+            <p id="helpdesk-count"></p>
+          </div>
+          <p id="helpdesk-status" role="status"></p>
+          <p id="helpdesk-error" class="error" role="alert"></p>
+          <div class="hd-scroll">
+            <div class="hd-columns" aria-hidden="true"><span>Protocolo</span><span>Assunto</span><span>Pessoa</span><span>Última mensagem</span><span>Situação</span></div>
+            <ul class="hd-list" id="helpdesk-list"></ul>
+            <button class="hd-btn" id="helpdesk-more" type="button" hidden>Carregar mais</button>
+          </div>
+        </section>
+        <section class="hd-detail" id="helpdesk-detail" aria-labelledby="helpdesk-detail-title" hidden>
+          <h2 class="portal-sr" id="helpdesk-detail-title">Chamado</h2>
+          <div id="helpdesk-case"></div>
+          <div class="hd-notes">
+            <p id="helpdesk-detail-status" role="status"></p>
+            <p id="helpdesk-detail-error" class="error" role="alert"></p>
+          </div>
+        </section>
+        <div class="hd-empty" data-find="off">
+          <p><strong>Escolha um chamado</strong></p>
+          <p>A conversa e a resposta aparecem aqui.</p>
+        </div>
+      </div>
     </div>
     <div class="admin-view admin-grid" id="view-coins" data-tabs hidden>
       <div class="admin-view-heading">

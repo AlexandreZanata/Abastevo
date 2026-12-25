@@ -213,9 +213,11 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
 **Chamados** (`/admin/helpdesk/`).
 
 - **BO-53** The queue lists the reports of one state, by default those waiting
-  for support, the longest wait first, under the public name of the account. It
-  never shows an e-mail, a key or an account ID (B-BR-HELP-07). The first screen
-  and the menu count the reports waiting for support.
+  for support, the longest wait first, under the public name of the account and
+  its number (`#128`). Conversa also shows the start of the last message, after
+  `Suporte:` when support wrote it. The queue never shows an e-mail, a key or an
+  account ID (B-BR-HELP-07). The first screen and the menu count the reports
+  waiting for support.
 - **BO-54** `helpdesk.read` opens the queue, one report with its messages and
   diagnostics, and its attachments. `helpdesk.reply` adds answering, resolving
   and closing. The panel offers only the actions the server lists for that
@@ -230,7 +232,18 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
   opening before it gives the address, which works for 5 minutes and only for
   who asked (B-BR-HELP-04). The panel points an image or a video at it, keeps no
   copy, fetches nothing of a recording before play and drops the address when
-  the report or the page is left.
+  the report or the page is left. The panel shows no thumbnail: a file is a
+  tile until it is opened.
+- **BO-57** The page has two views of the same data, chosen by the switch
+  `Conversa | Protocolo`. **Conversa**, the default, puts the queue beside the
+  chat: the person's messages are black bubbles, support's are white with an
+  outline and the label `Suporte`. **Protocolo** shows the queue as a table and
+  one report with its number, a step bar (`Em análise`, `Respondido`,
+  `Resolvido`; the last reads `Encerrado` when closed), the status in words and
+  the messages as a timeline. Choosing a view changes presentation only:
+  nothing is requested, and written text and opened files stay. The address
+  keeps the choice (`?view=protocolo`); nothing is stored in the browser. The
+  page does not read again by itself.
 
 ## 3. Use cases
 

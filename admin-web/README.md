@@ -22,6 +22,7 @@ station lookups). It is not the company app
 | `src/stations.ts` | Directory facts of one station. |
 | `src/coins.ts` | Moedas: queue, photo and decision of coin visits, the account in the program and the totals. The photo is drawn on a canvas and has no address. |
 | `src/helpdesk.ts` | Chamados: queue by state, one report with diagnostics, messages and attachments, and the answers. An attachment is pointed at only after its audited opening. |
+| `src/helpdeskparts.ts` | What the two views of Chamados, Conversa and Protocolo, are made of. One page serves both; the style sheet tells them apart. |
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |
 | `src/validators.ts` | Form validation (DOM-free, unit-tested). |
 | `src/affiliates.ts` | Pauta partner management and calculated commissions, separated by billing mode. Read-only while disabled. |

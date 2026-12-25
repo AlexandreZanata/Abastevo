@@ -1073,34 +1073,998 @@
   }
 }
 
-/* Help reports: the message keeps its lines; a phone screen is tall. */
-.admin-list li > .helpdesk-body {
-  margin-top: 0.375rem;
-  color: var(--ink);
+/* Help reports (B-BR-BO-57). One page, two views: Conversa is a list beside a
+   chat; Protocolo is a table, then a numbered case with its steps. Black and
+   white, with nothing filled in gray. */
+#view-helpdesk {
+  container: helpdesk / inline-size;
+}
+
+#view-helpdesk[data-look="conversa"] .hd-protocolo,
+#view-helpdesk[data-look="protocolo"] .hd-conversa {
+  display: none;
+}
+
+.hd-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+/* The two choices go one under the other when large text leaves no room. */
+.hd-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border: 1px solid #000;
+  border-radius: 23px;
+}
+
+.hd-switch button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: #000;
+  font: 700 0.9375rem/1.2 var(--display);
+  cursor: pointer;
+}
+
+.hd-switch button[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+
+#view-helpdesk .hd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  border: 1px solid #000;
+  border-radius: 10px;
+  background: #fff;
+  color: #000;
+  font: 700 0.9375rem/1.2 var(--display);
+  cursor: pointer;
+}
+
+#view-helpdesk .hd-btn:hover {
+  box-shadow: inset 0 0 0 1px #000;
+}
+
+#view-helpdesk .hd-btn.hd-main {
+  padding-inline: 1.5rem;
+  background: #000;
+  color: #fff;
+}
+
+#view-helpdesk .hd-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #000;
+  font: 700 0.875rem/1.3 var(--font-sans);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+#view-helpdesk button:disabled {
+  border: 1px dotted #000;
+  background: #fff;
+  color: #000;
+  opacity: 1;
+}
+
+#view-helpdesk .error:not(:empty) {
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+}
+
+#view-helpdesk input[type="checkbox"] {
+  accent-color: #000;
+}
+
+#view-helpdesk :is(.hd-reply, .hd-state) {
+  max-width: none;
+}
+
+/* The queue */
+.hd-queue {
+  min-width: 0;
+}
+
+.hd-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.hd-queue-head .admin-form {
+  min-width: min(100%, 16rem);
+}
+
+#helpdesk-status:not(:empty),
+#helpdesk-error:not(:empty) {
+  margin-block: 0.75rem;
+}
+
+.hd-list {
+  list-style: none;
+}
+
+.hd-list > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.hd-row {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: #fff;
+  color: #000;
+  font: 400 1rem/1.35 var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+
+.hd-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hd-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.hd-about b {
+  display: block;
+  font-weight: 800;
+}
+
+#helpdesk-more {
+  margin: 0.75rem;
+}
+
+/* Messages and attachments */
+.hd-thread ol,
+.hd-files,
+.hd-steps {
+  list-style: none;
+}
+
+.hd-body {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.helpdesk-file {
+.hd-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.hd-files > li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.875rem;
+}
+
+#view-helpdesk .hd-open,
+.hd-shot > p {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  width: min(8.25rem, 40vw);
+  min-height: min(8.25rem, 40vw);
+  padding: min(0.5rem, 2vw);
+  overflow-wrap: anywhere;
+  border: 1.5px dashed #000;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #000;
+  font: 700 0.875rem/1.25 var(--font-sans);
+  text-align: center;
+}
+
+#view-helpdesk .hd-open {
+  cursor: pointer;
+}
+
+.hd-shot > p {
+  border-style: solid;
+  font-weight: 400;
+}
+
+.hd-open::before {
+  content: '';
+  width: 1.75rem;
+  height: 1.75rem;
+  background: #000;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.hd-open[data-kind="RECORDING"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h13v12H3zM16 10l5-3v10l-5-3'/%3E%3C/svg%3E");
+}
+
+.hd-shot :is(img, video) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 70vh;
+  border: 1px solid #000;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.hd-shot img {
+  width: auto;
+}
+
+.hd-shot video {
+  width: min(100%, 22rem);
+  background: #000;
+}
+
+.hd-audit {
+  font-size: 0.875rem;
+}
+
+.hd-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.hd-notes > p:not(:empty) {
   margin-top: 0.75rem;
+  font-weight: 600;
 }
 
-.helpdesk-file > p {
-  color: var(--muted);
+.hd-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.helpdesk-file > div {
+.hd-title h3 {
+  font: 800 1.15rem/1.3 var(--display);
+  letter-spacing: -0.02em;
+}
+
+/* Conversa */
+#view-helpdesk[data-look="conversa"] .hd-board {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: max(42rem, calc(100vh - 16rem));
+  border: 1px solid #000;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+[data-look="conversa"] .hd-queue {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid #000;
+}
+
+[data-look="conversa"] .hd-queue-head {
+  display: grid;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #000;
+  font-size: 0.875rem;
+}
+
+[data-look="conversa"] .hd-queue > p:not(:empty) {
+  margin-inline: 1rem;
+}
+
+[data-look="conversa"] .hd-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+[data-look="conversa"] .hd-columns {
+  display: none;
+}
+
+[data-look="conversa"] .hd-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "about brief" "preview dot" "from dot";
+  gap: 0.15rem 0.6rem;
+  padding: 0.75rem 1rem;
+}
+
+[data-look="conversa"] .hd-row:hover {
+  box-shadow: inset 3px 0 0 #000;
+}
+
+[data-look="conversa"] .hd-row[aria-current="true"] {
+  background: #000;
+  color: #fff;
+}
+
+[data-look="conversa"] .hd-row[aria-current="true"]:focus-visible {
+  outline-color: #fff;
+}
+
+[data-look="conversa"] .hd-about {
+  grid-area: about;
+}
+
+[data-look="conversa"] :is(.hd-about b, .hd-preview) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-look="conversa"] .hd-brief {
+  grid-area: brief;
+  font-size: 0.875rem;
+}
+
+[data-look="conversa"] .hd-preview {
+  grid-area: preview;
+}
+
+[data-look="conversa"] .hd-from {
+  grid-area: from;
+  font-size: 0.8125rem;
+}
+
+[data-look="conversa"] .hd-dot {
+  grid-area: dot;
+  align-self: center;
+  justify-self: end;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: #000;
+}
+
+[data-look="conversa"] [aria-current="true"] .hd-dot {
+  background: #fff;
+}
+
+[data-look="conversa"] .hd-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+[data-look="conversa"] .hd-empty {
+  display: grid;
+  place-content: center;
+  gap: 0.4rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.hd-board:has(> .hd-detail:not([hidden])) > .hd-empty,
+[data-look="protocolo"] .hd-empty {
+  display: none;
+}
+
+[data-look="conversa"] #helpdesk-case {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto minmax(14rem, 1fr) auto;
+  grid-template-areas: "back" "head" "state" "device" "thread" "reply";
+  min-height: 0;
+}
+
+#view-helpdesk[data-look="conversa"] .hd-back {
+  display: none;
+  grid-area: back;
+  justify-self: start;
+  margin: 0.75rem 1.25rem 0;
+}
+
+[data-look="conversa"] .hd-head {
+  grid-area: head;
+  padding: 0.7rem 1.25rem 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+#view-helpdesk[data-look="conversa"] .hd-state .hd-btn {
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+}
+
+[data-look="conversa"] .hd-side {
+  display: contents;
+}
+
+[data-look="conversa"] .hd-state {
+  grid-area: state;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-inline: 1.25rem;
+}
+
+[data-look="conversa"] .hd-state > * {
+  margin: 0;
+}
+
+[data-look="conversa"] .hd-shot :is(img, video) {
+  max-height: 60vh;
+}
+
+[data-look="conversa"] .hd-state > .admin-actions {
+  order: -1;
+}
+
+[data-look="conversa"] .hd-state:not([data-open="true"]) > .hd-why {
+  display: none;
+}
+
+[data-look="conversa"] .hd-why {
+  width: min(100%, 24rem);
+  padding-bottom: 0.5rem;
+}
+
+[data-look="conversa"] .hd-device {
+  grid-area: device;
+  padding: 0.25rem 1.25rem 0.6rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+[data-look="conversa"] .hd-thread {
+  grid-area: thread;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid #000;
+}
+
+[data-look="conversa"] .hd-thread ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+[data-look="conversa"] .hd-thread li[data-from] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+[data-look="conversa"] .hd-thread li[data-from="support"] {
+  align-items: flex-end;
+}
+
+[data-look="conversa"] .hd-day {
+  align-self: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+[data-look="conversa"] .hd-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: 0.2rem;
+  max-width: min(34rem, 88%);
+}
+
+[data-look="conversa"] .hd-author {
+  order: 1;
+  font-size: 0.8125rem;
+}
+
+[data-look="conversa"] .hd-bubble {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.65rem 0.95rem;
+  border: 1.5px solid #000;
+  border-radius: 1.15rem 1.15rem 1.15rem 0.3rem;
+}
+
+[data-look="conversa"] li[data-from="support"] .hd-bubble {
+  border-radius: 1.15rem 1.15rem 0.3rem 1.15rem;
+}
+
+[data-look="conversa"] li[data-from="person"] .hd-bubble {
+  background: #000;
+  color: #fff;
+}
+
+[data-look="conversa"] li[data-from="person"] .hd-bubble :focus-visible {
+  outline-color: #fff;
+}
+
+[data-look="conversa"] .hd-audit {
+  margin-top: 0.9rem;
+  text-align: center;
+}
+
+[data-look="conversa"] .hd-reply {
+  grid-area: reply;
+  padding: 0.6rem 1.25rem;
+  border-top: 1px solid #000;
+}
+
+[data-look="conversa"] .hd-reply > :not(:first-child, :empty) {
+  margin-top: 0.4rem;
+}
+
+[data-look="conversa"] .hd-reply .admin-control {
+  font-size: 0.875rem;
+}
+
+[data-look="conversa"] .hd-reply textarea {
+  height: 4rem;
+  min-height: 4rem;
+  border-color: #000;
+  border-radius: 1rem;
+}
+
+[data-look="conversa"] .hd-reply .hd-main {
+  border-radius: 999px;
+}
+
+[data-look="conversa"] .hd-notes > p:not(:empty) {
+  margin: 0 1.25rem 0.6rem;
+}
+
+/* Protocolo */
+[data-look="protocolo"] .hd-queue-head {
+  margin-bottom: 1.25rem;
+}
+
+[data-look="protocolo"] .hd-queue-head b {
+  font: 800 2rem/1 var(--display);
+}
+
+[data-look="protocolo"] :is(.hd-columns, .hd-row) {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 10rem) 8rem 10rem 4.5rem;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.hd-columns {
+  padding: 0.65rem 0.5rem;
+  border-top: 2px solid #000;
+  border-bottom: 1px solid #000;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hd-scroll:has(.hd-list:empty) > .hd-columns {
+  display: none;
+}
+
+[data-look="protocolo"] .hd-row {
+  padding: 0.85rem 0.5rem;
+}
+
+[data-look="protocolo"] :is(.hd-about span, .hd-since b, .hd-since span) {
+  display: block;
+}
+
+[data-look="protocolo"] :is(.hd-about span, .hd-since span) {
+  font-size: 0.875rem;
+}
+
+.hd-no {
+  font: 800 1.3rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.hd-status {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.hd-meter {
+  display: flex;
+  gap: 3px;
+  width: 5.5rem;
+}
+
+.hd-meter i {
+  flex: 1;
+  height: 0.5rem;
+  border: 1px solid #000;
+}
+
+.hd-meter i[data-on] {
+  background: #000;
+}
+
+.hd-go {
+  justify-self: end;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #000;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.hd-row:hover .hd-go {
+  background: #000;
+  color: #fff;
+}
+
+[data-look="protocolo"] .hd-board:has(> .hd-detail:not([hidden])) > .hd-queue {
+  display: none;
+}
+
+[data-look="protocolo"] #helpdesk-case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  grid-template-rows: auto auto auto auto 1fr;
+  grid-template-areas: "back back" "head head" "progress progress" "thread side" "reply side";
+  column-gap: 2.5rem;
+}
+
+[data-look="protocolo"] .hd-back {
+  grid-area: back;
+  justify-self: start;
+  margin-bottom: 1rem;
+}
+
+[data-look="protocolo"] .hd-head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 2.25rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 2px solid #000;
+}
+
+.hd-number span {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hd-number b {
+  display: block;
+  font: 800 4rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+[data-look="protocolo"] .hd-title {
+  flex: 1 1 18rem;
+}
+
+[data-look="protocolo"] .hd-title h3 {
+  font-size: 1.45rem;
+}
+
+.hd-progress {
+  grid-area: progress;
+  margin-block: 1.5rem;
+}
+
+.hd-progress > p {
+  margin-top: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.hd-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hd-steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.hd-steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 1.2rem;
+  right: calc(50% + 1.6rem);
+  width: calc(100% - 3.2rem);
+  border-top: 2px dashed #000;
+}
+
+.hd-steps li:is([data-state="done"], [data-state="now"])::before {
+  border-top: 3px solid #000;
+}
+
+.hd-bullet {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid #000;
+  border-radius: 50%;
+  font: 800 1rem/1 var(--display);
+}
+
+.hd-steps li:is([data-state="done"], [data-state="now"]) .hd-bullet {
+  background: #000;
+  color: #fff;
+}
+
+.hd-steps li[data-state="now"] .hd-bullet {
+  outline: 3px solid #000;
+  outline-offset: 3px;
+}
+
+[data-look="protocolo"] .hd-side {
+  grid-area: side;
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.hd-side h3,
+.hd-reply h3 {
+  font: 800 1.1rem/1.3 var(--display);
+}
+
+.hd-facts > * + * {
   margin-top: 0.5rem;
 }
 
-.helpdesk-file :is(img, video) {
-  display: block;
-  max-width: 100%;
-  max-height: 85vh;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+.hd-facts > h3 + :is(dl, p) + h3 {
+  margin-top: 1.25rem;
 }
 
-.helpdesk-file video {
-  width: min(100%, 22rem);
-  height: auto;
+.hd-facts .admin-facts > div {
+  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+[data-look="protocolo"] .hd-state .admin-actions {
+  display: grid;
+}
+
+[data-look="protocolo"] .hd-thread {
+  grid-area: thread;
+  min-width: 0;
+}
+
+[data-look="protocolo"] .hd-thread li[data-from] {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: 0 1.25rem;
+}
+
+.hd-when {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.hd-when b {
+  font: 800 1.05rem/1.35 var(--display);
+}
+
+[data-look="protocolo"] .hd-entry {
+  position: relative;
+  min-width: 0;
+  padding: 0 0 1.35rem 1.6rem;
+  border-left: 2px solid #000;
+}
+
+[data-look="protocolo"] li[data-from]:last-child .hd-entry {
+  border-left-color: transparent;
+}
+
+[data-look="protocolo"] .hd-entry::before {
+  content: '';
+  position: absolute;
+  top: 0.3rem;
+  left: -0.5rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid #000;
+  border-radius: 50%;
+  background: #fff;
+}
+
+[data-look="protocolo"] li[data-from="support"] .hd-entry::before {
+  background: #000;
+}
+
+[data-look="protocolo"] .hd-author {
+  font: 800 1rem/1.45 var(--display);
+  overflow-wrap: anywhere;
+}
+
+[data-look="protocolo"] .hd-reply {
+  grid-area: reply;
+  align-self: start;
+  padding-top: 1.1rem;
+  border-top: 2px solid #000;
+}
+
+[data-look="protocolo"] .hd-notes {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+}
+
+[data-look="protocolo"] .hd-notes:has(> p:not(:empty)) {
+  padding-bottom: 0.75rem;
+  border-top: 1px solid #000;
+}
+
+/* The page's own width decides, with or without the menu beside it. */
+@container helpdesk (min-width: 64rem) {
+  [data-look="conversa"] #helpdesk-case {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(14rem, 1fr) auto;
+    grid-template-areas: "head state" "device state" "thread thread" "reply reply";
+  }
+
+  [data-look="conversa"] .hd-state {
+    align-self: start;
+    align-items: flex-end;
+    padding: 0.7rem 1.25rem 0 0;
+  }
+
+  [data-look="conversa"] .hd-why {
+    width: 22rem;
+    max-width: 100%;
+  }
+}
+
+@container helpdesk (max-width: 55.999rem) {
+  [data-look="protocolo"] #helpdesk-case {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "back" "head" "progress" "thread" "reply" "side";
+  }
+
+  [data-look="protocolo"] .hd-side {
+    margin-top: 2rem;
+  }
+}
+
+@container helpdesk (max-width: 51.999rem) {
+  [data-look="protocolo"] .hd-columns {
+    display: none;
+  }
+
+  [data-look="protocolo"] .hd-list:not(:empty) {
+    border-top: 2px solid #000;
+  }
+
+  [data-look="protocolo"] .hd-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "no go" "about about" "person person" "status since";
+    gap: 0.5rem 0.75rem;
+    padding-inline: 0;
+  }
+
+  [data-look="protocolo"] .hd-no {
+    grid-area: no;
+  }
+
+  [data-look="protocolo"] .hd-go {
+    grid-area: go;
+  }
+
+  [data-look="protocolo"] .hd-about {
+    grid-area: about;
+  }
+
+  [data-look="protocolo"] .hd-person {
+    grid-area: person;
+  }
+
+  [data-look="protocolo"] .hd-status {
+    grid-area: status;
+  }
+
+  [data-look="protocolo"] .hd-since {
+    grid-area: since;
+    text-align: end;
+  }
+}
+
+/* One part at a time: the queue, or the open report. */
+@container helpdesk (max-width: 49.999rem) {
+  #view-helpdesk[data-look="conversa"] .hd-board {
+    display: block;
+    height: auto;
+  }
+
+  [data-look="conversa"] .hd-queue {
+    border-right: 0;
+  }
+
+  [data-look="conversa"] .hd-board:has(> .hd-detail:not([hidden])) > .hd-queue,
+  [data-look="conversa"] .hd-empty {
+    display: none;
+  }
+
+  #view-helpdesk[data-look="conversa"] .hd-back {
+    display: inline-flex;
+  }
+
+  [data-look="conversa"] #helpdesk-case {
+    grid-template-rows: none;
+  }
+
+  [data-look="conversa"] .hd-thread {
+    overflow: visible;
+  }
+}
+
+@container helpdesk (max-width: 34.999rem) {
+  [data-look="protocolo"] .hd-thread li[data-from] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-look="protocolo"] .hd-when {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding-left: 1.6rem;
+    border-left: 2px solid #000;
+  }
+
+  .hd-number b {
+    font-size: 3.25rem;
+  }
+
+  .hd-steps li {
+    font-size: 0.875rem;
+  }
+
+  [data-look="conversa"] :is(.hd-head, .hd-state, .hd-device, .hd-thread, .hd-reply) {
+    padding-inline: 0.75rem;
+  }
+
+  #view-helpdesk[data-look="conversa"] .hd-back {
+    margin-inline: 0.75rem;
+  }
+
+  [data-look="conversa"] .hd-entry {
+    max-width: 94%;
+  }
 }

@@ -1,8 +1,10 @@
 // Problem reports of app accounts: the queue, one report with its messages and
-// attachments, and the answers (B-BR-HELP, B-BR-BO-53..56).
+// attachments, and the answers (B-BR-HELP, B-BR-BO-53..57). Nothing is read
+// again by itself, and no attachment is fetched before someone opens it.
 
 import { ApiError, errorMessage, isUnauthorized, type AdminApi } from './api.js';
-import { add, button, checkbox, clear, Commands, facts, field, node, PagedList, when, type Page } from './dom.js';
+import { add, button, checkbox, clear, Commands, field, node, PagedList, type Page } from './dom.js';
+import { drawFacts, drawHead, drawRow, drawSteps, drawThread, fileLabel, type Attachment, type Report, type Summary } from './helpdeskparts.js';
 import { reasonError } from './validators.js';
 
 export const HELPDESK_PATH = '/admin/helpdesk/';
@@ -16,87 +18,116 @@ const CHANGES = {
   resolve: { reason: 'Chamado marcado como resolvido no painel', done: 'Chamado marcado como resolvido.' },
   close: { reason: 'Chamado encerrado pelo suporte no painel', done: 'Chamado encerrado.' },
 };
-
-const STATUS: Record<string, [name: string, tone?: 'ok' | 'wait']> = {
-  WAITING_SUPPORT: ['Aguardando suporte', 'wait'], WAITING_USER: ['Aguardando a pessoa'], RESOLVED: ['Resolvido', 'ok'], CLOSED: ['Encerrado'],
-};
-const CATEGORIES: Record<string, string> = {
-  APP_ERROR: 'Erro no aplicativo', MAP: 'Mapa', PRICES: 'Preços', ACCOUNT: 'Conta', PAYMENT: 'Pagamento', OTHER: 'Outro assunto',
-};
 const FILE_STATES: Record<string, string> = {
   RESERVED: 'O envio não terminou.', UPLOADED: 'Em processamento. Abra o chamado de novo em instantes.',
   REFUSED: 'Arquivo recusado no processamento. Não pode ser aberto.', REMOVED: 'Apagado pelo prazo de guarda.',
 };
 const NOT_LOADED = 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.';
 
-interface Summary {
-  id: string; number: number; category: string; subject: string; status: string; public_name: string | null;
-  message_count: number; created_at: string; last_message_at: string;
-}
-interface Attachment { id: string; kind: string; state: string; bytes: number; width: number; height: number; duration_ms: number }
-interface Message { id: string; author: string; body: string; created_at: string; files: Attachment[]; actor: string }
-interface Report extends Summary {
-  app_version: string; os_version: string; device_model: string; closed_at: string | null; messages: Message[]; allowed: string[];
-}
-
-const label = (labels: Record<string, string>, code: string): string => labels[code] ?? code;
-const person = (name: string | null): string => name || 'Sem nome público';
-const size = (bytes: number): string => (bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1_048_576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`);
-const duration = (milliseconds: number): string => {
-  const seconds = Math.round(milliseconds / 1000);
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+// The two views of the page (B-BR-BO-57). Conversa is the default.
+const LOOKS = ['conversa', 'protocolo'] as const;
+type Look = (typeof LOOKS)[number];
+const lookIn = (query: string): Look | undefined => {
+  const asked = new URLSearchParams(query).get('view');
+  return LOOKS.find((look) => look === asked);
 };
-const author = (message: Message, report: Report): string =>
-  message.author === 'OWNER' ? person(report.public_name) : ['Suporte', message.actor === 'owner' ? 'Dono' : message.actor].filter(Boolean).join(' · ');
-
-function chip(parent: HTMLElement, status: string): void {
-  const [name, tone] = STATUS[status] ?? [status];
-  add(parent, 'span', name, { class: 'portal-chip', ...(tone ? { 'data-tone': tone } : {}) });
-}
 
 export class HelpdeskView {
   private generation = 0;
+  private selected = '';
+  private look: Look;
+  // What the open report adjusts when the view changes.
+  private fit: () => void = () => undefined;
   private readonly queue: PagedList<Summary>;
   private readonly commands = new Commands('helpdesk-detail-status', 'helpdesk-detail-error');
 
   constructor(private readonly api: AdminApi) {
-    const status = node<HTMLSelectElement>('helpdesk-filter');
+    const filter = node<HTMLSelectElement>('helpdesk-filter');
+    // Read now: the address may ask for a view before anybody signs in.
+    this.look = lookIn(window.location.search) ?? 'conversa';
     this.queue = new PagedList<Summary>('helpdesk', (cursor) => {
       const query = new URLSearchParams();
-      if (status.value !== '') query.set('status', status.value);
+      if (filter.value !== '') query.set('status', filter.value);
       if (cursor !== '') query.set('cursor', cursor);
       return this.api.read<Page<Summary>>(`${REPORTS}?${query.toString()}`);
     }, (list, item) => {
-      const row = add(list, 'li');
-      button(row, `#${item.number} · ${item.subject}`, () => void this.open(item.id));
-      const line = add(row, 'span');
-      chip(line, item.status);
-      add(line, 'span', ` ${[label(CATEGORIES, item.category), person(item.public_name), item.message_count === 1 ? '1 mensagem' : `${item.message_count} mensagens`,
-        `última em ${when(item.last_message_at)}`].join(' · ')}`);
-    }, 'Nenhum chamado nesta situação.');
-    status.addEventListener('change', () => { this.close(); void this.queue.load(); });
+      const row = add(add(list, 'li'), 'button', '', { class: 'hd-row', type: 'button', 'data-id': item.id, 'aria-current': String(item.id === this.selected) });
+      drawRow(row, item);
+      row.addEventListener('click', () => void this.open(item.id));
+    }, (append, more) => {
+      this.count(filter.value === 'WAITING_SUPPORT', more);
+      return append ? '' : 'Nenhum chamado nesta situação.';
+    });
+    filter.addEventListener('change', () => {
+      this.close();
+      node('helpdesk-count').textContent = '';
+      void this.queue.load();
+    });
+    for (const look of LOOKS) {
+      node(`helpdesk-look-${look}`).addEventListener('click', () => {
+        this.look = look;
+        this.dress();
+      });
+    }
   }
 
   load(): void {
+    this.look = lookIn(window.location.search) ?? this.look;
+    this.dress();
     void this.queue.load();
   }
 
   leave(): void {
     this.close();
     this.queue.leave();
+    node('helpdesk-count').textContent = '';
+  }
+
+  // Presentation only: nothing is asked for and no field or file is rebuilt,
+  // so what was typed and opened stays.
+  private dress(): void {
+    node('view-helpdesk').setAttribute('data-look', this.look);
+    for (const look of LOOKS) node(`helpdesk-look-${look}`).setAttribute('aria-pressed', String(look === this.look));
+    window.history.replaceState({}, '', this.look === 'conversa' ? HELPDESK_PATH : `${HELPDESK_PATH}?view=${this.look}`);
+    this.fit();
+  }
+
+  // Of the reports on screen: a plus says that there are more to load.
+  private count(waiting: boolean, more: boolean): void {
+    const shown = node('helpdesk-list').children.length;
+    const text = node('helpdesk-count');
+    clear(text);
+    if (shown === 0) return;
+    add(text, 'b', `${shown}${more ? '+' : ''}`);
+    add(text, 'span', waiting ? ' esperando resposta, o mais antigo primeiro' : shown === 1 && !more ? ' chamado' : ' chamados');
+  }
+
+  private mark(): void {
+    for (const row of node('helpdesk-list').querySelectorAll('button')) row.setAttribute('aria-current', String(row.getAttribute('data-id') === this.selected));
   }
 
   // The messages and the attachment addresses leave the page with the report.
   private close(): void {
     ++this.generation;
+    this.selected = '';
+    this.fit = () => undefined;
+    this.mark();
     node('helpdesk-detail').hidden = true;
     clear(node('helpdesk-case'));
     node('helpdesk-detail-status').textContent = '';
     node('helpdesk-detail-error').textContent = '';
   }
 
+  private back(): void {
+    const id = this.selected;
+    this.close();
+    (node('helpdesk-list').querySelector<HTMLElement>(`button[data-id="${id}"]`) ?? node('helpdesk-title')).focus();
+  }
+
   private async open(id: string, done = ''): Promise<void> {
     this.close();
+    this.selected = id;
+    this.mark();
     const ticket = this.generation;
     node('helpdesk-error').textContent = '';
     try {
@@ -106,49 +137,42 @@ export class HelpdeskView {
       node('helpdesk-detail-status').textContent = done;
     } catch (failure) {
       if (ticket !== this.generation || isUnauthorized(failure)) return;
+      this.selected = '';
+      this.mark();
       node('helpdesk-error').textContent = errorMessage(failure);
     }
   }
 
   private show(report: Report): void {
     const box = node('helpdesk-case');
-    add(box, 'h3', `#${report.number} · ${report.subject}`);
-    facts(box, [
-      ['Situação', STATUS[report.status]?.[0] ?? report.status], ['Categoria', label(CATEGORIES, report.category)],
-      ['Pessoa', person(report.public_name)], ['Aberto em', when(report.created_at)],
-      ['Encerrado em', report.closed_at === null ? '' : when(report.closed_at)],
-    ]);
-    add(box, 'h3', 'Aparelho e versão');
-    if (report.app_version + report.os_version + report.device_model === '') add(box, 'p', 'O chamado veio sem dados do aparelho.');
-    else facts(box, [['Versão do aplicativo', report.app_version], ['Sistema', report.os_version], ['Modelo', report.device_model]]);
-    add(box, 'h3', 'Mensagens');
-    const list = add(box, 'ul', '', { class: 'admin-list' });
-    for (const message of report.messages) {
-      const row = add(list, 'li');
-      add(row, 'strong', author(message, report));
-      add(row, 'span', ` · ${when(message.created_at)}`);
-      add(row, 'p', message.body, { class: 'helpdesk-body' });
-      for (const file of message.files) this.showFile(row, file);
-    }
-    this.showAnswer(box, report);
+    button(box, 'Voltar à fila', () => this.back(), 'hd-btn hd-back');
+    const title = drawHead(box, report);
+    drawSteps(box, report.status);
+    const side = add(box, 'div', '', { class: 'hd-side' });
+    drawFacts(side, report);
+    const written = this.showState(side, report);
+    const thread = drawThread(box, report, (holder, file) => this.showFile(holder, file));
+    this.showReply(box, report);
     node('helpdesk-detail').hidden = false;
-    node('helpdesk-detail-title').focus();
+    this.fit = () => {
+      // A written reason stays on screen, and a chat opens at its end.
+      written?.();
+      if (this.look === 'conversa') thread.scrollTop = thread.scrollHeight;
+    };
+    this.fit();
+    title.focus();
   }
 
-  private showFile(row: HTMLElement, file: Attachment): void {
-    const holder = add(row, 'div', '', { class: 'helpdesk-file' });
-    add(holder, 'p', [
-      file.kind === 'RECORDING' ? 'Gravação de tela' : 'Imagem',
-      file.width > 0 && file.height > 0 ? `${file.width} × ${file.height}` : '',
-      file.duration_ms > 0 ? duration(file.duration_ms) : '',
-      file.bytes > 0 ? size(file.bytes) : '',
-    ].filter(Boolean).join(' · '));
-    if (file.state === 'READY') this.offer(file, add(holder, 'div', '', { class: 'admin-actions' }));
-    else add(holder, 'p', FILE_STATES[file.state] ?? file.state);
+  private showFile(holder: HTMLElement, file: Attachment): void {
+    const content = add(holder, 'div', '', { class: 'hd-shot' });
+    if (file.state === 'READY') this.offer(file, content);
+    else add(content, 'p', FILE_STATES[file.state] ?? file.state);
+    add(holder, 'small', fileLabel(file));
   }
 
   private offer(file: Attachment, content: HTMLElement): void {
-    const opener: HTMLButtonElement = button(content, file.kind === 'RECORDING' ? 'Abrir gravação' : 'Abrir imagem', () => void this.openFile(file, content, opener));
+    const opener: HTMLButtonElement = button(content, file.kind === 'RECORDING' ? 'Abrir gravação' : 'Abrir imagem', () => void this.openFile(file, content, opener), 'hd-open');
+    opener.setAttribute('data-kind', file.kind);
   }
 
   // The server audits the opening before the address exists (B-BR-HELP-04),
@@ -186,25 +210,45 @@ export class HelpdeskView {
     media.focus();
   }
 
-  private showAnswer(box: HTMLElement, report: Report): void {
+  // Resolving and closing. Returns what keeps a written reason in sight.
+  private showState(side: HTMLElement, report: Report): (() => void) | undefined {
+    const { allowed } = report;
+    if (!allowed.includes('resolve') && !allowed.includes('close')) return undefined;
+    const box = add(side, 'div', '', { class: 'admin-form hd-state' });
+    add(box, 'h3', 'Situação do chamado', { class: 'hd-protocolo' });
+    const show = (open: boolean): void => {
+      box.setAttribute('data-open', String(open));
+      why.setAttribute('aria-expanded', String(open));
+    };
+    // Conversa keeps the optional reason behind this; Protocolo always shows it.
+    const why: HTMLButtonElement = button(box, 'Motivo para a auditoria (opcional)', () => {
+      const open = reason.value !== '' || box.getAttribute('data-open') !== 'true';
+      show(open);
+      if (open) reason.focus();
+    }, 'hd-link hd-conversa');
+    const reason = field(add(box, 'div', '', { class: 'hd-why' }), 'helpdesk-reason', 'Motivo para a auditoria (opcional, 10 a 500 caracteres)', 'textarea', { rows: '2', maxlength: '500' });
+    show(false);
+    const actions = add(box, 'div', '', { class: 'admin-actions' });
+    if (allowed.includes('resolve')) button(actions, 'Marcar como resolvido', () => this.change(report, 'resolve', reason.value.trim()), 'hd-btn');
+    if (allowed.includes('close')) button(actions, 'Encerrar chamado', () => this.change(report, 'close', reason.value.trim()), 'hd-btn');
+    return () => {
+      if (reason.value !== '') show(true);
+    };
+  }
+
+  private showReply(box: HTMLElement, report: Report): void {
     const { allowed } = report;
     if (allowed.length === 0) {
-      add(box, 'p', report.status === 'CLOSED' ? 'Chamado encerrado. Não recebe mais respostas.' : 'Seu cargo permite ler, mas não responder.');
+      add(box, 'p', report.status === 'CLOSED' ? 'Chamado encerrado. Não recebe mais respostas.' : 'Seu cargo permite ler, mas não responder.', { class: 'hd-reply' });
       return;
     }
-    const form = add(box, 'div', '', { class: 'admin-form' });
-    if (allowed.includes('reply')) {
-      add(form, 'h3', 'Responder');
-      const answer = field(form, 'helpdesk-reply', 'Resposta (até 4.000 caracteres)', 'textarea', { rows: '5', maxlength: '4000' });
-      const resolve = checkbox(form, 'Marcar como resolvido ao enviar');
-      button(add(form, 'div', '', { class: 'admin-actions' }), 'Enviar resposta', () => this.reply(report, answer.value.trim(), resolve.checked), 'btn-dark');
-    }
-    if (!allowed.includes('resolve') && !allowed.includes('close')) return;
-    add(form, 'h3', 'Situação do chamado');
-    const reason = field(form, 'helpdesk-reason', 'Motivo para a auditoria (opcional, 10 a 500 caracteres)', 'textarea', { rows: '2', maxlength: '500' });
-    const actions = add(form, 'div', '', { class: 'admin-actions' });
-    if (allowed.includes('resolve')) button(actions, 'Marcar como resolvido', () => this.change(report, 'resolve', reason.value.trim()));
-    if (allowed.includes('close')) button(actions, 'Encerrar chamado', () => this.change(report, 'close', reason.value.trim()));
+    if (!allowed.includes('reply')) return;
+    const form = add(box, 'div', '', { class: 'admin-form hd-reply' });
+    add(form, 'h3', 'Responder', { class: 'hd-protocolo' });
+    const answer = field(form, 'helpdesk-reply', 'Resposta (até 4.000 caracteres)', 'textarea', { rows: '4', maxlength: '4000' });
+    const row = add(form, 'div', '', { class: 'hd-send' });
+    const resolve = checkbox(row, 'Marcar como resolvido ao enviar');
+    button(row, 'Enviar resposta', () => this.reply(report, answer.value.trim(), resolve.checked), 'hd-btn hd-main');
   }
 
   private reply(report: Report, body: string, resolve: boolean): void {
