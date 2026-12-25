@@ -9,7 +9,8 @@ and refused nobody.
 
 | Layer | Under too much load |
 |---|---|
-| Host Caddy | Sends one of four anonymous reads to the follower; a server that does not answer its health check gets none |
+| Cloudflare | Answers repeated public pages and reads itself for one to five minutes ([rules](cloudflare.md#cache-rules)); sends the rest to one of the two servers |
+| Host Caddy of the primary | Sends one of four anonymous reads to the follower; a server that does not answer its health check gets none |
 | API, one address | Over its [allowance](edge-cache.md#in-process-shared-cache) it gets `429` with `Retry-After`; nobody else notices |
 | API, everybody | Repeated reads come from memory. A full [room](edge-cache.md#rooms-for-anonymous-reads) answers `503` at once instead of letting work pile up; signed requests keep their own connections |
 | Database | At most 20 connections from the API of each server, so it slows down but does not fall |
@@ -41,8 +42,8 @@ Stop at the first one that is enough. The CDN steps need the account owner.
 
 | | Step | Effect | Undo |
 |---|---|---|---|
-| 1 | CDN [cache rules](edge-cache.md#cdn-rules) | Repeated public pages and reads stop reaching the servers. The largest gain, for people and floods | Disable the rule, purge the cache |
-| 2 | Second DNS record, to the follower's edge | Each edge serves its own visitors: 2 400 and 5 000 public reads a second at the same time in one measurement. The first edge alone reached about 3 000 | Delete the record |
+| 1 | [Check](cloudflare.md#check-it) that the CDN cache answers `HIT`. A rule switched off or "Development Mode" sends every reader to the servers | The largest gain, for people and floods | n/a |
+| 2 | One server does not keep up or is failing: delete its three [DNS records](cloudflare.md#dns). For the primary only after the change of step 6 | Visitors enter by the other one within seconds | Add the records again |
 | 3 | Stop batch work on the primary: `k3s kubectl -n abastevo-temp patch cronjob abastevo-registry-sync -p '{"spec":{"suspend":true}}'` | Frees the disk and one processor while a sync runs | The same with `false`; the next run catches up |
 | 4 | Flood only: one CDN rate rule on `/v1/` for each address, or a block of the networks that send it | The flood ends before the servers | Delete the rule |
 | 5 | Flood only, straight to a server's address: turn on `abastevo_origin` in the [host edge](edge-cache.md#host-edge) | Requests that skip the CDN are cut | Put the `#` back, reload |
@@ -63,9 +64,11 @@ Do not:
 
 ## Growing later
 
-1. **While there are two servers**, the faster one, with the longer contract,
-   should be the primary: [planned change](two-servers.md#planned-change-of-the-primary),
-   then step 2. The older one stays the follower until its contract ends.
+1. **While there are two servers** both receive visitors: 2 500 requests a second
+   of the whole mix together, [measured](capacity.md#both-servers-with-visitors-of-their-own)
+   without the CDN cache. The faster one, with the longer contract, should become
+   the primary: [planned change](two-servers.md#planned-change-of-the-primary).
+   The older one stays the follower until its contract ends.
 2. **One server left**, the faster one, still answers about 6 000 public reads a second; the
    measured peak of the live service was under 4 requests a second. What it lacks
    is a second copy of the data, so add a small follower before the older server
@@ -73,7 +76,8 @@ Do not:
 3. **More readers than two servers carry:** another
    [follower](two-servers.md#add-a-follower). Reads grow with each one. It needs
    its own ports in the link, its own replication slot (8 GB of disk on the
-   primary) and one more address in `peers/primary.caddy`. Three servers were not
+   primary) and its own three [DNS records](cloudflare.md#dns), which is how it
+   gets visitors; `peers/primary.caddy` can stay as it is. Three servers were not
    rehearsed: rehearse on copies first.
 4. **More writes than one server carries:** a larger primary. Never a second
    place that accepts writes.
