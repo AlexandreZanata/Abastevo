@@ -179,3 +179,59 @@ func TestWeeksJoinsRepeatedHeaders(t *testing.T) {
 		t.Errorf("%+v", weeks)
 	}
 }
+
+// What a browser hides is hidden here too, also when it has no end.
+func TestWeeksSkipsWhatTheBrowserHides(t *testing.T) {
+	const week = `<p>20/12/2026 a 26/12/2026</p><a href="arquivos-lpc/2026/a.xlsx">Postos</a>`
+	const old = `<p>13/12/2026 a 19/12/2026</p><a href="arquivos-lpc/2026/b.xlsx">Postos</a>`
+	for page, want := range map[string]int{
+		week + `<!-- it's "old" > -->` + old:               2,
+		week + `<!-->` + old:                               2,
+		week + `<!-- ` + old + ` --!>`:                     1,
+		week + `<!-- ` + old:                               1,
+		week + `<script>if (a < b) { x = "</p>" }` + old:   1,
+		week + `<STYLE type="a>b">` + old + `</style >`:    1,
+		week + `<script src="a.js"></script>` + old:        2,
+		week + `<p title="<!-- <script>">nota</p>` + old:   2,
+		week + `<p>13/12/2026 <!-- x --> a 19/12/2026`:     1,
+		strings.Replace(week, "<p>", `<p class='a"b'>`, 1): 1,
+	} {
+		if weeks := weeksOf(t, page); len(weeks) != want {
+			t.Errorf("%s = %+v, want %d weeks", page, weeks, want)
+		}
+	}
+}
+
+// Every other job of the worker waits while one page is read.
+func TestWeeksReadsAHostilePageInBoundedTime(t *testing.T) {
+	const size = 1 << 20
+	var periods, links strings.Builder
+	links.WriteString("<p>20/12/2026 a 26/12/2026")
+	for day := time.Date(1000, 1, 1, 0, 0, 0, 0, time.UTC); periods.Len() < size; day = day.AddDate(0, 0, 1) {
+		fmt.Fprintf(&periods, "<p>%s a %s", day.Format("02/01/2006"), day.Format("02/01/2006"))
+		fmt.Fprintf(&links, `<a href="arquivos-lpc/%d.xlsx">Postos</a>`, day.Unix())
+	}
+	for name, page := range map[string]string{
+		"comments without end": strings.Repeat("<!-- >", size/6),
+		"scripts without end":  strings.Repeat("<script>", size/8),
+		"styles without end":   strings.Repeat("<style>", size/7),
+		"quotes without end":   strings.Repeat(`<a "><b>`, size/8),
+		"tags without end":     strings.Repeat("<a ", size/3),
+		"periods":              periods.String(),
+		"links of one week":    links.String(),
+	} {
+		done := make(chan []WeekLinks, 1)
+		go func() {
+			weeks, _ := Weeks(DefaultAllowlist(), ANPListingURL, []byte(page))
+			done <- weeks
+		}()
+		select {
+		case weeks := <-done:
+			if len(weeks) > 0 && len(weeks[0].Stations) > maxWeekLinks {
+				t.Errorf("%s: kept %d links of one week", name, len(weeks[0].Stations))
+			}
+		case <-time.After(20 * time.Second):
+			t.Errorf("%s: still reading after 20 seconds", name)
+		}
+	}
+}

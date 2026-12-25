@@ -53,9 +53,17 @@ type WeekLinks struct {
 	other []string
 }
 
+// maxWeekLinks bounds the links that are kept of one week, which has two files.
+const maxWeekLinks = 20
+
 var (
-	// A comment, a script or a style is dropped whole; any other tag alone.
-	markup = regexp.MustCompile(`(?is)<!--.*?-->|<script\b.*?</script\s*>|<style\b.*?</style\s*>|<(?:"[^"]*"|'[^']*'|[^'">])*>`)
+	// The start of a comment, or one whole tag.
+	markup     = regexp.MustCompile(`<!--|<(?:"[^"]*"|'[^']*'|[^'">])*>`)
+	commentEnd = regexp.MustCompile(`^-?>|--!?>`)
+	scriptTag  = regexp.MustCompile(`(?i)^<script\b`)
+	scriptEnd  = regexp.MustCompile(`(?i)</script\s*>`)
+	styleTag   = regexp.MustCompile(`(?i)^<style\b`)
+	styleEnd   = regexp.MustCompile(`(?i)</style\s*>`)
 	// Tags that only dress a text, and so do not end it.
 	inlineTag = regexp.MustCompile(`(?i)^</?(?:strong|b|em|i|span|u|font|small|sup)\b`)
 	linkTag   = regexp.MustCompile(`(?i)^<(/?)a\b`)
@@ -76,6 +84,7 @@ func Weeks(allow []Entry, pageURL string, page []byte) ([]WeekLinks, error) {
 		return nil, ErrURLRejected
 	}
 	var weeks []WeekLinks
+	known := map[[2]time.Time]int{}
 	current := -1 // the week whose links are being read
 	var text []byte
 	link := ""
@@ -85,20 +94,27 @@ func Weeks(allow []Entry, pageURL string, page []byte) ([]WeekLinks, error) {
 		if m := weekHeader.FindStringSubmatch(block); m != nil {
 			current = -1
 			if start, end, ok := headerPeriod(m); ok {
-				current = slices.IndexFunc(weeks, func(w WeekLinks) bool { return w.Start.Equal(start) && w.End.Equal(end) })
-				if current < 0 {
+				period := [2]time.Time{start, end}
+				at, seen := known[period]
+				if !seen {
+					at = len(weeks)
+					known[period] = at
 					weeks = append(weeks, WeekLinks{Start: start, End: end})
-					current = len(weeks) - 1
 				}
+				current = at
 			}
 		}
 		return block
 	}
-	at := 0
-	for _, tag := range markup.FindAllIndex(page, -1) {
-		text = append(text, page[at:tag[0]]...)
-		at = tag[1]
+	for {
+		tag := markup.FindIndex(page)
+		if tag == nil {
+			break
+		}
+		text = append(text, page[:tag[0]]...)
 		name := page[tag[0]:tag[1]]
+		page = page[tag[1]:]
+		page = page[hiddenAfter(name, page):]
 		if inlineTag.Match(name) {
 			continue
 		}
@@ -128,6 +144,28 @@ func Weeks(allow []Entry, pageURL string, page []byte) ([]WeekLinks, error) {
 	return weeks, nil
 }
 
+// hiddenAfter returns how much of the rest of a page belongs to a comment, a
+// script or a style that starts here. One without an end hides the whole rest, as
+// in a browser, and so nothing is searched twice: a broken page costs no more
+// time than a good one.
+func hiddenAfter(tag, rest []byte) int {
+	var end []int
+	switch {
+	case string(tag) == "<!--":
+		end = commentEnd.FindIndex(rest)
+	case scriptTag.Match(tag):
+		end = scriptEnd.FindIndex(rest)
+	case styleTag.Match(tag):
+		end = styleEnd.FindIndex(rest)
+	default:
+		return 0
+	}
+	if end == nil {
+		return len(rest)
+	}
+	return end[1]
+}
+
 func (w *WeekLinks) add(allow []Entry, base *url.URL, link, label string) {
 	target, err := base.Parse(link)
 	if err != nil || !dataFile.MatchString(target.Path) {
@@ -147,7 +185,7 @@ func (w *WeekLinks) add(allow []Entry, base *url.URL, link, label string) {
 	} else if entry.Kind != KindStationDetail && entry.Kind != KindListedWorkbook {
 		return
 	}
-	if !slices.Contains(*into, link) {
+	if len(*into) < maxWeekLinks && !slices.Contains(*into, link) {
 		*into = append(*into, link)
 	}
 }
