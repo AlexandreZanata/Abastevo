@@ -13,5 +13,6 @@
     <string name="capture_gps_live">Location updates while you choose.</string>
     <string name="capture_search_short">Enter at least 2 characters.</string>
     <string name="capture_retry_shot">Check your connection and tap the shutter again.</string>
-    <string name="capture_station_none">No station within range. Search by name or choose from the city list.</string>
+    <string name="capture_station_none_title">No station nearby</string>
+    <string name="capture_station_none_body">Search by name or choose a station from the list below.</string>
 </resources>
