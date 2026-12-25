@@ -3,15 +3,15 @@ title: "Abastevo Privacy Policy"
 description: "Learn what Abastevo processes on the site and in the app, how permissions and retention work, and how to request access, correction or deletion in private."
 slug: privacy
 datePublished: 2026-11-22
-dateModified: 2026-12-24
+dateModified: 2026-12-25
 translationOf: /privacidade/
-sourceRevision: 2026-12-24
+sourceRevision: 2026-12-25
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-25
 ---
 
-**Version 1.5 · Updated December 24, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.5 · Updated December 25, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
