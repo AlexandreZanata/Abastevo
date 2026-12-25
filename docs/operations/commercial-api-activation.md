@@ -29,7 +29,14 @@ Never print, paste or commit verifier secrets, Stripe webhook secrets, DSNs or c
 | `ANPFUEL_DATA_API_SALES` | Opens new Stripe Payment Link checkouts | Paid sales only |
 | `ANPFUEL_DATA_API_STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret (`whsec_*`) | `BILLING_MODE` set |
 | `ANPFUEL_DATA_API_STRIPE_PORTAL_URL` | Stripe Billing Portal login URL | `BILLING_MODE` set |
-| `ANPFUEL_DATA_API_{STARTER,BUSINESS,SCALE}_{PRICE_ID,LINK_ID,LINK_URL}` | Provisioned IDs from `infra/stripe/commercial_api.py` | `BILLING_MODE` set |
+| `ANPFUEL_DATA_API_{STARTER,BUSINESS,SCALE}_{PRICE_ID,LINK_ID,LINK_URL}` | Provisioned IDs from `infra/stripe/commercial_api.py`; the API does not start when two plans share one | `BILLING_MODE` set |
+
+The API warns at startup with `config.secret-reused` when a secret serves two
+purposes: a verifier secret equal to `ANPFUEL_CURSOR_SECRET`, or
+`ANPFUEL_STORE_BINDING_KEY` equal to `ANPFUEL_STORE_TOKEN_KEY`. The warning
+names the variables, never a value, and the process keeps running. Replace a
+verifier secret through its `_NEXT` slot. Do not replace a store key without a
+migration plan: stored purchases depend on both.
 
 ## Rollout sequence
 

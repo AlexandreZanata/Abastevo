@@ -74,6 +74,8 @@ func NewBillingService(pool *pgxpool.Pool, cfg BillingConfig, cache *AuthCache) 
 		!validStripeHosted(cfg.PortalURL, "billing.stripe.com", "/p/login/", cfg.Live) {
 		return nil, ErrUnavailable
 	}
+	// A payment is recognised by its price and link, so each one names one plan.
+	seen := map[string]bool{}
 	for _, code := range []string{domain.PlanStarter, domain.PlanBusiness, domain.PlanScale} {
 		offer, ok := cfg.Offers[code]
 		plan, err := domain.LookupPlan(code)
@@ -81,6 +83,12 @@ func NewBillingService(pool *pgxpool.Pool, cfg BillingConfig, cache *AuthCache) 
 			!validStripeRef(offer.PriceID, "price_") || !validStripeRef(offer.PaymentLinkID, "plink_") ||
 			!validStripeHosted(offer.PaymentLinkURL, "buy.stripe.com", "/", cfg.Live) {
 			return nil, ErrUnavailable
+		}
+		for _, ref := range []string{offer.PriceID, offer.PaymentLinkID, offer.PaymentLinkURL} {
+			if seen[ref] {
+				return nil, ErrUnavailable
+			}
+			seen[ref] = true
 		}
 	}
 	return &BillingService{pool: pool, cfg: cfg, authCache: cache, now: time.Now}, nil

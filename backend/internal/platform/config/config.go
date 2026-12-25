@@ -8,7 +8,9 @@
 package config
 
 import (
+	"bytes"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"log/slog"
@@ -369,6 +371,27 @@ func (c Config) LogValue() slog.Value {
 		slog.Any("rewarded_ads", c.RewardedAds.logValue()),
 		slog.Bool("push_configured", c.Push.Configured()),
 	)
+}
+
+// ReusedSecrets names the variables that hold the secret of another purpose. It
+// never returns a value, and it stops nothing: some keys cannot be replaced
+// without losing what they protect, so the operator decides.
+func (c Config) ReusedSecrets() []string {
+	cursor := bytes.TrimSpace(c.CursorSecret)
+	var reused []string
+	for _, pair := range []struct {
+		key, other     string
+		secret, repeat []byte
+	}{
+		{keyDataVerifier, keyCursorSecret, c.CommercialAPI.VerifierSecret, cursor},
+		{keyDataVerifierNext, keyCursorSecret, c.CommercialAPI.VerifierSecretNext, cursor},
+		{keyStoreBindingKey, keyStoreTokenKey, c.StoreBilling.BindingKey, c.StoreBilling.TokenKey},
+	} {
+		if len(pair.secret) > 0 && subtle.ConstantTimeCompare(pair.secret, pair.repeat) == 1 {
+			reused = append(reused, pair.key+" repeats "+pair.other)
+		}
+	}
+	return reused
 }
 
 // Load validates configuration from the process environment.
