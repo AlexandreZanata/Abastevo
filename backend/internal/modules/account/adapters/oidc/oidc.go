@@ -163,11 +163,16 @@ func (u *unixTime) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// audienceHas reports whether the token was issued for want. A token for
+// several audiences must also name want as the party it was issued to.
 func (c claims) audienceHas(want string) bool {
 	switch aud := c.Aud.(type) {
 	case string:
 		return aud == want
 	case []any:
+		if len(aud) > 1 && c.AuthorizedParty != want {
+			return false
+		}
 		for _, a := range aud {
 			if s, ok := a.(string); ok && s == want {
 				return true
@@ -177,12 +182,26 @@ func (c claims) audienceHas(want string) bool {
 	return false
 }
 
+// decodePart decodes one part of a token, which has a single spelling: the one
+// the encoder gives its bytes. Decoding alone also takes line breaks and set
+// bits that no byte uses.
+func decodePart(part string) ([]byte, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(part)
+	if err != nil {
+		return nil, err
+	}
+	if base64.RawURLEncoding.EncodeToString(raw) != part {
+		return nil, errors.New("oidc: token part is not canonical base64url")
+	}
+	return raw, nil
+}
+
 func split(raw string) (claims, string, string, []byte, []byte, error) {
 	parts := strings.Split(raw, ".")
 	if len(parts) != 3 {
 		return claims{}, "", "", nil, nil, errors.New("oidc: malformed token")
 	}
-	headerRaw, err := base64.RawURLEncoding.DecodeString(parts[0])
+	headerRaw, err := decodePart(parts[0])
 	if err != nil {
 		return claims{}, "", "", nil, nil, err
 	}
@@ -193,7 +212,7 @@ func split(raw string) (claims, string, string, []byte, []byte, error) {
 	if err := json.Unmarshal(headerRaw, &header); err != nil || header.Kid == "" {
 		return claims{}, "", "", nil, nil, errors.New("oidc: malformed header")
 	}
-	payloadRaw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	payloadRaw, err := decodePart(parts[1])
 	if err != nil {
 		return claims{}, "", "", nil, nil, err
 	}
@@ -201,16 +220,18 @@ func split(raw string) (claims, string, string, []byte, []byte, error) {
 	if err := json.Unmarshal(payloadRaw, &c); err != nil {
 		return claims{}, "", "", nil, nil, err
 	}
-	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	sig, err := decodePart(parts[2])
 	if err != nil {
 		return claims{}, "", "", nil, nil, err
 	}
 	return c, header.Kid, header.Alg, sig, []byte(parts[0] + "." + parts[1]), nil
 }
 
+// selectKey finds the signature key kid. A key set may also publish keys for
+// encryption, and may leave the use out.
 func selectKey(keys []JSONWebKey, kid string) (JSONWebKey, error) {
 	for _, k := range keys {
-		if k.Kid == kid {
+		if k.Kid == kid && (k.Use == "" || k.Use == "sig") {
 			return k, nil
 		}
 	}
@@ -218,6 +239,9 @@ func selectKey(keys []JSONWebKey, kid string) (JSONWebKey, error) {
 }
 
 func verifySignature(key JSONWebKey, alg string, signed, sig []byte) error {
+	if key.Alg != "" && key.Alg != alg {
+		return fmt.Errorf("oidc: key for %q used with %q", key.Alg, alg)
+	}
 	digest := sha256.Sum256(signed)
 	switch {
 	case key.Kty == "RSA" && alg == "RS256":
@@ -258,10 +282,16 @@ func b64big(s string) (*big.Int, error) {
 	return new(big.Int).SetBytes(raw), nil
 }
 
+// minRSABits is the smallest RSA key that RS256 allows (RFC 7518, 3.3).
+const minRSABits = 2048
+
 func rsaParts(key JSONWebKey) (*big.Int, int, error) {
 	n, err := b64big(key.N)
 	if err != nil {
 		return nil, 0, err
+	}
+	if n.BitLen() < minRSABits {
+		return nil, 0, errors.New("oidc: RSA key too short")
 	}
 	e, err := b64big(key.E)
 	if err != nil {

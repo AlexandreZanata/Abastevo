@@ -288,7 +288,11 @@ never to make a failing test pass. Executable mirror:
   family's 30-day lifetime ends. Standard families used for the company
   exchange (Android) are not changed. Any other purpose value is a 400.
 - OIDC (A03): Google's two canonicalized issuer spellings and Apple issuer
-  exactly `https://appleid.apple.com`; exact audience match; mandatory single-use
+  exactly `https://appleid.apple.com`; exact audience match, and a token for
+  several audiences must also name the expected one in `azp`; RS256 with a key
+  of at least 2048 bits or ES256, with the key published for signatures and for
+  the algorithm of the token when the key set says so; token parts in canonical
+  base64url, without padding or line breaks; mandatory single-use
   nonce; 120s clock skew; JWKS cache 1h; outage/rotation refuses closed,
   never a weaker fallback. Apple relay accepted; equal-email merge refused.
   Native sign-in: raw nonce 16–128 visible ASCII characters hashed with
