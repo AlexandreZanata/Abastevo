@@ -224,7 +224,8 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
   report and person. An answer can also mark the report resolved. Closing is
   final and asks for a confirmation. When a command is refused because the
   report changed, the written answer and reason stay while an answer is still
-  possible.
+  possible. A command that fails after its report left the screen says which
+  report it was.
 - **BO-55** Answers, resolutions, closings and opened attachments are audited
   as `admin.helpdesk.reply`, `.resolve`, `.close` and `.file`. The panel states
   a fixed reason for an answer and for an opened attachment; for a resolution or

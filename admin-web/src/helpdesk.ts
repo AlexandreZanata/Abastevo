@@ -50,6 +50,8 @@ export class HelpdeskView {
   private fit: () => void = () => undefined;
   // How often the queue on screen gave the menu its number.
   private counted = 0;
+  // How often the page was left: a late failure says nothing after that.
+  private visits = 0;
   private readonly queue: PagedList<Summary>;
   private readonly commands = new Commands('helpdesk-detail-status', 'helpdesk-detail-error');
 
@@ -90,6 +92,7 @@ export class HelpdeskView {
   }
 
   leave(): void {
+    ++this.visits;
     this.close();
     this.queue.leave();
     node('helpdesk-count').textContent = '';
@@ -309,7 +312,7 @@ export class HelpdeskView {
       this.refuse('Escreva a resposta.');
       return;
     }
-    this.send(report.id, 'reply', { reason: ANSWERED, body, resolve }, resolve ? 'Resposta enviada e chamado marcado como resolvido.' : 'Resposta enviada.');
+    this.send(report, 'reply', { reason: ANSWERED, body, resolve }, resolve ? 'Resposta enviada e chamado marcado como resolvido.' : 'Resposta enviada.');
   }
 
   private change(report: Report, action: keyof typeof CHANGES, written: string): void {
@@ -320,16 +323,20 @@ export class HelpdeskView {
       return;
     }
     if (action === 'close' && !window.confirm(`Encerrar o chamado #${report.number}? Ele não recebe mais respostas e não reabre.`)) return;
-    this.send(report.id, action, { reason }, CHANGES[action].done);
+    this.send(report, action, { reason }, CHANGES[action].done);
   }
 
-  private send(id: string, action: string, body: object, done: string): void {
+  private send(report: Report, action: string, body: object, done: string): void {
+    const { id } = report;
     const path = `${REPORTS}/${encodeURIComponent(id)}/${action}`;
     const ticket = this.generation;
+    const visits = this.visits;
+    let failed: unknown;
     void this.commands.run(path, body, async (operation) => {
       try {
         await this.api.send(path, body, operation);
       } catch (failure) {
+        failed = failure;
         // The person closed it, or somebody answered first: show what is true
         // now, with what was written still there, then say why.
         if (failure instanceof ApiError && failure.status === 409) {
@@ -340,7 +347,18 @@ export class HelpdeskView {
         throw failure;
       }
       await this.follow(id, ticket, done);
-    }).then(() => this.reveal());
+    }).then(() => {
+      // Away from that report, the failure says which one it was.
+      if (failed !== undefined && !isUnauthorized(failed) && visits === this.visits && this.selected !== id) this.name(report.number, failed);
+      this.reveal();
+    });
+  }
+
+  private name(number: number, failure: unknown): void {
+    const line = node(this.selected === '' ? 'helpdesk-error' : 'helpdesk-detail-error');
+    node('helpdesk-detail-error').textContent = '';
+    line.textContent = `Chamado #${number}, envio não confirmado: ${errorMessage(failure)}`;
+    line.scrollIntoView({ block: 'nearest' });
   }
 
   private typed(id: string): HTMLTextAreaElement | null {
@@ -356,12 +374,31 @@ export class HelpdeskView {
     this.fit();
   }
 
-  // After the server decided: the queue and the report still on screen are read
-  // again. The answer carries no total (AdminHelpdeskDecided), so the menu takes
-  // it from the queue, or asks when the queue does not hold every waiting report.
+  // Written, ticked or opened in the report on screen: reading it again would
+  // lose that.
+  private used(): boolean {
+    const box = node('helpdesk-case');
+    return WRITTEN.some((name) => (this.typed(name)?.value ?? '') !== '')
+      || box.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked === true
+      || box.querySelector('img') !== null || box.querySelector('video') !== null;
+  }
+
+  // After the server decided: the queue is read again, and the report when it
+  // is still the one on screen, also if its row was clicked again meanwhile. A
+  // report opened again that way and already in use stays, and the
+  // confirmation is said above it. The answer carries no total
+  // (AdminHelpdeskDecided), so the menu takes it from the queue, or asks when
+  // the queue does not hold every waiting report.
   private async follow(id: string, ticket: number, done = ''): Promise<void> {
     const counted = this.counted;
-    if (ticket === this.generation) await Promise.all([this.queue.load(), this.open(id, done, true)]);
+    if (this.selected === id) {
+      if (ticket === this.generation || !this.used()) {
+        await Promise.all([this.queue.load(), this.open(id, done, true)]);
+      } else {
+        node('helpdesk-detail-status').textContent = done;
+        await this.queue.load();
+      }
+    }
     if (counted === this.counted) void this.recount();
   }
 

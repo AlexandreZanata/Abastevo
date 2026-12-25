@@ -683,6 +683,97 @@ test('a conflict that arrives after another report was opened writes nothing the
   assert.equal(input(page, 'helpdesk-reply').value, '');
 });
 
+// A reply held back until the test settles it, so the person can move meanwhile.
+const second = { ...summary, id: id(8), number: 13 };
+async function sending() {
+  const held = [];
+  let sent;
+  const page = await openReport(await open({
+    'GET reports': { items: [summary, second], next_cursor: '' },
+    [`GET reports/${second.id}`]: { ...report, ...second },
+    [openPath(picture)]: link(picture),
+    [DETAIL]: () => (sent === undefined ? report : { ...report, status: 'WAITING_USER', messages: [...report.messages, sent] }),
+    [REPLY]: () => new Promise((resolve, reject) => held.push({ resolve, reject })),
+  }));
+  input(page, 'helpdesk-reply').value = 'Atualize o aplicativo.';
+  page.detail.querySelector('input[type="checkbox"]').checked = true;
+  await press(page.detail, 'Enviar resposta');
+  const row = async (index) => {
+    page.list.querySelectorAll('button')[index].click();
+    await settle();
+  };
+  const answer = async (response) => {
+    if (response instanceof Response) held.shift().resolve(response);
+    else held.shift().reject(response);
+    await settle();
+  };
+  const accept = () => {
+    sent = { id: id(9), author: 'SUPPORT', actor: 'owner', body: 'Atualize o aplicativo.', created_at: at, files: [] };
+    return answer(jsonResponse(200, { id: summary.id, status: 'WAITING_USER' }));
+  };
+  const form = () => [input(page, 'helpdesk-reply').value, page.detail.querySelector('input[type="checkbox"]').checked];
+  return { page, row, answer, accept, form };
+}
+
+test('the report being answered is read again also when its row was clicked meanwhile', async () => {
+  const { page, row, accept, form } = await sending();
+  await row(0);
+  assert.deepEqual(form(), ['', false]);
+  await accept();
+  assert.equal(reportReads(page), 3);
+  assert.match(byClass(page.detail, 'hd-thread')[0].textContent, /Atualize o aplicativo\./);
+  assert.match(page.status(), /Resposta enviada/);
+  assert.equal(page.sent.length, 1);
+});
+
+test('a form written in after its row was clicked again stays, with the confirmation above it', async () => {
+  const { page, row, accept, form } = await sending();
+  await row(0);
+  input(page, 'helpdesk-reply').value = 'Outra linha.';
+  const box = input(page, 'helpdesk-reply');
+  await accept();
+  assert.equal(input(page, 'helpdesk-reply'), box, 'the field being typed in is not rebuilt');
+  assert.deepEqual(form(), ['Outra linha.', false]);
+  assert.match(page.status(), /Resposta enviada/);
+  assert.equal(page.sent.length, 1);
+});
+
+test('a box ticked or a file opened after the row was clicked again is not read away', async () => {
+  for (const use of [
+    (page) => { page.detail.querySelector('input[type="checkbox"]').checked = true; },
+    (page) => press(page.detail, 'Abrir imagem'),
+  ]) {
+    const { page, row, accept } = await sending();
+    await row(0);
+    await use(page);
+    const reads = reportReads(page);
+    await accept();
+    assert.equal(reportReads(page), reads);
+    assert.match(page.status(), /Resposta enviada/);
+  }
+});
+
+test('a failure that arrives under another report names its own', async () => {
+  for (const failure of [refusal(503, 'helpdesk.unavailable'), refusal(409, 'helpdesk.conflict'), new Error('offline')]) {
+    const { page, row, answer, form } = await sending();
+    await row(1);
+    await answer(failure);
+    assert.match(page.error(), /^Chamado #12, envio não confirmado: \S/);
+    assert.deepEqual(form(), ['', false], 'nothing of #12 is written under #13');
+    await row(0);
+    assert.deepEqual(form(), ['', false]);
+    assert.equal(page.error(), '');
+  }
+});
+
+test('a failure that arrives after going back is said on the queue', async () => {
+  const { page, answer } = await sending();
+  await press(page.detail, 'Voltar à fila');
+  await answer(refusal(503, 'helpdesk.unavailable'));
+  assert.match(page.byId('helpdesk-error').textContent, /^Chamado #12, envio não confirmado: Serviço indisponível/);
+  assert.equal(page.error(), '');
+});
+
 test('the menu has the page and the audit names what was done there', async () => {
   const html = renderShell(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8'));
   assert.match(html, /href="\/admin\/helpdesk\/"[^>]*>.*?Chamados.*?id="count-helpdesk"/s);
