@@ -740,6 +740,21 @@ func (im *Importer) CurrentRevision(ctx context.Context, surveyStart, surveyEnd 
 	return uuidString(rev), nil
 }
 
+// Sheet names the file that published prices come from. The zero Sheet means
+// that the week has none.
+type Sheet struct{ SourceURL, Checksum string }
+
+// CurrentSheet returns the file behind the published prices of a survey week.
+func (im *Importer) CurrentSheet(ctx context.Context, surveyStart, surveyEnd time.Time) (Sheet, error) {
+	row, err := official.New(im.pool).CurrentSheet(ctx, official.CurrentSheetParams{
+		SurveyStart: pgDate(surveyStart), SurveyEnd: pgDate(surveyEnd),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Sheet{}, nil
+	}
+	return Sheet{SourceURL: row.SourceUrl, Checksum: row.SourceChecksum}, err
+}
+
 // IsCurrentSheet reports whether the published prices of a survey week came from
 // the sheet with this checksum. One that waits for review or was replaced did not.
 func (im *Importer) IsCurrentSheet(ctx context.Context, surveyStart, surveyEnd time.Time, checksum string) (bool, error) {

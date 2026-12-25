@@ -15,7 +15,13 @@ Source of official observations: ANP. Source of canonical platform station IDs: 
 
 ## Weekly survey: finding the week
 
-- **B-BR-SOURCE-01.** The week that crosses the year may be in the folder of either year: ANP used the new one in 2024/2025 and 2025/2026, and the old one in 2023/2024. Discovery looks in the folder of the last day first, then in the one of the first day, and queues the week once.
+The [ANP page](../architecture/data-sources.md) says where the file of each week is. Discovery (`anp-discovery`, daily at 00:00 UTC) reads it once per run, up to 4 MiB, and queues one `anp-import` per week and content.
+
+- **B-BR-SOURCE-01.** The week that crosses the year may be in the folder of either year: ANP used the new one in 2024/2025 and 2025/2026, and the old one in 2023/2024. Without a link on the page, discovery looks in the folder of the last day first, then in the one of the first day, and queues the week once.
+- **B-BR-SOURCE-02.** The station file of a week is the XLSX that the page links under the header of that week, whatever its name, inside the survey folder of the [contract](../../contracts/testdata/anp-source/source-v1.json). The weekly summary is never taken for it. Nothing outside that folder is asked for. The import still checks the columns and the date of each row, so a wrong link publishes nothing.
+- **B-BR-SOURCE-03.** When the page cannot be read, or links no usable file for a week, the two usual names are tried and nothing else.
+- **B-BR-SOURCE-04.** Each run looks at the current and the previous week, for corrections, and at every other of the last five weeks that is not published yet. The same bytes under another address are not a correction.
+- **B-BR-SOURCE-05.** What is not certain is held: the last good week stays, and the job fails with one fixed code and one sentence per problem ([what to do](../operations/anp-source-drift.md#codes)). A published week waits for nothing: when the page links a second, different file for it, the published one stays and the log says so (`official.second-station-file`), while the last `-N` correction of a dated name enters. The survey is late when its newest week ended more than 11 days ago. A week that ANP skipped is one line in the log (`official.survey-gap`), not a failure.
 
 ## Geolocation plan
 

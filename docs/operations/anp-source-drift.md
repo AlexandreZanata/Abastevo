@@ -7,9 +7,10 @@ no redirect, after the file names had changed from ISO dates
 (`revendas_lpc_2026-10-04_2026-10-10.xlsx`) to underscore dates
 (`revendas_lpc_2026_10_11-2026_10_17.xlsx`); by 2026-12-07 ANP moved the
 survey back to `.../precos/` and `.../arquivos-precos/` began answering 404.
-Whenever the root or file names drift without a contract update, the Android
-app can no longer list weeks, and the worker's discovery job stops finding
-new weeks.
+Whenever the root drifts without a contract update, the Android app can no
+longer list weeks, and the worker's discovery job stops finding new weeks. A
+new file name alone stops only the app: the worker follows the links of the
+page ([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)).
 
 ## What guards it
 
@@ -19,18 +20,19 @@ new weeks.
 | App contract test | `data/.../AnpSourceContractTest.kt` | `AnpEndpoints` and `AnpPriceTableUrlParser` must match the contract. |
 | Worker contract test | `backend/.../official/adapters/jobs/source_contract_test.go` | `source.ANP*`, the allowlist and the discovery file names must match. |
 | Daily canary | [`.github/workflows/anp-source-canary.yml`](../../.github/workflows/anp-source-canary.yml), `scripts/anp-source-canary.py` | Opens (or updates) one `ANP source drift` issue and closes it when the source matches again. |
-| Worker drift error | `jobs.Discovery.MissingWeekGrace` (3 days) | The newest week ended more than 3 days ago is missing under every admitted station file name, in the folder of the year of its first and of its last day: `anp-discovery` fails with `ErrSourceDrift`, retries and goes dead, which raises `jobs_dead`; the scheduled evaluator pushes it to the operator ([monitoring](monitoring.md)). |
+| Worker drift error | `anp-discovery` (`ErrSourceDrift`) | The job fails with a [code](#codes), retries and goes dead, which raises `jobs_dead`; the scheduled evaluator pushes it to the operator ([monitoring](monitoring.md)). |
 | App resilience | `ResolveDeviceLocationUseCase` | Picking a city when no week is imported returns `SelectionRejected` and opens the manual picker; it never crashes. |
 
 The canary checks the following:
 
 - the listing answers 200;
 - every survey link sits under `files_base`;
-- the newest week is at most 14 days old;
+- the newest week ended at most 11 days ago, the limit of the worker too;
 - the newest week has the `dd/mm/yyyy a dd/mm/yyyy` header the app groups by;
 - the newest week has a summary workbook (the app reads it; the worker
   imports station workbooks only);
-- the worker probes the newest station file name;
+- the worker finds the newest station file: linked under its week header, or
+  under one of the two names that it tries without the page;
 - the newest station file itself answers.
 
 Fetches retry transient failures (network errors, timeouts, HTTP
@@ -38,6 +40,38 @@ Fetches retry transient failures (network errors, timeouts, HTTP
 exits `3` and the workflow fails without opening, commenting or closing
 the drift issue: an unreachable runner proves nothing about the source.
 A definitive HTTP answer (e.g. 404) is still drift (exit `1`).
+
+## Codes
+
+`last_error` of a dead `anp-discovery` job has one part per problem: the week,
+the code, a sentence and the address or dates. The published prices stay as
+they are in every case, and the weeks without a problem were queued.
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `unknown-address` | ANP links or redirects the file to an address outside the contract. Nothing was asked there. | Check in a browser that the address is ANP's, then follow [When it fires](#when-it-fires). |
+| `unreadable-format` | The link is not an XLSX workbook. | Look for the XLSX of the week on the page. The other forms need a release. |
+| `no-week-links` | The page answered without the files of any week, as a maintenance page does. The usual names were tried. | Open the page. If it is right in a browser, its layout changed and `source.Weeks` needs a release. |
+| `source-gone` | The page cannot be read and the week, more than 3 days over, is under none of the usual names. | Open the page; if it moved, follow [When it fires](#when-it-fires). |
+| `survey-late` | The newest week ended more than 11 days ago. | Look for a notice of ANP. The last week stays with its dates. |
+| `period-changed` | The header of the week is not Sunday to Saturday, and no file has the dates of the week in its name. | If it is a typing error, [queue the file](#queue-one-file). If ANP changed the period, it needs a release. |
+| `two-station-files` | Different files under one week. The last `-N` correction of a dated name is taken alone; any other pair waits. | Open both and [queue the right one](#queue-one-file); it is followed from then on. |
+| `file-missing` | The page links a file that answers 404, more than 3 days after the week. | Wait for ANP, or look for the file in the other year folder. |
+
+`official.listing-unreadable` in the worker log says that a run went without the
+page. It is not a problem while the week is found.
+
+### Queue one file
+
+After a look at the file, queue it for its week. The address must be inside
+`files_base`; the import refuses the rows of other days.
+
+```sql
+INSERT INTO job_queue (id, kind, payload, dedupe_key, max_attempts)
+VALUES (gen_random_uuid(), 'anp-import',
+        '{"version":1,"source_url":"<address>","etag":"","survey_start":"<Sunday>","survey_end":"<Saturday>"}',
+        'anp-import-by-hand:' || now()::text, 3);
+```
 
 ## When it fires
 
@@ -59,9 +93,9 @@ A definitive HTTP answer (e.g. 404) is still drift (exit `1`).
    the old root.
 4. Ship one PR. The deploy agent rolls out the worker. Installed apps keep the
    compiled endpoints, so publish a Play release too.
-5. Catch up on missed weeks. The next daily run (00:00 UTC) probes the
-   current and the previous week. For an older week, enqueue a bounded
-   correction sweep of up to five weeks on the staging database:
+5. Catch up on missed weeks. The next daily run (00:00 UTC) looks for every
+   week of the last five that is not published. To run it at once, and to look
+   for corrections of all five:
 
    ```sql
    INSERT INTO job_queue (id, kind, payload, dedupe_key)

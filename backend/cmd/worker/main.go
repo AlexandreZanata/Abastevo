@@ -692,8 +692,11 @@ func run() error {
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
+			ListingURL:  source.ANPListingURL,
 			ListingBase: source.ANPFilesBase,
 			Enqueue:     enqueueOfficialImport(raw),
+			Published:   importer.CurrentSheet,
+			Warn:        logger.Warn,
 			// ANP has published as late as the Tuesday after a survey week;
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,

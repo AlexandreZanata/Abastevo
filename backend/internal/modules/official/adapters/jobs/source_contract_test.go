@@ -22,7 +22,8 @@ type anpSourceContract struct {
 	RetiredRoots  []struct {
 		Root string `json:"root"`
 	} `json:"retired_roots"`
-	FileNames []struct {
+	MaxLatestWeekAgeDays int `json:"max_latest_week_age_days"`
+	FileNames            []struct {
 		ID              string `json:"id"`
 		Year            string `json:"year"`
 		File            string `json:"file"`

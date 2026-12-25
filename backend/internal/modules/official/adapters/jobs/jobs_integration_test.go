@@ -6,6 +6,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -239,6 +241,30 @@ func TestDiscoveryEnqueuesChangedOnly(t *testing.T) {
 	}
 	if got := WeekStart(time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)).Format("2006-01-02"); got != "2026-09-27" {
 		t.Errorf("week start = %s", got)
+	}
+}
+
+// The database says which weeks are published and from which file.
+func TestDiscoveryReadsThePublishedWeeks(t *testing.T) {
+	pool := freshPool(t)
+	seedStations(t, pool)
+	body := fixtureWorkbook(t)
+	srv := fixtureServer(t, "2026-09-27_2026-10-03", body)
+	imp := importHandler(t, pool, loopbackEntries(t, srv.URL))
+	fileURL := srv.URL + "/arquivos-lpc/2026/revendas_lpc_2026-09-27_2026-10-03.xlsx"
+	raw, _ := json.Marshal(ImportPayload{Version: 1, SourceURL: fileURL, SurveyStart: "2026-09-27", SurveyEnd: "2026-10-03"})
+	if err := imp.Handle(t.Context(), jobs.Job{Payload: raw}); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(body)
+	want := officialadapters.Sheet{SourceURL: fileURL, Checksum: "sha256:" + hex.EncodeToString(sum[:])}
+	week := weekOf(time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC))
+	if got, err := imp.Import.CurrentSheet(t.Context(), week.start, week.end); err != nil || got != want {
+		t.Errorf("published week = %+v, %v, want %+v", got, err, want)
+	}
+	next := weekOf(week.end.AddDate(0, 0, 1))
+	if got, err := imp.Import.CurrentSheet(t.Context(), next.start, next.end); err != nil || got != (officialadapters.Sheet{}) {
+		t.Errorf("week without prices = %+v, %v", got, err)
 	}
 }
 

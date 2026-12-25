@@ -21,6 +21,7 @@ type discoveryServer struct {
 	mu       sync.Mutex
 	bodies   map[string]string
 	statuses map[string]int
+	moved    map[string]string
 	requests []string
 }
 
@@ -36,6 +37,10 @@ func (s *discoveryServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests = append(s.requests, r.URL.Path)
+	if target, ok := s.moved[r.URL.Path]; ok {
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+		return
+	}
 	if code, ok := s.statuses[r.URL.Path]; ok {
 		w.WriteHeader(code)
 		return
@@ -58,6 +63,12 @@ func (s *discoveryServer) set(path, body string) {
 		s.bodies = map[string]string{}
 	}
 	s.bodies[path] = body
+}
+
+func (s *discoveryServer) redirect(path, target string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.moved = map[string]string{path: target}
 }
 
 func (s *discoveryServer) requested(path string) bool {
@@ -84,6 +95,8 @@ func discoveryFetcher(t *testing.T, raw string) *source.Fetcher {
 	allow := []source.Entry{
 		{ID: "detail", Host: u.Hostname(), PathPrefix: "/arquivos-lpc/", Kind: source.KindStationDetail, FileGlob: "revendas_lpc_*.xlsx", Ports: []int{port}},
 		{ID: "summary", Host: u.Hostname(), PathPrefix: "/arquivos-lpc/", Kind: source.KindWeeklySummary, FileGlob: "resumo_semanal_lpc_*.xlsx", Ports: []int{port}},
+		{ID: "page", Host: u.Hostname(), PathPrefix: "/", Kind: source.KindListing, Ports: []int{port}},
+		{ID: "listed", Host: u.Hostname(), PathPrefix: "/arquivos-lpc/", Kind: source.KindListedWorkbook, FileGlob: "*.xlsx", Ports: []int{port}},
 	}
 	f := source.NewFetcher(allow)
 	f.Timeout = 5 * time.Second
