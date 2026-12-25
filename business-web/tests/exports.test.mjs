@@ -176,3 +176,13 @@ test('a valid large export may exceed the regular JSON limit only on the audited
   const got=await api.privateExport(org,id,new AbortController().signal);
   assert.equal(got.sha256,payload.sha256);
 });
+test('a package above the limit does not suggest filters, which its format refuses',async()=>{
+  const failed=(kind,parameters={})=>({...queued,kind,state:'FAILED',attempts:1,failed_at:at,failure_code:'EXPORT_TOO_LARGE',parameters,
+    parameters_digest:sha(JSON.stringify(['orgexport.parameters.v1',org,kind,JSON.stringify(parameters)]))});
+  assert.throws(()=>parameters('org.full_export.zip',{period_start:'2026-11-01',period_end:'2026-11-30'}),{kind:'invalid'});
+  const {r}=fixture(()=>({items:[failed('org.full_export.zip'),{...failed('fleet.meter_reading_list.csv'),export_id:uuid(91)}],next_cursor:''}));
+  await r.list(); assert.equal(r.state.jobs.length,2);
+  const [whole,readings]=r.state.jobs.map(job=>job.failure);
+  assert.match(whole,/excedeu o limite/); assert.doesNotMatch(whole,/reduza|use filtros/i);
+  assert.match(readings,/use filtros/);
+});

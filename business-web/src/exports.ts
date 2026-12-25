@@ -25,6 +25,12 @@ export const FAILURES = {
   EXPORT_FORMAT_UNAVAILABLE: 'Esse formato está indisponível.',
   EXPORT_ATTEMPTS_EXHAUSTED: 'O servidor esgotou as tentativas de geração.',
 };
+// These formats take no parameter, so their limit cannot be avoided with one.
+const UNFILTERED: Format[] = ['rpt.trip_logbook.pdf', 'rpt.fueling_statement.pdf', 'org.full_export.zip'];
+function failure(kind: Format, code: unknown): string {
+  if (code === 'EXPORT_TOO_LARGE' && UNFILTERED.includes(kind)) return 'O arquivo excedeu o limite. Este formato não aceita período nem filtros.';
+  return known(FAILURES, code) ? FAILURES[code] : '';
+}
 export const EMPLOYEES = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', TERMINATED: 'Desligado' };
 export const READINGS = { VALID: 'Válida', SUSPECT: 'Suspeita', VOIDED: 'Anulada' };
 export const METERS = { ODOMETER: 'Hodômetro', HOUR_METER: 'Horímetro' };
@@ -141,7 +147,7 @@ async function job(raw: unknown, org: string) {
     check(['sha256','row_count','byte_count','media_type','ready_at','expires_at'].every(key => v[key] === null));
   }
   return { id: v.export_id, kind: v.kind, state: v.state, requested: v.requested_at, attempts: v.attempts, max: v.max_attempts,
-    failure: known(FAILURES, v.failure_code) ? FAILURES[v.failure_code] : '', params, file };
+    failure: failure(v.kind, v.failure_code), params, file };
 }
 type Job = Awaited<ReturnType<typeof job>>;
 async function verifyFile(job: Job, raw: Json): Promise<Blob> {

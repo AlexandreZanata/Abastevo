@@ -1164,9 +1164,11 @@ capability/state, issuer rights and employee again in the committing transaction
 Decline grants nothing. Existing live membership refuses with ALREADY_MEMBER without
 consuming the invitation. Unknown/expired/replaced/revoked/used/context-invalid tokens
 share TOKEN_INVALID. Five wrong secrets revoke a pending invitation and retain a notice;
-unknown locators have durable keyed account, browser-session and client network budgets
-of ten/hour; the client address is resolved through the trusted-proxy allowlist, never
-the proxy socket. No raw token or network address enters persistence or logs.
+unknown locators and wrong secrets share durable keyed account, browser-session and client
+network budgets of ten/hour and answer alike before and after them, while a right secret
+neither spends nor needs them; the client address is resolved through the trusted-proxy
+allowlist, never the proxy socket. No raw token or network address enters persistence or
+logs.
 
 - **B-BR-EMP-77 — Confirm privileged admission before granting access.** Any grant other
 than DRIVER or OPERATIONS_STAFF, or the organization's optional
@@ -1186,7 +1188,7 @@ account previews a valid code, accepts the returned notice/digest or explicitly
 declines. DRIVER SELF activates immediately unless confirmation is required; privileged
 acceptance remains INVITED until a fresh manager confirms the account alias. The same
 personal operation returns its original result; other callers/operations cannot reuse
-the token. Exercise wrong-secret lockout, unknown-locator budgets, stale issuer/proof,
+the token. Exercise wrong-secret lockout, failed-attempt budgets, stale issuer/proof,
 source reduction, confirmation equality deadline, simultaneous acceptance/confirmation
 and deferred failure with real PostGIS. A failure exposes no organization details and
 commits no provisional access.
@@ -9609,7 +9611,7 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-582 — Bounded findings detection and reprocessing (`EMP-FIND-001..003/005`).** Thresholded detectors (`FT-001..006`) enforce bounded configuration ranges, create at most one open finding per `(finding_type, subject_key, method_version)`, and reprocessing runs (`org_finding_runs`) supersede only undecided findings (`SUPERSEDED`) while leaving terminal decisions intact.
 - **B-BR-EMP-583 — Findings workflow & self-resolve separation (`EMP-FIND-004`).** Finding authors cannot take or decide their own findings (`409 SELF_APPROVAL`); decided findings (`CONFIRMED`, `EXPLAINED`, `FALSE_POSITIVE`) require justification and reject subsequent mutations (`409 FINDING_CLOSED`).
 - **B-BR-EMP-584 — Recurring/fine costs, payable statements & accounting views (`EMP-EXP-007`, `EMP-FIN-005/006`).** Records recurring/fine obligations (`INTERNAL_STOCK_DISPENSE`/`WORK_ORDER`/`FINE_OR_RECURRING`), groups payables into statements (`CARD_STATEMENT`, `SUPPLIER_INVOICE`), and exports separate `COMPETENCE` and `CASH` accounting CSVs (`fin.accounting_competence.csv`, `fin.accounting_cash.csv`).
-- **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`).
+- **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`). The logbook lists the 200 most recent `COMPLETED` trips with an approval recorded at or before `as_of`; an amendment that is not approved keeps the trip (BR-AMD-002). Every page carries the BR-RPT-015 notice, and a report takes as many pages as its lines need. The complete package streams every audit event recorded at or before `as_of`, oldest first; tanks, work orders and findings keep no history, so they are the state at `generated_at`. The manifest states the `content_basis` of each table, and a package above a ceiling is refused whole, never shortened. The logbook, the statement and the package take no filter: any parameter is `VALIDATION_FAILED`.
 - **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates.
 - **B-BR-EMP-587 — Voluntary fueling price publication (`EMP-PUB-002`).** Opt-in publication writes strictly an allowlisted station/product/unit/price/condition record into `org_voluntary_price_publications` with zero leakage of internal contracts or documents.
 - **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history.
@@ -11315,8 +11317,8 @@ operator path; it does not enable anything by itself.
   trip logbook and fueling statement; weekly or monthly. A schedule is due on
   Monday, or on day 1, at 06:00 in the company time zone. The period summary
   covers the last complete week (Monday to Sunday) or calendar month. The
-  logbook and the statement take no period: they carry the most recent records at
-  the moment they are produced.
+  logbook and the statement take no period: they carry the most recent approved
+  records at the moment they are requested.
 - **B-BR-EMP-858 — Who manages a schedule.** Creating one needs `rpt.export.run`
   and the read permission of the report, both for the whole company; the creator
   owns it. It has 1 to 10 recipients, active members who hold the same rights

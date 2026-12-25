@@ -12,9 +12,9 @@ const help: Record<Format, string> = {
   'fin.accounting_competence.csv': 'CSV de despesas aprovadas no período por competência. Informe as duas datas.',
   'fin.accounting_cash.csv': 'CSV de despesas aprovadas no período por caixa. Informe as duas datas.',
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
-  'rpt.trip_logbook.pdf': 'PDF com as 200 viagens mais recentes, quando disponíveis.',
+  'rpt.trip_logbook.pdf': 'PDF com até 200 viagens recentes, concluídas e aprovadas.',
   'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
-  'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e até 1.000 eventos de auditoria.',
+  'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
 };
 const all = (choices: Record<string, string>) => ({ '': 'Todos', ...choices });
