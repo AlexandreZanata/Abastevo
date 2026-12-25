@@ -2,8 +2,9 @@
 
 ## Current deployment
 
-- **Host:** one VPS (shared with unrelated services that must never be
-  touched, including their share of the host's anonymous GitHub API quota;
+- **Hosts:** a primary and a follower ([two servers](two-servers.md)). Visitors
+  enter by both. The first one is a VPS shared with unrelated services (that must
+  never be touched, including their share of the host's anonymous GitHub API quota;
   see the [deploy agent](../../infra/deploy/agent/README.md#github-api-quota)).
   Abastevo runs isolated in k3s, namespace `abastevo-temp`, with NodePorts
   bound to `127.0.0.1` only. The VPS has 4 vCPUs, 16 GB of RAM and a 200 GB
@@ -13,7 +14,7 @@
   A [host check](../../infra/deploy/agent/README.md#host-check) pushes host,
   timer, sync and backup problems to the operator every 10 minutes; daily
   verified backups stay on the host ([backup](backup.md#staging-host-k3s)).
-- **Edge:** Cloudflare (proxied, Full TLS) → host Caddy, which imports one
+- **Edge:** Cloudflare ([adopted configuration](cloudflare.md)) → host Caddy, which imports one
   Abastevo site file and serves `abastevo.com.br` (landing, portal, forum),
   `www.` (redirect), `api.` (`/v1`, `/health`) and `admin.` (the admin panel
   under `/admin/` plus its same-origin `/v1`). `/v1/admin/*` answers only on
@@ -47,6 +48,7 @@
 | Backups | [backup.md](backup.md) |
 | Restore and recovery | [recovery.md](recovery.md) |
 | Monitoring, host check and outside check | [monitoring.md](monitoring.md) |
+| Cloudflare: DNS, cache rules, TLS settings as adopted | [cloudflare.md](cloudflare.md) |
 | Edge cache | [edge-cache.md](edge-cache.md) |
 | Capacity, database settings and scaling order | [capacity.md](capacity.md) |
 | Many people at once: signs, steps and what never to do | [overload.md](overload.md) |
