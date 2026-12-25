@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	privacydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 )
@@ -260,6 +261,7 @@ func TestConsentErrorMappings(t *testing.T) {
 		{"stale revision", privacydomain.ErrStaleConsent, http.StatusConflict, "privacy.stale-revision"},
 		{"divergent retry", privacydomain.ErrConflict, http.StatusConflict, "privacy.conflict"},
 		{"invalid", privacydomain.ErrInvalidRequest, http.StatusBadRequest, "privacy.invalid"},
+		{"erased contributor", identitydomain.ErrContributorErased, http.StatusUnauthorized, "privacy.auth-required"},
 		{"storage failure", errors.New("synthetic-private-storage-failure"), http.StatusServiceUnavailable, "privacy.unavailable"},
 	} {
 		w := serveConsent(t, mk(tc.err, tc.err), http.MethodPost, "/v1/privacy/training-consent/grant",

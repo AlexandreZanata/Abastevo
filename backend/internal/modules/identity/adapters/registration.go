@@ -278,7 +278,8 @@ func (r *Registrar) ContributorForAttributionTx(ctx context.Context, tx pgx.Tx, 
 
 // AttributionToken resolves a contributor to its stable random token,
 // minting it once on first use. Observations carry the token, never the
-// contributor UUID, so public content cannot pivot to identity rows.
+// contributor UUID, so public content cannot pivot to identity rows. An erased
+// contributor has none and gets domain.ErrContributorErased.
 func (r *Registrar) AttributionToken(ctx context.Context, contributorID string) (string, error) {
 	uid, err := mustUUID(contributorID)
 	if err != nil {
@@ -305,6 +306,9 @@ func (r *Registrar) AttributionToken(ctx context.Context, contributorID string) 
 		after, rerr := q.GetAttributionToken(ctx, uid)
 		if rerr != nil {
 			return "", rerr
+		}
+		if after.String == "" {
+			return "", domain.ErrContributorErased
 		}
 		return after.String, nil
 	}

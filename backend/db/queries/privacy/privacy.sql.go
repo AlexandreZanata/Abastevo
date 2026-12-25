@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deletionReference = `-- name: DeletionReference :one
+SELECT contributor_ref FROM privacy_requests
+WHERE contributor_id = $1 AND type = 'DELETION'
+ORDER BY requested_at, id
+LIMIT 1
+`
+
+func (q *Queries) DeletionReference(ctx context.Context, contributorID string) (string, error) {
+	row := q.db.QueryRow(ctx, deletionReference, contributorID)
+	var contributor_ref string
+	err := row.Scan(&contributor_ref)
+	return contributor_ref, err
+}
+
 const erasedIdentities = `-- name: ErasedIdentities :many
 SELECT contributor_id, max(completed_at)::timestamptz AS erased_at
 FROM privacy_requests

@@ -486,3 +486,33 @@ func TestAttributionTokenSurvivesRotation(t *testing.T) {
 		t.Fatalf("token changed across rotation: %q -> %q (%v)", before, after, err)
 	}
 }
+
+// An erased contributor has no attribution token and never gets another one. A
+// blocked contributor still does: its export and erasure need the token.
+func TestAttributionTokenOfAnErasedContributorIsRefused(t *testing.T) {
+	pool := freshRotationPool(t)
+	ctx := t.Context()
+	reg := NewRegistrar(pool)
+	_, _, erased := enrollKey(t, pool)
+	if _, err := reg.AttributionToken(ctx, erased.ContributorID); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, _, err := reg.DeleteContributor(ctx, erased.ContributorID); err != nil || !deleted {
+		t.Fatal(deleted, err)
+	}
+	if token, err := reg.AttributionToken(ctx, erased.ContributorID); token != "" || !errors.Is(err, domain.ErrContributorErased) {
+		t.Errorf("token = %q, %v, want the refusal", token, err)
+	}
+	var cleared bool
+	if err := pool.QueryRow(ctx, `SELECT attribution_token IS NULL FROM identity_contributors WHERE id=$1`, erased.ContributorID).Scan(&cleared); err != nil || !cleared {
+		t.Errorf("the erased contributor holds a token again (%v)", err)
+	}
+
+	_, _, blocked := enrollKey(t, pool)
+	if _, err := pool.Exec(ctx, `UPDATE identity_contributors SET status='blocked' WHERE id=$1`, blocked.ContributorID); err != nil {
+		t.Fatal(err)
+	}
+	if token, err := reg.AttributionToken(ctx, blocked.ContributorID); token == "" || err != nil {
+		t.Errorf("blocked contributor: token = %q, %v", token, err)
+	}
+}

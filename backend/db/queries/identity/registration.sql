@@ -50,10 +50,11 @@ SELECT attribution_token FROM identity_contributors WHERE id = @id;
 SELECT id FROM identity_contributors
 WHERE attribution_token = @token AND status <> 'deleted';
 
+-- An erased contributor never gets another token.
 -- name: SetAttributionToken :execrows
 UPDATE identity_contributors
 SET attribution_token = @token
-WHERE id = @id AND attribution_token IS NULL;
+WHERE id = @id AND attribution_token IS NULL AND status <> 'deleted';
 
 -- name: RevokeKey :execrows
 UPDATE identity_keys

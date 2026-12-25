@@ -472,3 +472,13 @@ func (f *fakeEraseStore) FindDeletion(_ context.Context, contributorID, submissi
 	}
 	return domain.Request{}, false, nil
 }
+
+func (f *fakeEraseStore) DeletionReference(_ context.Context, contributorID string) (string, bool, error) {
+	var first domain.Request
+	for _, r := range f.requests {
+		if r.ContributorID == contributorID && r.Type == domain.TypeDeletion && (first.ID == "" || r.RequestedAt.Before(first.RequestedAt)) {
+			first = r
+		}
+	}
+	return first.ContributorRef, first.ID != "", nil
+}

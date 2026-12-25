@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 )
 
@@ -18,6 +19,9 @@ type EraseStore interface {
 	RequestDeletion(ctx context.Context, r domain.Request, reason string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (id string, replayed bool, err error)
 	Get(ctx context.Context, id string) (domain.Request, error)
 	FindDeletion(ctx context.Context, contributorID, submissionID string) (domain.Request, bool, error)
+	// DeletionReference is the owner reference of the first deletion asked for
+	// the contributor, if there is one.
+	DeletionReference(ctx context.Context, contributorID string) (ref string, found bool, err error)
 	CompleteDeletionRequest(ctx context.Context, id string, at time.Time) error
 	FailExport(ctx context.Context, id string, at time.Time) error
 	RecordLedger(ctx context.Context, e domain.LedgerEntry) (string, bool, error)
@@ -98,15 +102,15 @@ func RequestDeletion(ctx context.Context, p ErasePorts, contributorID string, dt
 		}
 		return RequestDeletionResult{RequestID: existing.ID, Replayed: true}, nil
 	}
-	token, err := p.Attribution(ctx, contributorID)
-	if err != nil {
-		return RequestDeletionResult{}, err
-	}
 	now := time.Now()
 	if p.Clock != nil {
 		now = p.Clock()
 	}
 	id, err := p.NewID()
+	if err != nil {
+		return RequestDeletionResult{}, err
+	}
+	token, err := deletionReference(ctx, p, contributorID, id)
 	if err != nil {
 		return RequestDeletionResult{}, err
 	}
@@ -126,6 +130,21 @@ func RequestDeletion(ctx context.Context, p ErasePorts, contributorID string, dt
 		return RequestDeletionResult{}, err
 	}
 	return RequestDeletionResult{RequestID: storedID, Replayed: replayed}, nil
+}
+
+// deletionReference is the owner reference a new deletion runs under: the one of
+// the first deletion, else the attribution token. An erased contributor whose
+// receipts no longer name it has no rows left, and runs under a value of its own
+// that matches none.
+func deletionReference(ctx context.Context, p ErasePorts, contributorID, requestID string) (string, error) {
+	if ref, found, err := p.Store.DeletionReference(ctx, contributorID); err != nil || found {
+		return ref, err
+	}
+	token, err := p.Attribution(ctx, contributorID)
+	if errors.Is(err, identitydomain.ErrContributorErased) {
+		return "unresolved-" + strings.ReplaceAll(requestID, "-", ""), nil
+	}
+	return token, err
 }
 
 // EraseDTO carries one erasure intent: the reviewed reason plus a

@@ -414,6 +414,16 @@ func (s *Store) FindDeletion(ctx context.Context, contributorID, submissionID st
 	return req, err == nil, err
 }
 
+// DeletionReference returns the owner reference of the first deletion asked for
+// a contributor.
+func (s *Store) DeletionReference(ctx context.Context, contributorID string) (string, bool, error) {
+	ref, err := dbprivacy.New(s.pool).DeletionReference(ctx, contributorID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return ref, err == nil, err
+}
+
 // ErasedIdentities pages, by identity, those whose every deletion ended since
 // the rule and before the cutoff. An empty after starts at the first one.
 func (s *Store) ErasedIdentities(ctx context.Context, ruleSince, before time.Time, after string, limit int) ([]privacyapp.ErasedIdentity, error) {
