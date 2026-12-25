@@ -250,6 +250,28 @@ func (q *Queries) PurgeBindingHistory(ctx context.Context, arg PurgeBindingHisto
 	return result.RowsAffected(), nil
 }
 
+const purgeErasedIdentityDevices = `-- name: PurgeErasedIdentityDevices :execrows
+DELETE FROM cloud_devices WHERE id IN (
+ SELECT d.id FROM cloud_devices d WHERE d.contributor_id::text = ANY($1::text[])
+ ORDER BY d.created_at, d.id LIMIT $2
+)
+`
+
+type PurgeErasedIdentityDevicesParams struct {
+	ContributorIds []string `json:"contributor_ids"`
+	BatchSize      int32    `json:"batch_size"`
+}
+
+// A cloud device names the account and the identity that synced. The keys of an
+// erased identity are revoked, so no request can use its devices any more.
+func (q *Queries) PurgeErasedIdentityDevices(ctx context.Context, arg PurgeErasedIdentityDevicesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeErasedIdentityDevices, arg.ContributorIds, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeErasureIntents = `-- name: PurgeErasureIntents :execrows
 DELETE FROM account_erasure_intents
 WHERE contributor_id = ANY($1::text[]) AND completed_at < $2::timestamptz

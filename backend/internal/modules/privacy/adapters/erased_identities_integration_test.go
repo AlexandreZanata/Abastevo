@@ -45,7 +45,7 @@ func forgetErased(t *testing.T, pool *pgxpool.Pool, now time.Time) int64 {
 func historyOf(t *testing.T, pool *pgxpool.Pool, id string) map[string]int {
 	t.Helper()
 	left := map[string]int{}
-	for _, table := range []string{"account_binding_audit", "account_erasure_intents", "account_erasure_requests", "privacy_requests"} {
+	for _, table := range []string{"account_binding_audit", "account_erasure_intents", "account_erasure_requests", "cloud_devices", "privacy_requests"} {
 		var n int
 		if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM `+table+` r WHERE strpos(to_jsonb(r)::text,$1)>0`, id).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -102,7 +102,7 @@ INSERT INTO privacy_requests (id, contributor_id, contributor_ref, client_submis
 	if purged := forgetErased(t, pool, time.Now()); purged != 1 {
 		t.Fatalf("purged %d, want the receipt of the other identity", purged)
 	}
-	if left := historyOf(t, pool, identity); !maps.Equal(left, map[string]int{"account_binding_audit": 3}) {
+	if left := historyOf(t, pool, identity); !maps.Equal(left, map[string]int{"account_binding_audit": 3, "cloud_devices": 1}) {
 		t.Errorf("history of the identity in use: %v", left)
 	}
 	_, raw := buildExport(t, exportPorts(pool), second)
@@ -160,7 +160,7 @@ UPDATE account_binding_audit SET occurred_at = '{T}'::timestamptz - interval '10
 	erase(first, erased)
 
 	forgetErased(t, pool, erased.AddDate(0, 0, 35))
-	whole := map[string]int{"account_binding_audit": 3, "account_erasure_intents": 1, "privacy_requests": 1}
+	whole := map[string]int{"account_binding_audit": 3, "account_erasure_intents": 1, "cloud_devices": 1, "privacy_requests": 1}
 	if left := historyOf(t, pool, identity); !maps.Equal(left, whole) {
 		t.Fatalf("35 days are not over: %v", left)
 	}

@@ -77,6 +77,14 @@ DELETE FROM account_binding_audit WHERE id IN (
  ORDER BY h.occurred_at, h.id LIMIT @batch_size
 );
 
+-- A cloud device names the account and the identity that synced. The keys of an
+-- erased identity are revoked, so no request can use its devices any more.
+-- name: PurgeErasedIdentityDevices :execrows
+DELETE FROM cloud_devices WHERE id IN (
+ SELECT d.id FROM cloud_devices d WHERE d.contributor_id::text = ANY(@contributor_ids::text[])
+ ORDER BY d.created_at, d.id LIMIT @batch_size
+);
+
 -- name: PurgeErasureIntents :execrows
 DELETE FROM account_erasure_intents
 WHERE contributor_id = ANY(@contributor_ids::text[]) AND completed_at < @before::timestamptz;

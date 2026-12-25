@@ -66,9 +66,14 @@ days (one backup horizon) after the erasure:
 
 - An identity is due when every deletion request for it is complete and the last
   one ended more than 35 days ago. A failed, open or recent one keeps everything.
-- Its binding history and its completed erasure intents are deleted. Then its
+- Its binding history, its cloud devices and its completed erasure intents are
+  deleted. A cloud device names the account and the identity that synced, and no
+  request can use it once the keys of the identity are revoked. Then its
   deletion requests lose the identity, the attribution token and the submission
   ID, which names the account; the receipt itself stays under its own ID.
+- Not covered: when a member enrolled a phone in an organization, the command
+  receipt names the account and the key of the phone. It is immutable and stays
+  as the accountability record of that organization (B-BR-EMP-170, EDR-123).
 - The request of an account deletion goes 35 days after it was completed, once no
   intent of it is left. The daily survivor count reports
   `completed_since_rule` only while the request is kept.

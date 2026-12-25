@@ -119,7 +119,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.claim_declarations TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.claim_proofs TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.cloud_changes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_device_revocations TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_devices TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.cloud_devices TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.cloud_erased_ids TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.cloud_operations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_records TO :"runtime_role";

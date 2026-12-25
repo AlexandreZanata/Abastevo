@@ -143,6 +143,39 @@ func TestForgetErasedIdentities(t *testing.T) {
 	}
 }
 
+// A cloud device names the account and the identity that synced, so it leaves
+// with the history of the identity, whoever held it. That also frees the expired
+// session it kept. The devices of every other identity stay.
+func TestForgetErasedIdentitiesRemovesTheirCloudDevices(t *testing.T) {
+	store, exec, list := retentionStore(t)
+	ctx := t.Context()
+	deleted, holder, erased, open, inUse := testUUID(1), testUUID(2), testUUID(3), testUUID(4), testUUID(5)
+	exec(`INSERT INTO accounts(id,alias,status) VALUES($1,'first','deleted'),($2,'second','active')`, deleted, holder)
+	exec(`INSERT INTO account_session_families(id,account_id,refresh_salt,refresh_hash,access_salt,access_hash,access_expires,issued_at,revoked_at)
+		VALUES($1,$1,'s','h','s','h',now(),now()-interval '40 days',now()),($2,$2,'s','h','s','h',now(),now()-interval '40 days',NULL)`, deleted, holder)
+	for _, identity := range []string{erased, open, inUse} {
+		exec(`INSERT INTO identity_contributors(id) VALUES($1)`, identity)
+		exec(`INSERT INTO identity_keys(id,contributor_id,algorithm,public_jwk,fingerprint) VALUES($1::uuid,$1::uuid,'ecdsa-p256-sha512','{}','synthetic-'||$1::text)`, identity)
+	}
+	device := `INSERT INTO cloud_devices(id,account_id,family_id,contributor_id,key_id,origin,revoked_at) SELECT gen_random_uuid(),$1,$1,$2,$2,'test.invalid',now() FROM generate_series(1,$3::int)`
+	exec(device, deleted, erased, 4)
+	exec(device, holder, erased, 3)
+	exec(device, deleted, open, 1)
+	exec(device, deleted, inUse, 1)
+	exec(`INSERT INTO account_erasure_intents(account_id,contributor_id,completed_at) VALUES($1,$2,now()-interval '40 days'),($1,$3,NULL)`, deleted, erased, open)
+
+	settled, removed, err := store.ForgetErasedIdentities(ctx, []string{erased, open}, time.Now().AddDate(0, 0, -35), 3)
+	if err != nil || removed != 8 || !slices.Equal(settled, []string{erased}) {
+		t.Fatal(settled, removed, err)
+	}
+	if left := list(`SELECT contributor_id::text FROM cloud_devices ORDER BY 1`); !slices.Equal(left, []string{open, inUse}) {
+		t.Fatal("devices left", left)
+	}
+	if n, err := store.PurgeExpiredFamilies(ctx, time.Now().AddDate(0, 0, -37).Unix()); err != nil || n != 1 {
+		t.Fatal("expired sessions that no device names any more", n, err)
+	}
+}
+
 // A finished deletion leaves 35 days after it ended, once no identity of it is
 // left to forget. An open one, a recent one and one older than the rule stay.
 func TestPurgeErasureRequests(t *testing.T) {

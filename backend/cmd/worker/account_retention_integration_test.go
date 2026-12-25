@@ -19,6 +19,21 @@ func linkID(owner, kind int) string {
 	return fmt.Sprintf("%08d-0000-4000-8000-%012d", owner, kind)
 }
 
+// seedCloudDevice registers a phone that synced as the account and the identity
+// numbered so, under a session it opened.
+func seedCloudDevice(t *testing.T, pool *pgxpool.Pool, account, identity int, revoked string) {
+	t.Helper()
+	sql := strings.NewReplacer("{A}", linkID(account, 1), "{C}", linkID(identity, 2), "{F}", linkID(account, 8), "{K}", linkID(identity, 9),
+		"{D}", linkID(account, 10), "{T}", revoked).Replace(`
+INSERT INTO account_session_families(id,account_id,refresh_salt,refresh_hash,access_salt,access_hash,access_expires,issued_at,revoked_at)
+ VALUES('{F}','{A}','s','h','s','h',now(),now(),{T});
+INSERT INTO identity_keys(id,contributor_id,algorithm,public_jwk,fingerprint) VALUES('{K}','{C}','ecdsa-p256-sha512','{}','synthetic-{K}');
+INSERT INTO cloud_devices(id,account_id,family_id,contributor_id,key_id,origin,revoked_at) VALUES('{D}','{A}','{F}','{C}','{K}','test.invalid',{T});`)
+	if _, err := pool.Exec(t.Context(), sql, pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // seedErasedIdentity leaves what a finished account deletion leaves: account
 // and identity number n, erased so many days ago.
 func seedErasedIdentity(t *testing.T, pool *pgxpool.Pool, n, days int) {
@@ -36,6 +51,7 @@ INSERT INTO privacy_requests(id,contributor_id,contributor_ref,client_submission
 	if _, err := pool.Exec(t.Context(), sql, pgx.QueryExecModeSimpleProtocol); err != nil {
 		t.Fatal(err)
 	}
+	seedCloudDevice(t, pool, n, n, "now()")
 }
 
 // identityLinks counts, table by table, the rows that name the account or the
@@ -47,6 +63,7 @@ func identityLinks(t *testing.T, pool *pgxpool.Pool, n int) map[string]int {
 		"account_binding_audit":    "account_id::text=$1 OR contributor_id=$2",
 		"account_erasure_intents":  "account_id::text=$1 OR contributor_id=$2",
 		"account_erasure_requests": "account_id::text=$1 AND $2<>''",
+		"cloud_devices":            "account_id::text=$1 OR contributor_id::text=$2",
 		"privacy_requests":         "strpos(contributor_id||contributor_ref||client_submission_id,$1)+strpos(contributor_id||contributor_ref||client_submission_id,$2)>0",
 	} {
 		var rows int
@@ -87,6 +104,7 @@ func TestWorkerRemovesTheLinksOfErasedIdentities(t *testing.T) {
 		VALUES($1,$3,$5,'bind',now()-interval '400 days'),($2,$3,$5,'unbind',now()-interval '300 days'),(gen_random_uuid(),$4,$5,'bind',now()-interval '299 days')`,
 		linkID(earlier, 4), linkID(earlier, 5), linkID(earlier, 1), linkID(holder, 1), linkID(earlier, 2))
 	exec(`INSERT INTO account_contributor_bindings(account_id,contributor_id,key_fingerprint) VALUES($1,$2,'synthetic')`, linkID(holder, 1), linkID(earlier, 2))
+	seedCloudDevice(t, pool, holder, earlier, "NULL")
 
 	exec(`INSERT INTO account_session_families(id,account_id,refresh_salt,refresh_hash,access_salt,access_hash,access_expires,issued_at)
 		VALUES($1,$3,'s','h','s','h',now(),now()-interval '38 days'),($2,$3,'s','h','s','h',now(),now()-interval '36 days')`,
@@ -121,13 +139,13 @@ func TestWorkerRemovesTheLinksOfErasedIdentities(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM privacy_requests WHERE id=$1 AND type='DELETION' AND status='READY' AND completed_at IS NOT NULL`, linkID(due, 3)).Scan(&receipts); err != nil || receipts != 1 {
 		t.Errorf("receipts of the erased identity: %d %v", receipts, err)
 	}
-	whole := map[string]int{"account_binding_audit": 2, "account_erasure_intents": 1, "account_erasure_requests": 1, "privacy_requests": 1}
+	whole := map[string]int{"account_binding_audit": 2, "account_erasure_intents": 1, "account_erasure_requests": 1, "cloud_devices": 1, "privacy_requests": 1}
 	for name, n := range map[string]int{"30 days after the erasure": recent, "an erasure older than the rule": beforeRule} {
 		if left := identityLinks(t, pool, n); !maps.Equal(left, whole) {
 			t.Errorf("%s: %v", name, left)
 		}
 	}
-	if left := identityLinks(t, pool, earlier); left["account_binding_audit"] != 3 {
+	if left := identityLinks(t, pool, earlier); left["account_binding_audit"] != 3 || left["cloud_devices"] != 1 {
 		t.Errorf("the history of an identity in use: %v", left)
 	}
 
@@ -138,7 +156,9 @@ func TestWorkerRemovesTheLinksOfErasedIdentities(t *testing.T) {
 		}
 		return out
 	}
-	if got := names(`SELECT array_agg(id::text) FROM account_session_families`); !slices.Equal(got, []string{linkID(holder, 7)}) {
+	// The revoked session of a deleted account still says so to an app that holds it.
+	if got := names(`SELECT array_agg(id::text ORDER BY id) FROM account_session_families`); !slices.Equal(got, []string{
+		linkID(due, 8), linkID(recent, 8), linkID(beforeRule, 8), linkID(holder, 7), linkID(holder, 8)}) {
 		t.Errorf("sessions left: %v", got)
 	}
 	if got := names(`SELECT array_agg(nonce) FROM account_oidc_nonces`); !slices.Equal(got, []string{"synthetic-new"}) {
