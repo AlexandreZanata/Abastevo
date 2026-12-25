@@ -38,7 +38,7 @@ make test-backup
   with credentials separate from the database): the pipeline writes
   self-contained artifacts, transport only moves bytes.
   Only the user that runs `run` can read them (mode 600), so the transport
-  runs as that user.
+  and the stale alarm run as that user.
 - Retention pruning runs inside every `run`: newest 7 daily copies
   plus newest 4 Sunday copies survive; anything older than 35 days
   drops regardless (backup horizon).
@@ -126,8 +126,8 @@ and 20 releases. To see for which key a copy was made, compare the `keyid` of
 
 ### Short-lived data
 
-What the service deletes within hours or one day is not kept for 35 days
-([privacy plan](../security/security-privacy.md),
+Files and rows that live hours or one day are left out, so that a copy does not
+keep them for 35 days ([privacy plan](../security/security-privacy.md),
 [media policy](../security/media-location-policy.md)). No copy has:
 
 - **Files:** every prefix that `storage-configmap.yaml` expires after one day
@@ -138,8 +138,14 @@ What the service deletes within hours or one day is not kept for 35 days
 - **Rows:** the data of `account_export_chunks`, `identity_challenges`,
   `identity_rate_windows`, `account_email_codes` and `helpdesk_web_codes`, in
   the daily dump, the dump before a release and `backup.sh`. The empty tables are
-  in the dump and no foreign key points to them. `admin_sessions` stays, because
-  the audit names it.
+  in the dump and no foreign key points to them.
+
+Some short-lived rows stay in the dumps. The sessions of the panel, of companies
+and of help reports hold digests only, and an expired one opens nothing after a
+restore; the audit names `admin_sessions`. The archive of a contributor export is
+a column of `privacy_requests`, whose rows a restore needs: a dump made within its
+24 hours keeps it, and the expiry of [recovery.md](recovery.md) removes it before
+traffic returns.
 
 After a restore, the price photos and station request documents of the last day
 are gone, and the expiry of [recovery.md](recovery.md) closes their rows. A code
@@ -188,10 +194,14 @@ on **both** servers, in this order:
 
    ```sh
    kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup backup-check
-   kubectl -n abastevo-temp wait --for=condition=complete --timeout=1800s job/backup-check
-   kubectl -n abastevo-temp delete job backup-check
-   ls "$(ls -d /opt/abastevo-temp/backups/daily/daily-* | tail -n 1)"
+   kubectl -n abastevo-temp wait --for=condition=complete --timeout=1800s job/backup-check \
+     && kubectl -n abastevo-temp delete job backup-check \
+     && ls "$(ls -d /opt/abastevo-temp/backups/daily/daily-* | tail -n 1)"
    ```
+
+   The wait does not notice a job that failed. When it takes more than a few
+   minutes, `kubectl -n abastevo-temp logs job/backup-check` has the reason;
+   delete the job before the next try.
 
 6. **The owner opens that copy** ([steps 1 to 4](#restore-a-copy)). Until this
    worked once, nobody knows that the copies can be used. In the opened copy this
@@ -291,8 +301,9 @@ half and its password. Neither goes to a server, to a chat or to an e-mail.
    gpg --output media.tar --decrypt media.tar.gpg && echo opened
    ```
 
-   Go on only after `opened`. `No secret key`: the copy was made for
-   [another key](#install-the-key). `encrypted message has been manipulated`: throw
+   Go on only after `opened`. `Bad passphrase`: repeat the command. `No secret
+   key`: the copy was made for [another key](#install-the-key). `Checksum error`,
+   `invalid packet` or `message has been manipulated`: the file is damaged; throw
    the output away and take another copy.
 4. **Check the content:** `pg_restore --list db.dump | head` and `tar -tf media.tar | head`.
 5. **Restore.** Send the open files over SSH to the machine of the restore, into a

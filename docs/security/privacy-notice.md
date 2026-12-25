@@ -18,7 +18,7 @@ policy](privacy-policy.md) for the wider Android inventory.
   your data). Backed-up copies age out with the encrypted backup
   horizon (35 days max); notices explain this delay accurately.
 - After your photo expires: the bytes are gone from storage (backups
-  never held them — database backups carry keys and hashes only),
+  leave them out; database backups carry keys and hashes only),
   while the price fact you supported stays as history with an
   anonymized reference. The perceptual hash ages out at 90 days; the
   SHA-256 of the file has no fixed period, also after the erasure of
