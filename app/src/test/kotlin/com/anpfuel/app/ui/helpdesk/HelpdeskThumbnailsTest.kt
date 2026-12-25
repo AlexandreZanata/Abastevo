@@ -95,28 +95,23 @@ class HelpdeskThumbnailsTest {
     }
 
     @Test
-    fun `a dropped connection or a link that ran out does not use up the tries`() = runTest {
-        for (error in listOf(HelpdeskError.LINK_EXPIRED, HelpdeskError.OFFLINE)) {
+    fun `only an answer about the file is kept, any other failure is asked again`() = runTest {
+        val passing = listOf(
+            HelpdeskError.LINK_EXPIRED, HelpdeskError.OFFLINE, HelpdeskError.UNAVAILABLE, HelpdeskError.RATE_LIMITED,
+        )
+        for (error in passing) {
             val id = error.name
             refusal = error
-            assertNull(thumbnails.of(file(id)))
-            assertNull(thumbnails.of(file(id)))
+            (1..3).forEach { assertNull(thumbnails.of(file(id))) }
             refusal = null
 
             assertArrayEquals("/content/$id?t=2".toByteArray(), thumbnails.of(file(id, "/content/$id?t=2")))
         }
-    }
 
-    @Test
-    fun `a copy that failed twice is not asked for again until everything is dropped`() = runTest {
-        refusal = HelpdeskError.UNAVAILABLE
-        (1..4).forEach { assertNull(thumbnails.of(file("a", "/content/a?t=$it"))) }
-        assertEquals(listOf("/content/a?t=1", "/content/a?t=2"), asked)
-
-        thumbnails.clear()
+        refusal = HelpdeskError.INVALID
+        assertNull(thumbnails.of(file("odd")))
         refusal = null
-
-        assertArrayEquals("/content/a?t=5".toByteArray(), thumbnails.of(file("a", "/content/a?t=5")))
+        assertNull(thumbnails.of(file("odd", "/content/odd?t=2")))
     }
 
     @Test

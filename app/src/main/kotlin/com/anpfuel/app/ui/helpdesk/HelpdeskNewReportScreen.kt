@@ -131,12 +131,13 @@ internal fun ConversationForm(
     // the focus must not move from one place to the other while someone types.
     val pinned = LocalConfiguration.current.screenHeightDp >= PINNED_SCREEN * LocalDensity.current.fontScale
     val above: @Composable ColumnScope.() -> Unit = {
-        DraftProblemText(draft, actions.signIn)
         HelpdeskRecordingNotice(attachments)
         if (draft.preparing) HelpdeskPreparing()
         HelpdeskDraftStrip(attachments, width = 68.dp, height = 68.dp, protocol = false)
     }
+    // With the field, which stays in view, so that the reason of a refused send does too.
     val field: @Composable ColumnScope.() -> Unit = {
+        DraftProblemText(draft, actions.signIn, Modifier.padding(horizontal = AbastevoSpacing.sm))
         HelpdeskComposerRow(
             text = draft.body,
             placeholder = stringResource(R.string.helpdesk_description),
@@ -483,9 +484,9 @@ private fun CategoryGrid(selected: HelpdeskCategory?, enabled: Boolean, onChoose
 
 /** Why the draft was not sent; an ended session leads to signing in again. */
 @Composable
-internal fun DraftProblemText(draft: HelpdeskDraftState, onSignIn: () -> Unit) {
+internal fun DraftProblemText(draft: HelpdeskDraftState, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
     val problem = draft.problem ?: return
-    Column {
+    Column(modifier) {
         HelpdeskErrorText(problemText(problem))
         if (problem == DraftProblem.Server(HelpdeskError.SIGNED_OUT)) {
             TextButton(onClick = onSignIn) { Text(stringResource(R.string.helpdesk_sign_in_action)) }
