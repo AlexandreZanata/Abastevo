@@ -81,7 +81,25 @@ func (s *PGStore) ListVotesByAccount(ctx context.Context, accountID string) ([]d
 	return out, nil
 }
 
-// EraseAccountBatch removes at most 96 live rows. Rating/vote removals
+// EraseComment removes the text of one comment of the account and marks it
+// deleted. The date of an earlier deletion by its author stays.
+func (s *PGStore) EraseComment(ctx context.Context, id, accountID string, now int64) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return domain.ErrCommentNotFound
+	}
+	account, err := mustUUID(accountID)
+	if err != nil {
+		return domain.ErrCommentNotFound
+	}
+	n, err := feedback.New(s.pool).EraseComment(ctx, feedback.EraseCommentParams{Now: stamp(now), ID: uid, AccountID: account})
+	if err == nil && n == 0 {
+		return domain.ErrCommentNotFound
+	}
+	return err
+}
+
+// EraseAccountBatch erases at most 96 rows. Rating/vote removals
 // update their aggregates in the same transaction, so crashes cannot
 // leave a removed row counted. Export history is never loaded here.
 func (s *PGStore) EraseAccountBatch(ctx context.Context, accountID string, now int64) (bool, error) {
@@ -104,7 +122,7 @@ func (s *PGStore) EraseAccountBatch(ctx context.Context, accountID string, now i
 		return false, err
 	}
 	for _, c := range comments {
-		if err := s.DeleteComment(ctx, uuidString(c), accountID, now); err != nil && !errors.Is(err, domain.ErrCommentNotFound) {
+		if err := s.EraseComment(ctx, uuidString(c), accountID, now); err != nil && !errors.Is(err, domain.ErrCommentNotFound) {
 			return false, err
 		}
 	}

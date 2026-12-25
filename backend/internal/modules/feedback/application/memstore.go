@@ -240,6 +240,21 @@ func (m *MemStore) DeleteComment(_ context.Context, id, accountID string, nowUni
 	return nil
 }
 
+func (m *MemStore) EraseComment(_ context.Context, id, accountID string, nowUnix int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.comments[id]
+	if !ok || rec.AccountID != accountID || rec.Text == "" {
+		return domain.ErrCommentNotFound
+	}
+	rec.Text = ""
+	if rec.Live() {
+		rec.DeletedAt = nowUnix
+	}
+	m.comments[id] = rec
+	return nil
+}
+
 func (m *MemStore) AttributeBusinessComment(_ context.Context, id, accountID, stationID, grantID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

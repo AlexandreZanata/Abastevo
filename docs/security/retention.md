@@ -160,6 +160,10 @@ counts, timestamps and failure flags without account or address identifiers.
   The digest of an image moderation removed stays until its account is
   deleted, so the same account cannot publish it again. Account deletion
   erases both the digests and the reports the account filed.
+- Station comments (`feedback_comments`): a comment that its author deletes
+  leaves public reads and keeps its text for moderation. The erasure of the
+  account removes the text of all its comments, and only the deleted mark stays
+  (B-BR-F07). The rule covers erasures from migration 000475 on.
 - Alert inbox items (`alert-inbox`): removed 30 days after they were created
   (B-BR-PR34), 500 per batch and at most 100 batches a day, also with alert
   evaluation off. A delivered community item whose amount still stands is kept

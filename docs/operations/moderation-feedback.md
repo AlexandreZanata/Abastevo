@@ -128,8 +128,12 @@ answers are cached for 60 seconds.
 
 Policy (frozen): suspension/deletion blocks new writes at the gate;
 past rows stay counted/readable until this explicit erasure runs.
-Erasure tombstones (history stays for audit, aggregates ignore it)
-and rebuilds every touched rating key and vote tally from live rows.
+Erasure tombstones (history stays for audit, aggregates ignore it),
+removes the text of every comment of the account, also of the ones
+that the author deleted before, and rebuilds every touched rating key
+and vote tally from live rows. A comment without text stays as a
+deleted mark. The rule covers erasures from migration 000475 on; an
+earlier one is not run again.
 Votes by the erased account vanish; votes by others on the erased
 comments stay; replies by others on erased comments stay readable.
 

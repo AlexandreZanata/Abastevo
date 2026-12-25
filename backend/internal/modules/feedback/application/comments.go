@@ -28,6 +28,10 @@ type CommentStore interface {
 	FlagComment(ctx context.Context, id string) error
 	SetVisibility(ctx context.Context, id, visibility string) error
 	ListCommentsByAccount(ctx context.Context, accountID string) ([]domain.StoredComment, error)
+	// EraseComment removes the text of a comment of the account, live or
+	// already deleted, and marks it deleted. It answers
+	// domain.ErrCommentNotFound when nothing is left to erase.
+	EraseComment(ctx context.Context, id, accountID string, nowUnix int64) error
 	// AttributeBusinessComment stamps server-verified official-reply
 	// attribution on the author's own live comment. Author match plus
 	// null-guards make rebinding impossible; personal history stays
