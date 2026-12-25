@@ -224,6 +224,7 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `api_errors` | warning, critical from 50% | at least 20 API answers and 5% of all since the last run are 5xx (health probes left out); names the worst route. Read from the pod's private metrics through a port-forward |
 | `readers_refused` | warning | since the last run the API refused at least 20 requests of one kind because its room was full (503), or 500 because addresses passed their allowance (429); names each cause and kind. Same private metrics as `api_errors` |
 | `edge_down` | critical | the host's `caddy.service` is not active |
+| `cdn_ranges` | critical, warning for a range too many | `/etc/caddy/cloudflare-ranges.caddy` lacks a range of Cloudflare's published list, or trusts one that is not on it; also a warning when that list could not be read for three days. The list is read once a day. Change the file in the repository, install it on both servers and reload Caddy |
 | `public_site_down` | critical | `https://abastevo.com.br/` or its `/health/ready` gives no 200 in three attempts 20 s apart, through DNS and Cloudflare |
 | `peer_down` | critical on the follower, warning on the primary | the other server gives no 200 at `HOST_CHECK_PEER_URL` in three attempts |
 | `replica_missing` | critical | primary: the follower stopped copying the database for 10 min, is that late, lost its slot, or this database is a standby |
