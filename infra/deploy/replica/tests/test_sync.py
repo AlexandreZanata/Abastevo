@@ -122,6 +122,12 @@ def main():
         pair.promote(NEW, OLD, "gen-2")
         pair.run()
         assert not (portal / "current").is_symlink() and not (portal / "releases").exists(), "a withdrawn release can still be served"
+        assert not list(portal.glob("*state.json")), "a state without its release would read as a withdrawal"
+        write(portal / "state.json", "{}")
+        pair.run()
+        assert not (portal / "state.json").exists(), "a state left by an older run stayed"
+        assert "left" not in pair.run(), "a server without a copy has nothing to say"
+        assert (portal / "map").is_dir() and (portal / "map-dist").is_dir(), "the map files left with the pages"
         pair.run("--all")
         assert (portal / "current/index.html").read_text() == NEW and (portal / "retained/file").read_text() == "gen-2"
         assert (portal / f"releases/{OLD}/index.html").is_file(), "the release before the current one is missing"
