@@ -59,6 +59,15 @@ FROM admin_login_attempts
 WHERE scope = @scope AND subject = @subject
   AND window_start > @since::timestamptz AND failures > 0;
 
+-- Only a complete login writes this action. The index on (action, at) bounds
+-- the read.
+-- name: AddressLoggedInSince :one
+SELECT EXISTS (
+    SELECT 1 FROM admin_audit_events
+    WHERE action = 'admin.login' AND at > @since::timestamptz
+      AND client_ip_hash = @client_ip_hash
+);
+
 -- name: BlockLoginWindow :exec
 UPDATE admin_login_attempts SET blocked_until = @blocked_until
 WHERE scope = @scope AND subject = @subject AND window_start = @window_start;

@@ -31,6 +31,9 @@ const (
 	ipFailureLimit      = 5
 	globalFailureLimit  = 50
 	globalBlockDuration = 15 * time.Minute
+	// knownAddressWindow is how long a successful login keeps its address
+	// outside the global block.
+	knownAddressWindow = 30 * 24 * time.Hour
 )
 
 // globalBlockRow is the sentinel window that stores the global block.
@@ -180,7 +183,7 @@ func (s *Store) attempt(ctx context.Context, ipHash, requestID string, now time.
 	if err != nil {
 		return domain.ErrUnavailable
 	}
-	if retry, blocked, err := s.loginLimit(ctx, q, sentinel, global, ip, now); err != nil {
+	if retry, blocked, err := loginLimit(ctx, q, sentinel, ip, ipHash, now); err != nil {
 		return err
 	} else if blocked {
 		return &domain.RateLimitedError{RetryAfter: retry}
@@ -280,18 +283,20 @@ func (s *Store) openSession(ctx context.Context, q *qadmin.Queries, in app.Login
 	return app.LoginResult{Token: rawToken, CSRFToken: rawCSRF, Fingerprint: fingerprint, ExpiresAt: expires}, nil
 }
 
-func (s *Store) loginLimit(ctx context.Context, q *qadmin.Queries, sentinel qadmin.LockLoginWindowRow, global, ip qadmin.SumLoginFailuresRow, now time.Time) (time.Duration, bool, error) {
+// loginLimit answers how long this address must wait. The global block bounds
+// what unknown addresses try together, so it does not hold an address where a
+// login succeeded lately; the limit per address holds everyone.
+func loginLimit(ctx context.Context, q *qadmin.Queries, sentinel qadmin.LockLoginWindowRow, ip qadmin.SumLoginFailuresRow, ipHash string, now time.Time) (time.Duration, bool, error) {
 	if sentinel.BlockedUntil.Valid && now.Before(sentinel.BlockedUntil.Time) {
-		return retryAfter(sentinel.BlockedUntil.Time, now), true, nil
-	}
-	if global.Failures >= globalFailureLimit {
-		until := now.Add(globalBlockDuration)
-		if err := q.BlockLoginWindow(ctx, qadmin.BlockLoginWindowParams{
-			BlockedUntil: stamp(until), Scope: "global", Subject: "global", WindowStart: stamp(globalBlockRow),
-		}); err != nil {
+		known, err := q.AddressLoggedInSince(ctx, qadmin.AddressLoggedInSinceParams{
+			ClientIpHash: ipHash, Since: stamp(now.Add(-knownAddressWindow)),
+		})
+		if err != nil {
 			return 0, false, domain.ErrUnavailable
 		}
-		return globalBlockDuration, true, nil
+		if !known {
+			return retryAfter(sentinel.BlockedUntil.Time, now), true, nil
+		}
 	}
 	if ip.Failures >= ipFailureLimit {
 		return retryAfter(ip.Oldest.Time.Add(ipWindow), now), true, nil

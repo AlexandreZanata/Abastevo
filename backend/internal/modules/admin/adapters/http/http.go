@@ -22,6 +22,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
+	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
 )
@@ -719,7 +720,16 @@ func clearCookie(w http.ResponseWriter) {
 	})
 }
 
+// hashIP digests the client that the login limits and the audit know: an IPv4
+// address, or the /64 network that one IPv6 line owns.
 func hashIP(raw string) string {
+	if addr, err := netip.ParseAddr(raw); err == nil {
+		client := identity.ClientNetwork(addr, identity.ClientIPv6Bits)
+		raw = client.String()
+		if client.Addr().Is4() {
+			raw = client.Addr().String()
+		}
+	}
 	sum := sha256.Sum256([]byte("admin-client-ip\x00" + raw))
 	return hex.EncodeToString(sum[:])
 }

@@ -51,6 +51,28 @@ func (q *Queries) AddLoginFailure(ctx context.Context, arg AddLoginFailureParams
 	return err
 }
 
+const addressLoggedInSince = `-- name: AddressLoggedInSince :one
+SELECT EXISTS (
+    SELECT 1 FROM admin_audit_events
+    WHERE action = 'admin.login' AND at > $1::timestamptz
+      AND client_ip_hash = $2
+)
+`
+
+type AddressLoggedInSinceParams struct {
+	Since        pgtype.Timestamptz `json:"since"`
+	ClientIpHash string             `json:"client_ip_hash"`
+}
+
+// Only a complete login writes this action. The index on (action, at) bounds
+// the read.
+func (q *Queries) AddressLoggedInSince(ctx context.Context, arg AddressLoggedInSinceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, addressLoggedInSince, arg.Since, arg.ClientIpHash)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const blockLoginWindow = `-- name: BlockLoginWindow :exec
 UPDATE admin_login_attempts SET blocked_until = $1
 WHERE scope = $2 AND subject = $3 AND window_start = $4

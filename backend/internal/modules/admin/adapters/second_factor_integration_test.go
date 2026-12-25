@@ -592,6 +592,37 @@ func TestLoginAsksTheConfirmedSecondFactor(t *testing.T) {
 	}
 }
 
+// ADM-04 with the second factor on: only a complete login makes an address
+// known to the global block; the right key alone does not.
+func TestLogin_ADM04_KeyWithoutCodeLeavesTheAddressUnknown(t *testing.T) {
+	h := newFactor(t)
+	_, key := h.member("Synthetic Person")
+	secret, _ := h.enrol(h.login(key))
+	login := func(code string) error {
+		_, err := h.store.Login(context.Background(), app.LoginInput{
+			PresentedHash: domain.HashKey(key), IPHash: hashIP("203.0.113.62"), Now: h.now, MemberKey: true, Code: code,
+			Verify: func() (string, bool) { return "", false },
+		})
+		return err
+	}
+	if err := login(""); !errors.Is(err, domain.ErrCodeRequired) {
+		t.Fatalf("without code: %v", err)
+	}
+	failFrom(t, h.store, h.now, globalFailureLimit)
+	if err := login(h.code(secret)); !errors.Is(err, domain.ErrRateLimited) {
+		t.Fatalf("inside the block: %v", err)
+	}
+	h.later(globalBlockDuration)
+	if err := login(h.code(secret)); err != nil {
+		t.Fatalf("after the block: %v", err)
+	}
+	failFrom(t, h.store, h.now, 1)
+	h.later(time.Minute)
+	if err := login(h.code(secret)); err != nil {
+		t.Fatalf("known address inside the next block: %v", err)
+	}
+}
+
 // B-BR-BO-64: confirming ends every other session of the same person, which may
 // belong to someone who holds the key alone.
 func TestSecondFactorConfirmEndsTheOtherSessions(t *testing.T) {
