@@ -1079,8 +1079,9 @@ paths:
       operationId: personalInvitationPreview
       summary: Preview an existing-account invitation
       description: Fresh personal company-cookie bootstrap. Opaque secret stays in the JSON body; no organization
-        discovery. Uniform TOKEN_INVALID includes every unusable token. Unknown locator failures spend keyed account/browser/direct-socket
-        network budgets of ten per hour. Acceptance requires the current preview digest and explicit consent. Native
+        discovery. Uniform TOKEN_INVALID includes every unusable token. An unknown locator and a wrong secret
+        spend the same keyed account/browser/client-network budgets of ten per hour, then answer RATE_LIMITED.
+        Acceptance requires the current preview digest and explicit consent. Native
         enrolment and notification transport are separate.
       security:
       - CompanySessionCookie: []
@@ -1133,8 +1134,9 @@ paths:
       operationId: personalInvitationAccept
       summary: Accept an existing-account invitation
       description: Fresh personal company-cookie bootstrap. Opaque secret stays in the JSON body; no organization
-        discovery. Uniform TOKEN_INVALID includes every unusable token. Unknown locator failures spend keyed account/browser/direct-socket
-        network budgets of ten per hour. Acceptance requires the current preview digest and explicit consent. Native
+        discovery. Uniform TOKEN_INVALID includes every unusable token. An unknown locator and a wrong secret
+        spend the same keyed account/browser/client-network budgets of ten per hour, then answer RATE_LIMITED.
+        Acceptance requires the current preview digest and explicit consent. Native
         enrolment and notification transport are separate.
       security:
       - CompanySessionCookie: []
@@ -1187,8 +1189,9 @@ paths:
       operationId: personalInvitationDecline
       summary: Decline an existing-account invitation
       description: Fresh personal company-cookie bootstrap. Opaque secret stays in the JSON body; no organization
-        discovery. Uniform TOKEN_INVALID includes every unusable token. Unknown locator failures spend keyed account/browser/direct-socket
-        network budgets of ten per hour. Acceptance requires the current preview digest and explicit consent. Native
+        discovery. Uniform TOKEN_INVALID includes every unusable token. An unknown locator and a wrong secret
+        spend the same keyed account/browser/client-network budgets of ten per hour, then answer RATE_LIMITED.
+        Acceptance requires the current preview digest and explicit consent. Native
         enrolment and notification transport are separate.
       security:
       - CompanySessionCookie: []

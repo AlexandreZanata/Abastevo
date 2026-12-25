@@ -1164,9 +1164,11 @@ capability/state, issuer rights and employee again in the committing transaction
 Decline grants nothing. Existing live membership refuses with ALREADY_MEMBER without
 consuming the invitation. Unknown/expired/replaced/revoked/used/context-invalid tokens
 share TOKEN_INVALID. Five wrong secrets revoke a pending invitation and retain a notice;
-unknown locators have durable keyed account, browser-session and client network budgets
-of ten/hour; the client address is resolved through the trusted-proxy allowlist, never
-the proxy socket. No raw token or network address enters persistence or logs.
+unknown locators and wrong secrets share durable keyed account, browser-session and client
+network budgets of ten/hour and answer alike before and after them, while a right secret
+neither spends nor needs them; the client address is resolved through the trusted-proxy
+allowlist, never the proxy socket. No raw token or network address enters persistence or
+logs.
 
 - **B-BR-EMP-77 — Confirm privileged admission before granting access.** Any grant other
 than DRIVER or OPERATIONS_STAFF, or the organization's optional
@@ -1186,7 +1188,7 @@ account previews a valid code, accepts the returned notice/digest or explicitly
 declines. DRIVER SELF activates immediately unless confirmation is required; privileged
 acceptance remains INVITED until a fresh manager confirms the account alias. The same
 personal operation returns its original result; other callers/operations cannot reuse
-the token. Exercise wrong-secret lockout, unknown-locator budgets, stale issuer/proof,
+the token. Exercise wrong-secret lockout, failed-attempt budgets, stale issuer/proof,
 source reduction, confirmation equality deadline, simultaneous acceptance/confirmation
 and deferred failure with real PostGIS. A failure exposes no organization details and
 commits no provisional access.

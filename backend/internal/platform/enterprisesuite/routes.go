@@ -486,7 +486,7 @@ func Register(router chi.Router, o Options) error {
 	}
 
 	redemption := &member.RedemptionStore{Pool: o.Pool, Authority: &orgpg.RedemptionAuthority{Roles: roles, Capabilities: flags, Settings: settings}, Managers: invitations.Authority, Memberships: memberStore, Roles: roles, Audit: auditStore, Secret: append([]byte(nil), o.CursorSecret...), NewID: jobs.NewUUIDv4}
-	if e := memberweb.RegisterRedemption(router, true, redemption, cookies, gateway, invitationAuthorization, roots, unknownInvitationAdmission(o), identityhttp.Resolver{TrustedProxies: o.TrustedProxies}.ClientIP); e != nil {
+	if e := memberweb.RegisterRedemption(router, true, redemption, cookies, gateway, invitationAuthorization, roots, failedInvitationAdmission(o), identityhttp.Resolver{TrustedProxies: o.TrustedProxies}.ClientIP); e != nil {
 		return e
 	}
 
@@ -912,12 +912,12 @@ func creationAdmission(o Options) orgweb.CreationAdmission {
 	}
 }
 
-// Invalid opaque locators spend the existing identity v1 registration allowance
-// (10/hour) in distinct keyed account, browser-session and client-IP subjects.
+// Unknown locators and wrong secrets spend the existing identity v1 registration
+// allowance (10/hour) in distinct keyed account, browser-session and client-IP subjects.
 // The client IP comes from the trusted-proxy resolver (BR-IDN-011), never the
 // proxy socket that every request behind the edge shares. Each consumption
 // commits independently of a refused business transaction.
-func unknownInvitationAdmission(o Options) memberweb.UnknownInvitationAdmission {
+func failedInvitationAdmission(o Options) memberweb.FailedInvitationAdmission {
 	limiter := identitypg.NewLimiter(o.Pool, identity.DefaultQuotaPolicy())
 	key := append([]byte(nil), o.CursorSecret...)
 	return func(ctx context.Context, a memberapp.EmployeeActor, client string) error {
