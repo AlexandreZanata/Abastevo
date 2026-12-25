@@ -42,6 +42,7 @@ sealed interface NoticeDetail {
 /** Where tapping an item leads (B-BR-NOTIF-01). */
 sealed interface NotificationTarget {
     data class ForumTopic(val topicId: String) : NotificationTarget
+    data class HelpdeskReport(val reportId: String) : NotificationTarget
     data object Contributions : NotificationTarget
     data object Explore : NotificationTarget
 }
@@ -76,6 +77,7 @@ class NotificationsViewModel @Inject constructor(
         return when (val notice = item.content) {
             is AppNotificationContent.ForumReply -> NotificationTarget.ForumTopic(notice.topicId)
             is AppNotificationContent.ContributionDecided -> NotificationTarget.Contributions
+            is AppNotificationContent.HelpdeskReply -> NotificationTarget.HelpdeskReport(notice.reportId)
             is AppNotificationContent.VehiclePriceDrop -> NotificationTarget.Explore
             is AppNotificationContent.CityAverageDrop -> {
                 _state.update { it.copy(detail = NoticeDetail.Drop(notice)) }

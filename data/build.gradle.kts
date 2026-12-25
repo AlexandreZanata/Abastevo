@@ -150,6 +150,9 @@ tasks.withType<Test> {
     // RealServerAnswersTest reads what the backend recorded from its real process.
     inputs.dir(rootProject.file("backend/cmd/api/testdata")).withPropertyName("recordedAnswers")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // HelpdeskContractTest reads the shapes and examples of the contract.
+    inputs.file(rootProject.file("contracts/openapi/v1.yaml")).withPropertyName("httpContract")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 afterEvaluate {

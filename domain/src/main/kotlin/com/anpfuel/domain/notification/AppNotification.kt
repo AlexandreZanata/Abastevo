@@ -19,6 +19,9 @@ sealed interface AppNotificationContent {
         val validated: Boolean,
     ) : AppNotificationContent
 
+    /** `helpdesk.reply`: support answered a problem report of the account (B-BR-HELP-07). */
+    data class HelpdeskReply(val reportId: String, val number: Long, val subject: String) : AppNotificationContent
+
     /** `local.city_average_drop`: fuels whose weekly city average fell, largest drop first. */
     data class CityAverageDrop(
         val municipality: String,

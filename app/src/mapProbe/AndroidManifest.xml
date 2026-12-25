@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- B-BR-HELP-09: screen recording for problem reports, only in builds that are not released until the Play
+         declaration is accepted. The released manifest must not declare it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <application>
+        <service
+            android:name="com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
         <activity android:name="com.anpfuel.app.map.MapProbeActivity" android:exported="true" />
     </application>
 </manifest>

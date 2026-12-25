@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.HighlightOff
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -370,6 +371,7 @@ private fun NotificationRowSkeleton() {
 
 private fun iconOf(content: AppNotificationContent): ImageVector = when (content) {
     is AppNotificationContent.ForumReply -> Icons.Outlined.Forum
+    is AppNotificationContent.HelpdeskReply -> Icons.Outlined.SupportAgent
     is AppNotificationContent.ContributionDecided -> if (content.validated) Icons.Outlined.CheckCircle else Icons.Outlined.HighlightOff
     is AppNotificationContent.CityAverageDrop, is AppNotificationContent.VehiclePriceDrop -> Icons.AutoMirrored.Outlined.TrendingDown
     is AppNotificationContent.NewSurveyWeek -> Icons.Outlined.CalendarMonth

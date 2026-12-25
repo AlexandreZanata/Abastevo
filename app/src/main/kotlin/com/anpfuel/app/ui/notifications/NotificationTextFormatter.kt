@@ -47,6 +47,10 @@ object NotificationTextFormatter {
                 )
             }
         }
+        is AppNotificationContent.HelpdeskReply -> NotificationText(
+            context.getString(R.string.helpdesk_notification_title, content.number),
+            content.subject,
+        )
         is AppNotificationContent.CityAverageDrop -> NotificationText(
             context.getString(R.string.notifications_city_drop_title, content.municipality, content.stateAbbreviation),
             content.drops.take(MAX_FUELS_IN_BODY).joinToString(", ") { drop ->
