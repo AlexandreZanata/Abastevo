@@ -16,6 +16,7 @@ const paused = 'rpt.schedule.paused';
 const skipped = 'rpt.schedule.skipped';
 const complete = 'rpt.full_export.requested';
 const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa' };
+const MANDATORY: string[] = [closure, delegated, complete];
 const REPORTS = { PERIOD_SUMMARY: 'Resumo do período', TRIP_LOGBOOK: 'Diário de viagens', FUELING_STATEMENT: 'Extrato de abastecimentos' };
 const ADVANCE = {
   GIVEN: 'A empresa registrou um adiantamento entregue a você.', SETTLEMENT: 'A empresa acertou uma despesa sua com um adiantamento.',
@@ -88,7 +89,7 @@ function notice(raw: unknown) {
 const offered = (raw: unknown) => { const kind = record(raw).kind; return typeof kind !== 'string' || !NEWER.test(kind) || known(KINDS, kind); };
 function preference(raw: unknown) {
   const v = record(raw);
-  check(known(KINDS, v.kind) && v.mandatory === (v.kind === closure || v.kind === delegated) && typeof v.muted === 'boolean' &&
+  check(known(KINDS, v.kind) && v.mandatory === MANDATORY.includes(v.kind) && typeof v.muted === 'boolean' &&
     !(v.mandatory && v.muted) && typeof v.revision === 'number' && Number.isSafeInteger(v.revision) && v.revision >= 0);
   return { kind: v.kind, title: KINDS[v.kind], mandatory: v.mandatory, muted: v.muted, revision: v.revision };
 }
