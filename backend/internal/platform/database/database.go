@@ -115,6 +115,7 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	cfg.MaxConnLifetimeJitter = opts.MaxConnLifetime / 6
 	cfg.MaxConnIdleTime = opts.MaxConnIdleTime
 	cfg.HealthCheckPeriod = opts.HealthCheckPeriod
+	cfg.ShouldPing = checkConnection
 	cfg.ConnConfig.ConnectTimeout = opts.ConnectTimeout
 	for name, limit := range map[string]time.Duration{
 		"statement_timeout":                   opts.StatementTimeout,
