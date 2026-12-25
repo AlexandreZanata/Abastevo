@@ -152,6 +152,7 @@ export class ClaimsView {
       add(box, 'p', 'A pessoa ainda não enviou um documento.');
       return;
     }
+    add(box, 'p', 'Quem pediu escreveu o documento: não abra links nem preencha campos dentro dele.');
     const list = add(box, 'ul', '', { class: 'admin-list' });
     for (const item of detail.documents) {
       const row = add(list, 'li');
@@ -164,13 +165,19 @@ export class ClaimsView {
     }
   }
 
-  // The opening is audited by the server before the first byte.
+  // The opening is audited by the server before the first byte. The headers that
+  // isolate the answer do not follow a blob: address, and the browser shows it
+  // by its type, so nothing but a PDF gets one.
   private async read(claim: string, document: string, row: HTMLElement): Promise<void> {
     const ticket = this.generation;
     node('claims-detail-error').textContent = '';
     try {
       const content = await this.api.openDocument(`${CLAIMS}/${claim}/documents/${document}`, OPENING);
       if (ticket !== this.generation) return;
+      if (content.type !== 'application/pdf') {
+        node('claims-detail-error').textContent = 'A resposta não é um PDF. Nada foi aberto.';
+        return;
+      }
       const address = URL.createObjectURL(content);
       this.opened.push(address);
       const link = add<HTMLAnchorElement>(row, 'a', 'Documento aberto em outra aba. Abrir de novo.', { href: address, target: '_blank', rel: 'noopener' });

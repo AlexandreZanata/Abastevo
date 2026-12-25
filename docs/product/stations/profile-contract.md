@@ -17,10 +17,13 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
   scopes and the 24 h photo cap; signing it authorizes verification
   checks, not data sale or marketing.
 - Proof intake: PDF only (`application/pdf` by magic bytes), ≤ 5 MB,
-  no active content/encryption/embedded executables; original bytes
-  preserved verbatim (rasterization/compression destroys evidence and
-  is refused). Never request private keys, passwords, PFX/P12 or
-  remote signing credentials.
+  no encryption, scripts, attached files, dynamic or sent forms, started
+  programs or embedded media, however the PDF name is written; original
+  bytes preserved verbatim (rasterization/compression destroys evidence
+  and is refused). The check reads names without opening the document and
+  does not see inside compressed objects, so an accepted document is still
+  untrusted content for its reviewer. Never request private keys,
+  passwords, PFX/P12 or remote signing credentials.
 
 ## Roles, scopes and authentication
 
