@@ -305,3 +305,73 @@ func TestPGRotationAgainstDBNonces(t *testing.T) {
 		t.Errorf("rotated key must fail unknown-issuer, got %v", err)
 	}
 }
+
+// lockWaiters waits until want statements of this test database wait for a row
+// or transaction lock, so a race test starts from a known interleaving.
+func (f *linkService) lockWaiters(t *testing.T, want int) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		waiting := f.count(t, `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+		if waiting >= want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("want %d statements waiting for a lock, got %d", want, waiting)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Two removals at once on an account whose only login methods are Google and
+// Apple: the second one must decide on what the first one left.
+func TestConcurrentUnlinkKeepsOneLoginMethod(t *testing.T) {
+	f := freshLinkService(t)
+	ctx := context.Background()
+	accountID := testUUID(9101)
+	if _, err := f.pool.Exec(ctx, `INSERT INTO accounts (id, alias, status, created_at) VALUES ($1, 'synthetic-unlink', 'active', now())`, accountID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, `INSERT INTO account_provider_links (account_id, provider, issuer, subject, email, linked_at) VALUES
+		($1, 'google', 'https://accounts.google.com', 'unlink-race-google', '', now()),
+		($1, 'apple', 'https://appleid.apple.com', 'unlink-race-apple', '', now())`, accountID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Holding both link rows stops each removal just before its delete.
+	hold, err := f.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = hold.Rollback(ctx) }()
+	if _, err := hold.Exec(ctx, `SELECT 1 FROM account_provider_links WHERE account_id = $1 FOR UPDATE`, accountID); err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan error, 2)
+	for _, provider := range []string{"google", "apple"} {
+		go func() { results <- f.svc.UnlinkProvider(ctx, accountID, provider) }()
+	}
+	f.lockWaiters(t, 2)
+	if err := hold.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	removed, refused := 0, 0
+	for range 2 {
+		switch err := <-results; {
+		case err == nil:
+			removed++
+		case errors.Is(err, domain.ErrLastLoginMethod):
+			refused++
+		default:
+			t.Errorf("unexpected verdict: %v", err)
+		}
+	}
+	if removed != 1 || refused != 1 {
+		t.Errorf("want one removal and one refusal, got %d and %d", removed, refused)
+	}
+	if left := f.count(t, `SELECT count(*) FROM account_provider_links WHERE account_id = $1`, accountID); left != 1 {
+		t.Errorf("want one login method left, got %d", left)
+	}
+}

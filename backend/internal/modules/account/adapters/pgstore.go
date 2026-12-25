@@ -742,7 +742,9 @@ func (s *PGStore) LinkProvider(ctx context.Context, link domain.ProviderLink) er
 	return tx.Commit(ctx)
 }
 
-// UnlinkProvider removes one binding, refusing the last login method.
+// UnlinkProvider removes one binding, refusing the last login method. The
+// account row stays locked until the commit, so a removal always counts what
+// an earlier one left.
 func (s *PGStore) UnlinkProvider(ctx context.Context, accountID, provider string) error {
 	if !domain.ValidProvider(provider) {
 		return domain.ErrOIDCUnknownIssuer
@@ -757,18 +759,15 @@ func (s *PGStore) UnlinkProvider(ctx context.Context, accountID, provider string
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	row, err := q.GetAccountByID(ctx, id)
+	status, err := q.LockBindingAccount(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrAccountNotFound
 		}
 		return err
 	}
-	if row.Status == domain.StatusDeleted {
-		return domain.ErrAccountDeleted
-	}
-	if row.Status != domain.StatusActive {
-		return domain.ErrAccountSuspended
+	if err := checkAccountStatus(status); err != nil {
+		return err
 	}
 	if _, err := q.GetProviderLink(ctx, account.GetProviderLinkParams{
 		AccountID: id,
