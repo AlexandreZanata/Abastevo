@@ -21,6 +21,9 @@ object MunicipalitySearchTextNormalizer {
     fun storedSpellings(text: String): List<String> =
         listOf(normalize(text), foldAccents(text)).distinct()
 
+    /** Whether [name] contains what was typed, whatever the case and the accents of either. */
+    fun matches(name: String, query: String): Boolean = normalize(name).contains(normalize(query))
+
     private fun foldAccents(text: String): String =
         Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
             .replace(DIACRITIC_MARKS_REGEX, "")

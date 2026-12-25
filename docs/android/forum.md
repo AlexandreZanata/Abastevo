@@ -98,7 +98,12 @@ are labeled updated/corrected rather than silently replacing original time.
 
 Data: GET categories/posts; repository public cache. Filter default is all
 Brazil, not a hidden GPS/city restriction. Regional subject filtering becomes
-explicit in FOR-24. Optional text search is debounced 400ms and cancellable;
+explicit in FOR-24. The filter sheet offers state, city, fuel and station by
+name: cities come from the local IBGE catalog, stations from the chosen city's
+directory, both found without regard to case or accents, and the app sends the
+IBGE code and station UUID. Another state drops the city and station; another
+city drops the station. Nothing changes the feed until the sheet's apply or
+clear button. Optional text search is debounced 400ms and cancellable;
 recent order stays predictable. Add “Novo tópico” only after FOR-23 and writes
 enabled; visitor opens existing sign-in and returns without auto-posting.
 

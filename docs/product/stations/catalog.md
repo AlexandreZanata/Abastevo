@@ -82,6 +82,8 @@ their own validators land.
   exactly one field. Payloads are structured JSON validated by a per-field
   validator; unknown fields and unknown top-level members are rejected. A
   correction never creates a station, a price, a trust rating or ownership.
+  In the Android app a permanent closure also asks for an explicit
+  confirmation before it can be sent.
 - **COR-02 — Official/community separation.** The official/ANP projection and
   the station's canonical identity remain unchanged. An accepted location
   becomes a new `reviewed` location revision through the existing ladder; an
