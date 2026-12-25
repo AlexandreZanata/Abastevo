@@ -262,6 +262,8 @@ release and the serving pod stays.
 
 ## When it is not enough, in this order
 
+During a wave of visitors follow [many people at once](overload.md) instead.
+
 1. Turn on the edge cache rule for the routes in [edge cache](edge-cache.md):
    repeated public reads stop reaching the host.
 2. Move the other projects off the host, or take a host with dedicated
