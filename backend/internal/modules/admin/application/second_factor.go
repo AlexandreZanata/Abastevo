@@ -13,14 +13,14 @@ const (
 	SecondFactorActive  = "ACTIVE"
 )
 
-// SecondFactor is what a person may know about their own (B-BR-BO-43).
+// SecondFactor is what a person may know about their own (B-BR-BO-63).
 type SecondFactor struct {
 	State        string `json:"state"`
 	RecoveryLeft int    `json:"recovery_codes_left"`
 }
 
 // Enrolment carries the secret and the recovery codes once, to the person who
-// started it (B-BR-BO-42 and 44). Neither is stored in this form or audited.
+// started it (B-BR-BO-62 and 64). Neither is stored in this form or audited.
 type Enrolment struct {
 	Secret        string   `json:"secret"`
 	URI           string   `json:"otpauth_uri"`
@@ -39,7 +39,7 @@ type SecondFactorProof struct {
 	Disabling bool
 }
 
-// KeyProof is the key typed again to start an enrolment (B-BR-BO-43). Only
+// KeyProof is the key typed again to start an enrolment (B-BR-BO-63). Only
 // its digest crosses the store port.
 type KeyProof struct {
 	PresentedHash string

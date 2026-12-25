@@ -9,7 +9,7 @@ import (
 const keyAdminTOTPKey = "ANPFUEL_ADMIN_TOTP_KEY"
 
 // loadAdminTOTPKey reads the sealing key of the backoffice second factor
-// (B-BR-BO-40). Unset keeps the feature off.
+// (B-BR-BO-60). Unset keeps the feature off.
 func loadAdminTOTPKey(getenv func(string) (string, bool)) ([]byte, error) {
 	raw := strings.TrimSpace(getenvValue(getenv, keyAdminTOTPKey))
 	if raw == "" {

@@ -1,4 +1,4 @@
-// The optional second factor of the person signed in (B-BR-BO-40..46). The
+// The optional second factor of the person signed in (B-BR-BO-60..66). The
 // secret and the recovery codes are shown once and leave with the view.
 
 import { errorMessage, isUnauthorized, type AdminApi } from './api.js';

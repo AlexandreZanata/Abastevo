@@ -13490,7 +13490,7 @@ paths:
       tags:
       - admin
       summary: Exchange a backoffice key for an administrative session
-      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-40..45).
+      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-60..65).
       operationId: adminLogin
       x-implementation-status: source-local-done
       requestBody:
@@ -15029,7 +15029,7 @@ paths:
       - admin
       summary: Second factor of the current person
       description: >
-        Present only while the server has ANPFUEL_ADMIN_TOTP_KEY (B-BR-BO-40); without it the route is 404.
+        Present only while the server has ANPFUEL_ADMIN_TOTP_KEY (B-BR-BO-60); without it the route is 404.
       operationId: adminSecondFactor
       x-implementation-status: source-local-done
       responses:
@@ -15050,7 +15050,7 @@ paths:
       - admin
       summary: Start or restart a pending enrolment
       description: >
-        Takes the person's own key again, checked under the login limits, so a session alone cannot enrol; a wrong one is 403 admin.key-refused. Answers the secret and the recovery codes once; neither is stored in this form (B-BR-BO-42 and 44). A confirmed enrolment answers 409 (B-BR-BO-43). No answer is replayed for a repeated Idempotency-Key.
+        Takes the person's own key again, checked under the login limits, so a session alone cannot enrol; a wrong one is 403 admin.key-refused. Answers the secret and the recovery codes once; neither is stored in this form (B-BR-BO-62 and 64). A confirmed enrolment answers 409 (B-BR-BO-63). No answer is replayed for a repeated Idempotency-Key.
       operationId: adminSecondFactorBegin
       x-implementation-status: source-local-done
       parameters:
@@ -15099,7 +15099,7 @@ paths:
       - admin
       summary: Confirm the enrolment with a code
       description: >
-        Turns the factor on and ends the other sessions of the person (B-BR-BO-44). The answer carries nothing, so a lost one is read back from GET /v1/admin/second-factor. A refused code is 403 admin.code-refused.
+        Turns the factor on and ends the other sessions of the person (B-BR-BO-64). The answer carries nothing, so a lost one is read back from GET /v1/admin/second-factor. A refused code is 403 admin.code-refused.
       operationId: adminSecondFactorConfirm
       x-implementation-status: source-local-done
       parameters:
@@ -15144,7 +15144,7 @@ paths:
       - admin
       summary: Disable the second factor with a code
       description: >
-        Takes an authenticator or recovery code (B-BR-BO-46). A refused code is 403 admin.code-refused.
+        Takes an authenticator or recovery code (B-BR-BO-66). A refused code is 403 admin.code-refused.
       operationId: adminSecondFactorDisable
       x-implementation-status: source-local-done
       parameters:

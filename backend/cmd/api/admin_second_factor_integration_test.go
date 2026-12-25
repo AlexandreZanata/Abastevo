@@ -55,7 +55,7 @@ func (p *adminProbe) call(method, path, body string, want int) map[string]any {
 	return out
 }
 
-// B-BR-BO-40..46 through the real process and the runtime database role: the
+// B-BR-BO-60..66 through the real process and the runtime database role: the
 // key turns the feature on, and taking it away gives the old login back even to
 // a person who enrolled.
 func TestAdminSecondFactorInTheRunningAPI(t *testing.T) {

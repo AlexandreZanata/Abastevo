@@ -32,7 +32,7 @@ func newAdminHandler(cfg config.Config, pool *pgxpool.Pool, trusted []netip.Pref
 		Store: adminStore, Team: adminStore, Grants: entitlementadapters.NewStore(pool),
 		Keys: keys, Clock: time.Now, NewID: newUUID,
 	}
-	// Without its key the second factor does not exist (B-BR-BO-40). The key
+	// Without its key the second factor does not exist (B-BR-BO-60). The key
 	// length was checked when the configuration loaded.
 	if sealer, err := admindomain.NewSecretSealer(cfg.AdminTOTPKey); err == nil {
 		adminStore.Sealer, service.Factors = sealer, adminStore

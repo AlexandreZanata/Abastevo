@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// B-BR-BO-40: with the second factor off, the login answers are these, byte for
+// B-BR-BO-60: with the second factor off, the login answers are these, byte for
 // byte. The literals were recorded from the handler before the feature existed,
 // so this file also passes on that code.
 func TestLoginUnchangedWithoutSecondFactor(t *testing.T) {

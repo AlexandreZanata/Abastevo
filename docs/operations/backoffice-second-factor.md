@@ -1,7 +1,7 @@
 # Backoffice second factor
 
 An optional one-time code (TOTP) on top of the backoffice key. Rules:
-B-BR-BO-40..48 in [backoffice.md](../product/backoffice.md). It is off until
+B-BR-BO-60..68 in [backoffice.md](../product/backoffice.md). It is off until
 the server has `ANPFUEL_ADMIN_TOTP_KEY`, and even then each person chooses to
 enrol. Do the steps in this order, with time to recover: an enrolled person
 cannot log in without a code or a recovery code.

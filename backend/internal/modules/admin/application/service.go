@@ -159,7 +159,7 @@ type Service struct {
 	Store  Store
 	Team   TeamStore
 	Grants GrantsPort
-	// Factors is nil while the second factor does not exist (B-BR-BO-40).
+	// Factors is nil while the second factor does not exist (B-BR-BO-60).
 	Factors SecondFactorStore
 	Keys    []domain.ConfiguredKey
 	Clock   func() time.Time

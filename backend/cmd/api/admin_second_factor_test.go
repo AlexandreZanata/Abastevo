@@ -8,7 +8,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 )
 
-// B-BR-BO-40: only the sealing key turns the second factor on.
+// B-BR-BO-60: only the sealing key turns the second factor on.
 func TestAdminSecondFactorNeedsItsKey(t *testing.T) {
 	for _, tc := range []struct {
 		key []byte

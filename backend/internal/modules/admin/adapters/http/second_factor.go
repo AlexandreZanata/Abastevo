@@ -10,7 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// The second factor of the person of the session (B-BR-BO-40..48). The routes
+// The second factor of the person of the session (B-BR-BO-60..68). The routes
 // exist only while the server has its sealing key.
 const (
 	secondFactorTarget = "backoffice_second_factor"
@@ -26,7 +26,7 @@ func (h Handler) registerSecondFactor(r chi.Router) {
 }
 
 // readLogin accepts a code only while the feature exists, so that without it
-// the body is judged as before (B-BR-BO-40).
+// the body is judged as before (B-BR-BO-60).
 func (h Handler) readLogin(r *http.Request) (key, code string, err error) {
 	if h.Service.Factors == nil {
 		var dto struct {
@@ -127,7 +127,7 @@ func (h Handler) codeCommand(w http.ResponseWriter, r *http.Request, action stri
 }
 
 // finishSecondFactor writes an answer that may carry a secret once. It is
-// never stored (B-BR-BO-42 and 44).
+// never stored (B-BR-BO-62 and 64).
 func (h Handler) finishSecondFactor(w http.ResponseWriter, r *http.Request, status int, value any, err error) {
 	if err != nil {
 		writeAdminServiceError(w, r, err)

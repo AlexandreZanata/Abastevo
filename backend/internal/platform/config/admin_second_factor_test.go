@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// B-BR-BO-40: no key, no second factor; a malformed key stops the start
+// B-BR-BO-60: no key, no second factor; a malformed key stops the start
 // without echoing the value.
 func TestAdminSecondFactorKey(t *testing.T) {
 	cfg, err := load(envFunc(nil))

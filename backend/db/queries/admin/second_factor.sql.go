@@ -132,7 +132,7 @@ type LockSecondFactorRow struct {
 	DisableFailedAt []pgtype.Timestamptz `json:"disable_failed_at"`
 }
 
-// Second factor of the backoffice (B-BR-BO-40..48). A null member is the
+// Second factor of the backoffice (B-BR-BO-60..68). A null member is the
 // owner. Every write first locks the person's row, so one code or recovery code
 // is accepted once and refused codes are counted exactly.
 func (q *Queries) LockSecondFactor(ctx context.Context, memberID pgtype.UUID) (LockSecondFactorRow, error) {
@@ -162,8 +162,8 @@ type RevokePersonSessionsParams struct {
 	KeepID   pgtype.UUID        `json:"keep_id"`
 }
 
-// Ends the sessions of one person, except the one that asks (B-BR-BO-44 and
-// 48). A null keep_id ends them all.
+// Ends the sessions of one person, except the one that asks (B-BR-BO-64 and
+// 68). A null keep_id ends them all.
 func (q *Queries) RevokePersonSessions(ctx context.Context, arg RevokePersonSessionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, revokePersonSessions, arg.Now, arg.MemberID, arg.KeepID)
 	if err != nil {

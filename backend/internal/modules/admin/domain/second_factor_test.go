@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// RFC 6238 appendix B, SHA-1, cut to six digits (B-BR-BO-41).
+// RFC 6238 appendix B, SHA-1, cut to six digits (B-BR-BO-61).
 func TestTOTPCodeMatchesRFC6238(t *testing.T) {
 	secret := []byte("12345678901234567890")
 	for unix, want := range map[int64]string{
@@ -63,7 +63,7 @@ func TestTOTPURICarriesTheSecretAndParameters(t *testing.T) {
 	}
 }
 
-// B-BR-BO-42: the sealed value opens only with the same key and person.
+// B-BR-BO-62: the sealed value opens only with the same key and person.
 func TestSecretSealerBindsKeyAndPerson(t *testing.T) {
 	if _, err := NewSecretSealer(make([]byte, 16)); err == nil {
 		t.Fatal("short key accepted")
@@ -103,7 +103,7 @@ func TestSecretSealerBindsKeyAndPerson(t *testing.T) {
 	}
 }
 
-// B-BR-BO-44.
+// B-BR-BO-64.
 func TestRecoveryCodeShapeAndNormalizing(t *testing.T) {
 	code := NewRecoveryCode([]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9})
 	if len(code) != 19 || strings.Count(code, "-") != 3 || code != strings.ToLower(code) {
@@ -128,7 +128,7 @@ func TestRecoveryCodeShapeAndNormalizing(t *testing.T) {
 	}
 }
 
-// B-BR-BO-45: a trailing window, not a clock one.
+// B-BR-BO-65: a trailing window, not a clock one.
 func TestSecondFactorLockWindow(t *testing.T) {
 	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
 	var failures []time.Time

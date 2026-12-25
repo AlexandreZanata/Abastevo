@@ -136,7 +136,7 @@ func wrongCode(right string) string {
 	return string('0'+(right[0]-'0'+1)%10) + right[1:]
 }
 
-// B-BR-BO-42..44 and 47.
+// B-BR-BO-62..64 and 67.
 func TestSecondFactorEnrolment(t *testing.T) {
 	h := newFactor(t)
 	ctx := context.Background()
@@ -207,7 +207,7 @@ func TestSecondFactorEnrolment(t *testing.T) {
 	}
 }
 
-// B-BR-BO-40: without the key nothing exists and nothing is asked.
+// B-BR-BO-60: without the key nothing exists and nothing is asked.
 func TestSecondFactorOffWithoutKey(t *testing.T) {
 	h := newFactor(t)
 	ctx := context.Background()
@@ -230,7 +230,7 @@ func TestSecondFactorOffWithoutKey(t *testing.T) {
 	}
 }
 
-// B-BR-BO-41, 44 and 49.
+// B-BR-BO-61 and 64.
 func TestSecondFactorCodesAreSingleUse(t *testing.T) {
 	h := newFactor(t)
 	secret, codes := h.enrol(h.owner)
@@ -262,7 +262,7 @@ func TestSecondFactorCodesAreSingleUse(t *testing.T) {
 	expect(codes[1], true)
 }
 
-// B-BR-BO-45.
+// B-BR-BO-65.
 func TestSecondFactorLimitsRefusedCodes(t *testing.T) {
 	h := newFactor(t)
 	secret, codes := h.enrol(h.owner)
@@ -322,7 +322,7 @@ func TestSecondFactorRestartKeepsTheCount(t *testing.T) {
 	}
 }
 
-// B-BR-BO-43, 46 and 48, and BUC-BO-09/10.
+// B-BR-BO-63, 66 and 68, and BUC-BO-14/15.
 func TestSecondFactorDisableResetAndRemoval(t *testing.T) {
 	h := newFactor(t)
 	ctx := context.Background()
@@ -482,7 +482,7 @@ func TestSecondFactorUnderRuntimeGrants(t *testing.T) {
 	}
 }
 
-// B-BR-BO-40..45 and 47: what the login itself does.
+// B-BR-BO-60..65 and 67: what the login itself does.
 func TestLoginAsksTheConfirmedSecondFactor(t *testing.T) {
 	h := newFactor(t)
 	id, key := h.member("Synthetic Person", h.role("synthetic role", string(domain.AuditRead)))
@@ -554,7 +554,7 @@ func TestLoginAsksTheConfirmedSecondFactor(t *testing.T) {
 	}
 }
 
-// B-BR-BO-44: confirming ends every other session of the same person, which may
+// B-BR-BO-64: confirming ends every other session of the same person, which may
 // belong to someone who holds the key alone.
 func TestSecondFactorConfirmEndsTheOtherSessions(t *testing.T) {
 	h := newFactor(t)
@@ -580,7 +580,7 @@ func TestSecondFactorConfirmEndsTheOtherSessions(t *testing.T) {
 	}
 }
 
-// B-BR-BO-43: a session alone starts nothing. The person's own key is typed
+// B-BR-BO-63: a session alone starts nothing. The person's own key is typed
 // again, and a wrong one counts against the login limits of the address.
 func TestSecondFactorStartAsksThePersonsKey(t *testing.T) {
 	h := newFactor(t)
@@ -619,7 +619,7 @@ func TestSecondFactorStartAsksThePersonsKey(t *testing.T) {
 	}
 }
 
-// B-BR-BO-48: a reset ends the person's sessions, so whoever holds one cannot
+// B-BR-BO-68: a reset ends the person's sessions, so whoever holds one cannot
 // enrol again at once.
 func TestSecondFactorResetEndsTheSessions(t *testing.T) {
 	h := newFactor(t)
@@ -641,7 +641,7 @@ func TestSecondFactorResetEndsTheSessions(t *testing.T) {
 	}
 }
 
-// B-BR-BO-45: whoever holds only a session cannot keep the person out of login
+// B-BR-BO-65: whoever holds only a session cannot keep the person out of login
 // by refusing codes at disable.
 func TestSecondFactorDisableHasItsOwnCount(t *testing.T) {
 	h := newFactor(t)
@@ -661,7 +661,7 @@ func TestSecondFactorDisableHasItsOwnCount(t *testing.T) {
 	}
 }
 
-// B-BR-BO-41 and 45: a right code sent a second time is refused and is no
+// B-BR-BO-61 and 65: a right code sent a second time is refused and is no
 // guess, so one command after another does not lock the person.
 func TestSecondFactorReplayIsNotCounted(t *testing.T) {
 	h := newFactor(t)
@@ -684,7 +684,7 @@ func TestSecondFactorReplayIsNotCounted(t *testing.T) {
 	}
 }
 
-// B-BR-BO-47: a right key with no code leaves a trace, once per address in 15
+// B-BR-BO-67: a right key with no code leaves a trace, once per address in 15
 // minutes, and counts nothing.
 func TestSecondFactorKeyWithoutCodeIsAudited(t *testing.T) {
 	h := newFactor(t)

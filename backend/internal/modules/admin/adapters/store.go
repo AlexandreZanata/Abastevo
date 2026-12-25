@@ -41,7 +41,7 @@ type Store struct {
 	NewID  func() (string, error)
 	Random io.Reader
 	// Sealer holds the server key of the second factor. Nil means that the
-	// feature does not exist (B-BR-BO-40).
+	// feature does not exist (B-BR-BO-60).
 	Sealer *domain.SecretSealer
 }
 

@@ -24,7 +24,7 @@ type secondFactorReset struct {
 }
 
 // parseSecondFactorReset names exactly one person. The audit row has no
-// operator column, so the reason carries the operator (B-BR-BO-48).
+// operator column, so the reason carries the operator (B-BR-BO-68).
 func parseSecondFactorReset(args []string, getenv func(string) string) (secondFactorReset, error) {
 	var none secondFactorReset
 	if len(args) == 0 || args[0] != "reset" {

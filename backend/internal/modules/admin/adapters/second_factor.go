@@ -55,7 +55,7 @@ func (s *Store) SecondFactorStatus(ctx context.Context, member string) (app.Seco
 }
 
 // BeginSecondFactor starts the enrolment of the person of the session
-// (B-BR-BO-43). The person types their key again, under the login limits, so a
+// (B-BR-BO-63). The person types their key again, under the login limits, so a
 // session alone cannot bind an authenticator.
 func (s *Store) BeginSecondFactor(ctx context.Context, m app.Mutation, proof app.KeyProof, account string) (app.Enrolment, error) {
 	var out app.Enrolment
@@ -158,7 +158,7 @@ func (s *Store) newRecoveryCodes(ctx context.Context, q *qadmin.Queries, factor 
 }
 
 // ConfirmSecondFactor turns a pending enrolment on with a valid code
-// (B-BR-BO-44). Nothing that the person still needs is in the answer, so a lost
+// (B-BR-BO-64). Nothing that the person still needs is in the answer, so a lost
 // one locks nobody out.
 func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code string) error {
 	refused := false
@@ -202,7 +202,7 @@ func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code st
 }
 
 // DisableSecondFactor needs a code of the factor that it removes
-// (B-BR-BO-46).
+// (B-BR-BO-66).
 func (s *Store) DisableSecondFactor(ctx context.Context, m app.Mutation, code string) error {
 	refused := false
 	err := s.ownFactor(ctx, m, func(q *qadmin.Queries, member string) error {
@@ -231,7 +231,7 @@ func (s *Store) DisableSecondFactor(ctx context.Context, m app.Mutation, code st
 }
 
 // ResetSecondFactor is the operator's way out for a person who lost the
-// authenticator and the recovery codes (B-BR-BO-48). It needs no server key and
+// authenticator and the recovery codes (B-BR-BO-68). It needs no server key and
 // reports whether there was anything to remove.
 func (s *Store) ResetSecondFactor(ctx context.Context, member, reason string) (bool, error) {
 	if s == nil || s.Pool == nil {
@@ -269,7 +269,7 @@ func (s *Store) ResetSecondFactor(ctx context.Context, member, reason string) (b
 // the person's row. asked is false for a person with nothing confirmed, or
 // with the feature off. A refused code is counted and audited, so the caller
 // must commit also when ok is false. Disable counts its refusals apart from
-// login (B-BR-BO-45).
+// login (B-BR-BO-65).
 func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof app.SecondFactorProof, now time.Time) (asked, ok bool, err error) {
 	if s.Sealer == nil {
 		return false, false, nil

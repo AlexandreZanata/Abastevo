@@ -50,7 +50,7 @@ func withFactors(store *fakeStore, factors *fakeFactors) Handler {
 
 const factorPath = "/v1/admin/second-factor"
 
-// B-BR-BO-40: without the feature the routes do not exist.
+// B-BR-BO-60: without the feature the routes do not exist.
 func TestSecondFactorRoutesAbsentWhenOff(t *testing.T) {
 	handler := testHandler(successStore(), nil)
 	for _, req := range []*http.Request{
@@ -65,7 +65,7 @@ func TestSecondFactorRoutesAbsentWhenOff(t *testing.T) {
 	}
 }
 
-// B-BR-BO-42..46.
+// B-BR-BO-62..66.
 func TestSecondFactorRoutes(t *testing.T) {
 	factors := &fakeFactors{}
 	handler := withFactors(successStore(), factors)
@@ -120,7 +120,7 @@ func TestSecondFactorRoutes(t *testing.T) {
 	want(anonymous, 401, "admin.denied")
 }
 
-// B-BR-BO-41 and 45: the login carries the code to the store.
+// B-BR-BO-61 and 65: the login carries the code to the store.
 func TestLoginCarriesTheCode(t *testing.T) {
 	store := successStore()
 	handler := withFactors(store, &fakeFactors{})

@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// Second factor of the backoffice (B-BR-BO-40..48).
+// Second factor of the backoffice (B-BR-BO-60..68).
 const (
 	TOTPPeriod      = 30 * time.Second
 	TOTPDigits      = 6
@@ -65,7 +65,7 @@ func TOTPCode(secret []byte, step int64) string {
 }
 
 // MatchTOTP returns the step that the code belongs to. Only a step after
-// lastStep counts, so no step is accepted twice (B-BR-BO-41).
+// lastStep counts, so no step is accepted twice (B-BR-BO-61).
 func MatchTOTP(secret []byte, code string, now time.Time, lastStep int64) (int64, bool) {
 	if len(secret) == 0 || len(code) != TOTPDigits {
 		return 0, false
@@ -171,7 +171,7 @@ func HashRecoveryCode(normalized string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// RecentFailures keeps the refused codes that still count (B-BR-BO-45).
+// RecentFailures keeps the refused codes that still count (B-BR-BO-65).
 func RecentFailures(failures []time.Time, now time.Time) []time.Time {
 	out := make([]time.Time, 0, len(failures))
 	for _, at := range failures {
