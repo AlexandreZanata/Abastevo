@@ -645,6 +645,8 @@ func (b *BillingService) handleRefund(ctx context.Context, tx pgx.Tx, event stri
 
 // handleDispute suspends the paid term while a dispute is open or lost and
 // restores it only when the dispute closes in the merchant's favour.
+// The newest fact decides, so an opening after a close suspends the term again;
+// within one second the close is the later one.
 func (b *BillingService) handleDispute(ctx context.Context, tx pgx.Tx, event stripe.Event) ([]byte, error) {
 	var d stripe.Dispute
 	if err := jsonUnmarshal(event.Data.Raw, &d); err != nil {
@@ -660,10 +662,11 @@ func (b *BillingService) handleDispute(ctx context.Context, tx pgx.Tx, event str
 		INSERT INTO commercial_api_reversals AS r (intent_digest, disputed, dispute_observed, dispute_closed)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (intent_digest) DO UPDATE SET
-		    disputed = CASE WHEN (r.dispute_closed, r.dispute_observed) < (EXCLUDED.dispute_closed, EXCLUDED.dispute_observed)
+		    disputed = CASE WHEN (r.dispute_observed, r.dispute_closed) < (EXCLUDED.dispute_observed, EXCLUDED.dispute_closed)
 		        THEN EXCLUDED.disputed ELSE r.disputed END,
-		    dispute_observed = GREATEST(r.dispute_observed, EXCLUDED.dispute_observed),
-		    dispute_closed = r.dispute_closed OR EXCLUDED.dispute_closed
+		    dispute_closed = CASE WHEN (r.dispute_observed, r.dispute_closed) < (EXCLUDED.dispute_observed, EXCLUDED.dispute_closed)
+		        THEN EXCLUDED.dispute_closed ELSE r.dispute_closed END,
+		    dispute_observed = GREATEST(r.dispute_observed, EXCLUDED.dispute_observed)
 	`, intent, !won, event.Created, closed); err != nil {
 		return nil, err
 	}

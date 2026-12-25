@@ -233,6 +233,23 @@ func TestBillingSettlesInEveryDeliveryOrder(t *testing.T) {
 		p.dispute("charge.dispute.created", "needs_response", now)
 		p.expect("late opening after the close", true, "active")
 
+		// Each opening suspends the term again until its own close.
+		p.dispute("charge.dispute.created", "needs_response", now.Add(2*time.Second))
+		p.expect("second dispute", false, "reversed")
+		p.dispute("charge.dispute.closed", "won", now.Add(3*time.Second))
+		p.expect("second dispute won", true, "active")
+
+		p = pay()
+		p.dispute("charge.dispute.created", "needs_response", now)
+		p.dispute("charge.dispute.created", "needs_response", now.Add(2*time.Second))
+		p.dispute("charge.dispute.closed", "won", now.Add(time.Second))
+		p.expect("first close after the second opening", false, "reversed")
+
+		p = pay()
+		p.dispute("charge.dispute.closed", "won", now)
+		p.dispute("charge.dispute.created", "needs_response", now)
+		p.expect("opening and close in one second", true, "active")
+
 		p = pay()
 		p.dispute("charge.dispute.closed", "lost", now.Add(time.Second))
 		p.dispute("charge.dispute.created", "needs_response", now)
