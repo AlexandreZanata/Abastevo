@@ -313,6 +313,23 @@ func TestDiscoveryWithoutThePageTriesTheUsualNames(t *testing.T) {
 	}
 }
 
+// ANP skipped a week a while ago. When the page is away, the most recent week
+// that is over decides alone, on every day of the week.
+func TestDiscoveryWithoutThePageForgivesAnOldGap(t *testing.T) {
+	for _, today := range []string{"2026-12-27", "2026-12-29", "2026-12-30", "2027-01-02"} {
+		t.Run(today, func(t *testing.T) {
+			s := newSurvey(t, at(today+" 12:00"), "")
+			s.statuses = map[string]int{pagePath: http.StatusBadGateway}
+			for _, start := range []string{"2026-11-29", "2026-12-13", "2026-12-20"} {
+				s.publish(start, "/arquivos-lpc/2026/"+start+".xlsx", start)
+			}
+			if err := s.discover(t); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestDiscoveryTellsALateSurvey(t *testing.T) {
 	const last = "/arquivos-lpc/2026/revendas_lpc_2026_12_13-2026_12_19.xlsx"
 	// The last block has a typing error in its year: it is no newer survey.

@@ -59,10 +59,11 @@ func (s *search) run(ctx context.Context, weeks int) error {
 		if have && week.end.After(newest.end) {
 			newest = week
 		}
+		overdue := s.overdue(s.now, week)
 		if have && i >= weeks {
+			checkedOverdue = checkedOverdue || overdue
 			continue
 		}
-		overdue := s.overdue(s.now, week)
 		found, held, err := s.findWeek(ctx, week, published, i < weeks || s.page.err != nil)
 		// A published week waits for nothing.
 		if held.code != "" && !have && (overdue || held.code != odomain.HoldFileMissing) {
