@@ -120,6 +120,12 @@ var (
 	alternateTag = regexp.MustCompile(`^<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">$`)
 )
 
+// hasHreflang gives the verdict of the expression. Most pages have no such
+// attribute, and the expression alone would try every byte of their head.
+func hasHreflang(head []byte) bool {
+	return containsFoldASCII(head, "hreflang") && hreflangAttr.Match(head)
+}
+
 type portalLanguagePage struct {
 	route         string
 	identity      string
@@ -157,7 +163,7 @@ func collectPortalLanguagePage(route, canonical string, indexable bool, body []b
 			return page, fmt.Errorf("portalcheck: wrong Open Graph locale on %s", route)
 		}
 	}
-	if !hreflangAttr.Match(head) {
+	if !hasHreflang(head) {
 		return page, nil
 	}
 	page.alternates = map[string]string{}

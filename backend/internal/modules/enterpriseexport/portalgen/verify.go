@@ -1126,8 +1126,8 @@ func checkHTMLReferences(files map[string]FileDigest, path string, body []byte) 
 		if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(ref, "mailto:") || strings.HasPrefix(ref, "tel:") || strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
 			continue
 		}
-		ref = strings.SplitN(ref, "#", 2)[0]
-		ref = strings.SplitN(ref, "?", 2)[0]
+		ref, _, _ = strings.Cut(ref, "#")
+		ref, _, _ = strings.Cut(ref, "?")
 		if !strings.HasPrefix(ref, "/") || ref == "/" {
 			continue
 		}

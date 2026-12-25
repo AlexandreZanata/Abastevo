@@ -389,6 +389,7 @@ type generator struct {
 	files            map[string]FileDigest
 	pages            int
 	bytes            int64
+	page             bytes.Buffer // Holds the page being written; the next one reuses it.
 	indexable        bool
 	siteURL          string
 	cssURL           string
@@ -987,8 +988,9 @@ func (g *generator) writePage(rel, templateName string, data any) error {
 	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
 		return err
 	}
-	var buf bytes.Buffer
-	if err := g.tmpl.ExecuteTemplate(&buf, templateName, data); err != nil {
+	buf := &g.page
+	buf.Reset()
+	if err := g.tmpl.ExecuteTemplate(buf, templateName, data); err != nil {
 		return err
 	}
 	if g.bytes+int64(buf.Len()) > g.opts.MaxBytes {
