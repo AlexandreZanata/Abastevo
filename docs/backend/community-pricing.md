@@ -14,7 +14,7 @@ Plausibility checks compare regional/product ranges and ANP only as signals. ANP
 
 ## Conditions, product and evidence
 
-Compute independent prices for `(station_id, fuel_product, unit, condition_kind, qualifier_id)`. STANDARD must be explicitly selected by the contributor. APP/LOYALTY require a recognized qualifier for aggregation; otherwise retain the fact pending classification. Never select the smallest OCR number automatically. OCR result and confidence are client claims, only useful with human confirmation and other signals.
+Compute independent prices for `(station_id, fuel_product, unit, condition_kind, qualifier_id)`. STANDARD must be explicitly selected by the contributor. APP/LOYALTY require a recognized qualifier for aggregation; otherwise retain the fact pending classification. A qualifier is plain text of at most 128 bytes. Never select the smallest OCR number automatically. OCR result and confidence are client claims, only useful with human confirmation and other signals.
 
 Evidence is bound to one observation. Exact repeated bytes from other contributors do not count as independent photographic support; the same session retry is idempotent. Perceptual similarity raises review risk, not automatic guilt. Private media are never included in public prices.
 

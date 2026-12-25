@@ -64,6 +64,41 @@ func TestTrustAffectedBoundedContinuationAndRetryIdentity(t *testing.T) {
 	}
 }
 
+// GIVEN one price that cannot be recomputed, WHEN a page of affected prices
+// runs, THEN the others and the next page still run and the failure is reported.
+func TestTrustAffectedRecomputesThePricesAfterAFailure(t *testing.T) {
+	broken, sound := boundaryKey("a-broken"), boundaryKey("b-sound")
+	boom := errors.New("synthetic unavailable")
+	var recomputed []domain.PriceKey
+	var continuations [][]byte
+	h := TrustAffected{Batch: 2,
+		Affected: func(context.Context, string, *domain.PriceKey, int) ([]domain.PriceKey, error) {
+			return []domain.PriceKey{broken, sound}, nil
+		},
+		Recompute: func(_ context.Context, key domain.PriceKey) (domain.Result, error) {
+			if key == broken {
+				return domain.Result{}, boom
+			}
+			recomputed = append(recomputed, key)
+			return domain.Result{}, nil
+		},
+		Enqueue: func(_ context.Context, _ string, payload []byte, _ string) error {
+			continuations = append(continuations, payload)
+			return nil
+		},
+	}
+	err := h.Handle(context.Background(), jobs.Job{ID: "job", Payload: []byte(`{"version":1,"contributor_ref":"synthetic-owner"}`)})
+	if !errors.Is(err, boom) {
+		t.Errorf("err = %v, want the failure of the first price", err)
+	}
+	if len(recomputed) != 1 || recomputed[0] != sound {
+		t.Errorf("recomputed = %+v, want the price after the failure", recomputed)
+	}
+	if len(continuations) != 1 {
+		t.Errorf("continuations = %d, want the next page queued", len(continuations))
+	}
+}
+
 func TestTrustAffectedRejectsMalformedMissingAndFailingPorts(t *testing.T) {
 	valid := jobs.Job{ID: "job", Payload: []byte(`{"version":1,"contributor_ref":"synthetic-owner"}`)}
 	reads, writes := 0, 0

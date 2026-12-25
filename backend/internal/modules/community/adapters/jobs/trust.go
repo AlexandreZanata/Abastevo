@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -15,7 +16,8 @@ import (
 )
 
 // TrustAffected rebuilds at most Batch exact keys per leased job. Continuations
-// retain an internal keyset cursor; failures retry, never silently truncate.
+// retain an internal keyset cursor; failures retry, never silently truncate. A
+// price that fails holds neither the others of its page nor the next pages.
 type TrustAffected struct {
 	Batch     int
 	Affected  func(context.Context, string, *domain.PriceKey, int) ([]domain.PriceKey, error)
@@ -63,9 +65,10 @@ func (h TrustAffected) Handle(ctx context.Context, job jobs.Job) error {
 	if len(keys) > h.Batch {
 		return fmt.Errorf("trust recompute: oversized page")
 	}
+	var failed []error
 	for _, key := range keys {
 		if _, err := h.Recompute(ctx, key); err != nil {
-			return err
+			failed = append(failed, err)
 		}
 	}
 	if len(keys) == h.Batch {
@@ -78,7 +81,9 @@ func (h TrustAffected) Handle(ctx context.Context, job jobs.Job) error {
 		// Deduplication belongs to this immutable page job, not the lifetime
 		// of the contributor: a later block/rehabilitation must rebuild again.
 		sum := sha256.Sum256([]byte(job.ID + "|" + application.PriceKeyString(last)))
-		return h.Enqueue(ctx, h.Kind(), raw, fmt.Sprintf("trust-page:%x", sum))
+		if err := h.Enqueue(ctx, h.Kind(), raw, fmt.Sprintf("trust-page:%x", sum)); err != nil {
+			failed = append(failed, err)
+		}
 	}
-	return nil
+	return errors.Join(failed...)
 }
