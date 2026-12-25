@@ -50,6 +50,19 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
+test('the first module names every other one, so none waits for the file that imports it',()=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-graph-'));
+ try{
+  const {outDir}=build({outDir:path.join(tmp,'dist')}),read=file=>fs.readFileSync(path.join(outDir,'assets',file),'utf8');
+  const imports=file=>[...read(file).matchAll(/(?:from|import) ['"]\.\/([^'"]+)['"]/g)].map(m=>m[1]);
+  const main=/assets\/(main\.[a-f0-9]{8}\.js)/.exec(fs.readFileSync(path.join(outDir,'index.html'),'utf8'))[1];
+  const named=new Set(imports(main));
+  assert.ok(named.size>100,String(named.size));
+  for(const file of named)for(const child of imports(file))assert.ok(named.has(child),child+' is found only inside '+file);
+  // The source decides what runs first.
+  assert.match(read(main),/^import \{ mountCompany \} from '\.\/app\./);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
 test('runtime source never uses unsafe DOM, persistence, console, privileged routes or service workers',()=>{
  for(const file of fs.readdirSync(path.join(root,'src'))){
   const source=fs.readFileSync(path.join(root,'src',file),'utf8');

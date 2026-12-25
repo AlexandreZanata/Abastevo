@@ -256,12 +256,19 @@ ORDER BY a.id LIMIT 100;
 -- one, or replaces a canonical locality that is itself previously published
 -- source evidence (an official correction) or came from the weekly survey. A
 -- curated or otherwise unproven locality matches no completed source assertion
--- and still refuses (no row).
+-- and still refuses (no row). An equal value is confirmed without a write: each
+-- edition asks for every station.
+WITH confirmed AS (
+    SELECT s.id FROM directory_stations s
+    WHERE s.id = @id AND s.municipality_code = @municipality_code AND s.state = @state
+      AND s.locality_survey_start IS NULL
+), changed AS (
 UPDATE directory_stations s
 SET municipality_code = @municipality_code,
     state = @state,
     locality_survey_start = NULL
 WHERE s.id = @id
+  AND NOT EXISTS (SELECT 1 FROM confirmed)
   AND (
     ((s.municipality_code IS NULL OR s.municipality_code = @municipality_code)
       AND (s.state IS NULL OR s.state = @state))
@@ -273,7 +280,9 @@ WHERE s.id = @id
         AND (r.id=a.run_id OR EXISTS(SELECT 1 FROM registry_run_assertions m WHERE m.assertion_id=a.id AND m.run_id=r.id))
         AND (a.source<>'station-prep' OR (a.latitude IS NULL AND a.longitude IS NULL AND jsonb_typeof(a.address)='object' AND a.address ? 'municipio_ibge' AND a.address ? 'uf' AND r.prepared_manifest_sha256 <> '' AND r.snapshot_identity LIKE 'station-prep:%:registry-13col'))))
   )
-RETURNING s.id;
+RETURNING s.id
+)
+SELECT id FROM confirmed UNION ALL SELECT id FROM changed;
 
 -- name: CountPreparedPublicationRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id

@@ -101,37 +101,52 @@ func (q *Queries) AssetCommandReceipt(ctx context.Context, arg AssetCommandRecei
 	return i, err
 }
 
-const assetCurrentAllocation = `-- name: AssetCurrentAllocation :one
-SELECT unit_id::text AS unit_id, started_at FROM org_asset_unit_allocations WHERE org_id= CAST($1::text AS UUID) AND asset_id= CAST($2::text AS UUID) AND ended_at IS NULL
+const assetCurrentAllocations = `-- name: AssetCurrentAllocations :many
+SELECT asset_id::text AS asset_id, unit_id::text AS unit_id, started_at FROM org_asset_unit_allocations WHERE org_id= CAST($1::text AS UUID) AND asset_id=ANY($2::text[]::uuid[]) AND ended_at IS NULL
 `
 
-type AssetCurrentAllocationParams struct {
-	OrgID   string `json:"org_id"`
-	AssetID string `json:"asset_id"`
+type AssetCurrentAllocationsParams struct {
+	OrgID    string   `json:"org_id"`
+	AssetIds []string `json:"asset_ids"`
 }
 
-type AssetCurrentAllocationRow struct {
+type AssetCurrentAllocationsRow struct {
+	AssetID   string             `json:"asset_id"`
 	UnitID    string             `json:"unit_id"`
 	StartedAt pgtype.Timestamptz `json:"started_at"`
 }
 
-func (q *Queries) AssetCurrentAllocation(ctx context.Context, arg AssetCurrentAllocationParams) (AssetCurrentAllocationRow, error) {
-	row := q.db.QueryRow(ctx, assetCurrentAllocation, arg.OrgID, arg.AssetID)
-	var i AssetCurrentAllocationRow
-	err := row.Scan(&i.UnitID, &i.StartedAt)
-	return i, err
+func (q *Queries) AssetCurrentAllocations(ctx context.Context, arg AssetCurrentAllocationsParams) ([]AssetCurrentAllocationsRow, error) {
+	rows, err := q.db.Query(ctx, assetCurrentAllocations, arg.OrgID, arg.AssetIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssetCurrentAllocationsRow
+	for rows.Next() {
+		var i AssetCurrentAllocationsRow
+		if err := rows.Scan(&i.AssetID, &i.UnitID, &i.StartedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const assetExpected = `-- name: AssetExpected :many
-SELECT product, basis, value, unit, source, to_char(reference_date, 'YYYY-MM-DD')::text AS reference_date FROM org_asset_expected WHERE org_id= CAST($1::text AS UUID) AND asset_id= CAST($2::text AS UUID) ORDER BY position
+SELECT asset_id::text AS asset_id, product, basis, value, unit, source, to_char(reference_date, 'YYYY-MM-DD')::text AS reference_date FROM org_asset_expected WHERE org_id= CAST($1::text AS UUID) AND asset_id=ANY($2::text[]::uuid[]) ORDER BY org_asset_expected.asset_id, position
 `
 
 type AssetExpectedParams struct {
-	OrgID   string `json:"org_id"`
-	AssetID string `json:"asset_id"`
+	OrgID    string   `json:"org_id"`
+	AssetIds []string `json:"asset_ids"`
 }
 
 type AssetExpectedRow struct {
+	AssetID       string `json:"asset_id"`
 	Product       string `json:"product"`
 	Basis         string `json:"basis"`
 	Value         int64  `json:"value"`
@@ -141,7 +156,7 @@ type AssetExpectedRow struct {
 }
 
 func (q *Queries) AssetExpected(ctx context.Context, arg AssetExpectedParams) ([]AssetExpectedRow, error) {
-	rows, err := q.db.Query(ctx, assetExpected, arg.OrgID, arg.AssetID)
+	rows, err := q.db.Query(ctx, assetExpected, arg.OrgID, arg.AssetIds)
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +165,7 @@ func (q *Queries) AssetExpected(ctx context.Context, arg AssetExpectedParams) ([
 	for rows.Next() {
 		var i AssetExpectedRow
 		if err := rows.Scan(
+			&i.AssetID,
 			&i.Product,
 			&i.Basis,
 			&i.Value,
@@ -190,28 +206,33 @@ func (q *Queries) AssetRootShare(ctx context.Context, orgID string) (pgtype.Text
 }
 
 const assetTankProducts = `-- name: AssetTankProducts :many
-SELECT product FROM org_asset_tank_products WHERE org_id= CAST($1::text AS UUID) AND asset_id= CAST($2::text AS UUID) AND tank_position= $3::int ORDER BY product COLLATE "C"
+SELECT asset_id::text AS asset_id, tank_position, product FROM org_asset_tank_products WHERE org_id= CAST($1::text AS UUID) AND asset_id=ANY($2::text[]::uuid[]) ORDER BY org_asset_tank_products.asset_id, tank_position, product COLLATE "C"
 `
 
 type AssetTankProductsParams struct {
-	OrgID        string `json:"org_id"`
-	AssetID      string `json:"asset_id"`
-	TankPosition int32  `json:"tank_position"`
+	OrgID    string   `json:"org_id"`
+	AssetIds []string `json:"asset_ids"`
 }
 
-func (q *Queries) AssetTankProducts(ctx context.Context, arg AssetTankProductsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, assetTankProducts, arg.OrgID, arg.AssetID, arg.TankPosition)
+type AssetTankProductsRow struct {
+	AssetID      string `json:"asset_id"`
+	TankPosition int32  `json:"tank_position"`
+	Product      string `json:"product"`
+}
+
+func (q *Queries) AssetTankProducts(ctx context.Context, arg AssetTankProductsParams) ([]AssetTankProductsRow, error) {
+	rows, err := q.db.Query(ctx, assetTankProducts, arg.OrgID, arg.AssetIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []AssetTankProductsRow
 	for rows.Next() {
-		var product string
-		if err := rows.Scan(&product); err != nil {
+		var i AssetTankProductsRow
+		if err := rows.Scan(&i.AssetID, &i.TankPosition, &i.Product); err != nil {
 			return nil, err
 		}
-		items = append(items, product)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -220,15 +241,16 @@ func (q *Queries) AssetTankProducts(ctx context.Context, arg AssetTankProductsPa
 }
 
 const assetTanks = `-- name: AssetTanks :many
-SELECT position, role, capacity, unit FROM org_asset_tanks WHERE org_id= CAST($1::text AS UUID) AND asset_id= CAST($2::text AS UUID) ORDER BY position
+SELECT asset_id::text AS asset_id, position, role, capacity, unit FROM org_asset_tanks WHERE org_id= CAST($1::text AS UUID) AND asset_id=ANY($2::text[]::uuid[]) ORDER BY org_asset_tanks.asset_id, position
 `
 
 type AssetTanksParams struct {
-	OrgID   string `json:"org_id"`
-	AssetID string `json:"asset_id"`
+	OrgID    string   `json:"org_id"`
+	AssetIds []string `json:"asset_ids"`
 }
 
 type AssetTanksRow struct {
+	AssetID  string `json:"asset_id"`
 	Position int32  `json:"position"`
 	Role     string `json:"role"`
 	Capacity int64  `json:"capacity"`
@@ -236,7 +258,7 @@ type AssetTanksRow struct {
 }
 
 func (q *Queries) AssetTanks(ctx context.Context, arg AssetTanksParams) ([]AssetTanksRow, error) {
-	rows, err := q.db.Query(ctx, assetTanks, arg.OrgID, arg.AssetID)
+	rows, err := q.db.Query(ctx, assetTanks, arg.OrgID, arg.AssetIds)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +267,7 @@ func (q *Queries) AssetTanks(ctx context.Context, arg AssetTanksParams) ([]Asset
 	for rows.Next() {
 		var i AssetTanksRow
 		if err := rows.Scan(
+			&i.AssetID,
 			&i.Position,
 			&i.Role,
 			&i.Capacity,
@@ -274,6 +297,83 @@ func (q *Queries) AssetUsage(ctx context.Context, arg AssetUsageParams) ([]byte,
 	var usage []byte
 	err := row.Scan(&usage)
 	return usage, err
+}
+
+const assetsByID = `-- name: AssetsByID :many
+SELECT CAST(a.id AS text) AS id, a.kind, a.category_id::text AS category_id, c.label AS category_label, a.name, a.fleet_number, a.plate, a.serial_number, a.fleet_key, a.plate_key, a.usage_basis, a.state, a.revision, COALESCE(org_asset_unit_at(a.org_id, a.id, clock_timestamp())::text, '')::text AS unit_id,
+a.acquired_at, a.acquired_submicro, COALESCE(a.disposal_kind, '')::text AS disposal_kind, a.disposed_at, a.disposed_submicro, COALESCE(a.disposal_reason, '')::text AS disposal_reason
+FROM org_assets a JOIN org_asset_categories c ON(c.org_id, c.id)=(a.org_id, a.category_id)
+WHERE a.org_id= CAST($1::text AS UUID) AND a.id=ANY($2::text[]::uuid[])
+`
+
+type AssetsByIDParams struct {
+	OrgID string   `json:"org_id"`
+	Ids   []string `json:"ids"`
+}
+
+type AssetsByIDRow struct {
+	ID               string             `json:"id"`
+	Kind             string             `json:"kind"`
+	CategoryID       string             `json:"category_id"`
+	CategoryLabel    string             `json:"category_label"`
+	Name             string             `json:"name"`
+	FleetNumber      string             `json:"fleet_number"`
+	Plate            string             `json:"plate"`
+	SerialNumber     string             `json:"serial_number"`
+	FleetKey         string             `json:"fleet_key"`
+	PlateKey         string             `json:"plate_key"`
+	UsageBasis       string             `json:"usage_basis"`
+	State            string             `json:"state"`
+	Revision         int64              `json:"revision"`
+	UnitID           string             `json:"unit_id"`
+	AcquiredAt       pgtype.Timestamptz `json:"acquired_at"`
+	AcquiredSubmicro int16              `json:"acquired_submicro"`
+	DisposalKind     string             `json:"disposal_kind"`
+	DisposedAt       pgtype.Timestamptz `json:"disposed_at"`
+	DisposedSubmicro int16              `json:"disposed_submicro"`
+	DisposalReason   string             `json:"disposal_reason"`
+}
+
+// This and the four reads below answer for one asset or for a page of them.
+func (q *Queries) AssetsByID(ctx context.Context, arg AssetsByIDParams) ([]AssetsByIDRow, error) {
+	rows, err := q.db.Query(ctx, assetsByID, arg.OrgID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssetsByIDRow
+	for rows.Next() {
+		var i AssetsByIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.CategoryID,
+			&i.CategoryLabel,
+			&i.Name,
+			&i.FleetNumber,
+			&i.Plate,
+			&i.SerialNumber,
+			&i.FleetKey,
+			&i.PlateKey,
+			&i.UsageBasis,
+			&i.State,
+			&i.Revision,
+			&i.UnitID,
+			&i.AcquiredAt,
+			&i.AcquiredSubmicro,
+			&i.DisposalKind,
+			&i.DisposedAt,
+			&i.DisposedSubmicro,
+			&i.DisposalReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countActiveVehicles = `-- name: CountActiveVehicles :one
@@ -332,69 +432,6 @@ type DeleteAssetTanksParams struct {
 func (q *Queries) DeleteAssetTanks(ctx context.Context, arg DeleteAssetTanksParams) error {
 	_, err := q.db.Exec(ctx, deleteAssetTanks, arg.OrgID, arg.AssetID)
 	return err
-}
-
-const getAsset = `-- name: GetAsset :one
-SELECT CAST(a.id AS text) AS id, a.kind, a.category_id::text AS category_id, c.label AS category_label, a.name, a.fleet_number, a.plate, a.serial_number, a.fleet_key, a.plate_key, a.usage_basis, a.state, a.revision, COALESCE(org_asset_unit_at(a.org_id, a.id, clock_timestamp())::text, '')::text AS unit_id,
-a.acquired_at, a.acquired_submicro, COALESCE(a.disposal_kind, '')::text AS disposal_kind, a.disposed_at, a.disposed_submicro, COALESCE(a.disposal_reason, '')::text AS disposal_reason
-FROM org_assets a JOIN org_asset_categories c ON(c.org_id, c.id)=(a.org_id, a.category_id)
-WHERE a.org_id= CAST($1::text AS UUID) AND a.id= CAST($2::text AS UUID)
-`
-
-type GetAssetParams struct {
-	OrgID string `json:"org_id"`
-	ID    string `json:"id"`
-}
-
-type GetAssetRow struct {
-	ID               string             `json:"id"`
-	Kind             string             `json:"kind"`
-	CategoryID       string             `json:"category_id"`
-	CategoryLabel    string             `json:"category_label"`
-	Name             string             `json:"name"`
-	FleetNumber      string             `json:"fleet_number"`
-	Plate            string             `json:"plate"`
-	SerialNumber     string             `json:"serial_number"`
-	FleetKey         string             `json:"fleet_key"`
-	PlateKey         string             `json:"plate_key"`
-	UsageBasis       string             `json:"usage_basis"`
-	State            string             `json:"state"`
-	Revision         int64              `json:"revision"`
-	UnitID           string             `json:"unit_id"`
-	AcquiredAt       pgtype.Timestamptz `json:"acquired_at"`
-	AcquiredSubmicro int16              `json:"acquired_submicro"`
-	DisposalKind     string             `json:"disposal_kind"`
-	DisposedAt       pgtype.Timestamptz `json:"disposed_at"`
-	DisposedSubmicro int16              `json:"disposed_submicro"`
-	DisposalReason   string             `json:"disposal_reason"`
-}
-
-func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (GetAssetRow, error) {
-	row := q.db.QueryRow(ctx, getAsset, arg.OrgID, arg.ID)
-	var i GetAssetRow
-	err := row.Scan(
-		&i.ID,
-		&i.Kind,
-		&i.CategoryID,
-		&i.CategoryLabel,
-		&i.Name,
-		&i.FleetNumber,
-		&i.Plate,
-		&i.SerialNumber,
-		&i.FleetKey,
-		&i.PlateKey,
-		&i.UsageBasis,
-		&i.State,
-		&i.Revision,
-		&i.UnitID,
-		&i.AcquiredAt,
-		&i.AcquiredSubmicro,
-		&i.DisposalKind,
-		&i.DisposedAt,
-		&i.DisposedSubmicro,
-		&i.DisposalReason,
-	)
-	return i, err
 }
 
 const insertAsset = `-- name: InsertAsset :exec

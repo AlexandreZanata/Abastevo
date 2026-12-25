@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"html/template"
 	"math/rand"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -96,6 +98,48 @@ func checkHTMLPrivacyRegex(body []byte) error {
 }
 
 var errUnsafeForTest = bytes.ErrTooLarge
+
+func TestHasHreflangMatchesRegexOracle(t *testing.T) {
+	t.Parallel()
+	for _, head := range []string{
+		"", `<link rel="canonical" href="/a/">`, `<link rel="alternate" hreflang="es" href="/es/a/">`,
+		`<LINK HREFLANG = "es">`, "<link\nhreFlang\t=\"es\">", `<link data-hreflang="es">`, `<meta content="hreflang">`,
+		` hreflang`, `hreflang=`, "\u00a0hreflang=", ` hreflan\xffg=`, `hreflang x hreflang=`,
+	} {
+		if got, want := hasHreflang([]byte(head)), hreflangAttr.MatchString(head); got != want {
+			t.Errorf("hasHreflang(%q) = %v, regex = %v", head, got, want)
+		}
+	}
+}
+
+// The memory of a national build is the size of its pages: they share one buffer.
+func TestWritePageReusesItsBuffer(t *testing.T) {
+	const size = 1 << 20
+	g := &generator{
+		opts: Options{MaxPages: 1 << 20, MaxBytes: 1 << 40}, outDir: t.TempDir(), files: map[string]FileDigest{},
+		tmpl: template.Must(template.New("large").Parse(strings.Repeat("a", size))),
+	}
+	template.Must(g.tmpl.New("small").Parse("b"))
+	write := func() {
+		for _, name := range []string{"large", "small"} {
+			if err := g.writePage(name+"/index.html", name, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	write()
+	small, err := os.ReadFile(filepath.Join(g.outDir, "small", "index.html"))
+	if err != nil || string(small) != "b" || g.files["small/index.html"].SHA256 != digestBytes([]byte("b")) {
+		t.Fatalf("a page after a larger one holds %d bytes, %v", len(small), err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	write()
+	runtime.ReadMemStats(&after)
+	if used := after.TotalAlloc - before.TotalAlloc; used > size/2 {
+		t.Errorf("a written page took %d bytes of new memory", used)
+	}
+}
 
 func TestGzipSizerMatchesFreshWriter(t *testing.T) {
 	t.Parallel()

@@ -14,8 +14,11 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/driverprofile"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/querytest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
@@ -254,5 +257,27 @@ func TestSharedCountKeepsWhatIsOwnFresh_COIN25(t *testing.T) {
 	e.board("", "bbbb=3 ffff=1")
 	if counts != 2 {
 		t.Errorf("%d counts after five minutes", counts)
+	}
+}
+
+// An account binding names its contributor as text. The reads that start from an
+// account must still find it by an index, however many installs are registered.
+func TestAccountReadsDoNotScanEveryContributor_COIN25(t *testing.T) {
+	e := newStandingEnv(t)
+	e.exec(`INSERT INTO identity_contributors(id) SELECT gen_random_uuid() FROM generate_series(1,20000)`)
+	e.exec(`ANALYZE identity_contributors`)
+	pool, log := querytest.Watch(t, e.admin)
+	q := db.New(pool)
+	if _, err := q.PublicDriverPhoto(t.Context(), alice); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatal(err)
+	}
+	if _, err := q.DriverStats(t.Context(), db.DriverStatsParams{PublicAlias: alice, MaxRows: 1}); err != nil {
+		t.Fatal(err)
+	}
+	sent := log.Take()
+	for _, name := range []string{"PublicDriverPhoto", "DriverStats"} {
+		if plan := querytest.Plan(t, pool, sent, name); strings.Contains(plan, "Seq Scan on identity_contributors") {
+			t.Errorf("%s reads every contributor:\n%s", name, plan)
+		}
 	}
 }
