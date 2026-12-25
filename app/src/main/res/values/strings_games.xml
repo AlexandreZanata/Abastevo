@@ -4,7 +4,6 @@
     <string name="games_run_accessibility">Fuel Run playfield. Swipe sideways to change lanes, up to jump and down to slide. Buttons are also available below.</string>
 
     <string name="games_title">Games</string>
-    <string name="games_profile_subtitle">Two offline games · local personal bests</string>
     <string name="games_heading">A quick break on the road</string>
     <string name="games_subtitle">Play offline, even without an account. Your records stay on this device.</string>
     <string name="games_flight_title">Fuel Flight</string>

@@ -3,7 +3,6 @@
     <string name="games_flight_accessibility">Fuel Flight 游戏区域。轻触即可飞行，也可使用下方的“飞行”按钮。</string>
     <string name="games_run_accessibility">Fuel Run 游戏区域。左右滑动切换车道，向上跳跃，向下滑行。也可使用下方的按钮。</string>
     <string name="games_title">游戏</string>
-    <string name="games_profile_subtitle">两款离线游戏 · 本机个人纪录</string>
     <string name="games_heading">旅途中稍作休息</string>
     <string name="games_subtitle">无需账号即可离线游玩。纪录仅保存在此设备上。</string>
     <string name="games_flight_title">Fuel Flight</string>
