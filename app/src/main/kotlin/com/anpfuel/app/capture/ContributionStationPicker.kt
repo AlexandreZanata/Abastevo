@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -60,6 +59,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.mapper.DistanceFormatter
 import com.anpfuel.app.ui.accessibility.liveRegionSemantics
 import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.map.stationDisplayText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults

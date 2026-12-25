@@ -51,7 +51,7 @@ import kotlinx.coroutines.withContext
 import com.anpfuel.app.ui.components.ActionCardButton
 import com.anpfuel.app.ui.components.ActionCardStyle
 import com.anpfuel.app.ui.components.FuelProductSelectorButton
-import com.anpfuel.app.ui.components.FuelProductSelectorDialog
+import com.anpfuel.app.ui.components.FuelProductSelectorSheet
 import com.anpfuel.app.ui.components.SkeletonLine
 import com.anpfuel.app.mapper.PropulsionI18n
 import com.anpfuel.domain.charging.ChargingConnector
@@ -204,7 +204,7 @@ fun VehicleForm(
             )
         }
         if (!isBev && fuelPickerOpen) {
-            FuelProductSelectorDialog(
+            FuelProductSelectorSheet(
                 selected = form.fuelProduct,
                 onSelect = { product ->
                     fuelPickerOpen = false

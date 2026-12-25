@@ -28,6 +28,7 @@ class EnterprisePersonalSeparationTest {
         "com.anpfuel.app.R", "com.anpfuel.app.BuildConfig", "com.anpfuel.action.ORGANIZATION",
         "com.anpfuel.app.ui.auth.SecureAccountWindow", "com.anpfuel.app.ui.components.AnpScaffold", "com.anpfuel.app.ui.components.AnpTopAppBar",
         "com.anpfuel.app.ui.designsystem.Button", "com.anpfuel.app.ui.designsystem.OutlinedButton", "com.anpfuel.app.ui.designsystem.TextButton",
+        "com.anpfuel.app.ui.designsystem.ModalBottomSheet",
         "com.anpfuel.app.ui.theme.AnpContainerDefaults", "com.anpfuel.app.ui.theme.abastevoBusinessColors",
         // The in-app map receives an address or a drawn line for this view only.
         "com.anpfuel.app.ui.map.MapRouteTarget", "com.anpfuel.domain.routing.RoadAvoidance", "com.anpfuel.domain.routing.RoutePoint",

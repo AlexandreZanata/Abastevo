@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.FilterList
@@ -38,7 +39,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -47,13 +47,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import com.anpfuel.app.location.rememberLocationPermissionRequest
-import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.designsystem.AbastevoSelectionDefaults
 import com.anpfuel.app.ui.designsystem.AssistChip
 import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.ChoiceSheet
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.header.AbastevoHeader
 import androidx.compose.runtime.Composable
@@ -66,11 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -276,7 +272,7 @@ internal fun HomeContent(
     }
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     if (filterOpen) {
-        HomePriceSortDialog(
+        HomePriceSortSheet(
             current = uiState.priceSort,
             onSelect = { order ->
                 filterOpen = false
@@ -554,7 +550,7 @@ internal fun HomeContent(
 
 /**
  * Quick price filter entry: current order stays visible, options open in
- * a single-choice dialog and apply instantly without reloading.
+ * a single-choice sheet and apply instantly without reloading.
  */
 @Composable
 private fun HomePriceFilterButton(
@@ -603,56 +599,25 @@ private fun HomePriceFilterButton(
 }
 
 @Composable
-private fun HomePriceSortDialog(
+private fun HomePriceSortSheet(
     current: HomePriceSortOrder,
     onSelect: (HomePriceSortOrder) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_filter_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                HomePriceSortOrder.entries.forEach { order ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(
-                                role = Role.RadioButton,
-                                onClick = { onSelect(order) },
-                            )
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(
-                            selected = order == current,
-                            onClick = null,
-                        )
-                        Text(
-                            text = stringResource(order.labelRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-            }
+    ChoiceSheet(
+        title = stringResource(R.string.home_filter_title),
+        options = HomePriceSortOrder.entries,
+        selected = current,
+        onSelect = onSelect,
+        onDismiss = onDismiss,
+        label = { stringResource(it.labelRes) },
+    ) { order ->
+        val icon = when (order) {
+            HomePriceSortOrder.DEFAULT -> Icons.AutoMirrored.Filled.TrendingFlat
+            HomePriceSortOrder.PRICE_ASC -> Icons.AutoMirrored.Filled.TrendingDown
+            HomePriceSortOrder.PRICE_DESC -> Icons.AutoMirrored.Filled.TrendingUp
         }
+        Icon(icon, contentDescription = null)
     }
 }
 

@@ -413,7 +413,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         # As on Android: an invitation is always reachable; company mode stays closed without a company.
         self.assertRegex(
             profile,
-            r'tool\("business", String\(localized: "android\.enterprise_invitation_entry"\), [^\n]*, \.enterpriseHub\)',
+            r'tool\("business_outlined", String\(localized: "android\.enterprise_invitation_entry"\), \.enterpriseHub\)',
         )
         self.assertIn("let linked = signedIn && enterprise.entry.isOpen", profile)
         # The remembered link never outlives the company data, and a whole list from the server replaces it.
@@ -425,7 +425,11 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("listedCompanies: contextsLoaded ? contexts.count + suspendedCompanies.count : nil", coordinator)
         purge = coordinator.split("public func purgeOwnedData()", 1)[1].split("// MARK: - Contexts", 1)[0]
         self.assertIn("entryHints.forget()", purge)
-        self.assertRegex(profile, r'"android\.enterprise_context_entry_locked"\),\s*locked: !linked, action: open')
+        self.assertRegex(
+            profile,
+            r'AbIcon\(linked \? "chevron_right" : "lock"[\s\S]*?\.disabled\(!linked\)\s*'
+            r'\.accessibilityHint\(linked \? "" : String\(localized: "android\.enterprise_context_entry_locked"\)\)',
+        )
         self.assertIn("public struct EnterpriseHubSheetView: View", views)
         self.assertIn("enterprise: viewModel.enterprise", views)
         self.assertNotIn("ContentUnavailableView", views)
