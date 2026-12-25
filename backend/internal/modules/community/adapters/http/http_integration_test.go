@@ -15,10 +15,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -484,6 +486,39 @@ func TestSubmitValidation(t *testing.T) {
 	unsigned.Header.Set("Idempotency-Key", "k9")
 	if w := doRequest(t, r, unsigned); w.Code != http.StatusUnauthorized {
 		t.Errorf("unsigned = %d", w.Code)
+	}
+}
+
+// The author sees the course of the validation, never the moderation case or the
+// job behind a decision.
+func TestStatusNamesNoCaseOrJob(t *testing.T) {
+	r, pool, station := fixture(t)
+	author := enrollCaller(t, pool)
+	id := submitValidated(t, r, pool, station, author, "sub-1")
+	const caseID = "f0000000-0000-4000-8000-000000000001"
+	if err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+		return communityadapters.NewStore(pool).InvalidateTx(t.Context(), tx, id, caseID, time.Now())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w := doRequest(t, r, signedRequest(t, pool, author, http.MethodGet, "/v1/observations/"+id, ""))
+	var body struct {
+		State     string           `json:"validation_state"`
+		Decisions []map[string]any `json:"decisions"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("status = %d %s, %v", w.Code, w.Body.String(), err)
+	}
+	if body.State != "REJECTED" || len(body.Decisions) != 3 {
+		t.Fatalf("state = %s with %d decisions", body.State, len(body.Decisions))
+	}
+	for _, d := range body.Decisions {
+		if fields := slices.Sorted(maps.Keys(d)); !slices.Equal(fields, []string{"actor", "occurred_at", "reason_codes", "sequence", "to_state"}) {
+			t.Errorf("decision fields = %v", fields)
+		}
+	}
+	if answer := w.Body.String(); strings.Contains(answer, caseID) || strings.Contains(answer, "job-help") {
+		t.Errorf("the author sees the case or the job: %s", answer)
 	}
 }
 
