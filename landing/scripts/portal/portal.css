@@ -164,7 +164,7 @@
 .portal-rows button::after { content: ''; flex: none; width: .5rem; height: .5rem; margin-left: auto; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 
 /* What the search opened stays clear of the strip. */
-.portal main :is(h1, h2, h3, h4, section, form, input, select, textarea, button, dl, table, summary) { scroll-margin-top: calc(var(--portal-bar-height) + 1.5rem); }
+.portal main :is(h1, h2, h3, h4, p, section, form, input, select, textarea, button, dl, table, summary) { scroll-margin-top: calc(var(--portal-bar-height) + 1.5rem); }
 
 @media (max-width: 74rem) { .portal { --portal-gutter: 2rem; } }
 

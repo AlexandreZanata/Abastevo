@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
  * address changes on every read. They leave with the other helpdesk data of the account
  * ([HelpdeskDrafts.forget]). Two are fetched at a time; a tile that waits and leaves the screen gives
  * up its turn, and a copy already on its way arrives and is kept. A failure only leaves the neutral
- * tile; a file the server failed to give twice is not asked for again until everything is dropped.
+ * tile; only an answer that the file has none is remembered.
  */
 @Singleton
 class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGateway) {
@@ -28,7 +28,6 @@ class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGatewa
 
     private val turns = Semaphore(AT_ONCE)
     private val running = HashMap<String, Mutex>()
-    private val failures = HashMap<String, Int>()
     private val kept = object : LinkedHashMap<String, Kept>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Kept>): Boolean = size > KEEP
     }
@@ -57,17 +56,15 @@ class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGatewa
         round++
         kept.clear()
         running.clear()
-        failures.clear()
     }
 
     private suspend fun fetch(id: String, address: String, since: Int): ByteArray? {
         val bytes = try {
             gateway.thumbnail(address)
         } catch (error: HelpdeskException) {
-            // A link that ran out or a connection that dropped says nothing about the file: not counted.
-            if (error.error == HelpdeskError.LINK_EXPIRED || error.error == HelpdeskError.OFFLINE) return null
-            val missing = error.error == HelpdeskError.NOT_FOUND || error.error == HelpdeskError.INVALID
-            if (!missing && !failedForGood(id, since)) return null
+            // Only an answer about the file is kept. A busy server, storage that is down, no
+            // connection or a link that ran out: the tile asks again when it returns or is read anew.
+            if (error.error != HelpdeskError.NOT_FOUND && error.error != HelpdeskError.INVALID) return null
             null
         }
         return keep(id, bytes, since)
@@ -83,14 +80,6 @@ class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGatewa
     private fun lockOf(id: String): Mutex = running.getOrPut(id) { Mutex() }
 
     @Synchronized
-    private fun failedForGood(id: String, since: Int): Boolean {
-        if (since != round) return false
-        val count = (failures[id] ?: 0) + 1
-        failures[id] = count
-        return count >= TRIES
-    }
-
-    @Synchronized
     private fun keep(id: String, bytes: ByteArray?, since: Int): ByteArray? {
         if (since != round) return null
         kept[id] = Kept(bytes)
@@ -99,7 +88,6 @@ class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGatewa
 
     private companion object {
         const val AT_ONCE = 2
-        const val TRIES = 2
 
         /** At most this many copies of 64 KiB stay in memory. */
         const val KEEP = 60
