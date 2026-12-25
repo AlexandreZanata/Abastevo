@@ -65,7 +65,12 @@ host's own disk:
   release. The newest complete one stays at any age, because after a quiet month
   it is the way back from the last release. The dump of an
   [activation](enterprise-activation.md) is beside them, does not count among the
-  20 and leaves after 35 days too. Unknown names survive.
+  20 and leaves after 35 days too, but not before the next release while it is
+  newer than every other dump. Unknown names survive.
+
+A former primary makes no copies, so its last ones do not all leave by themselves.
+The last step of a [planned change](two-servers.md#planned-change-of-the-primary)
+deletes them.
 
 Both work like this once the live files are [up to
 date](#update-the-live-backup-files), and both [encrypt](#encryption).

@@ -136,6 +136,13 @@ Reads go on. Writes wait about 25 seconds: the edge answers 503 with
 4. Send a contribution with a photo from a phone.
 5. Point the DNS records to the new server. Until then the old edge forwards.
 6. `abastevo-sync` on the old server, now the follower.
+7. Five weeks later, if it is still the follower, delete its old copies. The
+   retention of the daily ones runs only with the daily job, which is suspended
+   there, and the agent keeps its newest dump until the next one, which a follower
+   never makes. First see on the new primary a `daily-*` of today and, in
+   `deploy-agent`, a `pre-*` dump with its `.sha256`. Then, on the old server,
+   delete the `daily-*` in `/opt/abastevo-temp/backups/daily` and the dumps in
+   `/opt/abastevo-temp/backups/deploy-agent`.
 
 The way back is the same command with the names exchanged.
 
