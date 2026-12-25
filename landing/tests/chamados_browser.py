@@ -1,5 +1,6 @@
 """Run after npm run build. The API is simulated by the contract's rules; every
 request is intercepted, under the content policy of the site."""
+import base64
 import hashlib
 import os
 import pathlib
@@ -8,6 +9,7 @@ import re
 import secrets
 import struct
 import tempfile
+import time
 import uuid
 import zlib
 from urllib.parse import parse_qs, urlparse
@@ -32,6 +34,7 @@ class Server:
     """The helpdesk of one account, as the contract describes it."""
 
     def __init__(self):
+        self.off = False
         self.calls, self.puts, self.ended = [], [], []
         self.codes, self.tokens = {}, {}
         self.reports, self.files, self.creations = {}, {}, {}
@@ -41,6 +44,12 @@ class Server:
         self.replies = {}
         # The next message: 'drop' never arrives, 'lose' is stored but its answer does not come back.
         self.fail_message = None
+        self.expires = LATER
+        # Small pictures: every request, the ones kept waiting and the ones that fail.
+        self.small = b''
+        self.thumbs, self.held, self.broken = [], [], set()
+        self.hold = False
+        self.fail_reads = False
 
     def code(self, name):
         code = ''.join(secrets.choice(ALPHABET) for _ in range(8))
@@ -60,24 +69,47 @@ class Server:
     def add(self, subject, status='WAITING_USER', category='MAP', files=(), body='Primeira mensagem', author='SUPPORT'):
         self.number += 1
         report = str(uuid.uuid4())
-        self.reports[report] = dict(
-            id=report, number=self.number, category=category, subject=subject, status=status, unread=True,
-            messages=[dict(id=str(uuid.uuid4()), author=author, body=body, created_at=AT, files=list(files))])
+        self.reports[report] = dict(id=report, number=self.number, category=category, subject=subject, status=status,
+                                    unread=True, messages=[])
+        self.say(report, body, author, files)
         return report
 
-    @staticmethod
-    def summary(item):
-        return {key: item[key] for key in ('id', 'number', 'category', 'subject', 'status', 'unread')} | dict(
+    def say(self, report, body, author='SUPPORT', files=()):
+        self.reports[report]['messages'].append(
+            dict(id=str(uuid.uuid4()), author=author, body=body, created_at=AT, files=list(files)))
+
+    def stored(self, kind='PICTURE', duration=0):
+        """A file the server already processed."""
+        key = str(uuid.uuid4())
+        self.files[key] = dict(id=key, token=str(uuid.uuid4()), kind=kind, bytes=300 * 1024, parts={0: self.small},
+                               state='READY', polls=0, cap=None, duration=duration)
+        return key
+
+    def summary(self, item):
+        data = {key: item[key] for key in ('id', 'number', 'category', 'subject', 'status', 'unread')} | dict(
             created_at=AT, last_message_at=AT)
+        # A server from before these fields says nothing about the last message.
+        if not item.get('bare'):
+            last = item['messages'][-1]
+            data |= dict(last_message_author=last['author'], last_message_preview=' '.join(last['body'].split())[:120])
+        return data
 
     def file(self, item):
-        return dict(id=item['id'], kind=item['kind'], state=item['state'], bytes=item['bytes'],
-                    width=0, height=0, duration_ms=0)
+        data = dict(id=item['id'], kind=item['kind'], state=item['state'], bytes=item['bytes'],
+                    width=0, height=0, duration_ms=item.get('duration', 0))
+        if item['kind'] == 'PICTURE' and item['state'] == 'READY' and not item.get('no_thumbnail'):
+            # The address changes on every read.
+            data['thumbnail_url'] = (f'/v1/helpdesk/content/{item["id"]}?expires=4102444800'
+                                     f'&variant=thumbnail&token={secrets.token_hex(6)}')
+        return data
 
     def report(self, item):
         messages = [dict(m, files=[self.file(self.files[f]) for f in m['files']]) for m in item['messages']]
         return dict(report=self.summary(item), app_version='', os_version='', device_model='',
-                    closed_at=None, messages=messages)
+                    closed_at=AT if item['status'] == 'CLOSED' else None, messages=messages)
+
+    def reads(self):
+        return sum(path.endswith('/read') for path, _ in self.calls)
 
     def upload(self, item):
         count = -(-item['bytes'] // MIB)
@@ -112,6 +144,13 @@ class Server:
         assert request.headers.get('referer') is None, url.path
         if url.path.startswith('/v1/helpdesk/content/'):
             item = self.files[url.path.rsplit('/', 1)[1]]
+            if parse_qs(url.query).get('variant') == ['thumbnail']:
+                self.thumbs.append(item['id'])
+                if self.hold:
+                    return self.held.append(route)
+                if item['id'] in self.broken:
+                    return route.fulfill(status=404, json=dict(error=dict(code='helpdesk.not-found')))
+                return route.fulfill(status=200, body=self.small, content_type='image/jpeg')
             assert parse_qs(url.query)['token'] == ['link']
             kind = 'image/jpeg' if item['kind'] == 'PICTURE' else 'video/mp4'
             return route.fulfill(status=200, body=self.content(item), content_type=kind)
@@ -160,7 +199,7 @@ class Server:
             name = self.codes.pop(body['code'])
             token = secrets.token_hex(16)
             self.tokens[token] = name
-            return route.fulfill(status=201, json=dict(helpdesk_token=token, expires_at=LATER, public_name=name))
+            return route.fulfill(status=201, json=dict(helpdesk_token=token, expires_at=self.expires, public_name=name))
         if url.path == '/v1/helpdesk/web-sessions/end':
             assert set(body) == {'helpdesk_token'}
             self.ended.append('code')
@@ -171,6 +210,8 @@ class Server:
             return refuse(401, 'helpdesk.auth-required')
         if url.path == '/v1/helpdesk/reports/list':
             assert set(body) <= {'cursor', 'limit'} and 1 <= body['limit'] <= 50
+            if self.off:
+                return refuse(503, 'helpdesk.unavailable')
             rows = list(reversed(list(self.reports.values())))
             start = int(body.get('cursor', 0))
             page = rows[start:start + 2]
@@ -219,6 +260,8 @@ class Server:
                     return route.abort()
                 return route.fulfill(status=201, json=self.report(item))
             assert not body
+            if match[2] == 'read' and self.fail_reads:
+                return route.abort()
             if match[2] == 'close':
                 item['status'] = 'CLOSED'
             item['unread'] = False
@@ -282,13 +325,34 @@ def jpeg_size(data):
     raise AssertionError('no frame')
 
 
-def fits(page):
-    for width in [320, 360, 768, 1440]:
+def fits(page, widths=(320, 360, 390, 768, 1440)):
+    """No sideways scroll, controls of 44 px or more and no gray fill."""
+    before = page.viewport_size
+    for width in widths:
         page.set_viewport_size(dict(width=width, height=900))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
-    for box in page.evaluate("""() => [...document.querySelectorAll('.ch button')].filter(b => b.offsetParent)
-            .map(b => [b.textContent, b.getBoundingClientRect().height])"""):
-        assert box[1] >= 44, box
+        wide = page.evaluate("""() => [...document.querySelectorAll('.ch *')]
+            .filter(e => e.offsetParent && ['auto', 'scroll', 'hidden'].includes(getComputedStyle(e).overflowX)
+                && !e.matches('input, textarea, .ch-sr, .ch-subject strong, .ch-preview, .ch-name, .ch-flag span')
+                && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className)""")
+        assert not wide, (width, wide)
+        small = page.evaluate("""() => [...document.querySelectorAll('.ch :is(button, input, textarea)')]
+            .filter(e => e.offsetParent).map(e => [e.id || e.textContent, e.getBoundingClientRect()])
+            .filter(([, box]) => box.height < 44 || box.width < 44).map(([name, box]) => [name, box.width, box.height])""")
+        assert not small, (width, small)
+    gray = page.evaluate("""() => [...document.querySelectorAll('.ch, .ch *')]
+        .map(e => [e.tagName + '.' + e.className, getComputedStyle(e).backgroundColor])
+        .filter(([, color]) => !['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)', 'rgb(0, 0, 0)'].includes(color))""")
+    assert not gray, gray
+    page.set_viewport_size(before)
+
+
+def look(page, name):
+    """'conversa' or 'protocolo', from the switch."""
+    page.locator(f'[data-visual={name}]').click()
+    expect(page.locator('main.ch')).to_have_class(re.compile(rf'\bv-{name}\b'))
+    expect(page.locator(f'[data-visual={name}]')).to_have_attribute('aria-pressed', 'true')
+    assert ('visual=protocolo' in page.url) == (name == 'protocolo'), page.url
 
 
 def snapshot(page, name):
@@ -297,8 +361,18 @@ def snapshot(page, name):
         page.screenshot(path=str(pathlib.Path(folder) / name), full_page=True)
 
 
+def small_jpeg(browser):
+    page = browser.new_page()
+    data = page.evaluate("""() => { const c = document.createElement('canvas'); c.width = 240; c.height = 320;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 320); x.fillStyle = '#000';
+        x.fillRect(0, 0, 240, 48); x.fillRect(24, 120, 192, 12); x.fillRect(24, 160, 128, 12); return c.toDataURL('image/jpeg'); }""")
+    page.close()
+    return base64.b64decode(data.split(',', 1)[1])
+
+
 def run(browser, folder):
     server = Server()
+    server.small = small_jpeg(browser)
     errors = []
     context = browser.new_context(service_workers='block', offline=True, viewport=dict(width=1100, height=900))
     context.route('**/*', server.handle)
@@ -310,6 +384,18 @@ def run(browser, folder):
     at = page.locator
     expect.set_options(timeout=20000)
 
+    def choose(category):
+        at(f'#category [data-category={category}]').click()
+        expect(at(f'#category [data-category={category}]')).to_have_attribute('aria-pressed', 'true')
+
+    def back(view):
+        """The back button shows where one thing at a time is on screen."""
+        page.set_viewport_size(dict(width=390, height=900))
+        at(f'#{view}-view [data-back]').click()
+        expect(at('#list-view')).to_be_visible()
+        expect(at(f'#{view}-view')).to_be_hidden()
+        page.set_viewport_size(dict(width=1100, height=900))
+
     old = server.add('Preço errado no posto', 'RESOLVED', 'PRICES')
     server.add('Cobrança que não reconheço', 'CLOSED', 'PAYMENT', body=MARKUP)
     server.add('Conta sem acesso', 'WAITING_SUPPORT', 'ACCOUNT')
@@ -317,8 +403,28 @@ def run(browser, folder):
     expect(at('#auth')).to_be_visible()
     expect(at('#member')).to_be_hidden()
     expect(at('#code-form')).to_be_visible()
+    # Conversa unless the address says otherwise; the switch comes after signing in.
+    expect(at('main.ch')).to_have_class(re.compile(r'\bv-conversa\b'))
+    expect(at('#visual')).to_be_hidden()
+    expect(at('#key-form')).to_be_hidden()
     fits(page)
-    snapshot(page, 'entrada.png')
+    snapshot(page, 'entrada-conversa.png')
+    at('#key-toggle').click()
+    expect(at('#key-toggle')).to_have_attribute('aria-expanded', 'true')
+    expect(at('#key')).to_be_focused()
+    fits(page)
+    page.goto(ORIGIN + '/chamados/?visual=protocolo')
+    expect(at('main.ch')).to_have_class(re.compile(r'\bv-protocolo\b'))
+    expect(at('#key-form')).to_be_visible()
+    expect(at('#key-toggle')).to_be_hidden()
+    at('#code').fill('k7qm-4')
+    assert at('#code-cells span').all_inner_texts()[:6] == ['K', '7', 'Q', 'M', '4', '']
+    fits(page)
+    snapshot(page, 'entrada-protocolo.png')
+    # More than the boxes hold shows in the field itself.
+    at('#code').fill('ABCD23456')
+    expect(at('#code-cells')).to_be_hidden()
+    page.goto(ORIGIN + '/chamados/')
 
     # A code that cannot exist is refused here, a wrong one by the server.
     at('#code').fill('ABC')
@@ -338,13 +444,34 @@ def run(browser, folder):
     expect(at('#member-name')).to_have_text('Ana Exemplo')
     expect(at('#member')).to_contain_text('saia agora')
     expect(at('#code')).to_have_value('')
+    expect(at('#visual')).to_be_visible()
     expect(at('#reports li')).to_have_count(2)
     expect(at('#open-count')).to_contain_text('1 de 3')
     at('#more').click()
     expect(at('#reports li')).to_have_count(3)
     expect(at('#more')).to_be_hidden()
+    # Who wrote last and how it starts, when the server says it.
+    expect(at('#reports li').first.locator('.ch-preview')).to_have_text('Suporte: Primeira mensagem')
+    server.reports[old]['bare'] = True
+    at('#refresh').click()
+    at('#more').click()
+    expect(at('#reports li', has_text='Preço errado').locator('.ch-preview')).to_have_text('Preços')
+    del server.reports[old]['bare']
+    at('#refresh').click()
+    expect(at('#reports li')).to_have_count(2)
+    at('#more').click()
+    expect(at('#reports li')).to_have_count(3)
+    expect(at('.ch-empty')).to_be_visible()
     fits(page)
-    snapshot(page, 'lista.png')
+    snapshot(page, 'lista-conversa.png')
+    look(page, 'protocolo')
+    expect(at('#list-title')).to_contain_text('Seus protocolos')
+    expect(at('#reports li', has_text='Preço errado').locator('.ch-num')).to_have_text('#1')
+    expect(at('#reports li', has_text='Preço errado').locator('.ch-open')).to_be_visible()
+    expect(at('.ch-empty')).to_be_hidden()
+    fits(page)
+    snapshot(page, 'lista-protocolo.png')
+    look(page, 'conversa')
 
     # Text from either side is shown as text.
     at('#reports button', has_text='Cobrança').click()
@@ -353,8 +480,8 @@ def run(browser, folder):
     expect(at('#reply-form')).to_be_hidden()
     expect(at('#close')).to_be_hidden()
     expect(at('#report-note')).to_contain_text('encerrado')
-    at('#report-view [data-back]').click()
-    expect(at('#list-view')).to_be_visible()
+    expect(at('#reports button[aria-current=true]')).to_contain_text('Cobrança')
+    back('report')
 
     # A new report with a picture and a recording.
     at('#new').click()
@@ -362,7 +489,9 @@ def run(browser, folder):
     expect(at('#category-error')).not_to_be_empty()
     expect(at('#subject-error')).not_to_be_empty()
     expect(at('#body-error')).not_to_be_empty()
-    at('#category').select_option('APP_ERROR')
+    expect(at('#category')).to_be_focused()
+    choose('APP_ERROR')
+    expect(at('#category-error')).to_be_empty()
     at('#subject').fill('  O app   fecha sozinho ')
     at('#body').fill('Fecha quando abro o mapa.\nDesde ontem.')
 
@@ -385,7 +514,20 @@ def run(browser, folder):
     expect(at('#create-file-list canvas')).to_have_count(1)
     assert not server.files, 'nothing leaves the computer before sending'
     fits(page)
-    snapshot(page, 'novo.png')
+    snapshot(page, 'novo-conversa.png')
+    # Changing the view keeps what was typed and chosen: the same elements.
+    page.evaluate("window.kept = [document.querySelector('#body'), document.querySelector('#create-file-list canvas')]")
+    look(page, 'protocolo')
+    expect(at('#subject')).to_have_value('  O app   fecha sozinho ')
+    expect(at('#body')).to_have_value('Fecha quando abro o mapa.\nDesde ontem.')
+    expect(at('#category [data-category=APP_ERROR]')).to_have_attribute('aria-pressed', 'true')
+    expect(at('#create-file-list li')).to_have_count(2)
+    expect(at('#body-count')).to_have_text('38 de 4000 caracteres.')
+    fits(page)
+    snapshot(page, 'novo-protocolo.png')
+    look(page, 'conversa')
+    assert page.evaluate("window.kept[0] === document.querySelector('#body') && window.kept[1].isConnected")
+    expect(at('#create-file-list li')).to_have_count(2)
 
     # One part is refused for a moment, another one for good: sending again
     # resumes instead of starting over.
@@ -418,22 +560,59 @@ def run(browser, folder):
     expect(at('#reply-status')).to_contain_text('Chamado aberto')
     expect(at('.ch-attached li')).to_have_count(2)
 
+    # The list beside the conversation shows what was just opened.
+    expect(at('#reports li').first).to_contain_text('O app fecha sozinho')
+    expect(at('#reports button[aria-current=true]')).to_contain_text('O app fecha sozinho')
+    # The picture has a small copy; a recording has a black tile.
+    expect(at('.ch-attached .ch-shot img')).to_have_count(1)
+    expect(at('.ch-attached .ch-rec')).to_have_count(1)
+    assert server.thumbs == [picture['id']], server.thumbs
+
     # Attachments open through the link route, from this origin.
-    at('button', has_text='Ver foto').click()
+    at('button[aria-label^="Ver foto"]').click()
+    expect(at('#viewer')).to_be_visible()
     expect(at('.ch-media img')).to_have_attribute('src', re.compile(r'^/v1/helpdesk/content/' + picture['id']))
     expect(at('.ch-media img')).to_have_js_property('naturalWidth', width)
     fits(page)
-    snapshot(page, 'chamado.png')
-    at('button', has_text='Ocultar').click()
+    snapshot(page, 'anexo.png')
+    at('#viewer-close').click()
+    expect(at('#viewer')).to_be_hidden()
     expect(at('.ch-media img')).to_have_count(0)
-    at('button', has_text='Ver gravação').click()
-    expect(at('.ch-attached')).to_contain_text('5 minutos')
-    at('button', has_text='Ver gravação').click()
-    expect(at('.ch-media video')).to_have_count(1)
-    at('#report-view [data-back]').click()
+    at('button[aria-label^="Ver gravação"]').click()
+    expect(at('#viewer-status')).to_contain_text('5 minutos')
+    page.keyboard.press('Escape')
+    expect(at('#viewer')).to_be_hidden()
     expect(at('.ch video[src]')).to_have_count(0)
+    fits(page)
+    snapshot(page, 'chamado-conversa.png')
+    # Another conversation and back: nothing already drawn is asked for again.
+    at('#reports button', has_text='Conta sem acesso').click()
+    expect(at('.ch-attached li')).to_have_count(0)
     at('#reports button', has_text='O app fecha sozinho').click()
-    expect(at('.ch-attached li')).to_have_count(2)
+    expect(at('.ch-attached .ch-shot img')).to_have_count(1)
+    assert server.thumbs == [picture['id']], server.thumbs
+
+    # The protocol: its number, the three steps and the same words.
+    at('#reply').fill('Rascunho que atravessa a troca')
+    at('#reply-files').set_input_files(files=[dict(name='troca.mp4', mimeType='video/mp4', buffer=mp4(3000))])
+    expect(at('#reply-file-list li')).to_have_count(1)
+    look(page, 'protocolo')
+    expect(at('#report-protocol')).to_have_text(re.compile(r'^#\d+$'))
+    expect(at('#report-meta')).to_contain_text('Aguardando o suporte')
+    expect(at('#steps li')).to_have_count(3)
+    expect(at('#steps [aria-current=step] strong')).to_have_text('Em análise')
+    expect(at('.ch-time')).to_be_visible()
+    expect(at('.ch-stamp')).to_be_hidden()
+    expect(at('#reply')).to_have_value('Rascunho que atravessa a troca')
+    expect(at('#reply-file-list li')).to_have_count(1)
+    assert page.evaluate("document.querySelector('#closer').previousElementSibling.className === 'ch-foot'")
+    fits(page)
+    snapshot(page, 'chamado-protocolo.png')
+    look(page, 'conversa')
+    expect(at('#reply')).to_have_value('Rascunho que atravessa a troca')
+    expect(at('#reply-file-list li')).to_have_count(1)
+    at('#reply-file-list button').click()
+    at('#reply').fill('')
 
     # A refused recording is explained; without it the answer is sent.
     at('#reply').fill('Segue outra gravação.')
@@ -498,12 +677,25 @@ def run(browser, folder):
     expect(at('#reply-form')).to_be_hidden()
     expect(at('#close')).to_be_hidden()
 
+    # The reports are off: no new report is offered, the reason is said and the list can be asked again.
+    server.off = True
+    at('#refresh').click()
+    expect(at('#list-status')).to_contain_text('fora do ar')
+    expect(at('#new')).to_be_hidden()
+    expect(at('#new-here')).to_be_hidden()
+    expect(at('#retry')).to_be_visible()
+    server.off = False
+    at('#retry').click()
+    expect(at('#new')).to_be_visible()
+    expect(at('#retry')).to_be_hidden()
+
     # Three waiting reports: no fourth.
     server.add('Mais um', 'WAITING_USER')
     server.add('E outro', 'WAITING_USER')
-    at('#report-view [data-back]').click()
+    at('#refresh').click()
     expect(at('#open-count')).to_contain_text('3 de 3')
     expect(at('#new')).to_be_hidden()
+    expect(at('#new-here')).to_be_hidden()
     server.reports[old]['status'] = 'CLOSED'
     for item in server.reports.values():
         item['status'] = 'CLOSED'
@@ -512,7 +704,7 @@ def run(browser, folder):
 
     # The same for a new report.
     at('#new').click()
-    at('#category').select_option('MAP')
+    choose('MAP')
     at('#subject').fill('Anexo vencido')
     at('#body').fill('Texto')
     at('#create-files').set_input_files(files=[dict(name='d.mp4', mimeType='video/mp4', buffer=mp4(8000))])
@@ -527,9 +719,11 @@ def run(browser, folder):
     at('#create-form button[type=submit]').click()
     expect(at('#report-title')).to_contain_text('Anexo vencido')
     expect(at('.ch-attached li')).to_have_count(1)
-    at('#report-view [data-back]').click()
+    back('report')
 
     def sign_in_with_key():
+        if at('#key-form').is_hidden():
+            at('#key-toggle').click()
         at('#key').fill(' '.join(KEY[i:i + 4] for i in range(0, 32, 4)))
         at('#key').press('Enter')
         expect(at('#member-name')).to_have_text('Ana Exemplo')
@@ -541,7 +735,7 @@ def run(browser, folder):
 
     def write_and_expire():
         at('#new').click()
-        at('#category').select_option('MAP')
+        choose('MAP')
         at('#subject').fill('Rascunho guardado')
         at('#body').fill('Texto em andamento')
         server.expired = True
@@ -562,11 +756,11 @@ def run(browser, folder):
     at('#new').click()
     expect(at('#subject')).to_have_value('')
     expect(at('#create-status')).to_be_empty()
-    at('#create-view [data-back]').click()
+    back('create')
 
     # Signing out in the middle of a send: nothing more leaves the page.
     at('#new').click()
-    at('#category').select_option('OTHER')
+    choose('OTHER')
     at('#subject').fill('Saindo no meio')
     at('#body').fill('Texto')
     at('#create-files').set_input_files(files=[dict(name='a.mp4', mimeType='video/mp4', buffer=mp4(4000))])
@@ -584,7 +778,7 @@ def run(browser, folder):
     at('#new').click()
     expect(at('#create-file-list li')).to_have_count(0)
     expect(at('#subject')).to_have_value('')
-    at('#create-view [data-back]').click()
+    back('create')
     at('#logout').click()
 
     # The key says who came back: the same account finds its text, a code does not.
@@ -597,7 +791,8 @@ def run(browser, folder):
     sign_in_with_key()
     at('#new').click()
     expect(at('#subject')).to_have_value('Rascunho guardado')
-    at('#create-view [data-back]').click()
+    expect(at('#category [data-category=MAP]')).to_have_attribute('aria-pressed', 'true')
+    back('create')
     write_and_expire()
     sign_in_with_code('Outra Pessoa')
     at('#new').click()
@@ -615,9 +810,7 @@ def run(browser, folder):
     assert server.ended.count('code') == ended + 1
 
     # The account key, and leaving the page.
-    at('#key').fill(' '.join(KEY[i:i + 4] for i in range(0, 32, 4)))
-    at('#key').press('Enter')
-    expect(at('#member-name')).to_have_text('Ana Exemplo')
+    sign_in_with_key()
     expect(at('#key')).to_have_value('')
     expect(at('#reports li')).to_have_count(2)
     with page.expect_request('**/pauta/logout'):
@@ -641,9 +834,223 @@ def run(browser, folder):
     context.close()
 
 
+def signed_in(browser, server, query='', clock=False):
+    context = browser.new_context(service_workers='block', offline=True, viewport=dict(width=1100, height=900))
+    context.route('**/*', server.handle)
+    page = context.new_page()
+    page.set_default_timeout(20000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('console', lambda message: errors.append(message.text) if message.type == 'error'
+            and 'Failed to load resource' not in message.text else None)
+    if clock:
+        page.clock.install()
+    page.goto(ORIGIN + '/chamados/' + query)
+    page.locator('#code').fill(server.code('Ana Exemplo'))
+    page.locator('#code').press('Enter')
+    expect(page.locator('#member-name')).to_have_text('Ana Exemplo')
+    return context, page, errors
+
+
+def until(page, condition):
+    for _ in range(100):
+        if condition():
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError('not reached')
+
+
+def pictures(browser):
+    """Small pictures: on screen or about to be, two at a time, silent when they fail."""
+    server = Server()
+    server.small = small_jpeg(browser)
+    five = [server.stored() for _ in range(5)]
+    server.add('Cinco fotos', files=five)
+    context, page, errors = signed_in(browser, server)
+    at = page.locator
+    server.hold = True
+    at('#reports button').click()
+    until(page, lambda: len(server.held) == 2)
+    page.wait_for_timeout(400)
+    assert len(server.held) == 2, 'two at a time'
+    server.hold = False
+    for route in server.held:
+        route.fulfill(status=200, body=server.small, content_type='image/jpeg')
+    expect(at('.ch-attached img')).to_have_count(5)
+    assert sorted(server.thumbs) == sorted(five)
+    context.close()
+
+    server = Server()
+    server.small = small_jpeg(browser)
+    many = [server.stored() for _ in range(30)]
+    report = server.add('Muitas fotos', files=[many[0]])
+    for index, key in enumerate(many[1:], 1):
+        server.say(report, f'Mensagem {index}', files=[key])
+    server.broken.add(many[-1])
+    absent = server.stored()
+    server.files[absent]['no_thumbnail'] = True
+    server.say(report, 'Sem miniatura', files=[absent, server.stored('RECORDING', 24_000)])
+    context, page, errors = signed_in(browser, server)
+    at = page.locator
+    at('#reports button').click()
+    # The conversation opens at its end, so the first pictures are far away.
+    until(page, lambda: many[-1] in server.thumbs and many[-2] in server.thumbs)
+    page.wait_for_timeout(600)
+    assert many[0] not in server.thumbs and len(server.thumbs) < 20, len(server.thumbs)
+    # Failed or absent: a tile with kind and size, and no error line anywhere.
+    for key in (many[-1], absent):
+        tile = at(f'li[data-file="{key}"]')
+        expect(tile.locator('.ch-shot')).to_contain_text('Foto')
+        expect(tile.locator('.ch-shot')).to_contain_text('300 KB')
+        expect(tile.locator('img')).to_have_count(0)
+    expect(at('.ch [role=status][data-error]')).to_have_count(0)
+    assert absent not in server.thumbs
+    expect(at('.ch-rec .ch-dur')).to_have_text('0:24')
+    at('#thread').evaluate('box => box.scrollTop = 0')
+    until(page, lambda: many[0] in server.thumbs)
+    expect(at(f'li[data-file="{many[0]}"] img')).to_have_count(1)
+    assert len(server.thumbs) == len(set(server.thumbs)), 'none twice'
+    assert not errors, errors
+    context.close()
+
+
+def refreshing(browser):
+    """An open report is read again, without disturbing whoever is writing."""
+    server = Server()
+    server.small = small_jpeg(browser)
+    server.expires = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3600))
+    picture = server.stored()
+    server.add('Outro assunto qualquer', 'WAITING_SUPPORT')
+    report = server.add('Mapa em branco', 'WAITING_SUPPORT', files=[picture], author='OWNER')
+    for index in range(14):
+        server.say(report, f'Detalhe {index}: ' + 'o mapa continua em branco. ' * 4, 'OWNER')
+    context, page, errors = signed_in(browser, server, clock=True)
+    at = page.locator
+
+    def tick(seconds):
+        page.clock.run_for(seconds * 1000)
+        page.wait_for_timeout(250)
+
+    def box():
+        return page.evaluate("(t => [t.scrollTop, t.scrollHeight - t.scrollTop - t.clientHeight])(document.querySelector('#thread'))")
+
+    at('#reports button', has_text='Mapa em branco').click()
+    expect(at('.ch-message')).to_have_count(15)
+    assert box()[1] < 2, 'a conversation opens at its end'
+    at('#thread').evaluate('t => t.scrollTop = 0')
+    expect(at(f'li[data-file="{picture}"] img')).to_have_count(1)
+    page.evaluate("window.kept = [document.querySelector('.ch-message'), document.querySelector('.ch-attached img')]")
+    at('#reply').fill('Ainda escrevendo')
+    at('#reply-files').set_input_files(files=[dict(name='x.mp4', mimeType='video/mp4', buffer=mp4(3000))])
+    expect(at('#reply-file-list li')).to_have_count(1)
+    at('#reply').focus()
+
+    # Not before 30 seconds; then what arrived appears where nothing else moves.
+    assert server.reads() == 1
+    tick(25)
+    assert server.reads() == 1
+    server.say(report, 'Atualize o aplicativo, por favor.')
+    server.reports[report]['status'] = 'WAITING_USER'
+    tick(6)
+    expect(at('.ch-message')).to_have_count(16)
+    assert server.reads() == 2
+    expect(at('#reply')).to_have_value('Ainda escrevendo')
+    expect(at('#reply')).to_be_focused()
+    expect(at('#reply-file-list li')).to_have_count(1)
+    expect(at('#report-meta')).to_contain_text('Aguardando você')
+    expect(at('#reports button[aria-current=true] .ch-preview')).to_have_text('Suporte: Atualize o aplicativo, por favor.')
+    assert page.evaluate("window.kept[0] === document.querySelector('.ch-message') && window.kept[1].isConnected")
+    assert box()[0] == 0, 'the reader was not at the end'
+    assert server.thumbs == [picture], 'no picture twice'
+    # At the end it stays at the end.
+    at('#thread').evaluate('t => t.scrollTop = t.scrollHeight')
+    server.say(report, 'Outra resposta.')
+    tick(30)
+    expect(at('.ch-message')).to_have_count(17)
+    assert box()[1] < 2, box()
+
+    # Nothing is read while the tab is hidden.
+    def visibility(state):
+        page.evaluate("""state => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+            document.dispatchEvent(new Event('visibilitychange')); }""", state)
+    reads = server.reads()
+    visibility('hidden')
+    tick(200)
+    assert server.reads() == reads
+    visibility('visible')
+    tick(1)
+    assert server.reads() == reads + 1
+
+    # After a failure 60 seconds, then 120, and 30 again once it answers.
+    server.fail_reads = True
+    reads = server.reads()
+    tick(31)
+    assert server.reads() == reads + 1
+    tick(55)
+    assert server.reads() == reads + 1
+    tick(6)
+    assert server.reads() == reads + 2
+    tick(115)
+    assert server.reads() == reads + 2
+    server.fail_reads = False
+    tick(6)
+    assert server.reads() == reads + 3
+    tick(31)
+    assert server.reads() == reads + 4
+    expect(at('.ch [role=status][data-error]')).to_have_count(0)
+    expect(at('#reply')).to_have_value('Ainda escrevendo')
+
+    # Leaving the report stops it; the protocol follows the page instead.
+    at('#new').click()
+    reads = server.reads()
+    tick(200)
+    assert server.reads() == reads
+    look(page, 'protocolo')
+    page.locator('#create-view [data-back]').click()
+    at('#reports button', has_text='Mapa em branco').click()
+    expect(at('#report-view')).to_be_visible()
+    expect(at('.ch-message')).to_have_count(17)
+    page.evaluate("scrollTo({ top: 300, behavior: 'instant' })")
+    server.say(report, 'No protocolo também.')
+    tick(31)
+    expect(at('.ch-message')).to_have_count(18)
+    assert page.evaluate('scrollY') == 300
+    page.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })")
+    server.say(report, 'E no fim.')
+    tick(30)
+    expect(at('.ch-message')).to_have_count(19)
+    assert page.evaluate('document.documentElement.scrollHeight - scrollY - innerHeight < 2')
+
+    # Closed by support while writing: the text stays to be copied, and reading stops.
+    server.reports[report]['status'] = 'CLOSED'
+    tick(30)
+    expect(at('#reply-status')).to_contain_text('Copie o seu texto')
+    expect(at('#reply')).to_have_value('Ainda escrevendo')
+    expect(at('#reply-form button[type=submit]')).to_be_hidden()
+    expect(at('#close')).to_be_hidden()
+    expect(at('#steps [aria-current=step] strong')).to_have_text('Encerrado')
+    reads = server.reads()
+    tick(200)
+    assert server.reads() == reads
+
+    # A session the server refuses ends as anywhere else.
+    page.locator('#report-view [data-back]').click()
+    at('#reports button', has_text='Outro assunto').click()
+    expect(at('.ch-message')).to_have_count(1)
+    server.expired = True
+    tick(31)
+    expect(at('#auth')).to_be_visible()
+    expect(at('#page-status')).to_contain_text('Sua sessão terminou')
+    expect(at('#messages li')).to_have_count(0)
+    assert not errors, errors
+    context.close()
+
+
 if __name__ == '__main__':
     with sync_playwright() as engine, tempfile.TemporaryDirectory() as temporary:
         browser = engine.chromium.launch(executable_path=os.environ.get('CHROME_BIN'), headless=True)
         run(browser, pathlib.Path(temporary))
+        pictures(browser)
+        refreshing(browser)
         browser.close()
     print('Problem report browser checks passed (simulated API, all requests intercepted).')

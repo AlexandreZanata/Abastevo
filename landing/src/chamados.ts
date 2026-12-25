@@ -1,15 +1,20 @@
 /* The computer page of the problem reports, /chamados/ (B-BR-HELP-08). The
  * proof lives only in memory, and everything a person or support wrote is set
- * as text.
+ * as text. Two views, Conversa and Protocolo, draw the same elements: what
+ * changes between them is the stylesheet, so nothing typed or chosen is lost.
  */
 import { accountKey, accountKeyError, call, CLOCK, Failure, fieldError, guard, Notice, statusLine } from './account-forms.js';
 import { deliver, prepare, sendAgain, sha256, type Attachment, type Ports } from './chamados-files.js';
 import {
-  capabilityPath, CATEGORIES, check, codeError, bodyError, FILES_PER_MESSAGE, helpMessage, instant, parsePage, parseReport,
-  record, sizeText, STATUSES, subjectError, textValue, tidySubject, webCode, type FileItem, type Message, type Report, type Summary,
+  capabilityPath, CATEGORIES, check, codeError, bodyError, durationText, FILES_PER_MESSAGE, helpMessage, instant, listTime,
+  oneLine, parsePage, parseReport, preview, record, refreshDelay, sizeText, STATUSES, steps, subjectError, textValue, tidySubject,
+  webCode, type FileItem, type Message, type Report, type ReportPage, type Summary,
 } from './chamados-model.js';
+import { thumbnails } from './chamados-thumbs.js';
 
 type Form = 'create' | 'reply';
+type Screen = 'list' | 'create' | 'report';
+type Visual = 'conversa' | 'protocolo';
 interface Chosen extends Attachment { note: string }
 interface Session {
   proof: object; kind: 'code' | 'key'; name: string;
@@ -34,7 +39,28 @@ const element = <T extends HTMLElement = HTMLElement>(id: string) => document.ge
 const input = (id: string) => element<HTMLInputElement>(id);
 const text = (id: string, value: string) => { element(id).textContent = value; };
 const show = (id: string, visible: boolean) => { element(id).hidden = !visible; };
-const when = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+function when(value: string): string {
+  const at = new Date(value);
+  const year = at.getFullYear() === new Date().getFullYear() ? undefined : '2-digit';
+  return at.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year }) + ' ' + hour(value);
+}
+const hour = (value: string) => new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const shortDay = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+function longDay(value: string): string {
+  const at = new Date(value);
+  const year = at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year });
+}
+function icon(name: string): SVGSVGElement {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const picture = document.createElementNS(namespace, 'svg');
+  picture.setAttribute('class', 'ch-icon');
+  picture.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(namespace, 'use');
+  use.setAttribute('href', '#ch-i-' + name);
+  picture.append(use);
+  return picture;
+}
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, content = '', className = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (content) node.textContent = content;
@@ -57,9 +83,26 @@ let expiry = 0;
 const files: Record<Form, Chosen[]> = { create: [], reply: [] };
 const sends = new Map<string, { content: string; token: string }>();
 const notice = statusLine('page-status');
+const main = element('conteudo');
+const visuals = document.querySelectorAll<HTMLButtonElement>('.ch [data-visual]');
+const categories = document.querySelectorAll<HTMLButtonElement>('#category button');
+let visual: Visual = new URLSearchParams(location.search).get('visual') === 'protocolo' ? 'protocolo' : 'conversa';
+let screen: Screen = 'list';
+let category = '';
+/** Rows, messages and attachment tiles already drawn, reused on every read. */
+const rows = new Map<string, HTMLLIElement>();
+const drawn = new Map<string, HTMLLIElement>();
+const tiles = new Map<string, HTMLLIElement>();
+let listing: AbortController | undefined;
+let viewing: AbortController | undefined;
+let reading: AbortController | undefined;
+let refresh = 0;
+let readAt = 0;
+let failures = 0;
+let listed = false;
 
 const open = { credentials: 'omit' as const };
-const request = (path: string, body: object = {}) => call(path, { ...session?.proof, ...body }, { ...open, signal: busy?.signal });
+const request = (path: string, body: object = {}, signal = busy?.signal) => call(path, { ...session?.proof, ...body }, { ...open, signal });
 const end = (old: Session) =>
   call(old.kind === 'code' ? 'helpdesk/web-sessions/end' : 'pauta/logout', old.proof, { ...open, keepalive: true })
     .catch((error: unknown) => {
@@ -79,14 +122,17 @@ function clientToken(key: string, payload: object): string {
 
 function setBusy(controller?: AbortController): void {
   busy = controller;
-  for (const control of document.querySelectorAll<HTMLButtonElement>('.ch input, .ch select, .ch textarea, .ch button:not(#logout)')) {
-    control.disabled = !!controller;
-  }
+  // Signing out, changing the view and opening a file stay possible meanwhile.
+  const controls = '.ch input, .ch textarea, .ch button:not(#logout, #viewer-close, .ch-tile, [data-visual])';
+  for (const control of document.querySelectorAll<HTMLButtonElement>(controls)) control.disabled = !!controller;
 }
 
 async function run(line: HTMLElement, waiting: string, perform: () => Promise<void>): Promise<void> {
   if (busy) return;
   const controller = new AbortController();
+  // A read in the background must not answer over what the person asked for.
+  stopRefresh();
+  listing?.abort();
   setBusy(controller);
   say(line, waiting);
   try {
@@ -100,7 +146,10 @@ async function run(line: HTMLElement, waiting: string, perform: () => Promise<vo
     }
     say(line, helpMessage(error), true);
   } finally {
-    if (busy === controller) setBusy();
+    if (busy === controller) {
+      setBusy();
+      schedule();
+    }
   }
 }
 
@@ -144,24 +193,73 @@ function ports(): Ports {
   };
 }
 
-function view(name: 'list' | 'create' | 'report'): void {
-  for (const each of ['list', 'create', 'report']) show(each + '-view', each === name);
+function markOpen(): void {
+  for (const [id, row] of rows) {
+    const shown = screen === 'report' && report?.report.id === id;
+    if (shown) row.firstElementChild!.setAttribute('aria-current', 'true');
+    else row.firstElementChild!.removeAttribute('aria-current');
+  }
+}
+
+function view(name: Screen): void {
+  screen = name;
+  main.dataset.screen = name;
+  show('create-view', name === 'create');
+  show('report-view', name === 'report');
+  if (name !== 'report') {
+    stopRefresh();
+    closeViewer();
+  }
+  markOpen();
+}
+
+function applyVisual(next: Visual): void {
+  visual = next;
+  main.classList.toggle('v-conversa', next === 'conversa');
+  main.classList.toggle('v-protocolo', next === 'protocolo');
+  for (const button of visuals) button.setAttribute('aria-pressed', String(button.dataset.visual === next));
+  // Closing is drawn at the top of a conversation and at the end of a
+  // protocol; the element moves, so the keyboard order follows the screen.
+  // A new report keeps attaching beside sending in one view, beside the
+  // evidence in the other.
+  if (next === 'conversa') {
+    element('report-refresh').after(element('closer'));
+    element('create-send').prepend(element('create-pick'));
+  } else {
+    element('report-view').append(element('closer'));
+    element('create-files-error').after(element('create-pick'));
+  }
+}
+
+/** The view is kept in the address, never in the browser. */
+function chooseVisual(next: Visual): void {
+  applyVisual(next);
+  const address = new URL(location.href);
+  if (next === 'protocolo') address.searchParams.set('visual', next);
+  else address.searchParams.delete('visual');
+  history.replaceState(history.state, '', address);
+  const thread = element('thread');
+  if (screen === 'report' && next === 'conversa') thread.scrollTop = thread.scrollHeight;
 }
 
 function renderFiles(form: Form): void {
   element(form + '-file-list').replaceChildren(...files[form].map((item, index) => {
-    const row = make('li');
-    if (item.preview) row.append(item.preview);
+    const picture = item.kind === 'PICTURE';
+    const row = make('li', '', 'ch-thumb');
+    const shot = make('span', '', picture ? 'ch-shot' : 'ch-shot ch-rec');
+    shot.append(item.preview ?? icon('play'));
     const note = item.state === 'refused' ? 'Recusado. Remova para enviar.' : item.note;
-    const remove = make('button', 'Remover', 'text-link');
+    const remove = make('button', 'Remover', 'ch-link');
     remove.type = 'button';
     remove.disabled = !!busy;
+    remove.setAttribute('aria-label', 'Remover ' + item.name);
     remove.onclick = () => {
       files[form].splice(index, 1);
       fieldError(form + '-files', '');
       renderFiles(form);
     };
-    row.append(make('span', item.name + ' · ' + sizeText(item.blob.size)), make('small', note), remove);
+    row.append(shot, make('span', item.name, 'ch-name'),
+      make('small', (picture ? 'Foto · ' : 'Gravação · ') + sizeText(item.blob.size)), make('small', note, 'ch-note'), remove);
     return row;
   }));
 }
@@ -228,8 +326,17 @@ function restartFiles(form: Form, error: unknown): boolean {
   return true;
 }
 
+function chooseCategory(value: string): void {
+  category = value;
+  for (const button of categories) button.setAttribute('aria-pressed', String(button.dataset.category === value));
+}
+
+const countBody = () => text('body-count', Array.from(input('body').value.trim()).length + ' de 4000 caracteres.');
+
 function resetCreate(): void {
-  for (const id of ['category', 'subject', 'body']) input(id).value = '';
+  chooseCategory('');
+  for (const id of ['subject', 'body']) input(id).value = '';
+  countBody();
   files.create = [];
   renderFiles('create');
   createForm.clear();
@@ -263,79 +370,223 @@ function stopMedia(): void {
   }
 }
 
-function attached(file: FileItem): HTMLLIElement {
+/** A small picture, fetched apart so that a failure stays silent. */
+function fetchPicture(address: string): Promise<HTMLImageElement> {
+  return new Promise((done, fail) => {
+    const picture = new Image();
+    picture.alt = '';
+    picture.referrerPolicy = 'no-referrer';
+    // A stuck request must not hold one of the two places.
+    const timer = setTimeout(() => { picture.src = ''; fail(new Error('slow')); }, 20_000);
+    picture.onload = () => { clearTimeout(timer); done(picture); };
+    picture.onerror = () => { clearTimeout(timer); fail(new Error('refused')); };
+    picture.src = address;
+  });
+}
+
+const gallery = thumbnails<HTMLImageElement>(fetchPicture, (id, picture) => {
+  tiles.get(id)?.querySelector('.ch-shot')?.replaceChildren(picture);
+});
+// scrollMargin reaches ahead inside the conversation, which scrolls by itself.
+const near = { rootMargin: '300px', scrollMargin: '300px' } as IntersectionObserverInit;
+const watch = new IntersectionObserver((entries) => {
+  for (const entry of entries) gallery.seen((entry.target as HTMLElement).dataset.file!, entry.isIntersecting);
+}, near);
+
+function drawTile(file: FileItem): HTMLLIElement {
   const picture = file.kind === 'PICTURE';
-  const measure = picture
-    ? (file.width && file.height ? ' · ' + file.width + ' × ' + file.height : '')
-    : (file.duration_ms ? ' · ' + Math.round(file.duration_ms / 1000) + ' s' : '');
-  const row = make('li');
-  row.append(make('span', (picture ? 'Foto' : 'Gravação') + ' · ' + sizeText(file.bytes) + measure));
-  if (file.state !== 'READY') {
-    row.append(make('small', FILE_NOTES[file.state] ?? ''));
+  const ready = file.state === 'READY';
+  const length = picture ? '' : durationText(file.duration_ms);
+  const caption = (picture ? 'Foto' : 'Gravação' + (length ? ' ' + length : '')) + ' · ' + sizeText(file.bytes);
+  const row = make('li', '', 'ch-thumb');
+  row.dataset.file = file.id;
+  row.dataset.state = file.state;
+  const shot = make('span', '', 'ch-shot');
+  if (ready && !picture) {
+    shot.classList.add('ch-rec');
+    shot.append(icon('play'), make('span', length, 'ch-dur'));
+  } else {
+    shot.append(make('span', picture ? 'Foto' : 'Gravação', 'ch-kind'), make('span', sizeText(file.bytes)));
+  }
+  if (!ready) {
+    row.append(shot, make('small', caption), make('small', FILE_NOTES[file.state] ?? '', 'ch-note'));
     return row;
   }
-  const label = picture ? 'Ver foto' : 'Ver gravação';
-  const button = make('button', label, 'text-link');
+  const button = make('button', '', 'ch-tile');
   button.type = 'button';
-  const holder = make('div', '', 'ch-media');
-  const line = make('p');
-  line.setAttribute('role', 'status');
-  const hide = () => {
-    stopMedia();
-    holder.replaceChildren();
-    button.textContent = label;
-  };
-  button.onclick = () => {
-    if (holder.hasChildNodes()) return hide();
-    void run(line, 'Abrindo…', async () => {
-      const answer = record(await request('helpdesk/files/' + file.id + '/link'));
-      const address = capabilityPath(answer.url, '/v1/helpdesk/content/' + file.id);
-      const media = picture ? make('img') : make('video');
-      if (media instanceof HTMLImageElement) media.alt = 'Foto enviada neste chamado';
-      else media.controls = true;
-      media.onerror = () => {
-        media.onerror = null;
-        holder.replaceChildren();
-        button.textContent = label;
-        say(line, 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.', true);
-      };
-      media.src = address;
-      holder.replaceChildren(media);
-      button.textContent = 'Ocultar';
-    });
-  };
-  row.append(button, line, holder);
+  button.setAttribute('aria-label', (picture ? 'Ver foto' : 'Ver gravação') + ': ' + caption);
+  button.onclick = () => void openFile(file);
+  button.append(shot);
+  // The length of a ready recording is already on its tile.
+  row.append(button, make('small', (picture ? 'Foto' : 'Gravação') + ' · ' + sizeText(file.bytes)));
+  if (picture) watch.observe(row);
   return row;
+}
+
+/** The tile of a file is drawn once and follows the file from then on. */
+function tileOf(file: FileItem): HTMLLIElement {
+  let tile = tiles.get(file.id);
+  if (tile?.dataset.state !== file.state) {
+    if (tile) watch.unobserve(tile);
+    tile = drawTile(file);
+    tiles.set(file.id, tile);
+    const known = gallery.picture(file.id);
+    if (known && file.state === 'READY') tile.querySelector('.ch-shot')!.replaceChildren(known);
+  }
+  if (file.thumbnail) gallery.offer(file.id, file.thumbnail);
+  return tile;
+}
+
+/** Puts the nodes in this order, moving only those that are out of place. */
+function arrange(parent: Element, nodes: Element[]): void {
+  nodes.forEach((node, index) => {
+    if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null);
+  });
+  while (parent.children.length > nodes.length) parent.lastElementChild!.remove();
 }
 
 function written(message: Message): HTMLLIElement {
+  const author = message.author === 'SUPPORT' ? 'Suporte' : 'Você';
   const row = make('li', '', 'ch-message');
   row.dataset.author = message.author;
-  const list = make('ul', '', 'ch-attached');
-  list.append(...message.files.map(attached));
-  row.append(make('p', (message.author === 'SUPPORT' ? 'Suporte' : 'Você') + ' · ' + when(message.created_at), 'ch-author'),
-    make('p', message.body, 'ch-body'), list);
+  const time = make('p', '', 'ch-time ch-only-c');
+  time.append(make('span', hour(message.created_at)), make('span', shortDay(message.created_at)));
+  const entry = make('div', '', 'ch-entry');
+  entry.append(make('p', author, 'ch-author ch-only-c'), make('p', message.body, 'ch-body'), make('ul', '', 'ch-thumbs ch-attached'));
+  row.append(make('p', longDay(message.created_at), 'ch-day ch-only-b'), time, entry,
+    make('p', author + ' · ' + hour(message.created_at), 'ch-stamp ch-only-b'));
   return row;
 }
 
-function showReport(data: Report): void {
-  const { id, number, subject, category, status, created_at } = data.report;
+function drawMessages(messages: Message[]): void {
+  let day = '';
+  arrange(element('messages'), messages.map((message) => {
+    let row = drawn.get(message.id);
+    if (!row) {
+      row = written(message);
+      drawn.set(message.id, row);
+    }
+    arrange(row.querySelector('.ch-attached')!, message.files.map(tileOf));
+    const label = row.querySelector<HTMLElement>('.ch-day')!;
+    label.hidden = label.textContent === day;
+    day = label.textContent ?? '';
+    return row;
+  }));
+}
+
+function closeViewer(): void {
+  viewing?.abort();
+  viewing = undefined;
+  stopMedia();
+  element('viewer-media').replaceChildren();
+  say(element('viewer-status'), '');
+  const dialog = element<HTMLDialogElement>('viewer');
+  if (dialog.open) dialog.close();
+}
+
+/** The full file, through a short link asked for at the moment of opening. */
+async function openFile(file: FileItem): Promise<void> {
+  closeViewer();
+  const controller = viewing = new AbortController();
+  const picture = file.kind === 'PICTURE';
+  const line = element('viewer-status');
+  text('viewer-title', picture ? 'Foto' : 'Gravação');
+  element<HTMLDialogElement>('viewer').showModal();
+  say(line, 'Abrindo…');
+  try {
+    const answer = record(await request('helpdesk/files/' + file.id + '/link', {}, controller.signal));
+    if (controller.signal.aborted) return;
+    const address = capabilityPath(answer.url, '/v1/helpdesk/content/' + file.id);
+    const media = picture ? make('img') : make('video');
+    if (media instanceof HTMLImageElement) media.alt = 'Foto enviada neste chamado';
+    else media.controls = true;
+    media.onerror = () => {
+      media.onerror = null;
+      element('viewer-media').replaceChildren();
+      say(line, 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.', true);
+    };
+    media.src = address;
+    element('viewer-media').replaceChildren(media);
+    say(line, '');
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    if (session && error instanceof Failure && error.status === 401) return expire();
+    say(line, helpMessage(error), true);
+  }
+}
+
+function drawSteps(data: Report): void {
+  const { status, created_at } = data.report;
+  const { current, names } = steps(status);
+  const answered = data.messages.filter((message) => message.author === 'SUPPORT').at(-1)?.created_at ?? '';
+  const dates = [created_at, current ? answered : '', status === 'CLOSED' ? data.closed_at : ''];
+  element('steps').querySelectorAll('li').forEach((step, index) => {
+    step.className = index < current ? 'is-done' : index === current ? 'is-now' : '';
+    if (index === current) step.setAttribute('aria-current', 'step');
+    else step.removeAttribute('aria-current');
+    step.querySelector('strong')!.textContent = names[index];
+    step.querySelector('small')!.textContent = dates[index] ? when(dates[index]) : '';
+  });
+}
+
+/** Draws the report; `quiet` is a read in the background, which never takes
+ *  away what the person typed or chose, nor moves them from where they are. */
+function showReport(data: Report, quiet = false): void {
+  const { id, number, subject, category: kind, status, created_at } = data.report;
+  const opening = report?.report.id !== id;
   if (replyFor !== id) {
     resetReply();
     replyFor = id;
   }
   report = data;
-  view('report');
-  text('report-title', '#' + number + ' · ' + subject);
-  text('report-meta', (CATEGORIES[category] ?? category) + ' · ' + (STATUSES[status] ?? status) + ' · aberto em ' + when(created_at));
-  stopMedia();
-  element('messages').replaceChildren(...data.messages.map(written));
+  if (!quiet) {
+    view('report');
+    failures = 0;
+    readAt = Date.now();
+  }
+  // A conversation scrolls inside its box, a protocol with the page.
+  const thread = element('thread');
+  const inner = getComputedStyle(thread).overflowY === 'auto';
+  const atEnd = inner ? thread.scrollHeight - thread.scrollTop - thread.clientHeight < 32
+    : scrollY > 0 && document.documentElement.scrollHeight - scrollY - innerHeight < 32;
+
+  text('report-protocol', '#' + number);
+  text('report-title', subject);
+  element('report-meta').replaceChildren(make('span', CATEGORIES[kind] ?? kind),
+    make('span', 'aberto em ' + when(created_at), 'ch-only-c'), make('span', STATUSES[status] ?? status));
+  drawSteps(data);
+  if (opening) {
+    element('messages').replaceChildren();
+    drawn.clear();
+  }
+  drawMessages(data.messages);
   text('report-note', NOTES[status] ?? '');
+
   const closed = status === 'CLOSED';
-  if (closed) resetReply();
-  show('reply-form', !closed);
-  show('close', !closed);
-  show('close-confirm', false);
+  const unsent = quiet && closed && (!!input('reply').value || files.reply.length > 0);
+  if (closed && !unsent) resetReply();
+  element('reply-form').classList.toggle('is-closed', closed);
+  show('reply-form', !closed || unsent);
+  show('closer', !closed);
+  if (!quiet || closed) {
+    show('close-confirm', false);
+    show('close', true);
+  }
+  if (unsent) say(element('reply-status'), 'Este chamado foi encerrado e não aceita respostas. Copie o seu texto antes de sair.', true);
+
+  if (inner && (!quiet || atEnd)) thread.scrollTop = thread.scrollHeight;
+  else if (!inner && quiet && atEnd) scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+
+  const last = data.messages.at(-1);
+  const row = rows.get(id);
+  if (row) {
+    fillRow(row, {
+      ...data.report,
+      last_message_author: data.report.last_message_author || (last?.author ?? ''),
+      last_message_preview: data.report.last_message_preview || oneLine(last?.body ?? ''),
+    });
+  }
+  markOpen();
 }
 
 async function openReport(id: string): Promise<void> {
@@ -343,30 +594,126 @@ async function openReport(id: string): Promise<void> {
   element('report-title').focus();
 }
 
+function stopRefresh(): void {
+  clearTimeout(refresh);
+  reading?.abort();
+  reading = undefined;
+}
+
+/** Only an open report that is on screen is read again. */
+function schedule(): void {
+  clearTimeout(refresh);
+  if (!session || busy || reading || screen !== 'report' || !report || report.report.status === 'CLOSED' || document.visibilityState === 'hidden') return;
+  refresh = window.setTimeout(() => void readAgain(), Math.max(0, readAt + refreshDelay(failures) - Date.now()));
+}
+
+async function readAgain(): Promise<void> {
+  const controller = reading = new AbortController();
+  try {
+    const data = parseReport(await request('helpdesk/reports/' + report!.report.id + '/read', {}, controller.signal));
+    if (controller.signal.aborted) return;
+    failures = 0;
+    readAt = Date.now();
+    showReport(data, true);
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    if (error instanceof Failure && error.status === 401) return expire();
+    failures++;
+    readAt = Date.now();
+  } finally {
+    if (reading === controller) {
+      reading = undefined;
+      schedule();
+    }
+  }
+}
+
+function fillRow(row: HTMLLIElement, item: Summary): void {
+  const button = row.firstElementChild as HTMLButtonElement;
+  const status = STATUSES[item.status] ?? item.status;
+  const subject = make('span', '', 'ch-subject');
+  subject.append(make('strong', item.subject), make('span', CATEGORIES[item.category] ?? item.category, 'ch-only-c'));
+  const time = make('span', '', 'ch-when');
+  time.append(make('span', listTime(item.last_message_at), 'ch-only-b'), make('span', when(item.last_message_at), 'ch-only-c'));
+  const meter = make('span', '', 'ch-meter');
+  meter.setAttribute('aria-hidden', 'true');
+  const { current } = steps(item.status);
+  meter.append(...[0, 1, 2].map((index) => make('i', '', index <= current ? 'is-on' : '')));
+  const state = make('span', '', 'ch-state ch-only-c');
+  state.append(meter, make('span', status));
+  const parts: Node[] = [make('span', '#' + item.number, 'ch-num ch-only-c'), subject, make('span', preview(item), 'ch-preview ch-only-b'),
+    time, state, make('span', status + ' · #' + item.number, 'ch-tag ch-only-b')];
+  if (item.unread) {
+    const flag = make('span', '', 'ch-flag');
+    flag.append(make('span', 'Nova resposta'));
+    parts.push(flag);
+  }
+  parts.push(make('span', 'Abrir', 'ch-open ch-only-c'));
+  button.classList.toggle('is-new', item.unread);
+  button.disabled = !!busy;
+  button.replaceChildren(...parts);
+}
+
 function summaryRow(item: Summary): HTMLLIElement {
-  const row = make('li');
-  const button = make('button', '', 'ch-item');
-  button.type = 'button';
-  button.append(make('strong', '#' + item.number + ' · ' + item.subject), make('span', STATUSES[item.status] ?? item.status, 'ch-chip'));
-  if (item.unread) button.append(make('span', 'Nova resposta', 'ch-chip ch-unread'));
-  button.append(make('small', (CATEGORIES[item.category] ?? item.category) + ' · última mensagem em ' + when(item.last_message_at)));
-  button.onclick = () => void run(element('list-status'), 'Abrindo o chamado…', () => openReport(item.id));
-  row.append(button);
+  let row = rows.get(item.id);
+  if (!row) {
+    row = make('li');
+    const button = make('button', '', 'ch-item');
+    button.type = 'button';
+    button.onclick = () => void run(element('list-status'), 'Abrindo o chamado…', () => openReport(item.id));
+    row.append(button);
+    rows.set(item.id, row);
+  }
+  fillRow(row, item);
   return row;
 }
 
-async function loadReports(more = false): Promise<void> {
-  const page = parsePage(await request('helpdesk/reports/list', more && cursor ? { cursor, limit: 20 } : { limit: 20 }));
-  const rows = element('reports');
-  if (!more) rows.replaceChildren();
-  rows.append(...page.items.map(summaryRow));
+/** A new report is offered only once the server has answered the list, so nobody writes one it will refuse. */
+function offerNew(full = false): void {
+  show('new', listed && !full);
+  show('new-here', listed && !full);
+  show('retry', !listed);
+}
+
+async function loadReports(more = false, signal = busy?.signal): Promise<void> {
+  let page: ReportPage;
+  try {
+    page = parsePage(await request('helpdesk/reports/list', more && cursor ? { cursor, limit: 20 } : { limit: 20 }, signal));
+  } catch (error) {
+    if (!signal?.aborted) {
+      if (error instanceof Failure && error.code === 'helpdesk.unavailable') {
+        listed = false;
+        text('open-count', '');
+      }
+      if (!listed) offerNew();
+    }
+    throw error;
+  }
+  const list = element('reports');
+  const added = page.items.map(summaryRow);
+  if (more) list.append(...added);
+  else list.replaceChildren(...added);
   cursor = page.next_cursor;
+  markOpen();
   show('more', !!cursor);
-  show('empty', !rows.children.length);
+  show('empty', !list.children.length);
   const full = page.open_count >= page.open_limit;
   text('open-count', 'Em aberto: ' + page.open_count + ' de ' + page.open_limit + '.' +
     (full ? ' Responda em um deles ou encerre um para abrir outro.' : ''));
-  show('new', !full);
+  listed = true;
+  offerNew(full);
+}
+
+/** The list beside a conversation follows what was just sent or closed. */
+async function reloadList(): Promise<void> {
+  listing?.abort();
+  const controller = listing = new AbortController();
+  try {
+    await loadReports(false, controller.signal);
+  } catch (error) {
+    // Anything else shows on the next time the list is asked for.
+    if (!controller.signal.aborted && error instanceof Failure && error.status === 401) expire();
+  }
 }
 
 const refreshList = () => run(element('list-status'), 'Carregando os chamados…', () => loadReports());
@@ -392,20 +739,34 @@ function exit(message: string, keepDrafts = false): void {
   clearTimeout(expiry);
   busy?.abort();
   setBusy();
+  stopRefresh();
+  listing?.abort();
+  closeViewer();
   draftOwner = keepDrafts && old ? old.owner : '';
   if (!draftOwner) clearDrafts();
   report = undefined;
   cursor = null;
-  stopMedia();
+  watch.disconnect();
+  gallery.clear();
+  rows.clear();
+  drawn.clear();
+  tiles.clear();
   element('reports').replaceChildren();
   element('messages').replaceChildren();
-  for (const id of ['member-name', 'session-note', 'open-count', 'report-title', 'report-meta', 'report-note', 'list-status']) text(id, '');
+  for (const id of ['member-name', 'session-note', 'open-count', 'report-title', 'report-protocol', 'report-meta', 'report-note', 'list-status']) text(id, '');
+  for (const note of element('steps').querySelectorAll('small')) note.textContent = '';
   input('key').value = input('code').value = '';
+  drawCode();
+  main.dataset.screen = 'entrar';
+  show('visual', false);
   keyForm.clear();
   codeForm.clear();
   show('member', false);
   show('auth', true);
-  show('new', true);
+  listed = false;
+  show('new', false);
+  show('new-here', false);
+  show('retry', false);
   show('more', false);
   show('empty', false);
   notice.say(message);
@@ -427,8 +788,14 @@ function enter(next: Session): void {
   warning = window.setTimeout(() => say(element('session-note'),
     'A sessão termina em menos de 2 minutos. Envie ou copie o que está escrevendo.', true), Math.max(0, left - 120_000));
   input('key').value = input('code').value = '';
+  drawCode();
   show('auth', false);
   show('member', true);
+  show('visual', true);
+  listed = false;
+  show('new', false);
+  show('new-here', false);
+  show('retry', false);
   view('list');
   text('member-name', next.name || 'uma conta sem nome público');
   say(element('session-note'), 'A sessão termina às ' + new Date(next.expiresAt).toLocaleTimeString('pt-BR', { timeStyle: 'short' }) + '.');
@@ -464,10 +831,23 @@ async function loginWithKey(key: string): Promise<void> {
   });
 }
 
+/** The boxes of the Protocolo view repeat what the real field holds. */
+function drawCode(): void {
+  const code = webCode(input('code').value);
+  const boxes = element('code-cells');
+  // More than fits in the boxes shows in the plain field.
+  boxes.parentElement!.classList.toggle('is-over', code.length > 8);
+  Array.from(boxes.children).forEach((box, index) => {
+    box.textContent = code[index] ?? '';
+    box.classList.toggle('is-caret', index === code.length);
+  });
+}
+
+const categoryError = () => category ? '' : 'Escolha o assunto.';
 const codeForm = guard({ code: () => codeError(input('code').value) });
 const keyForm = guard({ key: () => accountKeyError(input('key').value) });
 const createForm = guard({
-  category: () => input('category').value ? '' : 'Escolha o assunto.',
+  category: categoryError,
   subject: () => subjectError(input('subject').value),
   body: () => bodyError(input('body').value),
 });
@@ -492,7 +872,7 @@ onSubmit('create-form', createForm, () => void run(element('create-status'), 'En
   const file_ids = await upload('create');
   // A computer has no app version or phone model to send (B-BR-HELP-02).
   const payload = {
-    category: input('category').value, subject: tidySubject(input('subject').value), body: input('body').value.trim(),
+    category, subject: tidySubject(input('subject').value), body: input('body').value.trim(),
     app_version: '', os_version: '', device_model: '', file_ids,
   };
   let data: Report;
@@ -506,6 +886,7 @@ onSubmit('create-form', createForm, () => void run(element('create-status'), 'En
   showReport(data);
   say(element('reply-status'), 'Chamado aberto.');
   element('report-title').focus();
+  void reloadList();
 }));
 onSubmit('reply-form', replyForm, () => void run(element('reply-status'), 'Enviando…', async () => {
   const { id } = report!.report;
@@ -529,17 +910,36 @@ onSubmit('reply-form', replyForm, () => void run(element('reply-status'), 'Envia
   resetReply();
   showReport(data);
   say(element('reply-status'), 'Mensagem enviada.');
+  void reloadList();
 }));
 
 for (const form of FORMS) input(form + '-files').addEventListener('change', () => choose(form));
 for (const back of document.querySelectorAll<HTMLButtonElement>('.ch [data-back]')) back.onclick = backToList;
 element('logout').onclick = () => exit('Você saiu.');
-element('refresh').onclick = () => void refreshList();
+element('refresh').onclick = element('retry').onclick = () => void refreshList();
 element('more').onclick = () => void run(element('list-status'), 'Carregando…', () => loadReports(true));
-element('new').onclick = () => {
+element('new').onclick = element('new-here').onclick = () => {
   view('create');
   element('create-title').focus();
 };
+for (const button of visuals) button.onclick = () => chooseVisual(button.dataset.visual as Visual);
+for (const button of categories) button.onclick = () => {
+  chooseCategory(button.dataset.category!);
+  if (element('category').hasAttribute('aria-invalid')) fieldError('category', categoryError());
+};
+element('key-toggle').onclick = () => {
+  const opened = element('key-box').classList.toggle('is-open');
+  element('key-toggle').setAttribute('aria-expanded', String(opened));
+  if (opened) input('key').focus();
+};
+input('code').addEventListener('input', drawCode);
+input('body').addEventListener('input', countBody);
+element('viewer-close').onclick = closeViewer;
+element('viewer').addEventListener('close', () => { if (!element<HTMLDialogElement>('viewer').open) closeViewer(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') stopRefresh();
+  else schedule();
+});
 element('report-refresh').onclick = () => void run(element('reply-status'), 'Atualizando…', () => openReport(report!.report.id));
 element('close').onclick = () => {
   show('close', false);
@@ -554,8 +954,11 @@ element('close-yes').onclick = () => void run(element('reply-status'), 'Encerran
   showReport(parseReport(await request('helpdesk/reports/' + report!.report.id + '/close')));
   say(element('reply-status'), 'Chamado encerrado.');
   element('report-title').focus();
+  void reloadList();
 });
 
+applyVisual(visual);
+drawCode();
 show('auth', true);
 window.addEventListener('pagehide', () => exit(''));
 window.addEventListener('pageshow', (event) => { if (event.persisted) exit('Entre novamente.'); });

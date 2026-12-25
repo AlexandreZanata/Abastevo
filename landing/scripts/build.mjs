@@ -320,7 +320,7 @@ export function build(options = {}) {
 
     // The problem reports page, /chamados/, in dependency order.
     const helpAssets = new Map();
-    for (const name of ['account-forms.js', 'chamados-model.js', 'chamados-files.js', 'chamados.js', 'chamados.css']) {
+    for (const name of ['account-forms.js', 'chamados-model.js', 'chamados-files.js', 'chamados-thumbs.js', 'chamados.js', 'chamados.css']) {
       const dir = name.endsWith('.css') ? path.join(staticDir, 'assets') : tmpDir;
       let content = fs.readFileSync(path.join(dir, name), 'utf8');
       for (const [dep, asset] of helpAssets) content = content.replaceAll('./' + dep, './' + asset.name);

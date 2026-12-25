@@ -17,6 +17,7 @@ const load = (stem) => import(pathToFileURL(path.join(out, 'assets', asset(stem)
 const model = await load('chamados-model');
 const sending = await load('chamados-files');
 const forms = await load('account-forms');
+const small = await load('chamados-thumbs');
 
 const page = read('chamados/index.html');
 const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
@@ -51,13 +52,14 @@ test('every checked field has its own error line and the code warning is beside 
   assert.match(main, /no seu próprio celular/);
   assert.match(main, /não envie nada/);
   for (const option of Object.keys(model.CATEGORIES)) {
-    assert.ok(main.includes(`<option value="${option}">${model.CATEGORIES[option]}</option>`), option);
+    const button = new RegExp(`<button type="button" data-category="${option}" aria-pressed="false">(?:<svg[\\s\\S]*?</svg>)?\\s*(?:<span>)?${model.CATEGORIES[option]}<`);
+    assert.match(main, button, option);
   }
   for (const [input] of main.matchAll(/<input type="file"[^>]*>/g)) assert.match(input, /accept="image\/\*,video\/mp4"/);
 });
 
 test('the modules are fingerprinted, linked and keep nothing in the browser', () => {
-  for (const stem of ['chamados', 'chamados-files', 'chamados-model']) {
+  for (const stem of ['chamados', 'chamados-files', 'chamados-model', 'chamados-thumbs']) {
     const name = asset(stem);
     const code = read('assets/' + name);
     assert.ok(name.includes(createHash('sha256').update(code).digest('hex').slice(0, 8)), name);
@@ -67,6 +69,20 @@ test('the modules are fingerprinted, linked and keep nothing in the browser', ()
   assert.ok(page.includes('/assets/' + asset('chamados')));
   const styles = assets.find((name) => /^chamados\.[a-f0-9]{8}\.css$/.test(name));
   assert.ok(page.includes('/assets/' + styles));
+});
+
+test('Conversa is the view until the switch or the address says Protocolo', () => {
+  assert.match(main, /^<main id="conteudo" class="ch v-conversa" data-screen="entrar">/);
+  assert.match(main, /<div id="visual"[^>]*\shidden>/);
+  assert.match(main, /data-visual="conversa" aria-pressed="true">Conversa</);
+  assert.match(main, /data-visual="protocolo" aria-pressed="false">Protocolo</);
+});
+
+test('the style is black and white, with no gray fill', () => {
+  const styles = read('assets/' + assets.find((name) => /^chamados\.[a-f0-9]{8}\.css$/.test(name)));
+  const fills = [...styles.matchAll(/background(?:-color)?:\s*([^;}]+)/g)].map(([, value]) => value.trim());
+  assert.ok(fills.length);
+  for (const value of fills) assert.ok(['#000', '#fff', 'transparent', 'none', 'currentColor'].includes(value), value);
 });
 
 test('text and codes are checked the way the server counts them', () => {
@@ -120,6 +136,80 @@ test('answers of another shape are refused instead of shown', () => {
   assert.equal(parseUpload(upload).parts.length, 1);
   assert.throws(() => parseUpload({ ...upload, part_bytes: 2 * MIB }));
   assert.throws(() => parseUpload({ ...upload, parts: [{ ...upload.parts[0], url: '/v1/accounts/sessions/revoke' }] }));
+});
+
+test('who wrote last and the small copies are used only when the answer is usable', () => {
+  const { parsePage, parseReport, parseFile, preview } = model;
+  const page = (item) => parsePage({ items: [item], next_cursor: null, open_count: 1, open_limit: 3 }).items[0];
+  const said = page({ ...summary, last_message_author: 'OWNER', last_message_preview: 'Segue a foto' });
+  assert.equal(preview(said), 'Você: Segue a foto');
+  assert.equal(preview({ ...said, last_message_author: 'SUPPORT' }), 'Suporte: Segue a foto');
+  // Both fields may be absent or odd: the list then says the category.
+  for (const patch of [{}, { last_message_author: 'ADMIN', last_message_preview: 'x' }, { last_message_author: 'OWNER' }, { last_message_preview: 4 }]) {
+    assert.equal(preview(page({ ...summary, ...patch })), 'Mapa');
+  }
+  const content = '/v1/helpdesk/content/' + ID;
+  const address = content + '?expires=1&variant=thumbnail&token=t';
+  assert.equal(parseFile({ ...file, thumbnail_url: address }).thumbnail, address);
+  assert.equal(parseFile({ ...file, thumbnail_url: 'https://api.abastevo.com.br' + address }).thumbnail, address);
+  for (const patch of [{}, { thumbnail_url: content + '?expires=1&token=t' }, { thumbnail_url: '/v1/helpdesk/content/outro?variant=thumbnail' },
+    { thumbnail_url: 7 }, { thumbnail_url: address, kind: 'RECORDING' }, { thumbnail_url: address, state: 'UPLOADED' }]) {
+    assert.equal(parseFile({ ...file, ...patch }).thumbnail, '', JSON.stringify(patch));
+  }
+  assert.equal(parseReport(detail).closed_at, '');
+  assert.equal(parseReport({ ...detail, closed_at: AT }).closed_at, AT);
+});
+
+test('steps, times and lines of the two views', () => {
+  const { steps, oneLine, listTime, durationText, refreshDelay } = model;
+  assert.deepEqual(['WAITING_SUPPORT', 'WAITING_USER', 'RESOLVED', 'CLOSED'].map((status) => steps(status).current), [0, 1, 2, 2]);
+  assert.deepEqual(steps('RESOLVED').names, ['Em análise', 'Respondido', 'Resolvido']);
+  assert.equal(steps('CLOSED').names[2], 'Encerrado');
+  assert.equal(oneLine('  um\n\n dois\t três '), 'um dois três');
+  assert.equal(Array.from(oneLine('🚗'.repeat(200))).length, 120);
+  const now = new Date(2026, 11, 24, 15, 0);
+  assert.equal(listTime(new Date(2026, 11, 24, 8, 5).toISOString(), now), '08:05');
+  assert.equal(listTime(new Date(2026, 11, 23, 23, 59).toISOString(), now), 'ontem');
+  assert.equal(listTime(new Date(2026, 11, 1, 12, 0).toISOString(), now), '01/12');
+  assert.equal(listTime(new Date(2025, 0, 2, 12, 0).toISOString(), now), '02/01/25');
+  assert.deepEqual([0, 24_000, 90_000].map(durationText), ['', '0:24', '1:30']);
+  assert.deepEqual([0, 1, 2, 9].map(refreshDelay), [30_000, 60_000, 120_000, 120_000]);
+});
+
+test('small pictures load two at a time, only on screen, and once', async () => {
+  const asked = [];
+  const drawn = [];
+  const load = (url) => new Promise((done, fail) => asked.push({ url, done: () => done('picture of ' + url), fail }));
+  const settle = () => new Promise((done) => setImmediate(done));
+  const gallery = small.thumbnails(load, (id) => drawn.push(id));
+  for (const id of ['a', 'b', 'c', 'd']) gallery.offer(id, id + '?1');
+  assert.equal(asked.length, 0, 'nothing off screen');
+  for (const id of ['a', 'b', 'c']) gallery.seen(id, true);
+  assert.deepEqual(asked.map((one) => one.url), ['a?1', 'b?1']);
+  asked[0].done();
+  await settle();
+  assert.deepEqual([asked.length, drawn], [3, ['a']]);
+  // The address changes on every read; what was loaded is kept by id.
+  gallery.offer('a', 'a?2');
+  gallery.seen('a', true);
+  assert.equal(asked.length, 3);
+  assert.equal(gallery.picture('a'), 'picture of a?1');
+  // A failure waits for another address, and gets one more chance.
+  asked[1].fail(new Error('gone'));
+  await settle();
+  gallery.offer('b', 'b?1');
+  assert.equal(asked.length, 3);
+  gallery.offer('b', 'b?2');
+  assert.equal(asked[3].url, 'b?2');
+  asked[3].fail(new Error('gone'));
+  await settle();
+  gallery.offer('b', 'b?3');
+  assert.equal(asked.length, 4);
+  // Nothing is drawn into a page that was emptied meanwhile.
+  gallery.clear();
+  asked[2].done();
+  await settle();
+  assert.deepEqual([drawn, gallery.picture('c')], [['a'], undefined]);
 });
 
 test('refusals are explained in the words of the person', () => {
