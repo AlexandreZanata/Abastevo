@@ -337,6 +337,52 @@ func TestReplayLedgerUnknownContributor(t *testing.T) {
 	}
 }
 
+type orderedCommunity struct {
+	*fakeCommunity
+	order *[]string
+}
+
+func (f orderedCommunity) EraseContributor(ctx context.Context, ref, anon string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (int64, int64, int, error) {
+	*f.order = append(*f.order, "community:"+anon)
+	return f.fakeCommunity.EraseContributor(ctx, ref, anon, enqueue)
+}
+
+type orderedTrust struct {
+	*fakeTrust
+	order *[]string
+}
+
+func (f orderedTrust) EraseContributor(ctx context.Context, ref, anon string) (int64, error) {
+	*f.order = append(*f.order, "trust:"+anon)
+	return f.fakeTrust.EraseContributor(ctx, ref, anon)
+}
+
+// The community scope queues the recompute of every affected price, so the
+// verdict of the contributor must already sit under the opaque reference.
+func TestErasureSettlesTrustBeforeCommunity(t *testing.T) {
+	store := newFakeEraseStore()
+	run := func(name string, erase func(ErasePorts) error) {
+		var order []string
+		p := erasePorts(store)
+		p.Community = orderedCommunity{&fakeCommunity{}, &order}
+		p.Trust = orderedTrust{&fakeTrust{}, &order}
+		if err := erase(p); err != nil {
+			t.Fatalf("%s = %v", name, err)
+		}
+		if len(order) != 2 || order[0] != "trust:"+order[1][len("community:"):] {
+			t.Errorf("%s order = %v, want trust then community under one reference", name, order)
+		}
+	}
+	run("erasure", func(p ErasePorts) error {
+		_, err := Erase(context.Background(), p, "c1", EraseDTO{ClientSubmissionID: "erase-order", Reason: "owner request"})
+		return err
+	})
+	run("replay", func(p ErasePorts) error {
+		_, err := ReplayLedger(context.Background(), p, "c1")
+		return err
+	})
+}
+
 func TestEraseRetriesFailedScopes(t *testing.T) {
 	store := newFakeEraseStore()
 	p := erasePorts(store)

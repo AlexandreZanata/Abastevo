@@ -41,25 +41,6 @@ func (q *Queries) BumpHelpfulnessTally(ctx context.Context, arg BumpHelpfulnessT
 	return result.RowsAffected(), nil
 }
 
-const eraseHelpfulnessVotes = `-- name: EraseHelpfulnessVotes :execrows
-UPDATE community_helpfulness_votes
-SET deleted_at = $1
-WHERE contributor_ref = $2 AND deleted_at IS NULL
-`
-
-type EraseHelpfulnessVotesParams struct {
-	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
-	ContributorRef string             `json:"contributor_ref"`
-}
-
-func (q *Queries) EraseHelpfulnessVotes(ctx context.Context, arg EraseHelpfulnessVotesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, eraseHelpfulnessVotes, arg.DeletedAt, arg.ContributorRef)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getHelpfulnessChoice = `-- name: GetHelpfulnessChoice :one
 SELECT choice
 FROM community_helpfulness_votes
@@ -233,6 +214,24 @@ func (q *Queries) InsertHelpfulnessVote(ctx context.Context, arg InsertHelpfulne
 	return err
 }
 
+const lockHelpfulnessTally = `-- name: LockHelpfulnessTally :exec
+SELECT 1 FROM community_helpfulness_tallies
+WHERE observation_id = $1 AND decision_sequence = $2
+FOR UPDATE
+`
+
+type LockHelpfulnessTallyParams struct {
+	ObservationID    pgtype.UUID `json:"observation_id"`
+	DecisionSequence int64       `json:"decision_sequence"`
+}
+
+// A cast moves an existing tally without the target lock. Holding the row
+// before the live rows are counted keeps a vote stored meanwhile.
+func (q *Queries) LockHelpfulnessTally(ctx context.Context, arg LockHelpfulnessTallyParams) error {
+	_, err := q.db.Exec(ctx, lockHelpfulnessTally, arg.ObservationID, arg.DecisionSequence)
+	return err
+}
+
 const lockHelpfulnessTarget = `-- name: LockHelpfulnessTarget :exec
 SELECT pg_advisory_xact_lock(hashtext($1::text || ':' || $2::text))
 `
@@ -348,6 +347,55 @@ func (q *Queries) TombstoneHelpfulnessVote(ctx context.Context, arg TombstoneHel
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const unlinkHelpfulnessVotes = `-- name: UnlinkHelpfulnessVotes :many
+WITH unlinked AS (
+    UPDATE community_helpfulness_votes
+    SET contributor_ref = 'erased-' || id::text,
+        deleted_at = COALESCE(deleted_at, $1)
+    WHERE contributor_ref = $2
+    RETURNING observation_id, decision_sequence
+)
+SELECT observation_id, decision_sequence, COUNT(*) AS votes
+FROM unlinked
+GROUP BY observation_id, decision_sequence
+ORDER BY observation_id, decision_sequence
+`
+
+type UnlinkHelpfulnessVotesParams struct {
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	ContributorRef string             `json:"contributor_ref"`
+}
+
+type UnlinkHelpfulnessVotesRow struct {
+	ObservationID    pgtype.UUID `json:"observation_id"`
+	DecisionSequence int64       `json:"decision_sequence"`
+	Votes            int64       `json:"votes"`
+}
+
+// Account erasure: every row of the contributor stops counting and stops
+// naming them, the already withdrawn ones included. The reference is opaque
+// per row, so both contributor indexes stay unique. The targets come back
+// in one stable order for the tally rebuild.
+func (q *Queries) UnlinkHelpfulnessVotes(ctx context.Context, arg UnlinkHelpfulnessVotesParams) ([]UnlinkHelpfulnessVotesRow, error) {
+	rows, err := q.db.Query(ctx, unlinkHelpfulnessVotes, arg.DeletedAt, arg.ContributorRef)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnlinkHelpfulnessVotesRow
+	for rows.Next() {
+		var i UnlinkHelpfulnessVotesRow
+		if err := rows.Scan(&i.ObservationID, &i.DecisionSequence, &i.Votes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateHelpfulnessChoice = `-- name: UpdateHelpfulnessChoice :exec

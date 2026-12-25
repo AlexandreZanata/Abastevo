@@ -16,9 +16,13 @@ SELECT c.id, c.observation_id, c.contributor_ref, c.client_submission_id,
     c.received_at, c.policy_version
 FROM community_confirmations c
 WHERE c.observation_id = ANY($1::uuid[])
+    AND c.contributor_ref <> 'erased-' || c.id::text
 ORDER BY c.received_at ASC, c.id ASC
 `
 
+// A confirmation unlinked by an account erasure (UnlinkConfirmations) stays
+// as a fact and weighs nothing: its reference is opaque per row, so it can
+// neither be reduced to one vote per person nor carry a block.
 func (q *Queries) ConfirmationsForAnchors(ctx context.Context, anchorIds []pgtype.UUID) ([]CommunityConfirmation, error) {
 	rows, err := q.db.Query(ctx, confirmationsForAnchors, anchorIds)
 	if err != nil {

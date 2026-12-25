@@ -15,6 +15,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
+	communityapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
+	communitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/domain"
 	evidenceadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
@@ -410,6 +412,100 @@ func TestRestoreReappliesDeletion(t *testing.T) {
 	// A second replay converges without work.
 	if _, err := privacyapp.ReplayLedger(ctx, ports, eraseContributorID); err != nil {
 		t.Errorf("second replay = %v", err)
+	}
+}
+
+// A block outlives the account: prices of a blocked contributor weigh
+// nothing after the erasure and after the replay on a restored copy.
+func TestErasureKeepsBlockedPricesOutOfConsensus(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	seed, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = seed.Rollback(ctx) }()
+	seedErasureFixtures(t, ctx, seed)
+	for _, sql := range []string{
+		`INSERT INTO community_observation_decisions (id, observation_id, sequence, to_state, reason_codes, policy_version, occurred_at, actor_ref)
+			VALUES ('c8888888-0000-4000-8000-000000000001', '` + eraseObservationID + `', 1, 'VALIDATED', '{}', 'community-v1', now(), 'worker')`,
+		`UPDATE trust_current SET tier = 'BLOCKED'`,
+		`UPDATE trust_decisions SET tier = 'BLOCKED', case_refs = '{case-1}'`,
+	} {
+		if _, err := seed.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := seed.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	communityStore, trustStore := communityadapters.NewStore(pool), trustadapters.NewStore(pool)
+	supporters := func() int {
+		t.Helper()
+		result, err := communityapp.Recompute(ctx, communityapp.RecomputePorts{
+			Store: communityStore, Anchors: communityStore.EligibleAnchors, Confirmations: communityStore.ConfirmationsForAnchors,
+			Tiers: func(ctx context.Context, refs []string) (map[string]string, error) {
+				out := map[string]string{}
+				for _, ref := range refs {
+					tier, err := trustStore.Tier(ctx, ref)
+					if err != nil {
+						return nil, err
+					}
+					out[ref] = tier
+				}
+				return out, nil
+			},
+			Photo: func(context.Context, communitydomain.Observation) (communityapp.PhotoInfo, error) {
+				return communityapp.PhotoInfo{}, nil
+			},
+			Moderation: func(context.Context, communitydomain.PriceKey) (bool, error) { return false, nil },
+		}, eraseObservationID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Supporters
+	}
+	if n := supporters(); n != 0 {
+		t.Fatalf("blocked price supports before = %d", n)
+	}
+	h := &eraseHarness{privacy: s, clockTime: time.Now()}
+	ports := erasePorts(t, h, s, pool)
+	recomputes := 0
+	ports.EnqueueJob = func(ctx context.Context, _ pgx.Tx, kind string, _ []byte, _ string) error {
+		if kind != "community-consensus" {
+			return nil
+		}
+		recomputes++
+		var blocked int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM trust_current WHERE tier='BLOCKED' AND contributor_ref LIKE 'erased-%'`).Scan(&blocked); err != nil {
+			return err
+		}
+		if blocked != recomputes {
+			t.Errorf("recompute %d queued with %d blocks under the opaque references", recomputes, blocked)
+		}
+		return nil
+	}
+	if _, err := privacyapp.Erase(ctx, ports, eraseContributorID, privacyapp.EraseDTO{ClientSubmissionID: "erase-blocked", Reason: "owner request"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := supporters(); n != 0 || recomputes != 1 {
+		t.Errorf("after erasure = %d supporters, %d recomputes; want 0 and 1", n, recomputes)
+	}
+	for sql, args := range map[string][]any{
+		`UPDATE community_observations SET contributor_ref = $1`:                   {eraseToken},
+		`UPDATE community_confirmations SET contributor_ref = $1`:                  {eraseToken},
+		`UPDATE trust_decisions SET contributor_ref = $1`:                          {eraseToken},
+		`INSERT INTO trust_current (contributor_ref, tier) VALUES ($1, 'BLOCKED')`: {eraseToken},
+	} {
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := privacyapp.ReplayLedger(ctx, ports, eraseContributorID); err != nil {
+		t.Fatal(err)
+	}
+	if n := supporters(); n != 0 || recomputes != 2 {
+		t.Errorf("after replay = %d supporters, %d recomputes; want 0 and 2", n, recomputes)
 	}
 }
 

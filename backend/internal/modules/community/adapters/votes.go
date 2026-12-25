@@ -23,6 +23,11 @@ func consensusPayload(observationID string) []byte {
 	return raw
 }
 
+func consensusKeyPayload(key domain.PriceKey) []byte {
+	raw, _ := json.Marshal(map[string]any{"version": 1, "price_key": key})
+	return raw
+}
+
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
