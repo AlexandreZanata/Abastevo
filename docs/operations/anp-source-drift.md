@@ -108,6 +108,20 @@ page. It is not a problem while the week is found.
 one below `second_root` of the contract. The server goes on alone, but the
 installed apps find no new week: follow [When it fires](#when-it-fires) at once.
 
+### Fuel quality and fines
+
+These jobs end dead in the same way ([rules](../backend/anp-ingestion.md#fuel-quality-archives)).
+The published data stays in every case, and nobody can accept a refusal by hand:
+it waits for a corrected file or a release.
+
+| Job | `last_error` | What to do |
+|-----|--------------|------------|
+| `quality-discovery` | `archive not read:` and the name of the ZIP | Download the archive and open it. A damaged one waits for ANP; a file of data with another name inside needs a release. The other archives go on. |
+| `quality-import` | `empty`, or a file that was not prepared | Open the CSV of the month: its header, then its rows. |
+| `quality-sanctions-discovery` | `unknown-address` and the links | Open the link. A new name or format of the fines needs a release; the known files go on. |
+| `quality-sanctions-import` | `empty` | The file has only its header, or only people. Wait for ANP. |
+| `quality-sanctions-import` | `native preparation unavailable` | Compare the title and the columns with the file of the year before. Another form needs a release. |
+
 ### Accept a held week
 
 `ops sources` lists the held weeks of the last twelve with every reason, what was

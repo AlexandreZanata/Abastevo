@@ -5,6 +5,7 @@ import (
 	"html"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -17,18 +18,29 @@ const FineListingPage = "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados
 
 type FineRef struct{ URL, Period string }
 
+// FineListing is what the page of the fines offers: the files that have a known
+// form, and the addresses of files of data that are not in the contract.
+type FineListing struct {
+	Refs    []FineRef
+	Unknown []string
+}
+
 var fineHref = regexp.MustCompile(`(?i)\bhref\s*=\s*(?:"([^"<>]{1,1000})"|'([^'<>]{1,1000})')`)
 
-// ParseFineListingPage returns only the seven verified source resource hrefs.
+// fineData names a file with rows. Documents and pages have nothing to read.
+var fineData = regexp.MustCompile(`(?i)\.(csv|xls|xlsx|ods|zip)$`)
+
+// ParseFineListingPage returns the hrefs of the verified source resources.
 // Grouped periods stay grouped; the misnamed2021 CSV keeps its actual filename.
-// Unverified formats/URLs never invent coverage, and labels are not evidence.
-func ParseFineListingPage(page string, body []byte) ([]FineRef, error) {
+// Unverified formats/URLs never invent coverage, and labels are not evidence:
+// they are named in Unknown, even when the page has no known file and is refused.
+func ParseFineListingPage(page string, body []byte) (FineListing, error) {
 	if page != FineListingPage || len(body) == 0 || len(body) > MaxListingBytes {
-		return nil, refused("fine listing identity or budget")
+		return FineListing{}, refused("fine listing identity or budget")
 	}
 	base, _ := url.Parse(page)
-	seen := map[string]bool{}
-	var out []FineRef
+	seen, unknown := map[string]bool{}, map[string]bool{}
+	var out FineListing
 	for _, match := range fineHref.FindAllSubmatch(body, -1) {
 		href := string(match[1])
 		if href == "" {
@@ -38,19 +50,46 @@ func ParseFineListingPage(page string, body []byte) ([]FineRef, error) {
 		if e != nil {
 			continue
 		}
-		raw := base.ResolveReference(u).String()
+		target := base.ResolveReference(u)
+		raw := target.String()
 		period, e := FineResourcePeriod(raw)
-		if e != nil || seen[raw] {
+		if e != nil {
+			if fineFile(target) {
+				unknown[fineAddress(target)] = true
+			}
+			continue
+		}
+		if seen[raw] {
 			continue
 		}
 		seen[raw] = true
-		out = append(out, FineRef{URL: raw, Period: period})
+		out.Refs = append(out.Refs, FineRef{URL: raw, Period: period})
 	}
-	if len(out) == 0 {
-		return nil, refused("fine verified source hrefs unavailable")
+	for address := range unknown {
+		// Another form of the link of a file that is read is not another file.
+		if !seen[address] {
+			out.Unknown = append(out.Unknown, address)
+		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].URL < out[j].URL })
+	sort.Strings(out.Unknown)
+	if len(out.Refs) == 0 {
+		return out, refused("fine verified source hrefs unavailable")
+	}
+	sort.Slice(out.Refs, func(i, j int) bool { return out.Refs[i].URL < out.Refs[j].URL })
 	return out, nil
+}
+
+// fineFile says whether a link is a file of data about fines: it is in the
+// folder of the fines, or its name says so.
+func fineFile(u *url.URL) bool {
+	name := strings.ToLower(path.Base(u.Path))
+	return fineData.MatchString(name) &&
+		(strings.HasPrefix(name, "multas") || u.Host == "www.gov.br" && strings.HasPrefix(u.Path, FineResourcePrefix))
+}
+
+// fineAddress is the link without what may be private or change at every visit.
+func fineAddress(u *url.URL) string {
+	return (&url.URL{Scheme: "https", Host: u.Host, Path: u.Path, RawPath: u.RawPath}).String()
 }
 
 // InspectFineFile verifies the private file against its fetch identity before

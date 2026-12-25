@@ -56,7 +56,7 @@ func (im FineFileImport) Handle(ctx context.Context, job platformjobs.Job) error
 	if e != nil {
 		return e
 	}
-	if im.Pool == nil || im.Publish == nil || im.Fetch == nil || im.Serial == nil || (payload.Edition == "2025" && im.Prepare == nil) || (payload.Edition != "2025" && im.PrepareHistory == nil) {
+	if im.Pool == nil || im.Publish == nil || im.Fetch == nil || im.Serial == nil || (native.CurrentFineProfile(payload.Edition) && im.Prepare == nil) || (!native.CurrentFineProfile(payload.Edition) && im.PrepareHistory == nil) {
 		return fineImportError("source ports unavailable")
 	}
 	return im.Serial(ctx, func(ctx context.Context) error { return im.importFine(ctx, payload) })
@@ -90,7 +90,7 @@ func (im FineFileImport) importFine(ctx context.Context, payload ImportPayload) 
 	if e = verifyArtifact(ctx, artifact, payload.SHA256); e != nil {
 		return e
 	}
-	publish, manifestHash, e := im.preparedFinePublication(ctx, payload, artifact)
+	batch, e := im.preparedFinePublication(ctx, payload, artifact)
 	if e != nil {
 		return e
 	}
@@ -102,6 +102,9 @@ func (im FineFileImport) importFine(ctx context.Context, payload ImportPayload) 
 	if e = closeArtifact(); e != nil {
 		return e
 	}
+	if batch.accepted == 0 {
+		return fineImportError("empty: no row of the file could be used")
+	}
 	q := quality.New(im.Pool)
 	predecessor := ""
 	if mark, e := q.GetWatermark(ctx, quality.GetWatermarkParams{Source: payload.Source, Stream: payload.Stream}); e == nil {
@@ -109,14 +112,14 @@ func (im FineFileImport) importFine(ctx context.Context, payload ImportPayload) 
 	} else if !errors.Is(e, pgx.ErrNoRows) {
 		return fineImportError("watermark unavailable")
 	}
-	revision, e := publish(ctx, predecessor)
+	revision, e := batch.publish(ctx, predecessor)
 	if errors.Is(e, application.ErrSupersededPublication) {
 		return nil
 	}
 	if e != nil {
 		return fineImportError("publication unavailable")
 	}
-	if e = q.SetWatermark(ctx, quality.SetWatermarkParams{Source: payload.Source, Stream: payload.Stream, LastEdition: payload.Edition, LastHash: manifestHash}); e != nil {
+	if e = q.SetWatermark(ctx, quality.SetWatermarkParams{Source: payload.Source, Stream: payload.Stream, LastEdition: payload.Edition, LastHash: batch.manifestHash}); e != nil {
 		return fineImportError("watermark acknowledgement unavailable")
 	}
 	if e = EnqueueRecompute(ctx, im.Pool, payload.Source, payload.Stream, revision); e != nil {
@@ -130,16 +133,23 @@ func (im FineFileImport) importFine(ctx context.Context, payload ImportPayload) 
 	return nil
 }
 
-func (im FineFileImport) preparedFinePublication(ctx context.Context, payload ImportPayload, artifact FileArtifact) (func(context.Context, string) (string, error), string, error) {
+// finePublication is one verified file, in the form of its own year.
+type finePublication struct {
+	accepted     int
+	manifestHash string
+	publish      func(context.Context, string) (string, error)
+}
+
+func (im FineFileImport) preparedFinePublication(ctx context.Context, payload ImportPayload, artifact FileArtifact) (finePublication, error) {
 	resources := []application.Resource{{URL: payload.URL, SHA256: payload.SHA256, Bytes: uint64(artifact.Identity.Bytes)}}
-	if payload.Edition == "2025" {
+	if native.CurrentFineProfile(payload.Edition) {
 		batch, e := im.Prepare(ctx, payload, artifact)
 		if e != nil {
-			return nil, "", fineImportError("native preparation unavailable")
+			return finePublication{}, fineImportError("native preparation unavailable")
 		}
 		in := application.NativeFineInput{Edition: payload.Edition, Resources: resources, Clock: application.NativeFineClock{ReportYear: batch.ReportYear, ExtractionMonth: batch.ExtractionMonth}, Counts: batch.Counts, ManifestHash: batch.ManifestHash, Observations: batch.Observations}
 		if in.Validate() != nil {
-			return nil, "", fineImportError("typed source contract refused")
+			return finePublication{}, fineImportError("typed source contract refused")
 		}
 		if im.Associate != nil {
 			records := make([]domain.CompanyObservationRecord, 0, len(batch.Observations))
@@ -148,21 +158,21 @@ func (im FineFileImport) preparedFinePublication(ctx context.Context, payload Im
 			}
 			in.CompanyAssociations, e = im.companyPlan(ctx, records)
 			if e != nil {
-				return nil, "", e
+				return finePublication{}, e
 			}
 		}
-		return func(ctx context.Context, predecessor string) (string, error) {
+		return finePublication{accepted: batch.Counts.Accepted, manifestHash: batch.ManifestHash, publish: func(ctx context.Context, predecessor string) (string, error) {
 			in.Predecessor = predecessor
 			return im.Publish.PublishNativeFines(ctx, in, platformjobs.NewUUIDv4)
-		}, batch.ManifestHash, nil
+		}}, nil
 	}
 	batch, e := im.PrepareHistory(ctx, payload, artifact)
 	if e != nil {
-		return nil, "", fineImportError("historical preparation unavailable")
+		return finePublication{}, fineImportError("historical preparation unavailable")
 	}
 	in := application.HistoricalFineInput{Context: application.FineHistoryContext{InputContract: batch.InputContract, SourcePeriod: batch.SourcePeriod, SourceFile: batch.SourceFile, HeaderRecord: batch.HeaderRecord, Clock: batch.Clock, SourceRecordCount: batch.Counts.Input, MetadataRecords: batch.MetadataRecords}, Resources: resources, Counts: batch.Counts, ManifestHash: batch.ManifestHash, Observations: batch.Observations, Notes: batch.Notes}
 	if batch.SourcePeriod != payload.Edition || in.Validate() != nil {
-		return nil, "", fineImportError("typed historical contract refused")
+		return finePublication{}, fineImportError("typed historical contract refused")
 	}
 	if im.Associate != nil {
 		records := make([]domain.CompanyObservationRecord, 0, len(batch.Observations))
@@ -171,13 +181,13 @@ func (im FineFileImport) preparedFinePublication(ctx context.Context, payload Im
 		}
 		in.CompanyAssociations, e = im.companyPlan(ctx, records)
 		if e != nil {
-			return nil, "", e
+			return finePublication{}, e
 		}
 	}
-	return func(ctx context.Context, predecessor string) (string, error) {
+	return finePublication{accepted: batch.Counts.Accepted, manifestHash: batch.ManifestHash, publish: func(ctx context.Context, predecessor string) (string, error) {
 		in.Predecessor = predecessor
 		return im.Publish.PublishHistoricalFines(ctx, in, platformjobs.NewUUIDv4)
-	}, batch.ManifestHash, nil
+	}}, nil
 }
 
 func (im FineFileImport) companyPlan(ctx context.Context, records []domain.CompanyObservationRecord) (*application.CompanyAssociationInput, error) {

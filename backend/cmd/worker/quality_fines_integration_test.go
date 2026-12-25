@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -25,7 +26,7 @@ import (
 )
 
 func TestNativeFineWorkerDiscoveryDispatchRustAndCorrection(t *testing.T) {
-	for _, period := range []string{"2025", "2024", "2021", "2016-2019"} {
+	for _, period := range []string{"2026", "2025", "2024", "2021", "2016-2019"} {
 		t.Run(period, func(t *testing.T) { testFineWorkerDiscoveryDispatchRustAndCorrection(t, period) })
 	}
 }
@@ -45,7 +46,14 @@ func testFineWorkerDiscoveryDispatchRustAndCorrection(t *testing.T, period strin
 	raw := []byte("ANP - Ag\x88ncia Nacional do Petroleo, G\xa0s Natural e Biocombust\xa1veis;;;;;;;;\n;;;;;;;;\nRELA\x80\xc7O DE MULTAS APLICADAS EM 2025  (Relat\xa2rio extra\xa1do em janeiro/2026);;;;;;;;\nFonte: Sistema de Controle de Multas - SICOM;;;;;;;;\n;;;;;;;;\n;;;;;;;;\nStatus Processo;Superintend\x88ncia;N\xa3mero do Processo;N\xa3mero do DUF;CNPJ/CPF;Raz\xc6o Social;Vencimento GRM;Valor da Multa;Valor Total Pago\nSource original;SYNTHETIC;000000000000001;SYNTHETIC/1;11.222.333/0001-81;Discarded synthetic name;28/02/2025;150000,00;180000,01\n")
 	ref := native.FineRef{URL: "https://www.gov.br" + native.FineResourcePrefix + "multas-aplicadas-2025.csv", Period: "2025"}
 	clock := "2026-01"
-	if period != "2025" {
+	switch period {
+	case "2025":
+	case "2026":
+		// A new year with the form of the year before.
+		raw = bytes.Replace(raw, []byte("EM 2025"), []byte("EM 2026"), 1)
+		raw = bytes.Replace(raw, []byte("janeiro/2026"), []byte("janeiro/2027"), 1)
+		ref, clock = native.FineRef{URL: strings.Replace(ref.URL, "2025.csv", "2026.csv", 1), Period: "2026"}, "2027-01"
+	default:
 		raw, clock = workerHistoricalFineCSV(period)
 		profile, _ := application.HistoricalFineProfile(period)
 		ref = native.FineRef{URL: "https://www.gov.br" + native.FineResourcePrefix + profile.SourceFile, Period: period}
@@ -61,7 +69,7 @@ func testFineWorkerDiscoveryDispatchRustAndCorrection(t *testing.T, period strin
 	d := nativeFineLiveDiscovery(p)
 	// Replace network delivery only; page parser, file integrity, cursor/queue,
 	// native Rust process, source lease, publication and readers are real.
-	d.List = func(context.Context) ([]native.FineRef, error) {
+	d.List = func(context.Context) (native.FineListing, error) {
 		return native.ParseFineListingPage(native.FineListingPage, []byte(`<a href="`+ref.URL+`">synthetic label</a>`))
 	}
 	d.Inspect = func(ctx context.Context, r native.FineRef) (entry application.InventoryEntry, err error) {

@@ -47,6 +47,14 @@ The quality programme (PMQC) publishes one ZIP for each year or month, with one 
 - **B-BR-PMQC-03 (bad archive).** An archive that cannot be downloaded or read fails the job with its name and the reason, and holds no other one back: the same run plans the next readable archive, after at most three downloads. Each attempt of the job asks for the bad one again. The last attempt leaves it behind, so the job ends dead and the next day goes on from there; the walk comes back to it after the whole page.
 - **B-BR-PMQC-04 (one preference).** A month that has its own file on the page belongs to that file. The annual archive only fills such a month while nothing of it is recorded, so a new version of the year never replaces it. A month without its own file follows the annual archive.
 
+## Fines
+
+ANP publishes one CSV of fines for each year, and one for 2016 to 2019. `quality-sanctions-discovery` looks at one listed file a day and queues a `quality-sanctions-import` when its bytes are new.
+
+- **B-BR-FINE-01 (new year).** A file `multas-aplicadas-YYYY.csv` from 2025 on is read in the form of 2025: the title has to name the same year, and the nine columns have to be the same, in the same order. Any other form is refused and changes nothing that is published. The files of 2016 to 2024 have their own forms. The newest year is the edition that a read shows when it asks for none; the years before stay in the history.
+- **B-BR-FINE-02 (unknown file).** A linked file of data (CSV, Excel, ODS or ZIP) that is in the folder of the fines, or whose name starts with `multas`, and is none of the known ones is not downloaded. The job reads the next known file, and then fails with `unknown-address` and the addresses, every day while the link is there. Documents and pages are ignored.
+- **B-BR-FINE-03 (empty).** A file without a row that can be used, such as one with only its header, is refused with `empty`: the published year stays.
+
 ## Enforcement workbook
 
 The enforcement edition is one cumulative workbook, so each version replaces the whole published one.
