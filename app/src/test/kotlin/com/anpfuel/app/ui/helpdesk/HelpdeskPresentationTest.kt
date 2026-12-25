@@ -2,8 +2,10 @@ package com.anpfuel.app.ui.helpdesk
 
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
+import com.anpfuel.domain.helpdesk.HelpdeskAttachment
 import com.anpfuel.domain.helpdesk.HelpdeskAuthor
 import com.anpfuel.domain.helpdesk.HelpdeskError
+import com.anpfuel.domain.helpdesk.HelpdeskFileKind
 import com.anpfuel.domain.helpdesk.HelpdeskMessage
 import com.anpfuel.domain.helpdesk.HelpdeskStatus
 import java.util.Calendar
@@ -139,12 +141,35 @@ class HelpdeskPresentationTest {
     }
 
     @Test
-    fun `the buttons of a protocol follow the reply only where the keyboard leaves them no room`() {
-        assertTrue(protocolActionsPinned(100.dp, keyboard = false, largeText = true))
+    fun `the buttons of a protocol follow the reply only where they would leave it no room`() {
+        assertTrue(protocolActionsPinned(100.dp, keyboard = false, largeText = false))
+        assertTrue(protocolActionsPinned(630.dp, keyboard = false, largeText = true))
+        // A phone on its side with large text, also without the keyboard.
+        assertFalse(protocolActionsPinned(142.dp, keyboard = false, largeText = true))
         assertTrue(protocolActionsPinned(330.dp, keyboard = true, largeText = false))
         assertFalse(protocolActionsPinned(120.dp, keyboard = true, largeText = false))
         assertTrue(protocolActionsPinned(390.dp, keyboard = true, largeText = true))
         assertFalse(protocolActionsPinned(330.dp, keyboard = true, largeText = true))
+    }
+
+    @Test
+    fun `opening a protocol scrolls with the form where its note and button would take it over`() {
+        assertTrue(protocolSubmitPinned(520.dp, largeText = false, fontScale = 1f))
+        assertTrue(protocolSubmitPinned(668.dp, largeText = false, fontScale = 1.3f))
+        assertFalse(protocolSubmitPinned(519.dp, largeText = false, fontScale = 1f))
+        assertFalse(protocolSubmitPinned(633.dp, largeText = true, fontScale = 2f))
+        assertTrue(protocolSubmitPinned(1100.dp, largeText = true, fontScale = 2f))
+    }
+
+    @Test
+    fun `the viewer of a draft shows the chosen file only while the draft has it`() {
+        val picture = HelpdeskAttachment("/private/a.jpg", HelpdeskFileKind.PICTURE, 100, "sha", 10, 10, 0)
+        val draft = HelpdeskDraftState(files = listOf(DraftFile("t1", picture)))
+
+        assertEquals(HelpdeskViewing(HelpdeskFileKind.PICTURE, "/private/a.jpg"), viewedDraftFile(draft, "/private/a.jpg"))
+        assertNull(viewedDraftFile(draft, null))
+        // Removed, sent, or dropped with its account while the screen was being made again.
+        assertNull(viewedDraftFile(HelpdeskDraftState(), "/private/a.jpg"))
     }
 
     @Test

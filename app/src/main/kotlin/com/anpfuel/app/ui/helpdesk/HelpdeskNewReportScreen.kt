@@ -257,9 +257,11 @@ internal fun ProtocolForm(
     actions: NewReportActions,
     modifier: Modifier = Modifier,
 ) {
+    val large = largeText()
+    val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier) {
         // The button stays in view while there is room; with the keyboard open it scrolls with the form.
-        val pinned = maxHeight >= 520.dp
+        val pinned = protocolSubmitPinned(maxHeight, large, fontScale)
         val submit: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiagnosticsText(diagnostics)

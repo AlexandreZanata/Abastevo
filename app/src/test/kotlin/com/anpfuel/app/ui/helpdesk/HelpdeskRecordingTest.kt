@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -55,6 +56,16 @@ class HelpdeskRecordingTest {
         assertEquals(ScreenRecordingStatus.Idle, status)
         assertEquals(listOf("/private/screen.mp4"), files.discarded)
         assertEquals(listOf(false), recorder.ended)
+    }
+
+    @Test
+    fun `B-BR-HELP-09 the viewer of a recording stays only while it waits for the review of its draft`() {
+        val path = finished.path
+
+        assertEquals(path, reviewedRecording(finished, HelpdeskTargets.NEW, path))
+        assertNull(reviewedRecording(finished, "another-report", path))
+        assertNull(reviewedRecording(finished, HelpdeskTargets.NEW, null))
+        assertNull(reviewedRecording(ScreenRecordingStatus.Idle, HelpdeskTargets.NEW, path))
     }
 
     @Test

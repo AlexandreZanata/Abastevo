@@ -63,11 +63,20 @@ internal fun protocolLines(largeText: Boolean, short: Boolean): IntRange = when 
 }
 
 /**
- * Closing and sending stay at the bottom of a protocol, except where the keyboard leaves so little
- * [room] that they would take that of the reply field: there they follow it.
+ * Closing and sending stay at the bottom of a protocol, except where so little [room] is left, by the
+ * keyboard or by large text on a low screen, that they would take that of the reply field: there they
+ * follow it.
  */
 internal fun protocolActionsPinned(room: Dp, keyboard: Boolean, largeText: Boolean): Boolean =
-    !keyboard || room >= if (largeText) 360.dp else 240.dp
+    (!keyboard && !largeText) || room >= if (largeText) 360.dp else 240.dp
+
+/**
+ * Opening a protocol, under the note of what is sent along, stays at the bottom while there is [room].
+ * Large text makes the two several times taller: there the room is asked for in proportion, and on a
+ * phone they scroll with the form.
+ */
+internal fun protocolSubmitPinned(room: Dp, largeText: Boolean, fontScale: Float): Boolean =
+    room >= 520.dp * if (largeText) fontScale else 1f
 
 /**
  * For a field in a list, which does not follow one that grows: the field asks to be seen while it is

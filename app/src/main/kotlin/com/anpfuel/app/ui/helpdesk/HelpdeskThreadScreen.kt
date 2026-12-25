@@ -533,6 +533,12 @@ internal fun Timeline(
         if (focus == 0) return@LaunchedEffect
         list.scrollToEnd()
         withFrameNanos {}
+        // On a very low screen the buttons that follow the reply fill the list by themselves, and a
+        // reply that is not there cannot take the focus.
+        if (list.layoutInfo.visibleItemsInfo.none { it.key == "reply" }) {
+            list.scrollToItem((list.layoutInfo.totalItemsCount - 2).coerceAtLeast(0))
+            withFrameNanos {}
+        }
         runCatching { field.requestFocus() }
     }
 
