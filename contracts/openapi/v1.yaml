@@ -6655,6 +6655,9 @@ paths:
       operationId: searchStations
       tags: [directory]
       security: []
+      description: >-
+        Lists the stations of the directory. A suspended or revoked station is
+        not in the list, and its own routes keep answering.
       parameters:
         - name: state
           in: query
@@ -6706,6 +6709,10 @@ paths:
       operationId: listMapAssertions
       tags: [map]
       security: []
+      description: >-
+        Lists the assertions of the active map generation inside a box. The
+        assertions of a suspended or revoked station are not in the list; a
+        charger beside it is.
       parameters:
         - name: min_lat
           in: query
@@ -6848,8 +6855,10 @@ paths:
           description: The client already holds the current manifest.
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
-          description: Map distribution is not configured.
+          description: Map distribution is not configured, or too many readers at once (request.overloaded).
   /v1/map/packages/{package_id}:
     get:
       summary: Immutable native map package with Range/ETag support.
@@ -6883,14 +6892,23 @@ paths:
               schema: {type: string, format: binary}
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The stored file is no longer the one of the signed manifest (map.package-changed).
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          description: The stored file is missing, unreadable, a link or of another size (map.package-unavailable).
         '503':
-          description: Map distribution is not configured.
+          description: Map distribution is not configured, or too many readers at once (request.overloaded).
   /v1/stations/nearby:
     get:
       summary: Nearby stations (anonymous, never stored).
       operationId: nearbyStations
       tags: [directory]
       security: []
+      description: >-
+        Lists the stations around a point, the closest first. A suspended or
+        revoked station is not in the list.
       parameters:
         - name: lat
           in: query
@@ -7113,7 +7131,8 @@ paths:
       description: |
         Exact typed ranking over one current published ANP survey revision.
         ANP weekly observations remain separate from community prices. Coverage
-        is sampled and never a national-completeness claim. ETag and cursor
+        is sampled and never a national-completeness claim. A suspended or
+        revoked station is in neither the list nor its counts. ETag and cursor
         bind every filter and the source revision, so a revision switch
         invalidates both.
       parameters:
@@ -9291,8 +9310,9 @@ paths:
         Session-authenticated intake (P27-T01, B-BR-D07/D08): active
         free accounts propose a missing station or correction; the
         author derives server-side from the live session. Same
-        idempotency key plus same body replays the record (200);
-        same key plus changed body conflicts (409). Anonymous
+        idempotency key plus same body replays the record (200),
+        also at the daily limit; same key plus changed body
+        conflicts (409). Anonymous
         contributor proof alone is insufficient (401). Suggestions
         stay private to the submitter and reviewers until a decision;
         knowing a public CNPJ grants nothing.
@@ -61771,6 +61791,7 @@ components:
           type: string
           example: '3550308'
         state:
+          description: Two letters of a Brazilian state or the Federal District.
           type: string
           example: SP
         cnpj_normalized:

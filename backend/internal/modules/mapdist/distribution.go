@@ -12,9 +12,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/mapcontract"
 )
@@ -53,6 +55,72 @@ type Distribution struct {
 	Manifest      *mapcontract.NativeManifest
 	Packages      map[string]Package
 	Files         map[string]string
+
+	checks map[string]*check
+	digest func(io.Reader) (string, error)
+}
+
+// check remembers which file of a package was hashed last and whether it held
+// the signed bytes. A package can have gigabytes, so it is read completely only
+// when the file is another one or its size or modification time changed.
+type check struct {
+	mu     sync.Mutex
+	file   os.FileInfo
+	signed bool
+}
+
+func (c *check) knows(info os.FileInfo) bool {
+	return c.file != nil && os.SameFile(c.file, info) && c.file.Size() == info.Size() && c.file.ModTime().Equal(info.ModTime())
+}
+
+// signed reports whether the open file holds the signed bytes of the package.
+// The first reader of a changed file hashes it to the end, even after leaving,
+// because the others wait for that answer. A failure is not remembered.
+func (d *Distribution) signed(id string, file io.Reader, info os.FileInfo) (bool, error) {
+	c := d.checks[id]
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.knows(info) {
+		return c.signed, nil
+	}
+	digest, err := d.digest(file)
+	if err != nil {
+		return false, err
+	}
+	c.file, c.signed = info, digest == d.Packages[id].SHA256
+	return c.signed, nil
+}
+
+// openPackage opens one regular file and never follows a link.
+func openPackage(path string) (*os.File, os.FileInfo, error) {
+	named, err := os.Lstat(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !named.Mode().IsRegular() {
+		return nil, nil, ErrBadPackage
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && !os.SameFile(named, info) {
+		err = ErrBadPackage
+	}
+	if err != nil {
+		_ = file.Close()
+		return nil, nil, err
+	}
+	return file, info, nil
+}
+
+func sha256Hex(r io.Reader) (string, error) {
+	hasher := sha256.New()
+	if _, err := io.Copy(hasher, r); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hasher.Sum(nil)), nil
 }
 
 // Sign creates the detached distribution envelope. The private key is only
@@ -138,31 +206,37 @@ func Load(dir string, keys map[string]ed25519.PublicKey) (*Distribution, error) 
 		Manifest:      manifest,
 		Packages:      map[string]Package{},
 		Files:         map[string]string{},
+		checks:        map[string]*check{},
+		digest:        sha256Hex,
 	}
 	for _, pkg := range manifest.Packages {
 		path, err := safeJoin(dir, pkg.Path)
 		if err != nil {
 			return nil, err
 		}
-		info, err := os.Stat(path)
-		if err != nil || !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("%w: %s", ErrBadPackage, pkg.ID)
-		}
-		if info.Size() != pkg.Bytes {
-			return nil, fmt.Errorf("%w: %s size", ErrBadPackage, pkg.ID)
-		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s", ErrBadPackage, pkg.ID)
-		}
-		sum := sha256.Sum256(raw)
-		if hex.EncodeToString(sum[:]) != pkg.SHA256 {
-			return nil, fmt.Errorf("%w: %s digest", ErrBadPackage, pkg.ID)
-		}
 		dist.Packages[pkg.ID] = Package{ID: pkg.ID, Role: pkg.Role, Path: pkg.Path, Bytes: pkg.Bytes, SHA256: pkg.SHA256}
 		dist.Files[pkg.ID] = path
+		dist.checks[pkg.ID] = &check{}
+		if err := dist.verifyAtStart(pkg.ID); err != nil {
+			return nil, err
+		}
 	}
 	return dist, nil
+}
+
+func (d *Distribution) verifyAtStart(id string) error {
+	file, info, err := openPackage(d.Files[id])
+	if err != nil {
+		return fmt.Errorf("%w: %s", ErrBadPackage, id)
+	}
+	defer file.Close()
+	if info.Size() != d.Packages[id].Bytes {
+		return fmt.Errorf("%w: %s size", ErrBadPackage, id)
+	}
+	if signed, err := d.signed(id, file, info); err != nil || !signed {
+		return fmt.Errorf("%w: %s digest", ErrBadPackage, id)
+	}
+	return nil
 }
 
 func safeJoin(root, name string) (string, error) {

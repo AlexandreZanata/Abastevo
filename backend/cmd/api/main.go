@@ -842,7 +842,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// service verdicts itself).
 	directoryintake.Handler{
 		Service: directoryapp.IntakeService{
-			Store: directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying())},
+			Store: directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying()), Pool: pool.Underlying()},
 			Clock: time.Now,
 			NewID: newUUID,
 		},
@@ -891,6 +891,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	profileStore := profileadapters.Store{Q: dbstationprofile.New(pool.Underlying())}
 	profileClaimPorts := profileapplication.ClaimPorts{
 		Store: profileadapters.ClaimStore{Q: dbstationprofile.New(pool.Underlying())},
+		Tx:    profileadapters.Transactions{Pool: pool.Underlying()},
 		Clock: time.Now,
 		NewID: newUUID,
 		OperatorOf: func(ctx context.Context, stationID string) (string, string, bool, error) {
@@ -934,6 +935,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Ports: profileapplication.ProofPorts{
 			Proofs: profileadapters.ProofStore{Q: dbstationprofile.New(pool.Underlying())},
 			Claims: profileadapters.ClaimStore{Q: dbstationprofile.New(pool.Underlying())},
+			Tx:     profileadapters.Transactions{Pool: pool.Underlying()},
 			Clock:  time.Now, NewID: newUUID, Bytes: claimBytes,
 		},
 		Sessions: claimSessions,

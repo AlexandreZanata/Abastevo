@@ -12,7 +12,7 @@ labelled synthetic data and is not part of the landing build or `dist/`.
 | Route | Purpose | Indexability | Data |
 | --- | --- | --- | --- |
 | `/consultar/` | Station/name/CNPJ search and directory entry | indexable; query strings canonical to `/consultar/` | Directory + latest official observation |
-| `/postos/{uuid}/` | Canonical station detail and dated history | indexable only with an official ANP price in the 8 most recent survey weeks and a complete address (D-SEO-02); otherwise `noindex,follow` | Directory + Official |
+| `/postos/{uuid}/` | Canonical station detail and dated history | indexable only with an official ANP price in the 8 most recent survey weeks and a complete address (D-SEO-02), and while the station is listed (B-BR-SEO-70); otherwise `noindex,follow` | Directory + Official |
 | `/precos/` | National overview and links to fuel, state and municipality summaries | indexable | Official current revisions |
 | `/precos/{fuel-slug}/` | Fuel hub: national summary, table by state, cities with that fuel (SEO-07) | indexable when the current survey has the fuel | Official current revisions |
 | `/precos/etanol-ou-gasolina/` | Ratio between the sample means of hydrous ethanol and regular gasoline for Brazil, each state and each city, beside the general 70% reference (B-BR-SEO-12) | indexable; the page exists only when the national ratio exists | Official current revisions |
@@ -389,6 +389,18 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   with the survey period, and says that the dated address expires. The bulletin
   and each dated page link the other dates. A week
   that leaves the export window loses its page. Portuguese only.
+
+- **B-BR-SEO-70 Listed stations only.** A
+  [delisted station](../product/stations/catalog.md) (B-BR-D13) is in no list
+  of the site: city and state pages, rankings, summaries, bulletins, search
+  files, CSV downloads and the sitemap. The figures of every survey of the
+  export are computed without it, and the insight of the excluded observations
+  counts its prices as “posto suspenso ou revogado pela ANP”. Its page keeps its
+  address, prices, history and status, in every language, as `noindex,follow`;
+  a forum post and an official record keep their link to it. The page of a city
+  whose only stations are delisted keeps its address and says that it has no
+  price; the state page does not list that city. The next export after a change
+  of status applies the rule, in both directions.
 
 ## Price history series
 

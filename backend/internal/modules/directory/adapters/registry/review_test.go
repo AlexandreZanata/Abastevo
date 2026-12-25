@@ -7,6 +7,7 @@ package registry
 
 import (
 	"context"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -245,4 +246,32 @@ func TestReviewCandidateRejectsCopiedObservationAcrossRuns(t *testing.T) {
 	if len(store.runs) != before {
 		t.Fatal("rejected pair created review run")
 	}
+}
+
+// Rounding can take the haversine term just above one for points on opposite
+// sides of the earth: the distance stays half the circumference.
+func TestDistanceBetweenOppositePointsIsANumber(t *testing.T) {
+	half := math.Pi * 6371000.0
+	for _, lat := range []float64{-47.7799, -45.0332, -44.008, 0, 38.4552, 42.3639, 45, 47.7799, 90} {
+		if distance := haversineM(lat, -10, -lat, 170); math.IsNaN(distance) || math.Abs(distance-half) > 1 {
+			t.Errorf("latitude %v and its opposite: %f m", lat, distance)
+		}
+	}
+}
+
+// Only a distance that is known to be short enough promotes a candidate.
+func TestReviewCandidateRefusesAnUnknownDistance(t *testing.T) {
+	store := newFakeStore()
+	primary := stageEvidenceRow(t, store, "snap-nan-a", evidenceRow("48151623000191", -23.5610, -46.6560, "2024-04-01"))
+	corroborator := stageEvidenceRow(t, store, "snap-nan-b", evidenceRow("48151623000191", -23.5607, -46.6557, "2024-04-10"))
+	_, err := ReviewCandidate(context.Background(), store, notANumber{}, primary, corroborator, "reviewer:test")
+	if err == nil || !strings.Contains(err.Error(), "disagree") {
+		t.Fatalf("a distance that is not a number: %v", err)
+	}
+}
+
+type notANumber struct{}
+
+func (notANumber) Transform(context.Context, float64, float64, string) (float64, float64, error) {
+	return math.NaN(), math.NaN(), nil
 }

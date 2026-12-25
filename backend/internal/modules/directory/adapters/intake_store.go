@@ -3,11 +3,11 @@ package adapters
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
@@ -18,6 +18,17 @@ import (
 // owner-and-pending guarded in SQL as well as the service.
 type IntakeStore struct {
 	Q *directory.Queries
+	// Pool is needed to submit; review and owner reads use Q only.
+	Pool transactional
+}
+
+func (s IntakeStore) ForAccount(ctx context.Context, accountID string, work func(application.IntakeStore) error) error {
+	if s.Pool == nil {
+		return errors.New("adapters: suggestion store cannot submit")
+	}
+	return inAccount(ctx, s.Pool, "station-suggestion", accountID, func(tx pgx.Tx) error {
+		return work(IntakeStore{Q: directory.New(tx), Pool: tx})
+	})
 }
 
 func intakeRow(row directory.StationSuggestion) application.SuggestionRow {
@@ -124,35 +135,35 @@ func (s IntakeStore) CancelSuggestion(ctx context.Context, id, accountID string)
 	return s.Q.CancelSuggestion(ctx, directory.CancelSuggestionParams{ID: uid, AccountID: ownerID})
 }
 
-func (s IntakeStore) CreateDecision(ctx context.Context, id, suggestionID, decision, reason, reviewer, stationID string) error {
-	uid, err := mustUUID(id)
-	if err != nil {
-		return err
-	}
-	sugUID, err := mustUUID(suggestionID)
-	if err != nil {
-		return err
-	}
-	var stationUID pgtype.UUID
-	if stationID != "" {
-		stationUID, err = mustUUID(stationID)
-		if err != nil {
-			return err
-		}
-	}
-	_, err = s.Q.CreateDecision(ctx, directory.CreateDecisionParams{
-		ID: uid, SuggestionID: sugUID, Decision: decision,
-		Reason: reason, Reviewer: reviewer, StationID: stationUID,
-	})
-	return err
-}
-
-func (s IntakeStore) SetSuggestionState(ctx context.Context, id, state string) (int64, error) {
-	uid, err := mustUUID(id)
+func (s IntakeStore) DecideSuggestion(ctx context.Context, decision application.SuggestionDecision) (int64, error) {
+	id, err := mustUUID(decision.ID)
 	if err != nil {
 		return 0, err
 	}
-	return s.Q.DecideSuggestion(ctx, directory.DecideSuggestionParams{ID: uid, State: state})
+	suggestionID, err := mustUUID(decision.SuggestionID)
+	if err != nil {
+		return 0, err
+	}
+	params := directory.DecideSuggestionParams{
+		ID: id, SuggestionID: suggestionID, Decision: decision.Decision,
+		Reason: decision.Reason, Reviewer: decision.Reviewer,
+	}
+	if decision.StationID != "" {
+		if params.StationID, err = mustUUID(decision.StationID); err != nil {
+			return 0, err
+		}
+	}
+	if decision.Pin != nil {
+		pinID, err := NewUUIDv4()
+		if err != nil {
+			return 0, err
+		}
+		if params.PinID, err = mustUUID(pinID); err != nil {
+			return 0, err
+		}
+		params.PointWkt = fmt.Sprintf("POINT(%f %f)", decision.Pin.Longitude, decision.Pin.Latitude)
+	}
+	return s.Q.DecideSuggestion(ctx, params)
 }
 
 func (s IntakeStore) ListPending(ctx context.Context, limit int) ([]application.SuggestionRow, error) {

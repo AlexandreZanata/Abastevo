@@ -185,6 +185,28 @@ test('a station request opens its document and is approved only with the three c
   assert.equal(page.byId('claims-case').children.length, 0);
 });
 
+test('only a PDF opens as a document, and the reviewer reads the warning first', async () => {
+  let answer = ['<h1>Entrar</h1>', 'text/html'];
+  const page = await open('/admin/stations/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, input.startsWith('/v1/admin/station-claims?') ? { items: [request], next_cursor: '' } : requestDetail);
+    return new Response(answer[0], { status: 200, headers: { 'Content-Type': answer[1] } });
+  }, { background: ['/v1/admin/station-representations'] });
+  await press(page.byId('claims-queue-list'), 'Posto Modelo');
+  const detail = page.byId('claims-case');
+  assert.match(detail.textContent, /não abra links nem preencha campos/);
+  const created = [];
+  URL.createObjectURL = (blob) => { created.push(blob.type); return 'blob:fixture'; };
+  await press(detail, 'Abrir');
+  assert.deepEqual(created, [], 'an answer of another type never gets an address');
+  assert.equal(detail.querySelector('a'), null);
+  assert.match(page.byId('claims-detail-error').textContent, /não é um PDF/);
+  answer = ['%PDF-1.7', 'application/pdf'];
+  await press(detail, 'Abrir');
+  assert.deepEqual(created, ['application/pdf']);
+  assert.equal(detail.querySelector('a').getAttribute('rel'), 'noopener');
+  assert.equal(page.byId('claims-detail-error').textContent, '');
+});
+
 test('the owner creates a role and an invitation that is shown once', async () => {
   const sent = [];
   const role = { id: id(1), name: 'Moderação', permissions: ['moderation.read'], revision: 3, people: 1, updated_at: '2026-12-22T12:00:00Z' };

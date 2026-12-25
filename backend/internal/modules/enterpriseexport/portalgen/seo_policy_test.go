@@ -25,6 +25,7 @@ func TestPageIndexablePolicy(t *testing.T) {
 		{"fuel hub with survey", indexFacts{Family: familyFuel, HasCurrentData: true}, true},
 		{"fuel hub without survey", indexFacts{Family: familyFuel}, false},
 		{"station gate passed", indexFacts{Family: familyStation, RecentOfficialPrice: true, CompleteAddress: true}, true},
+		{"station delisted", indexFacts{Family: familyStation, RecentOfficialPrice: true, CompleteAddress: true, Delisted: true}, false},
 		{"station stale", indexFacts{Family: familyStation, CompleteAddress: true}, false},
 		{"station incomplete address", indexFacts{Family: familyStation, RecentOfficialPrice: true}, false},
 		{"forum hub with posts", indexFacts{Family: familyForumHub, HasCurrentData: true}, true},

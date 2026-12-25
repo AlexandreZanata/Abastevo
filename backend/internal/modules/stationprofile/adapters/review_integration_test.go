@@ -98,10 +98,11 @@ func newReviewID() (string, error) {
 	return fmt.Sprintf("00000000-0000-4000-8000-%012d", reviewIDN), nil
 }
 
-func openReviewClaimDB(t *testing.T, store ClaimStore, key string, stationID string) application.ClaimRow {
+func openReviewClaimDB(t *testing.T, pool *pgxpool.Pool, store ClaimStore, key string, stationID string) application.ClaimRow {
 	t.Helper()
 	ports := application.ClaimPorts{
 		Store: store,
+		Tx:    Transactions{Pool: pool},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: newReviewID,
 		OperatorOf: func(context.Context, string) (string, string, bool, error) {
@@ -131,7 +132,7 @@ func TestReviewIntegrationApproveDenyAndRaces(t *testing.T) {
 	ctx := context.Background()
 	ports := reviewTestPorts(store, decisions)
 
-	row := openReviewClaimDB(t, store, "review-int-1", stationID)
+	row := openReviewClaimDB(t, pool, store, "review-int-1", stationID)
 	if err := application.ReviewClaim(ctx, ports, row.ID, "op-1", true, "", goodReviewEvidence()); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
@@ -144,7 +145,7 @@ func TestReviewIntegrationApproveDenyAndRaces(t *testing.T) {
 		t.Fatal("self-review must fail")
 	}
 	// Concurrent approvals of a fresh claim converge on one grant.
-	row2 := openReviewClaimDB(t, store, "review-int-2", stationID)
+	row2 := openReviewClaimDB(t, pool, store, "review-int-2", stationID)
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	for i := range errs {
@@ -177,7 +178,7 @@ func TestReviewIntegrationApproveDenyAndRaces(t *testing.T) {
 		t.Fatalf("active grants = %d, want exactly 1", grants)
 	}
 	// Denial grants nothing and closes the claim.
-	row3 := openReviewClaimDB(t, store, "review-int-3", stationID)
+	row3 := openReviewClaimDB(t, pool, store, "review-int-3", stationID)
 	if err := application.ReviewClaim(ctx, ports, row3.ID, "op-1", false, "not eligible", goodReviewEvidence()); err != nil {
 		t.Fatalf("deny: %v", err)
 	}

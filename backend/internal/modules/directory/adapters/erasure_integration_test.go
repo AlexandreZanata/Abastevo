@@ -24,7 +24,7 @@ func TestEraseAccountStationIntake(t *testing.T) {
 	ctx := context.Background()
 	const owner, other = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
 	query := directory.New(pool)
-	suggest := application.IntakeService{Store: IntakeStore{Q: query}, Clock: corrections.Clock, NewID: NewUUIDv4}
+	suggest := application.IntakeService{Store: IntakeStore{Q: query, Pool: pool}, Clock: corrections.Clock, NewID: NewUUIDv4}
 	list := func(sql string, args ...any) []string {
 		t.Helper()
 		rows, err := pool.Query(ctx, sql, args...)

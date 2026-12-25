@@ -609,9 +609,19 @@ func Generate(opts Options) (Result, error) {
 		}, nil
 	}
 	latest := latestRevision(snapshot.Revisions)
-	observations, err := latestObservations(snapshot, latest, stations)
+	observed, err := latestObservations(snapshot, latest, stations)
 	if err != nil {
 		return Result{}, err
+	}
+	// A delisted station keeps the observations of its own page and has none in
+	// the lists and figures (B-BR-D13).
+	obsByStation := map[string][]observation{}
+	observations := make([]observation, 0, len(observed))
+	for _, item := range observed {
+		obsByStation[item.station.StationID] = append(obsByStation[item.station.StationID], item)
+		if item.station.Listed() {
+			observations = append(observations, item)
+		}
 	}
 	var latestCoverage analytics.Coverage
 	if latest != nil {
@@ -622,15 +632,17 @@ func Generate(opts Options) (Result, error) {
 			}
 		}
 	}
-	obsByStation := map[string][]observation{}
-	for _, item := range observations {
-		obsByStation[item.station.StationID] = append(obsByStation[item.station.StationID], item)
-	}
 	// Search files have immutable cache headers, so format changes need a
 	// fresh URL even when the input snapshot has not changed.
 	searchDigest := sha256.Sum256([]byte(manifest.ContentSHA256 + "\x00" + GeneratorRevision))
 	searchRelease := hex.EncodeToString(searchDigest[:])
-	shards, err := buildSearchShards(snapshot, observations, searchRelease)
+	listed := enterpriseexport.Snapshot{Stations: make([]enterpriseexport.Station, 0, len(snapshot.Stations))}
+	for _, station := range snapshot.Stations {
+		if station.Listed() {
+			listed.Stations = append(listed.Stations, station)
+		}
+	}
+	shards, err := buildSearchShards(listed, observations, searchRelease)
 	if err != nil {
 		return Result{}, err
 	}
@@ -650,7 +662,7 @@ func Generate(opts Options) (Result, error) {
 			return Result{}, err
 		}
 	}
-	indexes, searchIdx, err := buildSearchIndexes(snapshot, observations, fiscalSearchRows(official, stations, true), searchRelease)
+	indexes, searchIdx, err := buildSearchIndexes(listed, observations, fiscalSearchRows(official, stations, true), searchRelease)
 	if err != nil {
 		return Result{}, err
 	}

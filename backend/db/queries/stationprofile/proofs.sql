@@ -41,6 +41,10 @@ UPDATE claim_proofs
 SET status = @status
 WHERE id = @id AND status = 'received';
 
+-- A document returns to its declaration when its bytes could not be deleted.
+-- name: RestoreProof :exec
+UPDATE claim_proofs SET status = 'received' WHERE id = @id AND status = 'rejected';
+
 -- name: CountLiveAccountProofs :one
 SELECT count(*)::int FROM claim_proofs p JOIN profile_claims c ON c.id = p.claim_id
 WHERE c.account_id = @account_id AND p.status NOT IN ('expired', 'deleted');

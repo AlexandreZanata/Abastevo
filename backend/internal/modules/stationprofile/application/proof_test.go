@@ -139,6 +139,7 @@ func proofTestPorts(proofs *fakeProofStore, bytes ProofBytes, claims ClaimStore)
 	return ProofPorts{
 		Proofs: proofs,
 		Claims: claims,
+		Tx:     &fakeTransactions{claims: claims, proofs: proofs},
 		Clock:  func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			n++
@@ -341,6 +342,78 @@ func TestSubmitProofDiscardsBytesOfALostAnswer(t *testing.T) {
 	}
 }
 
+// Two deliveries of one document share its record. When storage fails for the
+// first one, the second never confirms a document whose bytes are gone,
+// whichever of them ends first.
+func TestSubmitProofNeverConfirmsDeletedBytes(t *testing.T) {
+	for _, secondEndsFirst := range []bool{true, false} {
+		claims, proofs := &fakeClaimStore{}, &fakeProofStore{}
+		row, declaration := openProofClaim(t, claims)
+		bytes := &twoDeliveries{firstStarted: make(chan struct{}), firstMayFail: make(chan struct{})}
+		ports := proofTestPorts(proofs, nil, &claimStoreAdapter{claims: claims, declaration: declaration})
+		ports.Bytes = bytes
+		submit := func() error {
+			_, _, err := SubmitProof(context.Background(), ports, "acc-1", row.ID, declaration.ID, "a.pdf", "application/pdf", "scan", pdfBody())
+			return err
+		}
+		firstEnded := make(chan error, 1)
+		go func() { firstEnded <- submit() }()
+		<-bytes.firstStarted
+		var first error
+		if !secondEndsFirst {
+			bytes.afterSecond = func() { close(bytes.firstMayFail); first = <-firstEnded }
+		}
+		second := submit()
+		if secondEndsFirst {
+			close(bytes.firstMayFail)
+			first = <-firstEnded
+		}
+		if first == nil {
+			t.Fatal("the delivery that storage refused was accepted")
+		}
+		if stored := len(bytes.objects) == 1; stored != (second == nil) {
+			t.Fatalf("second ends first %v: answer %v, stored %v", secondEndsFirst, second, stored)
+		}
+		if secondEndsFirst && second != nil {
+			t.Fatalf("a stored document was refused: %v", second)
+		}
+		// Sending the document once more always ends well.
+		if err := submit(); err != nil || len(bytes.objects) != 1 {
+			t.Fatalf("second ends first %v: again = %v, objects %d", secondEndsFirst, err, len(bytes.objects))
+		}
+		for _, stored := range proofs.proofs {
+			if _, kept := bytes.objects[stored.ObjectKey]; stored.Status == "received" && !kept {
+				t.Fatalf("second ends first %v: a live document without bytes", secondEndsFirst)
+			}
+		}
+	}
+}
+
+// twoDeliveries holds the first Put until the test lets it fail.
+type twoDeliveries struct {
+	fakeProofBytes
+	calls                      int
+	firstStarted, firstMayFail chan struct{}
+	afterSecond                func()
+}
+
+func (d *twoDeliveries) Put(ctx context.Context, key string, body []byte) error {
+	d.mu.Lock()
+	d.calls++
+	call := d.calls
+	d.mu.Unlock()
+	if call == 1 {
+		close(d.firstStarted)
+		<-d.firstMayFail
+		return errorString("storage failed")
+	}
+	err := d.fakeProofBytes.Put(ctx, key, body)
+	if call == 2 && d.afterSecond != nil {
+		d.afterSecond()
+	}
+	return err
+}
+
 type lostAnswer struct{ fakeProofBytes }
 
 func (l *lostAnswer) Put(ctx context.Context, key string, body []byte) error {
@@ -401,16 +474,25 @@ func (f *fakeProofStore) GetProof(_ context.Context, id string) (ProofRow, error
 	return row, nil
 }
 
-func (f *fakeProofStore) SetProofStatus(_ context.Context, id, status string) error {
+func (f *fakeProofStore) SetProofStatus(_ context.Context, id, status string) (int64, error) {
+	return f.moveProof(id, "received", status), nil
+}
+
+func (f *fakeProofStore) RestoreProof(_ context.Context, id string) error {
+	f.moveProof(id, "rejected", "received")
+	return nil
+}
+
+func (f *fakeProofStore) moveProof(id, from, to string) int64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	row, ok := f.proofs[id]
-	if !ok {
-		return ErrClaimNotFound
+	if !ok || row.Status != from {
+		return 0
 	}
-	row.Status = status
+	row.Status = to
 	f.proofs[id] = row
-	return nil
+	return 1
 }
 
 func (f *fakeProofStore) BumpAttempts(_ context.Context, declarationID string) (int64, error) {
@@ -423,12 +505,8 @@ func (f *fakeProofStore) BumpAttempts(_ context.Context, declarationID string) (
 	return int64(f.attempts[declarationID]), nil
 }
 
-func (f *fakeProofStore) ConsumeDeclaration(_ context.Context, declarationID string) error {
-	return nil
-}
+func (f *fakeProofStore) ConsumeDeclaration(context.Context, string) (int64, error) { return 1, nil }
 
-func (f *fakeProofStore) ExpireDeclaration(_ context.Context, declarationID string) error {
-	return nil
-}
+func (f *fakeProofStore) ExpireDeclaration(context.Context, string) (int64, error) { return 1, nil }
 
 func (a *claimStoreAdapter) ReviewMessage(context.Context, string) (string, error) { return "", nil }

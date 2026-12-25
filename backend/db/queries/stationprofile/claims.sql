@@ -26,6 +26,9 @@ WHERE account_id = @account_id
 ORDER BY created_at DESC
 LIMIT @page_limit::int OFFSET @page_offset::int;
 
+-- name: LockAccountRequests :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
+
 -- name: CountOpenClaims :one
 SELECT count(*) FROM profile_claims
 WHERE account_id = @account_id AND state NOT IN ('approved', 'denied', 'cancelled', 'expired');

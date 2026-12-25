@@ -396,6 +396,11 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 	return st, nil
 }
 
+// listedStation leaves the suspended and revoked stations out of the lists and
+// of the figures computed with them (B-BR-D13). A station keeps its own routes
+// and its row in the change feed.
+const listedStation = `s.status NOT IN ('suspended', 'revoked')`
+
 func (r *DataReader) SearchStations(ctx context.Context, state, municipality, q string, limit int, afterID string) ([]Station, string, error) {
 	if _, err := r.CheckSourceRights(ctx, "S-ESP-01"); err != nil {
 		return nil, "", err
@@ -411,7 +416,8 @@ func (r *DataReader) SearchStations(ctx context.Context, state, municipality, q 
 		         WHERE i.station_id = s.id AND i.kind = 'CNPJ' AND i.valid_to IS NULL LIMIT 1),
 		       s.created_at
 		FROM directory_stations s
-		WHERE ($1 = '' OR s.state = $1)
+		WHERE `+listedStation+`
+		  AND ($1 = '' OR s.state = $1)
 		  AND ($2 = '' OR s.municipality_code = $2)
 		  AND ($3 = '' OR s.public_search_name ILIKE '%' || $3 || '%')
 		  AND ($4 = '' OR s.id > NULLIF($4, '')::uuid)
@@ -512,7 +518,7 @@ func (r *DataReader) NearbyStations(ctx context.Context, lat, lon float64, radiu
 		         WHERE i.station_id = s.id AND i.kind = 'CNPJ' AND i.valid_to IS NULL LIMIT 1),
 		       ST_Distance(s.current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) AS distance_m
 		FROM directory_stations s
-		WHERE s.current_point IS NOT NULL
+		WHERE s.current_point IS NOT NULL AND `+listedStation+`
 		  AND ST_DWithin(s.current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::int)
 		  AND ($4::boolean = FALSE OR
 		       ST_Distance(s.current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) > $5::float8 OR
@@ -839,6 +845,7 @@ func (r *DataReader) Benchmark(ctx context.Context, level, code, fuel, revisionI
 			FROM official_station_prices p
 			JOIN directory_stations s ON s.id = p.station_id
 			WHERE p.revision_id = $1
+			  AND `+listedStation+`
 			  AND %s
 			  %s
 		)
@@ -972,6 +979,7 @@ func (r *DataReader) Ranking(ctx context.Context, fuel, state, municipality stri
 			FROM official_station_prices p
 			JOIN directory_stations s ON s.id = p.station_id
 			WHERE p.revision_id = $1
+			  AND `+listedStation+`
 			  AND p.fuel_product = $2
 			  AND ($3 = '' OR s.state = $3)
 			  AND ($4 = '' OR s.municipality_code = $4)

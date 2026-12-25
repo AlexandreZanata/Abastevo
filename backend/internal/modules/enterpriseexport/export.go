@@ -164,6 +164,13 @@ type Station struct {
 	IdentityRevisionID string               `json:"identity_revision_id,omitempty"`
 }
 
+// Listed reports whether the station is in the lists and figures made with the
+// export (B-BR-D13). A suspended or revoked one stays in the export, for its own
+// page; a status that no rule describes hides nothing.
+func (s Station) Listed() bool {
+	return s.OperationStatus != "suspended" && s.OperationStatus != "revoked"
+}
+
 type Revision struct {
 	RevisionID           string `json:"revision_id"`
 	SurveyStart          string `json:"survey_start"`

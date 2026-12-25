@@ -120,6 +120,9 @@ SELECT ST_Y(ST_Transform(ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), @s
 -- one row per owner idempotency key; owner-only reads; decisions land
 -- in T02 (approved/rejected), cancellation stays owner-side.
 
+-- name: LockAccountWrites :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
+
 -- name: CreateSuggestion :one
 INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, evidence_ref)
 VALUES (@id, @account_id, @client_submission_id, @proposal, @evidence_ref)
@@ -160,15 +163,21 @@ WHERE id = @id AND account_id = @account_id AND state = 'pending';
 -- only pending suggestions transition; concurrent reviewers converge
 -- on the SQL guard instead of overwriting.
 
--- name: CreateDecision :one
-INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
-VALUES (@id, @suggestion_id, @decision, @reason, @reviewer, @station_id)
-RETURNING id, suggestion_id, decision, reason, reviewer, station_id, decided_at;
-
+-- A pending suggestion takes one decision: its state, the decision and, when
+-- it is given, the suggested point are written together or not at all.
 -- name: DecideSuggestion :execrows
-UPDATE station_suggestions
-SET state = @state, decided_at = now()
-WHERE id = @id AND state = 'pending';
+WITH decided AS (
+    UPDATE station_suggestions AS s
+    SET state = @decision::text, decided_at = now()
+    WHERE s.id = @suggestion_id AND s.state = 'pending'
+    RETURNING s.id AS suggestion_id
+), pinned AS (
+    INSERT INTO directory_location_revisions (id, station_id, point, quality, provider, source_reference)
+    SELECT sqlc.narg('pin_id')::uuid, @station_id::uuid, ST_GeogFromText(NULLIF(@point_wkt::text, '')), 'unknown', 'suggestion', 'suggestion:' || d.suggestion_id
+    FROM decided AS d WHERE sqlc.narg('pin_id')::uuid IS NOT NULL
+)
+INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
+SELECT @id::uuid, d.suggestion_id, @decision::text, @reason::text, @reviewer::text, @station_id::uuid FROM decided AS d;
 
 -- name: ListPendingSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,

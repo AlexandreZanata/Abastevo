@@ -88,6 +88,20 @@ func TestStateBuiltUnderOlderPublicFieldPolicyIsInvalid(t *testing.T) {
 	}
 }
 
+// The figures of another release are not read: a state of the earlier schema
+// asks for a new export, and one of this schema does the same in that release.
+func TestStateOfAnotherSchemaIsNotLoaded(t *testing.T) {
+	root := t.TempDir()
+	for schema, want := range map[string]bool{"enterprise-export-state-v1": false, StateSchemaVersion: true} {
+		if err := os.WriteFile(filepath.Join(root, "state.json"), []byte(`{"schema_version":"`+schema+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := LoadState(root); ok != want {
+			t.Errorf("state of %s loaded = %v, want %v", schema, ok, want)
+		}
+	}
+}
+
 func TestLockIsExclusive(t *testing.T) {
 	root := t.TempDir()
 	release, err := Lock(root)

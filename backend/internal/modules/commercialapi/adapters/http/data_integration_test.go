@@ -402,6 +402,64 @@ func TestNearbyStationsFollowsEveryCursorToTheEnd(t *testing.T) {
 	}
 }
 
+// A delisted station leaves the search, the nearby list, the ranking and the
+// benchmarks (B-BR-D13). Its own routes answer, and the change feed, which a
+// client uses to mirror the catalogue, still has the row with its status.
+func TestDelistedStationsLeaveTheDataLists(t *testing.T) {
+	a := newDataAPI(t, domain.PlanScale)
+	revision := a.week(1, firstWeek, "published", true, nil)
+	const lat, lon = -23.55, -46.63
+	want := map[string]bool{}
+	for i, status := range []string{"suspended", "active", "revoked", "in review", "active", "active", "active", "suspended"} {
+		id := a.station(i, fmt.Sprintf("Posto Lista %d", i), "3550308", "SP", a.now.Add(-time.Hour))
+		a.locate(id, lat, lon+0.001*float64(i+1), "reviewed")
+		a.exec(`UPDATE directory_stations SET status = $2 WHERE id = $1`, id, status)
+		a.price(revision, id, "GASOLINE_REGULAR", "L", 5000+int64(i)*100, firstWeek.AddDate(0, 0, 2))
+		if status != "suspended" && status != "revoked" {
+			want[id] = true
+		}
+	}
+	for _, path := range []string{
+		"/v1/data/stations", "/v1/data/stations?state=SP&municipality_code=3550308", "/v1/data/stations?q=posto%20lista",
+		fmt.Sprintf("/v1/data/stations/nearby?lat=%v&lon=%v&radius_m=5000", lat, lon),
+		"/v1/data/benchmarks/ranking?fuel_product=GASOLINE_REGULAR", "/v1/data/benchmarks/ranking?fuel_product=GASOLINE_REGULAR&municipality_code=3550308",
+	} {
+		items := a.ok(path)["items"].([]any)
+		if len(items) != len(want) {
+			t.Errorf("%s: %d stations, want %d", path, len(items), len(want))
+		}
+		for _, item := range items {
+			row := item.(map[string]any)
+			id, found := row["id"].(string)
+			if !found {
+				id = row["station_id"].(string)
+			}
+			if !want[id] {
+				t.Errorf("%s shows a delisted station: %v", path, row)
+			}
+		}
+	}
+	for _, path := range []string{"/v1/data/benchmarks/states/SP", "/v1/data/benchmarks/municipalities/3550308"} {
+		item := a.ok(path)["items"].([]any)[0].(map[string]any)
+		if item["station_count"] != 5.0 || item["observation_count"] != 5.0 || item["min_milli_brl"] != 5100.0 || item["max_milli_brl"] != 5600.0 || item["mean_milli_brl"] != 5380.0 {
+			t.Errorf("%s: %v", path, item)
+		}
+	}
+	delisted := uid("station", 0)
+	if station := a.ok("/v1/data/stations/" + delisted)["station"].(map[string]any); station["status"] != "suspended" {
+		t.Errorf("the station says %v", station)
+	}
+	if prices := a.ok("/v1/data/stations/" + delisted + "/prices")["items"].([]any); len(prices) != 1 {
+		t.Errorf("%d prices", len(prices))
+	}
+	if history := a.ok("/v1/data/stations/" + delisted + "/prices/history")["items"].([]any); len(history) != 1 {
+		t.Errorf("%d history rows", len(history))
+	}
+	if changes := a.ok("/v1/data/stations/changes")["items"].([]any); len(changes) != 8 {
+		t.Errorf("%d changes, want all 8", len(changes))
+	}
+}
+
 func TestRevisionsFollowsEveryCursorToTheEnd(t *testing.T) {
 	a := newDataAPI(t, domain.PlanScale)
 	want := make([]string, 0, 24)

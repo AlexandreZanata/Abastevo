@@ -315,47 +315,6 @@ func (q *Queries) CreateCorrectionDecision(ctx context.Context, arg CreateCorrec
 	return i, err
 }
 
-const createDecision = `-- name: CreateDecision :one
-
-INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, suggestion_id, decision, reason, reviewer, station_id, decided_at
-`
-
-type CreateDecisionParams struct {
-	ID           pgtype.UUID `json:"id"`
-	SuggestionID pgtype.UUID `json:"suggestion_id"`
-	Decision     string      `json:"decision"`
-	Reason       string      `json:"reason"`
-	Reviewer     string      `json:"reviewer"`
-	StationID    pgtype.UUID `json:"station_id"`
-}
-
-// Owned by directory (suggestion review, P27-T02). Audited decisions:
-// only pending suggestions transition; concurrent reviewers converge
-// on the SQL guard instead of overwriting.
-func (q *Queries) CreateDecision(ctx context.Context, arg CreateDecisionParams) (SuggestionDecision, error) {
-	row := q.db.QueryRow(ctx, createDecision,
-		arg.ID,
-		arg.SuggestionID,
-		arg.Decision,
-		arg.Reason,
-		arg.Reviewer,
-		arg.StationID,
-	)
-	var i SuggestionDecision
-	err := row.Scan(
-		&i.ID,
-		&i.SuggestionID,
-		&i.Decision,
-		&i.Reason,
-		&i.Reviewer,
-		&i.StationID,
-		&i.DecidedAt,
-	)
-	return i, err
-}
-
 const createRegistryRun = `-- name: CreateRegistryRun :one
 
 INSERT INTO registry_source_runs (id, source, snapshot_identity, checksum, parser_version)
@@ -417,7 +376,6 @@ func (q *Queries) CreateRegistryRun(ctx context.Context, arg CreateRegistryRunPa
 }
 
 const createSuggestion = `-- name: CreateSuggestion :one
-
 INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, evidence_ref)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (account_id, client_submission_id) DO NOTHING
@@ -433,9 +391,6 @@ type CreateSuggestionParams struct {
 	EvidenceRef        string      `json:"evidence_ref"`
 }
 
-// Owned by directory (station suggestions, P27-T01). Private intake:
-// one row per owner idempotency key; owner-only reads; decisions land
-// in T02 (approved/rejected), cancellation stays owner-side.
 func (q *Queries) CreateSuggestion(ctx context.Context, arg CreateSuggestionParams) (StationSuggestion, error) {
 	row := q.db.QueryRow(ctx, createSuggestion,
 		arg.ID,
@@ -480,18 +435,48 @@ func (q *Queries) DecideCorrection(ctx context.Context, arg DecideCorrectionPara
 }
 
 const decideSuggestion = `-- name: DecideSuggestion :execrows
-UPDATE station_suggestions
-SET state = $1, decided_at = now()
-WHERE id = $2 AND state = 'pending'
+
+WITH decided AS (
+    UPDATE station_suggestions AS s
+    SET state = $2::text, decided_at = now()
+    WHERE s.id = $6 AND s.state = 'pending'
+    RETURNING s.id AS suggestion_id
+), pinned AS (
+    INSERT INTO directory_location_revisions (id, station_id, point, quality, provider, source_reference)
+    SELECT $7::uuid, $5::uuid, ST_GeogFromText(NULLIF($8::text, '')), 'unknown', 'suggestion', 'suggestion:' || d.suggestion_id
+    FROM decided AS d WHERE $7::uuid IS NOT NULL
+)
+INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
+SELECT $1::uuid, d.suggestion_id, $2::text, $3::text, $4::text, $5::uuid FROM decided AS d
 `
 
 type DecideSuggestionParams struct {
-	State string      `json:"state"`
-	ID    pgtype.UUID `json:"id"`
+	ID           pgtype.UUID `json:"id"`
+	Decision     string      `json:"decision"`
+	Reason       string      `json:"reason"`
+	Reviewer     string      `json:"reviewer"`
+	StationID    pgtype.UUID `json:"station_id"`
+	SuggestionID pgtype.UUID `json:"suggestion_id"`
+	PinID        pgtype.UUID `json:"pin_id"`
+	PointWkt     string      `json:"point_wkt"`
 }
 
+// Owned by directory (suggestion review, P27-T02). Audited decisions:
+// only pending suggestions transition; concurrent reviewers converge
+// on the SQL guard instead of overwriting.
+// A pending suggestion takes one decision: its state, the decision and, when
+// it is given, the suggested point are written together or not at all.
 func (q *Queries) DecideSuggestion(ctx context.Context, arg DecideSuggestionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, decideSuggestion, arg.State, arg.ID)
+	result, err := q.db.Exec(ctx, decideSuggestion,
+		arg.ID,
+		arg.Decision,
+		arg.Reason,
+		arg.Reviewer,
+		arg.StationID,
+		arg.SuggestionID,
+		arg.PinID,
+		arg.PointWkt,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -1319,6 +1304,19 @@ func (q *Queries) ListRegistryAssertions(ctx context.Context, runID pgtype.UUID)
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAccountWrites = `-- name: LockAccountWrites :exec
+
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Owned by directory (station suggestions, P27-T01). Private intake:
+// one row per owner idempotency key; owner-only reads; decisions land
+// in T02 (approved/rejected), cancellation stays owner-side.
+func (q *Queries) LockAccountWrites(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockAccountWrites, key)
+	return err
 }
 
 const officialAnchors = `-- name: OfficialAnchors :many

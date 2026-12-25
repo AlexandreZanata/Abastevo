@@ -114,6 +114,28 @@ func (r *Repository) DescribeSurveySellers(ctx context.Context, surveyStart time
 	return err
 }
 
+// OfficialStation returns what the latest complete registry run says of a CNPJ.
+func (r *Repository) OfficialStation(ctx context.Context, cnpj string) (application.OfficialStation, error) {
+	row, err := directory.New(r.pool).FindOfficialAssertion(ctx, cnpj)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return application.OfficialStation{}, application.ErrStationUnknown
+	}
+	if err != nil {
+		return application.OfficialStation{}, err
+	}
+	return application.OfficialStation{DisplayName: row.DisplayName, MunicipalityCode: row.MunicipalityCode.String, State: row.State.String}, nil
+}
+
+// ResolveOfficial returns the station of a CNPJ that the registry lists. A new
+// station takes its name and locality from there.
+func (r *Repository) ResolveOfficial(ctx context.Context, cnpj string, official application.OfficialStation) (string, error) {
+	station, err := r.ResolveCNPJ(ctx, cnpj, official.DisplayName, map[string]string{"municipio_ibge": official.MunicipalityCode, "uf": official.State})
+	if err != nil {
+		return "", err
+	}
+	return station.ID, nil
+}
+
 // ResolveCNPJ returns the canonical station for a normalized CNPJ,
 // creating exactly one station and binding the identifier atomically.
 // cnpjNormalized must already be kernel-validated (the P02-T04 import flow

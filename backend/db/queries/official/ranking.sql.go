@@ -36,6 +36,8 @@ type CurrentRankingRevisionRow struct {
 }
 
 // Owned by official. MEX-28 server-side ANP weekly ranking; no HTTP route.
+// Every query that reads the rows of a week leaves the delisted stations out, so
+// the counts and averages agree with the list (B-BR-D13).
 func (q *Queries) CurrentRankingRevision(ctx context.Context, surveyWeekStart pgtype.Date) (CurrentRankingRevisionRow, error) {
 	row := q.db.QueryRow(ctx, currentRankingRevision, surveyWeekStart)
 	var i CurrentRankingRevisionRow
@@ -199,7 +201,8 @@ SELECT d.state AS state,
     MAX(l.amount_milli_brl)::bigint AS max_milli_brl
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
-WHERE d.state IS NOT NULL
+WHERE d.status NOT IN ('suspended', 'revoked')
+    AND d.state IS NOT NULL
     AND d.municipality_code IS NOT NULL
     AND ($1::text = '' OR d.state = $1)
     AND ($2::text = '' OR d.municipality_code = $2)
@@ -277,6 +280,7 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) AS l
 WHERE d.municipality_code = $4::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND d.state IS NOT NULL
     AND ($5::text = '' OR d.state = $5)
 GROUP BY d.state, d.municipality_code
@@ -341,6 +345,7 @@ SELECT COUNT(*)::bigint AS source_observations
 FROM official_station_prices AS p
 JOIN directory_stations AS d ON d.id = p.station_id
 WHERE p.revision_id = $1::uuid
+    AND d.status NOT IN ('suspended', 'revoked')
     AND p.fuel_product = $2::text
     AND p.unit = $3::text
     AND ($4::text = '' OR d.state = $4)
@@ -375,6 +380,7 @@ FROM official_station_prices
 WHERE revision_id = $1::uuid
     AND fuel_product = $2::text
     AND unit = $3::text
+    AND station_id NOT IN (SELECT id FROM directory_stations WHERE status IN ('suspended', 'revoked'))
 `
 
 type RankingSourceObservationsAllParams struct {
@@ -395,6 +401,7 @@ SELECT COUNT(*)::bigint AS source_observations
 FROM directory_stations AS d
 JOIN official_station_prices AS p ON p.station_id = d.id
 WHERE d.municipality_code = $1::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND ($2::text = '' OR d.state = $2)
     AND p.revision_id = $3::uuid
     AND p.fuel_product = $4::text
@@ -427,6 +434,7 @@ SELECT COUNT(DISTINCT p.station_id)::bigint AS source_stations
 FROM official_station_prices AS p
 JOIN directory_stations AS d ON d.id = p.station_id
 WHERE p.revision_id = $1::uuid
+    AND d.status NOT IN ('suspended', 'revoked')
     AND ($2::text = '' OR d.state = $2)
     AND ($3::text = '' OR d.municipality_code = $3)
 `
@@ -450,10 +458,11 @@ const rankingSourceStationsAll = `-- name: RankingSourceStationsAll :one
 SELECT COUNT(DISTINCT station_id)::bigint AS source_stations
 FROM official_station_prices
 WHERE revision_id = $1::uuid
+    AND station_id NOT IN (SELECT id FROM directory_stations WHERE status IN ('suspended', 'revoked'))
 `
 
 // The two counts above for the whole country. Every price belongs to a station,
-// so nothing is joined.
+// so only the few delisted ones are looked up and nothing is joined.
 func (q *Queries) RankingSourceStationsAll(ctx context.Context, revisionID pgtype.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, rankingSourceStationsAll, revisionID)
 	var source_stations int64
@@ -465,6 +474,7 @@ const rankingSourceStationsIn = `-- name: RankingSourceStationsIn :one
 SELECT COUNT(*)::bigint AS source_stations
 FROM directory_stations AS d
 WHERE d.municipality_code = $1::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND ($2::text = '' OR d.state = $2)
     AND EXISTS (
         SELECT 1 FROM official_station_prices AS p
@@ -499,7 +509,8 @@ SELECT l.station_id, d.display_name, l.amount_milli_brl, l.collected_on,
     d.state AS state, d.municipality_code AS municipality_code
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
-WHERE ($1::text = '' OR d.state = $1)
+WHERE d.status NOT IN ('suspended', 'revoked')
+    AND ($1::text = '' OR d.state = $1)
     AND ($2::text = '' OR d.municipality_code = $2)
     AND ($3::boolean = FALSE OR
         (CASE WHEN $4::boolean
@@ -589,6 +600,7 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) AS l
 WHERE d.municipality_code = $4::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND ($5::text = '' OR d.state = $5)
     AND ($6::boolean = FALSE OR
         (CASE WHEN $7::boolean
@@ -675,7 +687,8 @@ WITH latest AS (
 SELECT COUNT(*)::bigint AS unlocated
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
-WHERE d.state IS NULL OR d.municipality_code IS NULL
+WHERE d.status NOT IN ('suspended', 'revoked')
+    AND (d.state IS NULL OR d.municipality_code IS NULL)
 `
 
 type RankingUnlocatedObservationsParams struct {
