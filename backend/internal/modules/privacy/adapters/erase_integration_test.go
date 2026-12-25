@@ -23,6 +23,7 @@ import (
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	privacydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 	trustadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trust/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
 const (
@@ -641,6 +642,54 @@ func TestFailedErasureResumesAllScopesOnSQL(t *testing.T) {
 	}
 	if err := s.FailExport(ctx, report.RequestID, time.Now()); !errors.Is(err, privacydomain.ErrBadState) {
 		t.Fatal("ready downgraded", err)
+	}
+}
+
+// Each further deletion of an erased contributor ends READY and creates no
+// attribution token: it runs under the reference of the first one or, once that
+// receipt no longer names the contributor, under a value that names nobody.
+func TestFurtherErasuresOfAnErasedContributorConvergeOnSQL(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { seedErasureFixtures(t, ctx, tx); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	h := &eraseHarness{privacy: s, clockTime: time.Now().Add(time.Hour)}
+	p := erasePorts(t, h, s, pool)
+	p.NewID, p.Attribution = jobs.NewUUIDv4, identityadapters.NewRegistrar(pool).AttributionToken
+	erase := func(key string) (reference string) {
+		t.Helper()
+		report, err := privacyapp.Erase(ctx, p, eraseContributorID, privacyapp.EraseDTO{ClientSubmissionID: key, Reason: "owner request"})
+		if err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		req, err := s.Get(ctx, report.RequestID)
+		if err != nil || req.Status != privacydomain.StatusReady {
+			t.Fatalf("%s: %+v, %v", key, req, err)
+		}
+		var cleared bool
+		if err := pool.QueryRow(ctx, "SELECT attribution_token IS NULL FROM identity_contributors WHERE id=$1", eraseContributorID).Scan(&cleared); err != nil || !cleared {
+			t.Errorf("%s: the erased contributor holds a token again (%v)", key, err)
+		}
+		return req.ContributorRef
+	}
+	if first, second := erase("first"), erase("second"); first != eraseToken || second != first {
+		t.Errorf("references = %q and %q, want %q", first, second, eraseToken)
+	}
+	if _, err := s.UnlinkDeletionRequests(ctx, []string{eraseContributorID}, h.clockTime.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if third := erase("third"); third == "" || third == eraseToken {
+		t.Errorf("reference without an earlier receipt = %q", third)
+	}
+	rows, err := s.ListLedger(ctx, eraseContributorID)
+	if err != nil || len(rows) != 6 {
+		t.Fatal(len(rows), err)
+	}
+	for _, row := range rows {
+		if row.ContributorRef != eraseToken {
+			t.Errorf("ledger row of %s names %q", row.Scope, row.ContributorRef)
+		}
 	}
 }
 

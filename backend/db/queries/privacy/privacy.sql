@@ -29,6 +29,12 @@ SELECT id, contributor_id, contributor_ref, client_submission_id, type,
 FROM privacy_requests
 WHERE contributor_id = @contributor_id AND client_submission_id = @client_submission_id;
 
+-- name: DeletionReference :one
+SELECT contributor_ref FROM privacy_requests
+WHERE contributor_id = @contributor_id AND type = 'DELETION'
+ORDER BY requested_at, id
+LIMIT 1;
+
 -- name: MarkReady :one
 UPDATE privacy_requests
 SET status = 'READY', archive = @archive, archive_sha256 = @archive_sha256,

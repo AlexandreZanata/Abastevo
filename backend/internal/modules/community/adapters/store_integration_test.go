@@ -268,6 +268,29 @@ func TestRecordDecisionEnforcesMachine(t *testing.T) {
 	}
 }
 
+// The history of an observation names the job that claimed it and the
+// moderation case that invalidated it, so both can be found later.
+func TestDecisionsKeepTheirCaseAndCommand(t *testing.T) {
+	s, pool, station := freshStore(t)
+	ctx := t.Context()
+	const caseID = "f0000000-0000-4000-8000-000000000001"
+	obs := validatedFixture(t, s, station, "sub-1")
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return s.InvalidateTx(ctx, tx, obs.ID, caseID, time.Now()) }); err != nil {
+		t.Fatal(err)
+	}
+	history, err := s.Decisions(ctx, obs.ID)
+	if err != nil || len(history) != 3 {
+		t.Fatalf("decisions = %+v, %v", history, err)
+	}
+	for i, want := range []struct{ state, command, moderation string }{
+		{domain.StateValidating, "job-9", ""}, {domain.StateValidated, "", ""}, {domain.StateRejected, "", caseID},
+	} {
+		if d := history[i]; d.ToState != want.state || d.CommandRef != want.command || d.CaseRef != want.moderation {
+			t.Errorf("decision %d = %+v, want %+v", i+1, d, want)
+		}
+	}
+}
+
 func TestRecordDecisionWithJobCommitsAtomically(t *testing.T) {
 	// P04-T05: the VALIDATED decision and its consensus intent commit in
 	// one transaction, so no validated fact waits without downstream work.

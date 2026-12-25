@@ -334,7 +334,7 @@ func (q *Queries) RevokeKey(ctx context.Context, id pgtype.UUID) (int64, error) 
 const setAttributionToken = `-- name: SetAttributionToken :execrows
 UPDATE identity_contributors
 SET attribution_token = $1
-WHERE id = $2 AND attribution_token IS NULL
+WHERE id = $2 AND attribution_token IS NULL AND status <> 'deleted'
 `
 
 type SetAttributionTokenParams struct {
@@ -342,6 +342,7 @@ type SetAttributionTokenParams struct {
 	ID    pgtype.UUID `json:"id"`
 }
 
+// An erased contributor never gets another token.
 func (q *Queries) SetAttributionToken(ctx context.Context, arg SetAttributionTokenParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setAttributionToken, arg.Token, arg.ID)
 	if err != nil {

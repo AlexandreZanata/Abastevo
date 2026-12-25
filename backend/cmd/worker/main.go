@@ -439,8 +439,9 @@ func run() error {
 				}),
 			)
 		},
-		// B-BR-PR12a: the synced ledger and the alerts.
-		ErasePrivate: eraseAccountPrivateData(raw),
+		// B-BR-PR12a: the synced ledger, the alerts and the cloud snapshots.
+		// Nothing stores snapshots yet, so there is no object storage to give.
+		ErasePrivate: eraseAccountPrivateData(raw, nil),
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
 			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
 			return err
@@ -515,10 +516,9 @@ func run() error {
 	}
 	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
 	retentionPurges = append(retentionPurges, accountPurges(accountStore, accountadapters.NewPGNonces(raw), privacyStore)...)
-	// resolvePhoto verifies one evidence object for both consumers:
-	// the signals loader counts independent duplicates, the recompute
-	// loader binds validated bytes with proximity. Absent or
-	// unavailable objects report empty without error.
+	// resolvePhoto verifies one evidence object for the signals loader, which
+	// counts independent duplicates. Absent or unavailable objects report
+	// empty without error.
 	type photoResolved struct {
 		present   bool
 		validated bool
@@ -572,16 +572,7 @@ func run() error {
 			if anchor.EvidenceID == "" {
 				return communityapp.PhotoInfo{}, nil
 			}
-			resolved, err := resolvePhoto(ctx, anchor.EvidenceID)
-			if err != nil || !resolved.present {
-				return communityapp.PhotoInfo{}, err
-			}
-			// Independently verified bytes count under v2; location is not a trust input.
-
-			return communityapp.PhotoInfo{
-				Found: true, Validated: true,
-				ProximityOK: false, MediaKey: fmt.Sprintf("%016x", resolved.dhash),
-			}, nil
+			return consensusPhoto(ctx, evidenceStore, anchor.EvidenceID)
 		},
 		// Regional deviation already routes through the
 		// derived signals (P06-T01); consensus weighs votes
@@ -1322,6 +1313,7 @@ func run() error {
 		},
 		evidenceSweepSchedule(),
 		erasedAccountSurvivorsSchedule(),
+		consensusBoundarySchedule(),
 		coinsjobs.SweepSchedule(),
 		helpdeskjobs.SweepSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),

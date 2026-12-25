@@ -29,6 +29,7 @@ var (
 	ErrDuplicateKey       = errors.New("identity: key already registered")
 	ErrIdempotentConflict = errors.New("identity: same key, different body")
 	ErrKeyTakeover        = errors.New("identity: key owned by another contributor")
+	ErrContributorErased  = errors.New("identity: contributor erased")
 )
 
 // ParsePurpose accepts exactly the stored purposes.

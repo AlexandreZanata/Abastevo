@@ -14,9 +14,9 @@ import (
 const appendDecision = `-- name: AppendDecision :one
 INSERT INTO community_observation_decisions
     (id, observation_id, sequence, to_state, reason_codes, policy_version,
-     occurred_at, actor_ref)
+     occurred_at, actor_ref, case_ref, command_ref)
 VALUES ($1, $2, $3, $4, $5,
-    $6, $7, $8)
+    $6, $7, $8, $9, $10)
 RETURNING id
 `
 
@@ -29,6 +29,8 @@ type AppendDecisionParams struct {
 	PolicyVersion string             `json:"policy_version"`
 	OccurredAt    pgtype.Timestamptz `json:"occurred_at"`
 	ActorRef      string             `json:"actor_ref"`
+	CaseRef       string             `json:"case_ref"`
+	CommandRef    string             `json:"command_ref"`
 }
 
 func (q *Queries) AppendDecision(ctx context.Context, arg AppendDecisionParams) (pgtype.UUID, error) {
@@ -41,6 +43,8 @@ func (q *Queries) AppendDecision(ctx context.Context, arg AppendDecisionParams) 
 		arg.PolicyVersion,
 		arg.OccurredAt,
 		arg.ActorRef,
+		arg.CaseRef,
+		arg.CommandRef,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
@@ -365,7 +369,7 @@ func (q *Queries) ListByContributor(ctx context.Context, arg ListByContributorPa
 
 const listDecisions = `-- name: ListDecisions :many
 SELECT id, observation_id, sequence, to_state, reason_codes, policy_version,
-    occurred_at, actor_ref
+    occurred_at, actor_ref, case_ref, command_ref
 FROM community_observation_decisions
 WHERE observation_id = $1
 ORDER BY sequence ASC
@@ -389,6 +393,8 @@ func (q *Queries) ListDecisions(ctx context.Context, observationID pgtype.UUID) 
 			&i.PolicyVersion,
 			&i.OccurredAt,
 			&i.ActorRef,
+			&i.CaseRef,
+			&i.CommandRef,
 		); err != nil {
 			return nil, err
 		}

@@ -64,6 +64,68 @@ func TestTrustAffectedBoundedContinuationAndRetryIdentity(t *testing.T) {
 	}
 }
 
+// GIVEN one price that cannot be recomputed, WHEN a page of affected prices
+// runs, THEN the others and the next page still run and the failure is reported.
+func TestTrustAffectedRecomputesThePricesAfterAFailure(t *testing.T) {
+	broken, sound := boundaryKey("a-broken"), boundaryKey("b-sound")
+	boom := errors.New("synthetic unavailable")
+	var recomputed []domain.PriceKey
+	var continuations [][]byte
+	h := TrustAffected{Batch: 2,
+		Affected: func(context.Context, string, *domain.PriceKey, int) ([]domain.PriceKey, error) {
+			return []domain.PriceKey{broken, sound}, nil
+		},
+		Recompute: func(_ context.Context, key domain.PriceKey) (domain.Result, error) {
+			if key == broken {
+				return domain.Result{}, boom
+			}
+			recomputed = append(recomputed, key)
+			return domain.Result{}, nil
+		},
+		Enqueue: func(_ context.Context, _ string, payload []byte, _ string) error {
+			continuations = append(continuations, payload)
+			return nil
+		},
+	}
+	err := h.Handle(context.Background(), jobs.Job{ID: "job", Payload: []byte(`{"version":1,"contributor_ref":"synthetic-owner"}`)})
+	if !errors.Is(err, boom) {
+		t.Errorf("err = %v, want the failure of the first price", err)
+	}
+	if len(recomputed) != 1 || recomputed[0] != sound {
+		t.Errorf("recomputed = %+v, want the price after the failure", recomputed)
+	}
+	if len(continuations) != 1 {
+		t.Errorf("continuations = %d, want the next page queued", len(continuations))
+	}
+}
+
+// A page may end at a price whose condition came without a qualifier, which is
+// stored empty. The next page starts after it like after any other price.
+func TestTrustAffectedContinuesAfterAPriceWithoutQualifier(t *testing.T) {
+	last := domain.PriceKey{StationID: "station", Product: "ETHANOL", Unit: "L", ConditionKind: "CASH"}
+	var next []byte
+	var after *domain.PriceKey
+	h := TrustAffected{Batch: 1,
+		Affected: func(_ context.Context, _ string, cursor *domain.PriceKey, _ int) ([]domain.PriceKey, error) {
+			if after = cursor; cursor != nil {
+				return nil, nil
+			}
+			return []domain.PriceKey{last}, nil
+		},
+		Recompute: func(context.Context, domain.PriceKey) (domain.Result, error) { return domain.Result{}, nil },
+		Enqueue:   func(_ context.Context, _ string, payload []byte, _ string) error { next = payload; return nil },
+	}
+	if err := h.Handle(context.Background(), jobs.Job{ID: "first", Payload: []byte(`{"version":1,"contributor_ref":"synthetic-owner"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Handle(context.Background(), jobs.Job{ID: "second", Payload: next}); err != nil {
+		t.Fatalf("next page: %v", err)
+	}
+	if after == nil || *after != last {
+		t.Fatalf("cursor = %+v, want %+v", after, last)
+	}
+}
+
 func TestTrustAffectedRejectsMalformedMissingAndFailingPorts(t *testing.T) {
 	valid := jobs.Job{ID: "job", Payload: []byte(`{"version":1,"contributor_ref":"synthetic-owner"}`)}
 	reads, writes := 0, 0

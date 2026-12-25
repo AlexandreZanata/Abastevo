@@ -312,9 +312,12 @@ func (s *Store) MarkLedgerReplayed(ctx context.Context, id string, at time.Time)
 	if err != nil {
 		return err
 	}
-	_, err = dbprivacy.New(s.pool).MarkLedgerReplayed(ctx, dbprivacy.MarkLedgerReplayedParams{
+	marked, err := dbprivacy.New(s.pool).MarkLedgerReplayed(ctx, dbprivacy.MarkLedgerReplayedParams{
 		ID: uid, ReplayedAt: pgTime(at),
 	})
+	if err == nil && marked == 0 {
+		return domain.ErrNotFound
+	}
 	return err
 }
 
@@ -412,6 +415,16 @@ func (s *Store) FindDeletion(ctx context.Context, contributorID, submissionID st
 	}
 	req, err := s.Get(ctx, uuidString(row.ID))
 	return req, err == nil, err
+}
+
+// DeletionReference returns the owner reference of the first deletion asked for
+// a contributor.
+func (s *Store) DeletionReference(ctx context.Context, contributorID string) (string, bool, error) {
+	ref, err := dbprivacy.New(s.pool).DeletionReference(ctx, contributorID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return ref, err == nil, err
 }
 
 // ErasedIdentities pages, by identity, those whose every deletion ended since

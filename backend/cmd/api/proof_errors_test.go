@@ -11,6 +11,7 @@ import (
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	identityauth "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters/auth"
+	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	subscriptiondomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
@@ -60,7 +61,7 @@ func TestSignedRequestsSurviveADatabaseOutage(t *testing.T) {
 
 func TestOnlyAJudgedProofRefusesTheCaller(t *testing.T) {
 	outage := errors.New("synthetic outage")
-	for _, refusal := range []error{identityauth.ErrAuthMissing, identityauth.ErrAuthMalformed, identityauth.ErrAuthDenied, identityauth.ErrAuthReplayed, identityauth.ErrAuthExpired} {
+	for _, refusal := range []error{identityauth.ErrAuthMissing, identityauth.ErrAuthMalformed, identityauth.ErrAuthDenied, identityauth.ErrAuthReplayed, identityauth.ErrAuthExpired, identitydomain.ErrContributorErased} {
 		err := fmt.Errorf("%w: detail", refusal)
 		if got := proofError(err); errors.Is(got, httpapi.ErrProofUnchecked) || !errors.Is(got, refusal) {
 			t.Errorf("%v became %v", refusal, got)

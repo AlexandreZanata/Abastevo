@@ -8,6 +8,8 @@ import (
 
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
+	cloudadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/adapters"
+	cloudapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/application"
 	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
 )
 
@@ -26,10 +28,12 @@ const (
 // decision: the worker only counts them.
 var privateErasureRuleSince = time.Date(2026, time.December, 24, 0, 0, 0, 0, time.UTC)
 
-// eraseAccountPrivateData removes the synced ledger and the alerts of a deleted
-// account (B-BR-PR12a). A large account stays pending and continues in the
-// next pass. A deletion requested before the rule is left as it is.
-func eraseAccountPrivateData(pool *pgxpool.Pool) func(context.Context, accountapp.ErasureClaim) error {
+// eraseAccountPrivateData removes the synced ledger, the alerts and the cloud
+// snapshots of a deleted account (B-BR-PR12a). A large account stays pending
+// and continues in the next pass. A deletion requested before the rule keeps
+// its ledger and alerts. snapshots is where their objects are: without it an
+// account that has any stays pending.
+func eraseAccountPrivateData(pool *pgxpool.Pool, snapshots cloudapp.SnapshotObjectStore) func(context.Context, accountapp.ErasureClaim) error {
 	batches := func(erase func(context.Context, string, int) (bool, error)) accountapp.EraseScope {
 		return accountapp.EraseInBatches(func(ctx context.Context, accountID string) (done bool, err error) {
 			for batch := 0; batch < privateEraseBatches && !done && err == nil; batch++ {
@@ -38,11 +42,13 @@ func eraseAccountPrivateData(pool *pgxpool.Pool) func(context.Context, accountap
 			return done, err
 		})
 	}
-	ledger, alerts := batches(ledgeradapters.NewStore(pool).EraseAccountBatch), batches(alertsadapters.NewStore(pool).EraseAccountBatch)
+	cloudStore := cloudadapters.NewStore(pool)
+	cloudStore.Objects = snapshots
+	ledger, alerts, cloud := batches(ledgeradapters.NewStore(pool).EraseAccountBatch), batches(alertsadapters.NewStore(pool).EraseAccountBatch), batches(cloudStore.EraseSnapshotsBatch)
 	return func(ctx context.Context, claim accountapp.ErasureClaim) error {
 		if claim.RequestedAt.Before(privateErasureRuleSince) {
-			return nil
+			return cloud(ctx, claim.AccountID)
 		}
-		return accountapp.EraseScopes(ctx, claim.AccountID, ledger, alerts)
+		return accountapp.EraseScopes(ctx, claim.AccountID, ledger, alerts, cloud)
 	}
 }

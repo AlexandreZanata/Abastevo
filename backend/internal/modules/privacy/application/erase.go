@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 )
 
@@ -18,6 +19,9 @@ type EraseStore interface {
 	RequestDeletion(ctx context.Context, r domain.Request, reason string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (id string, replayed bool, err error)
 	Get(ctx context.Context, id string) (domain.Request, error)
 	FindDeletion(ctx context.Context, contributorID, submissionID string) (domain.Request, bool, error)
+	// DeletionReference is the owner reference of the first deletion asked for
+	// the contributor, if there is one.
+	DeletionReference(ctx context.Context, contributorID string) (ref string, found bool, err error)
 	CompleteDeletionRequest(ctx context.Context, id string, at time.Time) error
 	FailExport(ctx context.Context, id string, at time.Time) error
 	RecordLedger(ctx context.Context, e domain.LedgerEntry) (string, bool, error)
@@ -98,15 +102,15 @@ func RequestDeletion(ctx context.Context, p ErasePorts, contributorID string, dt
 		}
 		return RequestDeletionResult{RequestID: existing.ID, Replayed: true}, nil
 	}
-	token, err := p.Attribution(ctx, contributorID)
-	if err != nil {
-		return RequestDeletionResult{}, err
-	}
 	now := time.Now()
 	if p.Clock != nil {
 		now = p.Clock()
 	}
 	id, err := p.NewID()
+	if err != nil {
+		return RequestDeletionResult{}, err
+	}
+	token, err := deletionReference(ctx, p, contributorID, id)
 	if err != nil {
 		return RequestDeletionResult{}, err
 	}
@@ -126,6 +130,21 @@ func RequestDeletion(ctx context.Context, p ErasePorts, contributorID string, dt
 		return RequestDeletionResult{}, err
 	}
 	return RequestDeletionResult{RequestID: storedID, Replayed: replayed}, nil
+}
+
+// deletionReference is the owner reference a new deletion runs under: the one of
+// the first deletion, else the attribution token. An erased contributor whose
+// receipts no longer name it has no rows left, and runs under a value of its own
+// that matches none.
+func deletionReference(ctx context.Context, p ErasePorts, contributorID, requestID string) (string, error) {
+	if ref, found, err := p.Store.DeletionReference(ctx, contributorID); err != nil || found {
+		return ref, err
+	}
+	token, err := p.Attribution(ctx, contributorID)
+	if errors.Is(err, identitydomain.ErrContributorErased) {
+		return "unresolved-" + strings.ReplaceAll(requestID, "-", ""), nil
+	}
+	return token, err
 }
 
 // EraseDTO carries one erasure intent: the reviewed reason plus a
@@ -232,7 +251,8 @@ func Erase(ctx context.Context, p ErasePorts, contributorID string, dto EraseDTO
 // runScopes executes every erasure scope and records one ledger row per
 // completed scope.
 func runScopes(ctx context.Context, p ErasePorts, contributorID, token, anon, reason string, now time.Time) (ErasureReport, error) {
-	return eraseScopes(ctx, p, contributorID, token, anon, func(scope string, erase func() error) error {
+	refs := func(string) string { return token }
+	return eraseScopes(ctx, p, contributorID, refs, anon, func(scope string, erase func() error) error {
 		if err := erase(); err != nil {
 			return err
 		}
@@ -252,11 +272,12 @@ func runScopes(ctx context.Context, p ErasePorts, contributorID, token, anon, re
 	})
 }
 
-// eraseScopes walks the scopes in ledger order; run carries one out and
-// records it. Nothing runs while the owner can still write, and community
-// waits for the trust verdict its recomputes read. Every other scope runs
-// whatever the rest answer: a failure only keeps the request open.
-func eraseScopes(ctx context.Context, p ErasePorts, contributorID, token, anon string, run func(scope string, erase func() error) error) (ErasureReport, error) {
+// eraseScopes walks the scopes in ledger order; ref is the owner reference of a
+// scope and run carries one out and records it. Nothing runs while the owner can
+// still write, and community waits for the trust verdict its recomputes read.
+// Every other scope runs whatever the rest answer: a failure only keeps the
+// request open.
+func eraseScopes(ctx context.Context, p ErasePorts, contributorID string, ref func(scope string) string, anon string, run func(scope string, erase func() error) error) (ErasureReport, error) {
 	var report ErasureReport
 	if err := run(domain.ScopeIdentity, func() (err error) {
 		report.IdentityRevoked, report.KeysRevoked, err = p.Identity.DeleteContributor(ctx, contributorID)
@@ -265,21 +286,21 @@ func eraseScopes(ctx context.Context, p ErasePorts, contributorID, token, anon s
 		return report, err
 	}
 	social := run(domain.ScopeTrust, func() (err error) {
-		report.TrustUnlinked, err = p.Trust.EraseContributor(ctx, token, anon)
+		report.TrustUnlinked, err = p.Trust.EraseContributor(ctx, ref(domain.ScopeTrust), anon)
 		return err
 	})
 	if social == nil {
 		social = run(domain.ScopeCommunity, func() (err error) {
-			report.ObsUnlinked, report.VotesUnlinked, report.KeysRecomputed, err = p.Community.EraseContributor(ctx, token, anon, p.EnqueueJob)
+			report.ObsUnlinked, report.VotesUnlinked, report.KeysRecomputed, err = p.Community.EraseContributor(ctx, ref(domain.ScopeCommunity), anon, p.EnqueueJob)
 			return err
 		})
 	}
 	evidence := run(domain.ScopeEvidence, func() (err error) {
-		report.SessionsPurged, report.ObjectsPurged, err = p.Evidence.EraseContributor(ctx, token, p.DeleteObject)
+		report.SessionsPurged, report.ObjectsPurged, err = p.Evidence.EraseContributor(ctx, ref(domain.ScopeEvidence), p.DeleteObject)
 		return err
 	})
 	training := run(domain.ScopeTraining, func() (err error) {
-		report.TrainingRevoked, report.TrainingPurged, err = p.Training.EraseContributor(ctx, contributorID, token)
+		report.TrainingRevoked, report.TrainingPurged, err = p.Training.EraseContributor(ctx, contributorID, ref(domain.ScopeTraining))
 		return err
 	})
 	exports := run(domain.ScopeExports, func() (err error) {
@@ -291,9 +312,10 @@ func eraseScopes(ctx context.Context, p ErasePorts, contributorID, token, anon s
 
 // ReplayLedger reapplies one contributor's recorded removals after a
 // restore (B-BR-016): every ledger scope re-runs against the restored
-// rows, then stamps replayed_at. Replays converge: scopes with no
-// matching rows report zero and still stamp, so a second replay is a
-// safe no-op.
+// rows, under the reference its own row recorded, then stamps replayed_at. A
+// scope that was not stamped is reported and stays pending. Replays converge:
+// scopes with no matching rows report zero and still stamp, so a second replay
+// is a safe no-op.
 func ReplayLedger(ctx context.Context, p ErasePorts, contributorID string) (ErasureReport, error) {
 	contributorID = strings.TrimSpace(contributorID)
 	if contributorID == "" {
@@ -310,24 +332,20 @@ func ReplayLedger(ctx context.Context, p ErasePorts, contributorID string) (Eras
 	if len(entries) == 0 {
 		return ErasureReport{}, domain.ErrNotFound
 	}
-	token := entries[0].ContributorRef
 	anon := "erased-replay-" + strings.ReplaceAll(entries[0].ID, "-", "")
-	scoped := map[string]bool{}
+	recorded := make(map[string]domain.LedgerEntry, len(entries))
 	for _, e := range entries {
-		scoped[e.Scope] = true
+		recorded[e.Scope] = e
 	}
-	return eraseScopes(ctx, p, contributorID, token, anon, func(scope string, erase func() error) error {
-		if !scoped[scope] {
+	refs := func(scope string) string { return recorded[scope].ContributorRef }
+	return eraseScopes(ctx, p, contributorID, refs, anon, func(scope string, erase func() error) error {
+		entry, ok := recorded[scope]
+		if !ok {
 			return nil
 		}
 		if err := erase(); err != nil {
 			return err
 		}
-		for _, e := range entries {
-			if e.Scope == scope {
-				_ = p.Store.MarkLedgerReplayed(ctx, e.ID, now)
-			}
-		}
-		return nil
+		return p.Store.MarkLedgerReplayed(ctx, entry.ID, now)
 	})
 }

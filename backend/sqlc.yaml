@@ -337,6 +337,7 @@ sql:
       - db/migrations/000048_development_photo_capture_policy.sql
       - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000392_photo_capture_presence.sql
+      - db/migrations/000470_community_decision_refs.sql
     gen:
       go:
         package: community

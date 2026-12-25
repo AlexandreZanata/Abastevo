@@ -86,11 +86,14 @@ WHERE p.station_id = @station_id
  ))
 ;
 
+-- A price past its expiry is not due: reads already answer it as expired from
+-- the stored row, which a new computation would empty.
 -- name: DueProjections :many
 SELECT station_id, fuel_product, unit, condition_kind, qualifier_key,
     next_recompute_at
 FROM community_current_prices
 WHERE next_recompute_at IS NOT NULL AND next_recompute_at <= @now
+    AND expires_at > @now
 ORDER BY next_recompute_at ASC
 LIMIT @batch;
 

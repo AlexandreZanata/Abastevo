@@ -81,9 +81,8 @@ days (one backup horizon) after the erasure:
 The rules start on the date in `accountRetentionSince`
 ([`account_retention.go`](../../backend/cmd/worker/account_retention.go)), which
 must be later than the release that brings them. An erasure completed before it is
-left as it is: what an earlier release left behind can only be found through this
-history, and cleaning it needs the owner's confirmation. Expired sessions also wait
-for that date, so the API that answers for a removed session is live first.
+left as it is: cleaning it needs the owner's confirmation. Expired sessions leave
+from that date on.
 
 ## Powered-off devices (frozen limitation, M05)
 
@@ -188,7 +187,7 @@ operations return. A deletion that does not end is tried again after a minute
 and the same run goes on to the next one due. Each attempt runs every part of
 the account (quality reports, station comments and ratings, forum, blocks and
 reports, station requests, suggestions and corrections, notifications, ledger,
-alerts) and draws one of the identities it still has to erase. A part that
+alerts, cloud snapshots) and draws one of the identities it still has to erase. A part that
 fails, or that needs more attempts, holds neither the others nor the identity,
 and inside an identity a failed scope leaves the independent ones to run. The
 deletion ends when all of them have. Never reduce thresholds, add skips or
