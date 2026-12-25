@@ -21,6 +21,7 @@ class EnterpriseContextTest {
         assertNull(EnterprisePanelGuide.fromHints(emptySet()))
         assertNull(EnterprisePanelGuide.fromHints(setOf("exp.expense.record", "idn.employee.read", "untrusted.manage")))
         assertEquals(EnterprisePanelGuide.REVIEW, EnterprisePanelGuide.fromHints(setOf("trip.trip.review")))
+        assertEquals(EnterprisePanelGuide.REVIEW, EnterprisePanelGuide.fromHints(setOf("audit.event.read")))
         assertEquals(EnterprisePanelGuide.FLEET, EnterprisePanelGuide.fromHints(setOf("trip.trip.review", "fleet.asset.manage")))
         val manager = EnterprisePanelGuide.fromHints(setOf("idn.invitation.manage", "fleet.asset.manage"))
         assertEquals(EnterprisePanelGuide.TEAM, manager)

@@ -60,7 +60,10 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	documentGrants(t, fx)
 	grantF6Tables(t, fx.f)
 	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_settings_commands,org_role_commands TO "+role+"; GRANT SELECT,INSERT,UPDATE ON org_ownership_transfers,identity_rate_windows TO "+role); err != nil {
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_settings_commands,org_role_commands TO "+role+"; GRANT SELECT,INSERT,UPDATE ON org_ownership_transfers,identity_rate_windows TO "+role+
+		"; GRANT SELECT,INSERT ON org_notification_recipients,org_notification_deliveries TO "+role+
+		"; GRANT SELECT,INSERT,UPDATE ON org_notification_requests,org_notification_notices,org_notification_preferences,org_notification_budgets TO "+role+
+		"; GRANT USAGE ON SEQUENCE org_notification_notices_position_seq TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	envReq := func(k string) string {

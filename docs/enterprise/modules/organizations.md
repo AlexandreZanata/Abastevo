@@ -200,7 +200,7 @@ Keys are those of [07-permissions](../permissions.md) §7.2. All `org.*` permiss
 
 | Permission | Used for | Roles |
 |---|---|---|
-| `org.settings.read` | Read settings, policies and the structure lists in the panel | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER`, `AUDITOR` (§7.3, org-permissions-v3; EDR-043) |
+| `org.settings.read` | Read settings, policies and the structure lists in the panel | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER` (§7.3, org-permissions-v3; EDR-043, EDR-455) |
 | `org.settings.manage` | UC-ORG-02, UC-ORG-06, UC-ORG-07 | `OWNER`, `ADMIN` (§7.3) |
 | `org.structure.manage` | UC-ORG-03 | `OWNER`, `ADMIN` (§7.3) |
 | `org.legal_entity.manage` | UC-ORG-04, UC-ORG-05 | `OWNER`, `ADMIN` (§7.3, org-permissions-v2; EDR-037) |

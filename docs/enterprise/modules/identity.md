@@ -304,7 +304,7 @@ Keys are those of [07-permissions](../permissions.md) §7.2; roles follow its ma
 
 | Permission | Used for | Roles |
 |---|---|---|
-| `idn.employee.read` | Lists and details of employees in scope | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER`, `AUDITOR` |
+| `idn.employee.read` | Lists and details of employees in scope | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER` |
 | `idn.employee.manage` | UC-IDN-01, UC-IDN-13, UC-IDN-14, UC-IDN-15 | `OWNER`, `ADMIN` |
 | `idn.invitation.manage` | UC-IDN-02, UC-IDN-04 | `OWNER`, `ADMIN` |
 | `idn.credential.manage` | UC-IDN-05, UC-IDN-07, UC-IDN-16 for others' devices | `OWNER`, `ADMIN` |

@@ -148,6 +148,7 @@ final class EnterpriseAccessWireTests: XCTestCase {
         XCTAssertNil(guide(["idn.employee.manage", 1]))
         XCTAssertNil(guide(["trip.own.start", "dashboard.admin"]))
         XCTAssertEqual(guide(["kpi.dashboard.read"]), .review)
+        XCTAssertEqual(guide(["audit.event.read"]), .review)
         XCTAssertEqual(guide(["exp.expense.review", "fleet.asset.assign"]), .fleet)
         XCTAssertEqual(guide(["trip.mission.manage", "idn.invitation.manage"]), .team)
         XCTAssertNil(guide(["idn.invitation.manage "]))

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compile,uuid} from './support.mjs';
 const {load,cleanup}=compile();process.on('exit',cleanup);
-const {CurrentMemberships,orgNotice,reachNotice}=await load('company');
+const {CurrentMemberships,orgNotice,reachNotice,trailOnly,ROLES}=await load('company');
 const {onboarding}=await load('overview');
 const company={id:uuid(1),membership_id:uuid(2),name:'Synthetic'};
 async function context(fields){
@@ -72,4 +72,22 @@ test('Manager summary keeps only open work, orders by actual start and preserves
  assert.equal(items[0].id,'cancelled');
  assert.equal(view.target,'');
  assert.deepEqual(onboarding(empty,empty,empty).agenda,[]);
+});
+
+test('only who reads nothing but the trail gets the first screen of the auditor', () => {
+  const of = (permissions, scoped) => ({ permissions, ...(scoped && { scoped }) });
+  assert.equal(trailOnly(of(['audit.event.read'])), true);
+  assert.equal(trailOnly(of(['audit.event.read'], [])), true);
+  // The second role of a manager, a driver, a data manager and a unit supervisor.
+  for (const other of [undefined, of([]), of([], ['audit.event.read']), of(['audit.event.read', 'org.settings.read']),
+    of(['audit.event.read', 'exp.expense.read']), of(['data.usage.read', 'audit.event.read']),
+    of(['audit.event.read'], ['fleet.asset.read'])]) assert.equal(trailOnly(other), false);
+  assert.match(ROLES.AUDITOR, /vê só o registro das alterações/);
+});
+
+test('a role that opens nothing with its reach says so on the first screen', () => {
+  // An auditor of one unit: the trail is read only over the whole company.
+  assert.match(reachNotice({ permissions: [] }), /não abre registros neste painel/);
+  assert.match(reachNotice({ permissions: [], scoped: ['trip.trip.read'] }), /uma parte da empresa/);
+  for (const other of [undefined, {}, { permissions: ['audit.event.read'] }]) assert.equal(reachNotice(other), '');
 });

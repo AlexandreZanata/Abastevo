@@ -31,7 +31,7 @@ func TestAssetTenuresThroughComposedCompanyHTTP(t *testing.T) {
 		matrixAssign(t, fx, p, role, scope, "ACTIVE")
 		return p
 	}
-	manager, auditor, finance := person("FLEET_MANAGER", "ORG"), person("AUDITOR", "ORG"), person("FINANCE", "ORG")
+	manager, reader, finance, auditor := person("FLEET_MANAGER", "ORG"), person("APPROVER", "ORG"), person("FINANCE", "ORG"), person("AUDITOR", "ORG")
 	org := fx.scope.OrgID().String()
 	base := "/v1/orgs/" + org
 	root := base + "/fleet/assets/" + x.vehicle.AssetID + "/tenures"
@@ -94,28 +94,29 @@ func TestAssetTenuresThroughComposedCompanyHTTP(t *testing.T) {
 	started := call(manager, root+"/change", bought, 201, "")["starts_at"]
 
 	// AC2 and AC4: periods touch; the reader sees the name, never the document.
-	got := periods(auditor)
+	got := periods(reader)
 	if len(got) != 2 || got[0].(map[string]any)["kind"] != "OWNED" || got[0].(map[string]any)["ends_at"] != nil || got[0].(map[string]any)["supplier_name"] != nil {
 		t.Fatal("current period", got)
 	}
 	if v := got[1].(map[string]any); v["tenure_id"] != first || v["kind"] != "RENTED" || v["ends_at"] != started || v["starts_at"] != at(-48*time.Hour) || v["supplier_id"] != lessor || v["supplier_name"] != "Locadora Sul" || v["contract_reference"] != "12/2026" || v["expected_end"] != rent["expected_end"] || len(v) != 9 {
 		t.Fatal("previous period", v)
 	}
-	page := call(auditor, root+"/list", map[string]any{"limit": 1}, 200, "")
-	rest := call(auditor, root+"/list", map[string]any{"limit": 1, "cursor": page["next_cursor"]}, 200, "")
+	page := call(reader, root+"/list", map[string]any{"limit": 1}, 200, "")
+	rest := call(reader, root+"/list", map[string]any{"limit": 1, "cursor": page["next_cursor"]}, 200, "")
 	if v := rest["items"].([]any); len(v) != 1 || v[0].(map[string]any)["tenure_id"] != first || rest["next_cursor"] != "" {
 		t.Fatal("second page", rest)
 	}
-	call(auditor, root+"/list", map[string]any{"limit": 2, "cursor": page["next_cursor"]}, 400, "MALFORMED")
+	call(reader, root+"/list", map[string]any{"limit": 2, "cursor": page["next_cursor"]}, 400, "MALFORMED")
 
 	// An archived supplier stays on the history and leaves the choices.
 	call(owner, base+"/fleet/suppliers/"+lessor+"/archive", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1}, 200, "")
 	call(manager, root+"/change", command(map[string]any{"kind": "LOANED", "supplier_id": lessor, "expected_tenure_id": bought["operation_id"]}), 422, "VALIDATION_FAILED")
-	if got := periods(auditor); len(got) != 2 || got[1].(map[string]any)["supplier_name"] != "Locadora Sul" {
+	if got := periods(reader); len(got) != 2 || got[1].(map[string]any)["supplier_name"] != "Locadora Sul" {
 		t.Fatal("history lost its counterpart", got)
 	}
 
-	for _, p := range []matrixPerson{auditor, finance} {
+	matrixCall(t, fx, router, auditor, root+"/list", map[string]any{}, 403, "FORBIDDEN", "fleet.asset.read", nil)
+	for _, p := range []matrixPerson{reader, finance, auditor} {
 		matrixCall(t, fx, router, p, root+"/change", command(map[string]any{"kind": "OWNED"}), 403, "FORBIDDEN", "fleet.asset.manage", nil)
 	}
 	for _, path := range []string{"/change", "/list"} {

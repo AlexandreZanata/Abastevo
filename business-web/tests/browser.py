@@ -956,29 +956,29 @@ def setup_checks(browser, origin, dsn):
             connection.execute("UPDATE org_memberships SET state='ACTIVE',revision=revision+1 WHERE org_id=%s AND id=%s", (org_a, member))
         return member
 
-    auditor, driver = create_account("setupreader"), create_account("setupdriver")
-    auditor_id = auditor.get("account_id") or auditor.get("account", {}).get("account_id")
+    reader, driver = create_account("setupreader"), create_account("setupdriver")
+    reader_id = reader.get("account_id") or reader.get("account", {}).get("account_id")
     driver_id = driver.get("account_id") or driver.get("account", {}).get("account_id")
-    assert auditor_id and driver_id, "Synthetic account response lacks account binding"
-    auditor_member = named_member(auditor_id, "Pessoa sintética de consulta", "AUDITOR")
+    assert reader_id and driver_id, "Synthetic account response lacks account binding"
+    reader_member = named_member(reader_id, "Pessoa sintética de consulta", "APPROVER")
     driver_member = named_member(driver_id, "Pessoa sintética substituta", "DRIVER")
     page.locator("#setup-refresh").click()
     expect(page.locator("#setup-panel")).to_have_attribute("aria-busy", "false")
     page.locator("#setup-members-load").click()
-    expect(page.locator("#setup-billing-primary option[value='" + auditor_member + "']")).to_have_count(1)
+    expect(page.locator("#setup-billing-primary option[value='" + reader_member + "']")).to_have_count(1)
     expected_values = deepcopy(read(org_a)["values"])
     expected_values.update(time_zone="America/Sao_Paulo")
     expected_values["policies"].update(intake_window_days=7, invitation_validity_days=14, require_invitation_confirmation=True)
     for responsibility in ["review_fallback", "platform_notices", "data_protection", "billing"]:
-        expected_values["responsibilities"][responsibility] = {"primary": auditor_member, "substitute": driver_member}
-        page.locator("#setup-" + responsibility + "-primary").select_option(auditor_member)
+        expected_values["responsibilities"][responsibility] = {"primary": reader_member, "substitute": driver_member}
+        page.locator("#setup-" + responsibility + "-primary").select_option(reader_member)
         page.locator("#setup-" + responsibility + "-substitute").select_option(driver_member)
     page.locator("#setup-billing-primary").focus()
     page.keyboard.press("Home")
     page.keyboard.press("ArrowDown")
     assert page.evaluate("document.activeElement.id") == "setup-billing-primary", "Named choice stole keyboard focus"
     assert page.url.endswith("/empresas/organizacoes/" + org_a + "/configuracao/"), "Named choice changed organization"
-    page.locator("#setup-billing-primary").select_option(auditor_member)
+    page.locator("#setup-billing-primary").select_option(reader_member)
     page.locator("#setup-settings-time-zone").select_option("America/Sao_Paulo")
     for field, value in {"setup-intake-days": "7", "setup-invitation-days": "14"}.items():
         page.locator("#" + field).fill(value)
@@ -1005,7 +1005,7 @@ def setup_checks(browser, origin, dsn):
     assert settings_responses[-1].get("replayed") is True
     assert read(org_a)["values"] == expected_values, "One or more current settings fields were lost or changed"
     assert database_value("SELECT jsonb_agg(to_jsonb(r) ORDER BY id)::text FROM org_role_assignments r WHERE org_id=%s", (org_a,)) == role_state, "Naming responsibilities granted or changed authority"
-    assert auditor_member not in page.locator("body").inner_text() and driver_member not in page.locator("body").inner_text(), "Picker exposed editable membership UUIDs"
+    assert reader_member not in page.locator("body").inner_text() and driver_member not in page.locator("body").inner_text(), "Picker exposed editable membership UUIDs"
     page.unroute("**/v1/orgs/" + org_a + "/settings/change", settings_reply)
     page.locator("#setup-history-load").click()
     expect(page.locator("#setup-history-list").get_by_role("button").first).to_be_visible()
@@ -1043,7 +1043,7 @@ def setup_checks(browser, origin, dsn):
     expect(page.locator("#setup-detail")).to_be_visible()
     expect(page.locator("#setup-intake-days")).to_have_value("15")
     expect(page.locator("#setup-reason")).to_have_value("")
-    assert page.locator("#setup-billing-primary option[value='" + auditor_member + "']").count() == 0, "Organization A's named choices reached B"
+    assert page.locator("#setup-billing-primary option[value='" + reader_member + "']").count() == 0, "Organization A's named choices reached B"
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_a + "/configuracao/")
     expect(page.locator("#setup-organization-name")).to_have_text(name_a)
     expect(page.locator("#setup-intake-days")).to_have_value("9")
@@ -1061,7 +1061,7 @@ def setup_checks(browser, origin, dsn):
     expect(page.locator("#setup-name")).to_have_value("")
     expect(page.locator("#setup-reason")).to_have_value("")
     no_private_storage()
-    sign_in(auditor["account_key"])
+    sign_in(reader["account_key"])
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_a + "/configuracao/")
     expect(page.locator("#setup-organization-name")).to_have_text(name_a)
     assert page.locator("#setup-save").is_hidden() or page.locator("#setup-save").is_disabled(), "Read-only member received write controls"

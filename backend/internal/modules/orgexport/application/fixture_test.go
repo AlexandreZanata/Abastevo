@@ -97,6 +97,7 @@ func decision(t *testing.T, action app.Action) (context.Context, kernel.OrgScope
 type rowsFormat struct {
 	kind   string
 	read   permissions.Permission
+	second permissions.Permission
 	limits domain.Limits
 	block  chan struct{}
 	err    error
@@ -106,6 +107,9 @@ type rowsFormat struct {
 
 func (f *rowsFormat) Kind() string                           { return f.kind }
 func (f *rowsFormat) ReadPermission() permissions.Permission { return f.read }
+func (f *rowsFormat) SecondPermission() permissions.Permission {
+	return f.second
+}
 func (*rowsFormat) MediaType() string {
 	return "text/csv"
 }
