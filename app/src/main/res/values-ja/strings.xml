@@ -98,7 +98,6 @@
     <string name="master_explore_scenario_pending">完全なシナリオには選択した場所の料金と構成要素が必要です。このビルドは事業者料金を捏造しません。解釈は表示したままです。</string>
     <string name="master_explore_alternatives">もしかして:</string>
     <string name="master_explore_results">結果</string>
-    <string name="master_explore_revision">リビジョン %1$s</string>
     <string name="master_explore_empty">まだ結果がありません。上で質問してください。</string>
     <string name="master_explore_more">さらに表示</string>
     <string name="master_explore_open_official">公式記録を開く</string>

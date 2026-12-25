@@ -98,7 +98,6 @@
     <string name="master_explore_scenario_pending">Ein vollständiges Szenario braucht Tarif und Komponenten des gewählten Ortes. Diese Version erfindet keinen Anbietertarif; die Interpretation bleibt sichtbar.</string>
     <string name="master_explore_alternatives">Meinten Sie:</string>
     <string name="master_explore_results">Ergebnisse</string>
-    <string name="master_explore_revision">Revision %1$s</string>
     <string name="master_explore_empty">Noch keine Ergebnisse. Stellen Sie oben eine Frage.</string>
     <string name="master_explore_more">Mehr anzeigen</string>
     <string name="master_explore_open_official">Offizielle Datensätze öffnen</string>

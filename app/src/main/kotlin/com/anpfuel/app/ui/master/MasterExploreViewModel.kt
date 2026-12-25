@@ -1,12 +1,20 @@
 package com.anpfuel.app.ui.master
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.app.R
+import com.anpfuel.app.mapper.FuelProductI18n
+import com.anpfuel.app.ui.master.QuestionText.Label
+import com.anpfuel.app.ui.master.QuestionText.Name
 import com.anpfuel.application.usecase.network.ObserveNetworkConnectivityUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
 import com.anpfuel.application.usecase.ranking.GetPriceRankingUseCase
+import com.anpfuel.data.mapper.WireFuelMapper
 import com.anpfuel.domain.exploration.ChargingPlaceQuery
+import com.anpfuel.domain.exploration.Condition
 import com.anpfuel.domain.exploration.EnergyPriceQuery
+import com.anpfuel.domain.exploration.Geography
 import com.anpfuel.domain.exploration.InterpretationState
 import com.anpfuel.domain.exploration.MasterQuestions
 import com.anpfuel.domain.exploration.OfficialQuery
@@ -18,6 +26,7 @@ import com.anpfuel.domain.repository.RankingArea
 import com.anpfuel.domain.repository.RankingPage
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.Propulsion
+import com.anpfuel.domain.valueobject.SurveyWeek
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.math.RoundingMode
 import java.time.Instant
@@ -29,17 +38,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** One human-readable interpretation line plus its machine kind. */
+/** A text of the app, or a name that reads the same in every language. */
+sealed interface QuestionText {
+    data class Label(@StringRes val id: Int) : QuestionText
+    data class Name(val value: String) : QuestionText
+}
+
+/** How the question was understood, in the words of the driver. The texts of one line are shown side by side. */
 data class InterpretationView(
-    val kind: String,
-    val lines: List<String>,
-    val state: String,
-    val reason: String,
+    val title: QuestionText,
+    val lines: List<List<QuestionText>>,
+    @StringRes val note: Int? = null,
+    /** The survey behind the prices, once the answer names it. */
+    val survey: SurveyWeek? = null,
 )
 
 /** One tappable alternative that adopts a concrete typed query. */
 data class AlternativeView(
-    val label: String,
+    val label: List<QuestionText>,
     val index: Int,
 )
 
@@ -68,8 +84,8 @@ data class MasterExploreUiState(
     val rows: List<RankingRowView> = emptyList(),
     val hasMore: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val revisionId: String? = null,
     val coverageNote: String? = null,
+    /** A search ran and brought nothing. */
     val empty: Boolean = false,
     val route: String? = null,
     val chargingVehicleId: String? = null,
@@ -78,7 +94,9 @@ data class MasterExploreUiState(
     val energyExecutionPending: Boolean = false,
     val scenarioExecutionPending: Boolean = false,
     val isOffline: Boolean = false,
-    val error: String? = null,
+    /** Why the question cannot be answered: asking it again would not help. */
+    @StringRes val refusal: Int? = null,
+    @StringRes val error: Int? = null,
 )
 
 /**
@@ -114,11 +132,11 @@ class MasterExploreViewModel @Inject constructor(
     }
 
     fun onQuestionChanged(value: String) {
-        _uiState.update { it.copy(question = value, error = null) }
+        _uiState.update { it.copy(question = value, refusal = null, error = null) }
     }
 
     fun askSuggestion(question: String) {
-        _uiState.update { it.copy(question = question, error = null) }
+        _uiState.update { it.copy(question = question, refusal = null, error = null) }
         ask()
     }
 
@@ -129,8 +147,7 @@ class MasterExploreViewModel @Inject constructor(
         // only a successful ask replaces context.
         _uiState.update {
             it.copy(
-                isLoading = true, error = null, lastQuestion = question,
-                revisionId = null, coverageNote = null,
+                isLoading = true, refusal = null, error = null, lastQuestion = question, coverageNote = null,
             )
         }
         adopted = null
@@ -138,9 +155,9 @@ class MasterExploreViewModel @Inject constructor(
             runCatching {
                 val now = Instant.now()
                 val result = MasterQuestions.interpret(question, now)
-                applyInterpretation(result.query, result.state.name, result.reason, result.alternatives, null)
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoading = false, error = error.message ?: error.javaClass.simpleName) }
+                applyInterpretation(result.query, result.state.name, result.alternatives, null)
+            }.onFailure {
+                _uiState.update { it.copy(isLoading = false, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
@@ -149,29 +166,32 @@ class MasterExploreViewModel @Inject constructor(
         val pending = pendingAlternatives ?: return
         val chosen = pending.getOrNull(index) ?: return
         adopted = chosen
+        _uiState.update { it.copy(isLoading = true, refusal = null, error = null) }
         viewModelScope.launch {
             runCatching {
-                applyInterpretation(chosen, InterpretationState.RESOLVED.name, "", emptyList(), null)
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoading = false, error = error.message ?: error.javaClass.simpleName) }
+                applyInterpretation(chosen, InterpretationState.RESOLVED.name, emptyList(), null)
+            }.onFailure {
+                _uiState.update { it.copy(isLoading = false, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
 
     private var pendingAlternatives: List<Any>? = null
 
-    private suspend fun applyInterpretation(query: Any?, state: String, reason: String, alternatives: List<Any>, cursor: String?) {
+    private suspend fun applyInterpretation(query: Any?, state: String, alternatives: List<Any>, cursor: String?) {
         pendingAlternatives = if (state == InterpretationState.NEEDS_CHOICE.name) alternatives else null
         when (state) {
             InterpretationState.UNSUPPORTED.name -> {
                 // Refusals keep every held row and route: only the reason surfaces.
-                _uiState.update { it.copy(error = reason) }
+                _uiState.update { it.copy(isLoading = false, refusal = R.string.master_explore_unsupported) }
                 return
             }
             InterpretationState.NEEDS_CHOICE.name -> {
                 _uiState.update { it.copy(
+                    isLoading = false,
+                    empty = false,
                     interpretation = query?.let { describe(it) },
-                    alternatives = alternatives.mapIndexed { index, alternative -> AlternativeView(labelOf(alternative), index) },
+                    alternatives = labels(alternatives).mapIndexed { index, label -> AlternativeView(label, index) },
                     error = null,
                 ) }
                 return
@@ -184,6 +204,7 @@ class MasterExploreViewModel @Inject constructor(
                 interpretation = view,
                 alternatives = emptyList(),
                 rows = emptyList(),
+                empty = false,
                 route = null,
                 chargingVehicleId = null,
                 chargingVehicleChoices = emptyList(),
@@ -194,8 +215,6 @@ class MasterExploreViewModel @Inject constructor(
             )
         }
         when {
-            state == InterpretationState.NEEDS_CHOICE.name -> _uiState.update { it.copy(isLoading = false) }
-            state == InterpretationState.UNSUPPORTED.name -> _uiState.update { it.copy(isLoading = false) }
             query is PriceQuery -> executeRanking(query, cursor)
             query is OfficialQuery -> _uiState.update { it.copy(isLoading = false, route = "OFFICIAL") }
             query is ChargingPlaceQuery -> openCharging(query)
@@ -245,6 +264,11 @@ class MasterExploreViewModel @Inject constructor(
     }
 
     private suspend fun executeRanking(query: PriceQuery, cursor: String?) {
+        if (query.condition.kind != "STANDARD") {
+            // The survey has one price per station: no ranking by payment exists.
+            _uiState.update { it.copy(isLoading = false, refusal = R.string.master_explore_unsupported) }
+            return
+        }
         lastPriceQuery = query
         try {
             val page = ranking(query, cursor)
@@ -252,16 +276,16 @@ class MasterExploreViewModel @Inject constructor(
             val rows = rows(query, page)
             _uiState.update {
                 it.copy(
-                    isLoading = false, rows = rows, revisionId = page.revisionId,
-                    coverageNote = page.generatedAt, empty = rows.isEmpty(),
-                    hasMore = page.nextCursor != null,
+                    isLoading = false, rows = rows, coverageNote = page.generatedAt, empty = rows.isEmpty(),
+                    interpretation = it.interpretation?.copy(survey = survey(page)), hasMore = page.nextCursor != null,
                 )
             }
         } catch (e: Exception) {
             if (e is PremiumValidationException) {
-                _uiState.update { it.copy(isLoading = false, error = e.code) }
+                // The only refusal before the wire: a city that the catalog does not have.
+                _uiState.update { it.copy(isLoading = false, refusal = R.string.road_city_not_found) }
             } else {
-                _uiState.update { it.copy(isLoading = false, isOffline = true, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, isOffline = true, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
@@ -277,8 +301,8 @@ class MasterExploreViewModel @Inject constructor(
                 lastCursor = page.nextCursor
                 val more = rows(query, page)
                 _uiState.update { it.copy(isLoadingMore = false, rows = it.rows + more, hasMore = page.nextCursor != null) }
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoadingMore = false, error = error.message ?: error.javaClass.simpleName) }
+            }.onFailure {
+                _uiState.update { it.copy(isLoadingMore = false, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
@@ -314,56 +338,113 @@ class MasterExploreViewModel @Inject constructor(
         _uiState.update { it.copy(error = null) }
     }
 
-    private fun describe(query: Any): InterpretationView = when (query) {
+    private fun survey(page: RankingPage): SurveyWeek? = runCatching {
+        SurveyWeek.fromIsoDates(requireNotNull(page.surveyWeekStart), requireNotNull(page.surveyWeekEnd))
+    }.getOrNull()
+
+    private suspend fun describe(query: Any): InterpretationView? = when (query) {
         is PriceQuery -> InterpretationView(
-            kind = query.kind,
-            lines = listOf(
-                query.product.fuel, query.product.unit,
-                query.condition.kind.ifEmpty { "STANDARD" },
-                query.geography.level + query.geography.uf.takeIf { it.isNotEmpty() }?.let { " $it" }.orEmpty(),
-                query.metric.kind + "/" + query.metric.groupBy,
-                query.page.limit.toString(),
-            ),
-            state = InterpretationState.RESOLVED.name,
-            reason = "",
+            title = fuel(query),
+            lines = lines(listOf(place(query.geography)), listOf(measure(query), order(query.metric.sort)), payment(query.condition)),
         )
         is OfficialQuery -> InterpretationView(
-            kind = query.kind,
-            lines = query.sources + query.recordKinds + query.status.kind,
-            state = InterpretationState.RESOLVED.name,
-            reason = "",
+            title = records(query),
+            lines = lines(listOf(place(query.geography))),
+            note = R.string.occurrence_no_guilt,
         )
         is ChargingPlaceQuery -> InterpretationView(
-            kind = query.kind,
-            lines = listOf(
-                query.profile,
-                query.connector.ifEmpty { "any connector" },
-                (query.current.ifEmpty { "any current" }),
-            ),
-            state = InterpretationState.RESOLVED.name,
-            reason = "",
+            title = Label(R.string.map_filter_charging),
+            lines = lines(plug(query), listOf(place(query.geography))),
         )
         is EnergyPriceQuery -> InterpretationView(
-            kind = query.kind,
-            lines = listOf(query.profile, query.sort),
-            state = InterpretationState.RESOLVED.name,
-            reason = "",
+            title = Label(R.string.master_explore_charging_price),
+            lines = lines(listOf(place(query.geography)), listOf(order(query.sort)), payment(query.condition)),
         )
         is ScenarioCostQuery -> InterpretationView(
-            kind = query.kind,
-            lines = query.dimensions.sorted() + "missing:" + query.missing.sorted().joinToString(","),
-            state = InterpretationState.RESOLVED.name,
-            reason = "",
+            title = Label(R.string.master_explore_charging_cost),
+            lines = lines(parts(query), listOf(place(query.geography)), payment(query.condition)),
         )
-        else -> InterpretationView(kind = "UNKNOWN", lines = emptyList(), state = InterpretationState.UNSUPPORTED.name, reason = "unknown")
+        else -> null
     }
 
-    private fun labelOf(alternative: Any): String = when (alternative) {
-        is PriceQuery -> alternative.product.fuel + " " + alternative.metric.kind
-        is OfficialQuery -> alternative.sources.joinToString(",")
-        is ChargingPlaceQuery -> alternative.connector.ifEmpty { "any connector" }
-        is EnergyPriceQuery -> "energy price " + alternative.sort
-        is ScenarioCostQuery -> alternative.dimensions.sorted().joinToString("+")
-        else -> alternative.toString()
+    /** One text per choice, with what makes it different from the others. */
+    private fun labels(alternatives: List<Any>): List<List<QuestionText>> {
+        val fuels = alternatives.filterIsInstance<PriceQuery>().distinctBy { it.product }
+        return alternatives.map {
+            when (it) {
+                is PriceQuery -> listOf(if (fuels.size > 1) fuel(it) else measure(it))
+                is OfficialQuery -> listOf(records(it))
+                is ChargingPlaceQuery -> plug(it)
+                is EnergyPriceQuery -> listOf(Label(R.string.master_explore_charging_price))
+                is ScenarioCostQuery -> parts(it)
+                else -> emptyList()
+            }
+        }
     }
+
+    private fun lines(vararg lines: List<QuestionText>): List<List<QuestionText>> = lines.filter { it.isNotEmpty() }
+
+    private fun fuel(query: PriceQuery): QuestionText =
+        Label(FuelProductI18n.toStringRes(WireFuelMapper.fromWire(query.product.fuel).getOrThrow()))
+
+    private fun measure(query: PriceQuery): QuestionText = Label(
+        when (query.metric.groupBy) {
+            "STATE" -> R.string.master_explore_mean_state
+            "MUNICIPALITY" -> R.string.master_explore_mean_city
+            else -> R.string.master_explore_price_station
+        },
+    )
+
+    private fun order(sort: String): QuestionText =
+        Label(if (sort == "ASC") R.string.home_filter_lowest else R.string.home_filter_highest)
+
+    /** Nothing for the standard price, which is what everybody expects. */
+    private fun payment(condition: Condition): List<QuestionText> = listOfNotNull(
+        when (condition.kind) {
+            "CASH" -> Label(R.string.map_sheet_condition_cash)
+            "APP" -> Label(R.string.map_sheet_condition_app)
+            "DEBIT" -> Label(R.string.enterprise_fuelings_payment_debit)
+            "CREDIT" -> Label(R.string.enterprise_fuelings_payment_credit)
+            else -> null
+        },
+    )
+
+    private fun records(query: OfficialQuery): QuestionText = Label(
+        when (query.sources.single()) {
+            "pmqc" -> R.string.master_explore_quality
+            "sanctions" -> R.string.master_explore_infractions
+            else -> R.string.master_explore_inspections
+        },
+    )
+
+    private fun plug(query: ChargingPlaceQuery): List<QuestionText> = listOfNotNull(
+        when (query.connector) {
+            "CCS2" -> Name("CCS 2")
+            "TYPE2" -> Name("Type 2")
+            "CHADEMO" -> Name("CHAdeMO")
+            else -> query.connector.ifEmpty { null }?.let(::Name)
+        },
+        when (query.current) {
+            "AC" -> Label(R.string.master_explore_current_ac)
+            "DC" -> Label(R.string.master_explore_current_dc)
+            else -> null
+        },
+    )
+
+    private fun parts(query: ScenarioCostQuery): List<QuestionText> = listOf(
+        "ENERGY_WH" to R.string.master_explore_energy,
+        "CHARGING_SECOND" to R.string.master_explore_charging_time,
+        "PARKING_SECOND" to R.string.enterprise_expenses_category_parking,
+        "SESSION" to R.string.master_explore_session_fee,
+    ).filter { (part, _) -> part in query.dimensions }.map { (_, text) -> Label(text) }
+
+    private suspend fun place(area: Geography): QuestionText = when (area.level) {
+        "MUNICIPALITY" -> Name(city(area.municipality))
+        else -> BrazilianState.fromAbbreviation(area.uf)?.let { Name(it.displayName) } ?: Label(R.string.drivers_brazil)
+    }
+
+    /** The name in the catalog. One that it lacks, or that several states share, stays as typed; the ranking refuses both. */
+    private suspend fun city(typed: String): String =
+        BrazilianState.entries.mapNotNull { catalog.findCatalogEntry(it, typed) }.singleOrNull()
+            ?.let { "${it.municipality} · ${it.state.abbreviation}" } ?: typed.uppercase()
 }

@@ -98,7 +98,6 @@
     <string name="master_explore_scenario_pending">Для полного сценария нужны тариф и компоненты выбранного места. Эта сборка не выдумывает тариф оператора; интерпретация остаётся видимой.</string>
     <string name="master_explore_alternatives">Вы имели в виду:</string>
     <string name="master_explore_results">Результаты</string>
-    <string name="master_explore_revision">Ревизия %1$s</string>
     <string name="master_explore_empty">Пока нет результатов. Задайте вопрос выше.</string>
     <string name="master_explore_more">Показать ещё</string>
     <string name="master_explore_open_official">Открыть официальные записи</string>

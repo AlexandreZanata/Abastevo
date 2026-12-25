@@ -129,13 +129,17 @@ public struct MasterFaqSheetView: View {
                 }
             }
         case .energy:
-            PageSection { Text(String(localized: "android.master_explore_energy_pending")) }
+            PageSection(String(localized: "android.master_explore_charging_price")) {
+                Text(String(localized: "android.master_explore_energy_pending"))
+            }
         case .scenario:
-            PageSection { Text(String(localized: "android.master_explore_scenario_pending")) }
+            PageSection(String(localized: "android.master_explore_charging_cost")) {
+                Text(String(localized: "android.master_explore_scenario_pending"))
+            }
         case .costChoice:
             PageSection(String(localized: "android.master_explore_alternatives")) {
-                Button(String(localized: "ev.trip.energy")) { adopt(.energy) }
-                Button(String(localized: "ev.catalog.dc")) { adopt(.charging(nil, .dc, false)) }
+                Button(String(localized: "android.master_explore_charging_price")) { adopt(.energy) }
+                Button(String(localized: "android.master_explore_current_dc")) { adopt(.charging(nil, .dc, false)) }
             }
         case .componentChoice:
             PageSection(String(localized: "android.master_explore_alternatives")) {
@@ -283,7 +287,10 @@ public struct MasterFaqSheetView: View {
     ) -> some View {
         PageSection(String(localized: "android.charging_explore_connector_label")) {
             Text(vehicle.chargeConnector?.label ?? ChargingConnector.unknown.label)
-            if let current { Text(current == .ac ? String(localized: "ev.catalog.ac") : String(localized: "ev.catalog.dc")) }
+            if let current {
+                Text(current == .ac ? String(localized: "android.master_explore_current_ac")
+                                    : String(localized: "android.master_explore_current_dc"))
+            }
             if publicOnly { Text(String(localized: "android.charging_explore_public_only")) }
             if connector != nil {
                 Text(String(localized: "questions.connectorMismatch"))
@@ -383,7 +390,7 @@ private struct ExplorePriceResults: View {
                 StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
             }
             PageSection {
-                Text(query.fuel.localizedName + " · " + query.fuel.shortUnitLabel).font(.titleMedium)
+                Text(query.fuel.localizedName).font(.titleMedium)
                 Text(query.city?.displayTitle ?? query.state?.fullName ?? String(localized: "region.brazil"))
                 Text(query.metric.title + " · " + (query.ascending ? String(localized: "android.home_filter_lowest")
                                                     : String(localized: "android.home_filter_highest")))
@@ -470,8 +477,6 @@ private struct ExplorePriceResults: View {
     private func coverage(_ result: ExploreRanking) -> some View {
         let counts = result.coverage
         Text(String(localized: "questions.sample")).font(.bodySmall)
-        Text(String(localized: "android.master_explore_revision", defaultValue: "Revision \(result.source.revisionId)"))
-            .font(.bodySmall).textSelection(.enabled)
         LabeledContent(String(localized: "android.map_published"), value: timestamp(result.source.publishedAt))
         LabeledContent(String(localized: "driver.server.generated"), value: timestamp(result.generatedAt))
         LabeledContent(String(localized: "account.export.price_observations"), value: counts.sourceObservations.formatted())
@@ -563,10 +568,6 @@ private struct ExploreSanctionResults: View {
                 Text(String(localized: "questions.snapshots"))
                 Text(String(localized: "android.occurrence_no_guilt")).font(.bodySmall)
                 if let results {
-                    if let revision = results.lease.revisionId {
-                        Text(String(localized: "android.master_explore_revision", defaultValue: "Revision \(revision)"))
-                            .font(.bodySmall)
-                    }
                     if results.stale { Text(String(localized: "android.occurrence_stale")) }
                     if !results.lease.available {
                         Text(String(localized: "android.occurrence_unavailable"))

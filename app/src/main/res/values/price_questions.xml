@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">Observed price at a station</string>
+    <string name="master_explore_mean_state">Average by state</string>
+    <string name="master_explore_mean_city">Average by municipality</string>
+    <string name="master_explore_survey_note">ANP weekly survey · Standard prices. Prices may have changed since collection.</string>
+    <string name="master_explore_inspections">ANP inspections</string>
+    <string name="master_explore_quality">Fuel quality tests</string>
+    <string name="master_explore_infractions">Reported infractions</string>
+    <string name="master_explore_energy">Energy</string>
+    <string name="master_explore_current_ac">Alternating current (AC)</string>
+    <string name="master_explore_current_dc">Direct current (DC)</string>
+    <string name="master_explore_charging_price">Charging price</string>
+    <string name="master_explore_charging_cost">Total charging cost</string>
+    <string name="master_explore_charging_time">Charging time</string>
+    <string name="master_explore_session_fee">Session fee</string>
+    <string name="master_explore_suggestion_high">Highest observed gasoline price</string>
+    <string name="master_explore_suggestion_state">Highest average for ethanol by state</string>
+    <string name="master_explore_suggestion_low">Lowest observed S10 diesel price</string>
+    <string name="master_explore_unsupported">This request is unsupported. Try a suggestion.</string>
+</resources>

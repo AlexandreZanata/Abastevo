@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">Prix relevé en station</string>
+    <string name="master_explore_mean_state">Moyenne par État</string>
+    <string name="master_explore_mean_city">Moyenne par commune</string>
+    <string name="master_explore_survey_note">Relevé hebdomadaire de l’ANP · Prix standard. Les prix peuvent avoir changé depuis le relevé.</string>
+    <string name="master_explore_inspections">Contrôles de l’ANP</string>
+    <string name="master_explore_quality">Analyses de la qualité du carburant</string>
+    <string name="master_explore_infractions">Infractions signalées</string>
+    <string name="master_explore_energy">Énergie</string>
+    <string name="master_explore_current_ac">Courant alternatif (CA)</string>
+    <string name="master_explore_current_dc">Courant continu (CC)</string>
+    <string name="master_explore_charging_price">Prix de la recharge</string>
+    <string name="master_explore_charging_cost">Coût total de la recharge</string>
+    <string name="master_explore_charging_time">Temps de recharge</string>
+    <string name="master_explore_session_fee">Frais par session</string>
+    <string name="master_explore_suggestion_high">Prix le plus élevé relevé pour l’essence ordinaire</string>
+    <string name="master_explore_suggestion_state">Moyenne la plus élevée de l’éthanol par État</string>
+    <string name="master_explore_suggestion_low">Prix le plus bas relevé pour le gazole S10</string>
+    <string name="master_explore_unsupported">Cette recherche est indisponible. Choisissez une suggestion.</string>
+</resources>
