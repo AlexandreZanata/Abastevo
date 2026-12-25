@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -380,8 +381,8 @@ func TestFinalCleanupBoundedBatchesAuditAndIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := strings.Split(strings.Split(string(raw), "-- name: NextFinalOutputCleanup :one\n")[1], ";\n")[0]
-	query = strings.ReplaceAll(strings.ReplaceAll(query, "@at", "$1"), "@due_cutoff", "$2")
-	rows, err := pool.Query(ctx, "EXPLAIN (ANALYZE, BUFFERS) "+query, time.Now(), time.Now())
+	query = strings.NewReplacer("@at", "$1", "@due_cutoff", "$2", "@skipped", "$3").Replace(query)
+	rows, err := pool.Query(ctx, "EXPLAIN (ANALYZE, BUFFERS) "+query, time.Now(), time.Now(), []string{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,6 +417,54 @@ func TestFinalCleanupBoundedBatchesAuditAndIndex(t *testing.T) {
 	overdue, err = s.OverdueFinals(ctx, time.Now().Add(-app.CopyRetention), 100)
 	if err != nil || len(overdue) != 0 {
 		t.Fatal(overdue, err)
+	}
+}
+
+// A copy that another session holds waits for the next pass. The copies behind
+// it do not.
+func TestFinalCleanupPassesOverABusyKey(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	sess, _ := finalVerifyingFixture(t, s)
+	if _, err := pool.Exec(ctx, `INSERT INTO evidence_final_outputs(final_key,session_id,sanitized_sha256,state,deadline_at)
+ SELECT 'f/due-'||n,$1,'','PENDING',now()-interval '1 hour'+n*interval '1 minute' FROM generate_series(1,3) n`, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE evidence_sessions SET status='EXPIRED',quarantine_deleted_at=now() WHERE id=$1`, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	for name, owner := range map[string]string{"scheduled pass": "", "erasure of the owner": sess.ContributorRef} {
+		if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET state='PENDING',purged_at=NULL`); err != nil {
+			t.Fatal(err)
+		}
+		holder, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := evidence.New(holder).LockFinalOutputKey(ctx, "f/due-1"); err != nil {
+			t.Fatal(err)
+		}
+		var deleted []string
+		pass := func() app.FinalCleanupReport {
+			t.Helper()
+			rep, err := s.reconcileFinalOutputs(ctx, owner, time.Now(), 100, func(_ context.Context, key string) error {
+				deleted = append(deleted, key)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(name, err)
+			}
+			return rep
+		}
+		if rep := pass(); rep != (app.FinalCleanupReport{Checked: 2, Purged: 2, Skipped: 1}) || !slices.Equal(deleted, []string{"f/due-2", "f/due-3"}) {
+			t.Errorf("%s: a busy key held the pass: %+v, deleted %v", name, rep, deleted)
+		}
+		if err := holder.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if rep := pass(); rep.Purged != 1 || len(deleted) != 3 {
+			t.Errorf("%s: next pass: %+v, deleted %v", name, rep, deleted)
+		}
 	}
 }
 

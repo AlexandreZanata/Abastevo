@@ -1397,16 +1397,19 @@ WHERE f.state != 'PURGED'
  AND (f.lease_until IS NULL OR f.lease_until <= $1)
  AND (f.state IN ('WRITING','PURGING') OR f.attempts >= 5
       OR f.deadline_at <= $2 OR s.status IN ('EXPIRED','REJECTED'))
+ AND f.final_key != ALL($3::text[])
 ORDER BY COALESCE(f.lease_until,f.deadline_at),f.final_key LIMIT 1
 `
 
 type NextFinalOutputCleanupParams struct {
 	At        pgtype.Timestamptz `json:"at"`
 	DueCutoff pgtype.Timestamptz `json:"due_cutoff"`
+	Skipped   []string           `json:"skipped"`
 }
 
+// @skipped holds the keys that this pass already found in use, never NULL.
 func (q *Queries) NextFinalOutputCleanup(ctx context.Context, arg NextFinalOutputCleanupParams) (string, error) {
-	row := q.db.QueryRow(ctx, nextFinalOutputCleanup, arg.At, arg.DueCutoff)
+	row := q.db.QueryRow(ctx, nextFinalOutputCleanup, arg.At, arg.DueCutoff, arg.Skipped)
 	var final_key string
 	err := row.Scan(&final_key)
 	return final_key, err
@@ -1417,16 +1420,18 @@ SELECT f.final_key FROM evidence_final_outputs f
 JOIN evidence_sessions s ON s.id = f.session_id
 WHERE s.contributor_ref = $1 AND f.state != 'PURGED'
  AND (f.lease_until IS NULL OR f.lease_until <= $2)
+ AND f.final_key != ALL($3::text[])
 ORDER BY COALESCE(f.lease_until,f.deadline_at),f.final_key LIMIT 1
 `
 
 type NextOwnerFinalOutputCleanupParams struct {
 	ContributorRef string             `json:"contributor_ref"`
 	At             pgtype.Timestamptz `json:"at"`
+	Skipped        []string           `json:"skipped"`
 }
 
 func (q *Queries) NextOwnerFinalOutputCleanup(ctx context.Context, arg NextOwnerFinalOutputCleanupParams) (string, error) {
-	row := q.db.QueryRow(ctx, nextOwnerFinalOutputCleanup, arg.ContributorRef, arg.At)
+	row := q.db.QueryRow(ctx, nextOwnerFinalOutputCleanup, arg.ContributorRef, arg.At, arg.Skipped)
 	var final_key string
 	err := row.Scan(&final_key)
 	return final_key, err

@@ -381,6 +381,7 @@ FROM evidence_objects o JOIN evidence_sessions s ON s.id = o.session_id
 WHERE o.final_key = @final_key
 ON CONFLICT (final_key) DO NOTHING;
 
+-- @skipped holds the keys that this pass already found in use, never NULL.
 -- name: NextFinalOutputCleanup :one
 SELECT f.final_key FROM evidence_final_outputs f
 JOIN evidence_sessions s ON s.id = f.session_id
@@ -388,6 +389,7 @@ WHERE f.state != 'PURGED'
  AND (f.lease_until IS NULL OR f.lease_until <= @at)
  AND (f.state IN ('WRITING','PURGING') OR f.attempts >= 5
       OR f.deadline_at <= @due_cutoff OR s.status IN ('EXPIRED','REJECTED'))
+ AND f.final_key != ALL(@skipped::text[])
 ORDER BY COALESCE(f.lease_until,f.deadline_at),f.final_key LIMIT 1;
 
 -- name: NextOwnerFinalOutputCleanup :one
@@ -395,6 +397,7 @@ SELECT f.final_key FROM evidence_final_outputs f
 JOIN evidence_sessions s ON s.id = f.session_id
 WHERE s.contributor_ref = @contributor_ref AND f.state != 'PURGED'
  AND (f.lease_until IS NULL OR f.lease_until <= @at)
+ AND f.final_key != ALL(@skipped::text[])
 ORDER BY COALESCE(f.lease_until,f.deadline_at),f.final_key LIMIT 1;
 
 -- name: ClaimFinalOutputCleanup :execrows
