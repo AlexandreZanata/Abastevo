@@ -136,6 +136,13 @@ reads them for that municipality code, creates the notice on the device and
 follows the notification rules in [notifications](notifications.md). Text,
 severity and validity are INMET's, with its name.
 
+A closed alert is normal and is dropped. An alert that no longer follows the
+known profile is left out and counted; when more alerts are unreadable than
+readable, the whole answer is refused and the last good one stays for up to
+three hours. Keys that the profile does not know are ignored. The API writes
+`road-costs.weather-source` to its log when this starts, and once an hour while
+it lasts.
+
 ## B-BR-ROAD-10 Home charging reference
 
 Cost per kWh = (TUSD + TE + flag surcharge) of the distributor the person

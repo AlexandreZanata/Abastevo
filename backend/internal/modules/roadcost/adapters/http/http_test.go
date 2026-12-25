@@ -18,9 +18,9 @@ import (
 
 type alerts struct{ err error }
 
-func (a alerts) Active(context.Context) ([]application.Alert, error) {
-	return []application.Alert{{ID: "1", Event: "Chuvas Intensas", Severity: "Perigo", Municipalities: []string{"3550308"},
-		StartsAt: time.Now().Add(-time.Hour), EndsAt: time.Now().Add(time.Hour)}}, a.err
+func (a alerts) Active(context.Context) (application.Reading, error) {
+	return application.Reading{Alerts: []application.Alert{{ID: "1", Event: "Chuvas Intensas", Severity: "Perigo", Municipalities: []string{"3550308"},
+		StartsAt: time.Now().Add(-time.Hour), EndsAt: time.Now().Add(time.Hour)}}}, a.err
 }
 
 func router(t *testing.T, source application.AlertSource) http.Handler {

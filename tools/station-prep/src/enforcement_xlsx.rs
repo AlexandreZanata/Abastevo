@@ -133,6 +133,19 @@ pub struct EnforcementXlsxRun {
 }
 
 impl EnforcementXlsxRun {
+    /// Refuses a run that must never become an edition: a workbook whose
+    /// header is not the pinned one, or that has no rows, carries no facts
+    /// and would replace the last good edition with nothing.
+    pub fn require_rows(&self) -> Result<(), EnforcementXlsxError> {
+        if self.state != RunState::Complete {
+            return Err(EnforcementXlsxError::Profile(self.error_code.clone()));
+        }
+        if self.counts.input == 0 {
+            return Err(EnforcementXlsxError::Contract("no rows".to_string()));
+        }
+        Ok(())
+    }
+
     /// Manifest hash over the reconciled counts and the census
     /// aggregates. The record content is bound separately by the artifact
     /// hash of the emitted file.
@@ -494,7 +507,9 @@ fn bytes_to_hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{numeric_date, parse_enforcement_xlsx, serial_to_day, subject_shape};
+    use super::{
+        numeric_date, parse_enforcement_xlsx, serial_to_day, subject_shape, EnforcementXlsxError,
+    };
     use crate::types::RunState;
     use crate::zip::tests::stored_archive;
     use crate::Limits;
@@ -662,6 +677,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(run.state, RunState::Complete);
+        assert_eq!(run.require_rows(), Ok(()));
         assert_eq!(run.counts.input, 2);
         assert_eq!(run.counts.accepted, 2);
         assert_eq!(run.counts.duplicates, 0);
@@ -800,6 +816,27 @@ mod tests {
         assert_eq!(run.error_code, "header_mismatch");
         assert_eq!(emitted, 0);
         assert_eq!(run.quarantine.len(), 1);
+        assert_eq!(
+            run.require_rows(),
+            Err(EnforcementXlsxError::Profile("header_mismatch".into()))
+        );
+    }
+
+    #[test]
+    fn a_workbook_without_rows_never_becomes_an_edition() {
+        let run = parse_enforcement_xlsx(
+            "synthetic.xlsx",
+            workbook_bytes(&[header_row()]),
+            &Limits::default(),
+            |_record| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(run.state, RunState::Complete);
+        assert_eq!(run.counts.input, 0);
+        assert_eq!(
+            run.require_rows(),
+            Err(EnforcementXlsxError::Contract("no rows".into()))
+        );
     }
 
     #[test]

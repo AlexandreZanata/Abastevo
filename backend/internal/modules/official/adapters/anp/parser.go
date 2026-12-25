@@ -3,30 +3,37 @@ package anp
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
-	"sort"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/anpsource"
 )
 
-// Parse reads one ANP workbook and streams data rows of the selected sheet
-// to yield. sheetHint names the expected sheet (e.g. DPC); when it is
-// absent, sheets are probed in order for a header signature instead of
-// failing on a renamed layout. Headers are detected within the first
-// MaxHeaderScanRows rows; data starts on the following row. Unknown labels
-// pass through as raw text: rejection with cause belongs to the import flow,
-// which owns the quarantine codes.
+// Parse reads one ANP station workbook and streams its data rows to yield.
+// sheetHint names the sheet to look at first (e.g. DPC). Headers are detected by
+// the exact names of the contract within the first MaxHeaderScanRows rows; data
+// starts on the following row. Unknown labels pass through as raw text:
+// rejection with cause belongs to the import flow, which owns the quarantine
+// codes.
 func (p Parser) Parse(data []byte, sheetHint string, yield func(Row) error) (sheet string, headerRow int, err error) {
 	found, err := p.ParseSheet(data, sheetHint, yield)
 	return found.Name, found.HeaderRow, err
 }
 
-// Sheet describes the sheet that was read.
+// Sheet describes the sheet that was read: the first one when the rows are
+// spread over several.
 type Sheet struct {
 	Name      string
 	HeaderRow int
 	// Titles are the texts above the header, in order.
 	Titles []string
+	// Unknown counts the header cells with a name that is in no list.
+	Unknown int
 }
 
 var (
@@ -35,27 +42,50 @@ var (
 	periodTitle = regexp.MustCompile(`^PERIODO: *(\d{2}/\d{2}/\d{4}) +A +(\d{2}/\d{2}/\d{4})$`)
 )
 
-// Period reads the survey week from the title of the sheet. File names of older
-// weeks do not say it, so the content decides (B-BR-HIST-01).
-func (s Sheet) Period() (start, end time.Time, err error) {
+// TitleDates reads the two days in the title of the sheet, whatever they are.
+func (s Sheet) TitleDates() (start, end time.Time, found bool) {
 	for _, title := range s.Titles {
-		m := periodTitle.FindStringSubmatch(normalizeHeader(accentFoldHeader(strings.ToUpper(title))))
+		m := periodTitle.FindStringSubmatch(anpsource.Fold(title))
 		if m == nil {
 			continue
 		}
-		start, err = time.Parse("02/01/2006", m[1])
-		if err == nil {
-			end, err = time.Parse("02/01/2006", m[2])
-		}
-		if err != nil || start.Weekday() != time.Sunday || end.Sub(start) != 6*24*time.Hour {
-			return time.Time{}, time.Time{}, fmt.Errorf("%w: %q", ErrNoPeriod, title)
-		}
-		return start, end, nil
+		start, startErr := time.Parse("02/01/2006", m[1])
+		end, endErr := time.Parse("02/01/2006", m[2])
+		return start, end, startErr == nil && endErr == nil
 	}
-	return time.Time{}, time.Time{}, ErrNoPeriod
+	return time.Time{}, time.Time{}, false
 }
 
-// ParseSheet is Parse with the description of the sheet that was read.
+// Period reads the survey week from the title of the sheet. File names of older
+// weeks do not say it, so the content decides (B-BR-HIST-01).
+func (s Sheet) Period() (start, end time.Time, err error) {
+	start, end, found := s.TitleDates()
+	if !found || !IsSurveyWeek(start, end) {
+		return time.Time{}, time.Time{}, ErrNoPeriod
+	}
+	return start, end, nil
+}
+
+// IsSurveyWeek tells whether two days are the Sunday and the Saturday of a week.
+func IsSurveyWeek(start, end time.Time) bool {
+	return start.Weekday() == time.Sunday && end.Sub(start) == 6*24*time.Hour
+}
+
+// sheetRows is how many rows a sheet can have. The rows of a later sheet are
+// numbered after it, so that every row of a file has a number of its own.
+const sheetRows = 1 << 20
+
+// stationSheet is a sheet with the header of the station file.
+type stationSheet struct {
+	Sheet
+	raw     []byte
+	columns map[int]string // cell column to key
+	place   int            // in the workbook
+}
+
+// ParseSheet is Parse with the description of the sheet that was read. Every
+// sheet with the same station header is read; sheets without one are ignored. A
+// file whose form is not certain gives a FormError and no row.
 func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error) (Sheet, error) {
 	zr, err := p.openZip(data)
 	if err != nil {
@@ -72,7 +102,7 @@ func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error)
 			}
 			raw, err := readCapped(f, p.Limits.MaxUncompressedBytes)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("%w: %s: %v", ErrMalformed, name, err)
 			}
 			if int64(len(raw)) > p.Limits.MaxUncompressedBytes {
 				return nil, fmt.Errorf("%w: %s content", ErrTooLarge, name)
@@ -82,14 +112,17 @@ func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error)
 		}
 		return nil, fmt.Errorf("%w: missing part %s", ErrMalformed, name)
 	}
-	sheets, err := workbookSheets(zr, read)
+	sheets, date1904, err := workbookSheets(read)
 	if err != nil {
 		return Sheet{}, err
 	}
 	if len(sheets) > p.Limits.MaxSheets {
 		return Sheet{}, fmt.Errorf("%w: sheets", ErrTooLarge)
 	}
-	shared := []string{}
+	if len(sheets) == 0 {
+		return Sheet{}, fmt.Errorf("%w: %q", ErrMissingSheet, sheetHint)
+	}
+	shared := &stringTable{left: p.Limits.MaxUncompressedBytes}
 	for _, f := range zr.File {
 		if f.Name != "xl/sharedStrings.xml" {
 			continue
@@ -98,101 +131,177 @@ func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error)
 		if err != nil {
 			return Sheet{}, err
 		}
-		shared, err = sharedStrings(raw, p.Limits)
+		shared.texts, err = sharedStrings(raw, p.Limits)
 		if err != nil {
 			return Sheet{}, err
 		}
 	}
-	ordered := sheets
-	if sheetHint != "" {
-		var hinted, rest []sheetRef
-		for _, s := range sheets {
-			if s.Name == sheetHint {
-				hinted = append(hinted, s)
-			} else {
-				rest = append(rest, s)
-			}
-		}
-		ordered = append(hinted, rest...)
+	if at := slices.IndexFunc(sheets, func(s sheetRef) bool { return s.Name == sheetHint }); at > 0 {
+		sheets = slices.Insert(slices.Delete(slices.Clone(sheets), at, at+1), 0, sheets[at])
 	}
-	var lastErr error
-	for _, s := range ordered {
+	var found []stationSheet
+	var refusals []*FormError
+	for i, s := range sheets {
 		raw, err := read(s.Target)
 		if err != nil {
-			lastErr = err
-			continue
-		}
-		headers, hdrRow, titles, herr := detectHeaders(raw, shared, p.Limits)
-		if herr != nil {
-			lastErr = herr
-			continue
-		}
-		if err := streamRows(raw, shared, headers, hdrRow, p.Limits, yield); err != nil {
 			return Sheet{}, err
 		}
-		return Sheet{Name: s.Name, HeaderRow: hdrRow, Titles: titles}, nil
+		sheet, refusal, err := findHeader(raw, shared, p.Limits)
+		if err != nil {
+			return Sheet{}, err
+		}
+		if refusal != nil {
+			refusals = append(refusals, refusal)
+		} else if sheet.columns != nil {
+			sheet.Name, sheet.raw, sheet.place = s.Name, raw, i
+			found = append(found, sheet)
+		}
 	}
-	if lastErr != nil {
-		return Sheet{}, lastErr
+	if err := chooseRefusal(found, refusals); err != nil {
+		return Sheet{}, err
 	}
-	return Sheet{}, fmt.Errorf("%w: %q", ErrMissingSheet, sheetHint)
+	rows := 0
+	for _, sheet := range found {
+		if err := sheet.stream(shared, date1904, p.Limits, &rows, yield); err != nil {
+			return Sheet{}, err
+		}
+	}
+	return found[0].Sheet, nil
 }
 
-// detectHeaders scans the first rows for a signature row carrying every
-// required column, returning canonical header names per column plus the
-// source row number. Fixed offsets are never assumed (A07).
-func detectHeaders(raw []byte, shared []string, lim Limits) (columns []string, headerRow int, titles []string, err error) {
-	var found []string
-	foundRow := 0
-	scanned := 0
-	err = sheetCells(raw, shared, lim.MaxHeaderScanRows+5, func(num int, cells []cell) error {
-		scanned++
-		if scanned > lim.MaxHeaderScanRows {
-			return errStopScan
+// chooseRefusal gives the reason that holds the file, if any. Beside a station
+// sheet, only another sheet of stations matters.
+func chooseRefusal(found []stationSheet, refusals []*FormError) error {
+	if len(found) == 0 {
+		if len(refusals) == 0 {
+			return &FormError{Code: domain.HoldMissingColumn, Detail: "no header with the known names", cause: ErrMissingColumns}
 		}
-		byCol := map[int]string{}
-		for _, c := range cells {
-			byCol[c.col] = c.text
-		}
-		var cols []int
-		for col := range byCol {
-			cols = append(cols, col)
-		}
-		sort.Ints(cols)
-		var headers []string
-		for _, col := range cols {
-			headers = append(headers, headerKey(byCol[col]))
-		}
-		need := map[string]bool{}
-		for _, h := range headers {
-			need[h] = true
-		}
-		complete := true
-		for _, r := range requiredHeaders {
-			if !need[r] {
-				complete = false
-				break
+		for _, code := range []string{domain.HoldSummaryFile, domain.HoldAmbiguousColumn} {
+			for _, refusal := range refusals {
+				if refusal.Code == code {
+					return refusal
+				}
 			}
 		}
-		if complete {
-			found = headers
-			foundRow = num
+		return refusals[0]
+	}
+	differs := &FormError{Code: domain.HoldSheetsDiffer, Detail: found[0].Name, cause: ErrMissingColumns}
+	for _, sheet := range found[1:] {
+		if !maps.Equal(sheet.columns, found[0].columns) {
+			differs.Detail += " and " + sheet.Name
+			return differs
+		}
+	}
+	for _, refusal := range refusals {
+		if refusal.Code != domain.HoldSummaryFile {
+			return differs
+		}
+	}
+	return nil
+}
+
+// minHeaderNames is how many known names make a row a header. Fewer may be a
+// title or a row of data, whose texts must not be shown.
+const minHeaderNames = 3
+
+// findHeader looks for the header in the first rows of a sheet. Columns are found
+// by their exact names and keep their own place, so a blank or an unknown header
+// cell moves nothing. A sheet without a header gives no columns.
+func findHeader(raw []byte, shared *stringTable, lim Limits) (sheet stationSheet, refusal *FormError, err error) {
+	scanned := 0
+	err = sheetCells(raw, shared, lim.MaxHeaderScanRows+1, func(num int, cells []cell) error {
+		if scanned++; scanned > lim.MaxHeaderScanRows {
 			return errStopScan
 		}
-		for _, col := range cols {
-			if strings.TrimSpace(byCol[col]) != "" {
-				titles = append(titles, byCol[col])
+		columns, unknown, problem := matchHeader(cells)
+		if columns != nil || problem != nil && problem.Code != domain.HoldMissingColumn {
+			sheet.columns, sheet.HeaderRow, sheet.Unknown, refusal = columns, num, unknown, problem
+			return errStopScan
+		}
+		if refusal == nil {
+			refusal = problem // The real header may still come.
+		}
+		for _, c := range cells {
+			if strings.TrimSpace(c.text) != "" {
+				sheet.Titles = append(sheet.Titles, c.text)
 			}
 		}
 		return nil
 	})
-	if err != nil && err != errStopScan {
-		return nil, 0, nil, err
+	if err != nil && !errors.Is(err, errStopScan) {
+		return stationSheet{}, nil, err
 	}
-	if found == nil {
-		return nil, 0, nil, fmt.Errorf("%w: %v", ErrMissingColumns, requiredHeaders)
+	return sheet, refusal, nil
+}
+
+// matchHeader reads one row as the header of a station sheet.
+func matchHeader(cells []cell) (columns map[int]string, unknown int, refusal *FormError) {
+	columns = map[int]string{}
+	at := map[string][]int{}
+	var names []string
+	for _, c := range cells {
+		name := anpsource.Fold(c.text)
+		if name == "" || c.isErr {
+			continue
+		}
+		names = append(names, name)
+		if key, known := anpsource.ColumnKey(anpsource.Station, name); known {
+			columns[c.col] = key
+			at[key] = append(at[key], c.col)
+		} else {
+			unknown++
+		}
 	}
-	return found, foundRow, titles, nil
+	if isSummary(names) {
+		return nil, 0, &FormError{Code: domain.HoldSummaryFile, Detail: "header " + namesFound(names), cause: ErrMissingColumns}
+	}
+	if len(at) < minHeaderNames {
+		return nil, 0, nil
+	}
+	var missing []string
+	for _, column := range anpsource.Columns(anpsource.Station) {
+		switch places := at[column.Key]; {
+		case len(places) > 1 && column.Required:
+			return nil, 0, &FormError{Code: domain.HoldAmbiguousColumn, Detail: column.Key + "; header " + namesFound(names), cause: ErrMissingColumns}
+		case len(places) > 1:
+			for _, place := range places {
+				delete(columns, place)
+			}
+		case len(places) == 0 && column.Required:
+			missing = append(missing, column.Key)
+		}
+	}
+	if len(missing) > 0 {
+		return nil, 0, &FormError{
+			Code: domain.HoldMissingColumn, Detail: strings.Join(missing, ", ") + "; header " + namesFound(names), cause: ErrMissingColumns,
+		}
+	}
+	return columns, unknown, nil
+}
+
+// isSummary tells whether a header has every needed column of the summary.
+func isSummary(names []string) bool {
+	found := map[string]bool{}
+	for _, name := range names {
+		if key, known := anpsource.ColumnKey(anpsource.Summary, name); known {
+			found[key] = true
+		}
+	}
+	for _, column := range anpsource.Columns(anpsource.Summary) {
+		if column.Required && !found[column.Key] {
+			return false
+		}
+	}
+	return true
+}
+
+// namesFound writes the names of a header in a bounded line.
+func namesFound(names []string) string {
+	var out []string
+	for _, name := range names[:min(len(names), 20)] {
+		out = append(out, string([]rune(name)[:min(len([]rune(name)), 30)]))
+	}
+	return strings.Join(out, " | ")
 }
 
 type stopScan struct{}
@@ -204,45 +313,54 @@ var errStopScan = stopScan{}
 // ErrorMark starts the text of a cell that holds a spreadsheet error.
 const ErrorMark = "!<err>:"
 
-// streamRows replays the sheet, skipping through the header row and mapping
-// each data row by column position. Sparse cells stay empty strings;
-// error cells keep a marker prefix so the import quarantines with cause
-// instead of parsing "#N/A" as a value.
-func streamRows(raw []byte, shared []string, headers []string, hdrRow int, lim Limits, yield func(Row) error) error {
-	data := 0
-	return sheetCells(raw, shared, lim.MaxRows+hdrRow+5, func(num int, cells []cell) error {
-		if num <= hdrRow {
+// days1904 is what a day counted from 1904 lacks to be counted from 1900.
+const days1904 = 1462
+
+// stream replays the sheet below its header and gives each cell to its column.
+// Sparse cells stay empty strings; error cells keep a marker prefix so the import
+// quarantines with cause instead of parsing "#N/A" as a value. rows counts the
+// data rows of the whole file.
+func (s stationSheet) stream(shared *stringTable, date1904 bool, lim Limits, rows *int, yield func(Row) error) error {
+	return sheetCells(s.raw, shared, lim.MaxRows+s.HeaderRow+5, func(num int, cells []cell) error {
+		if num <= s.HeaderRow {
 			return nil
 		}
-		byCol := map[int]cell{}
-		for _, c := range cells {
-			byCol[c.col] = c
-		}
-		out := Row{Number: num, Cells: map[string]string{}}
+		out := Row{Number: s.place*sheetRows + num, Sheet: s.place, Cells: map[string]string{}}
 		empty := true
-		for i, h := range headers {
-			c, ok := byCol[i]
-			if !ok {
+		for _, c := range cells {
+			key, known := s.columns[c.col]
+			if !known {
 				continue
 			}
 			text := c.text
-			if c.isErr {
+			switch {
+			case c.isErr:
 				text = ErrorMark + text
+			case date1904 && c.number && key == anpsource.CollectedOn:
+				text = from1904(text)
 			}
 			if strings.TrimSpace(text) != "" {
 				empty = false
 			}
-			out.Cells[h] = text
+			out.Cells[key] = text
 		}
 		if empty {
 			return nil
 		}
-		data++
-		if data > lim.MaxRows {
+		if *rows++; *rows > lim.MaxRows {
 			// A run ending in error is invalid: the caller must discard
 			// every row yielded so far instead of publishing a prefix.
 			return fmt.Errorf("%w: data rows", ErrTooLarge)
 		}
 		return yield(out)
 	})
+}
+
+func from1904(serial string) string {
+	whole, _, _ := strings.Cut(strings.TrimSpace(serial), ".")
+	days, err := strconv.Atoi(whole)
+	if err != nil {
+		return serial
+	}
+	return strconv.Itoa(days + days1904)
 }

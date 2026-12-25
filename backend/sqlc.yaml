@@ -311,6 +311,7 @@ sql:
       - db/migrations/000110_official_ranking_index.sql
       - db/migrations/000321_anp_week_notices.sql
       - db/migrations/000380_official_price_history.sql
+      - db/migrations/000500_source_acceptances.sql
     gen:
       go:
         package: official

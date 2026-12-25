@@ -12,7 +12,8 @@ the contract the app and the worker are tested against:
 - the newest week is at most max_latest_week_age_days old and has a
   "dd/mm/yyyy a dd/mm/yyyy" header (the app groups its week picker by it);
 - the newest station and summary names parse with the app's rules, and the
-  station name is one the backend discovery job probes;
+  worker finds the station file: linked under its week header, or under one of
+  the two names that discovery tries without the page;
 - the newest station file itself answers.
 
 Exit 0 when the source matches, 1 on drift (each finding printed), 2 on a
@@ -88,8 +89,84 @@ def parse_file_name(name: str) -> tuple[str, dt.date, dt.date] | None:
     return kind, start, end
 
 
+# Mirrors source.Weeks (Go), which reads the page for the worker. Both are tested
+# with data/fixtures/anp-listing-full.html.
+INLINE_TAGS = frozenset(("strong", "b", "em", "i", "span", "u", "font", "small", "sup"))
+WORKER_HEADER = re.compile(
+    r"^\D{0,20}(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\s*(?:a|à|até|-|–)\s*(\d{1,2})/(\d{1,2})/(\d{4})\D{0,20}$",
+    re.IGNORECASE,
+)
+SUMMARY = re.compile(r"resumo|m[eé]dios", re.IGNORECASE)
+
+
+class _Weeks(html.parser.HTMLParser):
+    """Collects the workbook links that follow each week header."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.weeks: dict[tuple[dt.date, dt.date], list[tuple[str, str]]] = {}
+        self.current: list[tuple[str, str]] | None = None
+        self.text = ""
+        self.href = ""
+        self.hidden = False
+
+    def end_block(self) -> str:
+        block, self.text = " ".join(self.text.split()), ""
+        match = WORKER_HEADER.match(block)
+        if match:
+            self.current = None
+            d1, m1, y1, d2, m2, y2 = match.groups()
+            try:
+                end = dt.date(int(y2), int(m2), int(d2))
+                start = dt.date(int(y1 or y2), int(m1), int(d1))
+                if not y1 and start > end:
+                    start = dt.date(end.year - 1, int(m1), int(d1))
+            except ValueError:
+                return block
+            self.current = self.weeks.setdefault((start, end), [])
+        return block
+
+    def handle_starttag(self, tag, attrs):
+        if tag in INLINE_TAGS:
+            return
+        self.end_block()
+        self.hidden = tag in ("script", "style")
+        if tag == "a":
+            self.href = (dict(attrs).get("href") or "").strip()
+
+    def handle_endtag(self, tag):
+        if tag in INLINE_TAGS:
+            return
+        label = self.end_block()
+        self.hidden = False
+        if tag == "a":
+            if self.href and self.current is not None:
+                self.current.append((self.href, label))
+            self.href = ""
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.text += data
+
+
+def worker_weeks(contract: dict, page: str) -> dict[tuple[dt.date, dt.date], list[str]]:
+    """The station workbooks that the worker takes from the page, by week."""
+    parser = _Weeks()
+    parser.feed(page)
+    weeks = {}
+    for week, links in parser.weeks.items():
+        weeks[week] = found = []
+        for href, label in links:
+            url = urllib.parse.urljoin(contract["listing_url"], href)
+            name = urllib.parse.unquote(url.rsplit("/", 1)[-1])
+            if (url.startswith(contract["files_base"]) and name.lower().endswith(".xlsx")
+                    and not SUMMARY.search(f"{label} {name}") and url not in found):
+                found.append(url)
+    return weeks
+
+
 def backend_names(kind: str, start: dt.date, end: dt.date) -> list[str]:
-    """Mirrors jobs.weekFileNames: the names the worker probes for a week.
+    """Mirrors jobs.weekFileNames: the names the worker tries without the page.
 
     Discovery probes the station workbook only; it never imports the weekly
     summary, so a summary name is never one the worker looks for.
@@ -164,9 +241,11 @@ def check(contract: dict, page: str, today: dt.date) -> tuple[list[str], dict | 
         findings.append(f"NO_SUMMARY: the newest week {start}..{end} has no parseable summary workbook")
 
     station_name = urllib.parse.unquote(station_url.rsplit("/", 1)[-1])
-    if station_name not in backend_names(kind, start, end):
+    linked = worker_weeks(contract, page).get((start, end), [])
+    if station_url not in linked and station_name not in backend_names(kind, start, end):
         findings.append(
-            f"BACKEND_MISS: worker discovery probes {backend_names(kind, start, end)}, ANP published {station_name}"
+            f"BACKEND_MISS: the worker reads no such link under the header of {start}..{end} and tries only "
+            f"{backend_names(kind, start, end)}, ANP published {station_name}"
         )
     return findings, {"url": station_url, "start": start.isoformat(), "end": end.isoformat()}
 

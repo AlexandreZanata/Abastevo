@@ -6,8 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
+
+	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
 )
 
 // cellSpec describes one test cell: inline string, shared-string index or
@@ -111,11 +115,23 @@ func buildXLSX(t *testing.T, sheet string, shared []string, rows map[int][]cellS
 	return buf.Bytes()
 }
 
+// header and line hold every needed column: a sheet without its cities or its
+// units is held.
+func header() []cellSpec {
+	return []cellSpec{
+		strCell("CNPJ"), strCell("PRODUTO"), strCell("PREÇO"), strCell("DATA"), strCell("UNIDADE DE MEDIDA"), strCell("MUNICÍPIO"), strCell("ESTADO"),
+	}
+}
+
+func line(cnpj, product, price, date cellSpec) []cellSpec {
+	return []cellSpec{cnpj, product, price, date, strCell("R$ / litro"), strCell("SÃO PAULO"), strCell("SÃO PAULO")}
+}
+
 func stationRows() map[int][]cellSpec {
 	return map[int][]cellSpec{
-		7: {strCell("MUNICIPIO"), strCell("CNPJ"), strCell("PRODUTO"), strCell("PREÇO"), strCell("DATA")},
-		8: {strCell("SAO PAULO"), strCell("04.218.406/0001-04"), strCell("GASOLINA COMUM"), strCell("5,999"), numCell("45658")},
-		9: {strCell("SAO PAULO"), strCell("12ABC345/01DE-35"), strCell("GASOLINA PODIUM"), strCell("7,999"), numCell("45658")},
+		7: header(),
+		8: line(strCell("04.218.406/0001-04"), strCell("GASOLINA COMUM"), strCell("5,999"), numCell("45658")),
+		9: line(strCell("12ABC345/01DE-35"), strCell("GASOLINA PODIUM"), strCell("7,999"), numCell("45658")),
 	}
 }
 
@@ -141,8 +157,8 @@ func testParser() Parser {
 func TestHeaderShiftAndExactDecimal(t *testing.T) {
 	// Headers at row 11 (A07 drift), values byte-exact, no float anywhere.
 	rows := map[int][]cellSpec{
-		11: {strCell("CNPJ"), strCell("PRODUTO"), strCell("PREÇO"), strCell("DATA")},
-		12: {strCell("04.218.406/0001-04"), strCell("GASOLINA COMUM"), strCell("5,999"), numCell("45658")},
+		11: header(),
+		12: line(strCell("04.218.406/0001-04"), strCell("GASOLINA COMUM"), strCell("5,999"), numCell("45658")),
 	}
 	data := buildXLSX(t, "DPC", nil, rows)
 	sheet, hdr, got := collect(t, testParser(), data, "DPC")
@@ -152,11 +168,11 @@ func TestHeaderShiftAndExactDecimal(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("rows = %d, want 1", len(got))
 	}
-	if got[0].Cells["PRECO"] != "5,999" {
-		t.Errorf("decimal not preserved: %q", got[0].Cells["PRECO"])
+	if got[0].Cells["price"] != "5,999" {
+		t.Errorf("decimal not preserved: %q", got[0].Cells["price"])
 	}
-	if got[0].Cells["DATA"] != "45658" {
-		t.Errorf("serial not preserved: %q", got[0].Cells["DATA"])
+	if got[0].Cells["collected_on"] != "45658" {
+		t.Errorf("serial not preserved: %q", got[0].Cells["collected_on"])
 	}
 	if got[0].Number != 12 {
 		t.Errorf("row number = %d, want 12", got[0].Number)
@@ -169,31 +185,31 @@ func TestUnknownLabelPassesThrough(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("rows = %d, want 2", len(got))
 	}
-	if got[1].Cells["PRODUTO"] != "GASOLINA PODIUM" {
-		t.Errorf("unknown label coerced: %q", got[1].Cells["PRODUTO"])
+	if got[1].Cells["product"] != "GASOLINA PODIUM" {
+		t.Errorf("unknown label coerced: %q", got[1].Cells["product"])
 	}
 }
 
 func TestSharedStringsAndFormulasNeverEvaluate(t *testing.T) {
 	shared := []string{"GASOLINA COMUM", "RESUMO"}
 	rows := map[int][]cellSpec{
-		1: {strCell("CNPJ"), strCell("PRODUTO"), strCell("PREÇO"), strCell("DATA")},
-		2: {numCell("123"), sharedCell(0), formulaCell("SUM(A1:A9)", "6"), numCell("45658")},
-		3: {numCell("124"), sharedCell(1), formulaCell("SUM(A1:A9)", ""), numCell("45658")},
+		1: header(),
+		2: line(numCell("123"), sharedCell(0), formulaCell("SUM(A1:A9)", "6"), numCell("45658")),
+		3: line(numCell("124"), sharedCell(1), formulaCell("SUM(A1:A9)", ""), numCell("45658")),
 	}
 	data := buildXLSX(t, "DPC", shared, rows)
 	_, _, got := collect(t, testParser(), data, "DPC")
 	if len(got) != 2 {
 		t.Fatalf("rows = %d, want 2", len(got))
 	}
-	if got[0].Cells["PRODUTO"] != "GASOLINA COMUM" {
-		t.Errorf("shared string unresolved: %q", got[0].Cells["PRODUTO"])
+	if got[0].Cells["product"] != "GASOLINA COMUM" {
+		t.Errorf("shared string unresolved: %q", got[0].Cells["product"])
 	}
-	if got[0].Cells["PRECO"] != "6" {
-		t.Errorf("cached formula value lost: %q", got[0].Cells["PRECO"])
+	if got[0].Cells["price"] != "6" {
+		t.Errorf("cached formula value lost: %q", got[0].Cells["price"])
 	}
-	if got[1].Cells["PRECO"] != "" {
-		t.Errorf("uncached formula evaluated or filled: %q", got[1].Cells["PRECO"])
+	if got[1].Cells["price"] != "" {
+		t.Errorf("uncached formula evaluated or filled: %q", got[1].Cells["price"])
 	}
 }
 
@@ -302,10 +318,10 @@ func TestSizeLimitsEnforced(t *testing.T) {
 		MaxSheets: 2, MaxRows: 3, MaxHeaderScanRows: 25, MaxSharedStrings: 100,
 	}}
 	rows := map[int][]cellSpec{
-		1: {strCell("CNPJ"), strCell("PRODUTO"), strCell("PREÇO"), strCell("DATA")},
+		1: header(),
 	}
 	for r := 2; r <= 8; r++ {
-		rows[r] = []cellSpec{strCell("x"), strCell("GASOLINA COMUM"), strCell("5,999"), numCell("45658")}
+		rows[r] = line(strCell("x"), strCell("GASOLINA COMUM"), strCell("5,999"), numCell("45658"))
 	}
 	data := buildXLSX(t, "DPC", nil, rows)
 	var n int
@@ -315,6 +331,40 @@ func TestSizeLimitsEnforced(t *testing.T) {
 	}
 	if _, _, err := p.Parse(make([]byte, (1<<20)+1), "DPC", func(Row) error { return nil }); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("oversize blob accepted: %v", err)
+	}
+}
+
+// A small file must not cost many times its own size: many sheets that name one
+// part, a row with more cells than a sheet can have, or one long text in every cell.
+func TestASmallFileCostsLittle(t *testing.T) {
+	data := buildXLSX(t, "DPC", nil, stationRows())
+	_, _, want := collect(t, testParser(), data, "")
+	many := editPart(t, data, "xl/workbook.xml", func(raw string) string {
+		entry := regexp.MustCompile(`<sheet [^>]*/>`).FindString(raw)
+		return strings.Replace(raw, entry, strings.Repeat(entry, 50), 1)
+	})
+	if _, _, got := collect(t, testParser(), many, ""); !reflect.DeepEqual(got, want) {
+		t.Errorf("%d rows of 50 sheets that are one part, want the %d of the part", len(got), len(want))
+	}
+	for cells, refused := range map[int]bool{16384: false, 16385: true} {
+		wide := editPart(t, data, "xl/worksheets/sheet1.xml", func(raw string) string {
+			return strings.Replace(raw, "</sheetData>", `<row r="900">`+strings.Repeat("<c/>", cells)+"</row></sheetData>", 1)
+		})
+		if _, _, err := testParser().Parse(wide, "", func(Row) error { return nil }); errors.Is(err, ErrTooLarge) != refused {
+			t.Errorf("a row with %d cells: %v", cells, err)
+		}
+	}
+	rows := map[int][]cellSpec{1: header()}
+	for r := 2; r <= 200; r++ {
+		rows[r] = line(sharedCell(0), sharedCell(0), numCell("5.1"), numCell("45658"))
+	}
+	p := testParser()
+	p.Limits.MaxUncompressedBytes = 1 << 20
+	for size, refused := range map[int]bool{100: false, 10_000: true} {
+		heavy := buildXLSX(t, "DPC", []string{strings.Repeat("x", size)}, rows)
+		if _, _, err := p.Parse(heavy, "", func(Row) error { return nil }); errors.Is(err, ErrTooLarge) != refused {
+			t.Errorf("one text of %d bytes in every row: %v", size, err)
+		}
 	}
 }
 
@@ -342,15 +392,84 @@ func TestExcelSerialDates(t *testing.T) {
 
 func TestErrorCellsFlagged(t *testing.T) {
 	rows := map[int][]cellSpec{
-		1: {strCell("CNPJ"), strCell("PRODUTO"), strCell("PREÇO"), strCell("DATA")},
-		2: {strCell("x"), strCell("GASOLINA COMUM"), errCell("#N/A"), numCell("45658")},
+		1: header(),
+		2: line(strCell("x"), strCell("GASOLINA COMUM"), errCell("#N/A"), numCell("45658")),
 	}
 	data := buildXLSX(t, "DPC", nil, rows)
 	_, _, got := collect(t, testParser(), data, "DPC")
 	if len(got) != 1 {
 		t.Fatalf("rows = %d, want 1", len(got))
 	}
-	if !strings.HasPrefix(got[0].Cells["PRECO"], "!<err>:") {
-		t.Errorf("error cell not flagged: %q", got[0].Cells["PRECO"])
+	if !strings.HasPrefix(got[0].Cells["price"], "!<err>:") {
+		t.Errorf("error cell not flagged: %q", got[0].Cells["price"])
+	}
+}
+
+// A part that ends in the middle is refused: its first rows are not the file.
+func TestTruncatedPartsAreRefused(t *testing.T) {
+	for _, part := range []string{"xl/worksheets/sheet1.xml", "xl/sharedStrings.xml", "xl/workbook.xml"} {
+		data := buildXLSX(t, "DPC", []string{"GASOLINA COMUM", "ETANOL"}, stationRows())
+		cut := editPart(t, data, part, func(raw string) string { return raw[:strings.LastIndex(raw, "</")] })
+		if _, _, err := testParser().Parse(cut, "", func(Row) error { return nil }); !errors.Is(err, ErrMalformed) {
+			t.Errorf("%s: %v, want ErrMalformed", part, err)
+		}
+	}
+}
+
+// editPart changes the text of one entry of a workbook.
+func editPart(t *testing.T, data []byte, part string, edit func(string) string) []byte {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for _, f := range zr.File {
+		raw, err := readCapped(f, 1<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.Name == part {
+			raw = []byte(edit(string(raw)))
+		}
+		out, err := w.Create(f.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := out.Write(raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// Some writers leave the references out: the cells are then in order.
+func TestCellsWithoutReferences(t *testing.T) {
+	data := buildXLSX(t, "DPC", nil, stationRows())
+	_, _, want := collect(t, testParser(), data, "")
+	plain := editPart(t, data, "xl/worksheets/sheet1.xml", func(raw string) string {
+		return regexp.MustCompile(` r="[A-Z]+[0-9]+"`).ReplaceAllString(raw, "")
+	})
+	if _, _, got := collect(t, testParser(), plain, ""); !reflect.DeepEqual(got, want) {
+		t.Errorf("rows = %+v, want %+v", got, want)
+	}
+}
+
+// Data after the header row 30 or later is not looked for.
+func TestHeaderIsInTheFirstThirtyRows(t *testing.T) {
+	for at, found := range map[int]bool{30: true, 31: false} {
+		rows := map[int][]cellSpec{at: header(), at + 1: line(strCell("x"), strCell("ETANOL"), strCell("4,1"), numCell("45658"))}
+		for r := 1; r < at; r++ {
+			rows[r] = []cellSpec{strCell("title")}
+		}
+		var form *FormError
+		_, _, err := Parser{Limits: DefaultLimits()}.Parse(buildXLSX(t, "DPC", nil, rows), "", func(Row) error { return nil })
+		if found != (err == nil) || !found && (!errors.As(err, &form) || form.Code != domain.HoldMissingColumn) {
+			t.Errorf("header in row %d: %v", at, err)
+		}
 	}
 }

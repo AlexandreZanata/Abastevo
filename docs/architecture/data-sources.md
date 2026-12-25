@@ -27,9 +27,11 @@ ANP is not consistent: some weeks mix separators
 (`resumo_semanal_lpc_2026_11_15_2026-11-21.xlsx`), drop a zero
 (`2026-08-30-2026-09-5`) or add a `-1` duplicate suffix. The app parser accepts
 any `-`, `_` or `.` separator and unpadded days. The backend worker imports
-only the station file, under its current or earlier shape; it never fetches the
-summary (municipal aggregates, no station rows). There is no fixed permanent
-URL: the listing page is the index.
+only the station file that the listing page links under each week, whatever its
+name, and tries the two shapes above when the page does not help
+([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)); it never
+fetches the summary (municipal aggregates, no station rows). There is no fixed
+permanent URL: the listing page is the index.
 
 ## Discovery strategy (for SyncJob)
 
@@ -112,6 +114,23 @@ Rows 0–6 are metadata. **Row 7** is the column header. Data starts at row 8.
 
 - Rule: a file-backed Room import of the full weekly summary and station samples must remain below 15 MiB after checkpoint and close. Existing imported rows must survive upgrades.
 - Use case: open a schema 37 database on the upgraded app, preserve its survey and price rows, and query stations by survey, state, municipality, and product with price ordering. The discovery index covers this lookup and its location prefix. It also supports cleanup by survey.
+
+## Shared names
+
+The exact names of the columns, fuels and units of both files, the plausible
+prices and the reasons that hold a file are tables that every reader can use,
+beside the address in `contracts/testdata/anp-source/`:
+
+| File | Holds |
+|------|-------|
+| [`layout-survey-v1.json`](../../contracts/testdata/anp-source/layout-survey-v1.json) | Known names of each column, per file kind, and which ones are needed |
+| [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json) | Spellings of the fuels and units, per file kind, and the range of a possible price |
+| [`reasons-v1.json`](../../contracts/testdata/anp-source/reasons-v1.json) | Codes and sentences of the reasons that hold a file |
+| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason |
+
+A program that carries a copy compares it byte by byte in a test
+(`backend/internal/platform/anpsource` does). The files in `cases/` come from
+`scripts/make-anp-source-cases.py`; change the script, never a file.
 
 ## Product name mapping
 

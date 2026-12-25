@@ -6,6 +6,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -106,14 +108,17 @@ func fixtureWorkbook(t *testing.T) []byte {
 			t.Fatal(err)
 		}
 	}
+	place := func(row int) string {
+		return fmt.Sprintf(`<c r="E%[1]d" t="str"><v>R$ / litro</v></c><c r="F%[1]d" t="str"><v>CURITIBA</v></c><c r="G%[1]d" t="str"><v>PARANÁ</v></c>`, row)
+	}
 	add("[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`)
 	add("_rels/.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
 	add("xl/workbook.xml", `<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="DPC" sheetId="1" r:id="rId1"/></sheets></workbook>`)
 	add("xl/_rels/workbook.xml.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`)
 	add("xl/worksheets/sheet1.xml", `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`+
-		`<row r="8"><c r="A8" t="str"><v>CNPJ</v></c><c r="B8" t="str"><v>PRODUTO</v></c><c r="C8" t="str"><v>PRECO</v></c><c r="D8" t="str"><v>DATA</v></c></row>`+
-		`<row r="9"><c r="A9" t="str"><v>04.218.406/0001-04</v></c><c r="B9" t="str"><v>GASOLINA COMUM</v></c><c r="C9" t="str"><v>5,999</v></c><c r="D9"><v>46293</v></c></row>`+
-		`<row r="10"><c r="A10" t="str"><v>11.222.333/0001-81</v></c><c r="B10" t="str"><v>ETANOL</v></c><c r="C10" t="str"><v>3,799</v></c><c r="D10"><v>46293</v></c></row>`+
+		`<row r="8"><c r="A8" t="str"><v>CNPJ</v></c><c r="B8" t="str"><v>PRODUTO</v></c><c r="C8" t="str"><v>PRECO</v></c><c r="D8" t="str"><v>DATA</v></c><c r="E8" t="str"><v>UNIDADE DE MEDIDA</v></c><c r="F8" t="str"><v>MUNICÍPIO</v></c><c r="G8" t="str"><v>ESTADO</v></c></row>`+
+		`<row r="9"><c r="A9" t="str"><v>04.218.406/0001-04</v></c><c r="B9" t="str"><v>GASOLINA COMUM</v></c><c r="C9" t="str"><v>5,999</v></c><c r="D9"><v>46293</v></c>`+place(9)+`</row>`+
+		`<row r="10"><c r="A10" t="str"><v>11.222.333/0001-81</v></c><c r="B10" t="str"><v>ETANOL</v></c><c r="C10" t="str"><v>3,799</v></c><c r="D10"><v>46293</v></c>`+place(10)+`</row>`+
 		`</sheetData></worksheet>`)
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
@@ -185,6 +190,7 @@ func importHandler(t *testing.T, pool *pgxpool.Pool, allow []source.Entry) Impor
 			return st.ID, nil
 		},
 		Describe: describeIn(pool),
+		DB:       pool,
 	}
 }
 
@@ -214,10 +220,10 @@ func TestDiscoveryEnqueuesChangedOnly(t *testing.T) {
 	d := Discovery{
 		Fetch:       &fetcher,
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue: func(_ context.Context, p ImportPayload, key string) error {
+		Enqueue: func(_ context.Context, p ImportPayload, key string) (bool, error) {
 			enqueued = append(enqueued, p)
 			keys = append(keys, key)
-			return nil
+			return false, nil
 		},
 		Now: func() time.Time { return time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC) },
 	}
@@ -239,6 +245,30 @@ func TestDiscoveryEnqueuesChangedOnly(t *testing.T) {
 	}
 	if got := WeekStart(time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)).Format("2006-01-02"); got != "2026-09-27" {
 		t.Errorf("week start = %s", got)
+	}
+}
+
+// The database says which weeks are published and from which file.
+func TestDiscoveryReadsThePublishedWeeks(t *testing.T) {
+	pool := freshPool(t)
+	seedStations(t, pool)
+	body := fixtureWorkbook(t)
+	srv := fixtureServer(t, "2026-09-27_2026-10-03", body)
+	imp := importHandler(t, pool, loopbackEntries(t, srv.URL))
+	fileURL := srv.URL + "/arquivos-lpc/2026/revendas_lpc_2026-09-27_2026-10-03.xlsx"
+	raw, _ := json.Marshal(ImportPayload{Version: 1, SourceURL: fileURL, SurveyStart: "2026-09-27", SurveyEnd: "2026-10-03"})
+	if err := imp.Handle(t.Context(), jobs.Job{Payload: raw}); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(body)
+	want := officialadapters.Sheet{SourceURL: fileURL, Checksum: "sha256:" + hex.EncodeToString(sum[:])}
+	week := weekOf(time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC))
+	if got, err := imp.Import.CurrentSheet(t.Context(), week.start, week.end); err != nil || got != want {
+		t.Errorf("published week = %+v, %v, want %+v", got, err, want)
+	}
+	next := weekOf(week.end.AddDate(0, 0, 1))
+	if got, err := imp.Import.CurrentSheet(t.Context(), next.start, next.end); err != nil || got != (officialadapters.Sheet{}) {
+		t.Errorf("week without prices = %+v, %v", got, err)
 	}
 }
 

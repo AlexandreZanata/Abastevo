@@ -51,6 +51,8 @@ func run(args []string, getenv func(string) string) error {
 		return runMonitoring(args[1:], getenv)
 	case "prices":
 		return runPrices(args[1:], getenv, os.Stdout)
+	case "sources":
+		return runSources(args[1:], getenv, os.Stdout)
 	case "jobs":
 		return runJobs(args[1:], getenv, os.Stdout)
 	case "evidence-url":
@@ -98,6 +100,9 @@ const usage = `usage:
   ops monitoring eval [--webhook <url>] [--backup-manifest <path>] [--state <path>] [--repeat <duration>]
   ops prices history --weeks <n> [--operator <id>]
   ops prices compare [--operator <id>]
+  ops sources [--weeks <n>]
+  ops sources accept --source anp-survey --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>]
+  ops sources check <workbook.xlsx>...  (reads local files, no database)
   ops jobs dead [--limit <n>]
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
   ops jobs replay-dead --org <uuid> --reason cause_fixed|database_fixed|config_fixed [--operator <uuid>] <job-uuid>

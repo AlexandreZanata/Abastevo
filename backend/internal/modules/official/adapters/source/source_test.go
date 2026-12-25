@@ -16,6 +16,7 @@ func TestDefaultAllowlistMatchesDocumentedOrigins(t *testing.T) {
 		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas", KindListing},
 		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx", KindStationDetail},
 		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx", KindWeeklySummary},
+		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/precos_postos_semana_52.XLSX", KindListedWorkbook},
 		{"https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis", KindHistoricalCSV},
 	}
 	for _, c := range approved {

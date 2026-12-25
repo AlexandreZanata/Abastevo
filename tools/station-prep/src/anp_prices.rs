@@ -406,7 +406,8 @@ fn normalize_state(raw: &str) -> Option<String> {
 
 /// The official workbook states the unit as a money-per-quantity label
 /// (`R$ / litro`, `R$ / m³`, `R$ / 13 kg`). Map only those admitted labels
-/// to the frozen unit vocabulary; unknown labels quarantine the row.
+/// to the frozen unit vocabulary; unknown labels quarantine the row, and so does
+/// a price per kilogram, which is not the price of a cylinder.
 fn normalize_unit(raw: &str) -> Option<&'static str> {
     let compact: String = fold(&raw.replace("R$", ""))
         .chars()
@@ -415,18 +416,20 @@ fn normalize_unit(raw: &str) -> Option<&'static str> {
     match compact.as_str() {
         "L" | "LITRO" | "LITROS" => Some("L"),
         "M3" => Some("M3"),
-        "KG" | "KG13" | "13KG" | "KG_13" => Some("KG_13"),
+        "KG13" | "13KG" | "KG_13" => Some("KG_13"),
         _ => None,
     }
 }
 
+/// `OLEO DIESEL` alone means S500 only in the weekly summary. In the station
+/// file it may be either grade, so it is never guessed (B-BR-SOURCE-09).
 fn product(label: &str) -> Option<(&'static str, &'static str)> {
     match fold(label).as_str() {
         "ETANOL HIDRATADO" | "ETANOL" => Some(("ETHANOL_HYDRATED", "L")),
         "GASOLINA COMUM" => Some(("GASOLINE_REGULAR", "L")),
         "GASOLINA ADITIVADA" => Some(("GASOLINE_ADDITIVED", "L")),
         "GASOLINA PREMIUM" | "GASOLINA PREMIUM GRADE" => Some(("GASOLINE_PREMIUM_GRADE", "L")),
-        "OLEO DIESEL" | "DIESEL S500" => Some(("DIESEL_S500", "L")),
+        "OLEO DIESEL S500" | "DIESEL S500" => Some(("DIESEL_S500", "L")),
         "OLEO DIESEL S10" | "DIESEL S10" => Some(("DIESEL_S10", "L")),
         "GNV" => Some(("CNG", "M3")),
         "GLP" | "GLP P13" => Some(("LPG_P13", "KG_13")),
@@ -716,6 +719,33 @@ mod tests {
             .expect("gasoline");
         assert_eq!(gasoline.amount_milli_brl, 5999);
         assert_eq!(gasoline.observed_at, "2026-10-17");
+    }
+
+    #[test]
+    fn labels_without_a_certain_meaning_are_never_guessed() {
+        let raw = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../contracts/testdata/anp-source/vocabulary-v1.json"),
+        )
+        .expect("contract");
+        let words: serde_json::Value = serde_json::from_slice(&raw).expect("contract");
+        let ambiguous = words["kinds"]["station"]["ambiguous"]
+            .as_array()
+            .expect("labels");
+        assert!(!ambiguous.is_empty());
+        for label in ambiguous {
+            let label = label.as_str().expect("label");
+            assert_eq!(product(label), None, "{label}");
+        }
+        assert_eq!(product("Óleo Diesel"), None);
+        assert_eq!(product("DIESEL S500"), Some(("DIESEL_S500", "L")));
+        assert_eq!(product("OLEO DIESEL S10"), Some(("DIESEL_S10", "L")));
+        // A price of one kilogram is not the price of a cylinder.
+        for unit in ["KG", "R$ / kg", "R$/KG"] {
+            assert_eq!(normalize_unit(unit), None, "{unit}");
+        }
+        assert_eq!(normalize_unit("R$ / 13 kg"), Some("KG_13"));
+        assert_eq!(normalize_unit("KG_13"), Some("KG_13"));
     }
 
     #[test]

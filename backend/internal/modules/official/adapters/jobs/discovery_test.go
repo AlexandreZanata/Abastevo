@@ -21,6 +21,7 @@ type discoveryServer struct {
 	mu       sync.Mutex
 	bodies   map[string]string
 	statuses map[string]int
+	moved    map[string]string
 	requests []string
 }
 
@@ -36,6 +37,10 @@ func (s *discoveryServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests = append(s.requests, r.URL.Path)
+	if target, ok := s.moved[r.URL.Path]; ok {
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+		return
+	}
 	if code, ok := s.statuses[r.URL.Path]; ok {
 		w.WriteHeader(code)
 		return
@@ -58,6 +63,12 @@ func (s *discoveryServer) set(path, body string) {
 		s.bodies = map[string]string{}
 	}
 	s.bodies[path] = body
+}
+
+func (s *discoveryServer) redirect(path, target string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.moved = map[string]string{path: target}
 }
 
 func (s *discoveryServer) requested(path string) bool {
@@ -84,6 +95,8 @@ func discoveryFetcher(t *testing.T, raw string) *source.Fetcher {
 	allow := []source.Entry{
 		{ID: "detail", Host: u.Hostname(), PathPrefix: "/arquivos-lpc/", Kind: source.KindStationDetail, FileGlob: "revendas_lpc_*.xlsx", Ports: []int{port}},
 		{ID: "summary", Host: u.Hostname(), PathPrefix: "/arquivos-lpc/", Kind: source.KindWeeklySummary, FileGlob: "resumo_semanal_lpc_*.xlsx", Ports: []int{port}},
+		{ID: "page", Host: u.Hostname(), PathPrefix: "/", Kind: source.KindListing, Ports: []int{port}},
+		{ID: "listed", Host: u.Hostname(), PathPrefix: "/arquivos-lpc/", Kind: source.KindListedWorkbook, FileGlob: "*.xlsx", Ports: []int{port}},
 	}
 	f := source.NewFetcher(allow)
 	f.Timeout = 5 * time.Second
@@ -104,10 +117,10 @@ func runDiscoveryPayload(t *testing.T, now time.Time, srv *httptest.Server, payl
 	d := Discovery{
 		Fetch:       discoveryFetcher(t, srv.URL),
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue: func(_ context.Context, p ImportPayload, key string) error {
+		Enqueue: func(_ context.Context, p ImportPayload, key string) (bool, error) {
 			payloads = append(payloads, p)
 			keys = append(keys, key)
-			return nil
+			return false, nil
 		},
 		Now: func() time.Time { return now },
 	}
@@ -240,9 +253,9 @@ func TestDiscoverySkipsUnpublishedAndRetriesOtherErrors(t *testing.T) {
 		d := Discovery{
 			Fetch:       discoveryFetcher(t, srv.URL),
 			ListingBase: srv.URL + "/arquivos-lpc/",
-			Enqueue: func(context.Context, ImportPayload, string) error {
+			Enqueue: func(context.Context, ImportPayload, string) (bool, error) {
 				t.Error("enqueued behind a rate limit")
-				return nil
+				return false, nil
 			},
 			Now: func() time.Time { return time.Date(2026, 10, 24, 12, 0, 0, 0, time.UTC) },
 		}
@@ -270,7 +283,7 @@ func TestDiscoveryRejectsBadPayload(t *testing.T) {
 	d := Discovery{
 		Fetch:       discoveryFetcher(t, srv.URL),
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue:     func(context.Context, ImportPayload, string) error { return nil },
+		Enqueue:     func(context.Context, ImportPayload, string) (bool, error) { return false, nil },
 	}
 	if err := d.Handle(context.Background(), jobs.Job{Payload: []byte(`not-json`)}); err == nil {
 		t.Fatal("bad payload accepted")
@@ -282,9 +295,9 @@ func driftDiscovery(t *testing.T, srv *httptest.Server, now time.Time, enqueued 
 	return Discovery{
 		Fetch:       discoveryFetcher(t, srv.URL),
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue: func(_ context.Context, p ImportPayload, _ string) error {
+		Enqueue: func(_ context.Context, p ImportPayload, _ string) (bool, error) {
 			*enqueued = append(*enqueued, p)
-			return nil
+			return false, nil
 		},
 		Now:              func() time.Time { return now },
 		MissingWeekGrace: 3 * 24 * time.Hour,
@@ -343,5 +356,56 @@ func TestDiscoveryToleratesMissingWeekInsideGrace(t *testing.T) {
 		Handle(context.Background(), jobs.Job{})
 	if err != nil {
 		t.Fatalf("missing week inside grace failed the job: %v", err)
+	}
+}
+
+// The week that crosses the year went into the folder of the new year in
+// 2024/2025 and 2025/2026 and into the one of the old year in 2023/2024.
+func TestDiscoveryFindsTheWeekThatCrossesTheYearInEitherFolder(t *testing.T) {
+	for _, folder := range []string{"2026", "2027"} {
+		for _, name := range []string{
+			"revendas_lpc_2026_12_27-2027_01_02.xlsx",
+			"revendas_lpc_2026-12-27_2027-01-02.xlsx",
+		} {
+			t.Run(folder+"/"+name, func(t *testing.T) {
+				path := "/arquivos-lpc/" + folder + "/" + name
+				_, srv := newDiscoveryServer(t, map[string]string{path: "detail"}, nil)
+				var enqueued []ImportPayload
+				now := time.Date(2027, 1, 6, 0, 0, 20, 0, time.UTC) // The grace has passed.
+				if err := driftDiscovery(t, srv, now, &enqueued).Handle(context.Background(), jobs.Job{}); err != nil {
+					t.Fatalf("handle: %v", err)
+				}
+				if len(enqueued) != 1 {
+					t.Fatalf("enqueued %+v, want the week once", enqueued)
+				}
+				if p := enqueued[0]; p.SourceURL != srv.URL+path || p.SurveyStart != "2026-12-27" || p.SurveyEnd != "2027-01-02" {
+					t.Errorf("payload = %+v", p)
+				}
+			})
+		}
+	}
+}
+
+// A file that ANP left in both folders is one week, not two.
+func TestDiscoveryQueuesTheWeekThatCrossesTheYearOnce(t *testing.T) {
+	name := "revendas_lpc_2026_12_27-2027_01_02.xlsx"
+	_, srv := newDiscoveryServer(t, map[string]string{
+		"/arquivos-lpc/2026/" + name: "detail", "/arquivos-lpc/2027/" + name: "detail",
+	}, nil)
+	payloads, _ := runDiscovery(t, time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC), srv)
+	if len(payloads) != 1 {
+		t.Fatalf("enqueued %+v, want the week once", payloads)
+	}
+}
+
+func TestDiscoveryNamesBothFoldersWhenTheWeekThatCrossesTheYearIsMissing(t *testing.T) {
+	server, srv := newDiscoveryServer(t, nil, nil)
+	var enqueued []ImportPayload
+	err := driftDiscovery(t, srv, time.Date(2027, 1, 6, 0, 0, 20, 0, time.UTC), &enqueued).Handle(context.Background(), jobs.Job{})
+	if !errors.Is(err, ErrSourceDrift) || !strings.Contains(err.Error(), "/arquivos-lpc/2027/") || !strings.Contains(err.Error(), "/arquivos-lpc/2026/") {
+		t.Fatalf("error = %v, want both folders", err)
+	}
+	if server.requested("/arquivos-lpc/2025/revendas_lpc_2026_12_27-2027_01_02.xlsx") {
+		t.Error("probed a year that the week does not touch")
 	}
 }

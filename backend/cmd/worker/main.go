@@ -606,8 +606,9 @@ func run() error {
 		}
 		return directoryRepo.DescribeSurveySellers(ctx, surveyStart, described)
 	}
+	surveyFetcher, secondRoot := source.NewFetcher(source.SurveyAllowlist()), source.SecondRoot()
 	officialImport := officialjobs.Import{
-		Fetch:  &fetcher,
+		Fetch:  &surveyFetcher,
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
 		Import: importer,
 		Known:  directoryRepo.KnownCNPJs,
@@ -619,6 +620,8 @@ func run() error {
 			return st.ID, nil
 		},
 		Describe: describeSellers,
+		DB:       raw,
+		Warn:     logger.Warn,
 	}
 	officialImport.Compare = func(ctx context.Context, revisionID string) error {
 		_, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
@@ -653,8 +656,12 @@ func run() error {
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
+			ListingURL:  source.ANPListingURL,
 			ListingBase: source.ANPFilesBase,
+			Second:      &secondRoot,
 			Enqueue:     enqueueOfficialImport(raw),
+			Published:   importer.CurrentSheet,
+			Warn:        logger.Warn,
 			// ANP has published as late as the Tuesday after a survey week;
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,

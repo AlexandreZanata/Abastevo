@@ -147,6 +147,17 @@ func TestLoadEnforcementAcceptsVerifiedBatch(t *testing.T) {
 	}
 }
 
+// The manifest that the preparer wrote for a workbook with another header until
+// 2026-12-25: valid in every hash and count, and without a single row.
+func TestLoadEnforcementRefusesAManifestWithoutRows(t *testing.T) {
+	f := enforcementFixture{identity: InputIdentity{SHA256: strings.Repeat("a", 64), Bytes: 10}}
+	manifest, files := sealEnforcement(t, f)
+	b, err := LoadEnforcement(context.Background(), manifest, openEnforcement(files), f.identity)
+	if err == nil || !strings.Contains(err.Error(), "without rows") {
+		t.Fatalf("error = %v with %+v", err, b.Counts)
+	}
+}
+
 func TestLoadEnforcementRefusesTamper(t *testing.T) {
 	f := enforcementFixture{records: sampleEnforcementRecords(), identity: InputIdentity{SHA256: strings.Repeat("a", 64), Bytes: 10}}
 	manifest, files := sealEnforcement(t, f)
