@@ -26,9 +26,9 @@ const ParserVersion = "anp-v2"
 
 // Import fetches one discovered file and publishes it through the existing
 // pipeline: fetch, parse, kernel normalization, station resolution, staged
-// batching and atomic publication. Published and needs-review verdicts both
-// complete the job (review state is data, not failure); empty or broken
-// sources fail toward DEAD with cause.
+// batching and atomic publication. A week that the review holds, like an empty
+// or broken source, fails toward DEAD with its reason at every attempt, and the
+// published prices stay (B-BR-SOURCE-06).
 type Import struct {
 	Fetch  *source.Fetcher
 	Parser anp.Parser
@@ -71,6 +71,17 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return fmt.Errorf("import: bad survey window: %w", err)
 	}
+	if payload.Checksum != "" {
+		reason, held, err := im.Import.Refusal(ctx, odomain.ImportKey{
+			SourceURL: payload.SourceURL, SourceChecksum: payload.Checksum, ParserVersion: ParserVersion,
+		})
+		if err != nil {
+			return err
+		}
+		if held {
+			return refusedWeek("import", surveyStart, reason)
+		}
+	}
 	res, err := im.Fetch.Fetch(ctx, payload.SourceURL, payload.ETag, "")
 	if err != nil {
 		return err
@@ -93,6 +104,9 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	}, surveyStart, surveyEnd)
 	if err != nil {
 		return err
+	}
+	if begun.Held {
+		return refusedWeek("import", surveyStart, begun.Refused)
 	}
 	if begun.NoOp {
 		if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
@@ -128,11 +142,12 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	if !fin.Published && fin.Verdict.Reason == "empty" {
-		return fmt.Errorf("import: empty source")
-	}
 	if !fin.Published {
-		return nil
+		switch fin.Verdict.Reason {
+		case "superseded", "not-current":
+			return nil // A newer sheet of the week was published.
+		}
+		return refusedWeek("import", surveyStart, fin.Verdict.Reason)
 	}
 	if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
 		return err
@@ -154,7 +169,7 @@ func (im Import) compareCurrent(ctx context.Context, surveyStart, surveyEnd time
 	}
 	current, err := im.Import.CurrentRevision(ctx, surveyStart, surveyEnd)
 	if errors.Is(err, odomain.ErrUnknownRevision) {
-		return nil // The week waits for a person.
+		return nil
 	}
 	if err != nil {
 		return err

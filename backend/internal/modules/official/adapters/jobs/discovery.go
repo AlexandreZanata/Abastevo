@@ -76,6 +76,9 @@ type ImportPayload struct {
 	ETag        string `json:"etag"`
 	SurveyStart string `json:"survey_start"`
 	SurveyEnd   string `json:"survey_end"`
+	// Checksum is the content that discovery found. Jobs of older releases do
+	// not have it, and older workers ignore it.
+	Checksum string `json:"checksum,omitempty"`
 }
 
 func (Discovery) Kind() string { return "anp-discovery" }

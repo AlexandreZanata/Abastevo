@@ -82,7 +82,9 @@ type BeginResult struct {
 	RevisionID       string
 	NoOp             bool
 	ExistingRevision string
-	// Refused is the reason that kept the week of an earlier, equal run back.
+	// Held says that an earlier, equal run was refused, and Refused why. The
+	// first releases did not keep the reason.
+	Held        bool
 	Refused     string
 	SurveyStart time.Time
 	SurveyEnd   time.Time
@@ -232,11 +234,8 @@ func openStagingRevision(ctx context.Context, q *official.Queries, runID pgtype.
 func convergeImportRun(ctx context.Context, tx pgx.Tx, q *official.Queries, key domain.ImportKey, existing official.GetImportRunByIdentityRow, surveyStart, surveyEnd time.Time) (BeginResult, error) {
 	switch existing.Status {
 	case domain.RunCompleted, domain.RunFailed:
-		var evidence struct {
-			Refused string `json:"refused"`
-		}
-		_ = json.Unmarshal(existing.ErrorSummary, &evidence) // Older runs do not name it.
-		return BeginResult{NoOp: true, ExistingRevision: "", Refused: evidence.Refused}, nil
+		reason, held := refusal(existing)
+		return BeginResult{NoOp: true, ExistingRevision: "", Held: held, Refused: reason}, nil
 	default:
 		rev, err := q.GetRevisionByRun(ctx, existing.ID)
 		if err == nil {
@@ -273,6 +272,32 @@ func convergeImportRun(ctx context.Context, tx pgx.Tx, q *official.Queries, key 
 			SurveyStart: surveyStart, SurveyEnd: surveyEnd,
 		}, nil
 	}
+}
+
+// refusal reads why a run was refused. Older runs do not name it.
+func refusal(run official.GetImportRunByIdentityRow) (reason string, held bool) {
+	var evidence struct {
+		Refused string `json:"refused"`
+	}
+	_ = json.Unmarshal(run.ErrorSummary, &evidence)
+	return evidence.Refused, run.Status == domain.RunFailed
+}
+
+// Refusal reports whether this content was already refused, and why.
+func (im *Importer) Refusal(ctx context.Context, key domain.ImportKey) (reason string, held bool, err error) {
+	run, err := official.New(im.pool).GetImportRunByIdentity(ctx, official.GetImportRunByIdentityParams{
+		SourceUrl:      key.SourceURL,
+		SourceChecksum: key.SourceChecksum,
+		ParserVersion:  key.ParserVersion,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	reason, held = refusal(run)
+	return reason, held, nil
 }
 
 // requireSameSurveyWindow rejects a retry that reuses the import identity for

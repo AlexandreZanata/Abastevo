@@ -219,12 +219,13 @@ func (s *search) take(ctx context.Context, file string, week surveyWeek, publish
 	if checksum == published.Checksum && file != published.SourceURL {
 		return true, nil
 	}
-	// The import fetches the bytes again and BeginRun treats an identical
-	// checksum as a no-op. Leaving ETag empty avoids a conditional 304
-	// hiding content that changed after this probe.
+	// The import fetches the bytes again, unless this content was already
+	// refused, and BeginRun treats an identical checksum as a no-op. Leaving
+	// ETag empty avoids a conditional 304 hiding content that changed after
+	// this probe.
 	start, end := weekStrings(week.start)
 	return true, s.Enqueue(ctx, ImportPayload{
-		Version: 1, SourceURL: file, SurveyStart: start, SurveyEnd: end,
+		Version: 1, SourceURL: file, SurveyStart: start, SurveyEnd: end, Checksum: checksum,
 	}, "anp-import:"+file+":"+checksum)
 }
 

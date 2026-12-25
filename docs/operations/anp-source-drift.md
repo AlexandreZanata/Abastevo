@@ -58,13 +58,33 @@ they are in every case, and the weeks without a problem were queued.
 | `two-station-files` | Different files under one week. The last `-N` correction of a dated name is taken alone; any other pair waits. | Open both and [queue the right one](#queue-one-file); it is followed from then on. |
 | `file-missing` | The page links a file that answers 404, more than 3 days after the week. | Wait for ANP, or look for the file in the other year folder. |
 
+An `anp-import` job that ends dead with one of these codes held the sheet of a
+week (B-BR-SOURCE-06). Discovery queues the same content at most three times.
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `empty` | No row of the file could be used. | Open the file: another sheet, another week or another layout. |
+| `quarantine-share` | Over 1% of the rows could not be used. | Read `error_summary` of the run below: the reasons are counted there. |
+| `row-drop` | Over 20% fewer rows than the published sheet. | Compare the file with the week before. ANP usually corrects a file that is cut. |
+
+```sql
+SELECT r.survey_start, r.status, run.source_url, run.row_counts, run.error_summary -> 'reasons' AS reasons
+FROM official_import_runs AS run JOIN official_revisions AS r ON r.import_run_id = run.id
+WHERE run.status = 'failed' ORDER BY run.finished_at DESC LIMIT 5;
+```
+
+A file that ANP corrects enters with the next daily run. A real change that the
+review holds waits for a release, because nobody can accept it by hand yet: do
+not edit the tables. Acknowledge the dead job once the cause is known.
+
 `official.listing-unreadable` in the worker log says that a run went without the
 page. It is not a problem while the week is found.
 
 ### Queue one file
 
 After a look at the file, queue it for its week. The address must be inside
-`files_base`; the import refuses the rows of other days.
+`files_base`; the import refuses the rows of other days, and a content that the
+review already refused stays refused.
 
 ```sql
 INSERT INTO job_queue (id, kind, payload, dedupe_key, max_attempts)

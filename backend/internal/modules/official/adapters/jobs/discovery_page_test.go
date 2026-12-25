@@ -482,6 +482,19 @@ func TestDiscoveryKeepsThePublishedFileBesideAnother(t *testing.T) {
 	}
 }
 
+// The import needs it to know a refused content without a download.
+func TestDiscoverySaysWhichContentItFound(t *testing.T) {
+	const file = "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
+	s := newSurvey(t, at("2026-12-27 12:00"), weekOnPage("20/12/2026 a 26/12/2026", file), file)
+	if err := s.discover(t); err != nil {
+		t.Fatal(err)
+	}
+	s.queued(t, file)
+	if got := s.Enqueued[0].Checksum; !strings.HasPrefix(got, "sha256:") || !strings.HasSuffix(s.Keys[0], got) {
+		t.Errorf("checksum = %q, key %q", got, s.Keys[0])
+	}
+}
+
 func TestDiscoveryTellsAListedFileThatDoesNotExist(t *testing.T) {
 	const file = "/arquivos-lpc/2026/revendas_lpc_semana_52.xlsx"
 	s := newSurvey(t, at("2026-12-29 12:00"), weekOnPage("20/12/2026 a 26/12/2026", file))

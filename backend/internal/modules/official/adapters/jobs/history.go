@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -254,7 +253,7 @@ func (h HistoryImport) publishWeek(ctx context.Context, week *weekSheet, start, 
 		if _, err := h.Import.CurrentRevision(ctx, start, end); !errors.Is(err, odomain.ErrUnknownRevision) {
 			return err // The weekly import published it in the meantime.
 		}
-		return refusedWeek(start, begun.Refused)
+		return refusedWeek("history", start, begun.Refused)
 	}
 	prices := week.place(known, func(row normalizedRow) string {
 		week.tally.Leave(row.Row.Product)
@@ -269,14 +268,14 @@ func (h HistoryImport) publishWeek(ctx context.Context, week *weekSheet, start, 
 	}
 	// Nobody waits for a past week, so a refusal has to end as a dead job.
 	if !done.Published && done.Verdict.Reason != "superseded" {
-		return refusedWeek(start, done.Verdict.Reason)
+		return refusedWeek("history", start, done.Verdict.Reason)
 	}
 	return nil
 }
 
 // refusedWeek says the same at every try: a dead job keeps only the last error.
-func refusedWeek(start time.Time, reason string) error {
-	return fmt.Errorf("history: the week of %s was refused: %s", start.Format("2006-01-02"), cmp.Or(reason, "the reason was not recorded"))
+func refusedWeek(job string, start time.Time, reason string) error {
+	return fmt.Errorf("%s: the week of %s was refused: %s", job, start.Format(time.DateOnly), odomain.ExplainHold(reason))
 }
 
 // keepWindow quarantines the rows collected outside the survey week.

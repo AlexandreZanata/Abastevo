@@ -292,7 +292,9 @@ the schema is not the one it was built for.
     half an hour loses no file;
   - an ANP week (`anp-import`): eight attempts over almost seven hours. If they
     all fail, the next daily discovery of the same file queues it again, at
-    most twice. Each of those can become a dead job of its own;
+    most twice. Each of those can become a dead job of its own. A week that the
+    review holds ends the same way, with [its code](anp-source-drift.md#codes),
+    and downloads the file once;
   - a store acknowledgement (`subscription-acknowledge`): up to one hour;
   - a postponed coins visit (`coins-visit`): 1, 5, 15 and 30 minutes, then every
     hour, 24 attempts over almost twenty hours.
