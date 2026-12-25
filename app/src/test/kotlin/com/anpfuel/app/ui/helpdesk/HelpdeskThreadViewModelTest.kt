@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -84,6 +85,31 @@ class HelpdeskThreadViewModelTest {
     }
 
     @Test
+    fun `the answer stays open while its text is rewritten and closes once it is sent`() = runTest(dispatcher) {
+        coEvery { gateway.reply(reportId, any()) } returns report()
+        val viewModel = viewModel()
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.answering)
+
+        // Opened by what the draft holds, not by a tap.
+        viewModel.editReply("A first try")
+        advanceUntilIdle()
+        viewModel.editReply("")
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.answering)
+
+        viewModel.editReply("A second try")
+        advanceUntilIdle()
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.answering)
+        viewModel.answer()
+        assertTrue(viewModel.state.value.answering)
+    }
+
+    @Test
     fun `an empty reply is not sent`() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.refresh()
@@ -128,6 +154,8 @@ class HelpdeskThreadViewModelTest {
         assertTrue(viewModel.state.value.closed)
         assertEquals("Too late?", viewModel.draft.value.body)
         assertEquals(DraftProblem.Server(HelpdeskError.CONFLICT), viewModel.draft.value.problem)
+        // The screen offers it to be read and copied.
+        assertTrue(viewModel.draft.value.unsentOn(viewModel.state.value.closed))
     }
 
     @Test

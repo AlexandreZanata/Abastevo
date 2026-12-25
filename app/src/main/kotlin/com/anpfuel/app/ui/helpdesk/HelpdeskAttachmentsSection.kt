@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.AttachFile
@@ -339,6 +340,15 @@ internal fun HelpdeskAttachButton(attachments: HelpdeskAttachments) {
                     attachments.record()
                 },
                 modifier = Modifier.testTag("helpdesk-menu-record"),
+            )
+            // Said where a file is chosen, before one is refused for passing a limit.
+            Text(
+                stringResource(R.string.helpdesk_limits, HelpdeskRules.MAX_FILES_PER_MESSAGE),
+                modifier = Modifier
+                    .padding(horizontal = AbastevoSpacing.md, vertical = AbastevoSpacing.xs)
+                    .widthIn(max = 248.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

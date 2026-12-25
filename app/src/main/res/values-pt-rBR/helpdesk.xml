@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">Nada é enviado antes de você assistir e tocar em Enviar.</string>
     <string name="helpdesk_record_start">Começar a gravar</string>
     <string name="helpdesk_sent_along">Vai junto: %1$s.</string>
+    <string name="helpdesk_error_offline_read">Sem conexão. Tente de novo.</string>
+    <string name="helpdesk_step_progress">Etapa %1$d de %2$d: %3$s</string>
+    <string name="helpdesk_unsent">Este chamado foi encerrado antes do envio. Copie o seu texto se ainda precisar dele.</string>
+    <string name="helpdesk_unsent_files">Arquivos não enviados: %1$d</string>
 </resources>

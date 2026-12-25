@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">Ничего не отправляется, пока вы не посмотрите запись и не нажмёте «Отправить».</string>
     <string name="helpdesk_record_start">Начать запись</string>
     <string name="helpdesk_sent_along">Отправляется вместе: %1$s.</string>
+    <string name="helpdesk_error_offline_read">Нет соединения. Повторите попытку.</string>
+    <string name="helpdesk_step_progress">Шаг %1$d из %2$d: %3$s</string>
+    <string name="helpdesk_unsent">Обращение закрыли до отправки. Скопируйте текст, если он ещё нужен.</string>
+    <string name="helpdesk_unsent_files">Неотправленные файлы: %1$d</string>
 </resources>

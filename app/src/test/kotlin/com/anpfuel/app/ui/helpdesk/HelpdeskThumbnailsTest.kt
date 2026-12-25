@@ -95,6 +95,36 @@ class HelpdeskThumbnailsTest {
     }
 
     @Test
+    fun `a copy that failed twice is not asked for again until everything is dropped`() = runTest {
+        refusal = HelpdeskError.UNAVAILABLE
+        (1..4).forEach { assertNull(thumbnails.of(file("a", "/content/a?t=$it"))) }
+        assertEquals(listOf("/content/a?t=1", "/content/a?t=2"), asked)
+
+        thumbnails.clear()
+        refusal = null
+
+        assertArrayEquals("/content/a?t=5".toByteArray(), thumbnails.of(file("a", "/content/a?t=5")))
+    }
+
+    @Test
+    fun `a fetch still waiting for its turn when everything is dropped is not made`() = runTest(StandardTestDispatcher()) {
+        held = true
+        val a = async { thumbnails.of(file("a")) }
+        val b = async { thumbnails.of(file("b")) }
+        val waiting = async { thumbnails.of(file("c")) }
+        runCurrent()
+
+        thumbnails.clear()
+        answers.getValue("/content/a?t=1").complete(byteArrayOf(1))
+        answers.getValue("/content/b?t=1").complete(byteArrayOf(2))
+
+        assertNull(a.await())
+        assertNull(b.await())
+        assertNull(waiting.await())
+        assertEquals(listOf("/content/a?t=1", "/content/b?t=1"), asked)
+    }
+
+    @Test
     fun `clearing drops the copies, also one still on its way`() = runTest(StandardTestDispatcher()) {
         thumbnails.of(file("a"))
         held = true
