@@ -193,7 +193,10 @@ func (s *Store) attempt(ctx context.Context, ipHash, requestID string, now time.
 		return err
 	}
 	if !ok {
-		if err := recordFailure(ctx, q, global.Failures, ipHash, requestID, now); err != nil {
+		// Only a known address can fail inside a running block. The failure
+		// counts, and the end that the others were told stays.
+		startBlock := global.Failures+1 >= globalFailureLimit && !globallyBlocked(sentinel, now)
+		if err := recordFailure(ctx, q, startBlock, ipHash, requestID, now); err != nil {
 			return err
 		}
 	}
@@ -206,7 +209,7 @@ func (s *Store) attempt(ctx context.Context, ipHash, requestID string, now time.
 	return nil
 }
 
-func recordFailure(ctx context.Context, q *qadmin.Queries, globalFailures int32, ipHash, requestID string, now time.Time) error {
+func recordFailure(ctx context.Context, q *qadmin.Queries, startBlock bool, ipHash, requestID string, now time.Time) error {
 	failedAt := stamp(now.UTC().Truncate(time.Microsecond))
 	for _, row := range []qadmin.LockLoginWindowParams{
 		{Scope: "global", Subject: "global", WindowStart: failedAt},
@@ -219,7 +222,7 @@ func recordFailure(ctx context.Context, q *qadmin.Queries, globalFailures int32,
 			return domain.ErrUnavailable
 		}
 	}
-	if globalFailures+1 >= globalFailureLimit {
+	if startBlock {
 		if err := q.BlockLoginWindow(ctx, qadmin.BlockLoginWindowParams{
 			BlockedUntil: stamp(now.Add(globalBlockDuration)),
 			Scope:        "global", Subject: "global", WindowStart: stamp(globalBlockRow),
@@ -287,7 +290,7 @@ func (s *Store) openSession(ctx context.Context, q *qadmin.Queries, in app.Login
 // what unknown addresses try together, so it does not hold an address where a
 // login succeeded lately; the limit per address holds everyone.
 func loginLimit(ctx context.Context, q *qadmin.Queries, sentinel qadmin.LockLoginWindowRow, ip qadmin.SumLoginFailuresRow, ipHash string, now time.Time) (time.Duration, bool, error) {
-	if sentinel.BlockedUntil.Valid && now.Before(sentinel.BlockedUntil.Time) {
+	if globallyBlocked(sentinel, now) {
 		known, err := q.AddressLoggedInSince(ctx, qadmin.AddressLoggedInSinceParams{
 			ClientIpHash: ipHash, Since: stamp(now.Add(-knownAddressWindow)),
 		})
@@ -302,6 +305,10 @@ func loginLimit(ctx context.Context, q *qadmin.Queries, sentinel qadmin.LockLogi
 		return retryAfter(ip.Oldest.Time.Add(ipWindow), now), true, nil
 	}
 	return 0, false, nil
+}
+
+func globallyBlocked(sentinel qadmin.LockLoginWindowRow, now time.Time) bool {
+	return sentinel.BlockedUntil.Valid && now.Before(sentinel.BlockedUntil.Time)
 }
 
 func retryAfter(until, now time.Time) time.Duration {

@@ -321,6 +321,44 @@ func TestLogin_ADM04_KnownAddressPassesTheGlobalBlock(t *testing.T) {
 	}
 }
 
+// TestLogin_ADM04_FailureInsideTheBlockKeepsItsEnd: only a known address can
+// fail while the global block runs. That failure counts in the hour, and the
+// wait that the others were told stays true.
+func TestLogin_ADM04_FailureInsideTheBlockKeepsItsEnd(t *testing.T) {
+	store := NewStore(freshDB(t))
+	// The audit dates a login with the database clock, which has microseconds.
+	start := time.Now().UTC().Truncate(time.Microsecond)
+	const known, other = "203.0.113.60", "203.0.113.61"
+	login := func(after time.Duration, ip string) error {
+		_, err := store.Login(context.Background(), acceptedStoreInput(syntheticKey('c'), start.Add(after), ip))
+		return err
+	}
+	wrong := func(after time.Duration, ip string) error {
+		_, err := store.Login(context.Background(), loginInput(syntheticKey('x'), start.Add(after), ip))
+		return err
+	}
+	if err := login(-time.Minute, known); err != nil {
+		t.Fatal(err)
+	}
+	failFrom(t, store, start, globalFailureLimit)
+	if err := wrong(13*time.Minute, known); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("known address inside the block err=%v", err)
+	}
+	var limited *domain.RateLimitedError
+	if err := login(14*time.Minute, other); !errors.As(err, &limited) || limited.RetryAfter != time.Minute {
+		t.Fatalf("other address inside the block err=%v %#v", err, limited)
+	}
+	if err := login(15*time.Minute, other); err != nil {
+		t.Fatalf("other address after the announced wait err=%v", err)
+	}
+	if err := wrong(16*time.Minute, known); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("known address after the block err=%v", err)
+	}
+	if err := login(17*time.Minute, "203.0.113.62"); !errors.As(err, &limited) || limited.RetryAfter != 14*time.Minute {
+		t.Fatalf("next block err=%v %#v", err, limited)
+	}
+}
+
 // TestLogin_ADM04_ConcurrentFailuresExact is S7: serialized counters admit
 // exactly the five real comparisons and never lose an update.
 func TestLogin_ADM04_ConcurrentFailuresExact(t *testing.T) {

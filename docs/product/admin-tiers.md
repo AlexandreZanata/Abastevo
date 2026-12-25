@@ -38,11 +38,12 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   `Retry-After`; globally, 50 failed logins within one hour → logins `429` for
   15 minutes. When the block ends, one more failure while the last hour still
   holds 49 or more others starts it again. The block does not hold a client
-  that completed a login in the last 30 days, whose own limit stays, so the
-  failures of others do not keep the owner out. Successful login does not reset
-  the global counter. A client is one IPv4 address or one IPv6 /64, in the
-  limits and in `client_ip_hash` (ADM-10). Limits are stored in PostgreSQL
-  (survive restart) and are concurrency-safe.
+  that completed a login in the last 30 days, whose own limit stays; its
+  failure inside the block counts and does not move the end. Every other client
+  waits for the end. Successful login does not reset the global counter. A
+  client is one IPv4 address or one IPv6 /64, in the limits and in
+  `client_ip_hash` (ADM-10). Limits are stored in PostgreSQL (survive restart)
+  and are concurrency-safe.
 - **ADM-05** Session: 32 random bytes, base64url, returned only as cookie
   `__Host-abv_admin` (`HttpOnly; Secure; SameSite=Strict; Path=/`). Stored as a
   salted hash in `admin_sessions` with `key_fingerprint` (first 12 hex of the
