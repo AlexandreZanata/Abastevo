@@ -85,6 +85,55 @@ fn native_schema_drift_stays_quarantined() {
 }
 
 #[test]
+fn native_extra_columns_change_no_row() {
+    let assay = row("GASOLINA C COMUM", "Aspecto", "LII", "", "Sim");
+    let known = format!("{HEADER}{assay}");
+    let expected =
+        parse_quality_assays("native.csv", known.into_bytes(), &Limits::default()).unwrap();
+    let wider = |name: &str| {
+        format!(
+            "{};{name}\n{};synthetic\n",
+            HEADER.trim_end(),
+            assay.trim_end()
+        )
+    };
+    let first = format!("Lote;{HEADER}synthetic;{assay}");
+    for raw in [wider("Lote"), wider(""), first] {
+        let b = parse_quality_assays("native.csv", raw.into_bytes(), &Limits::default()).unwrap();
+        assert_eq!(b.state, RunState::Complete);
+        assert_eq!(b.counts.accepted, 1);
+        assert_eq!(b.manifest_hash(), expected.manifest_hash());
+    }
+}
+
+#[test]
+fn native_renamed_or_repeated_column_holds_the_file() {
+    let known = format!(
+        "{HEADER}{}",
+        row("GASOLINA C COMUM", "Aspecto", "LII", "", "Sim")
+    );
+    for (from, to) in [
+        (";Resultado;", ";ResultadoFinal;"),
+        (";Resultado;", ";Resultado do Ensaio;"),
+        ("DataColeta;", "Resultado;"),
+    ] {
+        let raw = known.replacen(from, to, 1);
+        let b = parse_quality_assays("drift.csv", raw.into_bytes(), &Limits::default()).unwrap();
+        assert_eq!(b.state, RunState::Quarantined, "{to}");
+        assert_eq!(b.error_code, "header_mismatch");
+        assert!(b.assays.is_empty());
+    }
+    // A second column with a needed name: nobody knows which one is right.
+    let raw = format!(
+        "{};Resultado\n{};other\n",
+        HEADER.trim_end(),
+        row("GASOLINA C COMUM", "Aspecto", "LII", "", "Sim").trim_end()
+    );
+    let b = parse_quality_assays("twice.csv", raw.into_bytes(), &Limits::default()).unwrap();
+    assert_eq!(b.state, RunState::Quarantined);
+}
+
+#[test]
 fn native_invalid_date_and_limits_fail_safely() {
     let raw = format!(
         "{HEADER}{}",

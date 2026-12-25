@@ -38,6 +38,13 @@ A harmless change of the workbook enters alone. A change whose meaning is not ce
 - **B-BR-SOURCE-11 (reading again).** Content that gave a week its prices is never published again, whatever version of the reader comes later: no new revision, no second notice. Content that was refused is read again once by a newer reader, once for each acceptance, and once when the week that it was compared with is no longer the last published one. A release with another code number of the reader (`ParserVersion`) or with any change of the shared tables is a newer reader; discovery then queues the refused files of the last five weeks once more, also when their three jobs ended long ago.
 - **B-BR-SOURCE-12 (acceptance).** The owner or an admin may accept a held week with [one command](../operations/anp-source-drift.md#accept-a-held-week). It names the content by its checksum, every reason that was shown and why the file is right, and it is kept for ever in `source_acceptances`. It publishes nothing itself: the next import of the same bytes does, with the rows that can be used, and a reason that nobody saw holds the week again. The import that held the week does it, so a past week that the price history brought still creates no station (B-BR-HIST-03). A file that is not certain is never accepted: an unreadable format, a missing or repeated column, sheets that differ, the summary, another week, dates with the month first, another unit, or no usable row. After a real price shock every week is held; accepting the first one is enough when the next ones follow it, because each publication reads the later held weeks again against itself.
 
+## Fuel quality archives
+
+The quality programme (PMQC) publishes one ZIP for each year or month, with one CSV for each month inside. `quality-discovery` walks the archives that its page links, one a day, and queues one `quality-import` for each month that is new or has new bytes.
+
+- **B-BR-PMQC-01 (form).** A CSV is read when its 19 known columns are there once each, by their exact names and in any order. More columns are ignored. A missing, renamed or repeated one refuses the file, and so does a month without a row that can be used (`empty`): the published month stays.
+- **B-BR-PMQC-02 (documents).** A PDF, text or word processor file inside the archive is counted and left alone; the log says how many (`quality.archive-documents`). Any other unknown member refuses the archive, because it may be data under a new name.
+
 ## Enforcement workbook
 
 The enforcement edition is one cumulative workbook, so each version replaces the whole published one.

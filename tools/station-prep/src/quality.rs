@@ -9,7 +9,8 @@
 //!
 //! FQ-02 prepared input contract (kept for compatibility):
 //! `AMOSTRAID;CNPJPOSTO;DATACOLETA;PRODUTO;ENSAIO;RESULTADO;UNIDADE;CONFORMIDADE`
-//! FQ-02B also accepts the verified native 19-column October-2026 layout.
+//! FQ-02B also accepts the native layout of ANP: the 19 known columns by their
+//! exact names, in any order. More columns are ignored (B-BR-PMQC-01).
 //! Raw source results are preserved; assay status never judges a sample.
 
 use crate::cnpj::normalize_cnpj;
@@ -223,8 +224,12 @@ pub fn parse_quality_assays(
         .filter(|name| !expected.contains(&name.as_str()))
         .cloned()
         .collect();
-    let unique_names: HashSet<&str> = names.iter().map(String::as_str).collect();
-    if !missing.is_empty() || !unknown.is_empty() || unique_names.len() != names.len() {
+    // ANP may add columns to its file; the prepared extract is written here
+    // and has exactly its own. A needed name appears once in both.
+    let repeated = expected
+        .iter()
+        .any(|wanted| names.iter().filter(|name| name == wanted).count() > 1);
+    if !missing.is_empty() || repeated || (!native && !unknown.is_empty()) {
         return Ok(QualityBatch {
             state: RunState::Quarantined,
             error_code: "header_mismatch".to_string(),
@@ -236,11 +241,14 @@ pub fn parse_quality_assays(
                 source: QUALITY_SOURCE,
                 row_locator: format!("{file}:header"),
                 reason: reason::HEADER_MISMATCH,
-                detail: format!("missing {missing:?}; unknown {unknown:?}; run quarantined"),
+                detail: format!(
+                    "missing {missing:?}; unknown {unknown:?}; repeated {repeated}; run quarantined"
+                ),
                 source_key: None,
             }],
         });
     }
+    let needed: Vec<usize> = expected.iter().filter_map(|name| position(name)).collect();
     let mapped = |wanted: &str| {
         match (native, wanted) {
             (true, "AMOSTRAID") => "IDNUMERIC",
@@ -296,10 +304,10 @@ pub fn parse_quality_assays(
             ));
             continue;
         }
-        if record
-            .iter()
-            .any(|field| field.len() > limits.max_field_bytes)
-        {
+        if needed.iter().any(|column| {
+            let field = record.get(*column).unwrap_or("");
+            field.len() > limits.max_field_bytes
+        }) {
             counts.quarantined += 1;
             quarantine.push(quarantine_row(
                 logical_row,
