@@ -101,6 +101,7 @@ func toReport(row helpdesk.HelpdeskReport) application.Report {
 		Status: domain.Status(row.Status), Unread: row.OwnerUnread, AppVersion: row.AppVersion,
 		OSVersion: row.OsVersion, DeviceModel: row.DeviceModel, MessageCount: int(row.MessageCount),
 		CreatedAt: row.CreatedAt.Time, LastMessageAt: row.LastMessageAt.Time, WaitingSince: row.StatusChangedAt.Time,
+		LastAuthor: row.LastMessageAuthor, LastPreview: row.LastMessagePreview,
 	}
 	if row.ClosedAt.Valid {
 		out.ClosedAt = &row.ClosedAt.Time
@@ -113,10 +114,12 @@ func toFile(row helpdesk.HelpdeskFile) application.StoredFile {
 		File: application.File{
 			ID: idText(row.ID), Kind: domain.Kind(row.Kind), State: domain.FileState(row.State),
 			Width: int(row.Width), Height: int(row.Height), DurationMillis: row.DurationMs,
+			HasThumbnail: row.ThumbnailKey.Valid,
 		},
 		AccountID: idText(row.AccountID), ReportID: idText(row.ReportID), Declared: row.DeclaredBytes,
 		SHA256: row.DeclaredSha256, ReceivedMask: uint64(row.ReceivedMask), FinalKey: row.FinalKey.String,
 		CreatedAt: row.CreatedAt.Time, HeldUntil: row.HeldUntil.Time,
+		ThumbnailKey: row.ThumbnailKey.String, ThumbnailBytes: row.ThumbnailBytes,
 	}
 	switch out.State {
 	case domain.Ready:
@@ -291,6 +294,7 @@ func (s Store) CreateReport(ctx context.Context, n application.NewReport) (appli
 		}
 		if err := q.RecordMessage(ctx, helpdesk.RecordMessageParams{
 			ID: report, Status: string(domain.WaitingSupport), StatusChangedAt: stamp(n.Now), LastMessageAt: stamp(n.Now),
+			LastMessageAuthor: "OWNER", LastMessagePreview: domain.Preview(n.Body),
 		}); err != nil {
 			return err
 		}
@@ -368,6 +372,7 @@ func (s Store) Reply(ctx context.Context, n application.NewMessage) (application
 		}
 		if err := q.RecordMessage(ctx, helpdesk.RecordMessageParams{
 			ID: report.ID, Status: string(status), StatusChangedAt: since, LastMessageAt: stamp(n.Now),
+			LastMessageAuthor: "OWNER", LastMessagePreview: domain.Preview(n.Body),
 		}); err != nil {
 			return err
 		}
@@ -574,11 +579,18 @@ func (s Store) FinishReady(ctx context.Context, fileID string, done application.
 		changed, err := q.MarkReady(ctx, helpdesk.MarkReadyParams{
 			ID: uid(fileID), FinalKey: done.Key, FinalBytes: done.Bytes, Width: int32(done.Width),
 			Height: int32(done.Height), DurationMs: done.DurationMillis,
+			ThumbnailKey: pgtype.Text{String: done.ThumbnailKey, Valid: done.ThumbnailKey != ""}, ThumbnailBytes: done.ThumbnailBytes,
 		})
 		if err != nil || changed == 0 {
 			return err
 		}
 		kept = true
+		// A copy that was not stored keeps its key queued.
+		if done.ThumbnailKey != "" {
+			if err := q.ForgetPurge(ctx, done.ThumbnailKey); err != nil {
+				return err
+			}
+		}
 		return q.ForgetPurge(ctx, done.Key)
 	})
 	return kept && err == nil, err

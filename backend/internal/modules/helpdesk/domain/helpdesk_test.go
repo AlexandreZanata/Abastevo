@@ -142,3 +142,18 @@ func TestPartsCoverTheFileExactly(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-HELP-06: a summary shows the start of the last message as one line.
+func TestThePreviewIsTheStartOfAMessageOnOneLine(t *testing.T) {
+	for name, c := range map[string]struct{ body, want string }{
+		"one line":                  {"Continua igual.", "Continua igual."},
+		"breaks and runs of spaces": {"  Abri o mapa.\n\n\nNada   aparece.\u2028Fim  ", "Abri o mapa. Nada aparece. Fim"},
+		"exactly the bound":         {strings.Repeat("é", 120), strings.Repeat("é", 120)},
+		"cut by code points":        {strings.Repeat("é", 119) + "🚗🚗", strings.Repeat("é", 119) + "🚗"},
+		"cut before a space":        {strings.Repeat("a", 119) + " bcd", strings.Repeat("a", 119)},
+	} {
+		if got := Preview(c.body); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}

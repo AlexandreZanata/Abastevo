@@ -12,6 +12,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +29,8 @@ var errOutage = errors.New("storage outage")
 type bucket struct {
 	parts, stored map[string][]byte
 	down          bool
+	// refuses names what its keys hold when the storage does not take them.
+	refuses string
 }
 
 func (b *bucket) PutPart(_ context.Context, fileID string, index int, data []byte) error {
@@ -52,6 +55,9 @@ func (b *bucket) DeletePart(_ context.Context, fileID string, index int) error {
 }
 
 func (b *bucket) Put(_ context.Context, key, _ string, data []byte) error {
+	if b.refuses != "" && strings.Contains(key, b.refuses) {
+		return errOutage
+	}
 	b.stored[key] = data
 	return nil
 }
@@ -141,8 +147,44 @@ func TestProcessingKeepsOnlyARewrittenFile(t *testing.T) {
 	}
 	// The key was queued for removal before the object existed, so a job that
 	// dies leaves nothing behind.
-	if !slices.Equal(store.queued, []string{key}) || objects.stored[key] == nil || len(objects.parts) != 0 {
+	copyKey := store.ready.ThumbnailKey
+	if !slices.Equal(store.queued, []string{key, copyKey}) || objects.stored[key] == nil || len(objects.parts) != 0 {
 		t.Errorf("queued %v, stored %v, parts %d", store.queued, slices.Collect(maps.Keys(objects.stored)), len(objects.parts))
+	}
+	// The small copy lies beside it, under the prefix that no backup takes.
+	if copyKey != strings.TrimSuffix(key, ".jpg")+".thumb.jpg" || int64(len(objects.stored[copyKey])) != store.ready.ThumbnailBytes ||
+		store.ready.ThumbnailBytes < 1 || store.ready.ThumbnailBytes > domain.MaxThumbnailBytes {
+		t.Errorf("small copy %q, %d bytes", copyKey, store.ready.ThumbnailBytes)
+	}
+}
+
+// B-BR-HELP-03: the small copy is a convenience; the picture does not wait for it.
+func TestAPictureIsReadyWithoutASmallCopyThatCannotBeStored(t *testing.T) {
+	store, objects := uploaded(domain.Picture, picture(t))
+	objects.refuses = ".thumb."
+	if err := (application.Processor{Store: store, Objects: objects}).Process(t.Context(), fileID); err != nil {
+		t.Fatal(err)
+	}
+	if store.refused || store.ready == nil || store.ready.ThumbnailKey != "" || store.ready.ThumbnailBytes != 0 {
+		t.Fatalf("decision: %+v", store.ready)
+	}
+	// What may have reached the storage is still queued for removal.
+	if len(objects.stored) != 1 || len(store.queued) != 2 {
+		t.Errorf("stored %v, queued %v", slices.Collect(maps.Keys(objects.stored)), store.queued)
+	}
+}
+
+func TestARecordingHasNoSmallCopy(t *testing.T) {
+	raw, err := os.ReadFile("../adapters/media/testdata/screen.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, objects := uploaded(domain.Recording, raw)
+	if err := (application.Processor{Store: store, Objects: objects}).Process(t.Context(), fileID); err != nil {
+		t.Fatal(err)
+	}
+	if store.refused || store.ready == nil || store.ready.ThumbnailKey != "" || len(objects.stored) != 1 {
+		t.Errorf("decision: %+v, %d stored", store.ready, len(objects.stored))
 	}
 }
 
@@ -197,9 +239,13 @@ func (a administered) FileByID(context.Context, string) (application.StoredFile,
 	return a.file, nil
 }
 
+func (a administered) OwnerFile(context.Context, string, string) (application.StoredFile, error) {
+	return a.file, nil
+}
+
 func TestAnAddressAllowsOnlyWhatItSigned(t *testing.T) {
 	at := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
-	file := application.StoredFile{FinalKey: "helpdesk/x.jpg"}
+	file := application.StoredFile{FinalKey: "helpdesk/x.jpg", ThumbnailKey: "helpdesk/x.thumb.jpg", ThumbnailBytes: 3}
 	file.ID, file.Kind, file.State, file.Bytes = fileID, domain.Picture, domain.Ready, 5
 	service := &application.Service{Store: administered{file: file}, Objects: &bucket{stored: map[string][]byte{"helpdesk/x.jpg": []byte("bytes")}},
 		Secret: []byte(strings.Repeat("synthetic", 4)), Clock: func() time.Time { return at }}
@@ -242,9 +288,38 @@ func TestAnAddressAllowsOnlyWhatItSigned(t *testing.T) {
 	refused("as the owner's address", err)
 	_, err = service.Part(t.Context(), fileID, "0", expires, token)
 	refused("as a part address", err)
+	copyAddress, err := url.Parse(service.ThumbnailAddress(fileID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := copyAddress.Query()
+	if copyAddress.Host != "" || copyAddress.Path != "/v1/helpdesk/content/"+fileID || query.Get("variant") != "thumbnail" {
+		t.Errorf("address of the small copy %s", copyAddress)
+	}
+	smallCopy, err := service.ThumbnailContent(t.Context(), fileID, query.Get("expires"), query.Get("token"))
+	if err != nil || smallCopy.Key != file.ThumbnailKey || smallCopy.Size != 3 || smallCopy.Kind != domain.Picture {
+		t.Fatal(smallCopy, err)
+	}
+	_, err = service.Content(t.Context(), fileID, query.Get("expires"), query.Get("token"))
+	refused("the small copy as the file", err)
+	_, err = service.ThumbnailContent(t.Context(), "another-file", query.Get("expires"), query.Get("token"))
+	refused("the small copy of another file", err)
+	whole, err := service.Link(t.Context(), "account", fileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wholeAddress, err := url.Parse(whole.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.ThumbnailContent(t.Context(), fileID, wholeAddress.Query().Get("expires"), wholeAddress.Query().Get("token"))
+	refused("the file as the small copy", err)
+
 	at = at.Add(5 * time.Minute)
 	_, err = service.AdminContent(t.Context(), fileID, "member:one", expires, token)
 	refused("after it expired", err)
+	_, err = service.ThumbnailContent(t.Context(), fileID, query.Get("expires"), query.Get("token"))
+	refused("the small copy after it expired", err)
 }
 
 // noise is a picture that no encoder shrinks, saved at the given quality.

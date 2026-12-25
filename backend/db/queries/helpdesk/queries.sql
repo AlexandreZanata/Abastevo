@@ -64,6 +64,7 @@ WHERE account_id = @account_id AND client_token = @client_token AND author = 'OW
 -- name: RecordMessage :exec
 UPDATE helpdesk_reports
 SET status = @status, status_changed_at = @status_changed_at, last_message_at = @last_message_at,
+    last_message_author = @last_message_author, last_message_preview = @last_message_preview,
     message_count = message_count + 1, owner_unread = @owner_unread
 WHERE id = @id;
 
@@ -120,7 +121,7 @@ SELECT count(*) FILTER (WHERE created_at > @hour_ago::timestamptz) AS recent,
     (min(created_at) FILTER (WHERE created_at > @hour_ago::timestamptz))::timestamptz AS recent_oldest,
     COALESCE(sum(declared_bytes) FILTER (WHERE created_at > @day_ago::timestamptz), 0)::bigint AS day_bytes,
     (min(created_at) FILTER (WHERE created_at > @day_ago::timestamptz))::timestamptz AS day_oldest,
-    COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+    COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes + thumbnail_bytes
             WHEN kind = 'PICTURE' THEN @picture_bytes::bigint ELSE declared_bytes END)
         FILTER (WHERE state IN ('UPLOADED', 'READY') OR state = 'RESERVED' AND held_until > @now::timestamptz), 0)::bigint AS stored_bytes,
     COALESCE(sum(CASE WHEN kind = 'PICTURE' THEN @picture_bytes::bigint ELSE declared_bytes END)
@@ -129,7 +130,7 @@ SELECT count(*) FILTER (WHERE created_at > @hour_ago::timestamptz) AS recent,
 FROM helpdesk_files WHERE account_id = @account_id;
 
 -- name: HeldBytes :one
-SELECT COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+SELECT COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes + thumbnail_bytes
         WHEN kind = 'PICTURE' THEN @picture_bytes::bigint ELSE declared_bytes END), 0)::bigint AS total
 FROM helpdesk_files
 WHERE state IN ('RESERVED', 'UPLOADED', 'READY') AND (state <> 'RESERVED' OR held_until > @now::timestamptz);
@@ -154,7 +155,8 @@ UPDATE helpdesk_files SET state = 'UPLOADED' WHERE id = @id AND state = 'RESERVE
 -- name: MarkReady :execrows
 UPDATE helpdesk_files
 SET state = 'READY', final_key = @final_key::text, final_bytes = @final_bytes,
-    width = @width, height = @height, duration_ms = @duration_ms
+    width = @width, height = @height, duration_ms = @duration_ms,
+    thumbnail_key = sqlc.narg('thumbnail_key')::text, thumbnail_bytes = @thumbnail_bytes
 WHERE id = @id AND state = 'UPLOADED';
 
 -- name: MarkRefused :execrows
@@ -202,7 +204,7 @@ WHERE id IN (
 RETURNING id, declared_bytes;
 
 -- name: RemoveAgedFiles :execrows
-UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0
+UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0, thumbnail_key = NULL, thumbnail_bytes = 0
 WHERE id IN (
     SELECT f.id FROM helpdesk_files f
     WHERE f.state = 'READY' AND f.created_at <= @before::timestamptz
@@ -210,7 +212,7 @@ WHERE id IN (
     FOR UPDATE SKIP LOCKED);
 
 -- name: RemoveClosedFiles :execrows
-UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0
+UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0, thumbnail_key = NULL, thumbnail_bytes = 0
 WHERE id IN (
     SELECT f.id FROM helpdesk_reports r
     JOIN helpdesk_files f ON f.report_id = r.id
@@ -258,7 +260,7 @@ DELETE FROM helpdesk_web_sessions WHERE token_sha256 = @token_sha256;
 
 -- name: SupportQueue :many
 SELECT r.id, r.number, r.category, r.subject, r.status, r.message_count, r.created_at,
-    r.status_changed_at, r.last_message_at,
+    r.status_changed_at, r.last_message_at, r.last_message_author, r.last_message_preview,
     COALESCE(NULLIF(a.display_name, ''), a.alias)::text AS public_name
 FROM helpdesk_reports r
 JOIN accounts a ON a.id = r.account_id

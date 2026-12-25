@@ -51,6 +51,7 @@ func (s Store) Queue(ctx context.Context, status domain.Status, after *applicati
 			ID: idText(row.ID), Number: row.Number, Category: domain.Category(row.Category), Subject: row.Subject,
 			Status: domain.Status(row.Status), PublicName: row.PublicName, MessageCount: int(row.MessageCount),
 			CreatedAt: row.CreatedAt.Time, LastMessageAt: row.LastMessageAt.Time, WaitingSince: row.StatusChangedAt.Time,
+			LastAuthor: row.LastMessageAuthor, LastPreview: row.LastMessagePreview,
 		}
 	}
 	return out, nil
@@ -104,6 +105,7 @@ func (s Store) Answer(ctx context.Context, tx pgx.Tx, a SupportAnswer, notify fu
 	}
 	if err := q.RecordMessage(ctx, helpdesk.RecordMessageParams{
 		ID: report.ID, Status: string(status), StatusChangedAt: stamp(a.Now), LastMessageAt: stamp(a.Now), OwnerUnread: true,
+		LastMessageAuthor: "SUPPORT", LastMessagePreview: domain.Preview(a.Body),
 	}); err != nil {
 		return "", failure(err)
 	}

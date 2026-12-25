@@ -21,6 +21,8 @@ type HelpdeskFile struct {
 	State          string             `json:"state"`
 	FinalKey       pgtype.Text        `json:"final_key"`
 	FinalBytes     int64              `json:"final_bytes"`
+	ThumbnailKey   pgtype.Text        `json:"thumbnail_key"`
+	ThumbnailBytes int64              `json:"thumbnail_bytes"`
 	Width          int32              `json:"width"`
 	Height         int32              `json:"height"`
 	DurationMs     int64              `json:"duration_ms"`
@@ -29,21 +31,23 @@ type HelpdeskFile struct {
 }
 
 type HelpdeskReport struct {
-	ID              pgtype.UUID        `json:"id"`
-	Number          int64              `json:"number"`
-	AccountID       pgtype.UUID        `json:"account_id"`
-	ClientToken     pgtype.UUID        `json:"client_token"`
-	RequestSha256   []byte             `json:"request_sha256"`
-	Category        string             `json:"category"`
-	Subject         string             `json:"subject"`
-	Status          string             `json:"status"`
-	AppVersion      string             `json:"app_version"`
-	OsVersion       string             `json:"os_version"`
-	DeviceModel     string             `json:"device_model"`
-	MessageCount    int32              `json:"message_count"`
-	OwnerUnread     bool               `json:"owner_unread"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	StatusChangedAt pgtype.Timestamptz `json:"status_changed_at"`
-	LastMessageAt   pgtype.Timestamptz `json:"last_message_at"`
-	ClosedAt        pgtype.Timestamptz `json:"closed_at"`
+	ID                 pgtype.UUID        `json:"id"`
+	Number             int64              `json:"number"`
+	AccountID          pgtype.UUID        `json:"account_id"`
+	ClientToken        pgtype.UUID        `json:"client_token"`
+	RequestSha256      []byte             `json:"request_sha256"`
+	Category           string             `json:"category"`
+	Subject            string             `json:"subject"`
+	Status             string             `json:"status"`
+	AppVersion         string             `json:"app_version"`
+	OsVersion          string             `json:"os_version"`
+	DeviceModel        string             `json:"device_model"`
+	MessageCount       int32              `json:"message_count"`
+	OwnerUnread        bool               `json:"owner_unread"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	StatusChangedAt    pgtype.Timestamptz `json:"status_changed_at"`
+	LastMessageAt      pgtype.Timestamptz `json:"last_message_at"`
+	LastMessageAuthor  string             `json:"last_message_author"`
+	LastMessagePreview string             `json:"last_message_preview"`
+	ClosedAt           pgtype.Timestamptz `json:"closed_at"`
 }

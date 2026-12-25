@@ -16,7 +16,7 @@ SELECT count(*) FILTER (WHERE created_at > $1::timestamptz) AS recent,
     (min(created_at) FILTER (WHERE created_at > $1::timestamptz))::timestamptz AS recent_oldest,
     COALESCE(sum(declared_bytes) FILTER (WHERE created_at > $2::timestamptz), 0)::bigint AS day_bytes,
     (min(created_at) FILTER (WHERE created_at > $2::timestamptz))::timestamptz AS day_oldest,
-    COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+    COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes + thumbnail_bytes
             WHEN kind = 'PICTURE' THEN $3::bigint ELSE declared_bytes END)
         FILTER (WHERE state IN ('UPLOADED', 'READY') OR state = 'RESERVED' AND held_until > $4::timestamptz), 0)::bigint AS stored_bytes,
     COALESCE(sum(CASE WHEN kind = 'PICTURE' THEN $3::bigint ELSE declared_bytes END)
@@ -315,7 +315,7 @@ func (q *Queries) ExpireUploads(ctx context.Context, arg ExpireUploadsParams) ([
 }
 
 const fileByID = `-- name: FileByID :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1
 `
 
 func (q *Queries) FileByID(ctx context.Context, id pgtype.UUID) (HelpdeskFile, error) {
@@ -334,6 +334,8 @@ func (q *Queries) FileByID(ctx context.Context, id pgtype.UUID) (HelpdeskFile, e
 		&i.State,
 		&i.FinalKey,
 		&i.FinalBytes,
+		&i.ThumbnailKey,
+		&i.ThumbnailBytes,
 		&i.Width,
 		&i.Height,
 		&i.DurationMs,
@@ -344,7 +346,7 @@ func (q *Queries) FileByID(ctx context.Context, id pgtype.UUID) (HelpdeskFile, e
 }
 
 const fileByToken = `-- name: FileByToken :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE account_id = $1 AND client_token = $2
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE account_id = $1 AND client_token = $2
 `
 
 type FileByTokenParams struct {
@@ -368,6 +370,8 @@ func (q *Queries) FileByToken(ctx context.Context, arg FileByTokenParams) (Helpd
 		&i.State,
 		&i.FinalKey,
 		&i.FinalBytes,
+		&i.ThumbnailKey,
+		&i.ThumbnailBytes,
 		&i.Width,
 		&i.Height,
 		&i.DurationMs,
@@ -387,7 +391,7 @@ func (q *Queries) ForgetPurge(ctx context.Context, objectKey string) error {
 }
 
 const heldBytes = `-- name: HeldBytes :one
-SELECT COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+SELECT COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes + thumbnail_bytes
         WHEN kind = 'PICTURE' THEN $1::bigint ELSE declared_bytes END), 0)::bigint AS total
 FROM helpdesk_files
 WHERE state IN ('RESERVED', 'UPLOADED', 'READY') AND (state <> 'RESERVED' OR held_until > $2::timestamptz)
@@ -528,7 +532,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 }
 
 const listReports = `-- name: ListReports :many
-SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, closed_at FROM helpdesk_reports
+SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, last_message_author, last_message_preview, closed_at FROM helpdesk_reports
 WHERE account_id = $1 AND (last_message_at, id) < ($2::timestamptz, $3::uuid)
 ORDER BY last_message_at DESC, id DESC
 LIMIT $4
@@ -572,6 +576,8 @@ func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]Hel
 			&i.CreatedAt,
 			&i.StatusChangedAt,
 			&i.LastMessageAt,
+			&i.LastMessageAuthor,
+			&i.LastMessagePreview,
 			&i.ClosedAt,
 		); err != nil {
 			return nil, err
@@ -597,7 +603,7 @@ func (q *Queries) LockActiveAccount(ctx context.Context, id pgtype.UUID) (string
 }
 
 const lockFile = `-- name: LockFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 FOR UPDATE
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile, error) {
@@ -616,6 +622,8 @@ func (q *Queries) LockFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile, e
 		&i.State,
 		&i.FinalKey,
 		&i.FinalBytes,
+		&i.ThumbnailKey,
+		&i.ThumbnailBytes,
 		&i.Width,
 		&i.Height,
 		&i.DurationMs,
@@ -626,7 +634,7 @@ func (q *Queries) LockFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile, e
 }
 
 const lockOwnerFile = `-- name: LockOwnerFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND account_id = $2 FOR UPDATE
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND account_id = $2 FOR UPDATE
 `
 
 type LockOwnerFileParams struct {
@@ -650,6 +658,8 @@ func (q *Queries) LockOwnerFile(ctx context.Context, arg LockOwnerFileParams) (H
 		&i.State,
 		&i.FinalKey,
 		&i.FinalBytes,
+		&i.ThumbnailKey,
+		&i.ThumbnailBytes,
 		&i.Width,
 		&i.Height,
 		&i.DurationMs,
@@ -660,7 +670,7 @@ func (q *Queries) LockOwnerFile(ctx context.Context, arg LockOwnerFileParams) (H
 }
 
 const lockOwnerFiles = `-- name: LockOwnerFiles :many
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files
 WHERE account_id = $1 AND id = ANY($2::uuid[])
 ORDER BY id
 FOR UPDATE
@@ -693,6 +703,8 @@ func (q *Queries) LockOwnerFiles(ctx context.Context, arg LockOwnerFilesParams) 
 			&i.State,
 			&i.FinalKey,
 			&i.FinalBytes,
+			&i.ThumbnailKey,
+			&i.ThumbnailBytes,
 			&i.Width,
 			&i.Height,
 			&i.DurationMs,
@@ -710,7 +722,7 @@ func (q *Queries) LockOwnerFiles(ctx context.Context, arg LockOwnerFilesParams) 
 }
 
 const lockOwnerReport = `-- name: LockOwnerReport :one
-SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, closed_at FROM helpdesk_reports WHERE id = $1 AND account_id = $2 FOR UPDATE
+SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, last_message_author, last_message_preview, closed_at FROM helpdesk_reports WHERE id = $1 AND account_id = $2 FOR UPDATE
 `
 
 type LockOwnerReportParams struct {
@@ -738,6 +750,8 @@ func (q *Queries) LockOwnerReport(ctx context.Context, arg LockOwnerReportParams
 		&i.CreatedAt,
 		&i.StatusChangedAt,
 		&i.LastMessageAt,
+		&i.LastMessageAuthor,
+		&i.LastMessagePreview,
 		&i.ClosedAt,
 	)
 	return i, err
@@ -757,7 +771,7 @@ func (q *Queries) LockQuota(ctx context.Context, key string) error {
 }
 
 const lockReport = `-- name: LockReport :one
-SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, closed_at FROM helpdesk_reports WHERE id = $1 FOR UPDATE
+SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, last_message_author, last_message_preview, closed_at FROM helpdesk_reports WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockReport(ctx context.Context, id pgtype.UUID) (HelpdeskReport, error) {
@@ -780,6 +794,8 @@ func (q *Queries) LockReport(ctx context.Context, id pgtype.UUID) (HelpdeskRepor
 		&i.CreatedAt,
 		&i.StatusChangedAt,
 		&i.LastMessageAt,
+		&i.LastMessageAuthor,
+		&i.LastMessagePreview,
 		&i.ClosedAt,
 	)
 	return i, err
@@ -830,17 +846,20 @@ func (q *Queries) MarkPart(ctx context.Context, arg MarkPartParams) (int64, erro
 const markReady = `-- name: MarkReady :execrows
 UPDATE helpdesk_files
 SET state = 'READY', final_key = $1::text, final_bytes = $2,
-    width = $3, height = $4, duration_ms = $5
-WHERE id = $6 AND state = 'UPLOADED'
+    width = $3, height = $4, duration_ms = $5,
+    thumbnail_key = $6::text, thumbnail_bytes = $7
+WHERE id = $8 AND state = 'UPLOADED'
 `
 
 type MarkReadyParams struct {
-	FinalKey   string      `json:"final_key"`
-	FinalBytes int64       `json:"final_bytes"`
-	Width      int32       `json:"width"`
-	Height     int32       `json:"height"`
-	DurationMs int64       `json:"duration_ms"`
-	ID         pgtype.UUID `json:"id"`
+	FinalKey       string      `json:"final_key"`
+	FinalBytes     int64       `json:"final_bytes"`
+	Width          int32       `json:"width"`
+	Height         int32       `json:"height"`
+	DurationMs     int64       `json:"duration_ms"`
+	ThumbnailKey   pgtype.Text `json:"thumbnail_key"`
+	ThumbnailBytes int64       `json:"thumbnail_bytes"`
+	ID             pgtype.UUID `json:"id"`
 }
 
 func (q *Queries) MarkReady(ctx context.Context, arg MarkReadyParams) (int64, error) {
@@ -850,6 +869,8 @@ func (q *Queries) MarkReady(ctx context.Context, arg MarkReadyParams) (int64, er
 		arg.Width,
 		arg.Height,
 		arg.DurationMs,
+		arg.ThumbnailKey,
+		arg.ThumbnailBytes,
 		arg.ID,
 	)
 	if err != nil {
@@ -917,7 +938,7 @@ func (q *Queries) MessageByToken(ctx context.Context, arg MessageByTokenParams) 
 }
 
 const ownerFile = `-- name: OwnerFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND account_id = $2
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND account_id = $2
 `
 
 type OwnerFileParams struct {
@@ -941,6 +962,8 @@ func (q *Queries) OwnerFile(ctx context.Context, arg OwnerFileParams) (HelpdeskF
 		&i.State,
 		&i.FinalKey,
 		&i.FinalBytes,
+		&i.ThumbnailKey,
+		&i.ThumbnailBytes,
 		&i.Width,
 		&i.Height,
 		&i.DurationMs,
@@ -951,7 +974,7 @@ func (q *Queries) OwnerFile(ctx context.Context, arg OwnerFileParams) (HelpdeskF
 }
 
 const ownerReport = `-- name: OwnerReport :one
-SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, closed_at FROM helpdesk_reports WHERE id = $1 AND account_id = $2
+SELECT id, number, account_id, client_token, request_sha256, category, subject, status, app_version, os_version, device_model, message_count, owner_unread, created_at, status_changed_at, last_message_at, last_message_author, last_message_preview, closed_at FROM helpdesk_reports WHERE id = $1 AND account_id = $2
 `
 
 type OwnerReportParams struct {
@@ -979,6 +1002,8 @@ func (q *Queries) OwnerReport(ctx context.Context, arg OwnerReportParams) (Helpd
 		&i.CreatedAt,
 		&i.StatusChangedAt,
 		&i.LastMessageAt,
+		&i.LastMessageAuthor,
+		&i.LastMessagePreview,
 		&i.ClosedAt,
 	)
 	return i, err
@@ -1046,16 +1071,19 @@ func (q *Queries) RecentReports(ctx context.Context, arg RecentReportsParams) (R
 const recordMessage = `-- name: RecordMessage :exec
 UPDATE helpdesk_reports
 SET status = $1, status_changed_at = $2, last_message_at = $3,
-    message_count = message_count + 1, owner_unread = $4
-WHERE id = $5
+    last_message_author = $4, last_message_preview = $5,
+    message_count = message_count + 1, owner_unread = $6
+WHERE id = $7
 `
 
 type RecordMessageParams struct {
-	Status          string             `json:"status"`
-	StatusChangedAt pgtype.Timestamptz `json:"status_changed_at"`
-	LastMessageAt   pgtype.Timestamptz `json:"last_message_at"`
-	OwnerUnread     bool               `json:"owner_unread"`
-	ID              pgtype.UUID        `json:"id"`
+	Status             string             `json:"status"`
+	StatusChangedAt    pgtype.Timestamptz `json:"status_changed_at"`
+	LastMessageAt      pgtype.Timestamptz `json:"last_message_at"`
+	LastMessageAuthor  string             `json:"last_message_author"`
+	LastMessagePreview string             `json:"last_message_preview"`
+	OwnerUnread        bool               `json:"owner_unread"`
+	ID                 pgtype.UUID        `json:"id"`
 }
 
 func (q *Queries) RecordMessage(ctx context.Context, arg RecordMessageParams) error {
@@ -1063,6 +1091,8 @@ func (q *Queries) RecordMessage(ctx context.Context, arg RecordMessageParams) er
 		arg.Status,
 		arg.StatusChangedAt,
 		arg.LastMessageAt,
+		arg.LastMessageAuthor,
+		arg.LastMessagePreview,
 		arg.OwnerUnread,
 		arg.ID,
 	)
@@ -1113,7 +1143,7 @@ func (q *Queries) ReleaseLapsedUploads(ctx context.Context, arg ReleaseLapsedUpl
 }
 
 const removeAgedFiles = `-- name: RemoveAgedFiles :execrows
-UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0
+UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0, thumbnail_key = NULL, thumbnail_bytes = 0
 WHERE id IN (
     SELECT f.id FROM helpdesk_files f
     WHERE f.state = 'READY' AND f.created_at <= $1::timestamptz
@@ -1135,7 +1165,7 @@ func (q *Queries) RemoveAgedFiles(ctx context.Context, arg RemoveAgedFilesParams
 }
 
 const removeClosedFiles = `-- name: RemoveClosedFiles :execrows
-UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0
+UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0, thumbnail_key = NULL, thumbnail_bytes = 0
 WHERE id IN (
     SELECT f.id FROM helpdesk_reports r
     JOIN helpdesk_files f ON f.report_id = r.id
@@ -1204,7 +1234,7 @@ func (q *Queries) ReportByToken(ctx context.Context, arg ReportByTokenParams) (R
 }
 
 const reportFiles = `-- name: ReportFiles :many
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files
 WHERE report_id = $1::uuid AND message_id IS NOT NULL
 ORDER BY created_at, id
 `
@@ -1231,6 +1261,8 @@ func (q *Queries) ReportFiles(ctx context.Context, reportID pgtype.UUID) ([]Help
 			&i.State,
 			&i.FinalKey,
 			&i.FinalBytes,
+			&i.ThumbnailKey,
+			&i.ThumbnailBytes,
 			&i.Width,
 			&i.Height,
 			&i.DurationMs,
@@ -1346,7 +1378,7 @@ func (q *Queries) SetReportStatus(ctx context.Context, arg SetReportStatusParams
 }
 
 const supportFile = `-- name: SupportFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND message_id IS NOT NULL
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, thumbnail_key, thumbnail_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND message_id IS NOT NULL
 `
 
 func (q *Queries) SupportFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile, error) {
@@ -1365,6 +1397,8 @@ func (q *Queries) SupportFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile
 		&i.State,
 		&i.FinalKey,
 		&i.FinalBytes,
+		&i.ThumbnailKey,
+		&i.ThumbnailBytes,
 		&i.Width,
 		&i.Height,
 		&i.DurationMs,
@@ -1376,7 +1410,7 @@ func (q *Queries) SupportFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile
 
 const supportQueue = `-- name: SupportQueue :many
 SELECT r.id, r.number, r.category, r.subject, r.status, r.message_count, r.created_at,
-    r.status_changed_at, r.last_message_at,
+    r.status_changed_at, r.last_message_at, r.last_message_author, r.last_message_preview,
     COALESCE(NULLIF(a.display_name, ''), a.alias)::text AS public_name
 FROM helpdesk_reports r
 JOIN accounts a ON a.id = r.account_id
@@ -1393,16 +1427,18 @@ type SupportQueueParams struct {
 }
 
 type SupportQueueRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	Number          int64              `json:"number"`
-	Category        string             `json:"category"`
-	Subject         string             `json:"subject"`
-	Status          string             `json:"status"`
-	MessageCount    int32              `json:"message_count"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	StatusChangedAt pgtype.Timestamptz `json:"status_changed_at"`
-	LastMessageAt   pgtype.Timestamptz `json:"last_message_at"`
-	PublicName      string             `json:"public_name"`
+	ID                 pgtype.UUID        `json:"id"`
+	Number             int64              `json:"number"`
+	Category           string             `json:"category"`
+	Subject            string             `json:"subject"`
+	Status             string             `json:"status"`
+	MessageCount       int32              `json:"message_count"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	StatusChangedAt    pgtype.Timestamptz `json:"status_changed_at"`
+	LastMessageAt      pgtype.Timestamptz `json:"last_message_at"`
+	LastMessageAuthor  string             `json:"last_message_author"`
+	LastMessagePreview string             `json:"last_message_preview"`
+	PublicName         string             `json:"public_name"`
 }
 
 func (q *Queries) SupportQueue(ctx context.Context, arg SupportQueueParams) ([]SupportQueueRow, error) {
@@ -1429,6 +1465,8 @@ func (q *Queries) SupportQueue(ctx context.Context, arg SupportQueueParams) ([]S
 			&i.CreatedAt,
 			&i.StatusChangedAt,
 			&i.LastMessageAt,
+			&i.LastMessageAuthor,
+			&i.LastMessagePreview,
 			&i.PublicName,
 		); err != nil {
 			return nil, err

@@ -26,6 +26,9 @@ type Processed struct {
 	Width          int
 	Height         int
 	DurationMillis int64
+	// The small copy of a picture; empty when the file has none.
+	ThumbnailKey   string
+	ThumbnailBytes int64
 }
 
 // ProcessStore is what processing needs of the store.
@@ -77,10 +80,10 @@ func (p Processor) Process(ctx context.Context, fileID string) error {
 	if err != nil {
 		return err
 	}
-	var output []byte
+	var output, thumbnail []byte
 	var done Processed
 	if complete {
-		output, done, complete = rewrite(file.Kind, raw)
+		output, thumbnail, done, complete = rewrite(file.Kind, raw)
 	}
 	if !complete {
 		if err := p.Store.Refuse(ctx, file.ID); err != nil {
@@ -97,26 +100,40 @@ func (p Processor) Process(ctx context.Context, fileID string) error {
 	if _, err := rand.Read(name); err != nil {
 		return fmt.Errorf("helpdesk: object name: %w", err)
 	}
-	done.Key = evidencestorage.HelpdeskPrefix + hex.EncodeToString(name) + extension
+	stem := evidencestorage.HelpdeskPrefix + hex.EncodeToString(name)
+	done.Key = stem + extension
 	done.Bytes = int64(len(output))
-	// The key is queued before the object exists, so that a job that dies
-	// between the two leaves nothing behind.
-	if err := p.Store.QueuePurge(ctx, done.Key, p.now().Add(orphanAfter)); err != nil {
-		return err
-	}
-	if err := p.Objects.Put(ctx, done.Key, contentType, output); err != nil {
+	if err := p.put(ctx, done.Key, contentType, output); err != nil {
 		return fmt.Errorf("helpdesk: store processed file: %w", err)
+	}
+	if thumbnail != nil {
+		// The file is ready without a copy that the storage does not take.
+		if key := stem + ".thumb.jpg"; p.put(ctx, key, ContentType(domain.Picture), thumbnail) == nil {
+			done.ThumbnailKey, done.ThumbnailBytes = key, int64(len(thumbnail))
+		}
 	}
 	kept, err := p.Store.FinishReady(ctx, file.ID, done)
 	if err != nil {
 		return err
 	}
 	if !kept {
-		// The queued key removes it if this fails.
+		// The queued keys remove them if this fails.
 		_ = p.Objects.Delete(ctx, done.Key)
+		if done.ThumbnailKey != "" {
+			_ = p.Objects.Delete(ctx, done.ThumbnailKey)
+		}
 	}
 	p.dropParts(ctx, file)
 	return nil
+}
+
+// put queues the key for removal before the object exists, so that a job that
+// dies between the two leaves nothing behind.
+func (p Processor) put(ctx context.Context, key, contentType string, data []byte) error {
+	if err := p.Store.QueuePurge(ctx, key, p.now().Add(orphanAfter)); err != nil {
+		return err
+	}
+	return p.Objects.Put(ctx, key, contentType, data)
 }
 
 // assemble joins the parts. It reports false when they are not the declared
@@ -149,35 +166,37 @@ func ContentType(kind domain.Kind) string {
 	return "image/jpeg"
 }
 
-// rewrite applies the rule of the kind to hostile bytes. A parser that panics
-// refuses the file like any other malformed input.
-func rewrite(kind domain.Kind, raw []byte) (output []byte, done Processed, ok bool) {
+// rewrite applies the rule of the kind to hostile bytes and, for a picture,
+// makes its small copy when it can. A parser that panics refuses the file like
+// any other malformed input.
+func rewrite(kind domain.Kind, raw []byte) (output, thumbnail []byte, done Processed, ok bool) {
 	defer func() {
 		if recover() != nil {
-			output, done, ok = nil, Processed{}, false
+			output, thumbnail, done, ok = nil, nil, Processed{}, false
 		}
 	}()
 	switch kind {
 	case domain.Picture:
 		dims, err := evidencemedia.Inspect(raw)
 		if err != nil {
-			return nil, Processed{}, false
+			return nil, nil, Processed{}, false
 		}
 		// The limits count a picture that is being processed as the largest one
 		// a person may send, so the rewritten one stays within that.
-		encoded, err := evidencemedia.SanitizeWithin(raw, domain.MaxPictureBytes)
+		encoded, pixels, err := evidencemedia.SanitizeWithinPixels(raw, domain.MaxPictureBytes)
 		if err != nil {
-			return nil, Processed{}, false
+			return nil, nil, Processed{}, false
 		}
-		return encoded, Processed{Width: dims.Width, Height: dims.Height}, true
+		thumbnail, _ = media.Thumbnail(pixels)
+		return encoded, thumbnail, Processed{Width: dims.Width, Height: dims.Height}, true
 	case domain.Recording:
 		recording, err := media.SanitizeRecording(raw)
 		if err != nil {
-			return nil, Processed{}, false
+			return nil, nil, Processed{}, false
 		}
-		return raw, Processed{Width: recording.Width, Height: recording.Height, DurationMillis: recording.DurationMillis}, true
+		return raw, nil, Processed{Width: recording.Width, Height: recording.Height, DurationMillis: recording.DurationMillis}, true
 	}
-	return nil, Processed{}, false
+	return nil, nil, Processed{}, false
 }
 
 func (p Processor) dropParts(ctx context.Context, file StoredFile) {

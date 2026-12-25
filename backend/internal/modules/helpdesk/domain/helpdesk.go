@@ -24,7 +24,22 @@ const (
 	MinSubject = 4
 	MaxSubject = 120
 	MaxBody    = 4000
+	// MaxPreview is how many code points of the last message a summary shows.
+	MaxPreview = 120
 )
+
+// Preview is the start of a cleaned message as one line (B-BR-HELP-06).
+func Preview(body string) string {
+	line := strings.Join(strings.Fields(body), " ")
+	count := 0
+	for end := range line {
+		if count == MaxPreview {
+			return strings.TrimRight(line[:end], " ")
+		}
+		count++
+	}
+	return line
+}
 
 // CleanBody keeps line breaks and removes everything that can disguise text:
 // control characters and the format characters that reorder or hide it.

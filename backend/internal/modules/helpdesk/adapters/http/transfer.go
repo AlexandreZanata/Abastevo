@@ -199,7 +199,17 @@ func (h *Handler) part(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) content(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	content, err := h.Service.Content(r.Context(), chi.URLParam(r, "file_id"), query.Get("expires"), query.Get("token"))
+	// Each variant has its own capability; an unknown one has none.
+	read := h.Service.Content
+	switch {
+	case !query.Has("variant"):
+	case query.Get("variant") == application.ThumbnailVariant:
+		read = h.Service.ThumbnailContent
+	default:
+		fail(w, r, application.ErrForbidden)
+		return
+	}
+	content, err := read(r.Context(), chi.URLParam(r, "file_id"), query.Get("expires"), query.Get("token"))
 	if err != nil {
 		fail(w, r, err)
 		return

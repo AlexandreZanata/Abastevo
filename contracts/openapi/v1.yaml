@@ -71375,10 +71375,11 @@ components:
       enum: [RESERVED, UPLOADED, READY, REFUSED, REMOVED]
     HelpdeskReportSummary:
       type: object
-      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z"}
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}
       description: One report as listed to its owner.
       additionalProperties: false
-      required: [id, number, category, subject, status, unread, created_at, last_message_at]
+      required: [id, number, category, subject, status, unread, created_at, last_message_at,
+        last_message_author, last_message_preview]
       properties:
         id: {type: string, format: uuid}
         number: {type: integer, format: int64, minimum: 1, description: Number that people and support quote.}
@@ -71398,10 +71399,11 @@ components:
           type: string
           maxLength: 120
           description: >-
-            Start of the last message as one line of plain text. Empty when that message has no text to show.
+            Start of the last message as one line of plain text, at most 120 code points, with line breaks and runs
+            of spaces collapsed. Empty when that message has no text to show.
     HelpdeskReportPage:
       type: object
-      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z"}], "next_cursor": null, "open_count": 1, "open_limit": 3}
+      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}], "next_cursor": null, "open_count": 1, "open_limit": 3}
       description: Page of the owner's reports.
       additionalProperties: false
       required: [items, next_cursor, open_count, open_limit]
@@ -71434,8 +71436,9 @@ components:
           type: string
           format: uri-reference
           description: >-
-            Short link to a small copy of a READY picture, only in the owner's answers. It expires like the file link.
-            Clients keep the picture by file identifier, not by this address.
+            Short link to a small copy of a READY picture (JPEG, longest side at most 320 px, at most 64 KiB), only in
+            the owner's answers and absent when there is none. It expires like the file link. Clients keep the picture
+            by file identifier, not by this address.
     HelpdeskMessage:
       type: object
       description: One plain-text message of a report.
@@ -71453,7 +71456,7 @@ components:
             $ref: '#/components/schemas/HelpdeskFile'
     HelpdeskReport:
       type: object
-      example: {"report": {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z"}, "app_version": "3.1.99", "os_version": "Android 16", "device_model": "Example Phone", "closed_at": null, "messages": [{"id": "f0000000-0000-4000-8000-000000000002", "author": "OWNER", "body": "It stays blank after I open it.", "created_at": "2026-12-24T12:00:00Z", "files": [{"id": "f0000000-0000-4000-8000-000000000002", "kind": "PICTURE", "state": "READY", "bytes": 524288, "width": 1080, "height": 2400, "duration_ms": 0}]}]}
+      example: {"report": {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}, "app_version": "3.1.99", "os_version": "Android 16", "device_model": "Example Phone", "closed_at": null, "messages": [{"id": "f0000000-0000-4000-8000-000000000002", "author": "OWNER", "body": "It stays blank after I open it.", "created_at": "2026-12-24T12:00:00Z", "files": [{"id": "f0000000-0000-4000-8000-000000000002", "kind": "PICTURE", "state": "READY", "bytes": 524288, "width": 1080, "height": 2400, "duration_ms": 0}]}]}
       description: A report as its owner sees it, messages oldest first.
       additionalProperties: false
       required: [report, app_version, os_version, device_model, closed_at, messages]
@@ -71533,10 +71536,11 @@ components:
         public_name: {type: [string, 'null'], description: 'Public name of the account, when it has one.'}
     AdminHelpdeskSummary:
       type: object
-      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z"}
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}
       description: One report in the support queue. No e-mail, key or account identifier.
       additionalProperties: false
-      required: [id, number, category, subject, status, public_name, message_count, created_at, last_message_at]
+      required: [id, number, category, subject, status, public_name, message_count, created_at, last_message_at,
+        last_message_author, last_message_preview]
       properties:
         id: {type: string, format: uuid}
         number: {type: integer, format: int64, minimum: 1}
@@ -71557,10 +71561,11 @@ components:
           type: string
           maxLength: 120
           description: >-
-            Start of the last message as one line of plain text. Empty when that message has no text to show.
+            Start of the last message as one line of plain text, at most 120 code points, with line breaks and runs
+            of spaces collapsed. Empty when that message has no text to show.
     AdminHelpdeskQueue:
       type: object
-      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z"}], "next_cursor": ""}
+      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}], "next_cursor": ""}
       description: Page of the support queue. next_cursor is empty on the last page.
       additionalProperties: false
       required: [items, next_cursor]

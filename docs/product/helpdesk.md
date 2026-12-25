@@ -49,6 +49,9 @@ Attachment safety is decided in
   it declares stays within the duration bound.
 - A processing job that used every attempt runs again when the owner sends the
   same file once more.
+- A ready picture also has a small JPEG copy, at most 320 px on its longest side
+  and 64 KiB, made from the decoded pixels of the rewrite. A picture whose copy
+  cannot be made or stored is ready without one. A recording has none.
 
 ## B-BR-HELP-04 Isolation
 
@@ -59,6 +62,9 @@ Attachment safety is decided in
   suite uses its signed-in route, which requires a permission and is audited.
 - The server does not decode video. It never fetches an address found in a
   message.
+- The small copy of a picture is offered to the owner only, never to the admin
+  suite. Its address is bound to the file and to the copy, so it opens nothing
+  else, and it is served with the headers, lifetime and limits of the file.
 
 ## B-BR-HELP-05 Capacity
 
@@ -69,7 +75,8 @@ Attachment safety is decided in
 - All reports together store at most the configured budget (default 5 GiB),
   counted when the file is reserved. Over it, new files are refused and text
   still works. The operator is warned at 80 %.
-- In these limits a picture counts 3 MiB until it is processed.
+- In these limits a picture counts 3 MiB until it is processed. A stored
+  picture also counts its small copy.
 - A reservation holds room for 30 minutes, and for 2 hours after each part.
   Then it counts in no limit of stored bytes, its parts leave storage and
   sending the same token again is a new reservation under every limit.
@@ -93,6 +100,9 @@ Attachment safety is decided in
 
 `WAITING_USER` without a reply for 30 days closes. The person and support can
 close at any time.
+
+Each report summary, the owner's and the support queue's, says who wrote the
+last message and shows its start as one line of at most 120 characters.
 
 ## B-BR-HELP-07 Answers
 
@@ -130,7 +140,8 @@ close at any time.
 ## B-BR-HELP-10 Retention and privacy
 
 - Files are deleted 30 days after the report closes, and after 180 days even
-  if it is still open.
+  if it is still open. The small copy of a picture goes with its file, whatever
+  removes it.
 - Report text is deleted 12 months after it closes.
 - Account deletion removes reports, messages and files. The account export
   includes reports and messages.

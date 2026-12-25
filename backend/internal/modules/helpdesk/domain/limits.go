@@ -24,12 +24,15 @@ const (
 	MaxWaitingBytes = 40 << 20
 	// A reservation holds room for ReservationHold before its first part, and
 	// for PartialUploadHold after each part.
-	ReservationHold     = 30 * time.Minute
-	PartialUploadHold   = 2 * time.Hour
-	DefaultBudgetBytes  = 5 << 30
-	BudgetWarnPercent   = 80
-	FilesKeptAtMost     = 180 * 24 * time.Hour
-	MaxProcessedBytes   = MaxRecordingBytes
+	ReservationHold    = 30 * time.Minute
+	PartialUploadHold  = 2 * time.Hour
+	DefaultBudgetBytes = 5 << 30
+	BudgetWarnPercent  = 80
+	FilesKeptAtMost    = 180 * 24 * time.Hour
+	MaxProcessedBytes  = MaxRecordingBytes
+	// The small copy of a picture, which the owner is shown in lists.
+	MaxThumbnailSide    = 320
+	MaxThumbnailBytes   = 64 << 10
 	CodeLifetime        = 10 * time.Minute
 	SessionLifetime     = time.Hour
 	LinkLifetime        = 5 * time.Minute

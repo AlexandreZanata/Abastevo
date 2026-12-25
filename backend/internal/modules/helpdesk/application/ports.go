@@ -34,6 +34,9 @@ type Report struct {
 	WaitingSince time.Time
 	ClosedAt     *time.Time
 	Messages     []Message
+	// LastAuthor and LastPreview describe the last message in the summaries.
+	LastAuthor  string
+	LastPreview string
 }
 
 // Message is one plain-text message. Actor names the administrator behind a
@@ -56,6 +59,8 @@ type File struct {
 	Width          int
 	Height         int
 	DurationMillis int64
+	// HasThumbnail says that a small copy of the picture is stored.
+	HasThumbnail bool
 }
 
 // StoredFile is an attachment with what only the server may know.
@@ -68,6 +73,9 @@ type StoredFile struct {
 	ReceivedMask uint64
 	FinalKey     string
 	CreatedAt    time.Time
+	// The small copy of a READY picture; empty when it has none.
+	ThumbnailKey   string
+	ThumbnailBytes int64
 	// HeldUntil is when a reservation that waits for bytes lapses.
 	HeldUntil time.Time
 }

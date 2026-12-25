@@ -113,7 +113,7 @@ func (s *storageTap) processed() []storageRead {
 
 type panelUser struct{ cookie, csrf string }
 
-func newHelpdeskRig(t *testing.T) *helpdeskRig {
+func newHelpdeskRig(t *testing.T, environment ...string) *helpdeskRig {
 	t.Helper()
 	f := orgtest.New(t)
 	role, secret := f.ProvisionScriptRole(t)
@@ -122,11 +122,11 @@ func newHelpdeskRig(t *testing.T) *helpdeskRig {
 	_, _ = rand.Read(entropy)
 	ownerKey := admindomain.KeyPrefix + base64.RawURLEncoding.EncodeToString(entropy)
 	tap, internal := newStorageTap(t, bucket)
-	h, _ := startAPIProcess(t, runtimeLogin{role: role, secret: secret}.dsn(t, f.AdminDSN),
-		"ANPFUEL_ADMIN_KEY_SHA256="+admindomain.HashKey(ownerKey), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN="+helpdeskOrigin,
+	environment = append(environment, "ANPFUEL_ADMIN_KEY_SHA256="+admindomain.HashKey(ownerKey), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN="+helpdeskOrigin,
 		"ANPFUEL_R2_ENDPOINT="+bucket.Endpoint, "ANPFUEL_R2_BUCKET="+bucket.Bucket, "ANPFUEL_R2_REGION="+bucket.Region,
 		"ANPFUEL_R2_ACCESS_KEY_ID="+bucket.AccessKeyID, "ANPFUEL_R2_SECRET_ACCESS_KEY="+bucket.SecretAccessKey,
 		"ANPFUEL_R2_INTERNAL_ENDPOINT="+internal, "ANPFUEL_HELPDESK_ENABLED=true")
+	h, _ := startAPIProcess(t, runtimeLogin{role: role, secret: secret}.dsn(t, f.AdminDSN), environment...)
 	return &helpdeskRig{t: t, h: h, f: f, worker: f.ScriptRuntimePool(t, role, secret, 4), bucket: bucket, contract: contractDocument(t),
 		ownerKey: ownerKey, storage: tap}
 }
@@ -391,6 +391,8 @@ func TestHelpdeskFromThePhoneToSupport(t *testing.T) {
 	t.Run("a processing job that died runs again", r.deadProcessingRunsAgain)
 	t.Run("computer access", r.computerAccess)
 	t.Run("support answers and the audit", r.supportAnswers)
+	t.Run("summaries show the last message", r.summariesShowTheLastMessage)
+	t.Run("pictures have a small copy", r.picturesHaveASmallCopy)
 	t.Run("retention", r.retention)
 	t.Run("account deletion", r.accountDeletion)
 	t.Run("hot queries use an index", r.hotQueriesUseAnIndex)
@@ -855,6 +857,10 @@ func (r *helpdeskRig) supportAnswers(t *testing.T) {
 	if len(one["allowed"].([]any)) != 3 || bytes.Contains(raw, []byte(accountID)) || one["device_model"] != "Synthetic phone" {
 		t.Fatalf("report %s", raw)
 	}
+	// The picture has a small copy, which support is never offered.
+	if !bytes.Contains(raw, []byte(picture)) || bytes.Contains(raw, []byte("thumbnail")) {
+		t.Fatalf("attachments of the support view %s", raw)
+	}
 
 	// Answering is one change however often it arrives, and tells the owner.
 	const secretText = "Resposta sintética que não vai para a auditoria."
@@ -954,10 +960,11 @@ func (r *helpdeskRig) retention(t *testing.T) {
 	withFile := reportID(r.post(t, reportsRoute, session(a, newReport(operationID(t), "Com anexo", picture)), 201))
 	link := r.post(t, linkRoute, session(a), 200, picture)["url"].(string)
 	unused := r.post(t, filesRoute, session(a, declaration(operationID(t), "PICTURE", []byte("x"))), 201)["file_id"].(string)
-	var key string
-	if err := r.f.Admin.QueryRow(t.Context(), `SELECT final_key FROM helpdesk_files WHERE id=$1`, picture).Scan(&key); err != nil {
-		t.Fatal(err)
-	}
+	key, copyKey := r.storedKeys(t, picture)
+	// A processed file that no message took lapses with both its objects.
+	orphan := r.upload(t, a, "PICTURE", syntheticPicture(t))
+	r.process(t)
+	orphanKey, orphanCopy := r.storedKeys(t, orphan)
 	statusOf := func() string {
 		return reportStatus(r.post(t, readRoute, session(a), 200, withFile))
 	}
@@ -969,6 +976,13 @@ func (r *helpdeskRig) retention(t *testing.T) {
 	r.post(t, statusRoute, session(a), 200, unused)
 	r.sweep(t, now.Add(25*time.Hour))
 	r.post(t, statusRoute, session(a), 404, unused)
+	r.post(t, statusRoute, session(a), 404, orphan)
+	if !r.objectGone(t, orphanKey) || !r.objectGone(t, orphanCopy) {
+		t.Error("the bytes of a lapsed upload are still stored")
+	}
+	if r.objectGone(t, key) || r.objectGone(t, copyKey) {
+		t.Fatal("no stored objects to remove")
+	}
 	// A report that waits for support stays open; one that support resolved
 	// closes after seven days without an answer.
 	r.sweep(t, now.Add(40*day))
@@ -1003,20 +1017,24 @@ func (r *helpdeskRig) retention(t *testing.T) {
 		t.Fatalf("aged file %v", got)
 	}
 	r.get(t, link, nil, 404)
-	if !r.objectGone(t, key) {
+	if !r.objectGone(t, key) || !r.objectGone(t, copyKey) {
 		t.Error("the bytes of a removed file are still stored")
 	}
 	// A file of a report that stays open leaves after 180 days.
 	kept := r.upload(t, a, "PICTURE", syntheticPicture(t))
 	r.process(t)
 	open := reportID(r.post(t, reportsRoute, session(a, newReport(operationID(t), "Ainda aberto", kept)), 201))
+	_, keptCopy := r.storedKeys(t, kept)
 	r.sweep(t, now.Add(179*day))
 	if got := r.post(t, statusRoute, session(a), 200, kept); got["state"] != "READY" {
 		t.Fatalf("young file %v", got)
 	}
 	r.sweep(t, now.Add(181*day))
-	if got := r.post(t, statusRoute, session(a), 200, kept); got["state"] != "REMOVED" {
+	if got := r.post(t, statusRoute, session(a), 200, kept); got["state"] != "REMOVED" || got["thumbnail_url"] != nil {
 		t.Fatalf("old file of an open report %v", got)
+	}
+	if !r.objectGone(t, keptCopy) {
+		t.Error("the small copy of an old file is still stored")
 	}
 	r.exec(t, `DELETE FROM helpdesk_reports WHERE id=$1`, open)
 
@@ -1035,11 +1053,8 @@ func (r *helpdeskRig) accountDeletion(t *testing.T) {
 	code := r.post(t, codesRoute, session(a), 201)["code"].(string)
 	token := r.post(t, sessionsRoute, map[string]any{"code": code}, 201)["helpdesk_token"].(string)
 	r.post(t, codesRoute, session(a), 201)
-	var key string
-	if err := r.f.Admin.QueryRow(t.Context(), `SELECT final_key FROM helpdesk_files WHERE id=$1`, picture).Scan(&key); err != nil {
-		t.Fatal(err)
-	}
-	if r.objectGone(t, key) {
+	key, copyKey := r.storedKeys(t, picture)
+	if r.objectGone(t, key) || r.objectGone(t, copyKey) {
 		t.Fatal("no stored object to remove")
 	}
 
@@ -1053,7 +1068,7 @@ func (r *helpdeskRig) accountDeletion(t *testing.T) {
 	r.post(t, listRoute, map[string]any{"helpdesk_token": token}, 401)
 	r.post(t, listRoute, session(a), 401)
 	r.sweep(t, time.Now().Add(time.Minute))
-	if !r.objectGone(t, key) {
+	if !r.objectGone(t, key) || !r.objectGone(t, copyKey) {
 		t.Error("the stored file of a deleted account remains")
 	}
 }
@@ -1614,4 +1629,240 @@ func TestHelpdeskAnswersUnavailableUntilItIsSetUp(t *testing.T) {
 			h.call(h.req(http.MethodPost, "/v1/notifications/list", raw), 200)
 		})
 	}
+}
+
+// storedKeys names the two objects of a ready picture.
+func (r *helpdeskRig) storedKeys(t *testing.T, fileID string) (file, small string) {
+	t.Helper()
+	if err := r.f.Admin.QueryRow(t.Context(), `SELECT final_key, thumbnail_key FROM helpdesk_files WHERE id=$1`, fileID).Scan(&file, &small); err != nil {
+		t.Fatal(err)
+	}
+	return file, small
+}
+
+// B-BR-HELP-06: the owner's list, the report and the support queue say who
+// wrote last and how that message starts, on one line.
+func (r *helpdeskRig) summariesShowTheLastMessage(t *testing.T) {
+	r.exec(t, `DELETE FROM helpdesk_files`)
+	r.exec(t, `DELETE FROM helpdesk_reports`)
+	_, a := r.account(t)
+	owner := r.signIn(t, r.ownerKey)
+	says := func(where string, summary any, author, preview string) {
+		t.Helper()
+		got := summary.(map[string]any)
+		if got["last_message_author"] != author || got["last_message_preview"] != preview {
+			t.Errorf("%s: %v %q, want %s %q", where, got["last_message_author"], got["last_message_preview"], author, preview)
+		}
+	}
+	both := func(status, author, preview string) {
+		t.Helper()
+		says("list", r.post(t, listRoute, session(a), 200)["items"].([]any)[0], author, preview)
+		queue, raw := r.panel(t, owner, "GET", queueRoute, queueRoute+"?status="+status, operationID(t), nil, 200)
+		if len(queue["items"].([]any)) != 1 {
+			t.Fatalf("queue %s", raw)
+		}
+		says("queue", queue["items"].([]any)[0], author, preview)
+	}
+
+	body := newReport(operationID(t), "Última mensagem")
+	body["body"] = "  Abri o mapa.\n\n\nNada   aparece.\t "
+	created := r.post(t, reportsRoute, session(a, body), 201)
+	id := reportID(created)
+	says("new report", created["report"], "OWNER", "Abri o mapa. Nada aparece.")
+	both("WAITING_SUPPORT", "OWNER", "Abri o mapa. Nada aparece.")
+
+	sent, long := operationID(t), strings.Repeat("x", 119)+"\n🚗 fim"
+	says("reply", r.post(t, messagesRoute, session(a, reply(sent, long)), 201, id)["report"], "OWNER", strings.Repeat("x", 119))
+	says("resent reply", r.post(t, messagesRoute, session(a, reply(sent, long)), 201, id)["report"], "OWNER", strings.Repeat("x", 119))
+	both("WAITING_SUPPORT", "OWNER", strings.Repeat("x", 119))
+
+	answer := map[string]any{"reason": "atendimento do chamado", "body": strings.Repeat("é🚗", 100), "resolve": false}
+	r.panel(t, owner, "POST", answerRoute, filled(answerRoute, id), operationID(t), answer, 200)
+	both("WAITING_USER", "SUPPORT", strings.Repeat("é🚗", 60))
+	says("read", r.post(t, readRoute, session(a), 200, id)["report"], "SUPPORT", strings.Repeat("é🚗", 60))
+	says("closed", r.post(t, closeRoute, session(a), 200, id)["report"], "SUPPORT", strings.Repeat("é🚗", 60))
+}
+
+// phonePicture has the shape of a screenshot of a phone.
+func phonePicture(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 1080, 2400))
+	for x := range 1080 {
+		for y := range 2400 {
+			img.SetRGBA(x, y, color.RGBA{uint8(x / 5), uint8(y / 10), 128, 255})
+		}
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func smallCopyOf(file any) string {
+	address, _ := file.(map[string]any)["thumbnail_url"].(string)
+	return address
+}
+
+// attached lists the files of every message of a report.
+func attached(report map[string]any) []any {
+	var out []any
+	for _, item := range report["messages"].([]any) {
+		out = append(out, item.(map[string]any)["files"].([]any)...)
+	}
+	return out
+}
+
+// B-BR-HELP-03/04: a ready picture has a small copy that its owner alone is
+// offered, on an address that opens that copy and nothing else.
+func (r *helpdeskRig) picturesHaveASmallCopy(t *testing.T) {
+	_, a := r.account(t)
+	picture := r.upload(t, a, "PICTURE", phonePicture(t))
+	other := r.upload(t, a, "PICTURE", syntheticPicture(t))
+	video := r.upload(t, a, "RECORDING", syntheticRecording(t))
+	if got := r.post(t, statusRoute, session(a), 200, picture); got["thumbnail_url"] != nil {
+		t.Fatalf("a picture that is not processed %v", got)
+	}
+	r.process(t)
+	small := smallCopyOf(r.post(t, statusRoute, session(a), 200, picture))
+	if !strings.HasPrefix(small, "/v1/helpdesk/content/"+picture+"?") || !strings.HasSuffix(small, "&variant=thumbnail") {
+		t.Fatalf("address of the small copy %q", small)
+	}
+	if got := r.post(t, completeRoute, session(a), 202, picture); smallCopyOf(got) == "" {
+		t.Errorf("complete of a ready picture %v", got)
+	}
+	if got := r.post(t, statusRoute, session(a), 200, video); got["thumbnail_url"] != nil {
+		t.Errorf("a recording %v", got)
+	}
+
+	created := r.post(t, reportsRoute, session(a, newReport(operationID(t), "Com miniaturas", picture, video)), 201)
+	id := reportID(created)
+	answers := []map[string]any{created, r.post(t, readRoute, session(a), 200, id),
+		r.post(t, messagesRoute, session(a, reply(operationID(t), "Mais uma.", other)), 201, id), r.post(t, closeRoute, session(a), 200, id)}
+	for _, answer := range answers {
+		for _, item := range attached(answer) {
+			if item := item.(map[string]any); (smallCopyOf(item) != "") != (item["kind"] == "PICTURE") {
+				t.Errorf("small copy of %v", item)
+			}
+		}
+	}
+
+	response, served := r.get(t, small, nil, 200)
+	for header, want := range map[string]string{"Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+		"Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin",
+		"Content-Disposition": `inline; filename="arquivo.jpg"`} {
+		if got := response.Header.Get(header); got != want {
+			t.Errorf("%s: %q", header, got)
+		}
+	}
+	size, err := jpeg.DecodeConfig(bytes.NewReader(served))
+	if err != nil || size.Width != 144 || size.Height != 320 || len(served) > helpdeskdomain.MaxThumbnailBytes {
+		t.Fatalf("small copy %dx%d, %d bytes, %v", size.Width, size.Height, len(served), err)
+	}
+	if _, piece := r.get(t, small, map[string]string{"Range": "bytes=0-1"}, 206); !bytes.Equal(piece, served[:2]) {
+		t.Errorf("range of the small copy %x", piece)
+	}
+
+	// The address opens the small copy of that file, and nothing else.
+	whole := r.post(t, linkRoute, session(a), 200, picture)["url"].(string)
+	address, err := url.Parse(small)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forged := address.Query()
+	forged.Set("token", tampered(forged.Get("token")))
+	for name, forbidden := range map[string]string{
+		"another signature":          address.Path + "?" + forged.Encode(),
+		"as the file":                strings.TrimSuffix(small, "&variant=thumbnail"),
+		"the file as the small copy": whole + "&variant=thumbnail",
+		"a variant nobody defines":   whole + "&variant=original",
+		"an empty variant":           whole + "&variant=",
+		"the small copy of another":  strings.Replace(small, picture, other, 1),
+	} {
+		if response, _ := r.get(t, forbidden, nil, 403); response.Header.Get("Cache-Control") != "no-store" {
+			t.Error(name)
+		}
+	}
+
+	// Gone with its file, although the address has not expired.
+	file, copyKey := r.storedKeys(t, picture)
+	r.sweep(t, time.Now().Add(31*24*time.Hour))
+	r.get(t, small, nil, 404)
+	if got := r.post(t, statusRoute, session(a), 200, picture); got["state"] != "REMOVED" || got["thumbnail_url"] != nil {
+		t.Errorf("removed picture %v", got)
+	}
+	if !r.objectGone(t, file) || !r.objectGone(t, copyKey) {
+		t.Error("the bytes of a removed picture are still stored")
+	}
+}
+
+// B-BR-HELP-05: the most pictures one account can send in an hour, 20, show
+// their small copies two at a time within the download shares and the allowance
+// of one client address, also when the report is opened twice in a row. The
+// allowances are on as deployed.
+func TestHelpdeskLoadsTwentySmallCopiesTwoAtATime(t *testing.T) {
+	r := newHelpdeskRig(t, "ANPFUEL_PUBLIC_READS_PER_SECOND=20")
+	_, a := r.account(t)
+	ids := make([]string, 20)
+	for i := range ids {
+		ids[i] = r.upload(t, a, "PICTURE", syntheticPicture(t))
+	}
+	r.process(t)
+	id := reportID(r.post(t, reportsRoute, session(a, newReport(operationID(t), "Vinte imagens", ids[:5]...)), 201))
+	for from := 5; from < len(ids); from += 5 {
+		r.post(t, messagesRoute, session(a, reply(operationID(t), "Mais imagens.", ids[from:from+5]...)), 201, id)
+	}
+	for range 2 {
+		files := attached(r.post(t, readRoute, session(a), 200, id))
+		if len(files) != len(ids) {
+			t.Fatalf("%d files", len(files))
+		}
+		requests := make(chan *http.Request, len(files))
+		for _, item := range files {
+			requests <- r.h.req(http.MethodGet, smallCopyOf(item), nil)
+		}
+		close(requests)
+		statuses := make(chan int, len(files))
+		var group sync.WaitGroup
+		for range 2 {
+			group.Go(func() {
+				for request := range requests {
+					response, err := r.h.client.Do(request)
+					if err != nil {
+						statuses <- 0
+						continue
+					}
+					_, _ = io.Copy(io.Discard, response.Body)
+					response.Body.Close()
+					statuses <- response.StatusCode
+				}
+			})
+		}
+		group.Wait()
+		close(statuses)
+		got := map[int]int{}
+		for status := range statuses {
+			got[status]++
+		}
+		if got[200] != len(files) {
+			t.Fatalf("small copies of one report: %v", got)
+		}
+	}
+	// The allowance was on: one address that keeps asking is refused in the end.
+	address := smallCopyOf(attached(r.post(t, readRoute, session(a), 200, id))[0])
+	for range 400 {
+		response, err := r.h.client.Do(r.h.req(http.MethodGet, address, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, response.Body)
+		response.Body.Close()
+		if response.StatusCode == http.StatusTooManyRequests {
+			return
+		}
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", response.StatusCode)
+		}
+	}
+	t.Error("the allowance of one client address is off")
 }

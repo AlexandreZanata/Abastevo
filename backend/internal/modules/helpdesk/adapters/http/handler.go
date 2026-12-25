@@ -232,7 +232,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	write(w, r, http.StatusCreated, report(created))
+	write(w, r, http.StatusCreated, h.report(created))
 }
 
 // reportAction serves the two routes that carry only their proof.
@@ -247,7 +247,7 @@ func (h *Handler) reportAction(w http.ResponseWriter, r *http.Request, act func(
 		fail(w, r, err)
 		return
 	}
-	write(w, r, http.StatusOK, report(got))
+	write(w, r, http.StatusOK, h.report(got))
 }
 
 func (h *Handler) readReport(w http.ResponseWriter, r *http.Request) {
@@ -279,7 +279,7 @@ func (h *Handler) reply(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	write(w, r, http.StatusCreated, report(got))
+	write(w, r, http.StatusCreated, h.report(got))
 }
 
 type partJSON struct {
@@ -336,14 +336,14 @@ func fileAction[T any](h *Handler, w http.ResponseWriter, r *http.Request, statu
 	write(w, r, status, answer(got))
 }
 
-func fileAnswer(f application.File) any { return file(f) }
+func (h *Handler) fileAnswer(f application.File) any { return h.ownerFile(f) }
 
 func (h *Handler) complete(w http.ResponseWriter, r *http.Request) {
-	fileAction(h, w, r, http.StatusAccepted, h.Service.Complete, fileAnswer)
+	fileAction(h, w, r, http.StatusAccepted, h.Service.Complete, h.fileAnswer)
 }
 
 func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
-	fileAction(h, w, r, http.StatusOK, h.Service.Status, fileAnswer)
+	fileAction(h, w, r, http.StatusOK, h.Service.Status, h.fileAnswer)
 }
 
 func (h *Handler) link(w http.ResponseWriter, r *http.Request) {

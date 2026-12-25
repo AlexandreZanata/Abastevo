@@ -115,6 +115,12 @@ type adminSummaryJSON struct {
 	LastMessageAt string  `json:"last_message_at"`
 }
 
+// adminQueueItemJSON is one row of the queue, with its last message.
+type adminQueueItemJSON struct {
+	adminSummaryJSON
+	lastMessageJSON
+}
+
 func adminSummary(r application.Report) adminSummaryJSON {
 	return adminSummaryJSON{
 		ID: r.ID, Number: r.Number, Category: string(r.Category), Subject: r.Subject, Status: string(r.Status),
@@ -168,16 +174,16 @@ func (a *Admin) queue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := struct {
-		Items      []adminSummaryJSON `json:"items"`
-		NextCursor string             `json:"next_cursor"`
-	}{Items: []adminSummaryJSON{}}
+		Items      []adminQueueItemJSON `json:"items"`
+		NextCursor string               `json:"next_cursor"`
+	}{Items: []adminQueueItemJSON{}}
 	if len(reports) > limit {
 		reports = reports[:limit]
 		last := reports[limit-1]
 		answer.NextCursor = seal(a.CursorSecret, filter, application.Position{At: last.WaitingSince, ID: last.ID})
 	}
 	for _, item := range reports {
-		answer.Items = append(answer.Items, adminSummary(item))
+		answer.Items = append(answer.Items, adminQueueItemJSON{adminSummaryJSON: adminSummary(item), lastMessageJSON: lastMessage(item)})
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, answer)
 }
@@ -217,7 +223,7 @@ func (a *Admin) report(w http.ResponseWriter, r *http.Request) {
 		Allowed: allowed(r.Context(), got.Status),
 	}
 	for _, m := range got.Messages {
-		answer.Messages = append(answer.Messages, adminMessageJSON{messageJSON: message(m), Actor: m.Actor})
+		answer.Messages = append(answer.Messages, adminMessageJSON{messageJSON: message(m, file), Actor: m.Actor})
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, answer)
 }

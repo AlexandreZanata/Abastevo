@@ -119,12 +119,23 @@ type summaryJSON struct {
 	Unread        bool   `json:"unread"`
 	CreatedAt     string `json:"created_at"`
 	LastMessageAt string `json:"last_message_at"`
+	lastMessageJSON
+}
+
+// lastMessageJSON describes the last message of a report in a summary.
+type lastMessageJSON struct {
+	Author  string `json:"last_message_author"`
+	Preview string `json:"last_message_preview"`
+}
+
+func lastMessage(r application.Report) lastMessageJSON {
+	return lastMessageJSON{Author: r.LastAuthor, Preview: r.LastPreview}
 }
 
 func summary(r application.Report) summaryJSON {
 	return summaryJSON{
 		ID: r.ID, Number: r.Number, Category: string(r.Category), Subject: r.Subject, Status: string(r.Status),
-		Unread: r.Unread, CreatedAt: stamp(r.CreatedAt), LastMessageAt: stamp(r.LastMessageAt),
+		Unread: r.Unread, CreatedAt: stamp(r.CreatedAt), LastMessageAt: stamp(r.LastMessageAt), lastMessageJSON: lastMessage(r),
 	}
 }
 
@@ -136,6 +147,8 @@ type fileJSON struct {
 	Width          int              `json:"width"`
 	Height         int              `json:"height"`
 	DurationMillis int64            `json:"duration_ms"`
+	// ThumbnailURL is in the owner's answers only.
+	ThumbnailURL string `json:"thumbnail_url,omitempty"`
 }
 
 func file(f application.File) fileJSON {
@@ -153,10 +166,11 @@ type messageJSON struct {
 	Files     []fileJSON `json:"files"`
 }
 
-func message(m application.Message) messageJSON {
+// message writes one message, its files as the caller's side sees them.
+func message(m application.Message, show func(application.File) fileJSON) messageJSON {
 	out := messageJSON{ID: m.ID, Author: m.Author, Body: m.Body, CreatedAt: stamp(m.CreatedAt), Files: []fileJSON{}}
 	for _, f := range m.Files {
-		out.Files = append(out.Files, file(f))
+		out.Files = append(out.Files, show(f))
 	}
 	return out
 }
@@ -170,13 +184,24 @@ type reportJSON struct {
 	Messages    []messageJSON `json:"messages"`
 }
 
-func report(r application.Report) reportJSON {
+// ownerFile adds what only the owner is answered: the address of the small
+// copy of a ready picture.
+func (h *Handler) ownerFile(f application.File) fileJSON {
+	out := file(f)
+	if f.State == domain.Ready && f.HasThumbnail {
+		out.ThumbnailURL = h.Service.ThumbnailAddress(f.ID)
+	}
+	return out
+}
+
+// report writes a report as its owner sees it.
+func (h *Handler) report(r application.Report) reportJSON {
 	out := reportJSON{
 		Report: summary(r), AppVersion: r.AppVersion, OSVersion: r.OSVersion, DeviceModel: r.DeviceModel,
 		ClosedAt: stampOrNil(r.ClosedAt), Messages: []messageJSON{},
 	}
 	for _, m := range r.Messages {
-		out.Messages = append(out.Messages, message(m))
+		out.Messages = append(out.Messages, message(m, h.ownerFile))
 	}
 	return out
 }

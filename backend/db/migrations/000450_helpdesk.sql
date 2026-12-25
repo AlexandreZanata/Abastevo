@@ -22,6 +22,10 @@ CREATE TABLE helpdesk_reports (
     created_at TIMESTAMPTZ NOT NULL,
     status_changed_at TIMESTAMPTZ NOT NULL,
     last_message_at TIMESTAMPTZ NOT NULL,
+    -- The last message as summaries show it, written with it: a list or a
+    -- queue reads no message. Every report starts with its owner's.
+    last_message_author TEXT NOT NULL DEFAULT 'OWNER' CHECK (last_message_author IN ('OWNER', 'SUPPORT')),
+    last_message_preview TEXT NOT NULL DEFAULT '' CHECK (char_length(last_message_preview) <= 120),
     closed_at TIMESTAMPTZ,
     UNIQUE (id, account_id),
     UNIQUE (account_id, client_token),
@@ -73,6 +77,9 @@ CREATE TABLE helpdesk_files (
     state TEXT NOT NULL CHECK (state IN ('RESERVED', 'UPLOADED', 'READY', 'REFUSED', 'REMOVED')),
     final_key TEXT UNIQUE,
     final_bytes BIGINT NOT NULL DEFAULT 0,
+    -- The small copy of a READY picture, stored beside it; NULL without one.
+    thumbnail_key TEXT UNIQUE,
+    thumbnail_bytes BIGINT NOT NULL DEFAULT 0 CHECK (thumbnail_bytes BETWEEN 0 AND 65536),
     width INTEGER NOT NULL DEFAULT 0,
     height INTEGER NOT NULL DEFAULT 0,
     duration_ms BIGINT NOT NULL DEFAULT 0,
@@ -85,7 +92,9 @@ CREATE TABLE helpdesk_files (
     FOREIGN KEY (message_id, report_id)
         REFERENCES helpdesk_messages (id, report_id) ON DELETE CASCADE,
     CHECK (message_id IS NULL OR report_id IS NOT NULL),
-    CHECK ((state = 'READY') = (final_key IS NOT NULL))
+    CHECK ((state = 'READY') = (final_key IS NOT NULL)),
+    CHECK (thumbnail_key IS NULL OR state = 'READY'),
+    CHECK ((thumbnail_key IS NULL) = (thumbnail_bytes = 0))
 );
 CREATE INDEX helpdesk_files_owner_idx ON helpdesk_files (account_id, created_at);
 CREATE INDEX helpdesk_files_report_idx ON helpdesk_files (report_id) WHERE report_id IS NOT NULL;
@@ -97,7 +106,7 @@ CREATE INDEX helpdesk_files_lapsed_idx ON helpdesk_files (held_until)
     WHERE message_id IS NULL AND received_mask <> 0 AND state IN ('RESERVED', 'REMOVED');
 -- The bytes that count against the budget of all reports.
 CREATE INDEX helpdesk_files_held_idx
-    ON helpdesk_files (state) INCLUDE (kind, declared_bytes, final_bytes, held_until)
+    ON helpdesk_files (state) INCLUDE (kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)
     WHERE state IN ('RESERVED', 'UPLOADED', 'READY');
 
 -- Stored objects still to be removed. A row carries no account. due_at lies in
@@ -116,10 +125,15 @@ BEGIN
         INSERT INTO public.helpdesk_purge (object_key) VALUES (OLD.final_key)
         ON CONFLICT (object_key) DO NOTHING;
     END IF;
+    IF OLD.thumbnail_key IS NOT NULL
+       AND (TG_OP = 'DELETE' OR NEW.thumbnail_key IS DISTINCT FROM OLD.thumbnail_key) THEN
+        INSERT INTO public.helpdesk_purge (object_key) VALUES (OLD.thumbnail_key)
+        ON CONFLICT (object_key) DO NOTHING;
+    END IF;
     RETURN COALESCE(NEW, OLD);
 END $$;
 REVOKE ALL ON FUNCTION helpdesk_queue_purge() FROM PUBLIC;
-CREATE TRIGGER helpdesk_files_purge AFTER UPDATE OF final_key OR DELETE ON helpdesk_files
+CREATE TRIGGER helpdesk_files_purge AFTER UPDATE OF final_key, thumbnail_key OR DELETE ON helpdesk_files
 FOR EACH ROW EXECUTE FUNCTION helpdesk_queue_purge();
 
 -- Computer access (B-BR-HELP-08). These are their own credentials: no route

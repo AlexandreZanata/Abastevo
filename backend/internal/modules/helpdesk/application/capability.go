@@ -16,6 +16,7 @@ const (
 	partCapability         = "helpdesk-part-v1"
 	contentCapability      = "helpdesk-content-v1"
 	adminContentCapability = "helpdesk-admin-content-v1"
+	thumbnailCapability    = "helpdesk-thumbnail-v1"
 )
 
 func (s *Service) mac(parts ...string) []byte {

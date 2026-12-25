@@ -24,7 +24,9 @@ and private object storage.
    prefixes or content-addressed keys.
 4. A job rewrites each picture by decoding and encoding it again, after the
    existing structure and pixel limits. Only the encoder output is stored, and
-   it stays within the size bound of a picture.
+   it stays within the size bound of a picture. The same decoded pixels give the
+   small copy (320 px, 64 KiB), stored beside it under `helpdesk/`, so hostile
+   bytes are decoded once.
 5. A job checks each recording against an explicit list of boxes and codecs and
    refuses other layouts. It accepts one media box, blanks every box, field and
    child that playing does not need, and zeroes the media bytes that no kept

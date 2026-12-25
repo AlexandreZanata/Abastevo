@@ -244,7 +244,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	// A login that still has the grants of an older role script loses the newer
 	// rule only, and says so: the rules before it keep working.
-	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (state, kind, declared_bytes, final_bytes, held_until) ON helpdesk_files FROM `+name); err != nil {
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until) ON helpdesk_files FROM `+name); err != nil {
 		t.Fatal(err)
 	}
 	if err := eval(); err == nil || count() != 13 || delivered[12].Name != evalFailedRule || delivered[12].Detail != "code=check_failed rule=helpdesk_storage_high" {

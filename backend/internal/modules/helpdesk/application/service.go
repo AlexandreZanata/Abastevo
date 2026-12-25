@@ -360,6 +360,17 @@ func (s *Service) AdminLink(fileID, actor string) Link {
 		adminContentCapability, fileID, actor), ExpiresAt: expires}
 }
 
+// ThumbnailVariant names the small copy of a picture in its address.
+const ThumbnailVariant = "thumbnail"
+
+// ThumbnailAddress is the owner's short address of the small copy of a
+// picture. The caller knows that the file is the owner's and has one.
+func (s *Service) ThumbnailAddress(fileID string) string {
+	expires := s.now().Add(domain.LinkLifetime).Truncate(time.Second)
+	return s.address("/v1/helpdesk/content/"+fileID, expires, thumbnailCapability, fileID, ThumbnailVariant) +
+		"&variant=" + ThumbnailVariant
+}
+
 // Content is one processed file that a capability allows to read.
 type Content struct {
 	Kind domain.Kind
@@ -375,6 +386,21 @@ func (s *Service) Content(ctx context.Context, fileID, expires, token string) (C
 		return Content{}, err
 	}
 	return s.content(ctx, fileID)
+}
+
+// ThumbnailContent serves the capability of the small copy of a picture.
+func (s *Service) ThumbnailContent(ctx context.Context, fileID, expires, token string) (Content, error) {
+	if err := s.check(expires, token, thumbnailCapability, fileID, ThumbnailVariant); err != nil {
+		return Content{}, err
+	}
+	file, err := s.Store.FileByID(ctx, fileID)
+	if err != nil {
+		return Content{}, err
+	}
+	if file.State != domain.Ready || file.ThumbnailKey == "" {
+		return Content{}, ErrNotFound
+	}
+	return Content{Kind: domain.Picture, Size: file.ThumbnailBytes, Key: file.ThumbnailKey, Account: file.AccountID}, nil
 }
 
 // AdminContent serves the capability bound to one administrator.

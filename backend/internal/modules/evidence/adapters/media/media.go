@@ -193,17 +193,28 @@ func Sanitize(raw []byte) ([]byte, error) {
 // picture that grows past it is encoded again with less quality, and one that
 // never fits is refused.
 func SanitizeWithin(raw []byte, limit int64) ([]byte, error) {
+	out, _, err := SanitizeWithinPixels(raw, limit)
+	return out, err
+}
+
+// SanitizeWithinPixels is SanitizeWithin for a caller that derives more from
+// the picture: it also answers the decoded pixels, so that the bytes a sender
+// chose are decoded once.
+func SanitizeWithinPixels(raw []byte, limit int64) ([]byte, image.Image, error) {
 	img, err := decode(raw)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, quality := range []int{SanitizeQuality, 70, 55, 40} {
 		out, err := encode(img, quality)
-		if err != nil || int64(len(out)) <= limit {
-			return out, err
+		if err != nil {
+			return nil, nil, err
+		}
+		if int64(len(out)) <= limit {
+			return out, img, nil
 		}
 	}
-	return nil, ErrTooLarge
+	return nil, nil, ErrTooLarge
 }
 
 func decode(raw []byte) (image.Image, error) {
