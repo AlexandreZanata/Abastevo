@@ -6,3 +6,6 @@
 -- holds one short row per registered install.
 CREATE INDEX identity_contributors_id_text_idx
     ON identity_contributors ((id::text));
+-- Only an ANALYZE after the index exists tells the planner that the text is
+-- unique, and the refresh that follows the migrations looks at columns alone.
+ANALYZE identity_contributors;
