@@ -37579,7 +37579,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseFuelingAuthorizationsCancel
       summary: Cancel a fueling authorization
-      description: Cancels an issued voucher; a redeemed or locked voucher is refused.
+      description: Cancels an issued voucher; a redeemed or locked voucher is a conflict and a voucher that the organization does not have is not found.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -38098,6 +38098,7 @@ paths:
         explicit acceptance (UC-AGREE-01, station side of
         agree.agreement.manage): current scope, live account and operator
         rechecked server-side, only the eligible proposal of this station.
+        A conflict while the organization is not active.
       parameters:
         - name: station_id
           in: path
@@ -38234,7 +38235,9 @@ paths:
         operation identifiers already used on another voucher return a conflict.
         The station receipt contains only the settlement, agreement, voucher
         and station IDs, product, unit, quantity, price, total and timestamp.
-        Invalid attempts are bounded and lock the voucher.
+        Invalid attempts are bounded and lock the voucher. While the
+        organization is not active a voucher not yet redeemed is a conflict
+        and counts no attempt.
         The voucher code is never logged or echoed.
       parameters:
         - name: station_id
