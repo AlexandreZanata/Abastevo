@@ -55,6 +55,8 @@ Deliverables (one PR):
     `pull_request_target`, no secrets, no `environment` secrets.
   - Every third-party action pinned by full commit SHA with a version
     comment; `concurrency: release-staging` (cancel-in-progress false).
+    No checkout keeps the job token (`persist-credentials: false`, in every
+    workflow); a step that calls GitHub gets its own `GH_TOKEN`.
   - Build `infra/docker/Dockerfile` targets `api`, `worker`, `migrate` with
     `REVISION=<sha>`; push to `ghcr.io/<owner>/abastevo-<role>:sha-<sha>`;
     record digests. Build `landing` with
