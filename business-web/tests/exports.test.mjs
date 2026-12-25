@@ -203,6 +203,8 @@ test('the search says who acted, also when nobody of the company did and with an
     // A name never stands for somebody who did not act.
     [{actor_kind:'AUTOMATIC',actor_name:'Maria da Frota'},'Sistema, sem ação de uma pessoa'], [{actor_name:'Maria da Frota'},''],
   ]) assert.deepEqual(await shown(fields),[who,account],JSON.stringify(fields));
+  // The register takes a name of invisible characters only: one of them must not close the search.
+  for(const actor_name of ['\uFEFF','\u200B\u2060']) assert.deepEqual(await shown({actor_kind:'PERSON',actor_name}),['Nome indisponível',account],JSON.stringify(actor_name));
   for(const actor_name of ['',' ',7,'x'.repeat(201),null]) assert.equal(await shown({actor_kind:'PERSON',actor_name}),undefined,String(actor_name));
   const {r,calls}=fixture(()=>events);
   await r.audit({limit:'25',actor_name:'Maria'}); assert.equal(calls.length,0);

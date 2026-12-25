@@ -109,8 +109,9 @@ function event(raw: unknown, fields: Fields) {
   // only the identifier.
   const kind = known(AUTHORS, e.actor_kind) ? e.actor_kind : '';
   const name = kind === 'PERSON' ? e.actor_name : undefined;
-  check(name === undefined || typeof name === 'string' && [...name].length <= 200 && !!name.trim());
-  const who = kind && (name ?? AUTHORS[kind]);
+  check(name === undefined || typeof name === 'string' && [...name].length <= 200 && /[^ ]/.test(name));
+  // The register takes a name of invisible characters only: it reads as none.
+  const who = kind && (name && /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) ? name : AUTHORS[kind]);
   return { id: e.id, kind, who, actor: e.actor_id, target: e.target_id, action: e.action, type: e.target_type, category: e.category, at: e.occurred_at, reason: code(e.reason) ? e.reason : '' };
 }
 
