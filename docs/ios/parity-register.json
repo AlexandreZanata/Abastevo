@@ -1942,9 +1942,9 @@
         "AmountHeadline"
       ],
       "reviewed": {
-        "change": "4d17da14fbda",
+        "change": "babd5eb51744",
         "as": "equivalent",
-        "why": "LedgerRational.displayText already rounds the same ratios and changes to one decimal place"
+        "why": "LedgerRational.displayText already rounds the same ratios and changes to one decimal place, and LedgerEstimatedEfficiency.formatted(locale:) already writes the driver's own estimate with the decimal mark of the language"
       }
     },
     "rules-settings": {

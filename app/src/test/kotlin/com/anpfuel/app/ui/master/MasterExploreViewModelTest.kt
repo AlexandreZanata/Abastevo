@@ -119,6 +119,24 @@ class MasterExploreViewModelTest {
         )
     }
 
+    @Test fun `a question that needs a choice does not keep the prices of the last fuel`() = runTest(dispatcher) {
+        val station = RankingStation("a", 5_490, "2026-12-15", "SP", "3550308", "Posto Alfa")
+        coEvery { ranking.invoke(any(), any()) } returns
+            RankingPage(listOf(station), emptyList(), "next", "rev-1", "2026-12-24T00:00:00Z")
+        for (question in listOf("Qual o preço da gasolina?", "Qual o menor preço?", "Onde posso carregar meu carro?")) {
+            ask("Qual o menor preço observado do diesel S10 no Brasil?")
+            advanceUntilIdle()
+            assertEquals(1, viewModel.uiState.value.rows.size)
+            assertTrue(viewModel.uiState.value.hasMore)
+            ask(question)
+            advanceUntilIdle()
+            val state = viewModel.uiState.value
+            assertTrue(state.alternatives.isNotEmpty(), question)
+            assertEquals(emptyList<RankingRowView>(), state.rows, question)
+            assertFalse(state.hasMore, question)
+        }
+    }
+
     @Test fun `official questions route without executing ranking`() = runTest(dispatcher) {
         ask("Quais ações de fiscalização da ANP no Distrito Federal?")
         advanceUntilIdle()

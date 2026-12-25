@@ -187,11 +187,20 @@ class MasterExploreViewModel @Inject constructor(
                 return
             }
             InterpretationState.NEEDS_CHOICE.name -> {
+                // Another question: the rows of the last one do not name their fuel, so they cannot stay under it.
                 _uiState.update { it.copy(
                     isLoading = false,
                     empty = false,
                     interpretation = query?.let { describe(it) },
                     alternatives = labels(alternatives).mapIndexed { index, label -> AlternativeView(label, index) },
+                    rows = emptyList(),
+                    hasMore = false,
+                    route = null,
+                    chargingVehicleId = null,
+                    chargingVehicleChoices = emptyList(),
+                    needsElectricVehicle = false,
+                    energyExecutionPending = false,
+                    scenarioExecutionPending = false,
                     error = null,
                 ) }
                 return

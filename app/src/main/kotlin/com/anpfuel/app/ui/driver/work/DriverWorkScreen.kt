@@ -313,7 +313,7 @@ private fun ReconciliationCard(vehicleId: String, state: DriverWorkState, vm: Dr
     var personal by remember { mutableStateOf("") }
     WorkSection("Conciliação de distância") {
         WorkField(basis, { basis = it }, "Base: ODOMETER ou GPS_ESTIMATE", KeyboardType.Text)
-        WorkField(odo, { odo = it }, "Hodômetro (km)")
+        WorkField(odo, { odo = it }, "Km rodados no dia (hodômetro)")
         WorkField(gps, { gps = it }, "GPS (km, opcional)")
         WorkField(paid, { paid = it }, "Km pagos")
         WorkField(personal, { personal = it }, "Km pessoais")

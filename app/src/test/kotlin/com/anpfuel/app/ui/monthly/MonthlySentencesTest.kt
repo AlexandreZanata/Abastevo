@@ -101,6 +101,16 @@ class MonthlySentencesTest {
     }
 
     @Test
+    fun `the driver's own estimate follows the language like every other number`() {
+        val row = row("Uno", 1).copy(estimatedKmPerL = "12.5")
+        val written = mapOf("values" to "en", "values-pt-rBR" to "pt-BR", "values-de" to "de", "values-ru" to "ru")
+            .map { (folder, tag) -> tag to sentences(folder, tag).of(row)[2].text }.toMap()
+        assertEquals("Eficiência estimada: 12,5 km/L", written["pt-BR"])
+        assertTrue("12.5" in written.getValue("en"))
+        for (tag in listOf("de", "ru")) assertTrue("12,5" in written.getValue(tag), written.getValue(tag))
+    }
+
+    @Test
     fun `an odometer to review hides the numbers that depend on it`() {
         val unverified = fuelled.copy(windowNote = fuelled.windowNote.copy(hasUnverifiedOdometer = true))
         val texts = portuguese.of(unverified).map { it.text }

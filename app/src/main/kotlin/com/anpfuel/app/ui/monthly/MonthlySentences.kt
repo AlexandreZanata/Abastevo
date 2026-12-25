@@ -35,7 +35,7 @@ internal class MonthlySentences(
             return@buildList
         }
         val verified = !row.windowNote.hasUnverifiedOdometer
-        val estimated = row.estimatedKmPerL
+        val estimated = row.estimatedKmPerL?.let { LedgerValueFormatter.estimate(it, locale) }
         when {
             !verified -> body(R.string.monthly_review_required)
             row.measured.unknown.isEmpty() -> body(

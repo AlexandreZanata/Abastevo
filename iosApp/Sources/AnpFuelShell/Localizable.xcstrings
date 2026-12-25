@@ -201781,49 +201781,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odometer (km)"
+            "value": "Distance driven that day, by odometer (km)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hodômetro (km)"
+            "value": "Km rodados no dia (hodômetro)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odómetro (km)"
+            "value": "Km recorridos en el día (odómetro)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kilometerzähler (km)"
+            "value": "An dem Tag gefahrene km (Kilometerzähler)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compteur (km)"
+            "value": "Km parcourus ce jour-là (compteur)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "走行距離計（km）"
+            "value": "その日の走行距離（km、走行距離計）"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Одометр (км)"
+            "value": "Пробег за день по одометру (км)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "里程表（km）"
+            "value": "当日行驶里程（km，里程表）"
           }
         }
       }
