@@ -1,5 +1,6 @@
 package com.anpfuel.app.security
 
+import com.anpfuel.data.local.media.VehiclePhotoStore
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
@@ -51,12 +52,14 @@ class SecurityConfigurationTest {
             "cloud-backup" to modern.getElementsByTagName("cloud-backup").item(0) as org.w3c.dom.Element,
             "device-transfer" to modern.getElementsByTagName("device-transfer").item(0) as org.w3c.dom.Element,
         )
-        // Every channel must exclude credentials, private Room metadata and the
-        // sealed enterprise vault, wherever each rule sits in the section.
+        // Every channel must exclude credentials, private Room metadata, vehicle
+        // photos and the sealed enterprise vault, wherever each rule sits.
         val required = setOf(
             "sharedpref" to ".",
             "database" to ".",
             "root" to "no_backup/enterprise-sealed-v1/",
+            // The database row that names a vehicle photo is out as well.
+            "file" to "${VehiclePhotoStore.DIRECTORY}/",
         )
         for ((channel, rules) in channels) {
             val nodes = rules.getElementsByTagName("exclude")
