@@ -28,6 +28,8 @@ const (
 	ModerationRead     Permission = "moderation.read"
 	ModerationDecide   Permission = "moderation.decide"
 	ModerationBlock    Permission = "moderation.block"
+	HelpdeskRead       Permission = "helpdesk.read"
+	HelpdeskReply      Permission = "helpdesk.reply"
 	ClaimsRead         Permission = "claims.read"
 	ClaimsDocuments    Permission = "claims.documents"
 	ClaimsDecide       Permission = "claims.decide"
@@ -50,7 +52,7 @@ const (
 var Permissions = []Permission{
 	AccountsRead, AccountsBenefits, AccountsBadges, AccountsNames, ContributorsRead, ContributorsManage,
 	ForumRead, ForumPublish, ForumComments, ModerationRead, ModerationDecide, ModerationBlock,
-	ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
+	HelpdeskRead, HelpdeskReply, ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
 	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, AuditRead,
 }
 
@@ -131,6 +133,13 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/coins/reviews/{id}/decide":                CoinsReview,
 	"GET /v1/admin/coins/accounts/{id}":                       CoinsManage,
 	"POST /v1/admin/coins/accounts/{id}/suspension":           CoinsManage,
+	"GET /v1/admin/helpdesk/reports":                          HelpdeskRead,
+	"GET /v1/admin/helpdesk/reports/{id}":                     HelpdeskRead,
+	"POST /v1/admin/helpdesk/reports/{id}/reply":              HelpdeskReply,
+	"POST /v1/admin/helpdesk/reports/{id}/resolve":            HelpdeskReply,
+	"POST /v1/admin/helpdesk/reports/{id}/close":              HelpdeskReply,
+	"POST /v1/admin/helpdesk/files/{id}/open":                 HelpdeskRead,
+	"GET /v1/admin/helpdesk/files/{id}/content":               HelpdeskRead,
 }
 
 // Routes lists every route of the table.

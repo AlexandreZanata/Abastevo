@@ -26,10 +26,12 @@ const boardLifetime = 5 * time.Second
 
 // unseenWrite names the frequent requests that change no shared answer: a
 // counted page view, the challenge before a signed request, the renewal of a
-// session and the reads of an account export, which are POSTs.
+// session, the reads of an account export, which are POSTs, and everything
+// about help reports, which only their owner and support see.
 func unseenWrite(path string) bool {
 	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
-		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath
+		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
+		strings.HasPrefix(path, "/v1/helpdesk/")
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
@@ -115,7 +117,8 @@ func unprovenAccountRequest(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes":
+	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes",
+		"/v1/helpdesk/web-sessions":
 		return true
 	}
 	return false
@@ -191,6 +194,9 @@ func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 		path := r.URL.Path
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
+			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/helpdesk/files/") ||
+			r.Method == http.MethodGet && strings.HasPrefix(path, "/v1/helpdesk/content/") ||
+			r.Method == http.MethodGet && strings.HasPrefix(path, "/v1/admin/helpdesk/files/") ||
 			r.Method == http.MethodPost && (path == "/v1/community/drivers/me/photo" ||
 				path == privacyhttp.AccountExportDownloadPath ||
 				strings.HasPrefix(path, "/v1/profile/claims/") && strings.HasSuffix(path, "/proof") ||

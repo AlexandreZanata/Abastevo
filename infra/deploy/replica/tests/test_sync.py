@@ -45,6 +45,8 @@ class Pair:
         self.settings()
         self.path = f"{root / 'bin'}:{os.environ['PATH']}"
         write(self.primary / "media/bucket/photo", "photo")
+        for name in ("helpdesk/one.jpg", "helpdesk-q/file/0"):
+            write(self.primary / "media/bucket" / name, "attachment")
         for part in ("map-dist/region", "enterprise/portal/map/v1", "enterprise/portal/map-dist/v1", "enterprise/export/state",
                      "registry-sync/state/one", "opencnpj/snapshots/s1/base", "backups/daily/d1/dump",
                      "web/landing/retained-assets/a.css"):
@@ -101,6 +103,8 @@ def main():
         assert pair.report()["ok"] is True and pair.report()["primary_sha"] == SHA, pair.report()
         assert json.loads((pair.state / "primary-current.json").read_text())["sha"] == SHA
         assert (pair.here / "media/bucket/photo").read_text() == "photo"
+        assert not (pair.here / "media/bucket/helpdesk").exists() and not (pair.here / "media/bucket/helpdesk-q").exists(), \
+            "a help report attachment was copied"
         assert (pair.here / "opencnpj/current/base").is_file() and (pair.here / "backups/daily/d1/dump").is_file()
         assert "releases/" not in pair.asked.replace("registry-sync/releases", ""), "a timer run read the portal"
         assert not (portal / "current").exists()

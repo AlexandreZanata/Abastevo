@@ -85,6 +85,10 @@ INSERT INTO alert_rules (account_id, rule_id, payload) VALUES ('{A}', '{X}', '{"
 INSERT INTO alert_inbox (account_id, inbox_id, rule_id, payload) VALUES ('{A}', '{X}', '{X}', '{"title":"{mine} alert"}');
 INSERT INTO alert_operations (account_id, operation_id, payload_hash, receipt) VALUES ('{A}', '{X}', '{H}', '{"SECRET":1}');
 INSERT INTO alert_push_tokens (account_id, token) VALUES ('{A}', 'SECRET-push-{N}');
+INSERT INTO helpdesk_reports (id, account_id, client_token, request_sha256, category, subject, status, created_at, status_changed_at, last_message_at)
+ VALUES ('{X}', '{A}', '{X}', decode('{H}', 'hex'), 'MAP', '{mine} subject', 'WAITING_SUPPORT', now(), now(), now());
+INSERT INTO helpdesk_messages (id, report_id, account_id, author, support_subject, client_token, request_sha256, body, created_at)
+ VALUES ('{X}', '{X}', '{A}', 'SUPPORT', 'SECRET-support', '{X}', decode('{H}', 'hex'), '{mine} answer', now());
 `)
 	if _, err := pool.Exec(context.Background(), sql, pgx.QueryExecModeSimpleProtocol); err != nil {
 		t.Fatalf("seed owner %d: %v", n, err)
@@ -155,7 +159,7 @@ func TestAccountExportCarriesOnlyTheOwnerInEveryList(t *testing.T) {
 		if err := json.Unmarshal(raw, &document); err != nil {
 			t.Fatal(err)
 		}
-		if len(document.Sections) != 9 || len(document.Capped) != 0 {
+		if len(document.Sections) != 10 || len(document.Capped) != 0 {
 			t.Fatalf("sections %d capped %v", len(document.Sections), document.Capped)
 		}
 		for _, section := range p.Source.Sections() {
@@ -803,6 +807,7 @@ var technicalOwnerTables = map[string]string{
 	"forum_changes": "change feed", "identity_idempotency": "idempotency receipts", "identity_keys": "device keys",
 	"subscription_operations": "idempotency receipts", "subscription_retired_tokens": "token digests",
 	"subscription_verification_slots": "rate window",
+	"helpdesk_web_codes":              "computer access credentials", "helpdesk_web_sessions": "computer access credentials",
 }
 
 var notIncludedTables = map[string]string{
@@ -814,6 +819,7 @@ var notIncludedTables = map[string]string{
 	"commercial_api_workspaces": "commercial_api_workspaces",
 	"community_confirmations":   "price_report_votes", "community_disputes": "price_report_votes",
 	"community_helpfulness_votes":     "price_report_votes",
+	"helpdesk_files":                  "help_report_attachments",
 	"community_driver_aliases":        "public_contributor_and_driver_profiles",
 	"community_driver_photo_removals": "public_contributor_and_driver_profiles",
 	"community_driver_photos":         "public_contributor_and_driver_profiles",

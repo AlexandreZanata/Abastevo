@@ -7,6 +7,7 @@ import (
 	"time"
 
 	enterprisejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/adapters/jobs"
+	helpdeskapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
@@ -57,6 +58,7 @@ func validNativeKind(kind string) bool {
 		"enterprise-export-build", "enterprise-portal-refresh",
 		"org-export-build", "org-export-cleanup", "org-document-safety",
 		"alerts-evaluate", "alerts-dispatch",
+		helpdeskapp.ProcessKind,
 		officialjobs.HistoryImportKind:
 		return true
 	}

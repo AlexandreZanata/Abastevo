@@ -200,6 +200,9 @@ type Config struct {
 	ForumEnabled bool
 	// AccountExportEnabled serves the account data export; default off.
 	AccountExportEnabled bool
+	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
+	// zero keeps the default.
+	HelpdeskStorageBudgetBytes int64
 	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
 	// (B-BR-COIN-19). Default off; off still finishes pending visits.
 	CoinsEnabled bool
@@ -525,6 +528,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 
 	if err := loadAccountExport(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+
+	if err := loadHelpdesk(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 

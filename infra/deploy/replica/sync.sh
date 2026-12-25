@@ -50,9 +50,10 @@ release_state() {
   mv "$SYNC_STATE/.primary-current.json" "$SYNC_STATE/primary-current.json"
 }
 
+# Attachments of help reports are short-lived and never copied (B-BR-HELP-10).
 photos() {
   mkdir -p "$FILES_ROOT/$MEDIA"
-  pull "$MEDIA/" "$MEDIA/" --delete
+  pull "$MEDIA/" "$MEDIA/" --delete --exclude='/*/helpdesk/' --exclude='/*/helpdesk-q/'
 }
 
 portal() {

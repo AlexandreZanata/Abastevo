@@ -21,6 +21,7 @@ import (
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	coinsapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/application"
+	helpdeskpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters"
 )
 
 // Suite serves the cross-module admin screens.
@@ -59,6 +60,7 @@ func (s Suite) Pending() []adminhttp.PendingWork {
 	q := views.New(s.Pool)
 	return []adminhttp.PendingWork{
 		{Area: "moderation", Need: admindomain.ModerationRead, Count: s.openCases},
+		{Area: "helpdesk", Need: admindomain.HelpdeskRead, Count: count(helpdeskpg.Store{Pool: s.Pool}.WaitingCount)},
 		{Area: "station-claims", Need: admindomain.ClaimsRead, Count: count(q.CountReadyStationClaims)},
 		{Area: "contributors", Need: admindomain.ContributorsRead, Count: count(q.CountPendingContributors)},
 		{Area: "forum-comments", Need: admindomain.ForumComments, Count: count(q.CountPendingForumComments)},

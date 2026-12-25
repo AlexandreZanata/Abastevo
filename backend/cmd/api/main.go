@@ -1279,6 +1279,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		WriteTimeout: 10 * time.Second,
 	}).RegisterRoutes(router)
 
+	helpdesk := helpdeskService(cfg, pool.Underlying())
+
 	// Optional administrative surface (ADR-023). No configured key hash means
 	// no route is mounted and every /v1/admin/* path stays 404.
 	if adminSurface, ok := newAdminHandler(cfg, pool.Underlying(), trustedProxies); ok {
@@ -1318,6 +1320,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			g.Get(usagehttp.OwnerOverviewPath, usagehttp.Overview(usageapp.Dashboard{Store: usageStore, Now: time.Now, Schema: func(ctx context.Context) bool { return schemaChecker.Check(ctx, rawPool) == nil }}))
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)
+			registerHelpdeskAdmin(g, cfg, pool.Underlying(), adminSurface, helpdesk, notificationsStore)
 			if cfg.ForumEnabled {
 				forumAdmin.RegisterRoutes(g)
 			}
@@ -1933,6 +1936,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return evidenceapp.Status(ctx, evidenceStore, caller, id)
 		},
 	}.RegisterRoutes(router)
+	registerHelpdesk(router, cfg, helpdesk, accountService.ValidateAccess)
 	mountPrivateStorageRelay(router, cfg)
 	if check != nil {
 		if err := check(router); err != nil {

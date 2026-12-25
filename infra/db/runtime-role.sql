@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000420. Relations: 544 granted, 6 without access.
--- Sequences: 7. Explicit functions: 14.
+-- Schema version: 000450. Relations: 550 granted, 6 without access.
+-- Sequences: 8. Explicit functions: 14.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000420' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000420 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000450' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000450 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -228,6 +228,12 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.forum_source_checkpoints TO :"runti
 GRANT SELECT, INSERT ON TABLE public.forum_source_runs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.forum_sources TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.github_contributor_snapshots TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_files TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.helpdesk_messages TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_purge TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_reports TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_web_codes TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE ON TABLE public.helpdesk_web_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_challenges TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_contributors TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_idempotency TO :"runtime_role";
@@ -622,6 +628,7 @@ GRANT USAGE ON SEQUENCE public.account_key_admission_events_id_seq TO :"runtime_
 GRANT USAGE ON SEQUENCE public.admin_audit_events_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_activations_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_control_events_id_seq TO :"runtime_role";
+GRANT USAGE ON SEQUENCE public.helpdesk_report_number TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_work_orders_number_seq TO :"runtime_role";
