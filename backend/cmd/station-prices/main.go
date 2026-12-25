@@ -21,6 +21,7 @@ import (
 	dbdirectory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	officialadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	odomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -57,7 +58,7 @@ func run() error {
 	manifestPath := flag.String("manifest", "", "prepared price manifest")
 	sourceURL := flag.String("source-url", "", "official source URL recorded with the revision")
 	onlyCNPJs := flag.String("only-cnpjs", "", "optional review report/CNPJ list bounding the pilot scope")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	dryRun := flag.Bool("dry-run", false, "validate and resolve stations without writing")
 	timeout := flag.Duration("timeout", 10*time.Minute, "overall deadline")
 	flag.Parse()
