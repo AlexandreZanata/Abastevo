@@ -53,6 +53,10 @@ type WeekLinks struct {
 	other []string
 }
 
+// HasFiles tells whether the page links a station file for the week, also one
+// that is refused.
+func (w WeekLinks) HasFiles() bool { return len(w.Stations)+len(w.Refused) > 0 }
+
 // maxWeekLinks bounds the links that are kept of one week, which has two files.
 const maxWeekLinks = 20
 

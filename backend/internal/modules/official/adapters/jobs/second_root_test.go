@@ -70,18 +70,28 @@ func TestDiscoveryLeavesTheSecondRootAloneWhileTheFirstOneIsBroken(t *testing.T)
 	}
 }
 
-// With both pages away the usual names of the first root are tried, as before.
+// Without a second page that has weeks, the usual names of the first root are
+// tried, as before.
 func TestDiscoveryWithoutBothPagesTriesTheUsualNames(t *testing.T) {
-	s := movedSurvey(t, http.StatusNotFound)
-	s.statuses[secondPage] = http.StatusNotFound
-	const usual = "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
-	s.set(usual, "workbook")
-	if err := s.discover(t); err != nil {
-		t.Fatal(err)
-	}
-	s.queued(t, usual)
-	if len(s.Warnings) != 1 || !strings.HasPrefix(s.Warnings[0], "official.listing-unreadable ") {
-		t.Errorf("warnings = %q", s.Warnings)
+	for name, prepare := range map[string]func(*survey){
+		"both away": func(s *survey) { s.statuses[secondPage] = http.StatusNotFound },
+		"second without weeks": func(s *survey) {
+			s.set(secondPage, "<html><p>maintenance</p></html>")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := movedSurvey(t, http.StatusNotFound)
+			prepare(s)
+			const usual = "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
+			s.set(usual, "workbook")
+			if err := s.discover(t); err != nil {
+				t.Fatal(err)
+			}
+			s.queued(t, usual)
+			if len(s.Warnings) != 1 || !strings.HasPrefix(s.Warnings[0], "official.listing-unreadable ") {
+				t.Errorf("warnings = %q", s.Warnings)
+			}
+		})
 	}
 }
 

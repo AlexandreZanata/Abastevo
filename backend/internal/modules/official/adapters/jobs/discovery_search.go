@@ -153,20 +153,23 @@ func (s *search) readPage(ctx context.Context) {
 			s.page.weeks[last] = append(s.page.weeks[last], block)
 		}
 		// A period that ends after this week is a typing error, not a newer survey.
-		if len(block.Stations)+len(block.Refused) > 0 && block.End.After(s.page.newest.end) && !block.End.After(present.end.AddDate(0, 0, 1)) {
+		if block.HasFiles() && block.End.After(s.page.newest.end) && !block.End.After(present.end.AddDate(0, 0, 1)) {
 			s.page.newest = surveyWeek{block.Start, block.End}
 		}
 	}
 }
 
-// moveToSecond goes on at the second known root when its page is there, and stays
-// at the first one otherwise (B-BR-SOURCE-13).
+// moveToSecond goes on at the second known root when its page has the files of a
+// week, and stays at the first one otherwise (B-BR-SOURCE-13).
 func (s *search) moveToSecond(ctx context.Context, missing error) ([]source.WeekLinks, error) {
 	second := *s
 	fetch := *s.Fetch
 	fetch.Allow = append(slices.Clone(s.Fetch.Allow), s.Second.Allow...)
 	second.Fetch, second.ListingURL, second.ListingBase = &fetch, s.Second.ListingURL, s.Second.FilesBase
 	links, err := second.pageWeeks(ctx)
+	if err == nil && !slices.ContainsFunc(links, source.WeekLinks.HasFiles) {
+		err = errors.New("its page has the files of no week")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w; the second address: %w", missing, err)
 	}
