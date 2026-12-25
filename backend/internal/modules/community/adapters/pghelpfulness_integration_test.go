@@ -360,9 +360,12 @@ func TestHelpfulnessEraseTombstonesAndAllowsRecast(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	n, err := hs.EraseContributorVotes(ctx, "tok-voter-e-0", time.Now())
+	_, n, _, err := s.EraseContributor(ctx, "tok-voter-e-0", "erased-voter-e-0", nil)
 	if err != nil || n != 1 {
 		t.Fatalf("erase must tombstone one live vote, got %d (%v)", n, err)
+	}
+	if tally, _, err := hs.Tally(ctx, obsID, 2); err != nil || tally.Helpful != 1 {
+		t.Fatalf("erase must leave an exact tally, got %+v (%v)", tally, err)
 	}
 	rebuilt, err := hs.RebuildTally(ctx, obsID, 2)
 	if err != nil {

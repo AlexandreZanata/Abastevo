@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -334,6 +336,111 @@ func TestReplayLedgerUnknownContributor(t *testing.T) {
 	store := newFakeEraseStore()
 	if _, err := ReplayLedger(context.Background(), erasePorts(store), "ghost"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("unknown replay = %v", err)
+	}
+}
+
+type orderedCommunity struct {
+	*fakeCommunity
+	order *[]string
+}
+
+func (f orderedCommunity) EraseContributor(ctx context.Context, ref, anon string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (int64, int64, int, error) {
+	*f.order = append(*f.order, "community:"+anon)
+	return f.fakeCommunity.EraseContributor(ctx, ref, anon, enqueue)
+}
+
+type orderedTrust struct {
+	*fakeTrust
+	order *[]string
+}
+
+func (f orderedTrust) EraseContributor(ctx context.Context, ref, anon string) (int64, error) {
+	*f.order = append(*f.order, "trust:"+anon)
+	return f.fakeTrust.EraseContributor(ctx, ref, anon)
+}
+
+// The community scope queues the recompute of every affected price, so the
+// verdict of the contributor must already sit under the opaque reference.
+func TestErasureSettlesTrustBeforeCommunity(t *testing.T) {
+	store := newFakeEraseStore()
+	run := func(name string, erase func(ErasePorts) error) {
+		var order []string
+		p := erasePorts(store)
+		p.Community = orderedCommunity{&fakeCommunity{}, &order}
+		p.Trust = orderedTrust{&fakeTrust{}, &order}
+		if err := erase(p); err != nil {
+			t.Fatalf("%s = %v", name, err)
+		}
+		if len(order) != 2 || order[0] != "trust:"+order[1][len("community:"):] {
+			t.Errorf("%s order = %v, want trust then community under one reference", name, order)
+		}
+	}
+	run("erasure", func(p ErasePorts) error {
+		_, err := Erase(context.Background(), p, "c1", EraseDTO{ClientSubmissionID: "erase-order", Reason: "owner request"})
+		return err
+	})
+	run("replay", func(p ErasePorts) error {
+		_, err := ReplayLedger(context.Background(), p, "c1")
+		return err
+	})
+}
+
+type failingTrust struct{}
+
+func (failingTrust) EraseContributor(context.Context, string, string) (int64, error) {
+	return 0, errors.New("trust down")
+}
+
+type failingIdentity struct{}
+
+func (failingIdentity) DeleteContributor(context.Context, string) (bool, int64, error) {
+	return false, 0, errors.New("identity down")
+}
+
+// A scope that fails keeps the request open and leaves the others to run.
+// Two orders stay: nothing runs while the owner can still write, and community
+// waits for the trust verdict its recomputes read.
+func TestEraseScopesDoNotWaitForAFailedOne(t *testing.T) {
+	all := []string{domain.ScopeIdentity, domain.ScopeTrust, domain.ScopeCommunity, domain.ScopeEvidence, domain.ScopeTraining, domain.ScopeExports}
+	for name, c := range map[string]struct {
+		fail    func(*ErasePorts)
+		waiting []string
+	}{
+		"identity":  {func(p *ErasePorts) { p.Identity = failingIdentity{} }, all},
+		"trust":     {func(p *ErasePorts) { p.Trust = failingTrust{} }, []string{domain.ScopeTrust, domain.ScopeCommunity}},
+		"community": {func(p *ErasePorts) { p.Community = &fakeCommunity{fail: true} }, []string{domain.ScopeCommunity}},
+		"training":  {func(p *ErasePorts) { p.Training = &fakeTraining{fail: true} }, []string{domain.ScopeTraining}},
+	} {
+		store := newFakeEraseStore()
+		healthy, ids := erasePorts(store), 0
+		healthy.NewID = func() (string, error) { ids++; return fmt.Sprintf("d0000000-0000-4000-8000-%012d", ids), nil }
+		p := healthy
+		c.fail(&p)
+		dto := EraseDTO{ClientSubmissionID: "erase-independent", Reason: "owner request"}
+		if _, err := Erase(context.Background(), p, "c1", dto); err == nil || err.Error() != name+" down" {
+			t.Errorf("%s failure = %v", name, err)
+		}
+		recorded := map[string]bool{}
+		for _, e := range store.ledger {
+			recorded[e.Scope] = true
+		}
+		for _, scope := range all {
+			if recorded[scope] == slices.Contains(c.waiting, scope) {
+				t.Errorf("%s failing: scope %s recorded = %v", name, scope, recorded[scope])
+			}
+		}
+		// The replay after a restore keeps the same independence.
+		if _, err := Erase(context.Background(), healthy, "c1", dto); err != nil || len(store.ledger) != len(all) {
+			t.Fatal(name, len(store.ledger), err)
+		}
+		if _, err := ReplayLedger(context.Background(), p, "c1"); err == nil || err.Error() != name+" down" {
+			t.Errorf("%s replay failure = %v", name, err)
+		}
+		for _, e := range store.ledger {
+			if _, stamped := store.replays[e.ID]; stamped == slices.Contains(c.waiting, e.Scope) {
+				t.Errorf("%s replay failing: scope %s stamped = %v", name, e.Scope, stamped)
+			}
+		}
 	}
 }
 

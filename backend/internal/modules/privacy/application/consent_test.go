@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -32,6 +33,9 @@ func (f *fakeConsentStore) Get(_ context.Context, contributorID string) (domain.
 func (f *fakeConsentStore) Put(_ context.Context, c domain.Consent) (bool, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if c.Revision > math.MaxInt64 {
+		return false, false, domain.ErrInvalidRequest
+	}
 	existing, ok := f.rows[c.ContributorID]
 	if !ok {
 		f.rows[c.ContributorID] = c
@@ -43,6 +47,10 @@ func (f *fakeConsentStore) Put(_ context.Context, c domain.Consent) (bool, bool,
 	if c.Revision == existing.Revision {
 		if c == existing {
 			return false, true, nil
+		}
+		if c.Revision >= domain.MaxConsentRevision && c.State == domain.StateRevoked && existing.State == domain.StateGranted {
+			f.rows[c.ContributorID] = c
+			return true, false, nil
 		}
 		return false, false, domain.ErrConflict
 	}
@@ -253,5 +261,42 @@ func TestConcurrentRevokesConvergeUnderRace(t *testing.T) {
 	st, err := ReadConsent(context.Background(), p, Caller{ContributorID: "c1"})
 	if err != nil || st.Granted || st.Revision < 2 || st.Revision > 6 {
 		t.Fatalf("converged status = %+v, %v", st, err)
+	}
+}
+
+// The apps withdraw with the revision after the one the status shows and accept
+// only a receipt for the revision they sent. Both hold for every stored grant.
+func TestOwnerWithdrawsAGrantStoredAtAnyRevision(t *testing.T) {
+	ctx, owner := context.Background(), Caller{ContributorID: "c1"}
+	for _, stored := range []uint64{1, domain.MaxConsentRevision - 1, domain.MaxConsentRevision, domain.MaxConsentRevision + 1, math.MaxInt64} {
+		store := newFakeConsentStore()
+		p := consentPorts(store)
+		store.rows["c1"] = domain.Consent{
+			ContributorID: "c1", ContributorRef: "tok-c1", Purpose: domain.TrainingPurpose,
+			TermsVersion: domain.TrainingTermsV1, TermsDigest: "digest-v1", State: domain.StateGranted,
+			Revision: stored, GrantedAt: p.Clock(), DecidedAt: p.Clock(),
+		}
+		for _, replayed := range []bool{false, true} {
+			status, err := ReadConsent(ctx, p, owner)
+			if err != nil || status.Granted == replayed {
+				t.Fatalf("status over %d = %+v, %v", stored, status, err)
+			}
+			sent := status.Revision + 1
+			if sent > domain.MaxConsentRevision {
+				t.Errorf("the status over %d leaves no revision to withdraw with: %d", stored, status.Revision)
+				break
+			}
+			if replayed && sent < domain.MaxConsentRevision {
+				break // an OFF below the last revision simply moves the stored one
+			}
+			receipt, err := RevokeConsent(ctx, p, owner, RevokeDTO{Revision: sent})
+			if err != nil || receipt.State != domain.StateRevoked || receipt.Revision != sent || receipt.Replayed != replayed || receipt.DeleteOwnedTrainingAssets == replayed {
+				t.Errorf("withdrawal over %d = %+v, %v", stored, receipt, err)
+				break
+			}
+		}
+		if store.rows["c1"].State != domain.StateRevoked || store.rows["c1"].Revision < stored {
+			t.Errorf("stored over %d = %+v", stored, store.rows["c1"])
+		}
 	}
 }

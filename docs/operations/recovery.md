@@ -73,7 +73,8 @@ its live copy instead: it lacks moments, a backup lacks up to a day.
   backup horizon under retention (35 days max: 7 daily + 4 weekly).
 - Price facts stay for history with anonymized references (ADR-008);
   private payload, links, keys, sessions, objects, trust views and
-  export bytes go.
+  export bytes go. A block stays under the anonymized reference, so the
+  prices of a blocked contributor never weigh again.
 - A failed replay blocks traffic: fix the scope error, re-run
   `privacy replay` (convergent), and only then proceed. Never bypass
   with manual SQL edits.

@@ -60,6 +60,13 @@ VALUES (@observation_id, @decision_sequence, @helpful, @not_helpful, @updated_at
 -- name: LockHelpfulnessTarget :exec
 SELECT pg_advisory_xact_lock(hashtext(@observation_id::text || ':' || @decision_sequence::text));
 
+-- A cast moves an existing tally without the target lock. Holding the row
+-- before the live rows are counted keeps a vote stored meanwhile.
+-- name: LockHelpfulnessTally :exec
+SELECT 1 FROM community_helpfulness_tallies
+WHERE observation_id = @observation_id AND decision_sequence = @decision_sequence
+FOR UPDATE;
+
 -- name: GetHelpfulnessTally :one
 SELECT observation_id, decision_sequence, helpful, not_helpful
 FROM community_helpfulness_tallies
@@ -90,7 +97,19 @@ FROM community_helpfulness_votes
 WHERE contributor_ref = @contributor_ref AND observation_id = @observation_id
     AND decision_sequence = @decision_sequence AND deleted_at IS NULL;
 
--- name: EraseHelpfulnessVotes :execrows
-UPDATE community_helpfulness_votes
-SET deleted_at = @deleted_at
-WHERE contributor_ref = @contributor_ref AND deleted_at IS NULL;
+-- Account erasure: every row of the contributor stops counting and stops
+-- naming them, the already withdrawn ones included. The reference is opaque
+-- per row, so both contributor indexes stay unique. The targets come back
+-- in one stable order for the tally rebuild.
+-- name: UnlinkHelpfulnessVotes :many
+WITH unlinked AS (
+    UPDATE community_helpfulness_votes
+    SET contributor_ref = 'erased-' || id::text,
+        deleted_at = COALESCE(deleted_at, @deleted_at)
+    WHERE contributor_ref = @contributor_ref
+    RETURNING observation_id, decision_sequence
+)
+SELECT observation_id, decision_sequence, COUNT(*) AS votes
+FROM unlinked
+GROUP BY observation_id, decision_sequence
+ORDER BY observation_id, decision_sequence;

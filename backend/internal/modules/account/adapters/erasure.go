@@ -29,7 +29,7 @@ func (s *PGStore) ClaimErasure(ctx context.Context, nonce string, now int64) (ap
 	if err != nil {
 		return application.ErasureClaim{}, false, err
 	}
-	contributors, err := q.PendingAccountErasureContributor(ctx, claimed.AccountID)
+	contributors, err := q.PendingAccountErasureContributor(ctx, account.PendingAccountErasureContributorParams{AccountID: claimed.AccountID, Nonce: nonce})
 	if err != nil {
 		return application.ErasureClaim{}, false, err
 	}

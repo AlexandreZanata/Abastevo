@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -189,6 +190,52 @@ func TestMalformedBodiesRefuse(t *testing.T) {
 	w = serveConsent(t, unitHandler(), http.MethodPost, "/v1/privacy/training-consent/grant", huge, true)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("oversize = %d, want 400", w.Code)
+	}
+}
+
+// Every revision a client may send is exact in JSON. A grant stops one short of
+// the last one, which stays free for the withdrawal.
+func TestConsentRevisionRange(t *testing.T) {
+	const last = privacydomain.MaxConsentRevision
+	for action, limit := range map[string]uint64{"grant": last - 1, "revoke": last} {
+		reached := 0
+		h := unitHandler()
+		grant, revoke := h.GrantConsent, h.RevokeConsent
+		h.GrantConsent = func(ctx context.Context, caller privacyapp.Caller, dto privacyapp.GrantDTO) (privacyapp.ConsentResult, error) {
+			reached++
+			return grant(ctx, caller, dto)
+		}
+		h.RevokeConsent = func(ctx context.Context, caller privacyapp.Caller, dto privacyapp.RevokeDTO) (privacyapp.ConsentResult, error) {
+			reached++
+			return revoke(ctx, caller, dto)
+		}
+		send := func(revision string) *httptest.ResponseRecorder {
+			body := `{"revision":` + revision + `}`
+			if action == "grant" {
+				body = `{"terms_version":"training-terms-v1","terms_digest":"digest-v1","revision":` + revision + `}`
+			}
+			return serveConsent(t, h, http.MethodPost, "/v1/privacy/training-consent/"+action, body, true)
+		}
+		for _, revision := range []uint64{1, limit} {
+			if w := send(strconv.FormatUint(revision, 10)); w.Code != http.StatusOK {
+				t.Errorf("%s at %d = %d, want 200", action, revision, w.Code)
+			}
+		}
+		if reached != 2 {
+			t.Errorf("%s reached the use case %d times, want 2", action, reached)
+		}
+		for _, revision := range []string{
+			strconv.FormatUint(limit+1, 10), strconv.FormatUint(last+1, 10),
+			"9223372036854775807", "9223372036854775808", "18446744073709551615", "18446744073709551616",
+		} {
+			w := send(revision)
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "privacy.bad-body") {
+				t.Errorf("%s at %s = %d, want 400: %s", action, revision, w.Code, w.Body.String())
+			}
+		}
+		if reached != 2 {
+			t.Errorf("%s out of range reached the use case", action)
+		}
 	}
 }
 

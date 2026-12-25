@@ -19,11 +19,12 @@ const (
 )
 
 // AllScopes lists every erasure scope in execution order: identity
-// first (revoke writes immediately), then content unlinking with
-// training derivatives right after their evidence source images,
-// then trust, with the ledger's own archive purge last.
+// first (revoke writes immediately), then trust so the prices that
+// community unlinks meet the settled verdict, then evidence with
+// training derivatives right after their source images, with the
+// ledger's own archive purge last.
 func AllScopes() []string {
-	return []string{ScopeIdentity, ScopeCommunity, ScopeEvidence, ScopeTraining, ScopeTrust, ScopeExports}
+	return []string{ScopeIdentity, ScopeTrust, ScopeCommunity, ScopeEvidence, ScopeTraining, ScopeExports}
 }
 
 var (

@@ -34,13 +34,25 @@ WHERE contributor_ref = @contributor_ref;
 
 -- Erasure (P07-T04, B-BR-016): drop the rebuildable current view so the
 -- erased owner reads as NEW, and unlink decision history to an opaque
--- token (reviewed-outcome counts survive, identity links do not). Only
--- these queries may remove trust rows; verdict recording stays
--- append-only.
+-- token (reviewed-outcome counts survive, identity links do not). A block
+-- follows the history to that token: the prices kept under it must not
+-- weigh again. Only these queries may remove trust rows; verdict
+-- recording stays append-only.
 
--- name: DeleteTrustCurrent :execrows
-DELETE FROM trust_current
-WHERE contributor_ref = @contributor_ref;
+-- name: EraseTrustCurrent :exec
+WITH dropped AS (
+    DELETE FROM trust_current AS erased
+    WHERE erased.contributor_ref = @contributor_ref
+    RETURNING erased.tier, erased.updated_at
+)
+INSERT INTO trust_current (contributor_ref, tier, version, updated_at)
+SELECT @anon_ref, dropped.tier, 1, dropped.updated_at
+FROM dropped
+WHERE dropped.tier = 'BLOCKED'
+ON CONFLICT (contributor_ref) DO UPDATE SET
+    tier = EXCLUDED.tier,
+    version = trust_current.version + 1,
+    updated_at = EXCLUDED.updated_at;
 
 -- name: UnlinkTrustDecisions :execrows
 UPDATE trust_decisions

@@ -197,11 +197,18 @@ func (q *Queries) OpenErasureRequests(ctx context.Context, ruleSince pgtype.Time
 const pendingAccountErasureContributor = `-- name: PendingAccountErasureContributor :many
 SELECT contributor_id FROM account_erasure_intents
 WHERE account_id = $1 AND completed_at IS NULL
-ORDER BY contributor_id LIMIT 1
+ORDER BY md5(contributor_id || $2::text), contributor_id LIMIT 1
 `
 
-func (q *Queries) PendingAccountErasureContributor(ctx context.Context, accountID pgtype.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, pendingAccountErasureContributor, accountID)
+type PendingAccountErasureContributorParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	Nonce     string      `json:"nonce"`
+}
+
+// Every claim draws one of the identities still to erase, so one that keeps
+// failing never holds the others.
+func (q *Queries) PendingAccountErasureContributor(ctx context.Context, arg PendingAccountErasureContributorParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, pendingAccountErasureContributor, arg.AccountID, arg.Nonce)
 	if err != nil {
 		return nil, err
 	}

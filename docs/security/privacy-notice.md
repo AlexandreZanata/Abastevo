@@ -13,6 +13,7 @@ policy](privacy-policy.md) for the wider Android inventory.
   bounded archive within a 24 h download window.
 - Deletion: request erasure; writes revoke immediately, links and
   payload purge scope by scope, and you keep an auditable receipt.
+  A scope that fails is retried without holding the independent ones.
   Price facts stay for history with anonymized references (never as
   your data). Backed-up copies age out with the encrypted backup
   horizon (35 days max); notices explain this delay accurately.
@@ -45,8 +46,9 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Risk codes and bands of a price | Review of suspicious prices | Same as the observation | Restricted trust role | None of their own |
 | SHA-256 of a sent photo | Refuse the same file again; link the upload to its copy | No fixed period: upload session and output registry | Restricted trust role | None; after erasure the opaque ref beside it names nobody |
 | Observation facts (product/price/condition/provenance) | Product history | 24 months initially, then anonymization review | Public (source-separated, no identities) | Unlinked on erasure; timed purge needs FK-consistent cascade design (metrics visible, enforcement follows) |
-| Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure |
-| Trust verdicts | Reliability from reviewed outcomes | Current view rebuildable; decisions under review | Restricted operators | Current dropped, history unlinked on erasure |
+| Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure; an unlinked confirmation supports no price any more |
+| Helpful/not helpful votes | Show how useful a contribution was | Same as observations | Own vote private; counts public | Withdrawn and unlinked per row on erasure, the counts rebuilt with it |
+| Trust verdicts | Reliability from reviewed outcomes | Current view rebuildable; decisions under review | Restricted operators | Current dropped, history unlinked on erasure; a block stays on the opaque ref of the unlinked prices, so they weigh nothing |
 | Moderation cases/actions | Accountability | 12 months initially | Restricted operators | Closed cases purge after 12 months with audit rows first |
 | Upload sessions/intents | Quota, idempotency, verification | 24 h idle/stuck expiry | Owner status only | Sweeper; erasure expires immediately |
 | Challenges/nonces | Proof of possession, replay defense | Until expiry (5 min) | Server only | Retention sweeper (`privacy-retention-daily`) |
