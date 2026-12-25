@@ -455,9 +455,11 @@ func (s *Service) HideProfile(ctx context.Context, m adminapp.Mutation, accountI
 }
 
 const (
-	// partialRetry is the pause between two questions while GitHub still
-	// calculates its statistics and offers only the shorter list.
+	// partialRetry is the pause between two questions while GitHub fails, or
+	// still calculates its statistics and offers only the shorter list.
 	partialRetry = 5 * time.Minute
+	// questionTimeout ends a question below the time limit of a request.
+	questionTimeout = 10 * time.Second
 	// fullListLifetime bounds how long the last full list stands in for the
 	// one that GitHub is calculating.
 	fullListLifetime = 24 * time.Hour
@@ -483,72 +485,98 @@ func (s *Service) snapshot(ctx context.Context, refresh bool) (domain.Snapshot, 
 	return snap, err
 }
 
+// storedList is the last stored snapshot and what a reader may do with it.
+type storedList struct {
+	snap  domain.Snapshot
+	found bool
+	stale bool // its time has passed
+	ask   bool // GitHub may be asked for a newer one now
+}
+
+func (l storedList) answer() (domain.Snapshot, bool, error) {
+	if !l.found {
+		return domain.Snapshot{}, false, domain.ErrUnavailable
+	}
+	return l.snap, l.stale, nil
+}
+
+func (s *Service) readStored(ctx context.Context, refresh, requireStats bool) (storedList, error) {
+	cached, found, err := s.Store.GetSnapshot(ctx, s.Repo)
+	if err != nil {
+		return storedList{}, err
+	}
+	now := s.now()
+	usable := found && (!requireStats || len(cached.Stats) > 0)
+	lifetime, pause := snapshotTTL(cached), partialRetry
+	if refresh {
+		lifetime = time.Minute
+	}
+	if usable && now.Sub(cached.FetchedAt) < lifetime {
+		return storedList{snap: cached, found: true}, nil
+	}
+	if refresh || !usable {
+		pause = time.Minute
+	}
+	return storedList{snap: cached, found: found, stale: true, ask: now.Sub(time.Unix(0, s.keptAt.Load())) >= pause}, nil
+}
+
+// fetchSnapshot answers the stored list, or asks GitHub when its time has
+// passed. One question runs at a time, and one that brings no new list starts
+// the pause; until then the readers get what is stored (CTB-01).
 func (s *Service) fetchSnapshot(ctx context.Context, refresh, requireStats bool) (domain.Snapshot, bool, error) {
 	if s == nil || s.Store == nil || s.GitHub == nil || s.Repo == "" {
 		return domain.Snapshot{}, false, domain.ErrUnavailable
 	}
-	now := s.now()
-	cached, found, err := s.Store.GetSnapshot(ctx, s.Repo)
+	stored, err := s.readStored(ctx, refresh, requireStats)
 	if err != nil {
 		return domain.Snapshot{}, false, err
 	}
-	missingStats := requireStats && len(cached.Stats) == 0
-	freshEnough := found && !missingStats && now.Sub(cached.FetchedAt) < snapshotTTL(cached)
-	refreshAllowed := !found || missingStats || now.Sub(cached.FetchedAt) >= time.Minute
-	if freshEnough && (!refresh || !refreshAllowed) {
-		return cached, false, nil
+	if !stored.ask || !s.asking.TryLock() {
+		return stored.answer()
 	}
-	pause := partialRetry
-	if refresh {
-		pause = time.Minute
-	}
-	if found && !missingStats && now.Sub(time.Unix(0, s.keptAt.Load())) < pause {
-		return cached, true, nil
-	}
-	if statsClient, ok := s.GitHub.(GitHubStats); ok {
-		stats, source, etag, fetchErr := statsClient.ContributorStats(ctx)
-		if fetchErr != nil {
-			if found {
-				return cached, true, nil
-			}
-			return domain.Snapshot{}, false, domain.ErrUnavailable
-		}
-		if found && keepsFullList(cached, source, now) {
-			s.keptAt.Store(now.UnixNano())
-			return cached, true, nil
-		}
-		s.keptAt.Store(0)
-		computed, total := domain.ComputeContributorStats(stats)
-		logins := make([]string, 0, len(computed))
-		for _, item := range computed {
-			logins = append(logins, item.Login)
-		}
-		snap := domain.Snapshot{
-			Repo:         s.Repo,
-			Logins:       logins,
-			Stats:        computed,
-			TotalCommits: total,
-			StatsSource:  source,
-			ETag:         etag,
-			FetchedAt:    now,
-		}
-		if err := s.Store.SaveSnapshot(ctx, snap); err != nil {
-			return domain.Snapshot{}, false, err
-		}
-		return snap, false, nil
-	}
-	logins, etag, fetchErr := s.GitHub.Contributors(ctx)
-	if fetchErr != nil {
-		if found {
-			return cached, true, nil
-		}
-		return domain.Snapshot{}, false, domain.ErrUnavailable
-	}
-	snap := domain.Snapshot{Repo: s.Repo, Logins: logins, ETag: etag, FetchedAt: now}
-	if err := s.Store.SaveSnapshot(ctx, snap); err != nil {
+	defer s.asking.Unlock()
+	// Another question may have ended between the read and the lock.
+	if stored, err = s.readStored(ctx, refresh, requireStats); err != nil {
 		return domain.Snapshot{}, false, err
 	}
+	if !stored.ask {
+		return stored.answer()
+	}
+	// The list serves every reader, so the one who asks may leave.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), questionTimeout)
+	defer cancel()
+	snap, err := s.askGitHub(ctx)
+	if err != nil || (stored.found && keepsFullList(stored.snap, snap.StatsSource, snap.FetchedAt)) {
+		s.keptAt.Store(s.now().UnixNano())
+		return stored.answer()
+	}
+	if err := s.Store.SaveSnapshot(ctx, snap); err != nil {
+		s.keptAt.Store(s.now().UnixNano())
+		return domain.Snapshot{}, false, err
+	}
+	s.keptAt.Store(0)
 	return snap, false, nil
+}
+
+func (s *Service) askGitHub(ctx context.Context) (domain.Snapshot, error) {
+	snap := domain.Snapshot{Repo: s.Repo, FetchedAt: s.now()}
+	statsClient, ok := s.GitHub.(GitHubStats)
+	if !ok {
+		var err error
+		snap.Logins, snap.ETag, err = s.GitHub.Contributors(ctx)
+		return snap, err
+	}
+	stats, source, etag, err := statsClient.ContributorStats(ctx)
+	if err != nil {
+		return snap, err
+	}
+	snap.Stats, snap.TotalCommits = domain.ComputeContributorStats(stats)
+	snap.StatsSource, snap.ETag = source, etag
+	snap.Logins = make([]string, 0, len(snap.Stats))
+	for _, item := range snap.Stats {
+		snap.Logins = append(snap.Logins, item.Login)
+	}
+	return snap, nil
 }
 
 type GitHubContributorState struct {

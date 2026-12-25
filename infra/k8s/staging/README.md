@@ -77,8 +77,8 @@ the files, so they appear as live only.
   one off. The bound needs `ANPFUEL_TRUSTED_PROXIES`.
 - `ANPFUEL_GITHUB_REPO` names the public repository of the contributor lists.
   Without it the admin page and `GET /v1/contributors/stats` answer 503. No
-  token is needed: one request an hour, or one every 5 minutes while GitHub
-  computes its statistics.
+  token is needed: one question an hour, or one every 5 minutes while GitHub
+  computes its statistics or fails (every minute while no list is stored).
 - Admin API: patch `ANPFUEL_ADMIN_KEY_SHA256` and
   `ANPFUEL_ADMIN_ORIGIN=https://admin.abastevo.com.br` into the Secret (key
   from `go run ./cmd/ops admin keygen`; rotate via

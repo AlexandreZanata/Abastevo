@@ -5,6 +5,7 @@ package application
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -83,9 +84,11 @@ type Service struct {
 	NewID             func() (string, error)
 	RequireCapability func(context.Context, pgx.Tx, string) error
 
-	// keptAt is when GitHub last offered only the shorter list, in Unix
-	// nanoseconds; zero means that it did not since the last full one.
+	// keptAt is when a question to GitHub last brought no new list, in Unix
+	// nanoseconds; zero means that the last one did.
 	keptAt atomic.Int64
+	// asking is held while a question runs.
+	asking sync.Mutex
 }
 
 func (s *Service) now() time.Time {
