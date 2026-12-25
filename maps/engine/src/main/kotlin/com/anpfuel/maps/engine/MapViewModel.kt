@@ -113,7 +113,7 @@ class MapViewModel @Inject constructor(
             return
         }
         if (engine.recenter()) {
-            val centered = engine.currentCenter()
+            val centered = engine.currentCenter()?.takeIf { it.isOnMap }
             _state.update {
                 val base = it.camera ?: defaultCamera
                 it.copy(
@@ -154,9 +154,12 @@ class MapViewModel @Inject constructor(
     fun syncCameraFromEngine(): MapCamera? {
         if (disposed || !_state.value.ready) return null
         val current = _state.value.camera ?: defaultCamera
-        val native = engine.currentCamera() ?: engine.currentCenter()?.let {
-            current.copy(latitude = it.latitude, longitude = it.longitude)
-        } ?: return _state.value.camera
+        // Never adopt what is not a place: the next surface would be sent there.
+        val native = engine.currentCamera()?.takeIf { it.isOnMap }
+            ?: engine.currentCenter()?.takeIf { it.isOnMap }?.let {
+                current.copy(latitude = it.latitude, longitude = it.longitude)
+            }
+            ?: return _state.value.camera
         applyOverlayLabelsVisibility(native.zoom)
         val dLat = kotlin.math.abs(native.latitude - current.latitude)
         val dLon = kotlin.math.abs(native.longitude - current.longitude)

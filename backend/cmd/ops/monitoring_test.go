@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	coinsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
 )
 
@@ -95,5 +96,12 @@ func TestRunChecksQuietWithoutLedger(t *testing.T) {
 	loud := []alerts.Rule{scriptedRule("jobs_dead", func() (bool, string, error) { return true, "dead=2", nil })}
 	if _, firing, err := runChecks(context.Background(), loud, n, nil, time.Hour, time.Now); err != nil || !firing {
 		t.Errorf("firing run = %v, %v", firing, err)
+	}
+}
+
+// A renamed job would leave coin_visits_waiting quiet forever.
+func TestTheCoinVisitRuleWatchesTheJobOfTheCoinsModule(t *testing.T) {
+	if coinVisitKind != coinsjobs.VisitKind {
+		t.Errorf("the rule watches %q, the coins module queues %q", coinVisitKind, coinsjobs.VisitKind)
 	}
 }

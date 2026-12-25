@@ -77,6 +77,24 @@ func TestScheduleLongerThanRetentionIsRefused(t *testing.T) {
 	}
 }
 
+func TestRetryingCountsOnlyWaitingJobsOfTheKindFromTheLimitOn(t *testing.T) {
+	q, pool := freshQueue(t)
+	ctx := context.Background()
+	if n, err := q.Retrying(ctx, "k", 3); err != nil || n != 0 {
+		t.Fatalf("empty queue: %d %v", n, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO job_queue(id,kind,status,attempts,max_attempts) VALUES
+		(gen_random_uuid(),'k','queued',0,24),(gen_random_uuid(),'k','queued',2,24),
+		(gen_random_uuid(),'k','queued',3,24),(gen_random_uuid(),'k','queued',23,24),
+		(gen_random_uuid(),'k','leased',4,24),(gen_random_uuid(),'k','done',4,24),(gen_random_uuid(),'k','dead',24,24),
+		(gen_random_uuid(),'other','queued',9,24)`); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := q.Retrying(ctx, "k", 3); err != nil || n != 2 {
+		t.Fatalf("retrying = %d %v; want the two queued jobs with three attempts or more", n, err)
+	}
+}
+
 func TestBacklogIgnoresFinishedWork(t *testing.T) {
 	q, pool := freshQueue(t)
 	ctx := context.Background()

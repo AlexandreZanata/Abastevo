@@ -128,6 +128,26 @@ func (q *Queries) CompleteJob(ctx context.Context, arg CompleteJobParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const countRetryingJobs = `-- name: CountRetryingJobs :one
+SELECT COUNT(*) FROM job_queue
+WHERE kind = $1 AND status = 'queued' AND attempts >= $2::integer
+`
+
+type CountRetryingJobsParams struct {
+	Kind        string `json:"kind"`
+	MinAttempts int32  `json:"min_attempts"`
+}
+
+// Jobs of one kind that failed at least so many times and wait for the next
+// try. The alert evaluator runs it with a login that reads only the kind, the
+// status and the attempts.
+func (q *Queries) CountRetryingJobs(ctx context.Context, arg CountRetryingJobsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRetryingJobs, arg.Kind, arg.MinAttempts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deadJobAcknowledgementState = `-- name: DeadJobAcknowledgementState :one
 SELECT j.status, EXISTS (
     SELECT 1 FROM job_dead_acknowledgements AS a

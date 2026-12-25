@@ -180,6 +180,48 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	if err := eval(); err != nil || count() != 6 || delivered[5].Name != "coin_reviews_due" || delivered[5].State != alerts.StateResolved {
 		t.Fatalf("reviewed photo: err %v, delivered %+v", err, delivered)
 	}
+	// A coins visit that failed three times warns hours before its job is dead.
+	// Fewer attempts, another kind and a finished or dead visit stay quiet.
+	if _, err := f.Admin.Exec(ctx, `DELETE FROM job_queue;
+		INSERT INTO job_queue(id,kind,status,attempts,max_attempts) VALUES
+		('7b0e2a54-0000-4000-8000-0000000000c1','coins-visit','queued',2,24),(gen_random_uuid(),'anp-import','queued',3,8),
+		(gen_random_uuid(),'coins-sweep','queued',4,5),(gen_random_uuid(),'coins-visit','done',5,24)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 6 {
+		t.Fatalf("no visit with three attempts: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE job_queue SET attempts=3 WHERE id='7b0e2a54-0000-4000-8000-0000000000c1'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 7 || delivered[6].Name != "coin_visits_waiting" || delivered[6].State != alerts.StateFiring ||
+		delivered[6].Detail != "waiting=1" || delivered[6].Severity != alerts.SeverityWarning {
+		t.Fatalf("visit with three attempts: err %v, delivered %+v", err, delivered)
+	}
+	// More visits join while the fault lasts. They do not notify again each time.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO job_queue(id,kind,status,attempts,max_attempts) VALUES(gen_random_uuid(),'coins-visit','queued',4,24)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 7 {
+		t.Fatalf("second waiting visit: err %v, delivered %+v", err, delivered)
+	}
+	// A dead visit belongs to jobs_dead.
+	if _, err := f.Admin.Exec(ctx, `UPDATE job_queue SET status='dead',attempts=24 WHERE kind='coins-visit' AND status='queued'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 9 || delivered[7].Name != "jobs_dead" || delivered[7].Detail != "dead=2" ||
+		delivered[8].Name != "coin_visits_waiting" || delivered[8].State != alerts.StateResolved {
+		t.Fatalf("dead visits: err %v, delivered %+v", err, delivered)
+	}
+	// A login that still has the grants of an older role script loses this rule
+	// only, and says so: the rules before it keep working.
+	if _, err := f.Admin.Exec(ctx, `DELETE FROM job_queue; REVOKE SELECT (kind, attempts) ON job_queue FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 11 || delivered[9].Name != "jobs_dead" || delivered[9].State != alerts.StateResolved ||
+		delivered[10].Name != evalFailedRule || delivered[10].Detail != "code=check_failed rule=coin_visits_waiting" {
+		t.Fatalf("older grants: err %v, delivered %+v", err, delivered)
+	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("ledger file = %v, %v", info, err)

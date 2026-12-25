@@ -358,7 +358,9 @@ of the same transaction records the visit later. It tries for almost 20 hours,
 in the end once an hour, also when the program is switched off meanwhile. A
 fault should still be repaired soon: nobody can review a visit that is recorded
 after the time limit of its photo, and one flagged by B-BR-COIN-04, -05 or -06
-then closes with zero coins (B-BR-COIN-11). A driver who left, an account that is not active and a receipt
+then closes with zero coins (B-BR-COIN-11). From the third failure on, the alert
+[`coin_visits_waiting`](../../operations/monitoring.md#waiting-coin-visits) tells
+the operator. A driver who left, an account that is not active and a receipt
 already deleted give no visit. The log `coins.visit-recorded` says whether one was
 created. A `coins-sweep` job every minute settles, releases and forgets up to
 100 visits of each step.

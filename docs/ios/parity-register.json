@@ -541,7 +541,12 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
+      "reviewed": {
+        "change": "286b71430299",
+        "as": "equivalent",
+        "why": "The blank map came from the CoMaps engine before its first frame, which MapKit does not have; the iPhone map already frames the chosen city from that city's stations, saved ones included, and again when they arrive"
+      }
     },
     "navigation": {
       "android": [

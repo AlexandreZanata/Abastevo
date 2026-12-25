@@ -138,6 +138,7 @@ class MapDiscoveryViewModelTest {
         name: String = "Posto $id",
         legalName: String? = null,
         address: Map<String, String> = emptyMap(),
+        municipalityCode: String = "4106902",
     ) = ServerStation.create(
         stationId = id,
         displayName = name,
@@ -145,7 +146,7 @@ class MapDiscoveryViewModelTest {
         latitude = lat,
         longitude = lon,
         cnpjNormalized = null,
-        municipalityCode = "4106902",
+        municipalityCode = municipalityCode,
         state = "PR",
         currentRevisionId = null,
         legalName = legalName,
@@ -1219,5 +1220,54 @@ class MapDiscoveryViewModelTest {
         assertEquals(-12.54 to -55.71, engine.viewports.last())
         assertEquals(-12.54, vm.ui.value.cityLatitude)
         assertEquals(-55.71, vm.ui.value.cityLongitude)
+    }
+
+    @Test fun `without the server the camera comes from the saved stations of the city`() = runTest {
+        val gateway = io.mockk.mockk<ServerStationGateway>(relaxed = true)
+        io.mockk.coEvery { gateway.listInMunicipality("5107925", 100, null) } throws java.io.IOException("offline")
+        val saved = station(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            lat = -12.54, lon = -55.71,
+            quality = StationLocationQuality.ANP_REPORTED,
+            name = "Posto Sorriso",
+            municipalityCode = "5107925",
+        )
+        // Saved under the city while the person browsed somewhere else.
+        val browsed = station(
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            lat = -15.60, lon = -56.10,
+            quality = StationLocationQuality.REVIEWED,
+            name = "Posto Cuiaba",
+            municipalityCode = "5103403",
+        )
+        val cache = FakeStationCache()
+        cache.saveScopedPage("map:5107925", ServerStationPage(listOf(browsed, saved), null))
+        val engine = FakeEngine()
+        val vm = MapDiscoveryViewModel(
+            gateway, ChargingMarkersSource { emptyList() }, engine,
+            null, null, cache,
+        )
+        vm.onSelectCity("5107925", "Sorriso")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(-12.54 to -55.71, engine.viewports.last())
+    }
+
+    @Test fun `stations browsed elsewhere do not frame the chosen city`() = runTest {
+        val gateway = io.mockk.mockk<ServerStationGateway>(relaxed = true)
+        io.mockk.coEvery { gateway.listInMunicipality("5107925", 100, null) } throws java.io.IOException("offline")
+        val browsed = station(
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            lat = -15.60, lon = -56.10, municipalityCode = "5103403",
+        )
+        val cache = FakeStationCache()
+        cache.saveScopedPage("map:5107925", ServerStationPage(listOf(browsed), null))
+        val engine = FakeEngine()
+        val vm = MapDiscoveryViewModel(
+            gateway, ChargingMarkersSource { emptyList() }, engine,
+            null, null, cache,
+        )
+        vm.onSelectCity("5107925", "Sorriso")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(engine.viewports.isEmpty())
     }
 }
