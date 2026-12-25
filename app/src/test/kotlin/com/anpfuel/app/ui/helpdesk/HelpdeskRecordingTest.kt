@@ -6,9 +6,11 @@ import androidx.core.app.NotificationManagerCompat
 import com.anpfuel.app.R
 import com.anpfuel.app.di.HelpdeskDeviceModule
 import com.anpfuel.app.ui.helpdesk.recording.RECORDING_CHANNEL_ID
+import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingService
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingState
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingStatus
 import com.anpfuel.app.ui.helpdesk.recording.recordingNoticeShown
+import com.anpfuel.app.ui.helpdesk.recording.recordingReviewed
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -120,6 +122,24 @@ class HelpdeskRecordingTest {
         assertEquals(ScreenRecordingStatus.Idle, status)
         assertEquals(listOf(true), recorder.ended)
         assertEquals(1, files.cleared)
+    }
+
+    @Test
+    fun `B-BR-HELP-09 a recording attached or discarded takes its ready notification down`() {
+        mockkStatic(NotificationManagerCompat::class)
+        try {
+            val context = mockk<Context>()
+            val notifications = mockk<NotificationManagerCompat>(relaxed = true)
+            every { NotificationManagerCompat.from(context) } returns notifications
+            ScreenRecordingState.set(finished)
+
+            recordingReviewed(context)
+
+            assertEquals(ScreenRecordingStatus.Idle, status)
+            verify(exactly = 1) { notifications.cancel(ScreenRecordingService.READY_NOTIFICATION_ID) }
+        } finally {
+            unmockkStatic(NotificationManagerCompat::class)
+        }
     }
 
     @Test

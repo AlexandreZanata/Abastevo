@@ -101,7 +101,7 @@ fun HelpdeskNewReportScreen(
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            Column {
+            HelpdeskBars {
                 AnpTopAppBar(
                     title = { HelpdeskBarTitle(stringResource(R.string.helpdesk_new)) },
                     onNavigateUp = onNavigateBack,
@@ -296,11 +296,13 @@ internal fun ProtocolForm(
                 }
                 item {
                     HelpdeskNumberedStep(2, stringResource(R.string.helpdesk_step_description)) {
+                        val lines = protocolLines(largeText(), keyboardLeavesNoRoom())
                         OutlinedTextField(
                             value = draft.body,
                             onValueChange = actions.editBody,
                             enabled = !draft.sending,
-                            minLines = 3,
+                            minLines = lines.first,
+                            maxLines = lines.last,
                             label = { Text(stringResource(R.string.helpdesk_description)) },
                             supportingText = {
                                 Text(
@@ -313,7 +315,7 @@ internal fun ProtocolForm(
                             },
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                             colors = helpdeskFieldColors(),
-                            modifier = Modifier.fillMaxWidth().testTag("helpdesk-body"),
+                            modifier = Modifier.fillMaxWidth().then(keptInView(draft.body)).testTag("helpdesk-body"),
                         )
                     }
                 }
@@ -353,7 +355,7 @@ internal fun HelpdeskComposerRow(
     onChange: (String) -> Unit,
     onSend: () -> Unit,
 ) {
-    Column {
+    Column(keptInView(text)) {
         Row(verticalAlignment = Alignment.Bottom) {
             HelpdeskAttachButton(attachments)
             OutlinedTextField(
@@ -361,7 +363,7 @@ internal fun HelpdeskComposerRow(
                 onValueChange = onChange,
                 enabled = !draft.sending,
                 placeholder = { Text(placeholder) },
-                maxLines = if (largeText()) 2 else 3,
+                maxLines = composerLines(largeText(), keyboardLeavesNoRoom()),
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 colors = helpdeskFieldColors(),
@@ -436,7 +438,7 @@ private fun SubjectField(draft: HelpdeskDraftState, onChange: (String) -> Unit, 
         supportingText = count.takeUnless { silent },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         colors = helpdeskFieldColors(),
-        modifier = Modifier.fillMaxWidth().testTag("helpdesk-subject"),
+        modifier = Modifier.fillMaxWidth().then(keptInView(draft.subject)).testTag("helpdesk-subject"),
     )
 }
 

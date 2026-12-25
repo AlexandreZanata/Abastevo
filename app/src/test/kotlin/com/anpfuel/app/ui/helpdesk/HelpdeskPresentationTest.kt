@@ -120,6 +120,34 @@ class HelpdeskPresentationTest {
     }
 
     @Test
+    fun `only a phone on its side is too low for the bars with the keyboard open`() {
+        assertTrue(shortScreen(411))
+        assertFalse(shortScreen(480))
+        assertFalse(shortScreen(640))
+    }
+
+    @Test
+    fun `a field scrolls inside before it grows below the keyboard, sooner on a low screen or with large text`() {
+        assertEquals(3, composerLines(largeText = false, short = false))
+        assertEquals(2, composerLines(largeText = true, short = false))
+        assertEquals(2, composerLines(largeText = false, short = true))
+        assertEquals(1, composerLines(largeText = true, short = true))
+        assertEquals(3..5, protocolLines(largeText = false, short = false))
+        assertEquals(2..3, protocolLines(largeText = true, short = false))
+        assertEquals(1..2, protocolLines(largeText = false, short = true))
+        assertEquals(1..1, protocolLines(largeText = true, short = true))
+    }
+
+    @Test
+    fun `the buttons of a protocol follow the reply only where the keyboard leaves them no room`() {
+        assertTrue(protocolActionsPinned(100.dp, keyboard = false, largeText = true))
+        assertTrue(protocolActionsPinned(330.dp, keyboard = true, largeText = false))
+        assertFalse(protocolActionsPinned(120.dp, keyboard = true, largeText = false))
+        assertTrue(protocolActionsPinned(390.dp, keyboard = true, largeText = true))
+        assertFalse(protocolActionsPinned(330.dp, keyboard = true, largeText = true))
+    }
+
+    @Test
     fun `a recording length is written as minutes and seconds`() {
         assertEquals("0:18", durationText(18_400))
         assertEquals("1:30", durationText(90_000))

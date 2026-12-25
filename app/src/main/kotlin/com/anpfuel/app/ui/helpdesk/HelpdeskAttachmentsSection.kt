@@ -56,6 +56,7 @@ import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingService
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingState
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingStatus
 import com.anpfuel.app.ui.helpdesk.recording.recordingNoticeShown
+import com.anpfuel.app.ui.helpdesk.recording.recordingReviewed
 import com.anpfuel.app.ui.helpdesk.recording.screenRecorderDeclared
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.domain.helpdesk.HelpdeskFileKind
@@ -78,6 +79,8 @@ internal class HelpdeskAttachments(
     val watch: (String) -> Unit,
     val view: (DraftFile) -> Unit,
     val stop: () -> Unit,
+    /** Drops a recording that waits for review. */
+    val discard: (String) -> Unit,
 ) {
     val canAdd: Boolean get() = !draft.busy && composer.room() > 0
 
@@ -143,6 +146,7 @@ internal fun rememberHelpdeskAttachments(
         watch = { watching = it },
         view = { preview = HelpdeskViewing(it.attachment.kind, it.attachment.path) },
         stop = { context.startService(ScreenRecordingService.stopIntent(context)) },
+        discard = { discardRecording(context, composer, it) },
     )
 
     preview?.let { HelpdeskViewerDialog(it, onDismiss = { preview = null }) }
@@ -152,7 +156,7 @@ internal fun rememberHelpdeskAttachments(
                 explaining = false
                 // A recording left unreviewed for another draft is replaced.
                 (ScreenRecordingState.status.value as? ScreenRecordingStatus.Finished)
-                    ?.let { discardRecording(composer, it.path) }
+                    ?.let { attachments.discard(it.path) }
                 if (needsNotificationPermission(context)) {
                     permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
@@ -177,14 +181,14 @@ internal fun rememberHelpdeskAttachments(
             TextButton(
                 onClick = {
                     watching = null
-                    discardRecording(composer, path)
+                    attachments.discard(path)
                 },
             ) { Text(stringResource(R.string.helpdesk_record_discard)) }
             Button(
                 onClick = {
                     watching = null
                     composer.addRecording(path)
-                    ScreenRecordingState.set(ScreenRecordingStatus.Idle)
+                    recordingReviewed(context)
                 },
                 enabled = attachments.canAdd,
                 modifier = Modifier.testTag("helpdesk-record-attach"),
@@ -214,7 +218,7 @@ internal fun HelpdeskRecordingNotice(attachments: HelpdeskAttachments) {
                         onClick = { attachments.watch(status.path) },
                         modifier = Modifier.testTag("helpdesk-record-watch"),
                     ) { Text(stringResource(R.string.helpdesk_record_watch)) }
-                    TextButton(onClick = { discardRecording(attachments.composer, status.path) }) {
+                    TextButton(onClick = { attachments.discard(status.path) }) {
                         Text(stringResource(R.string.helpdesk_record_discard))
                     }
                 }
@@ -354,9 +358,9 @@ internal fun HelpdeskAttachButton(attachments: HelpdeskAttachments) {
     }
 }
 
-private fun discardRecording(composer: HelpdeskComposer, path: String) {
+private fun discardRecording(context: Context, composer: HelpdeskComposer, path: String) {
     composer.discard(path)
-    ScreenRecordingState.set(ScreenRecordingStatus.Idle)
+    recordingReviewed(context)
 }
 
 private fun needsNotificationPermission(context: Context): Boolean =
