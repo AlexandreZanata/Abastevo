@@ -465,6 +465,161 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	_ = stationIDs
 }
 
+// UC-API-05: a rotation keeps the replaced key for one overlap. The next
+// rotation of the family waits for it, or for the owner to revoke that key.
+func TestRotationKeepsOneOverlapPerFamily(t *testing.T) {
+	store, clock := keyStore(t)
+	ctx := t.Context()
+	ws := keyWorkspace(t, store, domain.PlanDeveloper)
+	issued := *clock
+	var bearers []domain.Bearer
+	live := func() int {
+		t.Helper()
+		n := 0
+		for _, bearer := range bearers {
+			if _, err := store.AuthenticateKey(ctx, bearer, netip.MustParseAddr("198.51.100.1")); err == nil {
+				n++
+			}
+		}
+		return n
+	}
+	keep := func(raw string) {
+		t.Helper()
+		bearer, err := domain.ParseBearer(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bearers = append(bearers, bearer)
+	}
+	rotate := func(id string) (domain.KeyMetadata, error) {
+		meta, raw, err := store.RotateKey(ctx, ws, id, "Troca", []string{domain.ScopeStations}, nil, clock.Add(168*time.Hour), time.Time{})
+		if err == nil {
+			keep(raw)
+		}
+		return meta, err
+	}
+	first, raw, err := store.IssueKey(ctx, ws, "Primeira", []string{domain.ScopeStations}, nil, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep(raw)
+	second, err := rotate(first.ID)
+	if err != nil || live() != 2 {
+		t.Fatalf("first rotation: live=%d err=%v", live(), err)
+	}
+	if _, err := rotate(second.ID); !errors.Is(err, domain.ErrKeyConflict) || live() != 2 {
+		t.Fatalf("rotation inside the overlap: live=%d err=%v", live(), err)
+	}
+	// The owner ends the overlap early.
+	if err := store.RevokeKey(ctx, ws, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	third, err := rotate(second.ID)
+	if err != nil || live() != 2 {
+		t.Fatalf("rotation after a revocation: live=%d err=%v", live(), err)
+	}
+	// The overlap ends by itself, and one of many simultaneous rotations wins.
+	*clock = issued.Add(168*time.Hour - time.Second)
+	if _, err := rotate(third.ID); !errors.Is(err, domain.ErrKeyConflict) {
+		t.Fatalf("last second of the overlap: %v", err)
+	}
+	*clock = issued.Add(168 * time.Hour)
+	var wg sync.WaitGroup
+	errs := make([]error, 6)
+	for i := range errs {
+		wg.Go(func() {
+			_, _, errs[i] = store.RotateKey(ctx, ws, third.ID, "Troca", []string{domain.ScopeStations}, nil, clock.Add(time.Hour), time.Time{})
+		})
+	}
+	wg.Wait()
+	won := 0
+	for _, err := range errs {
+		if err == nil {
+			won++
+		} else if !errors.Is(err, domain.ErrKeyConflict) {
+			t.Fatal(err)
+		}
+	}
+	if won != 1 {
+		t.Fatalf("%d simultaneous rotations won", won)
+	}
+}
+
+// The key ceiling of the plan counts every family that still has a live key,
+// also when its replacement is already revoked.
+func TestKeyCeilingCountsLiveFamilies(t *testing.T) {
+	store, clock := keyStore(t)
+	ctx := t.Context()
+	ws := keyWorkspace(t, store, domain.PlanDeveloper)
+	issue := func() (domain.KeyMetadata, error) {
+		meta, _, err := store.IssueKey(ctx, ws, "Chave", []string{domain.ScopeStations}, nil, time.Time{})
+		return meta, err
+	}
+	var old []string
+	for range 2 {
+		key, err := issue()
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, _, err := store.RotateKey(ctx, ws, key.ID, "Troca", []string{domain.ScopeStations}, nil, clock.Add(24*time.Hour), time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.RevokeKey(ctx, ws, next.ID); err != nil {
+			t.Fatal(err)
+		}
+		old = append(old, key.ID)
+	}
+	if _, err := issue(); !errors.Is(err, ErrKeyLimitReached) {
+		t.Fatalf("a third live family: %v", err)
+	}
+	if err := store.RevokeKey(ctx, ws, old[0]); err != nil {
+		t.Fatal(err)
+	}
+	key, err := issue()
+	if err != nil {
+		t.Fatalf("a freed place: %v", err)
+	}
+	// An overlap inside a family takes no second place.
+	if _, _, err := store.RotateKey(ctx, ws, key.ID, "Troca", []string{domain.ScopeStations}, nil, clock.Add(24*time.Hour), time.Time{}); err != nil {
+		t.Fatalf("rotation at the ceiling: %v", err)
+	}
+	*clock = clock.Add(24 * time.Hour)
+	if _, err := issue(); err != nil {
+		t.Fatalf("after the overlap: %v", err)
+	}
+	if _, err := issue(); !errors.Is(err, ErrKeyLimitReached) {
+		t.Fatalf("above the ceiling: %v", err)
+	}
+}
+
+// keyStore is a store with a verifier and a clock that the test moves.
+func keyStore(t *testing.T) (*Store, *time.Time) {
+	t.Helper()
+	clock := time.Now().UTC().Truncate(time.Second)
+	now := func() time.Time { return clock }
+	verifier, err := domain.NewKeyVerifier([]byte("0123456789abcdef0123456789abcdef"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Store{Pool: openTestDB(t), Verifier: verifier, AuthCache: NewAuthCache(128, 20*time.Second, now), Now: now}, &clock
+}
+
+// keyWorkspace opens a workspace on the free plan, or on a pilot of a paid one.
+func keyWorkspace(t *testing.T, store *Store, plan string) string {
+	t.Helper()
+	ws, err := store.CreateWorkspace(t.Context(), seedAccount(t, store.Pool), "Empresa", "", "erp", domain.TermsVersion, domain.TermsDigest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan != domain.PlanDeveloper {
+		if err := OpsGrantPilot(t.Context(), store.Pool, ws.ID, plan, store.now().AddDate(0, 1, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ws.ID
+}
+
 // The API answers one week: the newest one of the station among the current
 // sheets. A corrected sheet that leaves the station out gives the week before.
 func TestStationPricesAreOfOneCurrentWeek(t *testing.T) {

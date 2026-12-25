@@ -388,14 +388,17 @@ func (s *Store) IssueKey(ctx context.Context, workspaceID, label string, scopes,
 		return domain.KeyMetadata{}, "", ErrAllowlistNotInPlan
 	}
 
-	var activeCount int
+	// A rotation adds one overlapping key to its family, not a place in the
+	// plan. A family keeps its place while any of its keys still works.
+	var liveFamilies int
 	if err := tx.QueryRow(ctx, `
-		SELECT count(*) FROM commercial_api_keys
-		WHERE workspace_id = $1 AND state = 'ACTIVE' AND expires_at > $2
-	`, wsID, now).Scan(&activeCount); err != nil {
+		SELECT count(DISTINCT family_id) FROM commercial_api_keys
+		WHERE workspace_id = $1 AND expires_at > $2
+		  AND (state = 'ACTIVE' OR (state = 'ROTATING' AND overlap_until > $2))
+	`, wsID, now).Scan(&liveFamilies); err != nil {
 		return domain.KeyMetadata{}, "", ErrUnavailable
 	}
-	if activeCount >= plan.MaxActiveKeys {
+	if liveFamilies >= plan.MaxActiveKeys {
 		return domain.KeyMetadata{}, "", ErrKeyLimitReached
 	}
 
@@ -524,6 +527,20 @@ func (s *Store) RotateKey(ctx context.Context, workspaceID, keyID, label string,
 	}
 	if !domain.IsSubsetScopes(oldScopes, normScopes) {
 		return domain.KeyMetadata{}, "", domain.ErrScopeDenied
+	}
+	// One overlap at a time: the family has at most two working keys. The
+	// owner can revoke the replaced key to rotate again at once.
+	var overlapping bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM commercial_api_keys
+			WHERE workspace_id = $1 AND family_id = $2 AND state = 'ROTATING' AND overlap_until > $3
+		)
+	`, wsID, familyID, now).Scan(&overlapping); err != nil {
+		return domain.KeyMetadata{}, "", ErrUnavailable
+	}
+	if overlapping {
+		return domain.KeyMetadata{}, "", domain.ErrKeyConflict
 	}
 	if overlapUntil.After(oldExpires) {
 		overlapUntil = oldExpires
