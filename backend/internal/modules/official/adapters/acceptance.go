@@ -46,6 +46,9 @@ type HeldWeek struct {
 	ReadAt        time.Time
 	// HasPrices says that the week has prices of another file.
 	HasPrices bool
+	// Past says that the price history read it, so the history has to read it again:
+	// the weekly import would create a station for every unknown seller.
+	Past bool
 	// NewBase is the older week to compare with now, when the refusal was about
 	// another one.
 	NewBase string
@@ -77,7 +80,7 @@ func heldWeeks(ctx context.Context, q *official.Queries, since time.Time) ([]Hel
 		refusal := readEvidence(run.ErrorSummary)
 		week := HeldWeek{
 			Start: run.SurveyStart.Time, End: run.SurveyEnd.Time, SourceURL: run.SourceUrl, Checksum: run.SourceChecksum,
-			Findings: refusal.findings(), ReadAt: run.FinishedAt.Time,
+			Findings: refusal.findings(), ReadAt: run.FinishedAt.Time, Past: refusal.past(),
 		}
 		var counts struct{ Staged, Quarantined int64 }
 		_ = json.Unmarshal(run.RowCounts, &counts) // Only to be shown.
@@ -87,7 +90,7 @@ func heldWeeks(ctx context.Context, q *official.Queries, since time.Time) ([]Hel
 			return nil, err
 		}
 		week.HasPrices = err == nil
-		base, changed, err := newBase(ctx, q, refusal, week.Start, week.End, false)
+		base, changed, err := newBase(ctx, q, refusal, week.Start, week.End, week.Past)
 		if err != nil {
 			return nil, err
 		}

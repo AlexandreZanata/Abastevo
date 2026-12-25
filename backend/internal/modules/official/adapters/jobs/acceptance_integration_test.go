@@ -3,10 +3,12 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -142,6 +144,42 @@ func TestAcceptingAWeekLetsTheNextOneIn(t *testing.T) {
 	}
 	if n := count(t, pool, "SELECT count(*) FROM source_acceptances"); n != 1 {
 		t.Errorf("%d acceptances, want one", n)
+	}
+}
+
+// The price history brings a past week without creating stations (B-BR-HIST-03),
+// and so does the acceptance of one that it held.
+func TestAnAcceptedPastWeekCreatesNoStation(t *testing.T) {
+	pool := freshPool(t)
+	for seller := range 120 { // Half of the sellers of the sheet.
+		knownStation(t, pool, seller+1)
+	}
+	s := newSurveySource(t, pool)
+	history := historyImport(pool)
+	history.Fetch = s.worker.Handlers[importKind].(Import).Fetch
+	s.worker.Handlers[HistoryImportKind] = history
+	before := pastWeek.AddDate(0, 0, -7)
+	usual, shock := nationalPrices(t, before, 1), nationalPrices(t, pastWeek, 1.30)
+	if err := history.ImportWeek(t.Context(), "https://example.test/before.xlsx", checksumOf(usual), bytes.NewReader(usual)); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/arquivos-lpc/2025/shock.xlsx"
+	s.files[path] = shock
+	if err := history.ImportWeek(t.Context(), s.url+path, checksumOf(shock), bytes.NewReader(shock)); !slices.Equal(heldCodes(err), []string{odomain.HoldPriceJump}) {
+		t.Fatalf("past week = %v, want it held", err)
+	}
+	if _, err := s.accept(checksumOf(shock), odomain.HoldPriceJump); err != nil {
+		t.Fatal(err)
+	}
+	s.work()
+	if got := s.publishedWeeks(); got != "2025-11-09 2025-11-16" {
+		t.Errorf("published weeks = %s, want both", got)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM directory_stations"); n != 120 {
+		t.Errorf("%d stations, want the 120 that were there", n)
+	}
+	if n := weekRows(t, pool, pastWeek); n != 300 {
+		t.Errorf("%d prices, want the 300 of the known stations", n)
 	}
 }
 

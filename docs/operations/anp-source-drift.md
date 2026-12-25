@@ -129,9 +129,10 @@ in the meantime, the new content is reviewed from the start. Then:
 
 - `ops sources` no longer lists the week, and the later weeks that were held
   against an older one are read again by themselves;
-- if it still says `waits for the import`, look at the `anp-import` job. Running
-  the same command again changes no record and queues a job that ended dead again,
-  up to three times.
+- if it still says `waits for the import`, look at the `anp-import` job, or at the
+  `anp-history-import` one for a week of the price history, which waits while the
+  daily backup runs. Running the same command again changes no record and queues a
+  job that ended dead again, up to three times.
 
 Accept only after a rollout has ended. The worker of the release before this command
 does not know acceptances and answers the job with the old refusal; then run the

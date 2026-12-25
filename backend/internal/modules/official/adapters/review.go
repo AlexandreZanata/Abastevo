@@ -32,6 +32,8 @@ type evidence struct {
 	Notices  []domain.Finding `json:"notices,omitempty"`
 	// Base is the revision of the older week in the comparison.
 	Base string `json:"base,omitempty"`
+	// Past says that the price history read the week, not the weekly import.
+	Past bool `json:"past,omitempty"`
 	// Accepted is the acceptance that published the week in spite of the findings.
 	Accepted string `json:"accepted,omitempty"`
 }
@@ -40,10 +42,11 @@ type evidence struct {
 // that few rows have may be the name of a seller in a wrong column.
 const minLabelRows = 20
 
-func newEvidence(q *domain.QuarantineTally, verdict domain.Verdict, base, accepted pgtype.UUID) evidence {
+func newEvidence(q *domain.QuarantineTally, verdict domain.Verdict, base, accepted pgtype.UUID, past bool) evidence {
 	out := evidence{
 		Reasons: q.Counts, Samples: q.Samples, Admitted: q.Admitted, Unlisted: q.Unlisted, UnknownColumns: q.UnknownColumns,
 		Findings: verdict.Findings, Notices: verdict.Notices, Base: uuidString(base), Accepted: uuidString(accepted),
+		Past: past,
 	}
 	if !verdict.Publish {
 		out.Refused = verdict.Reason
@@ -73,6 +76,10 @@ func (e evidence) findings() []domain.Finding {
 	}
 	return e.Findings
 }
+
+// past tells whether the run was of the price history. Older releases did not say
+// it, but only the history leaves out the sellers of no station.
+func (e evidence) past() bool { return e.Past || len(e.Unlisted) > 0 }
 
 func rowsOf(counts map[string]int64) int64 {
 	var rows int64

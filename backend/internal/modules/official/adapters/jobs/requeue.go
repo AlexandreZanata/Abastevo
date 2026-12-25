@@ -46,15 +46,20 @@ func ReadAgain(ctx context.Context, importer *adapters.Importer, payload ImportP
 
 // QueueHeldWeek asks for one more reading of a held week. The cause names what
 // changed since the refusal, and is part of the key: the same cause queues it once.
+// The import that held the week reads it again.
 func QueueHeldWeek(ctx context.Context, db platform.DBTX, week adapters.HeldWeek, cause string) (jobs.EnqueueResult, error) {
-	payload, err := json.Marshal(ImportPayload{
+	kind, envelope := importKind, any(ImportPayload{
 		Version: 1, SourceURL: week.SourceURL, Checksum: week.Checksum,
 		SurveyStart: week.Start.Format(time.DateOnly), SurveyEnd: week.End.Format(time.DateOnly),
 	})
+	if week.Past {
+		kind, envelope = HistoryImportKind, HistoryImportPayload{Version: 1, SourceURL: week.SourceURL}
+	}
+	payload, err := json.Marshal(envelope)
 	if err != nil {
 		return jobs.EnqueueResult{}, err
 	}
-	return enqueueLives(ctx, db, importKind, payload, importKind+":"+week.SourceURL+":"+week.Checksum+":"+cause, historyLives, time.Time{})
+	return enqueueLives(ctx, db, kind, payload, kind+":"+week.SourceURL+":"+week.Checksum+":"+cause, historyLives, time.Time{})
 }
 
 // requeueHeld asks for the later weeks that were held in the comparison with an

@@ -611,7 +611,7 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 		verdict.Publish = accepted.Valid
 	}
 	counts, _ := json.Marshal(map[string]int64{"staged": staged, "quarantined": q.Total()})
-	summary, err := json.Marshal(newEvidence(q, verdict, base, accepted))
+	summary, err := json.Marshal(newEvidence(q, verdict, base, accepted, past))
 	if err != nil {
 		return FinishResult{}, err
 	}
