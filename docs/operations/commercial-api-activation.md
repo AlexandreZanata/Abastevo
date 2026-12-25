@@ -19,7 +19,7 @@ Never print, paste or commit verifier secrets, Stripe webhook secrets, DSNs or c
 | `ANPFUEL_DATA_API_ENABLED` | Mounts `/v1/data/*` and `/v1/developer/*` | Always (`true`/`false`) |
 | `ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED` | Opens free `developer` workspace creation | Self-service onboarding |
 | `ANPFUEL_DATA_KEY_VERIFIER_SECRET` | Dedicated 32+ byte HMAC pepper (`EMP-DATA-002`) | `ENABLED=true` |
-| `ANPFUEL_DATA_KEY_VERIFIER_SECRET_NEXT` | Optional 32+ byte overlap secret for zero-downtime rotation | Secret rotation only |
+| `ANPFUEL_DATA_KEY_VERIFIER_SECRET_NEXT` | Optional 32+ byte second secret that is still accepted ([how to replace the primary](#replacing-the-verifier-secret)) | Secret rotation only |
 | `ANPFUEL_DATA_API_PORTAL_ORIGIN` | Allowed browser Origin for `/v1/developer/*` (live: `https://developers.abastevo.com.br`) | Optional |
 | `ANPFUEL_DATA_API_CACHE_ENTRIES` | Bounded LRU response cache entries (default `512`, `0` disables) | Optional |
 | `ANPFUEL_DATA_API_CACHE_TTL_SECONDS` | Cache TTL seconds (default `120`) | Optional |
@@ -34,9 +34,27 @@ Never print, paste or commit verifier secrets, Stripe webhook secrets, DSNs or c
 The API warns at startup with `config.secret-reused` when a secret serves two
 purposes: a verifier secret equal to `ANPFUEL_CURSOR_SECRET`, or
 `ANPFUEL_STORE_BINDING_KEY` equal to `ANPFUEL_STORE_TOKEN_KEY`. The warning
-names the variables, never a value, and the process keeps running. Replace a
-verifier secret through its `_NEXT` slot. Do not replace a store key without a
-migration plan: stored purchases depend on both.
+names the variables, never a value, and the process keeps running. Do not
+replace a store key without a migration plan: stored purchases depend on both.
+
+### Replacing the verifier secret
+
+New keys are signed with the primary secret only. A key is checked with the
+primary and then with `_NEXT`, and nothing signs an existing key again. The old
+secret therefore moves to `_NEXT` and stays there while a key signed with it
+still works. Set `_NEXT` in `abastevo-temp-secrets`: the deployment passes only
+the primary from `abastevo-api-billing`, where it wins over the same name in
+`abastevo-temp-secrets`.
+
+1. Put the new secret in `_NEXT` and restart the API, so that both instances of
+   the next rollout know it.
+2. Swap them: the new secret becomes the primary and the old one goes to
+   `_NEXT`. Restart. Check that a key issued before the swap still answers `200`.
+3. Remove `_NEXT` only when every key issued before the swap has expired, was
+   revoked or finished its rotation. A key can last two years, and removing the
+   old secret earlier refuses all of them with `401`.
+
+When the old secret is the cursor secret, the warning names `_NEXT` until step 3.
 
 ## Rollout sequence
 
