@@ -21,7 +21,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** A city of the national catalog, as the filter offers it. */
-data class ForumCity(val ibge: Int, val name: String, val state: BrazilianState)
+data class ForumCity(val ibge: Int, val name: String, val state: BrazilianState) {
+    /** The name as it is searched and sorted, worked out once: the whole country has 5,571. */
+    val key: String by lazy { MunicipalitySearchTextNormalizer.normalize(name) }
+}
 
 /** A station of the directory; [id] is what the feed filter sends. */
 data class ForumStation(val id: String, val name: String, val address: String, val legalName: String? = null)
@@ -117,7 +120,7 @@ class ForumFilterViewModel @Inject constructor(
             allCities = if (state != null) {
                 citiesOf(state)
             } else {
-                BrazilianState.entries.flatMap { citiesOf(it) }.sortedBy { MunicipalitySearchTextNormalizer.normalize(it.name) }
+                BrazilianState.entries.flatMap { citiesOf(it) }.sortedBy { it.key }
             }
             _state.update { it.copy(cities = matching(allCities, it.cityQuery), citiesLoading = false) }
         }
@@ -184,7 +187,7 @@ class ForumFilterViewModel @Inject constructor(
         if (state == null) return emptyList()
         return quietly { catalog.getCatalogMunicipalities(state) }.orEmpty()
             .mapNotNull { entry -> entry.ibgeCode?.toIntOrNull()?.let { ForumCity(it, entry.municipality, state) } }
-            .sortedBy { MunicipalitySearchTextNormalizer.normalize(it.name) }
+            .sortedBy { it.key }
     }
 
     private fun stateOfCity(ibge: Int): BrazilianState? {
@@ -193,8 +196,10 @@ class ForumFilterViewModel @Inject constructor(
             ?.let { BrazilianState.fromAbbreviation(it.key) }
     }
 
-    private fun matching(cities: List<ForumCity>, query: String): List<ForumCity> =
-        cities.filter { MunicipalitySearchTextNormalizer.matches(it.name, query) }
+    private fun matching(cities: List<ForumCity>, query: String): List<ForumCity> {
+        val typed = MunicipalitySearchTextNormalizer.normalize(query)
+        return cities.filter { typed in it.key }
+    }
 
     private fun shown(stations: List<ForumStation>, query: String): List<ForumStation> = stations
         .filter { station ->

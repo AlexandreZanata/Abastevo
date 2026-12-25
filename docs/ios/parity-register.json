@@ -490,7 +490,7 @@
       ],
       "acceptance": "Respostas, reações, edição e exclusão pelo titular.",
       "reviewed": {
-        "change": "2f026ae745c1",
+        "change": "06188ca83bcf",
         "as": "pending",
         "why": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft"
       }
@@ -2602,7 +2602,7 @@
       "state": "pending",
       "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
       "risk": "medium",
-      "since": "7fd9af7df",
+      "since": "f434b1176",
       "texts": [
         "forum_filter_all_cities",
         "forum_filter_all_stations",
