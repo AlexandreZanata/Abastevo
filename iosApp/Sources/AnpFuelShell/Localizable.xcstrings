@@ -156662,55 +156662,108 @@
       },
       "comment": "Android resource: garage_name"
     },
+    "android.garage_sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All vehicles spreadsheet (CSV)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planilha de todos os veículos (CSV)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoja de cálculo de todos los vehículos (CSV)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabelle aller Fahrzeuge (CSV)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tableur de tous les véhicules (CSV)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全車両の表計算データ (CSV)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таблица по всем автомобилям (CSV)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有车辆的表格 (CSV)"
+          }
+        }
+      }
+    },
     "android.garage_action": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium monthly report (CSV)"
+            "value": "Premium monthly report"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relatório mensal Premium (CSV)"
+            "value": "Relatório mensal Premium"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informe mensual Premium (CSV)"
+            "value": "Informe mensual Premium"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium-Monatsbericht (CSV)"
+            "value": "Premium-Monatsbericht"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rapport mensuel Premium (CSV)"
+            "value": "Rapport mensuel Premium"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium 月次レポート (CSV)"
+            "value": "Premium 月次レポート"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Месячный отчёт Premium (CSV)"
+            "value": "Месячный отчёт Premium"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "高级月报 (CSV)"
+            "value": "高级月报"
           }
         }
       },
@@ -156728,7 +156781,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inclui gastos e consumo disponível de todos os veículos do mês selecionado. Revise o arquivo antes de compartilhar."
+            "value": "Inclui gastos e consumo disponível de todos os veículos do mês selecionado. Revise antes de compartilhar."
           }
         },
         "es": {

@@ -36,6 +36,16 @@ object LedgerValueFormatter {
         }.format(value)
     }
 
+    /** An exact ratio or change such as `800/3` or `-25/3` with one decimal place. */
+    fun rounded(value: String, locale: Locale): String? {
+        val (n, d) = parts(value.removePrefix("-")) ?: return null
+        val amount = n.divide(d, 1, RoundingMode.HALF_UP)
+        return NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 1
+        }.format(if (value.startsWith("-")) amount.negate() else amount)
+    }
+
     fun kilometres(metres: Long, locale: Locale): String = NumberFormat.getNumberInstance(locale).apply {
         maximumFractionDigits = 1
         roundingMode = RoundingMode.HALF_UP

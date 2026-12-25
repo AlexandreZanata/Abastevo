@@ -1345,7 +1345,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/ledger/LedgerEntriesScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/monthly/MonthlyIndicatorsScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/monthly/MonthlySentences.kt"
           ],
           "context": {
             "city": "sorriso-mt"
