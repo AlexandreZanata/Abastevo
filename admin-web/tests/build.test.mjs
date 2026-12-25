@@ -4,9 +4,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from '../scripts/build.mjs';
+import { build, computeHash, fingerprintModules } from '../scripts/build.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('build: a module changes its name with every module it imports', () => {
+  const sources = (leaf) => new Map([
+    ['app.js', "import { row } from './page.js';\nimport { api } from \"./api.js\";\n"],
+    ['page.js', "import { api } from './api.js';\nexport const row = api;\n"],
+    ['api.js', leaf],
+    ['alone.js', 'export const alone = 1;\n'],
+  ]);
+  const before = fingerprintModules(sources('export const api = 1;\n'));
+  const after = fingerprintModules(sources('export const api = 2;\n'));
+  for (const name of ['app.js', 'page.js', 'api.js']) assert.notEqual(before.get(name).file, after.get(name).file, name);
+  assert.deepEqual(before.get('alone.js'), after.get('alone.js'));
+  for (const { file, text } of after.values()) assert.equal(file.split('.')[1], computeHash(text), file);
+  assert.ok(after.get('app.js').text.includes(`from "./${after.get('api.js').file}"`));
+  assert.throws(() => fingerprintModules(new Map([['a.js', "import './b.js';\nimport { b } from './b.js';"], ['b.js', "import { a } from './a.js';"]])), /circular/);
+});
 
 test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-web-build-'));
