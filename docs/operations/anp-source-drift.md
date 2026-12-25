@@ -129,6 +129,10 @@ in the meantime, the new content is reviewed from the start. Then:
   the same command again changes no record and queues a job that ended dead again,
   up to three times.
 
+Accept only after a rollout has ended. The worker of the release before this command
+does not know acceptances and answers the job with the old refusal; then run the
+same command again.
+
 An acceptance cannot be withdrawn. If it was wrong, the published week stays until
 ANP corrects the file; tell the maintainer.
 
@@ -182,9 +186,10 @@ VALUES (gen_random_uuid(), 'anp-import',
 
 The apps read both workbooks from ANP, with the address and the layout compiled
 in, so only a new version changes a line of this table. It was checked in the code
-of 2026-12-25: every Android version since 2026-12-07, and the iPhone app, which is
-not on the App Store yet. Prices that come from the server, such as the ranking
-and the price radar, follow the server column.
+of 2026-12-25 and is true for Android 3.1.52 and later, and for the iPhone app,
+which is not on the App Store yet. Android 3.1.49 to 3.1.51 read only the second
+root, so they find no new week while ANP uses the first. Prices that come from the
+server, such as the ranking and the price radar, follow the server column.
 
 | ANP changes | Server | Android | iPhone |
 |-------------|--------|---------|--------|
@@ -192,7 +197,7 @@ and the price radar, follow the server column.
 | Name of a file under its week | Follows the link | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | Needs the usual link text, or a name of before October 2026 |
 | Only one of the two files is there | Needs only the station file | The week does not appear | The week does not appear |
 | Order of the columns, or a column in the middle | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
-| Header on another row | Same prices | Refuses the file, or loses rows | Refuses the file, or loses rows |
+| Header on another row | Same prices | Lower: refuses the station file. Higher: loses rows | Lower: same prices. Higher: loses rows |
 | A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Refuses the whole week | Leaves the rows out and counts them |
 | Another unit | Held | Shows the number as it is | Shows the number as it is |
 | File of another week | Held | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
