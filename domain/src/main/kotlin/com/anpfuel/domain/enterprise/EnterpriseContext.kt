@@ -17,7 +17,8 @@ enum class EnterprisePanelGuide {
             else -> null
         }
 
-        private val reviewHints = setOf("trip.trip.review", "fuel.fueling.review", "exp.expense.review", "kpi.dashboard.read")
+        // The trail alone (an auditor) still opens the panel, the only place that shows it.
+        private val reviewHints = setOf("trip.trip.review", "fuel.fueling.review", "exp.expense.review", "kpi.dashboard.read", "audit.event.read")
     }
 }
 

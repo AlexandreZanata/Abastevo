@@ -19,7 +19,10 @@ public enum EnterprisePanelGuide: Equatable, Sendable {
         let hints = Set(strings)
         if !hints.isDisjoint(with: ["idn.invitation.manage", "idn.employee.manage"]) { return .team }
         if !hints.isDisjoint(with: ["fleet.asset.manage", "fleet.asset.assign", "trip.mission.manage"]) { return .fleet }
-        if !hints.isDisjoint(with: ["trip.trip.review", "fuel.fueling.review", "exp.expense.review", "kpi.dashboard.read"]) { return .review }
+        // The trail alone (an auditor) still opens the panel, the only place that shows it.
+        if !hints.isDisjoint(with: ["trip.trip.review", "fuel.fueling.review", "exp.expense.review", "kpi.dashboard.read", "audit.event.read"]) {
+            return .review
+        }
         return nil
     }
 }
