@@ -1,7 +1,8 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -189,4 +190,12 @@ test('login: a second submit while one is in flight sends nothing', async () => 
   finish();
   await settle();
   assert.equal(page.window.location.pathname, '/admin/overview/');
+});
+
+test('the audit names each event of the second factor', async () => {
+  const { auditName } = await import(pathToFileURL(path.join(app.outDir, 'audit.js')).href);
+  const source = fs.readFileSync(path.join(root, '..', 'backend', 'internal', 'modules', 'admin', 'adapters', 'second_factor.go'), 'utf8');
+  const actions = [...source.matchAll(/"(admin\.second_factor\.[a-z_]+)"/g)].map(([, action]) => action);
+  assert.equal(actions.length, 8);
+  for (const action of actions) assert.notEqual(auditName(action), action);
 });
