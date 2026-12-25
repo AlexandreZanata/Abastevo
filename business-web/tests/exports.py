@@ -230,7 +230,8 @@ def auditor(browser, origin, screenshots):
         lines.nth(i).click()
     entries = page.locator("#audit-list li")
     expect(entries.nth(0)).to_contain_text("ID de quem executou")
-    expect(entries.nth(1)).to_contain_text("A conta foi excluída ou não está no cadastro desta empresa.")
+    # The founder of a company has no registered name at first: the reason must hold for that person too.
+    expect(entries.nth(1)).to_contain_text("Nome indisponível. Esta conta está sem nome no cadastro, não é desta empresa ou foi excluída.")
     for i in (2, 3):
         expect(entries.nth(i)).to_contain_text("ID da conta relacionada")
         expect(entries.nth(i)).not_to_contain_text("ID de quem executou")

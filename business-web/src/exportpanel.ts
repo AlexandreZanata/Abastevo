@@ -243,7 +243,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         make(info, 'summary', '', moment(event.at) + ' · ' + CATEGORIES[event.category] + ' · ' + auditLabel(event.action) + (event.who && ' · ' + event.who));
         const pairs = make(info, 'dl', '', '', 'record-fields');
         pair(pairs, 'Ação', event.action);
-        if (event.who) pair(pairs, 'Quem executou', event.who === AUTHORS.PERSON ? AUTHORS.PERSON + '. A conta foi excluída ou não está no cadastro desta empresa.' : event.who);
+        if (event.who) pair(pairs, 'Quem executou', event.who === AUTHORS.PERSON ? AUTHORS.PERSON + '. Esta conta está sem nome no cadastro, não é desta empresa ou foi excluída.' : event.who);
         // The account of an unattended or platform entry is not its author.
         pair(pairs, event.kind === 'AUTOMATIC' || event.kind === 'PLATFORM' ? 'ID da conta relacionada' : 'ID de quem executou', event.actor);
         pair(pairs, 'Tipo de registro', event.type); pair(pairs, 'ID do registro', event.target);

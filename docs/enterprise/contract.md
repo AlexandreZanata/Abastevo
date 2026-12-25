@@ -11455,7 +11455,8 @@ next one.
   (BR-PRIV-014), so every entry of that person, old ones included, loses the
   name at once. Without a name the field is absent, and the answer does not say
   why: an erased account, an admission never confirmed, somebody of another
-  company or a person without a registered name read the same. The entry carries
+  company or a person without a registered name read the same. The founder of a
+  company is such a person until the register has that name. The entry carries
   nothing else of the person, `actor_id` stays, a name is not a filter, and
   order, page and filters do not change. The stored trail and the complete
   export receive no name. The panel shows the author in "Pesquisar auditoria"
