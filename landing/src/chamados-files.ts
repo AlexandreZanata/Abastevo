@@ -41,13 +41,14 @@ export async function sha256(blob: Blob): Promise<string> {
 type Outcome = 'sent' | 'renew' | 'gone';
 
 async function sendPart(path: string, bytes: Blob, ports: Ports): Promise<Outcome> {
+  let drops = 0;
   for (let attempt = 1; ; attempt++) {
     let answer;
     try {
       answer = await ports.put(path, bytes);
     } catch (error) {
-      if (ports.signal?.aborted || attempt >= 4) throw error;
-      await ports.wait(attempt * 2000);
+      if (ports.signal?.aborted || ++drops >= 4) throw error;
+      await ports.wait(drops * 2000);
       continue;
     }
     if (answer.status === 204) return 'sent';
@@ -55,8 +56,9 @@ async function sendPart(path: string, bytes: Blob, ports: Ports): Promise<Outcom
     if (answer.status === 403 || answer.status === 409) return 'renew';
     if (answer.status === 404) return 'gone';
     const busy = answer.status === 429 || answer.status >= 500;
-    if (!busy || attempt >= 5) throw new Failure(answer.status, '', answer.retryAfter);
-    await ports.wait(Math.min(30, Math.max(answer.retryAfter, attempt)) * 1000);
+    if (!busy || attempt > 7) throw new Failure(answer.status, '', answer.retryAfter);
+    // Longer each time: about 90 seconds in all, without sending the part over and over.
+    await ports.wait(Math.min(30, Math.max(answer.retryAfter, 2 ** (attempt - 1))) * 1000);
   }
 }
 
