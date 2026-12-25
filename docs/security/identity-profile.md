@@ -122,8 +122,10 @@ Both old and new proofs cover that same intent, each with its own keyid/nonce.
 The server reconstructs those bytes. Substituting the new key, either challenge,
 path, authority or query invalidates the proof. Challenge metadata and verification
 time come from the server. Failure consumes neither challenge; successful rotation
-consumes both and revokes the old key atomically. This implements B-BR-004/005
-without password recovery or a tenant model.
+consumes both and revokes the old key atomically. Only an active contributor
+rotates; for any other the refusal is the one of a revoked key and consumes
+nothing. A deletion waits for an open rotation and then revokes the new key too.
+This implements B-BR-004/005 without password recovery or a tenant model.
 
 A 401 judges the proof. When the server cannot check it, for example because the
 database does not answer, the evidence, community, privacy and Premium routes and
