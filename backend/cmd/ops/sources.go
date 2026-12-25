@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 )
 
 const (
@@ -97,12 +99,27 @@ func runSources(args []string, getenv func(string) string, out io.Writer) error 
 		return err
 	}
 	defer pool.Close()
-	importer := adapters.NewImporter(pool.Underlying())
 	since := officialjobs.WeekStart(time.Now().UTC()).AddDate(0, 0, -7*parsed.weeks)
 	if parsed.accept {
-		return acceptSource(ctx, importer, parsed.decision, since, out)
+		return acceptSource(ctx, adapters.NewImporter(pool.Underlying()), parsed.decision, since, out)
 	}
-	return listSources(ctx, importer, since, out)
+	return showSources(ctx, pool.Underlying(), since, out)
+}
+
+// showSources shows how each source is, and then what waits for a decision. It only
+// reads.
+func showSources(ctx context.Context, pool *pgxpool.Pool, since time.Time, out io.Writer) error {
+	listed, err := sourcehealth.List(ctx, pool)
+	if err != nil {
+		return err
+	}
+	if err := writeHealth(listed, out); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(out, "\n"); err != nil {
+		return err
+	}
+	return listSources(ctx, adapters.NewImporter(pool), since, out)
 }
 
 // listSources shows the held weeks with everything a person needs to decide. It

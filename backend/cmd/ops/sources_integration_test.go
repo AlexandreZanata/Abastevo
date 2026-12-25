@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
@@ -89,6 +91,26 @@ func TestHeldWeeksOnTheRuntimeScriptRole(t *testing.T) {
 	var queued int
 	if err := f.Admin.QueryRow(ctx, "SELECT count(*) FROM job_queue WHERE kind = 'anp-import' AND payload->>'checksum' = $1", doubtful).Scan(&queued); err != nil || queued != 1 {
 		t.Errorf("%d imports queued, %v", queued, err)
+	}
+	// The command shows the state of every source first, also where the database only
+	// reads, as on the second server.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO source_checks (source, checked_on, state, reason, since, edition, edition_on, detail, answer, failure, failed_days, checked_at)
+		VALUES ('road-tolls', current_date, 'LATE', 'older-than-limit', current_date, '', '2026-01-02', '', 'ok', '', 0, now())`); err != nil {
+		t.Fatal(err)
+	}
+	standby := pool.Config()
+	standby.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	reader, err := pgxpool.NewWithConfig(ctx, standby)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	out.Reset()
+	if err := showSources(ctx, reader, since, &out); err != nil {
+		t.Fatal(err)
+	}
+	if health, held := strings.Index(out.String(), "older-than-limit: "), strings.Index(out.String(), "anp-survey: 2 held"); health < 0 || held < health {
+		t.Errorf("the states and then the held weeks:\n%s", out.String())
 	}
 	for _, statement := range []string{"UPDATE source_acceptances SET note = 'rewritten'", "DELETE FROM source_acceptances"} {
 		if _, err := pool.Exec(ctx, statement); err == nil || !strings.Contains(err.Error(), "permission denied") {

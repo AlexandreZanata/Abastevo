@@ -26,3 +26,52 @@ reads that list, so a change of a limit is a change of that file and of its copy
 A source that a program outside of the worker loads can leave its last word in
 `source_reports`: `held` with the code of the reason, or `ok`. A program that wrote
 there once and is silent for two days makes the source late with `not-checked`.
+
+## Look at it
+
+```sh
+ops sources
+```
+
+It prints every source with its state, since when, the day of its newest data and the
+reason in words, and then the held weeks of the survey. It only reads, so it also
+works on the second server.
+
+| Reason | What to do |
+|--------|------------|
+| a code of a held file | [Codes](anp-source-drift.md#codes); `ops sources` prints the command to accept the week when that is allowed |
+| `no-week-links`, `unknown-address`, `moved-away`, `other-form` | Open the address of the source in a browser. If it changed for good, the address or the marker in `sources-v1.json` and the program that loads the source need a release |
+| `address-gone`, `not-answering` | Open it in a browser. A source that answers there blocks this server or was away for some days: wait. Otherwise look for its new address |
+| `older-than-limit` | A source with an import: look at the page of the source, then at the log of its job. A hand-made table: make it again ([road costs](../architecture/sources/road-costs.md)) |
+| `newer-edition` | The survey: the import of the night did not bring the listed week, so read `ops sources` and the `anp-discovery` job. Charging stations: load the new edition by hand |
+| `diesel-moved` | Look for the new act of ANTT and make the freight table again |
+| `not-checked` | The program that loads the source did not run. Look at its timer |
+| `never-loaded` | Load it once, or switch its import off |
+| `import-off` | Switch the import on, or stop showing the old data |
+| `unreadable-alerts` | INMET changed its form: `inmet.Parse` needs a release |
+
+Tolls, freight, energy flag, vehicles, lubricants, map, charging stations and station
+positions are renewed by hand (`hand_made`). No other person has them, so the owner is
+the one to act.
+
+## Is an import on?
+
+The quality, fines and enforcement imports have switches of their own, and the check
+is right in both cases. This read-only command tells which ones are on. A `last_run`
+of the present UTC day means on; an older day, or none, means off:
+
+```sh
+kubectl -n abastevo-temp exec -i abastevo-temp-db-0 -- \
+  env PGOPTIONS='-c default_transaction_read_only=on' \
+  sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT k.kind, max(j.created_at) AS last_run,
+       count(*) FILTER (WHERE j.status = 'queued') AS waiting
+FROM (VALUES ('quality-discovery'), ('quality-sanctions-discovery'), ('quality-enforcement-discovery')) AS k (kind)
+LEFT JOIN job_queue AS j ON j.kind = k.kind AND j.dedupe_key LIKE 'schedule:%'
+GROUP BY k.kind ORDER BY k.kind;
+SQL
+```
+
+It shows the search for new files. When `waiting` grows by one each day, the search is
+on and the import itself is off, so nothing enters. `ops sources` has the answer too,
+after the first check: `switched-off` or `import-off` means off.

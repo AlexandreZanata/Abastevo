@@ -110,10 +110,10 @@ installed apps find no new week: follow [When it fires](#when-it-fires) at once.
 
 ### Accept a held week
 
-`ops sources` lists the held weeks of the last twelve with every reason, what was
-measured, and the command to accept each one. It only reads, so it also works on
-the second server. Read the file and the news first, then run the shown command
-on the main server with your own words in `--text`:
+`ops sources` shows [how every source is](source-health.md) and then the held weeks of
+the last twelve, with every reason, what was measured and the command to accept each
+one. It only reads, so it also works on the second server. Read the file and the news
+first, then run the shown command on the main server with your own words in `--text`:
 
 ```sh
 ops sources
