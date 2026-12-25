@@ -10,14 +10,10 @@ import (
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 )
 
-// accountRetentionSince is when sessions and the history of erased identities
-// started to end. It must be later than the release of these rules, because:
-//   - an erasure that an earlier release completed may have left content that
-//     only this history still leads to. Cleaning it cannot be undone and is the
-//     owner's decision, so the purge leaves such an erasure as it is;
-//   - an API of an earlier release answers a removed session in a way that makes
-//     an app discard the account key it saved, so none is removed while a
-//     failed release could still bring that API back.
+// accountRetentionSince is when expired sessions and the history of erased
+// identities start to end. An erasure completed before it is left as it is:
+// cleaning it cannot be undone and is the owner's decision. The date must be
+// later than the release that brings these rules.
 var accountRetentionSince = time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 // accountPurges is the daily retention of sessions, sign-in nonces and the

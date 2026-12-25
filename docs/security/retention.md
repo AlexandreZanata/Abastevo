@@ -81,9 +81,8 @@ days (one backup horizon) after the erasure:
 The rules start on the date in `accountRetentionSince`
 ([`account_retention.go`](../../backend/cmd/worker/account_retention.go)), which
 must be later than the release that brings them. An erasure completed before it is
-left as it is: what an earlier release left behind can only be found through this
-history, and cleaning it needs the owner's confirmation. Expired sessions also wait
-for that date, so the API that answers for a removed session is live first.
+left as it is: cleaning it needs the owner's confirmation. Expired sessions leave
+from that date on.
 
 ## Powered-off devices (frozen limitation, M05)
 
