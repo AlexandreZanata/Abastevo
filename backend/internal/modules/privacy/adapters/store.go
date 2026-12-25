@@ -312,9 +312,12 @@ func (s *Store) MarkLedgerReplayed(ctx context.Context, id string, at time.Time)
 	if err != nil {
 		return err
 	}
-	_, err = dbprivacy.New(s.pool).MarkLedgerReplayed(ctx, dbprivacy.MarkLedgerReplayedParams{
+	marked, err := dbprivacy.New(s.pool).MarkLedgerReplayed(ctx, dbprivacy.MarkLedgerReplayedParams{
 		ID: uid, ReplayedAt: pgTime(at),
 	})
+	if err == nil && marked == 0 {
+		return domain.ErrNotFound
+	}
 	return err
 }
 

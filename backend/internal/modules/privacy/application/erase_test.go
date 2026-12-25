@@ -13,11 +13,15 @@ import (
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 )
 
+var errStamp = errors.New("synthetic stamp failure")
+
 type fakeEraseStore struct {
 	*fakeExportStore
 	ledger  map[string]domain.LedgerEntry
 	replays map[string]time.Time
 	purged  int64
+	// failStamp refuses to stamp the ledger row of this scope.
+	failStamp string
 }
 
 func newFakeEraseStore() *fakeEraseStore {
@@ -57,8 +61,12 @@ func (f *fakeEraseStore) ListLedger(_ context.Context, contributorID string) ([]
 }
 
 func (f *fakeEraseStore) MarkLedgerReplayed(_ context.Context, id string, at time.Time) error {
-	if _, ok := f.ledger[id]; !ok {
+	entry, ok := f.ledger[id]
+	if !ok {
 		return domain.ErrNotFound
+	}
+	if entry.Scope == f.failStamp {
+		return errStamp
 	}
 	f.replays[id] = at
 	return nil
@@ -163,9 +171,11 @@ type fakeTraining struct {
 	revoked int
 	purged  int
 	fail    bool
+	ref     string
 }
 
-func (f *fakeTraining) EraseContributor(_ context.Context, id, _ string) (int, int, error) {
+func (f *fakeTraining) EraseContributor(_ context.Context, id, ref string) (int, int, error) {
+	f.ref = ref
 	if f.fail {
 		return 0, 0, errors.New("training down")
 	}

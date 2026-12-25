@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ type fakeSweepStore struct {
 	liveUploads map[string]bool
 	unused      int64
 	failUnused  error
+	failStuck   map[string]error
 	// overdueOriginals scripts the SEC05-A originals audit.
 	overdueOriginals []domain.SessionRef
 }
@@ -61,6 +63,9 @@ func (f *fakeSweepStore) ListStuckVerifying(_ context.Context, _ time.Time, batc
 }
 
 func (f *fakeSweepStore) ExpireStuckSession(_ context.Context, id string, _ time.Time) error {
+	if err := f.failStuck[id]; err != nil {
+		return err
+	}
 	f.expired = append(f.expired, id)
 	return nil
 }
@@ -233,6 +238,26 @@ func TestSweepExpiresStuckDespiteQueuedJobAndProtectsLiveUpload(t *testing.T) {
 	}
 	if len(store.expired) != 1 || len(store.qdel) != 0 {
 		t.Errorf("live upload incorrectly deleted: %v %v", store.expired, store.qdel)
+	}
+}
+
+// A session may leave VERIFYING between the inventory and its expiry. That is no
+// failure: the pass goes on to the other sessions and to the originals.
+func TestSweepSkipsASessionThatLeftVerifying(t *testing.T) {
+	store := &fakeSweepStore{
+		stuck:     []domain.SessionRef{ref("s1", "q/a"), ref("s2", "q/b")},
+		failStuck: map[string]error{"s1": fmt.Errorf("expire: %w", domain.ErrBadTransition)},
+	}
+	rep, err := Sweep(context.Background(), sweepDeps(store))
+	if err != nil {
+		t.Errorf("sweep = %v", err)
+	}
+	if rep.ExpiredSessions != 1 || rep.SkippedActive != 1 || rep.QuarantinesDeleted != 2 || len(store.expired) != 1 || store.expired[0] != "s2" {
+		t.Errorf("report = %+v, expired %v, want one session skipped and both originals deleted", rep, store.expired)
+	}
+	store = &fakeSweepStore{stuck: []domain.SessionRef{ref("s1", "q/a")}, failStuck: map[string]error{"s1": errors.New("synthetic unavailable")}}
+	if _, err := Sweep(context.Background(), sweepDeps(store)); err == nil {
+		t.Error("another expiry failure was ignored")
 	}
 }
 
