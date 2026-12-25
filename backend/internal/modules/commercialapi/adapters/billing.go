@@ -262,12 +262,9 @@ func (b *BillingService) Webhook(w http.ResponseWriter, r *http.Request) {
 	event, err := webhook.ConstructEventWithOptions(raw, sigs[0], b.cfg.WebhookSecret, webhook.ConstructEventOptions{
 		Tolerance: stripeTol,
 	})
-	if err != nil || event.APIVersion != stripe.APIVersion || !validStripeRef(event.ID, "evt_") || event.Data == nil {
+	if err != nil || event.APIVersion != stripe.APIVersion || event.Account != "" || !validStripeRef(event.ID, "evt_") ||
+		event.Livemode != b.cfg.Live || event.Created <= 0 || event.Created > b.now().Add(stripeTol).Unix() || event.Data == nil {
 		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	if event.Livemode != b.cfg.Live {
-		w.WriteHeader(http.StatusOK)
 		return
 	}
 	if err := b.ingestEvent(r.Context(), event, raw); err != nil {
@@ -469,11 +466,24 @@ func (b *BillingService) handleCheckoutCompleted(ctx context.Context, tx pgx.Tx,
 	if err != nil {
 		return exception("UNBOUND_REFERENCE")
 	}
+	// The owner comes first, as in every deletion: a deletion under way is
+	// waited for, and a later one waits and then sees this renewal (UC-API-08).
+	owner, err := tx.Exec(ctx, `
+		SELECT 1 FROM accounts
+		WHERE id = (SELECT account_id FROM commercial_api_checkouts WHERE id = $1 AND live = $2)
+		  AND status <> 'deleted'
+		FOR SHARE
+	`, cID, b.cfg.Live)
+	if err != nil {
+		return nil, err
+	}
 	var bound []byte
 	var archived bool
+	var planCode, paymentLink string
 	err = tx.QueryRow(ctx, `
-		SELECT session_digest, archived FROM commercial_api_checkouts WHERE id = $1 AND live = $2 FOR UPDATE
-	`, cID, b.cfg.Live).Scan(&bound, &archived)
+		SELECT session_digest, archived, plan_code, payment_link
+		FROM commercial_api_checkouts WHERE id = $1 AND live = $2 FOR UPDATE
+	`, cID, b.cfg.Live).Scan(&bound, &archived, &planCode, &paymentLink)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return exception("UNBOUND_REFERENCE")
@@ -487,6 +497,13 @@ func (b *BillingService) handleCheckoutCompleted(ctx context.Context, tx pgx.Tx,
 		// The buyer paid an older link after choosing another plan. The
 		// payment never changes the current choice on its own.
 		return exception("UNBOUND_REFERENCE")
+	case owner.RowsAffected() != 1:
+		// The owner deleted the account after opening the link.
+		return exception("UNBOUND_REFERENCE")
+	case sess.Status != stripe.CheckoutSessionStatusComplete || sess.PaymentStatus != stripe.CheckoutSessionPaymentStatusPaid ||
+		sess.Mode != stripe.CheckoutSessionModeSubscription || sess.Currency != stripe.CurrencyBRL ||
+		sess.AmountTotal != b.cfg.Offers[planCode].PriceCentavos || sess.PaymentLink == nil || sess.PaymentLink.ID != paymentLink:
+		return nil, errBillingReview
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE commercial_api_checkouts
@@ -512,22 +529,28 @@ func (b *BillingService) handleSubscription(ctx context.Context, tx pgx.Tx, even
 		return nil, nil
 	}
 	state := "processing"
-	prec := 1
+	prec := 0
 	switch sub.Status {
 	case stripe.SubscriptionStatusActive, stripe.SubscriptionStatusTrialing:
 		state = "active"
-		prec = 2
-	case stripe.SubscriptionStatusPastDue, stripe.SubscriptionStatusUnpaid:
+		prec = 10
+	case stripe.SubscriptionStatusPastDue, stripe.SubscriptionStatusUnpaid, stripe.SubscriptionStatusPaused:
 		state = "past_due"
-		prec = 3
-	case stripe.SubscriptionStatusCanceled:
+		prec = 20
+	case stripe.SubscriptionStatusCanceled, stripe.SubscriptionStatusIncompleteExpired:
 		state = "cancelled"
-		prec = 4
+		prec = 30
+	}
+	cancelling := sub.CancelAtPeriodEnd || sub.CancelAt != 0
+	if cancelling {
+		prec++
 	}
 	subDig := hashID("sub", sub.ID)
 	custDig := hashID("customer", sub.Customer.ID)
+	// Precedence orders the facts of one second. A cancelled subscription is
+	// over: Stripe sells the next one under another ID.
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO commercial_api_contracts (subscription_digest, customer_digest, price_id, plan_code, state, cancelling, observed, precedence)
+		INSERT INTO commercial_api_contracts AS c (subscription_digest, customer_digest, price_id, plan_code, state, cancelling, observed, precedence)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (subscription_digest) DO UPDATE
 		SET price_id = EXCLUDED.price_id,
@@ -536,8 +559,9 @@ func (b *BillingService) handleSubscription(ctx context.Context, tx pgx.Tx, even
 		    cancelling = EXCLUDED.cancelling,
 		    observed = EXCLUDED.observed,
 		    precedence = EXCLUDED.precedence
-		WHERE (EXCLUDED.observed, EXCLUDED.precedence) >= (commercial_api_contracts.observed, commercial_api_contracts.precedence)
-	`, subDig, custDig, priceID, offer.PlanCode, state, sub.CancelAtPeriodEnd || sub.CancelAt != 0, event.Created, prec); err != nil {
+		WHERE c.customer_digest = EXCLUDED.customer_digest AND c.state <> 'cancelled'
+		  AND (c.observed, c.precedence) < (EXCLUDED.observed, EXCLUDED.precedence)
+	`, subDig, custDig, priceID, offer.PlanCode, state, cancelling, event.Created, prec); err != nil {
 		return nil, err
 	}
 	return subDig, nil

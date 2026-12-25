@@ -410,7 +410,7 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 		return rec.Code
 	}
 	scopeMeta := `"metadata":{"app":"abastevo","abastevo_billing_scope":"commercial_api"}`
-	if code := send("evt_cs", "checkout.session.completed", fmt.Sprintf(`{"object":"checkout.session","id":"cs_1","customer":"cus_1","subscription":"sub_1","invoice":"in_1","client_reference_id":%q,%s}`, ref, scopeMeta)); code != 200 {
+	if code := send("evt_cs", "checkout.session.completed", fmt.Sprintf(`{"object":"checkout.session","id":"cs_1","customer":"cus_1","subscription":"sub_1","invoice":"in_1","client_reference_id":%q,"mode":"subscription","status":"complete","payment_status":"paid","currency":"brl","amount_total":9990,"payment_link":"plink_starter",%s}`, ref, scopeMeta)); code != 200 {
 		t.Fatalf("checkout webhook status=%d", code)
 	}
 	if code := send("evt_sub", "customer.subscription.created", fmt.Sprintf(`{"object":"subscription","id":"sub_1","customer":"cus_1","status":"active","cancel_at_period_end":false,"items":{"data":[{"price":{"id":"price_starter"}}]},%s}`, scopeMeta)); code != 200 {
