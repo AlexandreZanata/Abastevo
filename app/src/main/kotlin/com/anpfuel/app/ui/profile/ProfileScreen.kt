@@ -278,7 +278,7 @@ fun ProfileScreen(
                             isDark = isDark,
                             onClick = { onNavigate(Routes.qualityReportHistory()) },
                         )
-                        if (resolvedHeaderState.helpdeskOpen) {
+                        if (signedIn && resolvedHeaderState.helpdeskOpen) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             ProfileMenuRow(
                                 icon = Icons.Outlined.SupportAgent,

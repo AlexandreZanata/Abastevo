@@ -11,6 +11,8 @@ struct RefuelStationField: View {
     @State private var name: String?
     @State private var named = ""
     @State private var isChoosing = false
+    /// The last chosen city stays for the next opening of the sheet.
+    @State private var otherCity: Municipality?
 
     private var chosen: String {
         if stationId.isEmpty { return String(localized: "android.ledger_entry_station_choose") }
@@ -32,7 +34,7 @@ struct RefuelStationField: View {
         }
         .task(id: stationId) { await readName() }
         .sheet(isPresented: $isChoosing) {
-            RefuelStationSheet(host: host) { station in
+            RefuelStationSheet(host: host, other: $otherCity) { station in
                 named = station.id
                 name = station.name
                 stationId = station.id
@@ -65,8 +67,8 @@ private struct RefuelStationSheet: View {
 
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var host: AppStateViewModel
+    @Binding var other: Municipality?
     let choose: (StationRecord) -> Void
-    @State private var other: Municipality?
     @State private var cities: [RoadCity]?
     @State private var citiesFailed = false
     @State private var query = ""

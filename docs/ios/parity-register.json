@@ -820,9 +820,9 @@
       ],
       "acceptance": "Perfil público, foto removida e acesso de visitante.",
       "reviewed": {
-        "change": "0defc9295fe9",
+        "change": "795148784d12",
         "as": "pending",
-        "why": "The Help and reports row of the Profile screen, shown only after the server answered the list for the account"
+        "why": "The Help and reports row of the Profile screen, shown only to a signed account after the server answered the list for it; the answer is kept for the whole app, so a visit to Profile does not ask again"
       }
     },
     "account": {
@@ -2718,6 +2718,13 @@
       "what": "The Help and reports row of the Profile screen, shown only after the server answered the list for the account",
       "risk": "low",
       "since": "98cb34c14"
+    },
+    {
+      "unit": "profile",
+      "state": "pending",
+      "what": "The Help and reports row of the Profile screen, shown only to a signed account after the server answered the list for it; the answer is kept for the whole app, so a visit to Profile does not ask again",
+      "risk": "low",
+      "since": "910ac628a"
     },
     {
       "unit": "account",
