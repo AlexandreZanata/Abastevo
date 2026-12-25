@@ -176,7 +176,7 @@ spec:
             - |
               set -euo pipefail
               out="/backup/$backup_name.dump"
-              pg_dump "\$ANPFUEL_DATABASE_URL" -Fc --exclude-table-data=public.account_export_chunks -f "\$out"
+              pg_dump "\$ANPFUEL_DATABASE_URL" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes -f "\$out"
               pg_restore --list "\$out" >/dev/null
               sha256sum "\$out" | cut -d' ' -f1 > "\$out.sha256"
           volumeMounts:

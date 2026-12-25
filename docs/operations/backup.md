@@ -45,10 +45,10 @@ host's own disk:
 
 - **Daily:** CronJob [`abastevo-daily-backup`](../../infra/k8s/staging/daily-backup-cronjob.yaml)
   runs at 02:37 America/Cuiaba, before the registry sync. It writes
-  `pg_dump -Fc` of the database (owner DSN, without the account export documents
-  of `account_export_chunks`, which live 24 hours, once the live CronJob is
-  [up to date](#before-turning-the-account-export-on)) and a tar of the private media
-  hostPath, without the [help report attachments](#help-report-attachments), into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
+  `pg_dump -Fc` of the database (owner DSN) and a tar of the private media
+  hostPath, both without [short-lived data](#short-lived-data) and
+  [help report attachments](#help-report-attachments) once the live CronJob is
+  [up to date](#update-the-live-backup-files), into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
   dump with `pg_restore --list` and the tar with `tar -t`, writes and verifies
   `SHA256SUMS`, and only then renames it to `daily-<ts>`. Retention runs only
   after a verified copy: newest 7 daily, then 4 Sunday copies, nothing past
@@ -68,6 +68,71 @@ Provisioning, once, as root on the host: `install -d -m 0700
 apply only this manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
 run it once with `kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup <name>`.
 
+### Short-lived data
+
+What the service deletes within hours or one day is not kept for 35 days
+([privacy plan](../security/security-privacy.md),
+[media policy](../security/media-location-policy.md)). No copy has:
+
+- **Files:** every prefix that `storage-configmap.yaml` expires after one day
+  (`q/`, `f/`, `org/`, `claims/`, `training/`, `helpdesk-q/`), and
+  `.minio.sys/tmp`, where the storage parks a deleted object until it purges it.
+  A new prefix with an expiry needs its `--exclude` in the daily tar;
+  `test-manifests.py` fails without it. `driver-photos/` never expires and stays.
+- **Rows:** the data of `account_export_chunks`, `identity_challenges`,
+  `identity_rate_windows`, `account_email_codes` and `helpdesk_web_codes`, in
+  the daily dump, the dump before a release and `backup.sh`. The empty tables are
+  in the dump and no foreign key points to them. `admin_sessions` stays, because
+  the audit names it.
+
+After a restore, the price photos and station request documents of the last day
+are gone, and the expiry of [recovery.md](recovery.md) closes their rows. A code
+or a challenge must be asked for again and the hourly limits start at zero. A
+storage started from the tar creates `.minio.sys/tmp` again.
+
+### Update the live backup files
+
+A release changes images, not manifests or scripts, so a change of these files
+reaches a server only by hand. As root, from a checkout of the released commit,
+on **both** servers:
+
+1. Install the agent's adapter, under its lock:
+   `flock /var/lib/abastevo-deploy/agent.lock install -m 0644 infra/deploy/agent/runtime/k8s.sh /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh`
+2. Render `daily-backup-cronjob.yaml` alone
+   ([render](../../infra/k8s/staging/README.md#render-and-compare)) into
+   `daily-backup.yaml` and apply it. The manifest says `"suspend": false`, but
+   the CronJobs of a [follower](two-servers.md) stay suspended, so on the
+   follower change the rendered file first, then apply and check:
+
+   ```sh
+   sed -i 's/"suspend": false/"suspend": true/' daily-backup.yaml
+   kubectl apply -f daily-backup.yaml
+   kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o jsonpath='{.spec.suspend}'  # true
+   ```
+
+3. Check both; each must print a number above zero:
+
+   ```sh
+   kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o yaml | grep -c identity_challenges
+   grep -c identity_challenges /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh
+   ```
+
+4. On the primary, make one copy now and look inside. The last command must
+   print nothing:
+
+   ```sh
+   kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup backup-check
+   kubectl -n abastevo-temp wait --for=condition=complete --timeout=1800s job/backup-check
+   cd "$(ls -d /opt/abastevo-temp/backups/daily/daily-* | tail -n 1)"
+   tar -tf media.tar | grep -E '^\./([^/]+/(q|f|org|claims|training|helpdesk|helpdesk-q)|\.minio\.sys/tmp)/'
+   ```
+
+   Then delete the job: `kubectl -n abastevo-temp delete job backup-check`.
+
+Copies made before this change still hold what was in the storage on their day.
+They leave within 35 days on both servers and on the operator machine. Do not
+edit a `media.tar`: `SHA256SUMS` would no longer match.
+
 ### Help report attachments
 
 Attachments of help reports leave after 30 days (B-BR-HELP-10), so no copy keeps
@@ -82,8 +147,8 @@ until `ANPFUEL_HELPDESK_ENABLED=true`, every route answers 503 and nothing is
 received. After the release and its migration, on both servers, do these in
 order and set the switch last:
 
-1. Render and apply `daily-backup-cronjob.yaml`, as in the steps of the account
-   export below, keeping the follower's CronJob suspended.
+1. Bring the [live backup files](#update-the-live-backup-files) up to date,
+   keeping the follower's CronJob suspended.
 2. Render and apply `storage-configmap.yaml`, then restart
    `deploy/abastevo-temp-storage`: the start script installs the one-day expiry
    of `helpdesk-q/`.
@@ -121,32 +186,10 @@ on in the worker.
 
 ### Before turning the account export on
 
-Both dump commands leave `account_export_chunks` out only in the files of this
-repository. A release changes images, not them. Before setting
-`ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`, on both servers, as root, from a checkout
-of the released commit:
-
-1. Install the agent's adapter, under its lock:
-   `flock /var/lib/abastevo-deploy/agent.lock install -m 0644 infra/deploy/agent/runtime/k8s.sh /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh`
-2. Render `daily-backup-cronjob.yaml` alone
-   ([render](../../infra/k8s/staging/README.md#render-and-compare)) into
-   `daily-backup.yaml` and apply it. The manifest says `"suspend": false`, but
-   the CronJobs of a [follower](two-servers.md) stay suspended, so on the
-   follower change the rendered file first, then apply and check:
-
-   ```sh
-   sed -i 's/"suspend": false/"suspend": true/' daily-backup.yaml
-   kubectl apply -f daily-backup.yaml
-   kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o jsonpath='{.spec.suspend}'  # true
-   ```
-
-3. Check both; each must print a number above zero:
-   `kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o yaml | grep -c account_export_chunks`
-   and
-   `grep -c account_export_chunks /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh`
-
-The dump flag works on a database without that table, so this can be done at
-any time.
+Before setting `ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`, bring the
+[live backup files](#update-the-live-backup-files) up to date on both servers,
+so that no dump keeps `account_export_chunks`. The dump flag works on a database
+without that table, so this can be done at any time.
 
 Restore a daily copy: `sha256sum --check SHA256SUMS` in its directory, then
 `pg_restore` `db.dump` into an isolated database first
@@ -218,7 +261,7 @@ SHA256SUMS` in its directory, then `pg_restore` into an isolated database.
   schema/counts/hashes, sample read paths, rebuild projections,
   reconcile jobs and evidence references, replay the deletion ledger
   and apply retention before traffic (see [recovery.md](recovery.md)).
-- Transient tables (exact GPS/OCR, challenges, IP windows) are
-  excluded from long-lived assurance by retention, not by backup
-  filters: restores must reject pending validation whose transient
+- [Short-lived data](#short-lived-data) is never in a copy: exact GPS and raw
+  OCR have no table, and challenges, codes, IP windows and expiring files are
+  left out by the backup itself. A restore must reject pending validation whose
   evidence is unavailable instead of fabricating it.

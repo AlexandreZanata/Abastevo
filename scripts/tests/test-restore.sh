@@ -63,6 +63,11 @@ scrub_fixtures() {
     psql_dev anpfuel "DELETE FROM privacy_deletion_ledger WHERE contributor_id LIKE 'c999999%'" >/dev/null || true
     psql_dev anpfuel "DELETE FROM identity_contributors WHERE id::text LIKE 'c999999%'" >/dev/null || true
     psql_dev anpfuel "DELETE FROM directory_stations WHERE id = 'd9999999-0000-4000-8000-000000000001'" >/dev/null || true
+    psql_dev anpfuel "DELETE FROM identity_challenges WHERE id = 'e9999999-0000-4000-8000-000000000001'" >/dev/null || true
+    psql_dev anpfuel "DELETE FROM identity_rate_windows WHERE subject_digest = 'drill'" >/dev/null || true
+    psql_dev anpfuel "DELETE FROM account_email_codes WHERE id = 'e9999999-0000-4000-8000-000000000001'" >/dev/null || true
+    psql_dev anpfuel "DELETE FROM helpdesk_web_codes WHERE account_id = 'a9999999-0000-4000-8000-000000000001'" >/dev/null || true
+    psql_dev anpfuel "DELETE FROM accounts WHERE id = 'a9999999-0000-4000-8000-000000000001'" >/dev/null || true
 }
 
 scrub_fixtures
@@ -78,6 +83,14 @@ for scope in IDENTITY COMMUNITY EVIDENCE TRUST EXPORTS; do
     psql_dev anpfuel "INSERT INTO privacy_deletion_ledger (id, contributor_id, contributor_ref, scope, reason, policy_version) VALUES (gen_random_uuid(), 'c9999999-0000-4000-8000-000000000001', 'tok-drill', '$scope', 'drill', 'privacy-v1')" >/dev/null
 done
 psql_dev anpfuel "INSERT INTO identity_contributors (id, status) VALUES ('c9999998-0000-4000-8000-000000000001', 'deleted')" >/dev/null
+
+# Short-lived rows, which no dump keeps.
+psql_dev anpfuel "INSERT INTO identity_challenges (id, nonce_hash, fingerprint, purpose, expires_at) VALUES ('e9999999-0000-4000-8000-000000000001', 'drill', 'drill', 'SIGN', now() + interval '5 minutes')" >/dev/null
+psql_dev anpfuel "INSERT INTO identity_rate_windows (subject_digest, operation, window_start, expires_at) VALUES ('drill', 'write', now(), now() + interval '1 hour')" >/dev/null
+psql_dev anpfuel "INSERT INTO account_email_codes (id, address_hash, salt, hash, issued_at) VALUES ('e9999999-0000-4000-8000-000000000001', 'drill', 'drill', 'drill', now())" >/dev/null
+psql_dev anpfuel "INSERT INTO accounts (id, alias, status) VALUES ('a9999999-0000-4000-8000-000000000001', 'drill', 'active')" >/dev/null
+psql_dev anpfuel "INSERT INTO helpdesk_web_codes (code_sha256, account_id, created_at, expires_at) VALUES (repeat('9', 64), 'a9999999-0000-4000-8000-000000000001', now(), now() + interval '10 minutes')" >/dev/null
+TRANSIENT="identity_challenges identity_rate_windows account_email_codes helpdesk_web_codes"
 
 TABLES="community_observations community_confirmations community_disputes evidence_sessions evidence_objects trust_decisions trust_current privacy_requests privacy_deletion_ledger moderation_cases moderation_actions identity_contributors"
 SOURCE_COUNTS=""
@@ -126,6 +139,19 @@ if [[ "$MISMATCH" -eq 0 ]]; then
     pass "restored counts match source"
 else
     fail "restored counts match source"
+fi
+
+KEPT=""
+for t in $TRANSIENT; do
+    if [[ "$(psql_dev anpfuel "SELECT COUNT(*) > 0 FROM $t;")" != "t" ]] \
+        || [[ "$(psql_dev "$DRILL" "SELECT COUNT(*) FROM $t;")" != "0" ]]; then
+        KEPT="$KEPT $t"
+    fi
+done
+if [[ -z "$KEPT" ]]; then
+    pass "short-lived rows stay out of the backup, their tables are restored"
+else
+    fail "short-lived rows stay out of the backup, their tables are restored (wrong:$KEPT)"
 fi
 
 # 5. Replay the ledger on the restored snapshot with the real binary.

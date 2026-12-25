@@ -370,16 +370,18 @@ class StagingManifests(unittest.TestCase):
             names.append((age,name))
         return names
 
-    def test_backups_leave_out_account_export_documents(self):
-        # B-BR-EXP-05: a document promised for 24 hours is not kept in dumps.
-        flag="--exclude-table-data=public.account_export_chunks"
+    def test_backups_leave_out_the_data_of_short_lived_tables(self):
+        # B-BR-EXP-05 and security-privacy.md: export documents, challenges, codes
+        # and IP rate windows live hours at most, so no dump keeps them.
+        tables=("account_export_chunks","identity_challenges","identity_rate_windows","account_email_codes","helpdesk_web_codes")
         infra=Path(__file__).resolve().parents[2]
         for name in ("k8s/staging/daily-backup-cronjob.yaml","scripts/backup.sh","deploy/agent/runtime/k8s.sh"):
             dumps=[line for line in (infra/name).read_text().replace("\\n","\n").splitlines()
                    if re.search(r"\bpg_dump\b.* -Fc",line)]
             self.assertTrue(dumps,name)
             for line in dumps:
-                self.assertIn(flag,line,name)
+                for table in tables:
+                    self.assertIn(f"--exclude-table-data=public.{table} ",line,name)
 
     def test_daily_backup_verifies_then_keeps_7_daily_and_4_sundays(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -420,6 +422,21 @@ class StagingManifests(unittest.TestCase):
             self.assertIn("./bucket/driver-photos/photo.jpg",listing)
             self.assertNotIn("helpdesk",listing)
 
+    def test_daily_backup_leaves_out_every_short_lived_file(self):
+        # media-location-policy.md M01: what the storage deletes after one day is
+        # not kept in a 35-day copy, nor what waits to be purged after a delete.
+        short_lived=self.lifecycle_days()
+        self.assertTrue(short_lived)
+        kept=("bucket/driver-photos/photo.jpg/xl.meta","bucket/driver-photos/q/photo.jpg/xl.meta",
+              ".minio.sys/format.json",".minio.sys/buckets/bucket/.metadata.bin/xl.meta")
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_daily_backup(directory,media_files=(
+                *kept,*(f"bucket/{prefix}owner/file/xl.meta" for prefix in short_lived),".minio.sys/tmp/.trash/deleted/part.1"))
+            self.assertEqual(result.returncode,0,result.stderr)
+            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-")]
+            listing=subprocess.check_output(["tar","-tf",str(new/"media.tar")],text=True).splitlines()
+            self.assertEqual(sorted(name for name in listing if not name.endswith("/")),sorted("./"+name for name in kept))
+
     def test_daily_backup_drops_copies_past_the_35_day_horizon(self):
         # After a long outage the daily count is short, yet nothing older than
         # 35 days survives a successful run.
@@ -440,16 +457,18 @@ class StagingManifests(unittest.TestCase):
             daily={p.name for p in backup.iterdir() if p.name.startswith("daily-")}
             self.assertEqual(daily,seeded)
 
-    def test_bucket_lifecycle_never_expires_driver_photos(self):
-        # B-BR-DRIVER-PHOTO-06: one-day expiry only for short-lived uploads.
+    def lifecycle_days(self):
         script=json.loads((ROOT/"storage-configmap.yaml").read_text())["data"]["start.sh"]
         self.assertNotRegex(script,r"mc ilm rule add (?!.*--prefix)")
         self.assertIn("mc ilm import owned/abastevo-dev-photos",script)
         lifecycle=json.loads(script.split("<<'LIFECYCLE'\n",1)[1].split("\nLIFECYCLE",1)[0])
-        prefixes={rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
-        # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
-        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
         self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
+        return {rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
+
+    def test_bucket_lifecycle_never_expires_driver_photos(self):
+        # B-BR-DRIVER-PHOTO-06: one-day expiry only for short-lived uploads.
+        # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
+        self.assertEqual(self.lifecycle_days(),{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
 
     def test_render_keeps_shell_variables(self):
         paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml","storage-networkpolicy.yaml")]
