@@ -292,10 +292,17 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 				}
 				at = parsed.UTC()
 			}
-			// The cost counts in the month of its reporting day, so the
-			// period it names is that month and the month is open.
-			reportingDay := at.Format("2006-01-02")
-			if in.PeriodMonth != reportingDay[:len("2006-01")] {
+			// The cost counts in the month of its reporting day, the
+			// local day of the company because it names no unit
+			// (BR-TIME-004). The period it names is that month and
+			// the month is open.
+			var reportingDay, reportingMonth string
+			if err := tx.QueryRow(ctx, `SELECT d.day::text, to_char(d.day,'YYYY-MM') FROM (
+				SELECT ($2::timestamptz AT TIME ZONE COALESCE(time_zone,'America/Sao_Paulo'))::date AS day FROM organizations WHERE org_id=$1::uuid) d`, org, at).
+				Scan(&reportingDay, &reportingMonth); err != nil {
+				return mapPGErr(err)
+			}
+			if in.PeriodMonth != reportingMonth {
 				return app.ErrInvalid
 			}
 			if own, err := exists(ctx, tx, `SELECT 1 FROM org_assets WHERE org_id=$1::uuid AND id=$2::uuid`, org, in.AssetID); err != nil {

@@ -380,8 +380,9 @@ func (x payableState) otherCompany(t *testing.T) payableState {
 	return out
 }
 
-// B-BR-EMP-584, 587: a recurring cost enters the open month of its own day,
-// and every record a command names belongs to the company.
+// B-BR-EMP-584, 587: a recurring cost enters the open month of its own day in
+// the company's time zone, and every record a command names belongs to the
+// company.
 func TestGovernanceCostsRespectLockAndOwnRecords(t *testing.T) {
 	x := payableHTTP(t)
 	fueling, expense := x.fuel(t, "81240", "184200000", "PIX")
@@ -389,6 +390,18 @@ func TestGovernanceCostsRespectLockAndOwnRecords(t *testing.T) {
 	now := x.declaredNow(t).UTC()
 	day := time.Date(now.Year(), now.Month(), 15, 12, 0, 0, 0, time.UTC).AddDate(0, -2, 0)
 	month, following := day.Format("2006-01"), day.AddDate(0, 1, 0).Format("2006-01")
+	zone, err := time.LoadLocation(x.value(t, `SELECT time_zone FROM organizations WHERE org_id=$1`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The last half hour of a month in the company is already the next one in UTC.
+	evening := func(months int) time.Time {
+		at := time.Date(day.Year(), day.Month()+time.Month(months+1), 1, 0, 0, 0, 0, zone).Add(-30 * time.Minute)
+		if at.UTC().Month() == at.Month() {
+			t.Fatal("the company is not west of UTC", zone)
+		}
+		return at
+	}
 	fine := func(asset string, at time.Time, period string) map[string]any {
 		return map[string]any{"asset_id": asset, "kind": "FINE", "recurrence_key": onboardingID(t), "period_month": period, "amount_centavos": 19523, "occurred_at": at.Format(time.RFC3339)}
 	}
@@ -426,6 +439,8 @@ func TestGovernanceCostsRespectLockAndOwnRecords(t *testing.T) {
 		"cost in a locked month":             {x, "RECURRING_COST", fine(x.vehicle.AssetID, day, month), 409, "PERIOD_LOCKED"},
 		"cost of a locked day, other month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, day, following), 422, "VALIDATION_FAILED"},
 		"cost of another day, locked month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), month), 422, "VALIDATION_FAILED"},
+		"cost of a locked month's evening":   {x, "RECURRING_COST", fine(x.vehicle.AssetID, evening(0), month), 409, "PERIOD_LOCKED"},
+		"cost of that evening, other month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, evening(0).UTC(), following), 422, "VALIDATION_FAILED"},
 		"cost of an unknown asset":           {x, "RECURRING_COST", fine(onboardingID(t), day.AddDate(0, 1, 0), following), 404, "NOT_FOUND"},
 		"cost of another company's asset":    {other, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), following), 404, "NOT_FOUND"},
 		"statement sent as paid":             {x, "PAYABLE_STATEMENT", statement("SETTLE", payable), 422, "VALIDATION_FAILED"},
@@ -441,6 +456,10 @@ func TestGovernanceCostsRespectLockAndOwnRecords(t *testing.T) {
 		t.Fatal("a refused command left a record", before, after)
 	}
 	x.governs(t, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), following), 200, "")
+	late := x.governs(t, "RECURRING_COST", fine(x.vehicle.AssetID, evening(1).UTC(), following), 200, "")
+	if got := x.value(t, `SELECT reporting_day::text FROM org_operating_cost_entries WHERE org_id=$1 AND id=$2`, late["expense_id"]); got != evening(1).Format("2006-01-02") {
+		t.Fatal("reporting day", got)
+	}
 }
 
 // B-BR-EMP-588, 650: the release of a hold states its reason and never ends a
