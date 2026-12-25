@@ -13,7 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import ACCOUNT, AT, DIST, ORG, Dist, session, uid
 from tripreviews import BASE, DATA, MEMBER, SECOND, Reviews, viewport_checks
-from panels import open_section
+from panels import offered, open_section
 
 REPORT = uid(707)
 GRANT = "synthetic-report-grant_43"
@@ -138,6 +138,7 @@ def exercise(browser, origin, screenshots):
     api = Reports()
     context, page = session(browser, origin, api, errors, section="exports")
     exports, audit = page.locator("#exports-panel"), page.locator("#audit-panel")
+    assert "org.full_export.zip" not in page.locator("#exports-kind option").evaluate_all("opts => opts.map(o => o.value)")
     expect(exports).to_be_visible()
     expect(audit).to_be_hidden()
     assert not any("/reports/exports/" in path or "/reports/schedules/" in path for path in api.calls)
@@ -197,6 +198,46 @@ def exercise(browser, origin, screenshots):
     context.close()
 
 
+def auditor(browser, origin, screenshots):
+    """B-BR-EMP-866: whoever reads only the trail finds it at once and nothing else is asked of the server."""
+    errors = []
+    api = Reports()
+    api.permissions = ["audit.event.read"]
+    context, page = session(browser, origin, api, errors, section="")
+    expect(page.locator("#page-title")).to_have_text("Registro de alterações")
+    links = page.locator("#workspace-nav a[data-view][href^='#']:not([hidden])")
+    keys = links.evaluate_all("links => links.map(link => link.hash.slice(1))")
+    assert sorted(keys) == ["audit", "notices"], keys
+    expect(page.locator("#company-settings-link")).to_be_hidden()
+    shortcuts = page.locator("#overview-shortcuts li:not([hidden]) button")
+    expect(shortcuts).to_have_text(["Pesquisar auditoria"])
+    if screenshots:
+        page.screenshot(path=screenshots / "auditor-first-screen.png")
+    shortcuts.click()
+    page.locator("#audit-load").click()
+    expect(page.locator("#audit-list")).to_contain_text("Acesso sensível · Arquivo de exportação entregue")
+    assert not any(offered(page, key) for key in ("exports", "intel", "employees", "ownership"))
+    asked = {path for path in api.calls if path.startswith(BASE)}
+    assert all("/notifications/self/" in path for path in asked), asked
+    viewport_checks(page, "audit", None)
+    assert not errors
+    context.close()
+
+
+def administrator(browser, origin):
+    """B-BR-EMP-867: the complete export is offered with both permissions."""
+    errors = []
+    api = Reports()
+    api.permissions = ["rpt.export.run", "audit.event.read", "org.settings.manage"]
+    context, page = session(browser, origin, api, errors, section="exports")
+    kinds = page.locator("#exports-kind")
+    assert kinds.locator("option").evaluate_all("opts => opts.map(o => o.value)") == ["", "org.full_export.zip"]
+    kinds.select_option("org.full_export.zip")
+    expect(page.locator("#exports-panel")).to_contain_text("Os proprietários da empresa recebem um aviso a cada pedido.")
+    assert not errors
+    context.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dist", type=Path, default=DIST)
@@ -207,7 +248,10 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, args=["--lang=pt-BR"])
-            exercise(browser, f"http://127.0.0.1:{server.server_address[1]}", args.screenshots)
+            origin = f"http://127.0.0.1:{server.server_address[1]}"
+            exercise(browser, origin, args.screenshots)
+            auditor(browser, origin, args.screenshots)
+            administrator(browser, origin)
             browser.close()
     finally:
         server.shutdown()

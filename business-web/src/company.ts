@@ -12,7 +12,7 @@ export const ROLES: Record<string, string> = {
   APPROVER: 'Aprovador — análise de solicitações',
   DRIVER: 'Motorista — registros da própria operação',
   OPERATIONS_STAFF: 'Operação — apoio aos registros operacionais',
-  AUDITOR: 'Auditor — consulta e auditoria',
+  AUDITOR: 'Auditor — vê só o registro das alterações feitas na empresa',
   DATA_MANAGER: 'Gestor de dados — tratamento dos dados da empresa',
 };
 export function validGrant(value: unknown): value is InvitationGrant {
@@ -31,6 +31,11 @@ export function orgNotice(org: Organization): string {
 }
 export function reachNotice(authority?: Authority): string {
   return authority?.scoped?.length ? 'Seu acesso cobre uma parte da empresa. As listas mostram só os registros que você pode abrir.' : '';
+}
+// B-BR-EMP-865: the auditor reads the trail alone. Any other permission comes
+// from a second role, which keeps all of its panels.
+export function trailOnly(authority?: Authority): boolean {
+  return authority?.permissions?.join() === 'audit.event.read' && !authority.scoped?.length;
 }
 function scopedKeys(raw: unknown): boolean {
   return raw === undefined || Array.isArray(raw) && raw.length <= 500 && new Set(raw).size === raw.length && raw.every(p => typeof p === 'string' && /^[a-z][a-z0-9_.]{1,99}$/.test(p));
