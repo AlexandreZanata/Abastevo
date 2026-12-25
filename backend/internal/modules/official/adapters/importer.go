@@ -82,10 +82,10 @@ type BeginResult struct {
 	RevisionID       string
 	NoOp             bool
 	ExistingRevision string
-	// Held says that an earlier, equal run was refused, and Refused why. The
+	// Held says that an earlier, equal run was refused, and Findings why. The
 	// first releases did not keep the reason.
 	Held        bool
-	Refused     string
+	Findings    []domain.Finding
 	SurveyStart time.Time
 	SurveyEnd   time.Time
 }
@@ -234,8 +234,10 @@ func openStagingRevision(ctx context.Context, q *official.Queries, runID pgtype.
 func convergeImportRun(ctx context.Context, tx pgx.Tx, q *official.Queries, key domain.ImportKey, existing official.GetImportRunByIdentityRow, surveyStart, surveyEnd time.Time) (BeginResult, error) {
 	switch existing.Status {
 	case domain.RunCompleted, domain.RunFailed:
-		reason, held := refusal(existing)
-		return BeginResult{NoOp: true, ExistingRevision: "", Held: held, Refused: reason}, nil
+		if existing.Status == domain.RunFailed {
+			return BeginResult{NoOp: true, Held: true, Findings: readEvidence(existing.ErrorSummary).findings()}, nil
+		}
+		return BeginResult{NoOp: true}, nil
 	default:
 		rev, err := q.GetRevisionByRun(ctx, existing.ID)
 		if err == nil {
@@ -272,32 +274,6 @@ func convergeImportRun(ctx context.Context, tx pgx.Tx, q *official.Queries, key 
 			SurveyStart: surveyStart, SurveyEnd: surveyEnd,
 		}, nil
 	}
-}
-
-// refusal reads why a run was refused. Older runs do not name it.
-func refusal(run official.GetImportRunByIdentityRow) (reason string, held bool) {
-	var evidence struct {
-		Refused string `json:"refused"`
-	}
-	_ = json.Unmarshal(run.ErrorSummary, &evidence)
-	return evidence.Refused, run.Status == domain.RunFailed
-}
-
-// Refusal reports whether this content was already refused, and why.
-func (im *Importer) Refusal(ctx context.Context, key domain.ImportKey) (reason string, held bool, err error) {
-	run, err := official.New(im.pool).GetImportRunByIdentity(ctx, official.GetImportRunByIdentityParams{
-		SourceUrl:      key.SourceURL,
-		SourceChecksum: key.SourceChecksum,
-		ParserVersion:  key.ParserVersion,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, err
-	}
-	reason, held = refusal(run)
-	return reason, held, nil
 }
 
 // requireSameSurveyWindow rejects a retry that reuses the import identity for
@@ -639,30 +615,23 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 	} else {
 		stale = currentExists
 	}
-	var unlisted int64
-	for _, rows := range q.Unlisted {
-		unlisted += rows
+	facts := domain.WeekFacts{
+		Sheet: q.Found, Staged: staged, Unlisted: rowsOf(q.Unlisted), Quarantined: q.Counts, NewFuelRows: rowsOf(q.NewFuels),
+		HasBase: hasPrev, BaseRows: prevTotal,
 	}
-	verdict := domain.ReviewSheet(staged, unlisted, q.Total(), prevTotal, hasPrev)
+	verdict := domain.ReviewWeek(facts)
 	counts, _ := json.Marshal(map[string]int64{"staged": staged, "quarantined": q.Total()})
-	evidence := map[string]any{"reasons": q.Counts, "samples": q.Samples}
-	if len(q.Admitted) > 0 {
-		evidence["admitted"] = q.Admitted
+	summary, err := json.Marshal(newEvidence(q, verdict))
+	if err != nil {
+		return FinishResult{}, err
 	}
-	if len(q.Unlisted) > 0 {
-		evidence["unlisted"] = q.Unlisted
-	}
-	if !verdict.Publish {
-		evidence["refused"] = verdict.Reason
-	}
-	summary, _ := json.Marshal(evidence)
 	runStatus := domain.RunCompleted
 	revStatus := domain.RevisionPublished
 	if !verdict.Publish {
 		runStatus = domain.RunFailed
-		revStatus = domain.RevisionFailed
-		if verdict.Reason == "quarantine-share" || verdict.Reason == "row-drop" {
-			revStatus = domain.RevisionNeedsReview
+		revStatus = domain.RevisionNeedsReview
+		if domain.CheckAcceptance(verdict.Findings, domain.Codes(verdict.Findings)) != nil {
+			revStatus = domain.RevisionFailed // No command can accept it.
 		}
 	}
 	if verdict.Publish && stale {
@@ -707,7 +676,7 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 			return FinishResult{}, err
 		}
 		if cities != nil {
-			if err := storeCities(ctx, tq, rev, *cities, unlisted > 0); err != nil {
+			if err := storeCities(ctx, tq, rev, *cities, facts.Unlisted > 0); err != nil {
 				return FinishResult{}, err
 			}
 		}

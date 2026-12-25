@@ -108,14 +108,17 @@ func fixtureWorkbook(t *testing.T) []byte {
 			t.Fatal(err)
 		}
 	}
+	place := func(row int) string {
+		return fmt.Sprintf(`<c r="E%[1]d" t="str"><v>R$ / litro</v></c><c r="F%[1]d" t="str"><v>CURITIBA</v></c><c r="G%[1]d" t="str"><v>PARANÁ</v></c>`, row)
+	}
 	add("[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`)
 	add("_rels/.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
 	add("xl/workbook.xml", `<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="DPC" sheetId="1" r:id="rId1"/></sheets></workbook>`)
 	add("xl/_rels/workbook.xml.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`)
 	add("xl/worksheets/sheet1.xml", `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`+
-		`<row r="8"><c r="A8" t="str"><v>CNPJ</v></c><c r="B8" t="str"><v>PRODUTO</v></c><c r="C8" t="str"><v>PRECO</v></c><c r="D8" t="str"><v>DATA</v></c></row>`+
-		`<row r="9"><c r="A9" t="str"><v>04.218.406/0001-04</v></c><c r="B9" t="str"><v>GASOLINA COMUM</v></c><c r="C9" t="str"><v>5,999</v></c><c r="D9"><v>46293</v></c></row>`+
-		`<row r="10"><c r="A10" t="str"><v>11.222.333/0001-81</v></c><c r="B10" t="str"><v>ETANOL</v></c><c r="C10" t="str"><v>3,799</v></c><c r="D10"><v>46293</v></c></row>`+
+		`<row r="8"><c r="A8" t="str"><v>CNPJ</v></c><c r="B8" t="str"><v>PRODUTO</v></c><c r="C8" t="str"><v>PRECO</v></c><c r="D8" t="str"><v>DATA</v></c><c r="E8" t="str"><v>UNIDADE DE MEDIDA</v></c><c r="F8" t="str"><v>MUNICÍPIO</v></c><c r="G8" t="str"><v>ESTADO</v></c></row>`+
+		`<row r="9"><c r="A9" t="str"><v>04.218.406/0001-04</v></c><c r="B9" t="str"><v>GASOLINA COMUM</v></c><c r="C9" t="str"><v>5,999</v></c><c r="D9"><v>46293</v></c>`+place(9)+`</row>`+
+		`<row r="10"><c r="A10" t="str"><v>11.222.333/0001-81</v></c><c r="B10" t="str"><v>ETANOL</v></c><c r="C10" t="str"><v>3,799</v></c><c r="D10"><v>46293</v></c>`+place(10)+`</row>`+
 		`</sheetData></worksheet>`)
 	if err := w.Close(); err != nil {
 		t.Fatal(err)

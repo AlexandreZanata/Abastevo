@@ -211,9 +211,9 @@ func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum strin
 	if err != nil {
 		return err
 	}
-	week, err := readSheet(h.Parser, raw)
-	if err != nil {
-		return err
+	week := readSheet(h.Parser, raw)
+	if len(week.tally.Found) > 0 {
+		return fmt.Errorf("history: the file was refused: %s", odomain.ExplainFindings(week.tally.Found))
 	}
 	start, end, err := week.sheet.Period()
 	if err != nil {
@@ -243,17 +243,23 @@ func (h HistoryImport) publishWeek(ctx context.Context, week *weekSheet, start, 
 		_, err = h.Import.AttachCities(ctx, published, cities)
 		return err
 	}
-	begun, err := h.Import.BeginRun(ctx, odomain.ImportKey{
-		SourceURL: sourceURL, SourceChecksum: checksum, ParserVersion: ParserVersion,
-	}, start, end)
+	key := odomain.ImportKey{SourceURL: sourceURL, SourceChecksum: checksum, ParserVersion: ParserVersion}
+	attempt, err := h.Import.NextAttempt(ctx, key, start, end)
 	if err != nil {
 		return err
+	}
+	begun := adapters.BeginResult{NoOp: true, Findings: attempt.Findings}
+	if !attempt.Published && !attempt.Refused {
+		key.ParserVersion = attempt.ParserVersion
+		if begun, err = h.Import.BeginRun(ctx, key, start, end); err != nil {
+			return err
+		}
 	}
 	if begun.NoOp {
 		if _, err := h.Import.CurrentRevision(ctx, start, end); !errors.Is(err, odomain.ErrUnknownRevision) {
 			return err // The weekly import published it in the meantime.
 		}
-		return refusedWeek("history", start, begun.Refused)
+		return refusedWeek("history", start, begun.Findings)
 	}
 	prices := week.place(known, func(row normalizedRow) string {
 		week.tally.Leave(row.Row.Product)
@@ -268,27 +274,14 @@ func (h HistoryImport) publishWeek(ctx context.Context, week *weekSheet, start, 
 	}
 	// Nobody waits for a past week, so a refusal has to end as a dead job.
 	if !done.Published && done.Verdict.Reason != "superseded" {
-		return refusedWeek("history", start, done.Verdict.Reason)
+		return refusedWeek("history", start, done.Verdict.Findings)
 	}
 	return nil
 }
 
 // refusedWeek says the same at every try: a dead job keeps only the last error.
-func refusedWeek(job string, start time.Time, reason string) error {
-	return fmt.Errorf("%s: the week of %s was refused: %s", job, start.Format(time.DateOnly), odomain.ExplainHold(reason))
-}
-
-// keepWindow quarantines the rows collected outside the survey week.
-func (w *weekSheet) keepWindow(start, end time.Time) {
-	kept := w.rows[:0]
-	for _, row := range w.rows {
-		if row.Row.CollectedOn.Before(start) || row.Row.CollectedOn.After(end) {
-			w.tally.Add("outside-window", row.CNPJ)
-			continue
-		}
-		kept = append(kept, row)
-	}
-	w.rows = kept
+func refusedWeek(job string, start time.Time, findings []odomain.Finding) error {
+	return fmt.Errorf("%s: the week of %s was refused: %s", job, start.Format(time.DateOnly), odomain.ExplainFindings(findings))
 }
 
 // ComparisonRefresh builds the comparisons again after a publication.

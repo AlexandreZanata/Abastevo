@@ -32,12 +32,12 @@ func TestManualRealWeekly(t *testing.T) {
 		}
 		if rows < 5 {
 			t.Logf("sample cnpj=%q len=%d price=%q data=%q product=%q",
-				row.Cells["CNPJ"], len(row.Cells["CNPJ"]), row.Cells["PRECO"], row.Cells["DATA"], row.Cells["PRODUTO"])
+				row.Cells["cnpj"], len(row.Cells["cnpj"]), row.Cells["price"], row.Cells["collected_on"], row.Cells["product"])
 		}
 		rows++
-		products[row.Cells["PRODUTO"]]++
-		dates[row.Cells["DATA"]]++
-		cnpjs[row.Cells["CNPJ"]] = true
+		products[row.Cells["product"]]++
+		dates[row.Cells["collected_on"]]++
+		cnpjs[row.Cells["cnpj"]] = true
 		return nil
 	})
 	if err != nil {

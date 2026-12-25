@@ -67,12 +67,12 @@ func weekWorkbook(t *testing.T, start time.Time, rows []sheetRow) []byte {
 		return out + `</row>`
 	}
 	sheet := cells(1, "AGÊNCIA NACIONAL DO PETRÓLEO") + cells(6, "PERÍODO: "+start.Format("02/01/2006")+" A "+start.AddDate(0, 0, 6).Format("02/01/2006")) +
-		cells(10, "CNPJ", "MUNICÍPIO", "ESTADO", "PRODUTO", "PREÇO DE REVENDA", "DATA DA COLETA")
+		cells(10, "CNPJ", "MUNICÍPIO", "ESTADO", "PRODUTO", "PREÇO DE REVENDA", "DATA DA COLETA", "UNIDADE DE MEDIDA")
 	for i, row := range rows {
 		serial := int(row.day.Sub(time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)).Hours() / 24)
 		at := i + 11
 		line := cells(at, sellerCNPJ(row.seller), row.city, row.state, "ETANOL", row.price)
-		sheet += strings.TrimSuffix(line, `</row>`) + fmt.Sprintf(`<c r="F%d"><v>%d</v></c></row>`, at, serial)
+		sheet += strings.TrimSuffix(line, `</row>`) + fmt.Sprintf(`<c r="F%d"><v>%d</v></c><c r="G%d" t="str"><v>R$ / litro</v></c></row>`, at, serial, at)
 	}
 	return replaceSheet(t, fixtureWorkbook(t), `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`+sheet+`</sheetData></worksheet>`)
 }

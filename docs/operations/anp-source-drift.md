@@ -60,16 +60,28 @@ they are in every case, and the weeks without a problem were queued.
 | `file-missing` | The page links a file that answers 404, more than 3 days after the week. | Wait for ANP, or look for the file in the other year folder. |
 
 An `anp-import` job that ends dead with one of these codes held the sheet of a
-week (B-BR-SOURCE-06). Discovery queues the same content at most three times.
+week ([rules](../backend/anp-ingestion.md#weekly-survey-reading-the-file)). Discovery queues the same content at most three times.
 
 | Code | Meaning | What to do |
 |------|---------|------------|
+| `unreadable-format` | The file is not an XLSX workbook, or it is damaged. The format is named. | Look for the XLSX on the page. Other formats need a release. |
+| `missing-column` | A needed column is under no known name. The header found is shown. | If ANP renamed the column, add the new name to [`layout-survey-v1.json`](../../contracts/testdata/anp-source/layout-survey-v1.json) and release. |
+| `ambiguous-column` | Two columns carry a name of the same needed column. | Open the file. If one of them has another meaning, correct the contract and release. |
+| `sheets-differ` | Two station sheets with different columns. | Open the file; ANP usually corrects it. |
+| `summary-instead-of-stations` | The link of the station file gives the weekly summary. | Wait for ANP, or [queue the right file](#queue-one-file). |
+| `other-week` | The file is of another week. The title is shown. | Wait for ANP, or [queue the right file](#queue-one-file). |
+| `title-other-week`, `period-changed` | The rows are of the week, and the title says other days. | Compare the title with the dates of the rows. |
+| `date-order` | The dates fit the week only with the month before the day. | Wait for ANP. Reading such dates needs a release. |
+| `ambiguous-product` | Over 1% of the rows name a fuel without its kind, such as `OLEO DIESEL`. | Look for a notice of ANP about the names. |
+| `unit-mismatch` | Over 1% of the prices are not in the unit of the fuel. | A new unit needs a release; the price cannot be converted without knowing what it means. |
+| `price-range` | Over 1% of the prices are impossible for the fuel, as when they come in cents. | Open the file. If prices really passed the range of [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json), change it and release. |
 | `empty` | No row of the file could be used. | Open the file: another sheet, another week or another layout. |
-| `quarantine-share` | Over 1% of the rows could not be used. | Read `error_summary` of the run below: the reasons are counted there. |
+| `quarantine-share` | Over 1% of the rows could not be used. The most frequent reason is shown. | Read `error_summary` of the run below: the reasons are counted there. |
 | `row-drop` | Over 20% fewer rows than the published sheet. | Compare the file with the week before. ANP usually corrects a file that is cut. |
 
 ```sql
-SELECT r.survey_start, r.status, run.source_url, run.row_counts, run.error_summary -> 'reasons' AS reasons
+SELECT r.survey_start, r.status, run.source_url, run.row_counts, run.error_summary -> 'findings' AS findings,
+       run.error_summary -> 'reasons' AS row_reasons
 FROM official_import_runs AS run JOIN official_revisions AS r ON r.import_run_id = run.id
 WHERE run.status = 'failed' ORDER BY run.finished_at DESC LIMIT 5;
 ```
