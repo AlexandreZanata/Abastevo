@@ -34,6 +34,8 @@ The initial public catalog accepts records whose identity/address and authorizat
 | Partner API: `/v1/data/stations`, `/nearby`, `/benchmarks/ranking` and the benchmarks | Leaves the lists and the figures |
 | Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it |
 | City samples of Pauta | Leaves, like on the public page of the city; a city with fewer than five listed stations is not offered |
+| Public site: city and state pages, rankings, summaries, search files, CSV downloads, sitemap | Leaves at the next export. Its own page and the page of its city keep answering ([B-BR-SEO-70](../../enterprise/portal-routes.md)) |
+| Regional series of companies | A dataset revision prepared from now on counts the listed stations, like the public summaries; a prepared revision does not change |
 | Averages stored per survey week, price series and the weekly forum bulletin | Stays: they show no station and describe the whole survey |
 | `GET /v1/stations/{station_id}`, `/by-cnpj/{cnpj}`, the routes under a station and their partner equals | Keeps answering |
 

@@ -18,7 +18,10 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
 )
 
-const StateSchemaVersion = "enterprise-export-state-v1"
+// StateSchemaVersion changes with the figures of the export, so that each
+// release builds its own once instead of reading the figures of another. Since v2
+// the figures leave the delisted stations out (B-BR-D13).
+const StateSchemaVersion = "enterprise-export-state-v2"
 
 var ErrBuildBusy = errors.New("enterprise export: another build holds the workspace lock")
 

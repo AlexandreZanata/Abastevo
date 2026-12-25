@@ -111,7 +111,10 @@ func (g *generator) prepareGeography(summaries []analytics.Summary, municipality
 			}
 			continue
 		}
-		city.Stations = append(city.Stations, entry)
+		// The page of the city answers also when its only stations are delisted.
+		if entry.station.Listed() {
+			city.Stations = append(city.Stations, entry)
+		}
 	}
 	for code := range conflicts {
 		delete(g.cities, code)
