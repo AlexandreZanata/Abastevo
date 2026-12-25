@@ -229,10 +229,12 @@ fn subject(raw: &str) -> (&'static str, Option<String>) {
 /// The place of each known column in one worksheet.
 type Places = [usize; ENFORCEMENT_XLSX_WIDTH];
 
-/// The worksheets with the known columns, or the row that has other ones.
+/// The worksheets with the known columns, or the known names that a table does
+/// not have exactly once. Its cells are not kept: a table without a header
+/// starts with the data of a person or a company.
 enum Tables {
     Known(Vec<(String, Places)>),
-    Mismatch(Vec<String>),
+    Mismatch(Vec<&'static str>),
 }
 
 /// Finds every worksheet to read before any row is. A worksheet that has no
@@ -240,53 +242,55 @@ enum Tables {
 /// alone; any other one without the known columns holds the workbook.
 fn find_tables(archive: &ZipArchive, strings: &[String]) -> Result<Tables, EnforcementXlsxError> {
     let mut tables = Vec::new();
-    let mut notes = None;
+    let mut notes = false;
     for path in read_worksheets(archive).map_err(map_xlsx_error)? {
         let mut rows =
             SheetRows::new(archive, &path, strings, MAX_COLUMNS).map_err(map_xlsx_error)?;
         let Some(first) = rows.next().transpose().map_err(map_xlsx_error)? else {
             continue;
         };
-        if let Some(places) = known_places(&first.cells) {
-            tables.push((path, places));
-            continue;
-        }
-        if holds_table(&first.cells)
-            || first
-                .cells
-                .iter()
-                .any(|cell| ENFORCEMENT_XLSX_HEADERS.contains(&cell.as_str()))
-        {
-            return Ok(Tables::Mismatch(first.cells));
+        let unknown = match known_places(&first.cells) {
+            Ok(places) => {
+                tables.push((path, places));
+                continue;
+            }
+            Err(unknown) => unknown,
+        };
+        if unknown.len() < ENFORCEMENT_XLSX_WIDTH || holds_table(&first.cells) {
+            return Ok(Tables::Mismatch(unknown));
         }
         for row in rows {
-            let row = row.map_err(map_xlsx_error)?;
-            if holds_table(&row.cells) {
-                return Ok(Tables::Mismatch(row.cells));
+            if holds_table(&row.map_err(map_xlsx_error)?.cells) {
+                return Ok(Tables::Mismatch(unknown));
             }
         }
-        notes.get_or_insert(first.cells);
+        notes = true;
     }
     match (tables.is_empty(), notes) {
         (false, _) => Ok(Tables::Known(tables)),
-        (true, Some(cells)) => Ok(Tables::Mismatch(cells)),
-        (true, None) => Err(EnforcementXlsxError::Contract(
+        (true, true) => Ok(Tables::Mismatch(ENFORCEMENT_XLSX_HEADERS.to_vec())),
+        (true, false) => Err(EnforcementXlsxError::Contract(
             "the worksheet has no header row".to_string(),
         )),
     }
 }
 
-/// The place of each known column, when all of them are there once.
-fn known_places(cells: &[String]) -> Option<Places> {
+/// The place of each known column, or the ones that are not there exactly once.
+fn known_places(cells: &[String]) -> Result<Places, Vec<&'static str>> {
     let mut places = [0; ENFORCEMENT_XLSX_WIDTH];
+    let mut unknown = Vec::new();
     for (place, name) in places.iter_mut().zip(ENFORCEMENT_XLSX_HEADERS) {
         let mut at = (0..cells.len()).filter(|index| cells[*index] == name);
-        *place = at.next()?;
-        if at.next().is_some() {
-            return None;
+        match (at.next(), at.next()) {
+            (Some(index), None) => *place = index,
+            _ => unknown.push(name),
         }
     }
-    Some(places)
+    if unknown.is_empty() {
+        Ok(places)
+    } else {
+        Err(unknown)
+    }
 }
 
 /// Whether a row is as wide as the known table.
@@ -297,7 +301,7 @@ fn holds_table(cells: &[String]) -> bool {
         .is_some_and(|last| last + 1 >= ENFORCEMENT_XLSX_WIDTH)
 }
 
-fn header_mismatch(file: &str, census: EnforcementCensus, cells: &[String]) -> EnforcementXlsxRun {
+fn header_mismatch(file: &str, census: EnforcementCensus, unknown: &[&str]) -> EnforcementXlsxRun {
     EnforcementXlsxRun {
         state: RunState::Quarantined,
         error_code: "header_mismatch".to_string(),
@@ -308,7 +312,7 @@ fn header_mismatch(file: &str, census: EnforcementCensus, cells: &[String]) -> E
             source: ENFORCEMENT_XLSX_SOURCE,
             row_locator: format!("{file}:header"),
             reason: reason::HEADER_MISMATCH,
-            detail: format!("expected {ENFORCEMENT_XLSX_HEADERS:?}, received {cells:?}"),
+            detail: format!("columns that are not there exactly once: {unknown:?}"),
             source_key: None,
         }],
     }
@@ -356,7 +360,7 @@ where
 
     let tables = match find_tables(&archive, &strings)? {
         Tables::Known(tables) => tables,
-        Tables::Mismatch(cells) => return Ok(header_mismatch(file, census, &cells)),
+        Tables::Mismatch(unknown) => return Ok(header_mismatch(file, census, &unknown)),
     };
     for (path, places) in tables {
         // The number of a row goes on in the next worksheet.
@@ -942,7 +946,11 @@ mod tests {
                 Ok(())
             },
         )
-        .and_then(|run| run.require_rows());
+        .and_then(|run| {
+            // A sheet without a header starts with somebody's data.
+            assert!(!format!("{:?}", run.quarantine).contains("Sintético"));
+            run.require_rows()
+        });
         assert_eq!(emitted, 0);
         assert_eq!(
             refused,
