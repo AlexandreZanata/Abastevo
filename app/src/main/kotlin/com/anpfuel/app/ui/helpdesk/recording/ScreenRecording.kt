@@ -56,6 +56,15 @@ fun interface ScreenRecorderControl {
     fun end(running: Boolean)
 }
 
+/**
+ * The recording that waited for review was attached, discarded or replaced: neither the screens nor
+ * its notification say any more that it waits.
+ */
+internal fun recordingReviewed(context: Context) {
+    ScreenRecordingState.set(ScreenRecordingStatus.Idle)
+    NotificationManagerCompat.from(context).cancel(ScreenRecordingService.READY_NOTIFICATION_ID)
+}
+
 internal const val RECORDING_CHANNEL_ID = "helpdesk-recording"
 
 /** Creating it again never undoes what the person chose for it. */

@@ -243,40 +243,57 @@ internal fun HelpdeskStepBar(
         stringResource(names[current]),
     )
     val mark = markSize(24)
-    Row(
-        modifier.fillMaxWidth().clearAndSetSemantics { if (spoken) contentDescription = reachedStep },
-        horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs),
-    ) {
-        names.forEachIndexed { index, name ->
-            val reached = index <= current
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (dots) {
+    // With large text a name does not fit in a third of the line and would break inside a word.
+    val large = largeText()
+    Column(modifier.fillMaxWidth().clearAndSetSemantics { if (spoken) contentDescription = reachedStep }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs)) {
+            names.forEachIndexed { index, name ->
+                val reached = index <= current
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (dots) {
+                        Box(
+                            Modifier.padding(bottom = 4.dp).size(mark).clip(CircleShape)
+                                .background(if (reached) ink else paper)
+                                .border(1.5.dp, ink, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (index < current) "✓" else "${index + 1}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (reached) MaterialTheme.colorScheme.onPrimary else ink,
+                            )
+                        }
+                    }
                     Box(
-                        Modifier.padding(bottom = 4.dp).size(mark).clip(CircleShape)
+                        Modifier.fillMaxWidth().padding(bottom = 2.dp).height(6.dp).clip(CircleShape)
                             .background(if (reached) ink else paper)
-                            .border(1.5.dp, ink, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                            .border(1.dp, if (reached) ink else outline, CircleShape),
+                    )
+                    if (!large) {
                         Text(
-                            if (index < current) "✓" else "${index + 1}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (reached) MaterialTheme.colorScheme.onPrimary else ink,
+                            stringResource(name),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (index == current) FontWeight.ExtraBold else FontWeight.Medium,
+                            color = if (reached) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
-                Box(
-                    Modifier.fillMaxWidth().padding(bottom = 2.dp).height(6.dp).clip(CircleShape)
-                        .background(if (reached) ink else paper)
-                        .border(1.dp, if (reached) ink else outline, CircleShape),
-                )
-                Text(
-                    stringResource(name),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (index == current) FontWeight.ExtraBold else FontWeight.Medium,
-                    color = if (reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
             }
+        }
+        // Then the step reached is written alone, on the whole line.
+        if (large) {
+            Text(
+                reachedStep,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

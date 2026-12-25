@@ -6,9 +6,11 @@ import androidx.core.app.NotificationManagerCompat
 import com.anpfuel.app.R
 import com.anpfuel.app.di.HelpdeskDeviceModule
 import com.anpfuel.app.ui.helpdesk.recording.RECORDING_CHANNEL_ID
+import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingService
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingState
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingStatus
 import com.anpfuel.app.ui.helpdesk.recording.recordingNoticeShown
+import com.anpfuel.app.ui.helpdesk.recording.recordingReviewed
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -22,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -53,6 +56,16 @@ class HelpdeskRecordingTest {
         assertEquals(ScreenRecordingStatus.Idle, status)
         assertEquals(listOf("/private/screen.mp4"), files.discarded)
         assertEquals(listOf(false), recorder.ended)
+    }
+
+    @Test
+    fun `B-BR-HELP-09 the viewer of a recording stays only while it waits for the review of its draft`() {
+        val path = finished.path
+
+        assertEquals(path, reviewedRecording(finished, HelpdeskTargets.NEW, path))
+        assertNull(reviewedRecording(finished, "another-report", path))
+        assertNull(reviewedRecording(finished, HelpdeskTargets.NEW, null))
+        assertNull(reviewedRecording(ScreenRecordingStatus.Idle, HelpdeskTargets.NEW, path))
     }
 
     @Test
@@ -120,6 +133,24 @@ class HelpdeskRecordingTest {
         assertEquals(ScreenRecordingStatus.Idle, status)
         assertEquals(listOf(true), recorder.ended)
         assertEquals(1, files.cleared)
+    }
+
+    @Test
+    fun `B-BR-HELP-09 a recording attached or discarded takes its ready notification down`() {
+        mockkStatic(NotificationManagerCompat::class)
+        try {
+            val context = mockk<Context>()
+            val notifications = mockk<NotificationManagerCompat>(relaxed = true)
+            every { NotificationManagerCompat.from(context) } returns notifications
+            ScreenRecordingState.set(finished)
+
+            recordingReviewed(context)
+
+            assertEquals(ScreenRecordingStatus.Idle, status)
+            verify(exactly = 1) { notifications.cancel(ScreenRecordingService.READY_NOTIFICATION_ID) }
+        } finally {
+            unmockkStatic(NotificationManagerCompat::class)
+        }
     }
 
     @Test

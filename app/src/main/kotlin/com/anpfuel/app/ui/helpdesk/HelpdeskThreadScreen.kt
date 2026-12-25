@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -140,7 +142,7 @@ fun HelpdeskThreadScreen(
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            Column {
+            HelpdeskBars {
                 when (view) {
                     HelpdeskView.CONVERSA -> ConversationTopBar(state, draft, actions, onNavigateBack)
                     HelpdeskView.PROTOCOLO -> AnpTopAppBar(
@@ -531,53 +533,75 @@ internal fun Timeline(
         if (focus == 0) return@LaunchedEffect
         list.scrollToEnd()
         withFrameNanos {}
+        // On a very low screen the buttons that follow the reply fill the list by themselves, and a
+        // reply that is not there cannot take the focus.
+        if (list.layoutInfo.visibleItemsInfo.none { it.key == "reply" }) {
+            list.scrollToItem((list.layoutInfo.totalItemsCount - 2).coerceAtLeast(0))
+            withFrameNanos {}
+        }
         runCatching { field.requestFocus() }
     }
 
-    Column(modifier) {
-        LazyColumn(
-            state = list,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = AbastevoSpacing.screenGutter, vertical = 10.dp),
-        ) {
-            state.error?.let { error ->
-                item(key = "error") { Column(Modifier.padding(bottom = AbastevoSpacing.md)) { ThreadError(error, actions) } }
-            }
-            item(key = "sheet") { ProtocolSheet(report) }
-            val entries = report.messages.size
-            items(entries, key = { report.messages[it].id }) { index ->
-                TimelineEntry(index, report.messages[index], last = index == entries - 1, actions = actions)
-            }
-            endNote(report.summary.status)?.let { note ->
-                item(key = "note") {
-                    Text(
-                        stringResource(note),
-                        modifier = Modifier.padding(bottom = AbastevoSpacing.sm),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+    val keyboard = WindowInsets.isImeVisible
+    val large = largeText()
+    val buttons: @Composable (Modifier) -> Unit = { place ->
+        ProtocolActions(
+            replying = replying,
+            closing = state.closing,
+            draft = draft,
+            actions = actions,
+            onAnswer = {
+                actions.answer()
+                focus++
+            },
+            modifier = place,
+        )
+    }
+    BoxWithConstraints(modifier) {
+        val pinned = protocolActionsPinned(maxHeight, keyboard, large)
+        Column(Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = AbastevoSpacing.screenGutter, vertical = 10.dp),
+            ) {
+                state.error?.let { error ->
+                    item(key = "error") {
+                        Column(Modifier.padding(bottom = AbastevoSpacing.md)) { ThreadError(error, actions) }
+                    }
+                }
+                item(key = "sheet") { ProtocolSheet(report) }
+                val entries = report.messages.size
+                items(entries, key = { report.messages[it].id }) { index ->
+                    TimelineEntry(index, report.messages[index], last = index == entries - 1, actions = actions)
+                }
+                endNote(report.summary.status)?.let { note ->
+                    item(key = "note") {
+                        Text(
+                            stringResource(note),
+                            modifier = Modifier.padding(bottom = AbastevoSpacing.sm),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                if (replying) {
+                    item(key = "reply") { ReplyForm(draft, attachments, actions, field) }
+                }
+                if (draft.unsentOn(state.closed)) {
+                    item(key = "unsent") { UnsentReply(draft) }
+                }
+                if (!state.closed && !pinned) {
+                    item(key = "actions") { buttons(Modifier.padding(top = AbastevoSpacing.sm)) }
                 }
             }
-            if (replying) {
-                item(key = "reply") { ReplyForm(draft, attachments, actions, field) }
-            }
-            if (draft.unsentOn(state.closed)) {
-                item(key = "unsent") { UnsentReply(draft) }
-            }
-        }
-        if (!state.closed) {
-            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProtocolActions(
-                        replying = replying,
-                        closing = state.closing,
-                        draft = draft,
-                        actions = actions,
-                        onAnswer = {
-                            actions.answer()
-                            focus++
-                        },
-                    )
+            if (!state.closed && pinned) {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        buttons(
+                            Modifier.padding(horizontal = AbastevoSpacing.screenGutter, vertical = AbastevoSpacing.sm),
+                        )
+                    }
                 }
             }
         }
@@ -592,6 +616,7 @@ private fun ProtocolActions(
     draft: HelpdeskDraftState,
     actions: ThreadActions,
     onAnswer: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val close: @Composable (Modifier) -> Unit = { modifier ->
         TextButton(
@@ -614,9 +639,7 @@ private fun ProtocolActions(
         }
     }
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(horizontal = AbastevoSpacing.screenGutter, vertical = AbastevoSpacing.sm),
-    ) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         if (maxWidth < SIDE_BY_SIDE * fontScale) {
             Column(verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs)) {
                 answer(Modifier.fillMaxWidth())
@@ -716,18 +739,20 @@ private fun ReplyForm(
     field: FocusRequester,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm)) {
+        val lines = protocolLines(largeText(), keyboardLeavesNoRoom())
         OutlinedTextField(
             value = draft.body,
             onValueChange = actions.editReply,
             enabled = !draft.sending,
-            minLines = 3,
+            minLines = lines.first,
+            maxLines = lines.last,
             label = { Text(stringResource(R.string.helpdesk_reply)) },
             supportingText = {
                 Text(stringResource(R.string.helpdesk_counter, HelpdeskRules.characters(draft.body), HelpdeskRules.MAX_BODY))
             },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             colors = helpdeskFieldColors(),
-            modifier = Modifier.fillMaxWidth().focusRequester(field).testTag("helpdesk-body"),
+            modifier = Modifier.fillMaxWidth().then(keptInView(draft.body)).focusRequester(field).testTag("helpdesk-body"),
         )
         HelpdeskDraftStrip(attachments, width = 74.dp, height = 96.dp, protocol = true)
         if (draft.preparing) HelpdeskPreparing()

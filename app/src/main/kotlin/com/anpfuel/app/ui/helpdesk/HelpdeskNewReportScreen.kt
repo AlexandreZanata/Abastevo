@@ -101,7 +101,7 @@ fun HelpdeskNewReportScreen(
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            Column {
+            HelpdeskBars {
                 AnpTopAppBar(
                     title = { HelpdeskBarTitle(stringResource(R.string.helpdesk_new)) },
                     onNavigateUp = onNavigateBack,
@@ -258,19 +258,28 @@ internal fun ProtocolForm(
     actions: NewReportActions,
     modifier: Modifier = Modifier,
 ) {
+    val large = largeText()
+    val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier) {
         // The button stays in view while there is room; with the keyboard open it scrolls with the form.
-        val pinned = maxHeight >= 520.dp
+        val pinned = protocolSubmitPinned(maxHeight, large, fontScale)
+        // With the button scrolled along, a reason about a picked file stays by the files and any
+        // other by the button, and either is brought into view.
+        val byFiles = !pinned && draft.problem.isAboutFiles()
+        val reason = broughtIntoView(draft.problem)
         val submit: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiagnosticsText(diagnostics)
-                DraftProblemText(draft, actions.signIn)
-                HelpdeskPrimaryButton(
-                    onClick = actions.send,
-                    enabled = draft.readyToOpen(),
-                    modifier = Modifier.fillMaxWidth().testTag("helpdesk-send"),
-                ) {
-                    Text(stringResource(if (draft.sending) R.string.helpdesk_sending else R.string.helpdesk_open_protocol))
+                // Brought on screen together, so that a failed send can be tried again at once.
+                Column(if (byFiles) Modifier else reason, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!byFiles) DraftProblemText(draft, actions.signIn)
+                    HelpdeskPrimaryButton(
+                        onClick = actions.send,
+                        enabled = draft.readyToOpen(),
+                        modifier = Modifier.fillMaxWidth().testTag("helpdesk-send"),
+                    ) {
+                        Text(stringResource(if (draft.sending) R.string.helpdesk_sending else R.string.helpdesk_open_protocol))
+                    }
                 }
             }
         }
@@ -297,11 +306,13 @@ internal fun ProtocolForm(
                 }
                 item {
                     HelpdeskNumberedStep(2, stringResource(R.string.helpdesk_step_description)) {
+                        val lines = protocolLines(largeText(), keyboardLeavesNoRoom())
                         OutlinedTextField(
                             value = draft.body,
                             onValueChange = actions.editBody,
                             enabled = !draft.sending,
-                            minLines = 3,
+                            minLines = lines.first,
+                            maxLines = lines.last,
                             label = { Text(stringResource(R.string.helpdesk_description)) },
                             supportingText = {
                                 Text(
@@ -314,7 +325,7 @@ internal fun ProtocolForm(
                             },
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                             colors = helpdeskFieldColors(),
-                            modifier = Modifier.fillMaxWidth().testTag("helpdesk-body"),
+                            modifier = Modifier.fillMaxWidth().then(keptInView(draft.body)).testTag("helpdesk-body"),
                         )
                     }
                 }
@@ -332,6 +343,7 @@ internal fun ProtocolForm(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (byFiles) DraftProblemText(draft, actions.signIn, reason)
                     }
                 }
                 if (!pinned) item { Column(Modifier.padding(top = AbastevoSpacing.md)) { submit() } }
@@ -354,7 +366,7 @@ internal fun HelpdeskComposerRow(
     onChange: (String) -> Unit,
     onSend: () -> Unit,
 ) {
-    Column {
+    Column(keptInView(text)) {
         Row(verticalAlignment = Alignment.Bottom) {
             HelpdeskAttachButton(attachments)
             OutlinedTextField(
@@ -362,7 +374,7 @@ internal fun HelpdeskComposerRow(
                 onValueChange = onChange,
                 enabled = !draft.sending,
                 placeholder = { Text(placeholder) },
-                maxLines = if (largeText()) 2 else 3,
+                maxLines = composerLines(largeText(), keyboardLeavesNoRoom()),
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 colors = helpdeskFieldColors(),
@@ -437,7 +449,7 @@ private fun SubjectField(draft: HelpdeskDraftState, onChange: (String) -> Unit, 
         supportingText = count.takeUnless { silent },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         colors = helpdeskFieldColors(),
-        modifier = Modifier.fillMaxWidth().testTag("helpdesk-subject"),
+        modifier = Modifier.fillMaxWidth().then(keptInView(draft.subject)).testTag("helpdesk-subject"),
     )
 }
 
@@ -477,6 +489,9 @@ private fun CategoryGrid(selected: HelpdeskCategory?, enabled: Boolean, onChoose
         }
     }
 }
+
+private fun DraftProblem?.isAboutFiles(): Boolean =
+    this is DraftProblem.Rejected || this == DraftProblem.TooManyFiles || this == DraftProblem.FileRefused
 
 /** Why the draft was not sent; an ended session leads to signing in again. */
 @Composable

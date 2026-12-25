@@ -56,6 +56,7 @@ import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingService
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingState
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingStatus
 import com.anpfuel.app.ui.helpdesk.recording.recordingNoticeShown
+import com.anpfuel.app.ui.helpdesk.recording.recordingReviewed
 import com.anpfuel.app.ui.helpdesk.recording.screenRecorderDeclared
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.domain.helpdesk.HelpdeskFileKind
@@ -78,6 +79,8 @@ internal class HelpdeskAttachments(
     val watch: (String) -> Unit,
     val view: (DraftFile) -> Unit,
     val stop: () -> Unit,
+    /** Drops a recording that waits for review. */
+    val discard: (String) -> Unit,
 ) {
     val canAdd: Boolean get() = !draft.busy && composer.room() > 0
 
@@ -107,11 +110,12 @@ internal fun rememberHelpdeskAttachments(
     val context = LocalContext.current
     val declared = remember(context) { screenRecorderDeclared(context) }
     val status by ScreenRecordingState.status.collectAsStateWithLifecycle()
-    var preview by remember { mutableStateOf<HelpdeskViewing?>(null) }
+    // What is being looked at is kept by its path, so that turning the phone keeps the viewer open.
+    var previewing by rememberSaveable { mutableStateOf<String?>(null) }
+    var watching by rememberSaveable { mutableStateOf<String?>(null) }
     var explaining by rememberSaveable { mutableStateOf(false) }
     var explainingSystem by rememberSaveable { mutableStateOf(false) }
     var blocked by rememberSaveable { mutableStateOf(false) }
-    var watching by remember { mutableStateOf<String?>(null) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(HelpdeskRules.MAX_FILES_PER_MESSAGE),
@@ -141,18 +145,19 @@ internal fun rememberHelpdeskAttachments(
         pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         record = { if (declared) explaining = true else explainingSystem = true },
         watch = { watching = it },
-        view = { preview = HelpdeskViewing(it.attachment.kind, it.attachment.path) },
+        view = { previewing = it.attachment.path },
         stop = { context.startService(ScreenRecordingService.stopIntent(context)) },
+        discard = { discardRecording(context, composer, it) },
     )
 
-    preview?.let { HelpdeskViewerDialog(it, onDismiss = { preview = null }) }
+    viewedDraftFile(draft, previewing)?.let { HelpdeskViewerDialog(it, onDismiss = { previewing = null }) }
     if (explaining) {
         RecordExplanationSheet(
             onStart = {
                 explaining = false
                 // A recording left unreviewed for another draft is replaced.
                 (ScreenRecordingState.status.value as? ScreenRecordingStatus.Finished)
-                    ?.let { discardRecording(composer, it.path) }
+                    ?.let { attachments.discard(it.path) }
                 if (needsNotificationPermission(context)) {
                     permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
@@ -172,19 +177,19 @@ internal fun rememberHelpdeskAttachments(
             onDismiss = { explainingSystem = false },
         )
     }
-    watching?.let { path ->
+    reviewedRecording(status, target, watching)?.let { path ->
         HelpdeskViewerDialog(HelpdeskViewing(HelpdeskFileKind.RECORDING, path), onDismiss = { watching = null }) {
             TextButton(
                 onClick = {
                     watching = null
-                    discardRecording(composer, path)
+                    attachments.discard(path)
                 },
             ) { Text(stringResource(R.string.helpdesk_record_discard)) }
             Button(
                 onClick = {
                     watching = null
                     composer.addRecording(path)
-                    ScreenRecordingState.set(ScreenRecordingStatus.Idle)
+                    recordingReviewed(context)
                 },
                 enabled = attachments.canAdd,
                 modifier = Modifier.testTag("helpdesk-record-attach"),
@@ -193,6 +198,15 @@ internal fun rememberHelpdeskAttachments(
     }
     return attachments
 }
+
+/** The file of the next message at [path], to be shown; nothing once the draft no longer has it. */
+internal fun viewedDraftFile(draft: HelpdeskDraftState, path: String?): HelpdeskViewing? =
+    draft.files.firstOrNull { it.attachment.path == path }
+        ?.let { HelpdeskViewing(it.attachment.kind, it.attachment.path) }
+
+/** The recording at [path] while it still waits for the review of the draft [target]. */
+internal fun reviewedRecording(status: ScreenRecordingStatus, target: String, path: String?): String? =
+    (status as? ScreenRecordingStatus.Finished)?.takeIf { it.target == target && it.path == path }?.path
 
 /** The recording that runs, waits for review or failed. */
 @Composable
@@ -214,7 +228,7 @@ internal fun HelpdeskRecordingNotice(attachments: HelpdeskAttachments) {
                         onClick = { attachments.watch(status.path) },
                         modifier = Modifier.testTag("helpdesk-record-watch"),
                     ) { Text(stringResource(R.string.helpdesk_record_watch)) }
-                    TextButton(onClick = { discardRecording(attachments.composer, status.path) }) {
+                    TextButton(onClick = { attachments.discard(status.path) }) {
                         Text(stringResource(R.string.helpdesk_record_discard))
                     }
                 }
@@ -354,9 +368,9 @@ internal fun HelpdeskAttachButton(attachments: HelpdeskAttachments) {
     }
 }
 
-private fun discardRecording(composer: HelpdeskComposer, path: String) {
+private fun discardRecording(context: Context, composer: HelpdeskComposer, path: String) {
     composer.discard(path)
-    ScreenRecordingState.set(ScreenRecordingStatus.Idle)
+    recordingReviewed(context)
 }
 
 private fun needsNotificationPermission(context: Context): Boolean =
