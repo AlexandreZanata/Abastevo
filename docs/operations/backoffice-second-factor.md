@@ -86,6 +86,11 @@ For a lost authenticator with no recovery codes left, or an enrolment that the
 person did not make. It needs server access, not the server key, removes the
 secret and the recovery codes and ends that person's sessions.
 
+Run it on the server where `abastevo-replica status` answers `"role" : "primary"`.
+The other server has the same command, but its database is a
+[read-only copy](two-servers.md): there the command changes nothing and says to
+run it on the primary server.
+
 ```sh
 kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
   /ops second-factor reset --owner --operator <id> --reason "lost the authenticator"

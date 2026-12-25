@@ -293,6 +293,8 @@ its sealing key.
   sent again, are audited once per person and address in 15 minutes.
 - **BO-68** An operator with server access can reset one person, with a reason.
   The reset ends every session of that person in the same transaction.
+  On the server that only follows the primary database it changes nothing and
+  says to run it on the primary.
   Removing a person deletes their second factor.
 
 At login the code is judged only after a right key: without a code the answer

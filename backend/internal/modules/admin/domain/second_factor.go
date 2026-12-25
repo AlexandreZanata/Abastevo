@@ -45,6 +45,9 @@ var (
 	// ErrKeyRefused is a key typed again that is not the one of the person of
 	// the session.
 	ErrKeyRefused = errors.New("admin: key refused")
+	// ErrReadOnlyCopy is the reset on the server that only follows the primary
+	// database. Its text is all that the operator sees.
+	ErrReadOnlyCopy = errors.New("admin: this server has a read-only copy of the database; run the command on the primary server")
 )
 
 var unpadded = base32.StdEncoding.WithPadding(base32.NoPadding)

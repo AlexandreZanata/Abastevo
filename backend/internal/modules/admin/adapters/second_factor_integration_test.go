@@ -17,6 +17,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type factorHarness struct {
@@ -638,6 +639,26 @@ func TestSecondFactorResetEndsTheSessions(t *testing.T) {
 	}
 	if _, err := h.start(h.owner); !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("a reset session started again: %v", err)
+	}
+}
+
+// B-BR-BO-68: the second server has the same command and a read-only copy, so
+// its refusal says where to run the reset. A standby gives the same SQLSTATE.
+func TestSecondFactorResetOnAReadOnlyCopy(t *testing.T) {
+	h := newFactor(t)
+	h.enrol(h.owner)
+	config := h.pool.Config()
+	config.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	pool, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if removed, err := NewStore(pool).ResetSecondFactor(t.Context(), "", "synthetic reason"); removed || !errors.Is(err, domain.ErrReadOnlyCopy) {
+		t.Fatalf("removed=%v err=%v", removed, err)
+	}
+	if h.state("").State != app.SecondFactorActive || h.audits(auditFactorReset) != 0 {
+		t.Fatal("the refused reset changed something")
 	}
 }
 

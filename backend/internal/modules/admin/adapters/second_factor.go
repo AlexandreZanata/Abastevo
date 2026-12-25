@@ -10,6 +10,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -247,6 +248,11 @@ func (s *Store) ResetSecondFactor(ctx context.Context, member, reason string) (b
 	defer rollback(tx)
 	q := qadmin.New(tx)
 	n, err := q.DeleteSecondFactor(ctx, uid(member))
+	var refusal *pgconn.PgError
+	const readOnly = "25006" // read_only_sql_transaction
+	if errors.As(err, &refusal) && refusal.Code == readOnly {
+		return false, domain.ErrReadOnlyCopy
+	}
 	if err != nil {
 		return false, domain.ErrUnavailable
 	}
