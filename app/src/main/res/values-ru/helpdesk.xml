@@ -48,7 +48,7 @@
     <string name="helpdesk_send">Отправить</string>
     <string name="helpdesk_sending">Отправка</string>
     <string name="helpdesk_refused_unreadable">Не удалось прочитать файл.</string>
-    <string name="helpdesk_refused_not_supported">Принимаются только изображения и видео MP4 (H.264 или HEVC).</string>
+    <string name="helpdesk_refused_not_supported">Принимаются только изображения и видео MP4 (H.264 или HEVC, звук AAC).</string>
     <string name="helpdesk_refused_too_large">Файл слишком большой. Видео — до 20 МБ.</string>
     <string name="helpdesk_refused_too_long">Видео длиннее 90 секунд.</string>
     <string name="helpdesk_server_refused">Файл отклонён. Уберите его и отправьте снова.</string>

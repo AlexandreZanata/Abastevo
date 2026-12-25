@@ -48,7 +48,7 @@
     <string name="helpdesk_send">发送</string>
     <string name="helpdesk_sending">正在发送</string>
     <string name="helpdesk_refused_unreadable">无法读取此文件。</string>
-    <string name="helpdesk_refused_not_supported">仅接受图片和 MP4 视频（H.264 或 HEVC）。</string>
+    <string name="helpdesk_refused_not_supported">仅接受图片和 MP4 视频（H.264 或 HEVC，音频为 AAC）。</string>
     <string name="helpdesk_refused_too_large">文件过大。视频最大 20 MB。</string>
     <string name="helpdesk_refused_too_long">视频超过 90 秒。</string>
     <string name="helpdesk_server_refused">有文件被拒绝。请移除后重新发送。</string>

@@ -48,7 +48,7 @@
     <string name="helpdesk_send">送信</string>
     <string name="helpdesk_sending">送信中</string>
     <string name="helpdesk_refused_unreadable">このファイルを読み込めませんでした。</string>
-    <string name="helpdesk_refused_not_supported">画像とMP4動画（H.264またはHEVC）のみ添付できます。</string>
+    <string name="helpdesk_refused_not_supported">画像とMP4動画（H.264またはHEVC、音声はAAC）のみ添付できます。</string>
     <string name="helpdesk_refused_too_large">ファイルが大きすぎます。動画は20MBまでです。</string>
     <string name="helpdesk_refused_too_long">動画が90秒を超えています。</string>
     <string name="helpdesk_server_refused">ファイルが拒否されました。削除してもう一度送信してください。</string>
