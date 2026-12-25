@@ -704,6 +704,7 @@
       "ios": [
         "AnpFuelShell/LedgerViews",
         "AnpFuelShell/LedgerEntryForms",
+        "AnpFuelShell/RefuelStationViews",
         "AnpFuelShell/LedgerMonthViews",
         "AnpFuelShell/LedgerCoordinator"
       ],
@@ -790,7 +791,12 @@
         "DriverGpsDistance",
         "DriverAccounting"
       ],
-      "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada."
+      "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada.",
+      "reviewed": {
+        "change": "284d688e769e",
+        "as": "pending",
+        "why": "The name of another platform or service: Android takes a typed one, the iPhone stores only Other"
+      }
     },
     "profile": {
       "android": [
@@ -2639,6 +2645,13 @@
       "texts": [
         "driver_hub_*"
       ]
+    },
+    {
+      "unit": "driver-work",
+      "state": "pending",
+      "what": "The name of another platform or service: Android takes a typed one, the iPhone stores only Other",
+      "risk": "low",
+      "since": "3691028cf"
     },
     {
       "unit": "account",

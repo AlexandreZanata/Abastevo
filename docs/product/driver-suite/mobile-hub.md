@@ -57,6 +57,11 @@ keyboard may offer only the dot. A sign is never dropped in silence:
   groups, a sign, an exponent and values above R$ 10 billion or 10 million km
   are refused with a message.
 
+The platform, the ownership, the basis of a distance, the period of a goal and
+the kind of a service are chosen in words; the stored codes stay the same and
+never reach the driver. Android also takes the name of another platform or
+service, and shows a text typed before there were choices as it was typed.
+
 Every maintenance plan has its own button to record a service. A reading that is
 not a number is refused instead of replaced by the previous one. Unknown empty
 km show a dash.

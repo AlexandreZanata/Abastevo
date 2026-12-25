@@ -5,9 +5,11 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -374,4 +376,24 @@ class DriverWorkScreenRoomTest {
         assertEquals(row, runBlocking { store.findShift("owner-a", "android", row.shiftId) })
     }
 
+    @Test fun choicesAreMadeAndReadInWordsAndStoredAsTheirCodes() {
+        val vm = model()
+        render(vm)
+        compose.onNodeWithText("Alugado").performScrollTo().performClick()
+        compose.onNodeWithText("Salvar configuração").performScrollTo().performClick()
+        waitFor(vm) { it.cost?.ownership == "LEASED" }
+        compose.onNodeWithText("Semanal").performScrollTo().performClick()
+        compose.onNodeWithText("Meta (R$)").performScrollTo().performTextInput("500")
+        compose.onNodeWithText("Salvar meta").performScrollTo().performClick()
+        waitFor(vm) { it.goals.singleOrNull()?.period == "WEEKLY" }
+        compose.onNodeWithText("Semanal: R$ 500,00", substring = true).performScrollTo()
+        compose.onNodeWithText("Pneus").performScrollTo().performClick()
+        compose.onNodeWithText("Intervalo (km)").performScrollTo().performTextInput("10000")
+        compose.onNodeWithText("Salvar plano").performScrollTo().performClick()
+        waitFor(vm) { it.maintenance.singleOrNull()?.kind == "TIRES" }
+        compose.onNodeWithText("Pneus: próximo", substring = true).performScrollTo()
+        listOf("OWNED", "LEASED", "ODOMETER", "GPS_ESTIMATE", "DAILY", "WEEKLY", "OIL", "TIRES", "UBER").forEach { code ->
+            compose.onAllNodesWithText(code, substring = true).assertCountEquals(0)
+        }
+    }
 }
