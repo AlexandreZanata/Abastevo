@@ -101,6 +101,61 @@ func TestDisputePendingThenLostRevokesMatchedGrant(t *testing.T) {
 	}
 }
 
+// movedDispute is a store where another worker moves the dispute between the read
+// and the write of this one, as happens while two releases run side by side.
+type movedDispute struct {
+	*payadapters.Store
+	to paydomain.DisputeState
+}
+
+func (s *movedDispute) UpdateDisputeState(ctx context.Context, id string, previous, next paydomain.DisputeState, at time.Time) (app.DisputeRecord, error) {
+	if s.to != "" {
+		if _, err := s.Store.UpdateDisputeState(ctx, id, previous, s.to, at); err != nil {
+			return app.DisputeRecord{}, err
+		}
+		s.to = ""
+	}
+	return s.Store.UpdateDisputeState(ctx, id, previous, next, at)
+}
+
+// The loss reaches a dispute that another worker moved at the same moment, and
+// the event is not reported as a conflict.
+func TestDisputeLostWhileAnotherWorkerMovesTheDispute(t *testing.T) {
+	for _, moved := range []struct{ other, stored paydomain.DisputeState }{
+		{paydomain.DisputeUnderReview, paydomain.DisputeLost},
+		{paydomain.DisputeLost, paydomain.DisputeLost},
+		{paydomain.DisputeWon, paydomain.DisputeWon},
+	} {
+		t.Run(string(moved.other), func(t *testing.T) {
+			pool := freshCheckoutDB(t)
+			store := payadapters.NewStore(pool)
+			owner := seedCheckoutOwner(t, pool)
+			refundGrant(t, pool, store, owner, "pay_dispute_moved")
+			observe := func(service app.DisputeStore, eventID string, state paydomain.DisputeState) {
+				t.Helper()
+				event := disputeInbox(t, store, eventID, "PAYMENT_CHARGEBACK_DISPUTE", "payment", "pay_dispute_moved")
+				err := (&app.DisputeService{Store: service, Asaas: &fakeDisputeVerifier{fact: app.DisputeFact{
+					Provider: paydomain.ProviderAsaas, Environment: paydomain.EnvironmentTest,
+					Merchant: refundMerchant, RemoteDisputeID: "cb_moved_1", RemotePaymentID: "pay_dispute_moved",
+					Amount: paydomain.BRL(1234), State: state, OpenedAt: time.Now().UTC(), LastEventAt: time.Now().UTC(),
+				}}}).Process(context.Background(), event)
+				if err != nil {
+					t.Fatal(eventID, err)
+				}
+			}
+			observe(store, "evt_dispute_moved_open", paydomain.DisputePending)
+			observe(&movedDispute{store, moved.other}, "evt_dispute_moved_lost", paydomain.DisputeLost)
+			if countRows(t, pool, "SELECT count(*) FROM payment_disputes WHERE state='"+string(moved.stored)+"'") != 1 {
+				t.Fatalf("the dispute is not %s", moved.stored)
+			}
+			if countRows(t, pool, "SELECT count(*) FROM payment_inbox WHERE event_id='evt_dispute_moved_lost' AND state='PROCESSED'") != 1 {
+				t.Fatal("the event was not processed")
+			}
+			requireAccess(t, pool, owner, moved.stored != paydomain.DisputeLost)
+		})
+	}
+}
+
 // A dispute known only by its charge keeps that reference in the hold.
 func TestDisputeUnmatchedChargeKeepsItsReference(t *testing.T) {
 	pool := freshCheckoutDB(t)

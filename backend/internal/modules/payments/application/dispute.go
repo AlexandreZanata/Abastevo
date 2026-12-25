@@ -109,11 +109,8 @@ func (s *DisputeService) Process(ctx context.Context, event InboxRecord) error {
 		}
 		return s.conflict(ctx, event, err)
 	}
-	if replayed && record.State != fact.State {
-		if !domain.DisputeTransitionAllowed(record.State, fact.State) {
-			return s.markProcessed(ctx, event)
-		}
-		if _, err := s.Store.UpdateDisputeState(ctx, record.ID, record.State, fact.State, s.now()); err != nil {
+	if replayed {
+		if err := s.advance(ctx, record, fact.State); err != nil {
 			if errors.Is(err, domain.ErrUnavailable) || errors.Is(err, ErrAmbiguous) || errors.Is(err, ErrProviderUnauthorized) {
 				return err
 			}
@@ -121,6 +118,28 @@ func (s *DisputeService) Process(ctx context.Context, event InboxRecord) error {
 		}
 	}
 	return s.markProcessed(ctx, event)
+}
+
+// advance moves a stored dispute to the state that the provider reports, when
+// its current state allows it. Two workers can serve the inbox while a release
+// rolls out: when the other one moved the dispute first, the decision is taken
+// again from the state it left. States only move forward, so this ends.
+func (s *DisputeService) advance(ctx context.Context, stored DisputeRecord, reported domain.DisputeState) error {
+	for stored.State != reported && domain.DisputeTransitionAllowed(stored.State, reported) {
+		_, err := s.Store.UpdateDisputeState(ctx, stored.ID, stored.State, reported, s.now())
+		if !errors.Is(err, domain.ErrConflict) {
+			return err
+		}
+		current, found, readErr := s.Store.GetDisputeByRemote(ctx, stored.Provider, stored.Environment, stored.Merchant, stored.RemoteDisputeID)
+		if readErr != nil {
+			return readErr
+		}
+		if !found || current.State == stored.State {
+			return err
+		}
+		stored = current
+	}
+	return nil
 }
 
 func (s *DisputeService) recordUnmatched(ctx context.Context, event InboxRecord, fact DisputeFact) error {
