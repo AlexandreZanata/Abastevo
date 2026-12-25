@@ -381,7 +381,9 @@ pub fn read_part(archive: &ZipArchive, path: &str) -> Result<Vec<u8>, XlsxError>
 
 #[cfg(test)]
 mod tests {
-    use super::{column_index, read_shared_strings, read_workbook, SheetRows};
+    use super::{
+        column_index, read_shared_strings, read_workbook, read_worksheets, SheetRows, XlsxError,
+    };
     use crate::zip::ZipArchive;
 
     const WORKBOOK: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -414,6 +416,41 @@ mod tests {
         assert!(!workbook.date1904);
         assert_eq!(workbook.sheet_name, "v_dados_abertos_dfs");
         assert_eq!(workbook.sheet_path, "xl/worksheets/sheet1.xml");
+    }
+
+    #[test]
+    fn worksheets_keep_their_order_and_leave_charts_out() {
+        let open = |more: usize| {
+            let names: String = (2..2 + more)
+                .map(|n| format!("<sheet name=\"s{n}\" sheetId=\"{n}\" r:id=\"rId{n}\"/>"))
+                .collect();
+            let targets: String = (2..2 + more)
+                .map(|n| {
+                    let folder = if n == 2 { "chartsheets" } else { "worksheets" };
+                    format!("<Relationship Id=\"rId{n}\" Target=\"{folder}/sheet{n}.xml\"/>")
+                })
+                .collect();
+            let workbook = WORKBOOK.replace("</sheets>", &format!("{names}</sheets>"));
+            let rels = RELS.replace("</Relationships>", &format!("{targets}</Relationships>"));
+            let members: [(&str, &[u8]); 2] = [
+                ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+                ("xl/workbook.xml", workbook.as_bytes()),
+            ];
+            ZipArchive::open(
+                crate::zip::tests::stored_archive(&members),
+                Default::default(),
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            read_worksheets(&open(2)).unwrap(),
+            ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet3.xml"]
+        );
+        assert_eq!(read_worksheets(&open(31)).unwrap().len(), 31);
+        assert_eq!(
+            read_worksheets(&open(32)).unwrap_err(),
+            XlsxError::ProfileRefused
+        );
     }
 
     #[test]
