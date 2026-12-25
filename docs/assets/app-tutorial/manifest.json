@@ -2128,7 +2128,8 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt"
           ],
           "context": {
             "city": "sorriso-mt",
