@@ -8,6 +8,11 @@ import (
 	"strings"
 )
 
+const (
+	keyDataVerifier     = "ANPFUEL_DATA_KEY_VERIFIER_SECRET"
+	keyDataVerifierNext = "ANPFUEL_DATA_KEY_VERIFIER_SECRET_NEXT"
+)
+
 // CommercialAPIConfig configures the self-service Abastevo Commercial Data API
 // (ADR-030). All switches default off; verifier secrets are strictly separate
 // from ANPFUEL_CURSOR_SECRET (EMP-DATA-002). Billing follows Revendas'
@@ -109,7 +114,7 @@ func loadCommercialAPI(getenv func(string) (string, bool), env Environment) (Com
 	}
 	c.PortalOrigin = parsedOrigin.Scheme + "://" + parsedOrigin.Host
 
-	verifierRaw, _ := getenv("ANPFUEL_DATA_KEY_VERIFIER_SECRET")
+	verifierRaw, _ := getenv(keyDataVerifier)
 	verifierRaw = strings.TrimSpace(verifierRaw)
 	if verifierRaw != "" {
 		if len(verifierRaw) < 32 {
@@ -117,7 +122,7 @@ func loadCommercialAPI(getenv func(string) (string, bool), env Environment) (Com
 		}
 		c.VerifierSecret = []byte(verifierRaw)
 	}
-	verifierNextRaw, _ := getenv("ANPFUEL_DATA_KEY_VERIFIER_SECRET_NEXT")
+	verifierNextRaw, _ := getenv(keyDataVerifierNext)
 	verifierNextRaw = strings.TrimSpace(verifierNextRaw)
 	if verifierNextRaw != "" {
 		if len(verifierNextRaw) < 32 {

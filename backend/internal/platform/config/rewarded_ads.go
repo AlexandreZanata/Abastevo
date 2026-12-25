@@ -37,7 +37,7 @@ type RewardedAdsConfig struct {
 	Issues        []string
 }
 
-func loadRewardedAds(getenv func(string) (string, bool)) RewardedAdsConfig {
+func loadRewardedAds(getenv func(string) (string, bool), env Environment) RewardedAdsConfig {
 	cfg := RewardedAdsConfig{RewardMinutes: 360, DailyLimit: 4, BankDays: 7, KeysURL: defaultAdsKeysURL}
 	text := func(key string) string {
 		raw, _ := getenv(key)
@@ -62,9 +62,13 @@ func loadRewardedAds(getenv func(string) (string, bool)) RewardedAdsConfig {
 		cfg.Issues = append(cfg.Issues, keyAdsRewardMinutes+" exceeds "+keyAdsBankDays)
 	}
 	if raw := text(keyAdsKeysURL); raw != "" {
-		if !keysURLAllowed(raw) {
+		switch {
+		case env != EnvDevelopment && raw != defaultAdsKeysURL:
+			// These keys decide which rewards are real.
+			cfg.Issues = append(cfg.Issues, keyAdsKeysURL+" can change only in development")
+		case !keysURLAllowed(raw):
 			cfg.Issues = append(cfg.Issues, keyAdsKeysURL+" must be https or loopback http")
-		} else {
+		default:
 			cfg.KeysURL = raw
 		}
 	}

@@ -214,6 +214,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	for _, reused := range cfg.ReusedSecrets() {
+		logger.Warn(context.Background(), "config.secret-reused", "a secret serves two purposes", slog.String("issue", reused))
+	}
 	router := httpserver.NewRouter(logger)
 	// Private service metrics (P08-T05): bounded request counters by
 	// method, route template and status class. The exposition stays on

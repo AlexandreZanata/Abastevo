@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -22,29 +23,32 @@ type AlertEvent struct {
 	ReferenceKey string
 }
 
-// EvaluateAlerts detects 80%/100% quota thresholds, expiring keys (14d/3d/1d)
-// and newly published ANP revisions idempotently across active workspaces.
-func EvaluateAlerts(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]AlertEvent, error) {
-	if pool == nil {
+// EvaluateAlerts records the quota notices (80% and 100%) of the plan and
+// period in force and the notices of expiring keys (14d/3d/1d), each once, and
+// returns the new ones. Nothing schedules it yet.
+func (s *Store) EvaluateAlerts(ctx context.Context) ([]AlertEvent, error) {
+	if s.Pool == nil {
 		return nil, ErrUnavailable
 	}
-	utc := now.UTC()
-	rows, err := pool.Query(ctx, `
-		SELECT w.id, w.account_id, w.term_start, COALESCE(sum(b.calls), 0)::bigint,
-		       COALESCE(p.monthly_calls, 1000)::bigint
-		FROM commercial_api_workspaces w
-		LEFT JOIN commercial_api_plans p ON p.plan_code = COALESCE(
-			CASE WHEN w.pilot_until IS NOT NULL AND w.pilot_until > $1 THEN w.pilot_plan_code END,
-			'developer'
-		)
-		LEFT JOIN commercial_api_usage_buckets b ON b.workspace_id = w.id AND b.term_start = w.term_start
-		WHERE w.state = 'ACTIVE'
-		GROUP BY w.id, w.account_id, w.term_start, p.monthly_calls
-	`, utc)
+	utc := s.now()
+	rows, err := s.Pool.Query(ctx, `
+		SELECT id, account_id, term_start, term_end, pilot_plan_code, pilot_until
+		FROM commercial_api_workspaces
+		WHERE state = 'ACTIVE'
+	`)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
-	defer rows.Close()
+	type workspace struct {
+		ID, Account pgtype.UUID
+		Start, End  time.Time
+		PilotCode   pgtype.Text
+		PilotUntil  pgtype.Timestamptz
+	}
+	workspaces, err := pgx.CollectRows(rows, pgx.RowToStructByPos[workspace])
+	if err != nil {
+		return nil, ErrUnavailable
+	}
 
 	var emitted []AlertEvent
 	type candidate struct {
@@ -53,25 +57,29 @@ func EvaluateAlerts(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]A
 		kind, ref   string
 	}
 	var cands []candidate
-	for rows.Next() {
-		var wsID, accID pgtype.UUID
-		var termStart time.Time
-		var used, limit int64
-		if err := rows.Scan(&wsID, &accID, &termStart, &used, &limit); err != nil {
+	for _, w := range workspaces {
+		// The quota itself reads the plan and its period the same way.
+		plan, termStart, _, err := s.resolveEffectivePlan(ctx, s.Pool, w.ID.String(), w.Start, w.End, w.PilotCode, w.PilotUntil)
+		if err != nil {
+			return nil, err
+		}
+		var used int64
+		if err := s.Pool.QueryRow(ctx, `
+			SELECT COALESCE(sum(calls), 0)::bigint
+			FROM commercial_api_usage_buckets
+			WHERE workspace_id = $1 AND term_start = $2
+		`, w.ID, termStart).Scan(&used); err != nil {
 			return nil, ErrUnavailable
 		}
-		if limit > 0 && used*100 >= limit*80 {
-			cands = append(cands, candidate{wsID: wsID, accID: accID, termStart: termStart, kind: "quota_80", ref: termStart.Format("2006-01")})
+		if used*100 >= plan.MonthlyCalls*80 {
+			cands = append(cands, candidate{wsID: w.ID, accID: w.Account, termStart: termStart, kind: "quota_80", ref: termStart.Format("2006-01")})
 		}
-		if limit > 0 && used >= limit {
-			cands = append(cands, candidate{wsID: wsID, accID: accID, termStart: termStart, kind: "quota_100", ref: termStart.Format("2006-01")})
+		if used >= plan.MonthlyCalls {
+			cands = append(cands, candidate{wsID: w.ID, accID: w.Account, termStart: termStart, kind: "quota_100", ref: termStart.Format("2006-01")})
 		}
-	}
-	if rows.Err() != nil {
-		return nil, ErrUnavailable
 	}
 
-	kRows, err := pool.Query(ctx, `
+	kRows, err := s.Pool.Query(ctx, `
 		SELECT k.id, k.workspace_id, w.account_id, w.term_start, k.expires_at
 		FROM commercial_api_keys k
 		JOIN commercial_api_workspaces w ON w.id = k.workspace_id
@@ -97,7 +105,7 @@ func EvaluateAlerts(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]A
 	}
 
 	for _, c := range cands {
-		tag, err := pool.Exec(ctx, `
+		tag, err := s.Pool.Exec(ctx, `
 			INSERT INTO commercial_api_alerts (workspace_id, term_start, kind, reference_key)
 			VALUES ($1, $2, $3, $4)
 			ON CONFLICT (workspace_id, term_start, kind, reference_key) DO NOTHING

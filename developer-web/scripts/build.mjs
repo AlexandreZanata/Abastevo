@@ -401,7 +401,7 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
 
         <section id="rotacao">
           <h2>How-to: rotacionar chaves sem downtime</h2>
-          <p>Ao rotacionar uma chave com janela de overlap (1 a 168 horas), a chave antiga e a nova funcionam simultaneamente compartilhando o mesmo <code>family_id</code> (orçamento de rate limit). Atualize seu serviço, confirme tráfego na nova e deixe o overlap expirar (ou revogue manualmente).</p>
+          <p>Ao rotacionar uma chave com janela de overlap (1 a 168 horas), a chave antiga e a nova funcionam simultaneamente compartilhando o mesmo <code>family_id</code> (orçamento de rate limit). Atualize seu serviço, confirme tráfego na nova e deixe o overlap expirar (ou revogue manualmente). Cada chave tem uma troca por vez: enquanto a antiga ainda funcionar, uma nova rotação responde <code>409 developer.conflict</code>; para trocar de novo antes do fim do overlap, revogue a antiga.</p>
         </section>
 
         <section id="delta">

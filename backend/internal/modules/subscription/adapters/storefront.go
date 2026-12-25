@@ -31,6 +31,8 @@ type AppStoreChannel struct {
 	PrivateKeyPEM             []byte
 	Products                  []string
 	SandboxFallback           bool
+	// TestAccounts are the accounts that may use the sandbox fallback.
+	TestAccounts map[string]struct{}
 }
 
 // StoreChannels configures the in-app store channels. Nil channels stay off.
@@ -107,7 +109,7 @@ func NewStorefront(store *Store, channels StoreChannels, clock func() time.Time)
 			result.Services = append(result.Services, &app.Service{
 				Store: store, Provider: client, Tokens: tokens, AccountBinding: binding, Clock: clock,
 				Environment: environment, PackageName: channels.AppStore.BundleID, StoreName: domain.ProviderAppStore,
-				Catalog: catalog, ManagementURL: appStoreManagementURL,
+				Catalog: catalog, ManagementURL: appStoreManagementURL, SandboxAccounts: channels.AppStore.TestAccounts,
 			})
 			result.AppStore = client
 		}
