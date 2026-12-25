@@ -5741,7 +5741,7 @@ paths:
           example: d6c74c23-63db-4c24-a2e5-408cb23bad27
       requestBody:
         required: true
-        description: Helpfulness vote bound to the immutable decision sequence; the voter derives from proof and must differ from the author. Never validates a price.
+        description: Helpfulness vote bound to the immutable decision sequence; the voter derives from proof and must differ from the author. Never validates a price. client_submission_id repeats the same live vote only; any other use of it is a conflict.
         content:
           application/json:
             schema:

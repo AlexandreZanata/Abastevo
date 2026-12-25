@@ -58,10 +58,13 @@ func (f *fakeHelpfulnessStore) CastVote(_ context.Context, rec domain.StoredVote
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.casts++
-	if key, ok := f.bySub[rec.ContributorRef+"|"+rec.ClientSubmissionID]; ok {
-		return f.votes[key], false, nil
-	}
 	key := helpfulKey(rec.ContributorRef, rec.ObservationID, rec.DecisionSequence)
+	if used, ok := f.bySub[rec.ContributorRef+"|"+rec.ClientSubmissionID]; ok {
+		if vote, live := f.votes[used]; live && used == key && vote.Choice == rec.Choice {
+			return vote, false, nil
+		}
+		return domain.StoredVote{}, false, ErrConflict
+	}
 	if existing, ok := f.votes[key]; ok {
 		existing.Choice = rec.Choice
 		f.votes[key] = existing
