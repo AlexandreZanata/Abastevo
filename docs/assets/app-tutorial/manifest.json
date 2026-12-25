@@ -1569,8 +1569,10 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumStoreComponents.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumHeroParts.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumPresentation.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumScreen.kt",

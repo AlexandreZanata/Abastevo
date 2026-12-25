@@ -1301,6 +1301,9 @@
     <string name="driver_hub_open_premium">Premiumの選択肢を見る</string>
     <string name="driver_hub_first_vehicle_title">まず車両を登録しましょう</string>
     <string name="driver_hub_first_vehicle_body">車両を登録すると、記録と実際の月次指標を表示できます。</string>
+    <string name="driver_hub_free_vehicle_title">1台目の車両は無料です</string>
+    <string name="driver_hub_free_vehicle_body">支出を記録して、月ごとの合計を確認できます。</string>
+    <string name="driver_hub_premium_vehicles">この端末で最大3台の車両を管理できます。</string>
     <string name="driver_hub_add_vehicle">車両を開く</string>
     <string name="driver_hub_current_vehicle">使用中の車両</string>
     <string name="driver_hub_register_group">支出を記録</string>

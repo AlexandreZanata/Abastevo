@@ -1301,6 +1301,9 @@
     <string name="driver_hub_open_premium">Premium-Optionen ansehen</string>
     <string name="driver_hub_first_vehicle_title">Beginnen Sie mit Ihrem Fahrzeug</string>
     <string name="driver_hub_first_vehicle_body">Registrieren Sie ein Fahrzeug, um Einträge und tatsächliche Monatskennzahlen zu öffnen.</string>
+    <string name="driver_hub_free_vehicle_title">Dein erstes Fahrzeug ist kostenlos</string>
+    <string name="driver_hub_free_vehicle_body">Erfasse Ausgaben und sieh deine monatlichen Summen.</string>
+    <string name="driver_hub_premium_vehicles">Verfolge bis zu 3 Fahrzeuge auf diesem Gerät.</string>
     <string name="driver_hub_add_vehicle">Fahrzeuge öffnen</string>
     <string name="driver_hub_current_vehicle">Aktuelles Fahrzeug</string>
     <string name="driver_hub_register_group">Ausgaben erfassen</string>

@@ -20367,7 +20367,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir veículos"
+            "value": "Acessar veículos"
           }
         },
         "es": {
@@ -185494,13 +185494,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Know what the trip will cost"
+            "value": "Estimate your total trip cost"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saiba quanto a viagem vai custar"
+            "value": "Saiba quanto sua viagem vai custar"
           }
         },
         "es": {

@@ -36,8 +36,15 @@ Date: 2026-10-26. B-BR-DRV-01/20. Freeze before behavior.
 - With no vehicle, the hub explains the vehicle-first path and opens the real
   vehicle form/list. With a vehicle, it opens real ledger entries and monthly
   indicators/export.
-- Loading uses the shared loading state; vehicle/status failures show actionable
-  retry/error copy. No placeholder success is shown.
+- With no vehicle and no verified subscription (inactive, signed out, offline or
+  unavailable), the Android hub leads with what is free: "the first vehicle is
+  free" and the way to the vehicles, then the trip calculator row with a lock
+  (the calculator needs a verified Premium), then a compact Premium card with
+  the access state and its one action (Premium options, sign-in or retry), then
+  the retained-data and reputation notes. The whole Premium card is the action.
+  A vehicle or a verified subscription brings back the usual hub.
+- Loading shows a skeleton in the shape of that page; vehicle/status failures
+  show actionable retry/error copy. No placeholder success is shown.
 - Shift control is not implemented in this phase (DRV-18); the hub does not
   render a fake shift action. This is an explicit scope boundary, not an
   acceptance claim for shift forms.
