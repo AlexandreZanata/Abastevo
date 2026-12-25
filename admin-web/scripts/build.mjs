@@ -172,6 +172,7 @@ export function build(options = {}) {
       { srcRel: 'app/index.html', destRel: 'usage/index.html' },
       { srcRel: 'app/index.html', destRel: 'pilots/index.html' },
       { srcRel: 'app/index.html', destRel: 'coins/index.html' },
+      { srcRel: 'app/index.html', destRel: 'defense/index.html' },
       { srcRel: 'app/index.html', destRel: 'moderation/index.html' },
       { srcRel: 'app/index.html', destRel: 'team/index.html' },
       { srcRel: 'app/index.html', destRel: 'indicators/index.html' },

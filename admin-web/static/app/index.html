@@ -792,6 +792,95 @@
         <p>O programa está <strong id="coins-enabled">—</strong> neste servidor. Isto é só informação: a chave fica na configuração do servidor. Com o programa desligado, as visitas já feitas continuam esperando uma decisão.</p>
       </section>
     </div>
+    <div class="admin-view admin-grid" id="view-defense" data-tabs hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title">Defesa</h1>
+        <p class="lp-lead">Veja se alguém está atacando o servidor, o que a defesa fez e escolha o que ela pode fazer.</p>
+      </div>
+      <section class="admin-card defense-now" aria-labelledby="defense-now-title" data-tab="*">
+        <h2 class="portal-sr" id="defense-now-title" data-find="off">Situação agora</h2>
+        <div class="defense-line"><strong class="portal-chip" id="defense-state" role="status"></strong><p id="defense-summary"></p></div>
+        <div class="admin-actions">
+          <button class="btn-dark" id="defense-stop" type="button" data-quick="3" data-find="desligar emergência bloqueio errado">Parar tudo</button>
+          <button class="admin-secondary" id="defense-refresh" type="button">Atualizar</button>
+          <span id="defense-read"></span>
+        </div>
+        <p id="defense-status" role="status"></p>
+        <p id="defense-error" class="error" role="alert"></p>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-open-title" data-tab="Agora">
+        <h2 id="defense-open-title">Incidentes abertos</h2>
+        <p id="defense-open-note"></p>
+        <ul class="admin-list" id="defense-open"></ul>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-hour-title">
+        <h2 id="defense-hour-title" data-find="gráfico movimento acessos pedidos por minuto">Última hora</h2>
+        <dl class="indicators-metrics">
+          <div><dt>Pedidos</dt><dd id="defense-requests">—</dd><dd>Recebidos pela API</dd></div>
+          <div><dt>Desacelerados</dt><dd id="defense-slowed">—</dd><dd>Segurados pela defesa</dd></div>
+          <div><dt>Pedidos recusados</dt><dd id="defense-refused">—</dd><dd>Chaves erradas, envios recusados e endereços que não existem</dd></div>
+          <div><dt>Erros</dt><dd id="defense-failed">—</dd><dd>Falhas do próprio servidor</dd></div>
+        </dl>
+        <div class="indicators-chart" id="defense-chart" aria-hidden="true"></div>
+        <div class="indicators-bounds"><span id="defense-start"></span><strong id="defense-peak"></strong><span id="defense-end"></span></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-servers-title">
+        <h2 id="defense-servers-title">Servidores</h2>
+        <ul class="admin-list" id="defense-servers"></ul>
+        <p>Esta tela não vê as páginas do site, o que a Cloudflare barra antes, nem uma invasão já feita no servidor. Para isso existem a Cloudflare e o guia de incidentes.</p>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-modes-title" data-tab="Modo" data-find="ligar desligar observar sugerir agir automático">
+        <h2 id="defense-modes-title">O que a defesa pode fazer</h2>
+        <p id="defense-changed"></p>
+        <div class="admin-form">
+          <label class="admin-control" for="defense-reason">
+            Motivo da mudança (pode ficar em branco)
+            <input id="defense-reason" type="text" maxlength="500" autocomplete="off">
+          </label>
+        </div>
+        <ul class="admin-list" id="defense-modes"></ul>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-peaks-title">
+        <h2 id="defense-peaks-title" data-find="regra limite sensibilidade alarme falso">Quão perto do limite cada regra chegou</h2>
+        <p>Nas últimas 24 horas. Se o movimento comum chega perto de 100%, a regra está sensível demais para agir.</p>
+        <dl class="admin-facts defense-peaks" id="defense-peaks"></dl>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-incidents-title" data-tab="Incidentes" data-find="histórico ataque suspeito">
+        <h2 id="defense-incidents-title">Todos os incidentes</h2>
+        <p id="defense-tally"></p>
+        <p id="defense-incidents-status" role="status"></p>
+        <p id="defense-incidents-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="defense-incidents-list"></ul>
+        <button class="admin-secondary" id="defense-incidents-more" type="button" hidden>Carregar mais</button>
+      </section>
+      <section class="admin-card admin-detail" id="defense-detail" aria-labelledby="defense-detail-title" hidden>
+        <h2 id="defense-detail-title" tabindex="-1">Incidente</h2>
+        <div class="admin-case" id="defense-case"></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-holds-title" data-tab="Medidas em vigor" data-find="desbloquear liberar bloqueado lento">
+        <h2 id="defense-holds-title">Conexões mais lentas agora</h2>
+        <p id="defense-holds-status"></p>
+        <ul class="admin-list" id="defense-holds"></ul>
+        <div class="admin-actions"><button class="admin-secondary" id="defense-release-all" type="button">Liberar todas</button></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-ai-title" data-tab="IA e avisos" data-find="inteligência artificial opencode modelo gasto dólar custo provedor">
+        <h2 id="defense-ai-title">Palpites da IA</h2>
+        <p id="defense-ai-state"></p>
+        <p>A IA só sugere a causa. Ela recebe totais, horários e estados aproximados, nunca endereço, conta ou texto, e não comanda nada.</p>
+        <ul class="admin-list" id="defense-providers"></ul>
+        <p id="defense-ai-note"></p>
+        <div class="admin-actions"><button class="admin-secondary" id="defense-ai-switch" type="button">Ligar os palpites automáticos</button><button class="admin-secondary" id="defense-test-ai" type="button">Testar a IA</button></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-notices-title">
+        <h2 id="defense-notices-title" data-find="celular alerta ntfy notificação">Avisos no celular</h2>
+        <p id="defense-notices"></p>
+        <div class="admin-actions"><button class="admin-secondary" id="defense-test-notice" type="button">Enviar aviso de teste</button></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-orders-title">
+        <h2 id="defense-orders-title">Pedidos recentes</h2>
+        <ul class="admin-trail" id="defense-orders"></ul>
+      </section>
+    </div>
     <div class="admin-view admin-grid" id="view-team" data-tabs hidden>
       <div class="admin-view-heading">
         <h1 class="lp-title">Equipe</h1>

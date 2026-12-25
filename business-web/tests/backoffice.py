@@ -4,25 +4,31 @@ who moderates a report and decides a station request with its document. A
 reviewer of Abastevo Coins compares the photos of visits with their prices. In
 a second run, with Abastevo Empresas on, the owner suspends a company and
 reactivates it. In a third one, with the forum on, the owner writes posts and
-schedules them.
+schedules them. In the last one, with the active defence allowed, a flood on
+loopback is observed, slowed and released, and the owner stops everything.
 
 Uses the real API, a disposable PostGIS and a disposable loopback S3 (the
 ANPFUEL_TEST_STORAGE_* values). Build business-web and admin-web first.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 import re
 from pathlib import Path
 import secrets
+import ssl
 import subprocess
 import tempfile
+import time
+import urllib.error
+import urllib.request
 
 import psycopg
 from playwright.sync_api import expect, sync_playwright
 
-from browser import disposable_database, run
+from browser import ROOT, disposable_database, run
 
 SCREENSHOTS = None
 PDF = b"%PDF-1.4\n" + b"documento sintetico\n" * 2000 + b"%%EOF\n"
@@ -73,6 +79,8 @@ def viewports(page, name):
         for width in (360, 768, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+            # The black column goes on below the menu, and only where the menu stays in view.
+            assert (page.evaluate("getComputedStyle(document.body).backgroundImage") != "none") == (width > 960), (name, width)
             if SCREENSHOTS:
                 page.screenshot(path=SCREENSHOTS / f"backoffice-{name}-{width}-{scheme}.png", full_page=True)
     page.emulate_media(color_scheme="light")
@@ -679,10 +687,98 @@ def agenda(origin, dsn, key):
         browser.close()
 
 
+def defence(origin, dsn, key):
+    """BUC-BO-13: the owner sees a flood, lets the defence act, releases and stops it."""
+    admin = origin.replace("//localhost", "//admin.localhost")
+    errors = []
+    trust = ssl._create_unverified_context()  # The certificate of this loopback proxy is new in each run.
+
+    def read(client):
+        request = urllib.request.Request(origin + "/v1/community/drivers/ranking", headers={"X-Forwarded-For": client})
+        try:
+            with urllib.request.urlopen(request, context=trust, timeout=15) as answer:
+                return answer.status
+        except urllib.error.HTTPError as refused:
+            assert refused.code != 429 or int(refused.headers["Retry-After"]) >= 1
+            return refused.code
+
+    def flood(client, times):
+        with ThreadPoolExecutor(8) as pool:
+            return list(pool.map(read, [client] * times))
+
+    def again(page, condition):
+        """The API writes its state every few seconds; the page reads when a person asks."""
+        limit = time.monotonic() + 40
+        while not condition():
+            assert time.monotonic() < limit, page.locator("#view-defense").inner_text()
+            page.wait_for_timeout(1500)
+            page.locator("#defense-refresh").click()
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        owner = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR", timezone_id="America/Cuiaba").new_page()
+        owner.on("pageerror", lambda error: errors.append(str(error)))
+        owner.on("dialog", lambda dialog: dialog.accept())
+        state, status = owner.locator("#defense-state"), owner.locator("#defense-status")
+        text = lambda name: owner.locator("#defense-" + name).inner_text()
+        confirmed = lambda text="Servidor principal: confirmado às": expect(status).to_contain_text(text, timeout=40_000)
+
+        login(owner, admin, key)
+        menu(owner, "Defesa")
+        expect(state).to_have_text("Desligada")
+        assert 429 not in flood("198.18.200.1", 700)
+        viewports(owner, "defense-off")
+        tab(owner, "Modo")
+        owner.get_by_role("button", name="Mudar para “Só observar”").click()
+        confirmed()
+        expect(state).to_have_text("Vigiando")
+        assert 429 not in flood("198.18.200.2", 700)
+        tab(owner, "Agora")
+        again(owner, lambda: "Enxurrada de consultas de uma conexão" in text("open"))
+        owner.locator("#defense-open").get_by_role("button", name="Enxurrada de consultas de uma conexão").click()
+        expect(owner.locator("#defense-case")).to_contain_text("Teria sido desacelerada")
+        assert "198.18." not in owner.content()
+        viewports(owner, "defense-incident")
+        owner.get_by_role("button", name="Alarme falso").click()
+        expect(status).to_have_text("Resposta guardada.")
+        assert read("198.18.200.2") != 429
+        print("PASS: off counts nothing; observing names a flood and slows nobody")
+
+        tab(owner, "Modo")
+        owner.get_by_role("button", name="Mudar para “Agir”").click()
+        confirmed()
+        assert 429 in flood("198.18.200.3", 1500)
+        tab(owner, "Medidas em vigor")
+        again(owner, lambda: "Conexão" in text("holds"))
+        assert read("198.18.200.4") != 429
+        viewports(owner, "defense-measures")
+        owner.locator("#defense-holds").get_by_role("button", name="Liberar", exact=True).click()
+        confirmed("Pedido enviado. Feito.")
+        expect(owner.locator("#defense-holds-status")).to_have_text("Ninguém está desacelerado agora.")
+        assert 429 not in flood("198.18.200.3", 5)
+        print("PASS: only the flooding client is slowed, and one button releases it")
+
+        assert 429 in flood("198.18.200.5", 1500)
+        owner.locator("#defense-stop").click()
+        confirmed()
+        expect(state).to_have_text("Desligada")
+        assert 429 not in flood("198.18.200.5", 200)
+        viewports(owner, "defense-stopped")
+        menu(owner, "Auditoria")
+        for action in ("Modo da defesa mudado", "Conexão liberada na defesa", "Incidente da defesa avaliado"):
+            expect(owner.locator("#view-audit")).to_contain_text(action)
+        with psycopg.connect(dsn) as db:
+            stored = " ".join(str(row) for table in ("defense_incidents", "defense_instances", "defense_orders", "admin_audit_events") for row in db.execute("SELECT to_jsonb(t) FROM " + table + " t"))
+            assert "198.18." not in stored
+        print("PASS: one button stops everything, the audit names each order and no address was stored")
+        assert not errors, errors
+        browser.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--screenshots", type=Path)
-    parser.add_argument("--only", choices=("team", "reviewers", "companies", "agenda"))
+    parser.add_argument("--only", choices=("team", "reviewers", "companies", "agenda", "defence"))
     options = parser.parse_args()
     SCREENSHOTS = options.screenshots
     if SCREENSHOTS:
@@ -697,6 +793,9 @@ if __name__ == "__main__":
         # Export storage is HTTPS only, so this run has no storage.
         "companies": (companies, {"ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"}),
         "agenda": (agenda, {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_FORUM_ENABLED": "true"}),
+        # The policy of the Go tests: small numbers that are not the ones in use.
+        "defence": (defence, {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_DEFENSE_MODE": "act",
+                              "ANPFUEL_DEFENSE_POLICY": (ROOT / "backend/internal/modules/defense/defensetest/policy.go").read_text().split("`")[1]}),
     }
     for name, (checks, settings) in runs.items():
         if options.only in (None, name):

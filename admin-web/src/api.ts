@@ -118,6 +118,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.not-found': 'Recurso não encontrado.',
   'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
+  'defense.stale': 'O modo mudou enquanto a tela estava aberta. Confira o estado novo e escolha de novo.',
+  'defense.state': 'O incidente já terminou, só observa, ou tem uma pergunta a caminho. A tela foi atualizada.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
   'entitlement.account-ineligible': 'Conta suspensa, excluída ou inexistente.',
   'entitlement.invalid': 'Tier ou data final inválidos.',

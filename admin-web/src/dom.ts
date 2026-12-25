@@ -81,8 +81,10 @@ export class Commands {
 
   constructor(private readonly statusId: string, private readonly errorId: string) {}
 
-  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>): Promise<void> {
-    if (this.busy) return;
+  // The answer is false when an earlier command is still on its way: nothing was
+  // sent.
+  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>): Promise<boolean> {
+    if (this.busy) return false;
     const content = `${path} ${JSON.stringify(body)}`;
     if (this.last.content !== content) this.last = { content, id: crypto.randomUUID() };
     this.busy = true;
@@ -97,6 +99,7 @@ export class Commands {
     } finally {
       this.busy = false;
     }
+    return true;
   }
 }
 

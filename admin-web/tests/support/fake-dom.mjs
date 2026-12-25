@@ -157,6 +157,7 @@ export function createDocument(shellHtml) {
     readyState: 'complete',
     getElementById: (id) => byId.get(id) ?? null,
     createElement: (tag) => new FakeElement(tag),
+    get activeElement() { return FakeElement.focused ?? null; },
     addEventListener: () => {},
     dispatchEvent: () => true,
   };
