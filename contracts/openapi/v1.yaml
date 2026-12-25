@@ -46669,8 +46669,9 @@ components:
           type: object
           description: Filters of the format, lower-snake keys, no null, at most 4096 canonical bytes. Each admitted list kind accepts
             only its closed filter object (EnterpriseAssetListExportParameters, EnterpriseMeterReadingListExportParameters,
-            EnterpriseEmployeeListExportParameters). For data.market_comparison.json use baseline and reference objects
-            each with a dataset key and a positive integer revision, plus the fuel product code. Both input revisions must
+            EnterpriseEmployeeListExportParameters). rpt.trip_logbook.pdf, rpt.fueling_statement.pdf and org.full_export.zip
+            take no filter, so the object is empty and any key is VALIDATION_FAILED. For data.market_comparison.json use baseline and
+            reference objects each with a dataset key and a positive integer revision, plus the fuel product code. Both input revisions must
             be prepared and admitted. Source rights and Data entitlement are checked again when the report is built and delivered.
       required:
       - schema_version
