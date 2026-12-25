@@ -97,7 +97,8 @@ type QuarantineTally struct {
 	Samples []string
 	// Admitted counts rows a documented source rule admitted (B-BR-002a
 	// float-noise). They stage normally and never count as quarantined;
-	// the run's review evidence records them apart.
+	// the run's review evidence records them apart. A row that another sheet
+	// of the workbook already has is counted here and stages once.
 	Admitted map[string]int64
 	// Unlisted counts rows of sellers that are not in the directory
 	// (B-BR-HIST-03). Only a history import leaves them out: the week keeps

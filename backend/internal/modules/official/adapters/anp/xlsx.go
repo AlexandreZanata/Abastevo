@@ -52,6 +52,7 @@ var (
 // import flow, which quarantines what it cannot prove.
 type Row struct {
 	Number int
+	Sheet  int // place of its sheet in the workbook
 	Cells  map[string]string
 }
 

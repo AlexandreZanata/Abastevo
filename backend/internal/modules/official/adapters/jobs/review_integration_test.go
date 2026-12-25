@@ -3,9 +3,12 @@
 package jobs
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -258,6 +261,71 @@ func TestAWeekWithANewFuelIsPublishedWithoutIt(t *testing.T) {
 	if label := text(t, pool, "SELECT error_summary->'new_fuels'->>'FUEL X' FROM official_import_runs ORDER BY started_at DESC LIMIT 1"); label != "30" {
 		t.Errorf("the run counts %s rows of the new fuel", label)
 	}
+}
+
+// A workbook may carry a copy of its own sheet. Counted twice, the copy would hold
+// the next ordinary week for its fall in rows.
+func TestACopyOfTheSheetCountsOnce(t *testing.T) {
+	pool := freshPool(t)
+	before := pastWeek.AddDate(0, 0, -7)
+	if err := weeklyWorkbook(t, pool, before, withCopiedSheet(t, nationalWorkbook(t, before, nationalWeek(t)), "sheet2"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := weekRows(t, pool, before); n != 600 {
+		t.Errorf("%d prices were published, want each of the 600 once", n)
+	}
+	if n := text(t, pool, "SELECT error_summary->'admitted'->>'repeated-in-another-sheet' FROM official_import_runs"); n != "600" {
+		t.Errorf("the run counts %s repeated rows", n)
+	}
+	if err := weeklyWorkbook(t, pool, pastWeek, nationalWorkbook(t, pastWeek, nationalWeek(t)), nil); err != nil {
+		t.Errorf("the next ordinary week: %v", err)
+	}
+}
+
+// withCopiedSheet adds a second sheet with the cells of the first one, in the part
+// with this name.
+func withCopiedSheet(t *testing.T, workbook []byte, part string) []byte {
+	t.Helper()
+	in, err := zip.NewReader(bytes.NewReader(workbook), int64(len(workbook)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	w := zip.NewWriter(&out)
+	add := func(name string, body []byte) {
+		file, err := w.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := file.Write(body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, file := range in.File {
+		open, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(open)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch file.Name {
+		case "xl/worksheets/sheet1.xml":
+			if part != "sheet1" {
+				add("xl/worksheets/"+part+".xml", body)
+			}
+		case "xl/workbook.xml":
+			body = bytes.Replace(body, []byte("</sheets>"), []byte(`<sheet name="DPC (2)" sheetId="2" r:id="rId2"/></sheets>`), 1)
+		case "xl/_rels/workbook.xml.rels":
+			body = bytes.Replace(body, []byte("</Relationships>"), []byte(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/`+part+`.xml"/></Relationships>`), 1)
+		}
+		add(file.Name, body)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
 }
 
 func weekRows(t *testing.T, pool *pgxpool.Pool, start time.Time) int {

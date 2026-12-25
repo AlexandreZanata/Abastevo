@@ -80,7 +80,7 @@ type stationSheet struct {
 	Sheet
 	raw     []byte
 	columns map[int]string // cell column to key
-	offset  int
+	place   int            // in the workbook
 }
 
 // ParseSheet is Parse with the description of the sheet that was read. Every
@@ -153,7 +153,7 @@ func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error)
 		if refusal != nil {
 			refusals = append(refusals, refusal)
 		} else if sheet.columns != nil {
-			sheet.Name, sheet.raw, sheet.offset = s.Name, raw, i*sheetRows
+			sheet.Name, sheet.raw, sheet.place = s.Name, raw, i
 			found = append(found, sheet)
 		}
 	}
@@ -325,7 +325,7 @@ func (s stationSheet) stream(shared []string, date1904 bool, lim Limits, rows *i
 		if num <= s.HeaderRow {
 			return nil
 		}
-		out := Row{Number: s.offset + num, Cells: map[string]string{}}
+		out := Row{Number: s.place*sheetRows + num, Sheet: s.place, Cells: map[string]string{}}
 		empty := true
 		for _, c := range cells {
 			key, known := s.columns[c.col]

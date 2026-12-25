@@ -37,10 +37,26 @@ type weekSheet struct {
 // one finding, so it is refused like a file with a wrong content.
 func readSheet(p anp.Parser, raw []byte) *weekSheet {
 	week := &weekSheet{}
+	type fact struct {
+		cnpj, product string
+		day           time.Time
+		milli         int64
+	}
+	sheetOf := map[fact]int{}
 	sheet, err := p.ParseSheet(raw, "", func(r anp.Row) error {
-		if row, ok := normalizeRow(r, &week.tally); ok {
-			week.rows = append(week.rows, row)
+		row, ok := normalizeRow(r, &week.tally)
+		if !ok {
+			return nil
 		}
+		// A sheet may be a copy of another one, or of a part of it.
+		said := fact{row.CNPJ, row.Row.Product, row.Row.CollectedOn, row.Row.AmountMilli}
+		if at, seen := sheetOf[said]; !seen {
+			sheetOf[said] = r.Sheet
+		} else if at != r.Sheet {
+			week.tally.Admit("repeated-in-another-sheet")
+			return nil
+		}
+		week.rows = append(week.rows, row)
 		return nil
 	})
 	if err != nil {
