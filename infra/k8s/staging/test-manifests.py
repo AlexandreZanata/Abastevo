@@ -127,6 +127,20 @@ class StagingManifests(unittest.TestCase):
                 self.assertEqual(entry, {"name":k, "valueFrom":{"secretKeyRef":{
                     "name":"abastevo-pauta", "key":k, "optional":True}}})
 
+    def test_the_defence_is_off_without_its_secret_and_only_the_worker_holds_ai_keys(self):
+        # A missing Secret leaves the variables unset, which means off. The API
+        # answers the public, so it never receives a key of an AI provider.
+        pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
+        expected={
+            "api":{n:"abastevo-defense" for n in ("ANPFUEL_DEFENSE_MODE","ANPFUEL_DEFENSE_POLICY","ANPFUEL_DEFENSE_EXEMPT")},
+            "worker":{"ANPFUEL_DEFENSE_MODE":"abastevo-defense","ANPFUEL_MONITORING_WEBHOOK":"abastevo-monitoring",
+                      **{n:"abastevo-defense-ai" for n in ("ANPFUEL_DEFENSE_AI_PROVIDERS","ANPFUEL_DEFENSE_AI_KEY","ANPFUEL_DEFENSE_AI_KEY_2")}}}
+        for container in pod["containers"]:
+            values={e["name"]:e for e in container["env"] if e["name"].startswith(("ANPFUEL_DEFENSE_","ANPFUEL_MONITORING_"))}
+            self.assertEqual(set(values),set(expected[container["name"]]))
+            for name,secret in expected[container["name"]].items():
+                self.assertEqual(values[name],{"name":name,"valueFrom":{"secretKeyRef":{"name":secret,"key":name,"optional":True}}})
+
     def test_runtime_login_and_enterprise_switch(self):
         # EMP-REL-002 / EDR-366: both serving containers read the runtime DSN
         # key and the enterprise switch; schema work keeps the owner DSN.

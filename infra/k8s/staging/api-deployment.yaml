@@ -404,6 +404,18 @@
               {
                 "name": "ANPFUEL_DATA_API_SCALE_LINK_URL",
                 "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_SCALE_LINK_URL", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DEFENSE_MODE",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-defense", "key": "ANPFUEL_DEFENSE_MODE", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DEFENSE_POLICY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-defense", "key": "ANPFUEL_DEFENSE_POLICY", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DEFENSE_EXEMPT",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-defense", "key": "ANPFUEL_DEFENSE_EXEMPT", "optional": true } }
               }
             ],
             "securityContext": {
@@ -633,6 +645,26 @@
               {
                 "name": "ANPFUEL_R2_INTERNAL_ENDPOINT",
                 "value": "http://abastevo-temp-storage:9000"
+              },
+              {
+                "name": "ANPFUEL_DEFENSE_MODE",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-defense", "key": "ANPFUEL_DEFENSE_MODE", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DEFENSE_AI_PROVIDERS",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-defense-ai", "key": "ANPFUEL_DEFENSE_AI_PROVIDERS", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DEFENSE_AI_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-defense-ai", "key": "ANPFUEL_DEFENSE_AI_KEY", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DEFENSE_AI_KEY_2",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-defense-ai", "key": "ANPFUEL_DEFENSE_AI_KEY_2", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_MONITORING_WEBHOOK",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-monitoring", "key": "ANPFUEL_MONITORING_WEBHOOK", "optional": true } }
               }
             ],
             "securityContext": {
