@@ -67,6 +67,48 @@ func (q *Queries) FlagComment(ctx context.Context, id pgtype.UUID) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const getComment = `-- name: GetComment :one
+SELECT id, account_id, station_id, product, parent_id, depth, text,
+    revision, created_at, updated_at, deleted_at, visibility
+FROM feedback_comments
+WHERE id = $1
+`
+
+type GetCommentRow struct {
+	ID         pgtype.UUID        `json:"id"`
+	AccountID  pgtype.UUID        `json:"account_id"`
+	StationID  pgtype.UUID        `json:"station_id"`
+	Product    string             `json:"product"`
+	ParentID   pgtype.UUID        `json:"parent_id"`
+	Depth      int16              `json:"depth"`
+	Text       string             `json:"text"`
+	Revision   int32              `json:"revision"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt  pgtype.Timestamptz `json:"deleted_at"`
+	Visibility string             `json:"visibility"`
+}
+
+func (q *Queries) GetComment(ctx context.Context, id pgtype.UUID) (GetCommentRow, error) {
+	row := q.db.QueryRow(ctx, getComment, id)
+	var i GetCommentRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StationID,
+		&i.Product,
+		&i.ParentID,
+		&i.Depth,
+		&i.Text,
+		&i.Revision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.Visibility,
+	)
+	return i, err
+}
+
 const getCommentView = `-- name: GetCommentView :one
 SELECT c.id, c.account_id, COALESCE(a.display_name, a.alias)::text AS alias, c.station_id, c.product,
     c.parent_id, c.depth, c.text, c.revision, c.created_at, c.updated_at,
@@ -331,6 +373,7 @@ type LockCommentRow struct {
 // replies (P14-T03, B-BR-F03/F04). Edits compare-and-swap the
 // revision; deletes tombstone. Reads resolve the opaque account
 // alias and never expose addresses or provider subjects.
+// LockComment belongs to the write transactions; a read uses GetComment.
 func (q *Queries) LockComment(ctx context.Context, id pgtype.UUID) (LockCommentRow, error) {
 	row := q.db.QueryRow(ctx, lockComment, id)
 	var i LockCommentRow

@@ -413,13 +413,14 @@ func (s *PGStore) TryInsertComment(ctx context.Context, rec domain.StoredComment
 	return tx.Commit(ctx)
 }
 
-// GetComment resolves one comment by ID, including tombstoned rows.
+// GetComment resolves one comment by ID, including tombstoned rows. It is a
+// plain read: anonymous tallies use it, so it takes no row lock.
 func (s *PGStore) GetComment(ctx context.Context, id string) (domain.StoredComment, bool, error) {
 	uid, err := mustUUID(id)
 	if err != nil {
 		return domain.StoredComment{}, false, nil
 	}
-	row, err := feedback.New(s.pool).LockComment(ctx, uid)
+	row, err := feedback.New(s.pool).GetComment(ctx, uid)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.StoredComment{}, false, nil
@@ -634,7 +635,7 @@ func (s *PGStore) ListComments(ctx context.Context, stationID, product string, a
 	if afterID != "" {
 		after, err = mustUUID(afterID)
 		if err != nil {
-			return nil, err
+			return nil, domain.ErrTargetInvalid
 		}
 	}
 	rows, err := feedback.New(s.pool).ListTopLevel(ctx, feedback.ListTopLevelParams{
@@ -668,7 +669,7 @@ func (s *PGStore) ListReplies(ctx context.Context, parentID string, afterUnix in
 	if afterID != "" {
 		after, err = mustUUID(afterID)
 		if err != nil {
-			return nil, err
+			return nil, domain.ErrTargetInvalid
 		}
 	}
 	rows, err := feedback.New(s.pool).ListReplies(ctx, feedback.ListRepliesParams{

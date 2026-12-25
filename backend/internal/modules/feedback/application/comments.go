@@ -35,9 +35,9 @@ type CommentStore interface {
 	AttributeBusinessComment(ctx context.Context, id, accountID, stationID, grantID string) error
 }
 
-// CommentPage is one bounded keyset page. NextCursor is empty at the
-// end; cursors are opaque and tamper-evident (fail closed, never
-// trusted).
+// CommentPage is one bounded keyset page. NextCursor is empty at the end. It
+// is a plain sort position: the HTTP handler signs it before it leaves and
+// opens it when it comes back.
 type CommentPage struct {
 	Items      []domain.CommentView
 	NextCursor string

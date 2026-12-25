@@ -10824,7 +10824,7 @@ paths:
             example: GASOLINE_ADDITIVED
         - name: cursor
           in: query
-          description: Opaque page cursor from the previous response.
+          description: Signed page cursor of the same station and product; expires in 15 minutes.
           schema:
             type: string
         - name: limit
@@ -10942,7 +10942,7 @@ paths:
             example: bbd138ce-e442-4f57-a874-3c05d2e16f52
         - name: cursor
           in: query
-          description: Opaque page cursor from the previous response.
+          description: Signed page cursor of the same parent comment; expires in 15 minutes.
           schema:
             type: string
         - name: limit

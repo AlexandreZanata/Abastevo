@@ -4,9 +4,11 @@ package adapters
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -303,4 +305,42 @@ func TestPGCommentPublicNameProjectionAndDeletion(t *testing.T) {
 		t.Fatalf("display_name retained after deletion: %v", err)
 	}
 	checkProjection(ownerAlias)
+}
+
+// Reading a comment takes no row lock: a read never waits for a writer.
+func TestGetCommentDoesNotWaitForAnEdit(t *testing.T) {
+	svc, pool, station, acc1, _ := commentSetupPool(t)
+	ctx := context.Background()
+	rec, err := svc.SubmitComment(ctx, acc1, station, "GASOLINE_REGULAR", "Bom preço")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM feedback_comments WHERE id = $1 FOR UPDATE`, rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	got, found, err := svc.Comments.GetComment(short, rec.ID)
+	if err != nil || !found || got.Text != "Bom preço" {
+		t.Fatalf("read during an edit: %+v found=%v err=%v", got, found, err)
+	}
+}
+
+// A page position that names no comment identifier is malformed input, not an
+// unavailable service.
+func TestPGPagePositionMustNameAnIdentifier(t *testing.T) {
+	svc, station, _, _ := commentSetup(t)
+	ctx := context.Background()
+	position := base64.RawURLEncoding.EncodeToString([]byte("1700000000:not-an-identifier"))
+	if _, err := svc.ListComments(ctx, station, "GASOLINE_REGULAR", position, 2); !errors.Is(err, domain.ErrTargetInvalid) {
+		t.Errorf("comments: want target-invalid, got %v", err)
+	}
+	if _, err := svc.ListReplies(ctx, testUUID(1), position, 2); !errors.Is(err, domain.ErrTargetInvalid) {
+		t.Errorf("replies: want target-invalid, got %v", err)
+	}
 }

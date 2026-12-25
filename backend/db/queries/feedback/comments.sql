@@ -3,12 +3,19 @@
 -- revision; deletes tombstone. Reads resolve the opaque account
 -- alias and never expose addresses or provider subjects.
 
+-- LockComment belongs to the write transactions; a read uses GetComment.
 -- name: LockComment :one
 SELECT id, account_id, station_id, product, parent_id, depth, text,
     revision, created_at, updated_at, deleted_at, visibility
 FROM feedback_comments
 WHERE id = @id
 FOR UPDATE;
+
+-- name: GetComment :one
+SELECT id, account_id, station_id, product, parent_id, depth, text,
+    revision, created_at, updated_at, deleted_at, visibility
+FROM feedback_comments
+WHERE id = @id;
 
 -- name: InsertComment :exec
 INSERT INTO feedback_comments

@@ -837,7 +837,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	)
 
 	feedbackhttp.Handler{
-		Service: feedbackService,
+		Service: feedbackService, Secrets: cfg.CursorSecret,
 		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
 			id, err := accountService.ValidateAccess(ctx, familyID, accessToken)
 			if err != nil {
