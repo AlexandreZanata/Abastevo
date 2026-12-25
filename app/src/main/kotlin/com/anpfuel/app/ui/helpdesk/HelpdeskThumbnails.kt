@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
  * address changes on every read. They leave with the other helpdesk data of the account
  * ([HelpdeskDrafts.forget]). Two are fetched at a time; a tile that waits and leaves the screen gives
  * up its turn, and a copy already on its way arrives and is kept. A failure only leaves the neutral
- * tile; a file that failed twice is not asked for again until everything is dropped.
+ * tile; a file the server failed to give twice is not asked for again until everything is dropped.
  */
 @Singleton
 class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGateway) {
@@ -64,7 +64,8 @@ class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGatewa
         val bytes = try {
             gateway.thumbnail(address)
         } catch (error: HelpdeskException) {
-            // A link that ran out or a connection that dropped is asked once more with the next address.
+            // A link that ran out or a connection that dropped says nothing about the file: not counted.
+            if (error.error == HelpdeskError.LINK_EXPIRED || error.error == HelpdeskError.OFFLINE) return null
             val missing = error.error == HelpdeskError.NOT_FOUND || error.error == HelpdeskError.INVALID
             if (!missing && !failedForGood(id, since)) return null
             null

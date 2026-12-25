@@ -199,26 +199,42 @@ internal fun ConversationForm(
  * text those two alone need nearly all of it.
  */
 internal fun composerCap(room: Dp, largeText: Boolean = false): Dp =
-    maxOf(room * 0.45f, minOf(if (largeText) room else COMPOSER_ROOM, room - 96.dp))
+    maxOf(room * 0.45f, minOf(if (largeText) room else COMPOSER_ROOM, room - 96.dp), minOf(room, FIELD_ROOM))
 
 private val COMPOSER_ROOM = 248.dp
 
-/** A composer at the bottom: [above] scrolls when it is tall, what is in [field] stays in view. */
+/** Under this height the field, also of several lines or with large text, leaves nothing to share. */
+private val FIELD_ROOM = 152.dp
+
+/** The least the files and errors above the field need to be read and used. */
+private val ABOVE_ROOM = 96.dp
+
+/**
+ * A composer at the bottom: [above] scrolls when it is tall, what is in [field] stays in view. In a very
+ * small room the two scroll as one, from the bottom, so that the field keeps its height.
+ */
 @Composable
 internal fun PinnedComposer(
     cap: Dp,
     above: @Composable ColumnScope.() -> Unit,
     field: @Composable ColumnScope.() -> Unit,
 ) {
+    // Only modifiers change with the room, so that the field keeps the focus while the keyboard opens.
+    // With less than a usable strip above the field, the files and errors scroll with it.
+    val asOne = cap < FIELD_ROOM + ABOVE_ROOM
+    val all = rememberScrollState()
+    val top = rememberScrollState()
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(
-                modifier = Modifier.heightIn(max = cap).padding(AbastevoSpacing.sm),
+                modifier = Modifier.heightIn(max = cap)
+                    .then(if (asOne) Modifier.verticalScroll(all, reverseScrolling = true) else Modifier)
+                    .padding(AbastevoSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Column(
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    modifier = (if (asOne) Modifier else Modifier.weight(1f, fill = false).verticalScroll(top))
                         .padding(horizontal = AbastevoSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     content = above,

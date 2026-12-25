@@ -113,6 +113,13 @@ class HelpdeskPresentationTest {
     }
 
     @Test
+    fun `in a small room the composer takes what the field needs before what is above it`() {
+        assertEquals(152.dp, composerCap(200.dp))
+        assertEquals(100.dp, composerCap(100.dp))
+        assertEquals(63.dp, composerCap(63.dp, largeText = true))
+    }
+
+    @Test
     fun `a recording length is written as minutes and seconds`() {
         assertEquals("0:18", durationText(18_400))
         assertEquals("1:30", durationText(90_000))
