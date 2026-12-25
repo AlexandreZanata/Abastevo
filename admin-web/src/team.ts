@@ -59,17 +59,28 @@ interface Team { permissions: string[]; roles: Role[]; members: Member[] }
 export class TeamView {
   private generation = 0;
   private team: Team = { permissions: [], roles: [], members: [] };
+  private state: 'unread' | 'reading' | 'ready' = 'unread';
+  private wanted: (() => void) | null = null;
   private readonly commands = new Commands('team-status', 'team-error');
   private readonly creating = new Map<string, string>();
 
   constructor(private readonly api: AdminApi) {
-    button(node('team-actions'), 'Convidar pessoa', () => this.editMember(null), 'btn-dark').setAttribute('data-quick', '4');
-    button(node('team-actions'), 'Criar cargo', () => this.editRole(null));
+    button(node('team-actions'), 'Convidar pessoa', () => this.withTeam(() => this.editMember(null)), 'btn-dark').setAttribute('data-quick', '4');
+    button(node('team-actions'), 'Criar cargo', () => this.withTeam(() => this.editRole(null)));
+  }
+
+  // These two buttons are there before the team is. A form asked for too early
+  // opens with the list, so it never misses the roles and permissions to choose.
+  private withTeam(open: () => void): void {
+    if (this.state === 'ready') return open();
+    this.wanted = open;
+    if (this.state === 'unread') void this.load();
   }
 
   // An invitation shown once never outlives the view.
   leave(): void {
     ++this.generation;
+    this.wanted = null;
     this.closeEditor();
     this.hideInvitation();
     clear(node('team-members'));
@@ -80,16 +91,21 @@ export class TeamView {
 
   async load(done = ''): Promise<void> {
     const ticket = ++this.generation;
+    this.state = 'reading';
     node('team-status').textContent = 'Carregando…';
     node('team-error').textContent = '';
     try {
       const team = await this.api.read<Team>(TEAM);
       if (ticket !== this.generation) return;
       this.team = team;
+      this.state = 'ready';
       this.show();
       node('team-status').textContent = done;
+      this.wanted?.();
     } catch (failure) {
       if (ticket !== this.generation) return;
+      this.state = 'unread';
+      this.wanted = null;
       node('team-status').textContent = '';
       if (!isUnauthorized(failure)) node('team-error').textContent = errorMessage(failure);
     }
@@ -192,6 +208,7 @@ export class TeamView {
   }
 
   private openEditor(title: string): HTMLElement {
+    this.wanted = null;
     this.closeEditor();
     this.hideInvitation();
     node('team-editor-title').textContent = title;
