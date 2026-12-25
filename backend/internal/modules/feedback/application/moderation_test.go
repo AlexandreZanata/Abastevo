@@ -72,7 +72,7 @@ func TestReportValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, reason := range []string{"", "   ", strings.Repeat("x", 201)} {
+	for _, reason := range []string{"", "   ", strings.Repeat("x", 201), "\x00", "spam\x00", "bad\x00reason"} {
 		if err := svc.ReportComment(ctx, "acc-2", top.ID, reason); !errors.Is(err, domain.ErrReportInvalid) {
 			t.Errorf("reason %q must refuse, got %v", reason, err)
 		}

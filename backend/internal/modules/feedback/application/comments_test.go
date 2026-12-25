@@ -64,7 +64,7 @@ func TestCommentTextRules(t *testing.T) {
 	svc, _ := testCommentService(allowAll)
 	ctx := context.Background()
 
-	for _, raw := range []string{"", "   ", strings.Repeat("x", 281), "bad\xffbytes"} {
+	for _, raw := range []string{"", "   ", strings.Repeat("x", 281), "bad\xffbytes", "bad\x00text", "text\x00"} {
 		if _, err := svc.SubmitComment(ctx, "acc-1", "station-1", "GASOLINE_REGULAR", raw); err == nil {
 			t.Errorf("text %q must refuse", raw)
 		}

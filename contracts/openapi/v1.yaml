@@ -10781,6 +10781,7 @@ paths:
                   example: GASOLINE_ADDITIVED
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Preço bom ⛽
       responses:
         '201':
@@ -10908,6 +10909,7 @@ paths:
                   example: tok-access
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Concordo
       responses:
         '201':
@@ -11200,7 +11202,7 @@ paths:
                   example: tok-access
                 reason:
                   type: string
-                  description: Short review reason, at most 200 characters.
+                  description: Short review reason, at most 200 characters, without a NUL character.
                   example: spam
       responses:
         '202':
@@ -11267,6 +11269,7 @@ paths:
                   example: tok-access
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Preço ótimo ⛽
                 expected_revision:
                   type: integer

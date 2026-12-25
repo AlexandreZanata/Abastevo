@@ -36,7 +36,7 @@ func (s *Service) ReportComment(ctx context.Context, accountID, commentID, reaso
 		return domain.ErrTargetInvalid
 	}
 	reason = strings.TrimSpace(reason)
-	if reason == "" || len([]rune(reason)) > ReportMaxReasonChars {
+	if reason == "" || len([]rune(reason)) > ReportMaxReasonChars || strings.IndexByte(reason, 0) >= 0 {
 		return domain.ErrReportInvalid
 	}
 	if err := s.authorize(ctx, accountID); err != nil {
