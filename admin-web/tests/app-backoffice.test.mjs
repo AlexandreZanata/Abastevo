@@ -15,7 +15,7 @@ after(() => app.cleanup());
 async function open(path, handler, { who = { owner: true, member_name: '', permissions: [] }, background = [], home = true } = {}) {
   const page = await app.mount({
     home,
-    background: background === null ? [] : ['/v1/admin/overview', ...background],
+    background: background === null ? [] : ['/v1/admin/overview', '/v1/admin/second-factor', ...background],
     fetchHandler(input, init) {
       if (input === '/v1/admin/session') {
         return jsonResponse(200, init.method === 'POST'
