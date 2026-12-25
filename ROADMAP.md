@@ -132,11 +132,9 @@ The organic growth and multilingual items follow
 - **Registry publish step (optional).** Publish in batches, or skip stations whose facts did not change: every edition rewrites all 45 800 rows and takes about 164 s. Capacity itself: [capacity](docs/operations/capacity.md).
 - **Station-prep performance (optional).** 24/48-hour soak and the final decision; streaming parse, COPY loading, durable reaping/retention, HTTP budget, per-state partitioning only as a matched trial. (RST-20, RST-21)
 
-- **Change of the primary server (owner).** The plan of the present server ends in February 2027. Do the [planned change](docs/operations/two-servers.md#planned-change-of-the-primary) by about 2027-01-20, move the DNS records, keep the old server as the follower for two weeks. The other projects on that host move separately. Afterwards decide on a new small follower.
+- **Change of the primary server (owner).** The plan of the present server ends in February 2027. Do the [planned change](docs/operations/two-servers.md#planned-change-of-the-primary) by about 2027-01-20, point the `admin` and `developers` [DNS records](docs/operations/cloudflare.md#dns) to the new primary, keep the old server as the follower for two weeks, then delete its DNS records. The other projects on that host move separately. Afterwards decide on a new small follower.
 - **Premium price comparison screen.** `POST /v1/prices/comparison` has its data and no screen in the apps or on the site uses it yet.
 - **Generated pages on the follower.** After a sudden loss of the primary, search, price, station and forum pages answer 503 for about 25 minutes, until the worker writes them again ([two servers](docs/operations/two-servers.md#the-primary-died)). Copying 180,000 files per release costs the primary too much disk; publish each portal release as one archive and the follower can keep it.
-- **Visitors for both servers (owner, optional).** A second DNS record for the follower's edge adds most of its capacity; how the CDN plan treats a failed origin is not tested yet.
-- **Cache rules at the CDN (owner).** The edge marks the public reads with a lifetime, and nothing uses it until the dashboard has the rules of [edge cache](docs/operations/edge-cache.md). Until then every repeated read reaches the host.
 - **Direct requests to the host (owner).** The refusal of requests that skip the CDN is written and off. The host check compares the address list with the published one every day. Decide when to turn the refusal on: a missing range would refuse real visitors until the file is updated ([edge](docs/operations/edge-cache.md#host-edge)).
 - **Replace the photo storage server.** It is an archived MinIO build with unpatched advisories. The API shields it from the internet; choose a maintained S3 server, move the files and rotate the key.
 - **Speed of photo checks.** They have their own slot in the worker. Measure the speed with real photos, and the memory of the worker when a check meets a portal rebuild ([capacity](docs/operations/capacity.md#worker-memory)).
@@ -147,7 +145,7 @@ The organic growth and multilingual items follow
 - **Dead jobs of October to December (owner).** 193 jobs with known causes keep the `jobs_dead` alert firing, which hides a new one. Acknowledge them with the owner's word; delete nothing.
 - **Manual database dumps outside the daily retention (owner).** Two remain on the primary. The cleanup leaves unknown names alone, so delete them by hand to keep the 35-day promise of [backups](docs/operations/backup.md).
 - **Outside uptime service (owner, optional).** The two servers watch each other. When both or the provider are away, only the [GitHub check](docs/operations/monitoring.md#outside-check) is left, and GitHub drops most of its runs.
-- **Mail records and TLS floor of the domain (owner).** Publish SPF and DMARC, set TLS 1.2 as the minimum and verify the origin certificate at the CDN.
+- **Mail records and TLS floor of the domain (owner).** Publish SPF and DMARC, set TLS 1.2 as the minimum and verify the origin certificate at the CDN. Whatever is adopted goes into [Cloudflare configuration](docs/operations/cloudflare.md).
 
 ## Store/release
 

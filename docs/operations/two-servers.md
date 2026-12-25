@@ -12,6 +12,7 @@ pair: [agent README](../../infra/deploy/agent/README.md#two-servers).
 
 | | Primary | Follower |
 |---|---|---|
+| Visitors | about half of them, by DNS; `admin.` and `developers.` only here | the other half |
 | Database | reads and writes | live copy, read only, some milliseconds behind |
 | API | everything | anonymous reads of `backend/cmd/api/testdata/split_reads.json` |
 | Worker, CronJobs, registry timers | run | wait; they start with the promotion |
@@ -19,6 +20,12 @@ pair: [agent README](../../infra/deploy/agent/README.md#two-servers).
 | Pages | served here | the landing, only when the primary's web tier is down; generated pages never |
 | Release agent | newest signed release, backup, migrations | the release that the primary runs, after the copy has its migrations |
 
+- **Visitors enter by both.** `abastevo.com.br`, `www.` and `api.` have two
+  proxied DNS records since 2026-12-25
+  ([Cloudflare](cloudflare.md#dns)). The follower's edge answers the anonymous
+  reads with its own API and passes every write, signed read and page through the
+  link to the primary, so an answer is the same by either door. The primary's edge
+  still gives one of four of its reads to the follower.
 - **Writes have one place.** Two databases that both accept writes would need
   conflict rules for every table. Nothing here needs more write capacity.
 - **Nobody is promoted automatically.** With two servers neither can tell a dead
@@ -97,6 +104,8 @@ after a merge.
 6. Follower: `abastevo-sync`, `baseline --sha <release>` of the agent as
    `abastevo-deploy`, then its timer, the sync timer and the host check.
 7. Primary: `abastevo-replica edge primary`. Undo: `edge alone`.
+8. Ask the new server's own port 443 for the public paths and compare the answers
+   with the primary's. Then add its [DNS records](cloudflare.md#dns).
 
 ## Every day
 
@@ -127,7 +136,9 @@ Reads go on. Writes wait about 25 seconds: the edge answers 503 with
    old server the follower. Before the promotion any failure puts everything
    back by itself. After it nothing goes back by itself.
 4. Send a contribution with a photo from a phone.
-5. Point the DNS records to the new server. Until then the old edge forwards.
+5. Point `admin` and `developers` in the [DNS](cloudflare.md#dns) to the new
+   primary. The other names already have both servers; until then the old edge
+   forwards.
 6. `abastevo-sync` on the old server, now the follower.
 
 The way back is the same command with the names exchanged.
@@ -143,7 +154,9 @@ On the follower:
 abastevo-replica takeover
 ```
 
-It refuses while the other server answers. Then point the DNS records here. The
+It refuses while the other server answers. Then delete the
+[DNS records](cloudflare.md#dns) of the dead server and point `admin` and
+`developers` here. The
 worker builds the generated pages again from the database, about 25 minutes:
 until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 503 with
 `Retry-After`, so that search engines and the CDN keep what they have, and the
@@ -156,8 +169,8 @@ last two minutes and the attachments of help reports. If both servers are gone, 
 
 ## Leave a server
 
-1. Change the primary, move the DNS records, keep the old server as the follower
-   for two weeks.
+1. Change the primary and keep the old server as the follower for two weeks. Then
+   delete its [DNS records](cloudflare.md#dns).
 2. Restore one backup of the new server in a test.
 3. New server: `abastevo-replica edge alone`; drop the slot with
    `abastevo-replica close`.
@@ -181,5 +194,7 @@ reads and 5 writes per second from outside the change:
 
 The first copy of 1.4 GB took 37 to 67 seconds. In production the second server
 follows and answers a quarter of the public reads since 2026-12-23; both gave the
-same 43 answers. A read sent through the link takes about 7 ms more. The change of
+same 43 answers. Since 2026-12-25 visitors also enter by the second one: 136 of
+136 public paths had the same status at both doors, and 810 requests from three
+networks had no error. A read sent through the link takes about 7 ms more. The change of
 the primary has not been done in production.
