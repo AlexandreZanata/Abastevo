@@ -5,7 +5,9 @@ package adapters_test
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -491,4 +493,59 @@ func TestGovernanceHoldReleaseAndReservedPolicy(t *testing.T) {
 		}
 		x.governs(t, "RETENTION_POLICY", map[string]any{"category": "TRIPS", "retention_days": 30}, 200, "")
 	})
+}
+
+// B-BR-EMP-589: a consolidation grant needs the consent of the other company.
+// Until that company can give it nobody opens a grant, and the answers are
+// alike for every counterpart and every grant that is not the company's own.
+func TestConsolidationGrantStaysClosedWithoutSecondConsent(t *testing.T) {
+	x := payableHTTP(t)
+	other := x.otherCompany(t)
+	const code = "synthetic-proposal-code"
+	digest := sha256.Sum256([]byte(code))
+	store := func(state string) string {
+		t.Helper()
+		id := onboardingID(t)
+		if err := unitSchemaExec(t, x.legalFixtureState, `INSERT INTO org_consolidation_grants(org_id,id,operation_id,counterpart_org_id,allowed_datasets_json,proposal_code_hash,state,proposed_by_org_id,valid_until)
+ VALUES($1,$2,$3,$4,'["kpi"]',$5,$6,$1,clock_timestamp()+interval '7 days')`, x.org, id, onboardingID(t), other.org, hex.EncodeToString(digest[:]), state); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	states := func() string {
+		return x.value(t, `SELECT COALESCE(string_agg(state||'/'||revision,' ' ORDER BY state),'') FROM org_consolidation_grants WHERE org_id=$1`)
+	}
+	grant := func(id string) map[string]any {
+		return map[string]any{"grant_id": id, "revision": 1, "proposal_code": code}
+	}
+	proposed, active := store("PROPOSED"), store("ACTIVE")
+
+	for name, counterpart := range map[string]string{"an existing company": other.org, "an unknown company": onboardingID(t), "the company itself": x.org} {
+		t.Run("propose to "+name, func(t *testing.T) {
+			x.governs(t, "PROPOSE", map[string]any{"counterpart_org_id": counterpart, "allowed_datasets": []string{"kpi"}, "proposal_code": code}, 409, "CONTROL_DISABLED")
+		})
+	}
+	for name, c := range map[string]struct {
+		company payableState
+		id      string
+	}{"the proposer": {x, proposed}, "the counterpart": {other, proposed}, "an unknown grant": {x, onboardingID(t)}} {
+		t.Run("accept by "+name, func(t *testing.T) { c.company.governs(t, "ACCEPT", grant(c.id), 409, "CONTROL_DISABLED") })
+	}
+	for _, action := range []string{"DECLINE", "END"} {
+		for name, c := range map[string]struct {
+			company payableState
+			id      string
+		}{"another company's grant": {other, proposed}, "an unknown grant": {other, onboardingID(t)}} {
+			t.Run(strings.ToLower(action)+" "+name, func(t *testing.T) { c.company.governs(t, action, grant(c.id), 404, "NOT_FOUND") })
+		}
+	}
+	if got := states(); got != "ACTIVE/1 PROPOSED/1" {
+		t.Fatal("a refused command changed the grants", got)
+	}
+	// What an earlier release stored can still be ended by its company.
+	x.governs(t, "DECLINE", grant(proposed), 200, "")
+	x.governs(t, "END", grant(active), 200, "")
+	if got := states(); got != "DECLINED/2 ENDED/2" {
+		t.Fatal("stored grants", got)
+	}
 }

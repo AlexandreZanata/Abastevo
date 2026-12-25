@@ -505,7 +505,7 @@ activates the 11 F6 routed permission keys: `stock.tank.manage` (`OWNER`,
 `SUPERVISOR`, `FINANCE`, `APPROVER`, `AUDITOR` = `O`), `find.finding.resolve`
 (`OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER` = `O`;
 `AUDITOR` = denied), `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR` = `O`), and
-`org.group.manage` (`OWNER`, `ADMIN` = `O` under fresh auth). Total catalog
+`org.group.manage` (`OWNER` = `O` under fresh auth). Total catalog
 coverage yields `44` routed permissions (`440` role cells: `174` allowed, `266`
 denied) across `195` routed endpoints (`37` `AUDITOR` positive, `158` denied
 `FORBIDDEN`).

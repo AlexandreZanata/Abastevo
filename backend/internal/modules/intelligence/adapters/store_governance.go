@@ -2,8 +2,6 @@ package adapters
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"time"
@@ -229,43 +227,21 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 
 		entityID := org
 		switch in.Action {
-		case "PROPOSE":
-			if !validUUID(in.CounterpartOrgID) || in.CounterpartOrgID == org || len(in.AllowedDatasets) == 0 || strings.TrimSpace(in.ProposalCode) == "" {
-				return app.ErrInvalid
-			}
-			validUntil := time.Now().UTC().Add(30 * 24 * time.Hour)
-			if in.ValidUntil != "" {
-				t, err := time.Parse(time.RFC3339, in.ValidUntil)
-				if err != nil {
-					return app.ErrInvalid
-				}
-				validUntil = t.UTC()
-			}
-			sum := sha256.Sum256([]byte(in.ProposalCode))
-			codeHash := hex.EncodeToString(sum[:])
-			dsRaw, _ := json.Marshal(in.AllowedDatasets)
-			grantID, err := s.NewID()
-			if err != nil {
-				return app.ErrUnavailable
-			}
-			entityID = grantID
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO org_consolidation_grants(org_id,id,operation_id,counterpart_org_id,allowed_datasets_json,proposal_code_hash,state,proposed_by_org_id,valid_until)
-				VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::jsonb,$6,'PROPOSED',$1::uuid,$7)`,
-				org, grantID, in.OperationID, in.CounterpartOrgID, dsRaw, codeHash, validUntil); err != nil {
-				return mapPGErr(err)
-			}
-			out = map[string]any{"grant_id": grantID, "state": "PROPOSED", "revision": int64(1)}
+		case "PROPOSE", "ACCEPT":
+			// A grant needs the consent of the other company (BR-ORG-021),
+			// which has no command to give it yet. The answer is the same
+			// for every counterpart and grant.
+			return ErrControlDisabled
 
-		case "ACCEPT", "END", "DECLINE":
+		case "END", "DECLINE":
 			if !validUUID(in.GrantID) || in.Revision == nil {
 				return app.ErrInvalid
 			}
 			entityID = in.GrantID
-			var state, hash string
+			var state string
 			var rev int64
-			if err := tx.QueryRow(ctx, `SELECT state, proposal_code_hash, revision FROM org_consolidation_grants WHERE org_id=$1::uuid AND id=$2::uuid FOR UPDATE`, org, in.GrantID).
-				Scan(&state, &hash, &rev); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT state, revision FROM org_consolidation_grants WHERE org_id=$1::uuid AND id=$2::uuid FOR UPDATE`, org, in.GrantID).
+				Scan(&state, &rev); err != nil {
 				return mapPGErr(err)
 			}
 			if rev != *in.Revision {
@@ -273,15 +249,6 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 			}
 			nextState := ""
 			switch in.Action {
-			case "ACCEPT":
-				if state != "PROPOSED" {
-					return app.ErrConflict
-				}
-				sum := sha256.Sum256([]byte(in.ProposalCode))
-				if in.ProposalCode == "" || hex.EncodeToString(sum[:]) != hash {
-					return app.ErrInvalid
-				}
-				nextState = "ACTIVE"
 			case "DECLINE":
 				if state != "PROPOSED" {
 					return app.ErrConflict
