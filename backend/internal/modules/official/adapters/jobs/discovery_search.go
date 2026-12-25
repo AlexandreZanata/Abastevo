@@ -180,7 +180,8 @@ func (p surveyPage) olderThan(week surveyWeek) bool {
 }
 
 // findWeek enqueues the station file of one week. The file that the page links
-// comes first; the usual names are tried when it links none that can be used.
+// comes first; the usual names are tried when it links none that can be used. A
+// published week is followed only under its own address then.
 func (s *search) findWeek(ctx context.Context, week surveyWeek, published adapters.Sheet, guess bool) (found bool, held hold, err error) {
 	file, held, err := s.listedFile(ctx, week, published)
 	if err != nil || held.code == odomain.HoldTwoStationFiles {
@@ -191,7 +192,13 @@ func (s *search) findWeek(ctx context.Context, week surveyWeek, published adapte
 		files, held = append(files, file), hold{odomain.HoldFileMissing, file}
 	}
 	if guess || held.code != "" {
-		files = append(files, s.usualFiles(week)...)
+		for _, usual := range s.usualFiles(week) {
+			// Only the page can say that another file is newer than the published
+			// one: under a usual name may stand the file that ANP corrected.
+			if published.SourceURL == "" || usual == published.SourceURL {
+				files = append(files, usual)
+			}
+		}
 	}
 	for _, file := range files {
 		found, err := s.take(ctx, file, week, published)

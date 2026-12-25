@@ -482,6 +482,45 @@ func TestDiscoveryKeepsThePublishedFileBesideAnother(t *testing.T) {
 	}
 }
 
+// ANP corrected the file under another name. The first file still stands under
+// its usual one, and must not come back when the page is away or links nothing.
+func TestDiscoveryNeverGuessesAnotherFileForAPublishedWeek(t *testing.T) {
+	const usual = "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
+	const corrected = "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26-1.xlsx"
+	const before = "/arquivos-lpc/2026/revendas_lpc_2026_12_13-2026_12_19.xlsx"
+	for name, prepare := range map[string]func(*survey){
+		"the page is away":         func(s *survey) { s.statuses = map[string]int{pagePath: http.StatusBadGateway} },
+		"the week left the page":   func(s *survey) { s.set(pagePath, weekOnPage("13/12/2026 a 19/12/2026", before)) },
+		"the link does not answer": func(s *survey) { s.statuses = map[string]int{corrected: http.StatusNotFound} },
+		"the header has a mistake": func(s *survey) { s.set(pagePath, weekOnPage("21/12/2026 a 27/12/2026", "/arquivos-lpc/2026/p.xlsx")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSurvey(t, at("2026-12-28 12:00"), weekOnPage("20/12/2026 a 26/12/2026", corrected), usual, corrected, before)
+			for _, start := range []string{"2026-11-29", "2026-12-06", "2026-12-13"} {
+				s.publish(start, "/arquivos-lpc/2026/before.xlsx", "workbook "+before)
+			}
+			s.publish("2026-12-20", corrected, "workbook "+corrected)
+			prepare(s)
+			if err := s.discover(t); err != nil {
+				t.Fatal(err)
+			}
+			s.queued(t)
+		})
+	}
+	t.Run("its own address is still followed", func(t *testing.T) {
+		s := newSurvey(t, at("2026-12-28 12:00"), "", usual)
+		s.statuses = map[string]int{pagePath: http.StatusBadGateway}
+		for _, start := range []string{"2026-11-29", "2026-12-06", "2026-12-13"} {
+			s.publish(start, before, "workbook "+before)
+		}
+		s.publish("2026-12-20", usual, "the first workbook")
+		if err := s.discover(t); err != nil {
+			t.Fatal(err)
+		}
+		s.queued(t, usual)
+	})
+}
+
 // The import needs it to know a refused content without a download.
 func TestDiscoverySaysWhichContentItFound(t *testing.T) {
 	const file = "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
