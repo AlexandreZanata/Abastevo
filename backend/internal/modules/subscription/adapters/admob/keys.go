@@ -94,7 +94,8 @@ func (h *HTTPKeys) fetch(ctx context.Context) (map[int64]*ecdsa.PublicKey, error
 	if h.URL == "" || h.Client == nil {
 		return nil, errors.New("admob: key server not configured")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	// Every callback uses the keys, so a caller who leaves does not end this.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.URL, nil)
 	if err != nil {

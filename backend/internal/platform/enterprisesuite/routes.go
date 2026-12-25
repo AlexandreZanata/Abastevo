@@ -921,7 +921,7 @@ func unknownInvitationAdmission(o Options) memberweb.UnknownInvitationAdmission 
 	limiter := identitypg.NewLimiter(o.Pool, identity.DefaultQuotaPolicy())
 	key := append([]byte(nil), o.CursorSecret...)
 	return func(ctx context.Context, a memberapp.EmployeeActor, client string) error {
-		ip, e := identity.HashIPSubject("invitation.v1", key, client)
+		ip, e := identity.HashIPSubject("invitation.v1."+time.Now().UTC().Format(time.DateOnly), key, client)
 		if e != nil {
 			return orgapi.Unavailable
 		}

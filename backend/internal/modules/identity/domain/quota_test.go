@@ -99,8 +99,46 @@ func TestHashIPSubjectNormalizesForms(t *testing.T) {
 	}
 }
 
+// The key identifier is part of what is digested. A new day or another budget
+// class therefore gives the same client a digest that cannot be matched to the
+// former one, whatever the visible prefix says.
+func TestIPDigestChangesWithTheKeyIdentifier(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	digest := func(hash func(string, []byte, string) (string, error), keyID, ip string) string {
+		t.Helper()
+		subject, err := hash(keyID, key, ip)
+		if err != nil {
+			t.Fatalf("%s: %v", ip, err)
+		}
+		rest, found := strings.CutPrefix(subject, "ip:"+keyID+":")
+		if !found || len(rest) != 64 {
+			t.Fatalf("subject = %q, want ip:%s:<hex>", subject, keyID)
+		}
+		return rest
+	}
+	for name, client := range map[string]struct {
+		hash func(string, []byte, string) (string, error)
+		ip   string
+	}{
+		"IPv4":     {HashIPSubject, "192.0.2.10"},
+		"IPv6 /64": {HashIPSubject, "2001:db8:1:2::1"},
+		"IPv6 /48": {HashWideIPSubject, "2001:db8:1:2::1"},
+	} {
+		today := digest(client.hash, "2026-12-25", client.ip)
+		if today != digest(client.hash, "2026-12-25", client.ip) {
+			t.Errorf("%s: the digest changes within a day", name)
+		}
+		if today == digest(client.hash, "2026-12-26", client.ip) {
+			t.Errorf("%s: the digest of the next day is the same", name)
+		}
+		if digest(client.hash, "account-create.v1", client.ip) == digest(client.hash, "account-code.v1", client.ip) {
+			t.Errorf("%s: two budget classes share a digest", name)
+		}
+	}
+}
+
 // One IPv6 line owns a whole /64, so it has one allowance like one IPv4
-// address. The digests of IPv4 clients stay as they were.
+// address. The digest covers the key identifier and the client, in this order.
 func TestHashIPSubjectGroupsIPv6Networks(t *testing.T) {
 	key := []byte("0123456789abcdef0123456789abcdef")
 	subject := func(ip string) string {
@@ -118,7 +156,7 @@ func TestHashIPSubjectGroupsIPv6Networks(t *testing.T) {
 		t.Error("two /64 networks share one budget")
 	}
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte("192.0.2.10"))
+	mac.Write([]byte("k1\x00192.0.2.10"))
 	if want := "ip:k1:" + hex.EncodeToString(mac.Sum(nil)); subject("192.0.2.10") != want {
 		t.Errorf("IPv4 digest changed: %q", subject("192.0.2.10"))
 	}

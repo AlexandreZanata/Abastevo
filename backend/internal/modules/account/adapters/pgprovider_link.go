@@ -15,8 +15,14 @@ func lockProviderSubject(ctx context.Context, tx pgx.Tx, provider, subject strin
 	return err
 }
 
-func (s *PGStore) LinkGoogleWithProof(ctx context.Context, proof domain.SessionProof, link domain.ProviderLink) (domain.ProviderLink, error) {
-	if link.Provider != "google" || link.Issuer != domain.IssuerGoogle || link.Subject == "" || link.AccountID != proof.AccountID {
+// LinkProviderWithProof binds a verified subject to the account of a recent
+// sign-in. The subject lock comes first, as in a provider sign-in; then the
+// account and session rows are locked and checked again, so a deletion,
+// suspension or revocation that ended before the write refuses the link. A
+// subject linked already keeps its row, and one owned by another account is
+// refused.
+func (s *PGStore) LinkProviderWithProof(ctx context.Context, proof domain.SessionProof, link domain.ProviderLink) (domain.ProviderLink, error) {
+	if link.Issuer == "" || link.Issuer != domain.ProviderIssuer(link.Provider) || link.Subject == "" || link.AccountID != proof.AccountID {
 		return domain.ProviderLink{}, domain.ErrOIDCWrongAudience
 	}
 	tx, err := s.pool.Begin(ctx)
@@ -34,23 +40,22 @@ func (s *PGStore) LinkGoogleWithProof(ctx context.Context, proof domain.SessionP
 	}
 	if existing, err := q.GetProviderLink(ctx, account.GetProviderLinkParams{AccountID: owner.ID, Provider: link.Provider}); err == nil {
 		if existing.Subject == link.Subject && existing.Issuer == link.Issuer {
-			link.LinkedAt = unix(existing.LinkedAt)
-			return link, nil
+			return toLink(existing), nil
 		}
 		err = q.UpdateProviderLink(ctx, account.UpdateProviderLinkParams{
 			AccountID: owner.ID, Provider: link.Provider, Issuer: link.Issuer,
-			Subject: link.Subject, LinkedAt: stamp(link.LinkedAt),
+			Subject: link.Subject, Email: link.Email, LinkedAt: stamp(link.LinkedAt),
 		})
 		if err != nil {
-			return domain.ProviderLink{}, googleLinkError(err)
+			return domain.ProviderLink{}, providerLinkError(err)
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return domain.ProviderLink{}, err
 	} else if err := q.InsertProviderLink(ctx, account.InsertProviderLinkParams{
 		AccountID: owner.ID, Provider: link.Provider, Issuer: link.Issuer,
-		Subject: link.Subject, LinkedAt: stamp(link.LinkedAt),
+		Subject: link.Subject, Email: link.Email, LinkedAt: stamp(link.LinkedAt),
 	}); err != nil {
-		return domain.ProviderLink{}, googleLinkError(err)
+		return domain.ProviderLink{}, providerLinkError(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return domain.ProviderLink{}, err
@@ -58,7 +63,7 @@ func (s *PGStore) LinkGoogleWithProof(ctx context.Context, proof domain.SessionP
 	return link, nil
 }
 
-func googleLinkError(err error) error {
+func providerLinkError(err error) error {
 	if isUniqueViolation(err) {
 		return domain.ErrLinkCrossAccount
 	}

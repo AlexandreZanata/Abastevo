@@ -100,10 +100,15 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
   bound, refuse with `account.provider-email-in-use` and create nothing.
   Third-party email claims do not establish a recovery channel. No provider
   signs in to a different account by a matching email string.
-- Native Google linking requires a login family at most 600 seconds old.
-  It is idempotent for the already linked account and refuses a subject
-  owned by another account. A captured older access token cannot establish
-  a new provider link.
+- Linking a provider, native or not, requires a login family at most 600
+  seconds old. It is idempotent for the already linked account and refuses
+  a subject owned by another account. The account and session are checked
+  again under their locks at the time of the write, so a deleted or
+  suspended account and a revoked session gain no link. A captured older
+  access token cannot establish a new provider link.
+- Removing a provider refuses the last login method. The account stays
+  locked while the methods are counted, so removals sent together are
+  decided one after the other.
 
 ## Code delivery
 
@@ -180,12 +185,14 @@ mail for the whole country every hour, and send that mail to third parties.
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
   appended. Storage keeps an HMAC digest under the cursor secret in the
-  identity rate windows, in a separate namespace per allowance, never the
-  address.
+  identity rate windows, never the address. The digest covers the allowance
+  and the UTC day, so digests of two allowances or of two days cannot be
+  matched.
 
 The iOS client opens a session only with credentials issued by the account API.
-The provider-link endpoint requires an existing live account session and does
-not issue one. Older iOS previews' locally generated Apple sessions are refused.
+The provider-link endpoint requires an existing account session with a recent
+sign-in and does not issue one. Older iOS previews' locally generated Apple
+sessions are refused.
 
 Native Sign in with Apple (`POST /v1/accounts/providers/login`, P13-T05) is
 an established provider flow that issues a session:
@@ -284,7 +291,11 @@ never to make a failing test pass. Executable mirror:
   family's 30-day lifetime ends. Standard families used for the company
   exchange (Android) are not changed. Any other purpose value is a 400.
 - OIDC (A03): Google's two canonicalized issuer spellings and Apple issuer
-  exactly `https://appleid.apple.com`; exact audience match; mandatory single-use
+  exactly `https://appleid.apple.com`; exact audience match, and a token for
+  several audiences must also name the expected one in `azp`; RS256 with a key
+  of at least 2048 bits or ES256, with the key published for signatures and for
+  the algorithm of the token when the key set says so; token parts in canonical
+  base64url, without padding or line breaks; mandatory single-use
   nonce; 120s clock skew; JWKS cache 1h; outage/rotation refuses closed,
   never a weaker fallback. Apple relay accepted; equal-email merge refused.
   Native sign-in: raw nonce 16–128 visible ASCII characters hashed with

@@ -16,7 +16,7 @@ const (
 	PurposeSign     = "SIGN"
 )
 
-// ChallengeTTL bounds proof freshness (API_PLAN: 5-minute expiry).
+// ChallengeTTL bounds proof freshness (docs/security/identity-profile.md).
 const ChallengeTTL = 5 * time.Minute
 
 var (
@@ -122,7 +122,7 @@ type Registration struct {
 	Existed       bool
 }
 
-// IdempotencyTTL bounds how long a stored outcome replays (API_PLAN: 7 days).
+// IdempotencyTTL bounds how long a stored outcome replays (docs/backend/api.md: 7 days).
 const IdempotencyTTL = 7 * 24 * time.Hour
 
 // IdempotencyKey scopes one operation: contributor plus method plus route

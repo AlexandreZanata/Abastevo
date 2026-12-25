@@ -55,6 +55,14 @@ UPDATE identity_contributors
 SET attribution_token = @token
 WHERE id = @id AND attribution_token IS NULL;
 
+-- Rotation: only an active contributor moves to another key. The share lock
+-- lasts until the rotation ends, so a deletion waits for it and then revokes
+-- the new key as well.
+-- name: LockActiveContributor :one
+SELECT id FROM identity_contributors
+WHERE id = @id AND status = 'active'
+FOR SHARE;
+
 -- name: RevokeKey :execrows
 UPDATE identity_keys
 SET revoked_at = now()

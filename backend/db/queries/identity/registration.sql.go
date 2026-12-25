@@ -226,6 +226,22 @@ func (q *Queries) GetContributor(ctx context.Context, id pgtype.UUID) (GetContri
 	return i, err
 }
 
+const lockActiveContributor = `-- name: LockActiveContributor :one
+SELECT id FROM identity_contributors
+WHERE id = $1 AND status = 'active'
+FOR SHARE
+`
+
+// Rotation: only an active contributor moves to another key. The share lock
+// lasts until the rotation ends, so a deletion waits for it and then revokes
+// the new key as well.
+func (q *Queries) LockActiveContributor(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockActiveContributor, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockQualitySigningKey = `-- name: LockQualitySigningKey :one
 SELECT k.id FROM identity_keys k JOIN identity_contributors c ON c.id=k.contributor_id
 WHERE k.id = $1 AND c.id = $2 AND k.revoked_at IS NULL AND c.status='active'

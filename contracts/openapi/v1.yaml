@@ -10055,8 +10055,11 @@ paths:
         Session-authenticated OIDC bind (P13-T03, B-BR-A03). The caller
         account derives server-side from the live session; client account
         identifiers are never trusted and the expected audience stays
-        server-side. Equal email strings never merge without a verified
-        token; cross-account proofs refuse with 403.
+        server-side. Requires a sign-in at most 600 seconds old: an older
+        login family refuses with 403 account.reauthentication-required.
+        Equal email strings never merge without a verified token;
+        cross-account proofs refuse with 403
+        account.link-cross-account-refused.
       requestBody:
         required: true
         description: Live session plus provider token and single-use nonce.
@@ -61017,11 +61020,13 @@ components:
         crv: {type: string, enum: [P-256], example: P-256}
         x:
           type: string
-          description: Base64url 32-byte X coordinate.
+          description: Canonical base64url 32-byte X coordinate, without padding.
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
           example: 5H8pdbqwCE7YcVh0t7VNWgcQVrZ4S66TjfwBDE8tneE
         y:
           type: string
-          description: Base64url 32-byte Y coordinate.
+          description: Canonical base64url 32-byte Y coordinate, without padding.
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
           example: WpcgI0Z8gndT_z9lTn8qgoevjDFsjVAlRvfpo6-KJIs
     ContributorRegistration:
       description: Candidate key plus challenge proof over the live request.

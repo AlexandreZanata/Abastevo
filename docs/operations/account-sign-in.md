@@ -51,7 +51,7 @@ provider permissions limited to the verification purpose.
 
 | API variable | Value |
 |---|---|
-| `ANPFUEL_MAIL_MODE` | `smtp` for actual delivery. `off` disables delivery and `memory` is for local tests. |
+| `ANPFUEL_MAIL_MODE` | `smtp` for actual delivery. `off` disables delivery. `memory` keeps the codes in the process for local tests, and the API refuses to start with it outside `ANPFUEL_ENV=development`. |
 | `ANPFUEL_SMTP_HOST` | Provider TLS endpoint host name. |
 | `ANPFUEL_SMTP_PORT` | `465` for implicit TLS or `587` for STARTTLS, unless the provider assigns another port. |
 | `ANPFUEL_SMTP_TLS` | `implicit` or `starttls`. |
