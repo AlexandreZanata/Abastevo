@@ -13,10 +13,16 @@ import (
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// complianceSubjects is the table of each kind of compliance subject.
+var complianceSubjects = map[string]recordTable{"ASSET": assetRecords, "EMPLOYEE": employeeRecords}
+
+// workOrderOrigins is the table of each origin that is a record. A manual work
+// order and a request of a driver start in the work order itself.
+var workOrderOrigins = map[string]recordTable{"PREVENTIVE_OCCURRENCE": occurrenceRecords, "INCIDENT_REPORT": incidentRecords, "CHECKLIST_RUN": checklistRecords}
 
 func parseDay(raw string) (time.Time, error) {
 	return time.Parse("2006-01-02", strings.TrimSpace(raw))
@@ -337,7 +343,19 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			}
 			evalDay := time.Now().UTC()
 			if in.EvalDay != "" {
-				evalDay, _ = parseDay(in.EvalDay)
+				if evalDay, err = parseDay(in.EvalDay); err != nil {
+					return app.ErrInvalid
+				}
+			}
+			subjects, known := complianceSubjects[in.SubjectKind]
+			if !known {
+				return app.ErrInvalid
+			}
+			if err := requireRecords(ctx, tx, org, subjects, in.SubjectID); err != nil {
+				return err
+			}
+			if err := requireRecords(ctx, tx, org, documentRecords, sent(in.DocumentID)...); err != nil {
+				return err
 			}
 			st, _ := plan.EvaluateCompliance(expDay, evalDay, lead)
 			id, _ := s.NewID()
@@ -348,37 +366,50 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return mapPGErr(err)
 			}
 			out = map[string]any{"compliance_item_id": id, "state": string(st)}
-		case "INSURANCE_SAVE", "INSURANCE_CLAIM":
+		case "INSURANCE_SAVE":
 			id := in.PolicyID
 			if id == "" {
 				id, _ = s.NewID()
+			} else if !validUUID(id) {
+				return app.ErrInvalid
 			}
-			if in.Action == "INSURANCE_SAVE" {
-				vf, err := parseDay(in.ValidFrom)
-				if err != nil {
-					return app.ErrInvalid
-				}
-				exp, err := parseDay(in.ExpiryDay)
-				if err != nil {
-					return app.ErrInvalid
-				}
-				assetsJSON, _ := json.Marshal(in.AssetIDs)
-				if _, err := tx.Exec(ctx, `
-					INSERT INTO org_insurance_policies(org_id,id,operation_id,policy_number,insurer_name,valid_from,expiry_day,asset_ids_json,state)
-					VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::jsonb,'ACTIVE')`,
-					org, id, in.OperationID, in.PolicyNumber, in.InsurerName, vf, exp, assetsJSON); err != nil {
-					return mapPGErr(err)
-				}
-				out = map[string]any{"policy_id": id, "state": "ACTIVE"}
-			} else {
-				if _, err := tx.Exec(ctx, `
-					UPDATE org_insurance_policies SET claim_state=$3, incident_report_id=$4::uuid, revision=revision+1, updated_at=clock_timestamp()
-					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, id, in.ClaimState, optText(in.IncidentReportID)); err != nil {
-					return mapPGErr(err)
-				}
-				out = map[string]any{"policy_id": id, "claim_state": in.ClaimState}
+			vf, err := parseDay(in.ValidFrom)
+			if err != nil {
+				return app.ErrInvalid
 			}
+			exp, err := parseDay(in.ExpiryDay)
+			if err != nil {
+				return app.ErrInvalid
+			}
+			if err := requireRecords(ctx, tx, org, assetRecords, in.AssetIDs...); err != nil {
+				return err
+			}
+			assets := in.AssetIDs
+			if assets == nil {
+				assets = []string{}
+			}
+			assetsJSON, _ := json.Marshal(assets)
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO org_insurance_policies(org_id,id,operation_id,policy_number,insurer_name,valid_from,expiry_day,asset_ids_json,state)
+				VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::jsonb,'ACTIVE')`,
+				org, id, in.OperationID, in.PolicyNumber, in.InsurerName, vf, exp, assetsJSON); err != nil {
+				return mapPGErr(err)
+			}
+			out = map[string]any{"policy_id": id, "state": "ACTIVE"}
+		case "INSURANCE_CLAIM":
+			if err := requireRecords(ctx, tx, org, insuranceRecords, in.PolicyID); err != nil {
+				return err
+			}
+			if err := requireRecords(ctx, tx, org, incidentRecords, sent(in.IncidentReportID)...); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `
+				UPDATE org_insurance_policies SET claim_state=$3, incident_report_id=$4::uuid, revision=revision+1, updated_at=clock_timestamp()
+				WHERE org_id=$1::uuid AND id=$2::uuid`,
+				org, in.PolicyID, in.ClaimState, optText(in.IncidentReportID)); err != nil {
+				return mapPGErr(err)
+			}
+			out = map[string]any{"policy_id": in.PolicyID, "claim_state": in.ClaimState}
 		default:
 			return app.ErrInvalid
 		}
@@ -584,6 +615,12 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 		}
 		switch in.Action {
 		case "COMPONENT_SAVE":
+			if err := requireRecords(ctx, tx, org, assetRecords, sent(in.AssetID)...); err != nil {
+				return err
+			}
+			if err := requireRecords(ctx, tx, org, workOrderRecords, sent(in.WorkOrderID)...); err != nil {
+				return err
+			}
 			compID := in.ComponentID
 			if compID == "" {
 				compID, _ = s.NewID()
@@ -594,15 +631,26 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					return mapPGErr(err)
 				}
 			} else {
-				if _, err := tx.Exec(ctx, `
+				if err := requireRecords(ctx, tx, org, componentRecords, compID); err != nil {
+					return err
+				}
+				// The revision is optional; a stale one changes nothing.
+				tag, err := tx.Exec(ctx, `
 					UPDATE org_fleet_components SET state=$3, removed_at=clock_timestamp(), removed_meter_value=$4, reason=$5, revision=revision+1, updated_at=clock_timestamp()
-					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, compID, in.ComponentState, in.MeterValue, in.Reason); err != nil {
+					WHERE org_id=$1::uuid AND id=$2::uuid AND ($6::bigint IS NULL OR revision=$6)`,
+					org, compID, in.ComponentState, in.MeterValue, in.Reason, in.Revision)
+				if err != nil {
 					return mapPGErr(err)
+				}
+				if tag.RowsAffected() != 1 {
+					return app.ErrConflict
 				}
 			}
 			out = map[string]any{"component_id": compID, "serial_number": in.SerialNumber, "state": in.ComponentState}
 		case "PART_MOVEMENT":
+			if err := requireRecords(ctx, tx, org, workOrderRecords, sent(in.WorkOrderID)...); err != nil {
+				return err
+			}
 			id, _ := s.NewID()
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO org_parts_stock_items(org_id,id,operation_id,code,name,unit,quantity_milli,value_centavos,work_order_id,last_movement_kind)
@@ -630,6 +678,15 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			originKind := in.OriginKind
 			if originKind == "" {
 				originKind = "MANUAL"
+			}
+			if in.OriginID != "" {
+				origins, recorded := workOrderOrigins[originKind]
+				if !recorded {
+					return app.ErrInvalid
+				}
+				if err := requireRecords(ctx, tx, org, origins, in.OriginID); err != nil {
+					return err
+				}
 			}
 			tol := 10
 			if in.TolerancePercent != nil {
@@ -786,12 +843,16 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if completedAt.Valid {
 					compTime = completedAt.Time.UTC()
 				}
-				periodMonth := time.Date(compTime.Year(), compTime.Month(), 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
-				var periodState string
-				if err := tx.QueryRow(ctx, `SELECT state FROM org_finance_periods WHERE org_id=$1::uuid AND period_month=$2::date`, org, periodMonth).Scan(&periodState); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-					return mapPGErr(err)
-				} else if err == nil && periodState == "LOCKED" {
-					return orgapi.PeriodLocked
+				unit, _, err := assetPlace(ctx, tx, org, assetID, compTime)
+				if err != nil {
+					return err
+				}
+				day, month, err := localDay(ctx, tx, org, unit, compTime)
+				if err != nil {
+					return err
+				}
+				if err := requireOpenMonth(ctx, tx, org, month); err != nil {
+					return err
 				}
 				expID, _ := s.NewID()
 				if _, err := tx.Exec(ctx, `UPDATE org_work_orders SET state='CLOSED', expense_id=$3::uuid, invoice_document_id=COALESCE($4::uuid,invoice_document_id), closed_at=clock_timestamp(), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
@@ -801,7 +862,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if _, err := tx.Exec(ctx, `
 					INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,work_order_id,asset_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
 					VALUES($1::uuid,$2::uuid,'WORK_ORDER',$3::uuid,$3::uuid,$4::uuid,'MAINTENANCE',true,$5,$5,$6::date,$7,'APPROVED')`,
-					org, expID, in.WorkOrderID, assetID, paidCents, compTime.Format("2006-01-02"), compTime); err != nil {
+					org, expID, in.WorkOrderID, assetID, paidCents, day, compTime); err != nil {
 					return mapPGErr(err)
 				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "CLOSED", "expense_id": expID, "recognized_expense_cents": paidCents, "revision": rev + 1}

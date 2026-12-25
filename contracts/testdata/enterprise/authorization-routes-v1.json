@@ -872,7 +872,7 @@
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "Internal tank, movement and reconciliation routes have not been delivered."
+   "reason": "Measurements and adjustments are recorded through stock/movements/record: a measurement under stock.movement.record, a correction of the balance under stock.tank.manage as well. This separate key stays unassigned."
   },
   {
    "permission": "stock.tank.manage",

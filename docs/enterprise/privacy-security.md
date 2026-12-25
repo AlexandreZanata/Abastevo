@@ -111,7 +111,7 @@ Uploads and platform operators:
 | Entity | States | Notes |
 |---|---|---|
 | Data-subject request | `RECEIVED` → `IN_PROGRESS` → `ANSWERED` or `REFUSED_WITH_REASON` | Reason required for a refusal; due date shown. |
-| Legal hold | `ACTIVE` → `RELEASED`; `ACTIVE` → `REVIEW_DUE` → `ACTIVE` or `RELEASED` | Release needs a reason. |
+| Legal hold | `ACTIVE` → `RELEASED`; `ACTIVE` → `REVIEW_DUE` → `ACTIVE` or `RELEASED` | Release needs a reason. A company does not release a hold that the platform placed (B-BR-EMP-650). |
 | Retained item | `LIVE` → `EXPIRED_PENDING_PURGE` → `PURGED` or `REDUCED` | `EXPIRED_PENDING_PURGE` is already unreadable. |
 | Local partition | `UNLOCKED` ↔ `LOCKED` → `ERASED` | Erased on revocation contact or offline-validity expiry. |
 

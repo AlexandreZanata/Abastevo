@@ -37,6 +37,7 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 		{"accounts", 100, [][2]string{{"POST", "/v1/accounts/recovery"}, {"POST", "/v1/accounts/keys/login"}, {"POST", "/v1/accounts/sessions/refresh"}, {"POST", "/v1/accounts/providers/login"}, {"POST", "/v1/accounts/email/codes"}}},
 		{"transfers", 200, [][2]string{{"PUT", "/v1/helpdesk/files/x/parts/0"}, {"GET", "/v1/helpdesk/content/x"}}},
 		{"counts", 100, [][2]string{{"POST", "/v1/usage/web"}}},
+		{"datasets", 100, [][2]string{{"POST", "/v1/data/orgs/x/datasets/y/regional-series"}}},
 		{"screens", 120, [][2]string{{"GET", "/v1/stations"}, {"GET", "/v1/stations/nearby"}, {"GET", "/v1/prices/ranking"}, {"GET", "/v1/community/feed"},
 			{"GET", "/v1/community/goal"}, {"GET", "/v1/community/missions"}, {"GET", "/v1/community/drivers/monthly"}}},
 	} {
@@ -55,7 +56,7 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 			t.Errorf("refusals %v, want %d of %s", refusals, len(kind.requests), kind.name)
 		}
 		clear(refusals)
-		for _, q := range [][2]string{{"GET", "/v1/road-costs/trip"}, {"GET", "/v1/forum/posts"}, {"POST", "/v1/accounts/sessions/refresh"}, {"GET", "/v1/stations/nearby"}} {
+		for _, q := range [][2]string{{"GET", "/v1/road-costs/trip"}, {"GET", "/v1/forum/posts"}, {"POST", "/v1/accounts/sessions/refresh"}, {"POST", "/v1/data/orgs/x/datasets/y/regional-series"}, {"GET", "/v1/stations/nearby"}} {
 			own := slices.Contains(kind.requests, q)
 			if got := send(address, q[0], q[1]); !own && got != http.StatusOK {
 				t.Errorf("%v was refused because of %v", q, kind.requests[0])
@@ -66,7 +67,7 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 			t.Errorf("another address was refused with %v", kind.requests[0])
 		}
 	}
-	for _, q := range [][2]string{{"GET", "/v1/stations/x"}, {"GET", "/v1/stations/x/prices"}, {"GET", "/v1/stations/x/profile"}, {"GET", "/v1/forum/posts/x/stream"}, {"GET", "/v1/community/drivers/x/photo"}, {"POST", "/v1/accounts/profile"}, {"POST", "/v1/observations"}, {"GET", "/health/ready"}} {
+	for _, q := range [][2]string{{"GET", "/v1/stations/x"}, {"GET", "/v1/stations/x/prices"}, {"GET", "/v1/stations/x/profile"}, {"GET", "/v1/forum/posts/x/stream"}, {"GET", "/v1/community/drivers/x/photo"}, {"POST", "/v1/accounts/profile"}, {"POST", "/v1/observations"}, {"POST", "/v1/orgs/x/stock/movements/record"}, {"GET", "/health/ready"}} {
 		for range 1000 {
 			if send("192.0.2.9", q[0], q[1]) != http.StatusOK {
 				t.Fatalf("%v spends an allowance", q)

@@ -152,9 +152,9 @@ Every permission used by any module is listed here. A module that needs a new ke
 | `maint.request.create` | Ask for maintenance |
 | `maint.workorder.manage` / `maint.workorder.review` | Run / approve work orders |
 | `maint.plan.manage` | Maintain preventive plans and expiries |
-| `stock.tank.manage` | Maintain internal tanks |
-| `stock.movement.record` | Record receipts, dispensing, transfers |
-| `stock.reconcile` | Record measurements and adjustments |
+| `stock.tank.manage` | Maintain internal tanks and correct their balance |
+| `stock.movement.record` | Record receipts, dispensing, transfers and measurements |
+| `stock.reconcile` | Reserved for the correction of a balance; unassigned, `stock.tank.manage` holds it today |
 | `kpi.dashboard.read` | Read indicators |
 | `find.finding.read` / `find.finding.resolve` | Read / decide findings |
 | `rpt.export.run` | Run exports and reports; each export kind also needs the read permission it declares (EMP-AUTH-011), and the complete company export `org.settings.manage` as well (B-BR-EMP-867) |
@@ -276,8 +276,10 @@ independent current-authority conditions remain unchanged. This row grants no
 verification, station representation or external-registry authority.
 
 The literal stock.reconcile key is retained as the registry's sole
-two-segment compatibility exception; it stays unassigned. Other keys use
-the documented three-segment format; no new alias is inferred.
+two-segment compatibility exception; it stays unassigned. Measurements and
+adjustments are recorded through `stock/movements/record`: a measurement
+under `stock.movement.record`, and a correction of the balance under
+`stock.tank.manage` as well. Other keys use the documented three-segment format; no new alias is inferred.
 
 O and S are static coverage descriptors, not a request decision. Every
 positive descriptor retains the four conditions of BR-AUTH-001. The four
@@ -505,7 +507,7 @@ activates the 11 F6 routed permission keys: `stock.tank.manage` (`OWNER`,
 `SUPERVISOR`, `FINANCE`, `APPROVER`, `AUDITOR` = `O`), `find.finding.resolve`
 (`OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER` = `O`;
 `AUDITOR` = denied), `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR` = `O`), and
-`org.group.manage` (`OWNER`, `ADMIN` = `O` under fresh auth). Total catalog
+`org.group.manage` (`OWNER` = `O` under fresh auth). Total catalog
 coverage yields `44` routed permissions (`440` role cells: `174` allowed, `266`
 denied) across `195` routed endpoints (`37` `AUDITOR` positive, `158` denied
 `FORBIDDEN`).

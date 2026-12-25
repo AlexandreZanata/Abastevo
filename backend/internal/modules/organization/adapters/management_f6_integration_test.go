@@ -5,8 +5,12 @@ package adapters_test
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -354,4 +358,481 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	var _ = json.Marshal
 	var _ = account.Service{}
 	var _ = accountdomain.SHA256Hasher{}
+}
+
+// governs sends one governance command as the owner of the company.
+func (x payableState) governs(t *testing.T, action string, fields map[string]any, status int, code string) map[string]any {
+	t.Helper()
+	body := advanceCommand(t, 0, fields)
+	body["action"] = action
+	result, _ := x.ask(t, x.owner, "/consolidation/grants/save", body, status, code)["result"].(map[string]any)
+	return result
+}
+
+// otherCompany is a second active company with an owner of its own.
+func (x payableState) otherCompany(t *testing.T) payableState {
+	t.Helper()
+	foreign := legalFixtureFor(t, x.f, x.onboarding, x.actor, x.flags)
+	if _, _, err := foreign.onboarding.Repository.ActivateOrganization(t.Context(), foreign.scope, foreign.actor, foreign.member, onboardingID(t), 1); err != nil {
+		t.Fatal(err)
+	}
+	out := x
+	out.legalFixtureState = foreign
+	out.org = foreign.scope.OrgID().String()
+	out.base = "/v1/orgs/" + out.org
+	out.owner = matrixNewPerson(t, out.deviceFixtureState, x.router)
+	matrixAssign(t, out.deviceFixtureState, out.owner, "OWNER", "ORG", "ACTIVE")
+	return out
+}
+
+// B-BR-EMP-584, 587: a recurring cost enters the open month of its own day in
+// the company's time zone, and every record a command names belongs to the
+// company.
+func TestGovernanceCostsRespectLockAndOwnRecords(t *testing.T) {
+	x := payableHTTP(t)
+	fueling, expense := x.fuel(t, "81240", "184200000", "PIX")
+	payable := x.owe(t, x.supplier(t, "Oficina Central"), "81240", expense)
+	now := x.declaredNow(t).UTC()
+	day := time.Date(now.Year(), now.Month(), 15, 12, 0, 0, 0, time.UTC).AddDate(0, -2, 0)
+	month, following := day.Format("2006-01"), day.AddDate(0, 1, 0).Format("2006-01")
+	zone, err := time.LoadLocation(x.value(t, `SELECT time_zone FROM organizations WHERE org_id=$1`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The last half hour of a month in the company is already the next one in UTC.
+	evening := func(months int) time.Time {
+		at := time.Date(day.Year(), day.Month()+time.Month(months+1), 1, 0, 0, 0, 0, zone).Add(-30 * time.Minute)
+		if at.UTC().Month() == at.Month() {
+			t.Fatal("the company is not west of UTC", zone)
+		}
+		return at
+	}
+	fine := func(asset string, at time.Time, period string) map[string]any {
+		return map[string]any{"asset_id": asset, "kind": "FINE", "recurrence_key": onboardingID(t), "period_month": period, "amount_centavos": 19523, "occurred_at": at.Format(time.RFC3339)}
+	}
+	statement := func(reason string, payables ...string) map[string]any {
+		return map[string]any{"kind": "SUPPLIER_INVOICE", "reference_code": "Synthetic 4512", "period_month": month, "amount_centavos": 81240, "payable_ids": payables, "reason": reason}
+	}
+	price := func(fueling string) map[string]any {
+		return map[string]any{"fueling_id": fueling, "station_id": "synthetic-station", "product": "DIESEL_S10", "unit": "L", "unit_price_milli": 6490, "price_condition": "CASH"}
+	}
+	stored := func() string {
+		return x.value(t, `SELECT concat_ws(' ',(SELECT count(*) FROM org_recurring_and_fine_costs WHERE org_id=$1),(SELECT count(*) FROM org_operating_cost_entries WHERE org_id=$1),
+ (SELECT count(*) FROM org_payable_statements WHERE org_id=$1),(SELECT count(*) FROM org_voluntary_price_publications WHERE org_id=$1),(SELECT count(*) FROM org_f6_commands WHERE org_id=$1))`)
+	}
+
+	kept := fine(x.vehicle.AssetID, day, month)
+	x.governs(t, "RECURRING_COST", kept, 200, "")
+	if got := x.governs(t, "PAYABLE_STATEMENT", statement("", payable), 200, ""); got["state"] != "OPEN" || got["settled_centavos"] != float64(0) {
+		t.Fatal("statement", got)
+	}
+	x.governs(t, "VOLUNTARY_PRICE", price(fueling), 200, "")
+	x.ask(t, x.owner, "/finance/periods/"+month+"/close", advanceCommand(t, 1, nil), 200, "")
+	before := stored()
+	if before != "1 1 1 1 3" {
+		t.Fatal("stored", before)
+	}
+
+	other := x.otherCompany(t)
+	for name, c := range map[string]struct {
+		company payableState
+		action  string
+		fields  map[string]any
+		status  int
+		code    string
+	}{
+		"cost in a locked month":             {x, "RECURRING_COST", fine(x.vehicle.AssetID, day, month), 409, "PERIOD_LOCKED"},
+		"cost of a locked day, other month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, day, following), 422, "VALIDATION_FAILED"},
+		"cost of another day, locked month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), month), 422, "VALIDATION_FAILED"},
+		"cost of a locked month's evening":   {x, "RECURRING_COST", fine(x.vehicle.AssetID, evening(0), month), 409, "PERIOD_LOCKED"},
+		"cost of that evening, other month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, evening(0).UTC(), following), 422, "VALIDATION_FAILED"},
+		"cost of an unknown asset":           {x, "RECURRING_COST", fine(onboardingID(t), day.AddDate(0, 1, 0), following), 404, "NOT_FOUND"},
+		"cost of another company's asset":    {other, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), following), 404, "NOT_FOUND"},
+		"statement sent as paid":             {x, "PAYABLE_STATEMENT", statement("SETTLE", payable), 422, "VALIDATION_FAILED"},
+		"statement of an unknown payable":    {x, "PAYABLE_STATEMENT", statement("", payable, onboardingID(t)), 404, "NOT_FOUND"},
+		"statement of another company's one": {other, "PAYABLE_STATEMENT", statement("", payable), 404, "NOT_FOUND"},
+		"statement of no identifier":         {x, "PAYABLE_STATEMENT", statement("", "4512"), 422, "VALIDATION_FAILED"},
+		"price of an unknown fueling":        {x, "VOLUNTARY_PRICE", price(onboardingID(t)), 404, "NOT_FOUND"},
+		"price of another company's fueling": {other, "VOLUNTARY_PRICE", price(fueling), 404, "NOT_FOUND"},
+	} {
+		t.Run(name, func(t *testing.T) { c.company.governs(t, c.action, c.fields, c.status, c.code) })
+	}
+	if after := stored(); after != before {
+		t.Fatal("a refused command left a record", before, after)
+	}
+	x.governs(t, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), following), 200, "")
+	late := x.governs(t, "RECURRING_COST", fine(x.vehicle.AssetID, evening(1).UTC(), following), 200, "")
+	if got := x.value(t, `SELECT reporting_day::text FROM org_operating_cost_entries WHERE org_id=$1 AND id=$2`, late["expense_id"]); got != evening(1).Format("2006-01-02") {
+		t.Fatal("reporting day", got)
+	}
+}
+
+// B-BR-EMP-588, 650: the release of a hold states its reason and never ends a
+// hold of the platform; the switch of the licence control has one door.
+func TestGovernanceHoldReleaseAndReservedPolicy(t *testing.T) {
+	x := payableHTTP(t)
+	hold := func(category, reason string, active bool) map[string]any {
+		return map[string]any{"category": category, "target_id": x.vehicle.AssetID, "hold_active": active, "reason": reason}
+	}
+	purge := func(category string) map[string]any {
+		return map[string]any{"category": category, "target_id": x.vehicle.AssetID, "reason": "Synthetic purge"}
+	}
+	place := func(t *testing.T, category string, actor any) {
+		t.Helper()
+		if err := unitSchemaExec(t, x.legalFixtureState, `INSERT INTO org_retention_and_holds(org_id,id,operation_id,record_kind,category,target_id,hold_active,responsible_context,state,reason,actor_membership_id)
+ VALUES($1,$2,$3,'LEGAL_HOLD',$4,$5,true,'PLATFORM','HELD','Synthetic order',$6)`, x.org, onboardingID(t), onboardingID(t), category, x.vehicle.AssetID, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("release states its reason", func(t *testing.T) {
+		x.governs(t, "LEGAL_HOLD", hold("TRIPS", "Synthetic order", true), 200, "")
+		for _, reason := range []string{"", "  "} {
+			x.governs(t, "LEGAL_HOLD", hold("TRIPS", reason, false), 422, "VALIDATION_FAILED")
+		}
+		x.governs(t, "DELETION_REPLAY", purge("TRIPS"), 409, "HOLD_OPEN")
+		x.governs(t, "LEGAL_HOLD", hold("TRIPS", "Synthetic order ended", false), 200, "")
+		x.governs(t, "DELETION_REPLAY", purge("TRIPS"), 200, "")
+	})
+	t.Run("company names no platform hold", func(t *testing.T) {
+		labelled := hold("DOCUMENTS", "Synthetic order", true)
+		labelled["responsible_context"] = "PLATFORM"
+		x.governs(t, "LEGAL_HOLD", labelled, 422, "VALIDATION_FAILED")
+	})
+	t.Run("platform hold stays", func(t *testing.T) {
+		place(t, "TRACKING", nil)
+		x.governs(t, "LEGAL_HOLD", hold("TRACKING", "Synthetic order ended", false), 409, "HOLD_OPEN")
+		x.governs(t, "DELETION_REPLAY", purge("TRACKING"), 409, "HOLD_OPEN")
+	})
+	t.Run("company hold stored under the platform label", func(t *testing.T) {
+		place(t, "FUELINGS", x.owner.member)
+		x.governs(t, "LEGAL_HOLD", hold("FUELINGS", "Synthetic order ended", false), 200, "")
+		x.governs(t, "DELETION_REPLAY", purge("FUELINGS"), 200, "")
+	})
+	t.Run("licence control has one door", func(t *testing.T) {
+		x.ask(t, x.owner, "/maintenance/plans/save", advanceCommand(t, 0, map[string]any{"action": "COMPLIANCE_TOGGLE_LICENCE", "licence_enabled": true}), 200, "")
+		x.governs(t, "RETENTION_POLICY", map[string]any{"category": "DRIVER_LICENCE_CONTROL", "retention_days": 30}, 422, "VALIDATION_FAILED")
+		if on := x.value(t, `SELECT org_driver_licence_control($1::uuid)::text`); on != "true" {
+			t.Fatal("licence control", on)
+		}
+		x.governs(t, "RETENTION_POLICY", map[string]any{"category": "TRIPS", "retention_days": 30}, 200, "")
+	})
+}
+
+// B-BR-EMP-589: a consolidation grant needs the consent of the other company.
+// Until that company can give it nobody opens a grant, and the answers are
+// alike for every counterpart and every grant that is not the company's own.
+func TestConsolidationGrantStaysClosedWithoutSecondConsent(t *testing.T) {
+	x := payableHTTP(t)
+	other := x.otherCompany(t)
+	const code = "synthetic-proposal-code"
+	digest := sha256.Sum256([]byte(code))
+	store := func(state string) string {
+		t.Helper()
+		id := onboardingID(t)
+		// The server role has no right to store one.
+		if err := pgx.BeginFunc(t.Context(), x.f.Admin, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), `SELECT set_config('anpfuel.org_id',$1,true)`, x.org); err != nil {
+				return err
+			}
+			_, err := tx.Exec(t.Context(), `INSERT INTO org_consolidation_grants(org_id,id,operation_id,counterpart_org_id,allowed_datasets_json,proposal_code_hash,state,proposed_by_org_id,valid_until)
+ VALUES($1,$2,$3,$4,'["kpi"]',$5,$6,$1,clock_timestamp()+interval '7 days')`, x.org, id, onboardingID(t), other.org, hex.EncodeToString(digest[:]), state)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	states := func() string {
+		return x.value(t, `SELECT COALESCE(string_agg(state||'/'||revision,' ' ORDER BY state),'') FROM org_consolidation_grants WHERE org_id=$1`)
+	}
+	grant := func(id string) map[string]any {
+		return map[string]any{"grant_id": id, "revision": 1, "proposal_code": code}
+	}
+	proposed, active := store("PROPOSED"), store("ACTIVE")
+
+	for name, counterpart := range map[string]string{"an existing company": other.org, "an unknown company": onboardingID(t), "the company itself": x.org} {
+		t.Run("propose to "+name, func(t *testing.T) {
+			x.governs(t, "PROPOSE", map[string]any{"counterpart_org_id": counterpart, "allowed_datasets": []string{"kpi"}, "proposal_code": code}, 409, "CONTROL_DISABLED")
+		})
+	}
+	for name, c := range map[string]struct {
+		company payableState
+		id      string
+	}{"the proposer": {x, proposed}, "the counterpart": {other, proposed}, "an unknown grant": {x, onboardingID(t)}} {
+		t.Run("accept by "+name, func(t *testing.T) { c.company.governs(t, "ACCEPT", grant(c.id), 409, "CONTROL_DISABLED") })
+	}
+	for _, action := range []string{"DECLINE", "END"} {
+		for name, c := range map[string]struct {
+			company payableState
+			id      string
+		}{"another company's grant": {other, proposed}, "an unknown grant": {other, onboardingID(t)}} {
+			t.Run(strings.ToLower(action)+" "+name, func(t *testing.T) { c.company.governs(t, action, grant(c.id), 404, "NOT_FOUND") })
+		}
+	}
+	if got := states(); got != "ACTIVE/1 PROPOSED/1" {
+		t.Fatal("a refused command changed the grants", got)
+	}
+	// What an earlier release stored can still be ended by its company.
+	x.governs(t, "DECLINE", grant(proposed), 200, "")
+	x.governs(t, "END", grant(active), 200, "")
+	if got := states(); got != "DECLINED/2 ENDED/2" {
+		t.Fatal("stored grants", got)
+	}
+}
+
+// records plants one row of each kind that a maintenance command can name.
+func (x payableState) records(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{"employee": x.owner.employee}
+	if err := pgx.BeginFunc(t.Context(), x.f.Admin, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), `SET LOCAL session_replication_role=replica`); err != nil {
+			return err
+		}
+		for name, statement := range map[string]string{
+			"asset": `INSERT INTO org_assets SELECT(jsonb_populate_record(a,jsonb_build_object('org_id',$1::uuid,'id',$2::uuid))).* FROM org_assets a WHERE a.id=$3`,
+			"document": `INSERT INTO org_documents(org_id,id,kind,data_mode,operation_id,created_by,original_sha256,original_bytes,original_type,storage_state,storage_revision,extraction_state,extraction_revision,
+ structure_state,structure_revision,conference_state,conference_revision,reconciliation_state,fiscal_state,fiscal_revision)
+VALUES($1,$2,'RECEIPT','SYNTHETIC',$2,$3,repeat('ab',32),1024,'image/jpeg','UPLOADING',1,'NONE',1,'NOT_APPLICABLE',1,'UNCONFERRED',1,'UNALLOCATED','NOT_CONSULTED',1)`,
+			"report": `INSERT INTO org_incident_reports(org_id,id,operation_id,payload_digest,report_type,asset_id,description,blocks_use,reporter_account_id,reporter_membership_id,
+ reporter_employee_id,enrollment_id,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,state,revision)
+VALUES($1,$2,$2,'sha256:'||repeat('0',64),'DAMAGE',$3,'Synthetic damage',false,$2,$2,$2,$2,clock_timestamp(),0,'America/Cuiaba',-14400,'REPORTED',1)`,
+			"run": `INSERT INTO org_checklist_runs(org_id,id,operation_id,payload_digest,asset_id,context,template_id,template_version,policy_revision,server_policy_revision,
+ started_at,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,device_outcome,recheck_outcome,outcome,outcome_differs,template_superseded,acknowledged,
+ author_account_id,author_membership_id,author_employee_id,enrollment_id,revision)
+VALUES($1,$2,$2,'sha256:'||repeat('0',64),$3,'DEPARTURE',$2,1,1,1,date_trunc('microseconds',clock_timestamp()),clock_timestamp(),0,'America/Cuiaba',-14400,
+ 'BLOCKING','BLOCKING','BLOCKING',false,false,false,$2,$2,$2,$2,1)`,
+			"occurrence": `INSERT INTO org_maintenance_occurrences(org_id,id,plan_id,asset_id,sequence,state) VALUES($1,$2,$2,$3,1,'DUE')`,
+			"order":      `INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id) VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic order','REQUESTED',$3)`,
+			"policy":     `INSERT INTO org_insurance_policies(org_id,id,operation_id,policy_number,insurer_name,valid_from,expiry_day,state) SELECT $1,$2,$2,'Synthetic 1','Synthetic insurer','2026-01-01','2027-01-01','ACTIVE' WHERE $3::uuid IS NOT NULL`,
+			"component":  `INSERT INTO org_fleet_components(org_id,id,operation_id,asset_id,kind,serial_number,state) VALUES($1,$2,$2,$3,'TYRE','SYN-0','INSTALLED')`,
+		} {
+			out[name] = onboardingID(t)
+			if _, err := tx.Exec(t.Context(), statement, x.org, out[name], x.vehicle.AssetID); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal("records fixture", err)
+	}
+	return out
+}
+
+// B-BR-EMP-572, 573, 575: a record that a maintenance or stock command names
+// is a record of the company, and a command that changes nothing is refused.
+func TestMaintenanceRefusesUnknownReferences(t *testing.T) {
+	x := payableHTTP(t)
+	own, foreign := x.records(t), x.otherCompany(t).records(t)
+	const plans, orders, movements = "/maintenance/plans/save", "/maintenance/work-orders/save", "/stock/movements/record"
+	tank := x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": "Synthetic tank", "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000}), 200, "")["tank"].(map[string]any)["id"].(string)
+	stored := func() string {
+		return x.value(t, `SELECT concat_ws(' ',(SELECT count(*) FROM org_compliance_items WHERE org_id=$1),(SELECT count(*) FROM org_insurance_policies WHERE org_id=$1),
+ (SELECT count(*) FROM org_fleet_components WHERE org_id=$1),(SELECT count(*) FROM org_parts_stock_items WHERE org_id=$1),(SELECT count(*) FROM org_work_orders WHERE org_id=$1),
+ (SELECT count(*) FROM org_fuel_tank_movements WHERE org_id=$1),(SELECT count(*) FROM org_f6_commands WHERE org_id=$1),
+ (SELECT string_agg(claim_state||revision,',' ORDER BY id) FROM org_insurance_policies WHERE org_id=$1),(SELECT string_agg(state||revision,',' ORDER BY id) FROM org_fleet_components WHERE org_id=$1))`)
+	}
+	x.ask(t, x.owner, plans, advanceCommand(t, 0, map[string]any{"action": "COMPLIANCE_TOGGLE_LICENCE", "licence_enabled": true}), 200, "")
+	item := func(kind, subject string, more map[string]any) map[string]any {
+		body := map[string]any{"action": "COMPLIANCE_UPSERT", "subject_kind": kind, "subject_id": subject, "item_kind": "SYNTHETIC", "expiry_day": "2026-12-01", "lead_days": 30}
+		maps.Copy(body, more)
+		return body
+	}
+	origin := func(kind, id string) map[string]any {
+		return map[string]any{"action": "CREATE", "asset_id": x.vehicle.AssetID, "description": "Synthetic repair", "origin_kind": kind, "origin_id": id}
+	}
+	claim := func(policy, report string) map[string]any {
+		return map[string]any{"action": "INSURANCE_CLAIM", "policy_id": policy, "claim_state": "OPEN", "incident_report_id": report}
+	}
+	insure := func(assets ...string) map[string]any {
+		return map[string]any{"action": "INSURANCE_SAVE", "policy_number": "Synthetic 2", "insurer_name": "Synthetic insurer", "valid_from": "2026-01-01", "expiry_day": "2027-01-01", "asset_ids": assets}
+	}
+	component := func(asset, order string) map[string]any {
+		return map[string]any{"action": "COMPONENT_SAVE", "component_kind": "TYRE", "serial_number": "SYN-" + onboardingID(t), "asset_id": asset, "work_order_id": order}
+	}
+	removal := func(id string) map[string]any {
+		return map[string]any{"action": "COMPONENT_SAVE", "component_id": id, "component_state": "REMOVED"}
+	}
+	part := func(order string) map[string]any {
+		return map[string]any{"action": "PART_MOVEMENT", "part_code": "SYN-1", "part_name": "Synthetic part", "part_unit": "UNIT", "part_delta_milli": 1000, "part_amount_centavos": 100, "work_order_id": order}
+	}
+	receipt := func(document string) map[string]any {
+		return map[string]any{"kind": "RECEIPT", "tank_id": tank, "product": "DIESEL_S10", "quantity_milli": 1000, "amount_centavos": 600, "document_id": document}
+	}
+	named := []struct {
+		name, path, table string
+		body              func(id string) map[string]any
+	}{
+		{"compliance asset", plans, "asset", func(id string) map[string]any { return item("ASSET", id, nil) }},
+		{"compliance employee", plans, "employee", func(id string) map[string]any { return item("EMPLOYEE", id, nil) }},
+		{"compliance document", plans, "document", func(id string) map[string]any {
+			return item("ASSET", x.vehicle.AssetID, map[string]any{"document_id": id})
+		}},
+		{"insured asset", plans, "asset", func(id string) map[string]any { return insure(x.vehicle.AssetID, id) }},
+		{"claim policy", plans, "policy", func(id string) map[string]any { return claim(id, "") }},
+		{"claim report", plans, "report", func(id string) map[string]any { return claim(own["policy"], id) }},
+		{"component asset", orders, "asset", func(id string) map[string]any { return component(id, "") }},
+		{"component work order", orders, "order", func(id string) map[string]any { return component("", id) }},
+		{"component removal", orders, "component", removal},
+		{"part work order", orders, "order", part},
+		{"occurrence origin", orders, "occurrence", func(id string) map[string]any { return origin("PREVENTIVE_OCCURRENCE", id) }},
+		{"report origin", orders, "report", func(id string) map[string]any { return origin("INCIDENT_REPORT", id) }},
+		{"checklist origin", orders, "run", func(id string) map[string]any { return origin("CHECKLIST_RUN", id) }},
+		{"receipt document", movements, "document", receipt},
+	}
+	refuse := func(t *testing.T, path string, body map[string]any, status int, code string) {
+		t.Helper()
+		before := stored()
+		x.ask(t, x.owner, path, advanceCommand(t, 0, body), status, code)
+		if after := stored(); after != before {
+			t.Fatal("a refused command left a record", before, after)
+		}
+	}
+	for _, c := range named {
+		t.Run(c.name, func(t *testing.T) {
+			for who, id := range map[string]string{"unknown": onboardingID(t), "another company": foreign[c.table]} {
+				t.Run(who, func(t *testing.T) { refuse(t, c.path, c.body(id), 404, "NOT_FOUND") })
+			}
+			t.Run("malformed", func(t *testing.T) { refuse(t, c.path, c.body("4512"), 422, "VALIDATION_FAILED") })
+			t.Run("own", func(t *testing.T) {
+				x.ask(t, x.owner, c.path, advanceCommand(t, 0, c.body(own[c.table])), 200, "")
+			})
+		})
+	}
+	for name, c := range map[string]struct {
+		path string
+		body map[string]any
+	}{
+		"unreadable evaluation day":       {plans, item("ASSET", x.vehicle.AssetID, map[string]any{"eval_day": "2026-13-40"})},
+		"compliance of another kind":      {plans, item("TRAILER", x.vehicle.AssetID, nil)},
+		"claim without a policy":          {plans, claim("", "")},
+		"origin of a manual work order":   {orders, origin("MANUAL", own["report"])},
+		"origin of a request of a driver": {orders, origin("DRIVER_REQUEST", own["report"])},
+	} {
+		t.Run(name, func(t *testing.T) { refuse(t, c.path, c.body, 422, "VALIDATION_FAILED") })
+	}
+	t.Run("policy without assets", func(t *testing.T) { x.ask(t, x.owner, plans, advanceCommand(t, 0, insure()), 200, "") })
+	t.Run("stale component", func(t *testing.T) {
+		x.ask(t, x.owner, orders, advanceCommand(t, 1, removal(own["component"])), 409, "CONFLICT")
+		x.ask(t, x.owner, orders, advanceCommand(t, 2, removal(own["component"])), 200, "")
+	})
+}
+
+// B-BR-EMP-572: whoever records the stock measures, receives and dispenses.
+// The balance of a tank is corrected only by who manages the tanks.
+func TestStockCorrectionNeedsTankManagement(t *testing.T) {
+	x := payableHTTP(t)
+	person := func(role string) matrixPerson {
+		t.Helper()
+		p := matrixNewPerson(t, x.deviceFixtureState, x.router)
+		matrixAssign(t, x.deviceFixtureState, p, role, "ORG", "ACTIVE")
+		return p
+	}
+	operations := person("OPERATIONS_STAFF")
+	tank := x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": "Synthetic tank", "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000}), 200, "")["tank"].(map[string]any)["id"].(string)
+	record := func(t *testing.T, who matrixPerson, fields map[string]any, status int, code, permission string) {
+		t.Helper()
+		body := advanceCommand(t, 0, fields)
+		body["tank_id"], body["product"] = tank, "DIESEL_S10"
+		matrixCall(t, x.deviceFixtureState, x.router, who, x.base+"/stock/movements/record", body, status, code, permission, nil)
+	}
+	balance := func() string {
+		return x.value(t, `SELECT concat_ws(' ',quantity_milli,value_centavos,revision,(SELECT count(*) FROM org_fuel_tank_movements WHERE org_id=$1),(SELECT count(*) FROM org_fuel_tank_reconciliations WHERE org_id=$1)) FROM org_fuel_tanks WHERE org_id=$1 AND id=$2`, tank)
+	}
+	measured := func(quantity int, apply bool) map[string]any {
+		return map[string]any{"kind": "RECONCILE", "measured_milli": quantity, "apply_adjustment": apply, "reason": "Synthetic measurement"}
+	}
+	corrected := map[string]any{"kind": "ADJUST", "delta_milli": -1000, "reason": "Synthetic correction"}
+
+	record(t, operations, map[string]any{"kind": "RECEIPT", "quantity_milli": 100000, "amount_centavos": 60000}, 200, "", "")
+	record(t, operations, map[string]any{"kind": "DISPENSE", "quantity_milli": 1000, "asset_id": x.vehicle.AssetID, "fill": "FULL"}, 200, "", "")
+	record(t, operations, measured(98000, false), 200, "", "")
+	before := balance()
+	if before != "99000 59400 3 2 1" {
+		t.Fatal("recorded stock", before)
+	}
+	for name, fields := range map[string]map[string]any{"correction": corrected, "measurement that corrects": measured(98000, true), "measurement without a difference": measured(99000, true)} {
+		t.Run(name, func(t *testing.T) { record(t, operations, fields, 403, "FORBIDDEN", "stock.tank.manage") })
+	}
+	if after := balance(); after != before {
+		t.Fatal("a refused correction changed the stock", before, after)
+	}
+	for _, who := range []matrixPerson{x.owner, person("ADMIN"), person("FLEET_MANAGER")} {
+		record(t, who, corrected, 200, "", "")
+		record(t, who, measured(98000, true), 200, "", "")
+	}
+	if after := balance(); !strings.HasPrefix(after, "98000 ") {
+		t.Fatal("corrected stock", after)
+	}
+}
+
+// BR-TIME-004, BR-MAINT-030: the cost of a closed work order and of an internal
+// fueling belongs to the local day of the asset's unit, and so does the month
+// whose lock refuses it.
+func TestWorkOrderAndDispenseCostsFollowTheUnitDay(t *testing.T) {
+	x := payableHTTP(t)
+	now := x.declaredNow(t).UTC()
+	first := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, time.UTC)
+	// East of the company and west of UTC, so the three differ at night.
+	const zone = "America/Noronha"
+	if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE org_units SET time_zone=$3,revision=revision+1 WHERE org_id=$1 AND id=(SELECT unit_id FROM org_asset_unit_periods WHERE org_id=$1 AND asset_id=$2 AND valid_to IS NULL)`, x.org, x.vehicle.AssetID, zone); err != nil {
+		t.Fatal(err)
+	}
+	if company := x.value(t, `SELECT (($2::timestamptz AT TIME ZONE time_zone)::date)::text FROM organizations WHERE org_id=$1`, first.Add(3*time.Hour)); company != first.AddDate(0, 0, -1).Format(time.DateOnly) {
+		t.Fatal("the company is not west of the unit", company)
+	}
+	plant := func(statement string, args ...any) {
+		t.Helper()
+		if err := pgx.BeginFunc(t.Context(), x.f.Admin, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), `SET LOCAL session_replication_role=replica`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(t.Context(), statement, args...)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plant(`UPDATE org_asset_unit_periods SET valid_from=$3 WHERE org_id=$1 AND asset_id=$2 AND valid_to IS NULL`, x.org, x.vehicle.AssetID, first.AddDate(-1, 0, 0))
+	tank := x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": "Synthetic tank", "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000}), 200, "")["tank"].(map[string]any)["id"].(string)
+	x.ask(t, x.owner, "/stock/movements/record", advanceCommand(t, 0, map[string]any{"kind": "RECEIPT", "tank_id": tank, "product": "DIESEL_S10", "quantity_milli": 100000, "amount_centavos": 60000}), 200, "")
+	x.ask(t, x.owner, "/finance/periods/"+first.AddDate(0, -1, 0).Format("2006-01")+"/close", advanceCommand(t, 1, nil), 200, "")
+
+	expense := map[string]func(t *testing.T, at time.Time, status int, code string) any{
+		"work order": func(t *testing.T, at time.Time, status int, code string) any {
+			order := onboardingID(t)
+			plant(`INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id,approved_cents,lines_json,paid_cents,completed_at)
+ VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic repair','COMPLETED',$4,10000,'[{"kind":"PART","quantity_milli":1000,"unit_price_milli":100000}]',10000,$5)`, x.org, order, x.vehicle.AssetID, x.owner.member, at)
+			got, _ := x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 1, map[string]any{"action": "CLOSE", "work_order_id": order}), status, code)["result"].(map[string]any)
+			return got["expense_id"]
+		},
+		"dispense": func(t *testing.T, at time.Time, status int, code string) any {
+			got, _ := x.ask(t, x.owner, "/stock/movements/record", advanceCommand(t, 0, map[string]any{"kind": "DISPENSE", "tank_id": tank, "product": "DIESEL_S10", "quantity_milli": 1000,
+				"asset_id": x.vehicle.AssetID, "fill": "FULL", "occurred_at": at.Format(time.RFC3339)}), status, code)["result"].(map[string]any)
+			movement, _ := got["movement"].(map[string]any)
+			return movement["expense_id"]
+		},
+	}
+	for name, spend := range expense {
+		t.Run(name, func(t *testing.T) {
+			t.Run("last evening of the locked month", func(t *testing.T) { spend(t, first.Add(time.Hour), 409, "PERIOD_LOCKED") })
+			for moment, c := range map[string]struct {
+				at  time.Time
+				day time.Time
+			}{
+				"first night of the open month":  {first.Add(3 * time.Hour), first},
+				"last evening of the open month": {first.AddDate(0, 1, 0).Add(time.Hour), first.AddDate(0, 1, -1)},
+			} {
+				t.Run(moment, func(t *testing.T) {
+					id := spend(t, c.at, 200, "")
+					if got := x.value(t, `SELECT reporting_day::text FROM org_operating_cost_entries WHERE org_id=$1 AND id=$2`, id); got != c.day.Format(time.DateOnly) {
+						t.Fatal("reporting day", got, c.day)
+					}
+				})
+			}
+		})
+	}
+	if got := x.value(t, `SELECT string_agg(f.reporting_day::text,',' ORDER BY f.occurred_at) FROM org_internal_fuelings f JOIN org_operating_cost_entries c ON (c.org_id,c.source_id,c.reporting_day)=(f.org_id,f.id,f.reporting_day) WHERE f.org_id=$1`); got != first.Format(time.DateOnly)+","+first.AddDate(0, 1, -1).Format(time.DateOnly) {
+		t.Fatal("internal fueling days", got)
+	}
 }

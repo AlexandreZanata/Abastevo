@@ -32132,7 +32132,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseGeofenceCreate
       summary: Create a geofence
-      description: Creates a circle or polygon geofence under fresh gps.geofence.manage (EMP-GPS-013).
+      description: Creates a circle or polygon geofence under fresh gps.geofence.manage (EMP-GPS-013). Each recipient is an active member of the organization.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -32192,7 +32192,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseGeofenceChange
       summary: Change or archive a geofence
-      description: Updates or archives a geofence with expected revision under fresh gps.geofence.manage (EMP-GPS-013).
+      description: Updates or archives a geofence with expected revision under fresh gps.geofence.manage (EMP-GPS-013). A new recipient is an active member of the organization; one that the geofence already had stays.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36158,7 +36158,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseStockMovementsRecord
       summary: Record internal fuel receipt, dispense, transfer, adjustment, or reconciliation
-      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing.
+      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing. The document of a receipt is a document of the organization. ADJUST and a RECONCILE that applies its adjustment correct the balance and also need stock.tank.manage; the refusal names it. The cost of a dispense belongs to its local day in the unit of the asset, whose month cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36270,7 +36270,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansSave
       summary: Save preventive plan, compliance item, or insurance policy
-      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage.
+      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage. Every asset, employee, document, policy and incident report that the command names is a record of the organization; an unknown one is not found and nothing is stored.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36447,7 +36447,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion in the unit of the asset, whose month cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -37205,7 +37205,15 @@ paths:
       - enterprise-organizations
       operationId: enterpriseConsolidationGrantsSave
       summary: Mutate consolidation grants and F6 governance controls
-      description: Manages consolidation grants, recurring/fine costs, payable statements, report schedules, retention/legal holds, custom roles, and voluntary price publications under fresh org.group.manage.
+      description: >-
+        Manages consolidation grants, recurring/fine costs, payable statements, retention/legal holds, custom roles,
+        and voluntary price publications under fresh org.group.manage. PROPOSE and ACCEPT answer CONTROL_DISABLED for
+        every counterpart and grant until the other company can give its consent; DECLINE and END close a stored
+        grant. A named asset, payable or fueling belongs to the company (NOT_FOUND otherwise). RECURRING_COST enters
+        the month of its reporting day in the company's time zone (VALIDATION_FAILED for another period_month) while
+        that month is not locked (PERIOD_LOCKED otherwise). PAYABLE_STATEMENT records no payment (VALIDATION_FAILED for
+        the reason SETTLE). The release of a LEGAL_HOLD states its reason (VALIDATION_FAILED otherwise) and leaves a
+        hold of the platform in force (HOLD_OPEN).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -37747,7 +37755,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseFuelingAuthorizationsCancel
       summary: Cancel a fueling authorization
-      description: Cancels an issued voucher; a redeemed or locked voucher is refused.
+      description: Cancels an issued voucher; a redeemed or locked voucher is a conflict and a voucher that the organization does not have is not found.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -38266,6 +38274,7 @@ paths:
         explicit acceptance (UC-AGREE-01, station side of
         agree.agreement.manage): current scope, live account and operator
         rechecked server-side, only the eligible proposal of this station.
+        A conflict while the organization is not active.
       parameters:
         - name: station_id
           in: path
@@ -38402,7 +38411,9 @@ paths:
         operation identifiers already used on another voucher return a conflict.
         The station receipt contains only the settlement, agreement, voucher
         and station IDs, product, unit, quantity, price, total and timestamp.
-        Invalid attempts are bounded and lock the voucher.
+        Invalid attempts are bounded and lock the voucher. While the
+        organization is not active a voucher not yet redeemed is a conflict
+        and counts no attempt.
         The voucher code is never logged or echoed.
       parameters:
         - name: station_id
