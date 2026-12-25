@@ -120,6 +120,14 @@ class StagingManifests(unittest.TestCase):
         # Signatures carry the region, so the server must keep the live one.
         self.assertIn("MINIO_REGION_NAME", {e["name"] for e in container["env"]})
 
+    def test_web_tier_keeps_the_capability_its_binary_needs(self):
+        # The image gives /usr/bin/caddy a file capability, and Linux does not
+        # run such a program in a container that lacks it, on any port.
+        text=(ROOT/"web-deployment.yaml").read_text()
+        block=text.split("        securityContext:\n",1)[1].split("        terminationMessagePath:",1)[0]
+        lines=[line.strip() for line in block.splitlines() if not line.strip().startswith("#")]
+        self.assertEqual(lines,["allowPrivilegeEscalation: false","capabilities:","add:","- NET_BIND_SERVICE","drop:","- ALL","readOnlyRootFilesystem: true"])
+
     def test_rollout_keeps_serving_replica(self):
         spec=obj("api-deployment.yaml")["spec"]
         self.assertEqual(spec["strategy"]["rollingUpdate"],{"maxSurge":1,"maxUnavailable":0})
