@@ -266,7 +266,7 @@ internal fun ProtocolForm(
         val submit: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiagnosticsText(diagnostics)
-                DraftProblemText(draft, actions.signIn)
+                if (pinned) DraftProblemText(draft, actions.signIn)
                 HelpdeskPrimaryButton(
                     onClick = actions.send,
                     enabled = draft.readyToOpen(),
@@ -336,6 +336,8 @@ internal fun ProtocolForm(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        // With the button scrolled along, the reason stays by the files that were picked.
+                        if (!pinned) DraftProblemText(draft, actions.signIn)
                     }
                 }
                 if (!pinned) item { Column(Modifier.padding(top = AbastevoSpacing.md)) { submit() } }

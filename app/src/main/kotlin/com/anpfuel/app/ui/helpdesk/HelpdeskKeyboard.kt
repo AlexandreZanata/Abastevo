@@ -88,8 +88,12 @@ internal fun keptInView(text: String): Modifier {
     var focused by remember { mutableStateOf(false) }
     var height by remember { mutableIntStateOf(0) }
     val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    var before by remember { mutableIntStateOf(0) }
     LaunchedEffect(focused, text, height, keyboard) {
-        if (!focused) return@LaunchedEffect
+        // Not while the keyboard leaves: the person may have scrolled away to read.
+        val leaving = keyboard < before
+        before = keyboard
+        if (!focused || leaving) return@LaunchedEffect
         // One frame, so that the height of the field and the room left are the ones measured.
         withFrameNanos {}
         requester.bringIntoView()
