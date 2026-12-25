@@ -22,9 +22,12 @@ type Schedule struct {
 	Kind     string
 	Version  int
 	Interval time.Duration
-	Enabled  bool
-	Reason   string
-	Build    func(period string) map[string]any
+	// NotBefore is the time of the day, in UTC, before which a daily period does not
+	// start. Zero starts it at midnight.
+	NotBefore time.Duration
+	Enabled   bool
+	Reason    string
+	Build     func(period string) map[string]any
 	// Coalesce skips a period while a job of this kind still waits or runs.
 	// Use it for long repeated work that reads the current state. A killed
 	// worker holds its lease for minutes, so the sweeps that must run every
@@ -108,6 +111,9 @@ func (s *Scheduler) Tick(ctx context.Context) (int, error) {
 			return handled, fmt.Errorf("jobs: schedule %s outlives the retention of finished runs", sch.Name)
 		}
 		if sch.Interval <= 0 || sch.Build == nil {
+			continue
+		}
+		if now.UTC().Sub(now.UTC().Truncate(24*time.Hour)) < sch.NotBefore {
 			continue
 		}
 		if sch.Coalesce {

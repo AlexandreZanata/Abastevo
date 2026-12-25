@@ -1418,3 +1418,14 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/sourcehealth
+    schema:
+      - db/migrations/000501_source_health.sql
+    gen:
+      go:
+        package: sourcehealth
+        out: db/queries/sourcehealth
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

@@ -264,7 +264,9 @@ the schema is not the one it was built for.
   general lane never delays a photo, and the general lane never takes a photo
   check. A worker that starts without the photo check handler refuses to start.
   Attachments of help reports (`helpdesk-process`) have a lane too, one file at a
-  time, so a screen recording never delays a price photo.
+  time, so a screen recording never delays a price photo. The
+  [daily check of the sources](source-health.md) (`source-health`) has one because
+  a source may answer slowly.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,
@@ -356,8 +358,8 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
 - After a rollback, the older worker fails the kinds it does not know as
   `unknown kind`, so they can park as dead and page. Acknowledge
   `coins-sweep`, `account-erasure-survivors`, `alerts-evaluate`,
-  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule` and
-  `account-export-build`: the scheduled kinds are queued again by the next
+  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule`,
+  `source-health` and `account-export-build`: the scheduled kinds are queued again by the next
   release, and an export request left open reads as `FAILED` after one hour and
   no longer blocks a new one. Keep `coins-visit` and replay it once a worker
   that knows it is back, within 24 hours of the photo, before its receipt is
