@@ -21,6 +21,8 @@ func TestActiveContentIsRefusedHoweverItsNameIsWritten(t *testing.T) {
 		"/XFATemplate 4 0 R", "/#6aAVAscript 1",
 		"/JS (x)", "/JS(x)", "/#4aS 5 0 R", "/J#53<41>",
 		"/A << /S /SubmitForm >>", "/A << /S /Rendition >>", "/Subtype /RichMedia", "/Subtype /Movie", "/S/Sound",
+		// A file may be attached to a page as well as to the document.
+		"/Annots [<< /Subtype /FileAttachment /FS 6 0 R >>]", "/Subtype/File#41ttachment/FS 6 0 R", "/AF [<< /EF << /F 7 0 R >> >>] /Type /EmbeddedFile",
 	} {
 		if err := ValidateProofBytes("doc.pdf", "application/pdf", document(entry, nil)); !errors.Is(err, ErrProofActive) {
 			t.Errorf("%s: %v", entry, err)
@@ -53,7 +55,7 @@ func TestOrdinaryDocumentsAreAccepted(t *testing.T) {
 	_ = w.Close()
 	for name, body := range map[string][]byte{
 		"link, first page and compressed objects": document("/OpenAction [3 0 R /Fit] /A << /S /URI /URI (https://validar.example/js/movie?x=/sound) >> /Type /ObjStm", compressed.Bytes()),
-		"names that only begin alike":             document("/JSON 1 /MovieTitle (x) /J 1 /JS1 7 0 R /SoundX 1 /Submit#46ormX 1", nil),
+		"names that only begin alike":             document("/JSON 1 /MovieTitle (x) /J 1 /JS1 7 0 R /SoundX 1 /Submit#46ormX 1 /FileAttachments 1 /FileAttach 1", nil),
 		"short letters in compressed data":        document("", []byte("\x00\x9c/JS \xff/#4aS(\x01")),
 		"broken escapes":                          document("/J#5 1 /J#zz 1 /J# 1 /# 1", nil),
 		"unfinished stream":                       []byte("%PDF-1.7\n<< /Length 9 >>\nstream\n\x01/JS "),

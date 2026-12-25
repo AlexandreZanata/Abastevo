@@ -38,11 +38,12 @@ var (
 
 // refusedNames begin the PDF names of encryption, scripts, attached files,
 // started programs and dynamic forms. Any case and any ending is refused.
-var refusedNames = []string{"encrypt", "javascript", "embeddedfiles", "launch", "xfa"}
+var refusedNames = []string{"encrypt", "javascript", "embeddedfile", "launch", "xfa"}
 
-// activeNames are those of sent forms and embedded media. Other names begin
-// alike, so these are compared as a reader does: whole and with their case.
-var activeNames = map[string]bool{"SubmitForm": true, "RichMedia": true, "Movie": true, "Sound": true, "Rendition": true}
+// activeNames are those of sent forms, files attached to a page and embedded
+// media. Other names begin alike, so these are compared as a reader does: whole
+// and with their case.
+var activeNames = map[string]bool{"SubmitForm": true, "FileAttachment": true, "RichMedia": true, "Movie": true, "Sound": true, "Rendition": true}
 
 // scriptName is short enough to appear by chance in compressed data, so it
 // counts only outside the data of a stream.
@@ -79,7 +80,7 @@ func hasActiveName(body []byte) bool {
 // where it ends. Of a long name it keeps one byte more than the longest name
 // that the check looks for.
 func pdfName(body []byte, from int) (string, int) {
-	var name [len("embeddedfiles") + 1]byte
+	var name [len("FileAttachment") + 1]byte
 	n, i := 0, from
 	for ; i < len(body) && !pdfDelimiter(body[i]); i++ {
 		c := body[i]
