@@ -652,96 +652,6 @@ func isUniqueViolation(err error) bool {
 	return false
 }
 
-// LinkProvider binds a verified subject, refusing cross-account binds.
-// Same-account relinks converge; provider rotation within one account
-// updates the stored subject. A lost unique race reports cross-account.
-func (s *PGStore) LinkProvider(ctx context.Context, link domain.ProviderLink) error {
-	if !domain.ValidProvider(link.Provider) || link.Issuer == "" || link.Subject == "" {
-		return domain.ErrOIDCWrongAudience
-	}
-	accountID, err := mustUUID(link.AccountID)
-	if err != nil {
-		return domain.ErrAccountNotFound
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := account.New(tx)
-	row, err := q.GetAccountByID(ctx, accountID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.ErrAccountNotFound
-		}
-		return err
-	}
-	if row.Status == domain.StatusDeleted {
-		return domain.ErrAccountDeleted
-	}
-	if row.Status != domain.StatusActive {
-		return domain.ErrAccountSuspended
-	}
-	if owner, err := q.FindProviderOwner(ctx, account.FindProviderOwnerParams{
-		Provider: link.Provider,
-		Subject:  link.Subject,
-	}); err == nil {
-		if uuidString(owner.AccountID) != link.AccountID {
-			return domain.ErrLinkCrossAccount
-		}
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-	if existing, err := q.GetProviderLink(ctx, account.GetProviderLinkParams{
-		AccountID: accountID,
-		Provider:  link.Provider,
-	}); err == nil {
-		if existing.Subject == link.Subject && existing.Issuer == link.Issuer {
-			if err := q.UpdateProviderLink(ctx, account.UpdateProviderLinkParams{
-				AccountID: accountID,
-				Provider:  link.Provider,
-				Issuer:    link.Issuer,
-				Subject:   link.Subject,
-				Email:     link.Email,
-				LinkedAt:  stamp(link.LinkedAt),
-			}); err != nil {
-				return err
-			}
-			return tx.Commit(ctx)
-		}
-		if err := q.UpdateProviderLink(ctx, account.UpdateProviderLinkParams{
-			AccountID: accountID,
-			Provider:  link.Provider,
-			Issuer:    link.Issuer,
-			Subject:   link.Subject,
-			Email:     link.Email,
-			LinkedAt:  stamp(link.LinkedAt),
-		}); err != nil {
-			if isUniqueViolation(err) {
-				return domain.ErrLinkCrossAccount
-			}
-			return err
-		}
-		return tx.Commit(ctx)
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-	if err := q.InsertProviderLink(ctx, account.InsertProviderLinkParams{
-		AccountID: accountID,
-		Provider:  link.Provider,
-		Issuer:    link.Issuer,
-		Subject:   link.Subject,
-		Email:     link.Email,
-		LinkedAt:  stamp(link.LinkedAt),
-	}); err != nil {
-		if isUniqueViolation(err) {
-			return domain.ErrLinkCrossAccount
-		}
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
 // UnlinkProvider removes one binding, refusing the last login method. The
 // account row stays locked until the commit, so a removal always counts what
 // an earlier one left.
@@ -834,9 +744,9 @@ func (s *PGStore) FindProviderOwner(ctx context.Context, provider, subject strin
 // subject or creates candidate bound to it (P13-T05 native sign-in). A
 // transaction-scoped advisory lock on the subject serializes concurrent
 // first sign-ins, so exactly one creates the account and the others
-// read the committed link. A unique violation against a concurrent
-// session-authenticated link of the same subject (which does not take
-// this lock) rolls back the candidate and re-resolves once.
+// read the committed link. Linking takes the same lock; a unique violation
+// against a writer that does not (an older release during a rollout) rolls
+// back the candidate and re-resolves once.
 func (s *PGStore) ResolveProviderAccount(ctx context.Context, link domain.ProviderLink, candidate domain.Account) (domain.Account, bool, error) {
 	return s.resolveProviderAccount(ctx, link, candidate, nil)
 }

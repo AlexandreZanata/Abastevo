@@ -10053,8 +10053,11 @@ paths:
         Session-authenticated OIDC bind (P13-T03, B-BR-A03). The caller
         account derives server-side from the live session; client account
         identifiers are never trusted and the expected audience stays
-        server-side. Equal email strings never merge without a verified
-        token; cross-account proofs refuse with 403.
+        server-side. Requires a sign-in at most 600 seconds old: an older
+        login family refuses with 403 account.reauthentication-required.
+        Equal email strings never merge without a verified token;
+        cross-account proofs refuse with 403
+        account.link-cross-account-refused.
       requestBody:
         required: true
         description: Live session plus provider token and single-use nonce.

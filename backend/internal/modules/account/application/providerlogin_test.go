@@ -86,7 +86,7 @@ func TestProviderLoginUsesSessionLinkedSubject(t *testing.T) {
 	f := nativeFixture(t)
 	ctx := context.Background()
 	accountID := f.signup(t, "native-linked@example.invalid", "482916")
-	if _, err := f.svc.LinkProvider(ctx, accountID, "apple", f.appleToken(t, "apple-sub-3", "", "n-link-native"), linkAudience, "n-link-native"); err != nil {
+	if _, err := f.link(ctx, accountID, "apple", f.appleToken(t, "apple-sub-3", "", "n-link-native"), "n-link-native"); err != nil {
 		t.Fatalf("link: %v", err)
 	}
 	got, err := f.login("apple-sub-3", f.nativeToken(t, "apple-sub-3", "", rawNonce(3)), rawNonce(3))

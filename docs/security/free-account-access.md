@@ -100,10 +100,15 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
   bound, refuse with `account.provider-email-in-use` and create nothing.
   Third-party email claims do not establish a recovery channel. No provider
   signs in to a different account by a matching email string.
-- Native Google linking requires a login family at most 600 seconds old.
-  It is idempotent for the already linked account and refuses a subject
-  owned by another account. A captured older access token cannot establish
-  a new provider link.
+- Linking a provider, native or not, requires a login family at most 600
+  seconds old. It is idempotent for the already linked account and refuses
+  a subject owned by another account. The account and session are checked
+  again under their locks at the time of the write, so a deleted or
+  suspended account and a revoked session gain no link. A captured older
+  access token cannot establish a new provider link.
+- Removing a provider refuses the last login method. The account stays
+  locked while the methods are counted, so removals sent together are
+  decided one after the other.
 
 ## Code delivery
 
@@ -184,8 +189,9 @@ mail for the whole country every hour, and send that mail to third parties.
   address.
 
 The iOS client opens a session only with credentials issued by the account API.
-The provider-link endpoint requires an existing live account session and does
-not issue one. Older iOS previews' locally generated Apple sessions are refused.
+The provider-link endpoint requires an existing account session with a recent
+sign-in and does not issue one. Older iOS previews' locally generated Apple
+sessions are refused.
 
 Native Sign in with Apple (`POST /v1/accounts/providers/login`, P13-T05) is
 an established provider flow that issues a session:
