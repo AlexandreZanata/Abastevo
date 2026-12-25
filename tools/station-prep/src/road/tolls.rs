@@ -98,6 +98,10 @@ fn weekday_value(part: &str) -> Option<(bool, &str)> {
     }
 }
 
+/// R$ 200, in centavos: several times the dearest toll of a car or of a truck
+/// of two axles. Above it the number was not read as its source meant it.
+pub const MAX_CHARGE: i64 = 20_000;
+
 /// `9.80BRL/motorcar;4.90BRL/motorcycle;9.80BRL/hgv/axle`. A flat `/hgv`
 /// amount is a per-axle price only when it is exactly twice the car's.
 pub fn parse_charge(raw: &str) -> Price {
@@ -110,7 +114,7 @@ pub fn parse_charge(raw: &str) -> Price {
         let Some((amount, kind)) = body.split_once("BRL/") else {
             continue;
         };
-        let Some(value) = dot_decimal(amount, 2).filter(|value| *value <= 20_000) else {
+        let Some(value) = dot_decimal(amount, 2).filter(|value| *value <= MAX_CHARGE) else {
             continue;
         };
         let slot = match (kind.trim(), weekend) {
@@ -1153,6 +1157,31 @@ impl Decision {
     }
 }
 
+/// Refuses a toll list that would take the place of a better one: an empty one,
+/// or one that lost more than a fifth of the tolls in the stored `tolls.json`.
+pub fn check_fall(stored: &str, tolls: usize) -> Result<(), RoadError> {
+    #[derive(serde::Deserialize)]
+    struct Stored {
+        tolls: Vec<serde::de::IgnoredAny>,
+    }
+    let stored = serde_json::from_str::<Stored>(stored)
+        .map_err(|_| RoadError("the stored toll list cannot be read".into()))?
+        .tolls
+        .len();
+    if stored == 0 {
+        return refuse("the stored toll list is empty");
+    }
+    if tolls == 0 {
+        return refuse("empty: no toll was read");
+    }
+    if tolls * 5 < stored * 4 {
+        return refuse(format!(
+            "row-drop: {tolls} tolls, {stored} in the stored snapshot"
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 impl Toll {
     /// A toll with no facts, for tests of the modules that use tolls.
@@ -1470,5 +1499,23 @@ mod tests {
             ((-23.1, -46.0), 1),
         ];
         assert_eq!(groups(&points), vec![vec![0, 1, 2], vec![3], vec![4]]);
+    }
+
+    #[test]
+    fn an_empty_or_much_shorter_list_never_replaces_the_stored_one() {
+        let stored = |count: usize| format!("{{\"tolls\":[{}]}}", vec!["{}"; count].join(","));
+        assert_eq!(check_fall(&stored(100), 100), Ok(()));
+        assert_eq!(check_fall(&stored(100), 80), Ok(()));
+        assert_eq!(check_fall(&stored(100), 150), Ok(()));
+        let short = check_fall(&stored(100), 79).unwrap_err();
+        assert!(short.0.starts_with("row-drop: 79 tolls, 100 "), "{short}");
+        assert!(check_fall(&stored(3), 0)
+            .unwrap_err()
+            .0
+            .starts_with("empty"));
+        // Without a stored list nothing says how many tolls there should be.
+        for unknown in ["", "{}", "{\"tolls\":[]}"] {
+            assert!(check_fall(unknown, 500).is_err(), "{unknown}");
+        }
     }
 }
