@@ -13,7 +13,7 @@ Review lawful bases, notices, processor contracts, international transfers and d
 
 ## Identity decisions
 
-Use reviewed P-256/SHA-256 proof and RFC 9421 profile from API_PLAN. Private keys stay on-device. [Android Keystore documentation](https://developer.android.com/privacy-and-security/keystore) supports non-exportable keys and documents hardware-dependent capabilities; hardware support must be detected rather than assumed. Ed25519 support across all existing devices is not presumed. No custom cryptographic primitive, mandatory hardware attestation or traditional account in MVP.
+Use the reviewed P-256 proof of the frozen [signature profile](identity-profile.md). Private keys stay on-device. [Android Keystore documentation](https://developer.android.com/privacy-and-security/keystore) supports non-exportable keys and documents hardware-dependent capabilities; hardware support must be detected rather than assumed. Ed25519 support across all existing devices is not presumed. No custom cryptographic primitive, mandatory hardware attestation or traditional account in MVP.
 
 Server stores public keys, hashed expiring nonces, key/contributor state and operation idempotency. Revoke old keys on a successful rotation with proofs from both keys. Lost device without linked account means lost anonymous identity; never promise recovery from a public key alone. An optional later account can bind a new key after strong reauthentication, without linking or stealing someone else's reputation.
 

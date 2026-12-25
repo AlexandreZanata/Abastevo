@@ -168,6 +168,9 @@ func (v Verifier) Verify(ctx context.Context, r *http.Request) (Identity, error)
 	}
 	hasBody := r.Body != nil && r.ContentLength != 0
 	if hasBody {
+		if len(r.Header.Values("Content-Type")) > 1 {
+			return Identity{}, fmt.Errorf("%w: more than one content type", ErrAuthMalformed)
+		}
 		body, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
 		if err != nil {
 			return Identity{}, fmt.Errorf("%w: body", ErrAuthMalformed)
