@@ -169,6 +169,50 @@ func TestPGHiddenCommentKeepsItsText(t *testing.T) {
 	}
 }
 
+// A decision closes its case for good, so the restoration of a comment hidden
+// by one starts from the new report of its author.
+func TestPGHiddenCommentIsRestoredThroughANewCase(t *testing.T) {
+	svc, pool, station, author, reporter := moderationSetup(t)
+	ctx := context.Background()
+	store := moderationadapters.NewStore(pool)
+	top, err := svc.SubmitComment(ctx, author, station, "GASOLINE_REGULAR", "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	openCase := func() (id string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT COALESCE((SELECT id::text FROM moderation_cases
+			WHERE target_type = 'COMMENT' AND target_id = $1 AND status IN ('OPEN', 'IN_REVIEW')), '')`, top.ID).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	if err := svc.ReportComment(ctx, reporter, top.ID, "spam"); err != nil {
+		t.Fatal(err)
+	}
+	first := openCase()
+	if _, err := moderationapp.Act(ctx, moderationapp.ActPorts{
+		Clock: time.Now, NewID: func() (string, error) { return modUUID(), nil }, Store: store,
+		SettleComment: svc.Store.(*PGStore).SettleReportedTx,
+	}, moderationapp.Caller{OperatorID: "op-1"}, moderationapp.ActDTO{
+		CaseID: first, Action: moderationdomain.ActionInvalidate, Reason: "spam",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _, err := svc.Comments.GetComment(ctx, top.ID); err != nil || raw.Visibility != domain.VisibilityHidden || openCase() != "" {
+		t.Fatalf("after the decision: %+v (%v), open case %q", raw, err, openCase())
+	}
+	if err := svc.ReportComment(ctx, author, top.ID, "please review"); err != nil {
+		t.Errorf("report by the author of the hidden comment: %v", err)
+	}
+	if again := openCase(); again == "" || again == first {
+		t.Errorf("open case after the report of the author: %q, the closed one was %q", again, first)
+	}
+	if raw, _, err := svc.Comments.GetComment(ctx, top.ID); err != nil || raw.Visibility != domain.VisibilityHidden {
+		t.Errorf("a report moved the visibility: %+v (%v)", raw, err)
+	}
+}
+
 func TestPGReporterDeletionKeepsCase(t *testing.T) {
 	svc, pool, station, author, reporter := moderationSetup(t)
 	ctx := context.Background()

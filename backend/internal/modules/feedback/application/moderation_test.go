@@ -177,6 +177,38 @@ func TestHiddenCommentRefusesInteractions(t *testing.T) {
 	}
 }
 
+// The author of a hidden comment contests the decision with a new report. It
+// opens the new case that a restoration needs; other people still find nothing.
+func TestAuthorContestsAHiddenComment(t *testing.T) {
+	svc, _, _, opened := testModerationService()
+	ctx := context.Background()
+	top, err := svc.SubmitComment(ctx, "acc-1", "station-1", "GASOLINE_REGULAR", "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityHidden); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ReportComment(ctx, "acc-2", top.ID, "please review"); !errors.Is(err, domain.ErrCommentNotFound) {
+		t.Errorf("report by another account: want not-found, got %v", err)
+	}
+	if err := svc.ReportComment(ctx, "acc-1", top.ID, "please review"); err != nil {
+		t.Errorf("report by the author: %v", err)
+	}
+	if len(*opened) != 1 || (*opened)[0] != "acc-1/"+top.ID+"/please review" {
+		t.Errorf("cases opened: %v, want the one of the author", *opened)
+	}
+	if _, err := svc.ViewComment(ctx, top.ID); !errors.Is(err, domain.ErrCommentNotFound) {
+		t.Errorf("a report must not publish the comment, got %v", err)
+	}
+	if err := svc.DeleteComment(ctx, "acc-1", top.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ReportComment(ctx, "acc-1", top.ID, "please review"); !errors.Is(err, domain.ErrCommentNotFound) {
+		t.Errorf("report of a deleted comment: want not-found, got %v", err)
+	}
+}
+
 func TestSetVisibilityLane(t *testing.T) {
 	svc, _, _, _ := testModerationService()
 	ctx := context.Background()

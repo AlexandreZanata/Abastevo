@@ -103,7 +103,8 @@ answers are cached for 60 seconds.
   and vote tally; stays for audit and for the author's own history
   queries. It takes no vote, report, reply or edit: those answer 404
   like a deleted comment, so the moderated text is preserved. The
-  author can still delete it. A restored comment works again.
+  author can still delete it, or contest the decision with a report
+  of it. A restored comment works again.
 - Author `deleted_at` tombstone: invisible everywhere, takes
   precedence over any visibility move.
 - Suspended/deleted accounts cannot write (403/410 at every
@@ -122,7 +123,9 @@ answers are cached for 60 seconds.
   reporter identity, so the queue and the flag survive.
 - Appeal route: a new reviewed case or fact (moderation
   NextStatus never reopens closed cases); reporters and authors
-  re-report or contact support instead of editing history.
+  re-report or contact support instead of editing history. The report
+  of its author is the only way to open a new case for a hidden
+  comment; `ops feedback show` then restores it on that case.
 
 ## Account-footprint export and erasure
 

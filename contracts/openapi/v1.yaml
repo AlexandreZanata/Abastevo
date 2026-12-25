@@ -11171,7 +11171,8 @@ paths:
         for triage. Reports never grant moderation power, carry no
         reporter identity into the case, and converge on already-open
         targets instead of flooding the queue. Report volume is quota
-        bounded.
+        bounded. A hidden comment answers 404, except to its author,
+        whose report contests the decision.
       parameters:
         - name: id
           in: path
