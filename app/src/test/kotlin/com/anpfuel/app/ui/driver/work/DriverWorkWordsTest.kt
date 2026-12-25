@@ -1,11 +1,11 @@
 package com.anpfuel.app.ui.driver.work
 
 import com.anpfuel.domain.driver.DriverDistanceBasis
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.io.File
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /** The driver chooses and reads words; the stored codes stay the ones the rules know. */
 class DriverWorkWordsTest {
@@ -16,7 +16,7 @@ class DriverWorkWordsTest {
     @Test
     fun noChoiceShowsACode() {
         choices.flatten().filterNot { it.second in brands }.forEach { (code, word) ->
-            assertFalse("$code is shown as a code", word.equals(code, true) || '_' in word || word == word.uppercase())
+            assertFalse(word.equals(code, true) || '_' in word || word == word.uppercase(), "$code is shown as a code")
         }
         choices.forEach { list ->
             assertEquals(list.size, list.map { it.first }.toSet().size)
@@ -36,7 +36,7 @@ class DriverWorkWordsTest {
         val rule = File("../domain/src/main/kotlin/com/anpfuel/domain/driver/DriverShift.kt").readText()
         val reasons = Regex("""gap\("([a-z-]+)"\)""").findAll(rule).map { it.groupValues[1] }.toSet()
         assertTrue(reasons.size >= 4)
-        reasons.forEach { assertTrue("$it has no words", ' ' in DriverWorkWords.gap(it)) }
+        reasons.forEach { assertTrue(' ' in DriverWorkWords.gap(it), "$it has no words") }
     }
 
     @Test
