@@ -12,12 +12,24 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/jackc/pgx/v5"
 )
 
 // notReleased drops a legal hold that a later record released for the same
 // category and target. Holds are append-only: a release never edits them.
 const notReleased = ` AND NOT EXISTS(SELECT 1 FROM org_retention_and_holds r WHERE r.org_id=h.org_id AND r.record_kind='LEGAL_HOLD' AND r.category=h.category AND r.target_id IS NOT DISTINCT FROM h.target_id AND NOT r.hold_active AND (r.created_at,r.id)>(h.created_at,h.id))`
+
+// licenceControl is the policy category behind org_driver_licence_control. Only
+// the switch of the maintenance plans writes it.
+const licenceControl = "DRIVER_LICENCE_CONTROL"
+
+// exists says if the query finds a row inside the command's transaction.
+func exists(ctx context.Context, tx pgx.Tx, query string, args ...any) (bool, error) {
+	var found bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(`+query+`)`, args...).Scan(&found)
+	return found, mapPGErr(err)
+}
 
 func (s *Store) ListConsolidation(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string) (map[string]any, error) {
 	org := scope.OrgID().String()
@@ -313,6 +325,22 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 				}
 				at = parsed.UTC()
 			}
+			// The cost counts in the month of its reporting day, so the
+			// period it names is that month and the month is open.
+			reportingDay := at.Format("2006-01-02")
+			if in.PeriodMonth != reportingDay[:len("2006-01")] {
+				return app.ErrInvalid
+			}
+			if own, err := exists(ctx, tx, `SELECT 1 FROM org_assets WHERE org_id=$1::uuid AND id=$2::uuid`, org, in.AssetID); err != nil {
+				return err
+			} else if !own {
+				return app.ErrNotFound
+			}
+			if locked, err := exists(ctx, tx, `SELECT 1 FROM org_finance_periods WHERE org_id=$1::uuid AND period_month=$2::date AND state='LOCKED'`, org, in.PeriodMonth+"-01"); err != nil {
+				return err
+			} else if locked {
+				return orgapi.PeriodLocked
+			}
 			id, err := s.NewID()
 			if err != nil {
 				return app.ErrUnavailable
@@ -331,7 +359,7 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,recurring_cost_id,asset_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
 				VALUES($1::uuid,$2::uuid,'FINE_OR_RECURRING',$3::uuid,$3::uuid,$4::uuid,$5,true,$6,$6,$7::date,$8,'APPROVED')`,
-				org, expID, id, in.AssetID, cat, in.AmountCentavos, at.Format("2006-01-02"), at); err != nil {
+				org, expID, id, in.AssetID, cat, in.AmountCentavos, reportingDay, at); err != nil {
 				return mapPGErr(err)
 			}
 			out = map[string]any{"recurring_cost_id": id, "expense_id": expID, "kind": kind, "period_month": in.PeriodMonth, "amount_centavos": in.AmountCentavos}
@@ -341,29 +369,39 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 			if (kind != "CARD_STATEMENT" && kind != "SUPPLIER_INVOICE") || strings.TrimSpace(in.ReferenceCode) == "" || len(in.PeriodMonth) != 7 || in.AmountCentavos < 0 {
 				return app.ErrInvalid
 			}
+			// A statement records no payment. A payable is paid through its
+			// own commands.
+			if in.Reason == "SETTLE" {
+				return app.ErrInvalid
+			}
+			pids := in.PayableIDs
+			if pids == nil {
+				pids = []string{}
+			}
+			for _, pid := range pids {
+				if !validUUID(pid) {
+					return app.ErrInvalid
+				}
+			}
+			if unknown, err := exists(ctx, tx, `SELECT 1 FROM unnest($2::text[]::uuid[]) AS p(id) WHERE NOT EXISTS(
+				SELECT 1 FROM org_payable_entries e WHERE e.org_id=$1::uuid AND e.payable_id=p.id AND e.kind='RECORDED')`, org, pids); err != nil {
+				return err
+			} else if unknown {
+				return app.ErrNotFound
+			}
 			id, err := s.NewID()
 			if err != nil {
 				return app.ErrUnavailable
 			}
 			entityID = id
-			pids := in.PayableIDs
-			if pids == nil {
-				pids = []string{}
-			}
 			pidsRaw, _ := json.Marshal(pids)
-			state := "OPEN"
-			settled := int64(0)
-			if len(pids) > 0 && in.Reason == "SETTLE" {
-				state = "SETTLED"
-				settled = in.AmountCentavos
-			}
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO org_payable_statements(org_id,id,operation_id,kind,supplier_id,reference_code,period_month,payable_ids_json,total_centavos,settled_centavos,state)
-				VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5::uuid,$6,$7,$8::jsonb,$9,$10,$11)`,
-				org, id, in.OperationID, kind, optText(in.SupplierID), in.ReferenceCode, in.PeriodMonth, pidsRaw, in.AmountCentavos, settled, state); err != nil {
+				VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5::uuid,$6,$7,$8::jsonb,$9,0,'OPEN')`,
+				org, id, in.OperationID, kind, optText(in.SupplierID), in.ReferenceCode, in.PeriodMonth, pidsRaw, in.AmountCentavos); err != nil {
 				return mapPGErr(err)
 			}
-			out = map[string]any{"statement_id": id, "kind": kind, "state": state, "total_centavos": in.AmountCentavos, "settled_centavos": settled}
+			out = map[string]any{"statement_id": id, "kind": kind, "state": "OPEN", "total_centavos": in.AmountCentavos, "settled_centavos": 0}
 
 		case "RETENTION_POLICY", "LEGAL_HOLD", "DELETION_REPLAY", "DSR_ROUTE", "ERASURE_TOMBSTONE":
 			if strings.TrimSpace(in.Category) == "" {
@@ -389,16 +427,29 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 			case "RETENTION_POLICY":
 				recordKind = "POLICY"
 				state = "ACTIVE"
-				if in.RetentionDays == nil || *in.RetentionDays < 1 {
+				if in.RetentionDays == nil || *in.RetentionDays < 1 || in.Category == licenceControl {
 					return app.ErrInvalid
 				}
 			case "LEGAL_HOLD":
 				recordKind = "LEGAL_HOLD"
 				holdActive = in.HoldActive
+				if in.ResponsibleCtx == "PLATFORM" {
+					return app.ErrInvalid
+				}
 				if holdActive {
 					state = "HELD"
 				} else {
 					state = "RELEASED"
+					if strings.TrimSpace(in.Reason) == "" {
+						return app.ErrInvalid
+					}
+					// A hold of the platform names no member. The
+					// company ends only the holds of its members.
+					if held, err := exists(ctx, tx, `SELECT 1 FROM org_retention_and_holds h WHERE h.org_id=$1::uuid AND h.record_kind='LEGAL_HOLD' AND h.category=$2 AND h.target_id IS NOT DISTINCT FROM $3::uuid AND h.hold_active AND h.responsible_context='PLATFORM' AND h.actor_membership_id IS NULL`+notReleased, org, in.Category, optText(in.TargetID)); err != nil {
+						return err
+					} else if held {
+						return app.ErrHoldOpen
+					}
 				}
 			case "DELETION_REPLAY":
 				recordKind = "DELETION_LEDGER"
@@ -478,6 +529,11 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 		case "VOLUNTARY_PRICE":
 			if !validUUID(in.FuelingID) || strings.TrimSpace(in.StationID) == "" || strings.TrimSpace(in.Product) == "" || strings.TrimSpace(in.Unit) == "" || in.UnitPriceMilli <= 0 || strings.TrimSpace(in.PriceCondition) == "" {
 				return app.ErrInvalid
+			}
+			if own, err := exists(ctx, tx, `SELECT 1 FROM org_fuelings WHERE org_id=$1::uuid AND id=$2::uuid`, org, in.FuelingID); err != nil {
+				return err
+			} else if !own {
+				return app.ErrNotFound
 			}
 			id, err := s.NewID()
 			if err != nil {

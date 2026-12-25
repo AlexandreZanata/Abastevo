@@ -115,6 +115,7 @@ append-only.
   payable, with the supplier that the fueling is linked to as a proposal.
 - `/lifecycle/open-items` counts every payable with something to pay.
 - The hand-typed statements of `org_payable_statements` are another record.
+  They name payables of the company and never record a payment.
 
 ### Single-level review of a direct expense
 

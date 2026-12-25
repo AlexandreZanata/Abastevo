@@ -37029,7 +37029,14 @@ paths:
       - enterprise-organizations
       operationId: enterpriseConsolidationGrantsSave
       summary: Mutate consolidation grants and F6 governance controls
-      description: Manages consolidation grants, recurring/fine costs, payable statements, report schedules, retention/legal holds, custom roles, and voluntary price publications under fresh org.group.manage.
+      description: >-
+        Manages consolidation grants, recurring/fine costs, payable statements, retention/legal holds, custom
+        roles, and voluntary price publications under fresh org.group.manage. A named asset, payable or fueling
+        belongs to the company (NOT_FOUND otherwise). RECURRING_COST enters the month of its reporting day
+        (VALIDATION_FAILED for another period_month) while that month is not locked (PERIOD_LOCKED otherwise).
+        PAYABLE_STATEMENT records no payment (VALIDATION_FAILED for the reason SETTLE). The release of a
+        LEGAL_HOLD states its reason (VALIDATION_FAILED otherwise) and leaves a hold of the platform in force
+        (HOLD_OPEN).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

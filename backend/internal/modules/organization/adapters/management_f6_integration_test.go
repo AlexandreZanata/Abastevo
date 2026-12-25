@@ -352,3 +352,143 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	var _ = account.Service{}
 	var _ = accountdomain.SHA256Hasher{}
 }
+
+// governs sends one governance command as the owner of the company.
+func (x payableState) governs(t *testing.T, action string, fields map[string]any, status int, code string) map[string]any {
+	t.Helper()
+	body := advanceCommand(t, 0, fields)
+	body["action"] = action
+	result, _ := x.ask(t, x.owner, "/consolidation/grants/save", body, status, code)["result"].(map[string]any)
+	return result
+}
+
+// otherCompany is a second active company with an owner of its own.
+func (x payableState) otherCompany(t *testing.T) payableState {
+	t.Helper()
+	foreign := legalFixtureFor(t, x.f, x.onboarding, x.actor, x.flags)
+	if _, _, err := foreign.onboarding.Repository.ActivateOrganization(t.Context(), foreign.scope, foreign.actor, foreign.member, onboardingID(t), 1); err != nil {
+		t.Fatal(err)
+	}
+	out := x
+	out.legalFixtureState = foreign
+	out.org = foreign.scope.OrgID().String()
+	out.base = "/v1/orgs/" + out.org
+	out.owner = matrixNewPerson(t, out.deviceFixtureState, x.router)
+	matrixAssign(t, out.deviceFixtureState, out.owner, "OWNER", "ORG", "ACTIVE")
+	return out
+}
+
+// B-BR-EMP-584, 587: a recurring cost enters the open month of its own day,
+// and every record a command names belongs to the company.
+func TestGovernanceCostsRespectLockAndOwnRecords(t *testing.T) {
+	x := payableHTTP(t)
+	fueling, expense := x.fuel(t, "81240", "184200000", "PIX")
+	payable := x.owe(t, x.supplier(t, "Oficina Central"), "81240", expense)
+	now := x.declaredNow(t).UTC()
+	day := time.Date(now.Year(), now.Month(), 15, 12, 0, 0, 0, time.UTC).AddDate(0, -2, 0)
+	month, following := day.Format("2006-01"), day.AddDate(0, 1, 0).Format("2006-01")
+	fine := func(asset string, at time.Time, period string) map[string]any {
+		return map[string]any{"asset_id": asset, "kind": "FINE", "recurrence_key": onboardingID(t), "period_month": period, "amount_centavos": 19523, "occurred_at": at.Format(time.RFC3339)}
+	}
+	statement := func(reason string, payables ...string) map[string]any {
+		return map[string]any{"kind": "SUPPLIER_INVOICE", "reference_code": "Synthetic 4512", "period_month": month, "amount_centavos": 81240, "payable_ids": payables, "reason": reason}
+	}
+	price := func(fueling string) map[string]any {
+		return map[string]any{"fueling_id": fueling, "station_id": "synthetic-station", "product": "DIESEL_S10", "unit": "L", "unit_price_milli": 6490, "price_condition": "CASH"}
+	}
+	stored := func() string {
+		return x.value(t, `SELECT concat_ws(' ',(SELECT count(*) FROM org_recurring_and_fine_costs WHERE org_id=$1),(SELECT count(*) FROM org_operating_cost_entries WHERE org_id=$1),
+ (SELECT count(*) FROM org_payable_statements WHERE org_id=$1),(SELECT count(*) FROM org_voluntary_price_publications WHERE org_id=$1),(SELECT count(*) FROM org_f6_commands WHERE org_id=$1))`)
+	}
+
+	kept := fine(x.vehicle.AssetID, day, month)
+	x.governs(t, "RECURRING_COST", kept, 200, "")
+	if got := x.governs(t, "PAYABLE_STATEMENT", statement("", payable), 200, ""); got["state"] != "OPEN" || got["settled_centavos"] != float64(0) {
+		t.Fatal("statement", got)
+	}
+	x.governs(t, "VOLUNTARY_PRICE", price(fueling), 200, "")
+	x.ask(t, x.owner, "/finance/periods/"+month+"/close", advanceCommand(t, 1, nil), 200, "")
+	before := stored()
+	if before != "1 1 1 1 3" {
+		t.Fatal("stored", before)
+	}
+
+	other := x.otherCompany(t)
+	for name, c := range map[string]struct {
+		company payableState
+		action  string
+		fields  map[string]any
+		status  int
+		code    string
+	}{
+		"cost in a locked month":             {x, "RECURRING_COST", fine(x.vehicle.AssetID, day, month), 409, "PERIOD_LOCKED"},
+		"cost of a locked day, other month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, day, following), 422, "VALIDATION_FAILED"},
+		"cost of another day, locked month":  {x, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), month), 422, "VALIDATION_FAILED"},
+		"cost of an unknown asset":           {x, "RECURRING_COST", fine(onboardingID(t), day.AddDate(0, 1, 0), following), 404, "NOT_FOUND"},
+		"cost of another company's asset":    {other, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), following), 404, "NOT_FOUND"},
+		"statement sent as paid":             {x, "PAYABLE_STATEMENT", statement("SETTLE", payable), 422, "VALIDATION_FAILED"},
+		"statement of an unknown payable":    {x, "PAYABLE_STATEMENT", statement("", payable, onboardingID(t)), 404, "NOT_FOUND"},
+		"statement of another company's one": {other, "PAYABLE_STATEMENT", statement("", payable), 404, "NOT_FOUND"},
+		"statement of no identifier":         {x, "PAYABLE_STATEMENT", statement("", "4512"), 422, "VALIDATION_FAILED"},
+		"price of an unknown fueling":        {x, "VOLUNTARY_PRICE", price(onboardingID(t)), 404, "NOT_FOUND"},
+		"price of another company's fueling": {other, "VOLUNTARY_PRICE", price(fueling), 404, "NOT_FOUND"},
+	} {
+		t.Run(name, func(t *testing.T) { c.company.governs(t, c.action, c.fields, c.status, c.code) })
+	}
+	if after := stored(); after != before {
+		t.Fatal("a refused command left a record", before, after)
+	}
+	x.governs(t, "RECURRING_COST", fine(x.vehicle.AssetID, day.AddDate(0, 1, 0), following), 200, "")
+}
+
+// B-BR-EMP-588, 650: the release of a hold states its reason and never ends a
+// hold of the platform; the switch of the licence control has one door.
+func TestGovernanceHoldReleaseAndReservedPolicy(t *testing.T) {
+	x := payableHTTP(t)
+	hold := func(category, reason string, active bool) map[string]any {
+		return map[string]any{"category": category, "target_id": x.vehicle.AssetID, "hold_active": active, "reason": reason}
+	}
+	purge := func(category string) map[string]any {
+		return map[string]any{"category": category, "target_id": x.vehicle.AssetID, "reason": "Synthetic purge"}
+	}
+	place := func(t *testing.T, category string, actor any) {
+		t.Helper()
+		if err := unitSchemaExec(t, x.legalFixtureState, `INSERT INTO org_retention_and_holds(org_id,id,operation_id,record_kind,category,target_id,hold_active,responsible_context,state,reason,actor_membership_id)
+ VALUES($1,$2,$3,'LEGAL_HOLD',$4,$5,true,'PLATFORM','HELD','Synthetic order',$6)`, x.org, onboardingID(t), onboardingID(t), category, x.vehicle.AssetID, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("release states its reason", func(t *testing.T) {
+		x.governs(t, "LEGAL_HOLD", hold("TRIPS", "Synthetic order", true), 200, "")
+		for _, reason := range []string{"", "  "} {
+			x.governs(t, "LEGAL_HOLD", hold("TRIPS", reason, false), 422, "VALIDATION_FAILED")
+		}
+		x.governs(t, "DELETION_REPLAY", purge("TRIPS"), 409, "HOLD_OPEN")
+		x.governs(t, "LEGAL_HOLD", hold("TRIPS", "Synthetic order ended", false), 200, "")
+		x.governs(t, "DELETION_REPLAY", purge("TRIPS"), 200, "")
+	})
+	t.Run("company names no platform hold", func(t *testing.T) {
+		labelled := hold("DOCUMENTS", "Synthetic order", true)
+		labelled["responsible_context"] = "PLATFORM"
+		x.governs(t, "LEGAL_HOLD", labelled, 422, "VALIDATION_FAILED")
+	})
+	t.Run("platform hold stays", func(t *testing.T) {
+		place(t, "TRACKING", nil)
+		x.governs(t, "LEGAL_HOLD", hold("TRACKING", "Synthetic order ended", false), 409, "HOLD_OPEN")
+		x.governs(t, "DELETION_REPLAY", purge("TRACKING"), 409, "HOLD_OPEN")
+	})
+	t.Run("company hold stored under the platform label", func(t *testing.T) {
+		place(t, "FUELINGS", x.owner.member)
+		x.governs(t, "LEGAL_HOLD", hold("FUELINGS", "Synthetic order ended", false), 200, "")
+		x.governs(t, "DELETION_REPLAY", purge("FUELINGS"), 200, "")
+	})
+	t.Run("licence control has one door", func(t *testing.T) {
+		x.ask(t, x.owner, "/maintenance/plans/save", advanceCommand(t, 0, map[string]any{"action": "COMPLIANCE_TOGGLE_LICENCE", "licence_enabled": true}), 200, "")
+		x.governs(t, "RETENTION_POLICY", map[string]any{"category": "DRIVER_LICENCE_CONTROL", "retention_days": 30}, 422, "VALIDATION_FAILED")
+		if on := x.value(t, `SELECT org_driver_licence_control($1::uuid)::text`); on != "true" {
+			t.Fatal("licence control", on)
+		}
+		x.governs(t, "RETENTION_POLICY", map[string]any{"category": "TRIPS", "retention_days": 30}, 200, "")
+	})
+}
