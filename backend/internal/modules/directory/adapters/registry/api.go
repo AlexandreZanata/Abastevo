@@ -13,6 +13,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/netpolicy"
 )
 
 // SourceAPI is the frozen source key for ANP registry API discovery.
@@ -131,14 +133,13 @@ func apiClient(cfg APIConfig) (*http.Client, error) {
 	}, nil
 }
 
-// apiIPAllowed mirrors the platform source policy explicitly so the
-// registry adapter never depends on another module's adapter: public
-// unicast only, loopback solely for tests.
+// apiIPAllowed applies the platform policy to the IPv4 or IPv6 address
+// that is dialed: public unicast only, loopback solely for tests.
 func apiIPAllowed(addr netip.Addr, allowLoopback bool) bool {
 	if allowLoopback && addr.IsLoopback() {
 		return true
 	}
-	return addr.IsGlobalUnicast() && !addr.IsPrivate()
+	return netpolicy.PublicUnicastOnly(addr.Unmap())
 }
 
 type apiPage struct {
