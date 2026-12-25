@@ -32,6 +32,9 @@ RUNTIME_IMAGE_SET=0
 # rollout that starts later than this could fail for a reason of the link.
 APPLY_STANDBY_MAX_AGE=300
 
+# The horizon of every copy of the database (docs/security/privacy-notice.md).
+APPLY_DUMP_MAX_DAYS=35
+
 apply_log() {
     log "apply[$APPLY_STAGE]: $*"
 }
@@ -326,16 +329,34 @@ apply_schema_gate() {
     apply_log "schema window $current_floor..$db_max, target floor $target_floor"
 }
 
+# The newest ABASTEVO_BACKUP_KEEP dumps of before a release stay, and every dump,
+# also the one of an activation, leaves after 35 days. At any age stay the newest
+# whole dump and the newest whole one of a release: after a quiet month they are
+# the way back. The age is in the name, and a name that neither the agent nor the
+# activation runbook writes is never touched.
 apply_prune_backups() {
-    local dump file
-    while IFS= read -r dump; do
-        [[ -n "$dump" ]] || continue
-        file="$(basename "$dump")"
-        [[ "$file" == "$APPLY_BACKUP_NAME.dump.gpg" ]] && continue
-        rm -f "$dump" "$dump.sha256"
-    # Dumps of before the encryption end in .dump and leave in the same order.
-    done < <(find "$ABASTEVO_BACKUP_DIR" -maxdepth 1 \( -name 'pre-*.dump' -o -name 'pre-*.dump.gpg' \) -printf '%T@ %p\n' \
-        | sort -nr | tail -n +$((ABASTEVO_BACKUP_KEEP + 1)) | cut -d' ' -f2-)
+    local oldest stamp name keep releases=0 newest=""
+    [[ -d "$ABASTEVO_BACKUP_DIR" ]] || return 0
+    [[ "$ABASTEVO_BACKUP_KEEP" =~ ^[0-9]+$ ]] || return 1
+    oldest="$(date -u -d "$APPLY_DUMP_MAX_DAYS days ago" +%Y%m%dT%H%M%SZ)" || return 1
+    while read -r stamp name; do
+        keep=1
+        [[ "$stamp" > "$oldest" ]] || keep=0
+        if [[ "$name" == pre-* ]]; then
+            releases=$((releases + 1))
+            (( releases <= 10#$ABASTEVO_BACKUP_KEEP )) || keep=0
+        fi
+        # Without its checksum a dump is the rest of a Job that did not finish.
+        if [[ -s "$ABASTEVO_BACKUP_DIR/$name.sha256" ]]; then
+            case "$newest:$name" in
+                :*|activation-*:pre-*) newest="$name" keep=1 ;;
+            esac
+        fi
+        (( keep == 0 )) || continue
+        rm -f "$ABASTEVO_BACKUP_DIR/$name.sha256" "$ABASTEVO_BACKUP_DIR/$name" || return 1
+        log "old database dump removed: $name"
+    done < <(find "$ABASTEVO_BACKUP_DIR" -maxdepth 1 -type f -printf '%f\n' \
+        | sed -nE 's/^(pre-[0-9a-f]{12}|activation)-([0-9]{8}T[0-9]{6}Z)\.dump(\.gpg)?$/\2 &/p' | sort -r)
 }
 
 apply_backup() {

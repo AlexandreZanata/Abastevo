@@ -99,8 +99,9 @@ test "$(tr -d '[:space:]' < "$BACKUP_DIR/$NAME.dump.gpg.sha256")" = "$(sha256sum
   && echo "backup $NAME verified"
 ```
 
-The `activation-` prefix keeps it out of the agent's `pre-*` retention. Only the
-owner can [open it](backup.md#restore-a-copy).
+The `activation-` prefix keeps it out of the agent's count of 20 dumps. It leaves
+after 35 days ([retention](backup.md#staging-host-k3s)). Only the owner can
+[open it](backup.md#restore-a-copy).
 
 ## 3. Runtime role and grants (as the owner)
 

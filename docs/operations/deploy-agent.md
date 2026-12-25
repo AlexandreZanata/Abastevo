@@ -113,7 +113,7 @@ Order per release (any failure stops and rolls back what changed):
    above the DB, or if the new image needs migrations not yet applied and
    the previous image cannot tolerate them (expand/contract rule).
 2. Verified, [encrypted](backup.md#encryption) backup (`pg_dump -Fc`, TOC check,
-   newest 20 kept).
+   newest 20 kept, none past 35 days except the newest).
 3. Migration Job with the `migrate` digest; wait `complete`; record versions.
 4. Roll api/worker by digest with `maxSurge: 1` (raise the namespace quota
    only if the owner approves; otherwise `maxUnavailable: 0` with a

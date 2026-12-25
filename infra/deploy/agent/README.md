@@ -29,8 +29,8 @@ Apply (`ABASTEVO_APPLY=1`), in fixed order:
    current floor (a contract change is never automatic).
 2. Verified backup Job (`pg_dump -Fc`, `pg_restore --list`, encrypted to the
    [public key](../../../docs/operations/backup.md#encryption) of the ConfigMap
-   `abastevo-backup-key`, SHA-256 re-checked on the host; last
-   `ABASTEVO_BACKUP_KEEP` (20) kept). Without the key the release stops here.
+   `abastevo-backup-key`, SHA-256 re-checked on the host). Without the key the
+   release stops here.
 3. Migration Job with the signed `migrate` image (`backoffLimit: 0`). The
    cluster ends every agent Job 15 s before `ABASTEVO_JOB_TIMEOUT`, so none goes
    on after its release was refused; a Job that fails is noticed at once.
@@ -52,6 +52,10 @@ write a failure receipt, and `current.json` changes only on success.
 Migrations are never rolled back; the additive window keeps the previous image
 valid. A cluster call or Job that fails leaves its last three lines in the
 journal, with credentials in addresses cut.
+
+Every apply run, also one without a new release, first removes old dumps: the
+last `ABASTEVO_BACKUP_KEEP` (20) stay and none past 35 days, except the newest
+complete one ([retention](../../../docs/operations/backup.md#staging-host-k3s)).
 
 ## Two servers
 

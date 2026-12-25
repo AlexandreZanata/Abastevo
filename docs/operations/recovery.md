@@ -69,7 +69,10 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
 
 - Ledger rows carry identifiers plus scope only: enough to find
   reappeared rows, never payload. The ledger itself ages out with the
-  backup horizon under retention (35 days max: 7 daily + 4 weekly).
+  backup horizon under retention (35 days max: 7 daily + 4 weekly). Only the
+  newest dump of before a release can be older
+  ([retention](backup.md#staging-host-k3s)): for one, step 4 covers every
+  receipt since its date.
 - Price facts stay for history with anonymized references (ADR-008);
   private payload, links, keys, sessions, objects, trust views and
   export bytes go. A block stays under the anonymized reference, so the

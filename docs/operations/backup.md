@@ -60,7 +60,12 @@ host's own disk:
   35 days; unknown names survive. A failed run deletes nothing.
 - **Before each release:** the deploy agent's verified `pre-<sha>-<ts>.dump.gpg`
   in `/opt/abastevo-temp/backups/deploy-agent` (newest 20, 4 GB: a day and a
-  half at the busiest release rate so far; `ABASTEVO_BACKUP_KEEP`).
+  half at the busiest release rate so far; `ABASTEVO_BACKUP_KEEP`), and nothing
+  past 35 days. The agent applies both limits in every run, with or without a
+  release. The newest complete one stays at any age, because after a quiet month
+  it is the way back from the last release. The dump of an
+  [activation](enterprise-activation.md) is beside them, does not count among the
+  20 and leaves after 35 days too. Unknown names survive.
 
 Both work like this once the live files are [up to
 date](#update-the-live-backup-files), and both [encrypt](#encryption).
@@ -98,8 +103,7 @@ machine can open a copy**, and the job cannot open what it wrote either.
   owner keeps the two in different places, outside the servers.
 
 Copies of before the encryption (`db.dump`, `media.tar`, `pre-*.dump`) stay valid
-and readable, and leave by the same retention: the daily ones within 35 days, the
-others after 20 releases.
+and readable, and leave by the same retention.
 
 ### Install the key
 
@@ -119,9 +123,9 @@ Compare the whole fingerprint of the last command with the owner's, on both serv
 
 To change the key, or after a loss, delete the ConfigMap and create it again with
 the new public half on both servers on the same day, then make a daily copy. The
-owner keeps the old private half until the last copy made for it is gone: 35 days
-and 20 releases. To see for which key a copy was made, compare the `keyid` of
-`gpg --list-packets db.dump.gpg` with the `[E]` line of
+owner keeps the old private half until the last copy made for it is gone: after 35
+days and a release with the new key. To see for which key a copy was made, compare
+the `keyid` of `gpg --list-packets db.dump.gpg` with the `[E]` line of
 `gpg --show-keys --keyid-format long backup-public.asc`.
 
 ### Short-lived data
@@ -160,14 +164,18 @@ on **both** servers, in this order:
 
 1. [Install the key](#install-the-key). Without it the new files make no copy and
    refuse every release.
-2. Install the two agent files together, under its lock. An old one beside a new
-   one refuses the next release at stage `backup`:
+2. Install the three agent files together, under its lock. An old library beside a
+   new one refuses the next release at stage `backup`:
 
    ```sh
    flock /var/lib/abastevo-deploy/agent.lock sh -ec '
      install -m 0644 infra/deploy/agent/apply.sh /usr/local/lib/abastevo-deploy-agent/apply.sh
-     install -m 0644 infra/deploy/agent/runtime/k8s.sh /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh'
+     install -m 0644 infra/deploy/agent/runtime/k8s.sh /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh
+     install -m 0755 infra/deploy/agent/abastevo-deploy-agent /usr/local/bin/abastevo-deploy-agent'
    ```
+
+   The next run, at most four minutes later, removes the dumps that are over 35
+   days old and names each one in the agent's journal.
 
 3. Render `daily-backup-cronjob.yaml` alone
    ([render](../../infra/k8s/staging/README.md#render-and-compare)) into
@@ -187,6 +195,7 @@ on **both** servers, in this order:
    kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o yaml | grep -c abastevo-backup-key
    grep -c abastevo-backup-key /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh
    grep -c 'dump.gpg' /usr/local/lib/abastevo-deploy-agent/apply.sh
+   grep -c apply_prune_backups /usr/local/bin/abastevo-deploy-agent
    ```
 
 5. On the primary, make one copy now. The last command lists `db.dump.gpg`,
