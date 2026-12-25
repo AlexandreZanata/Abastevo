@@ -25,6 +25,7 @@ type HelpdeskFile struct {
 	Height         int32              `json:"height"`
 	DurationMs     int64              `json:"duration_ms"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	HeldUntil      pgtype.Timestamptz `json:"held_until"`
 }
 
 type HelpdeskReport struct {

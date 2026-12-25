@@ -245,8 +245,9 @@ Operate:
   the first of them without its grant raises `eval_failed`; they come after the
   older rules, so those keep working.
 - `helpdesk_storage_high` came with migration 000450: after it, re-apply the
-  role script, which now also grants three columns of `helpdesk_files`, and then
-  re-pin the image. It is the last rule, so an older login loses only it.
+  role script, which now also grants five columns of `helpdesk_files` (`state`,
+  `kind`, `declared_bytes`, `final_bytes`, `held_until`), and then re-pin the
+  image. It is the last rule, so an older login loses only it.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
   `org_platform_index`, `coin_visits` or `helpdesk_files`, re-apply the role script before re-pinning the image;
   `eval_failed` names a missing grant.

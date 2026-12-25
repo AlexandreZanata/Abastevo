@@ -38507,9 +38507,11 @@ paths:
         B-BR-HELP-03 and -05, ADR-035. Declares kind, size and SHA-256 before any byte is sent; the client never names
         the file. A picture is JPEG of at most 3 MiB and a recording is MP4 of at most 20 MiB. Repeating the
         reservation with the same client_token and body answers the same file with fresh part addresses, so an
-        interrupted upload resumes. 429 helpdesk.rate-limited covers 20 reservations in one hour; 429
-        helpdesk.storage-full covers the account's daily and stored bytes and the budget of all reports. Answers are
-        no-store.
+        interrupted upload resumes. A reservation lapses 30 minutes after it is made, or 2 hours after its last part;
+        repeating it then answers a new file_id with every part to be sent, under the same limits as a first one. 429
+        helpdesk.rate-limited covers 20 reservations in one hour; 429 helpdesk.storage-full covers the account's daily,
+        stored and unfinished bytes (40 MiB wait for parts at once, a picture counting 3 MiB) and the budget of all
+        reports. Answers are no-store.
       requestBody:
         required: true
         description: Proof and the declaration of the file.
@@ -38673,8 +38675,9 @@ paths:
       security: []
       description: >-
         Capability transfer without a session, using an address from the reservation answer. The body has exactly the
-        length of the part. Repeating a received part answers 204 and changes nothing. Unprocessed bytes are never
-        served to anyone.
+        length of the part. Repeating a received part answers 204 and changes nothing. A lapsed reservation answers
+        409: ask for the reservation again. At most 2 parts of one account and 8 of one client address arrive at a
+        time. Unprocessed bytes are never served to anyone.
       parameters:
       - $ref: '#/components/parameters/HelpdeskFileID'
       - $ref: '#/components/parameters/HelpdeskPartIndex'
@@ -38712,9 +38715,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           description: >-
-            No upload place is free (honor Retry-After), or the helpdesk or its storage is unavailable.
+            No upload place is free for this account, this address or at all (honor Retry-After), or the helpdesk or
+            its storage is unavailable.
           headers:
             Retry-After:
               description: Seconds to wait before the same part is sent again.
@@ -38731,12 +38737,18 @@ paths:
       security: []
       description: >-
         B-BR-HELP-04. Capability read without a session, using the address answered by the link route. Serves only the
-        processed bytes, from the API origin, never cached, with a fixed name. Supports Range. A removed file answers
-        404.
+        processed bytes, from the API origin, never cached, with a fixed name. Supports one Range; several ranges, a
+        malformed one or an If-Range answer the whole file. At most 6 downloads of one account and 12 of one client
+        address run at a time (503 with Retry-After). A removed file answers 404.
       parameters:
       - $ref: '#/components/parameters/HelpdeskFileID'
       - $ref: '#/components/parameters/HelpdeskCapabilityExpires'
       - $ref: '#/components/parameters/HelpdeskCapabilityToken'
+      - name: variant
+        in: query
+        required: false
+        description: Present only in addresses answered as thumbnail_url.
+        schema: {type: string, enum: [thumbnail]}
       - $ref: '#/components/parameters/HelpdeskRange'
       responses:
         '200':
@@ -38754,6 +38766,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '416':
           $ref: '#/components/responses/HelpdeskUnsatisfiableRange'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/helpdesk/web-codes:
@@ -71376,6 +71390,15 @@ components:
         unread: {type: boolean, description: Support answered since the owner last read the report.}
         created_at: {type: string, format: date-time}
         last_message_at: {type: string, format: date-time}
+        last_message_author:
+          type: string
+          enum: [OWNER, SUPPORT]
+          description: Who wrote the last message.
+        last_message_preview:
+          type: string
+          maxLength: 120
+          description: >-
+            Start of the last message as one line of plain text. Empty when that message has no text to show.
     HelpdeskReportPage:
       type: object
       example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z"}], "next_cursor": null, "open_count": 1, "open_limit": 3}
@@ -71407,6 +71430,12 @@ components:
         width: {type: integer, minimum: 0}
         height: {type: integer, minimum: 0}
         duration_ms: {type: integer, format: int64, minimum: 0}
+        thumbnail_url:
+          type: string
+          format: uri-reference
+          description: >-
+            Short link to a small copy of a READY picture, only in the owner's answers. It expires like the file link.
+            Clients keep the picture by file identifier, not by this address.
     HelpdeskMessage:
       type: object
       description: One plain-text message of a report.
@@ -71520,6 +71549,15 @@ components:
         message_count: {type: integer, minimum: 0, maximum: 200}
         created_at: {type: string, format: date-time}
         last_message_at: {type: string, format: date-time}
+        last_message_author:
+          type: string
+          enum: [OWNER, SUPPORT]
+          description: Who wrote the last message.
+        last_message_preview:
+          type: string
+          maxLength: 120
+          description: >-
+            Start of the last message as one line of plain text. Empty when that message has no text to show.
     AdminHelpdeskQueue:
       type: object
       example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z"}], "next_cursor": ""}

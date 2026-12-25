@@ -5,11 +5,22 @@ import (
 	"strconv"
 )
 
-const keyHelpdeskStorageBudget = "ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES"
+const (
+	keyHelpdeskEnabled       = "ANPFUEL_HELPDESK_ENABLED"
+	keyHelpdeskStorageBudget = "ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES"
+)
 
-// loadHelpdesk reads how many bytes the attachments of help reports may hold
-// in all (B-BR-HELP-05). Zero keeps the module's default.
+// loadHelpdesk reads the switch of the help reports, default off, and how many
+// bytes their attachments may hold in all (B-BR-HELP-05). Zero keeps the
+// module's default.
 func loadHelpdesk(cfg *Config, getenv func(string) (string, bool)) error {
+	if raw, present := getenv(keyHelpdeskEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return fmt.Errorf("%s must be boolean", keyHelpdeskEnabled)
+		}
+		cfg.HelpdeskEnabled = enabled
+	}
 	raw, present := getenv(keyHelpdeskStorageBudget)
 	if !present || raw == "" {
 		return nil

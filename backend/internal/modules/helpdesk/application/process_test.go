@@ -8,7 +8,9 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
+	"io"
 	"maps"
+	"math/rand/v2"
 	"net/url"
 	"slices"
 	"strconv"
@@ -54,12 +56,15 @@ func (b *bucket) Put(_ context.Context, key, _ string, data []byte) error {
 	return nil
 }
 
-func (b *bucket) Get(_ context.Context, key string, _ int64) ([]byte, error) {
+func (b *bucket) Open(_ context.Context, key string, start, length, _ int64) (io.ReadCloser, error) {
+	if b.down {
+		return nil, errOutage
+	}
 	data, ok := b.stored[key]
 	if !ok {
 		return nil, application.ErrNotFound
 	}
-	return data, nil
+	return io.NopCloser(bytes.NewReader(data[start : start+length])), nil
 }
 
 func (b *bucket) Delete(_ context.Context, key string) error {
@@ -106,7 +111,10 @@ func uploaded(kind domain.Kind, data []byte) (*ledger, *bucket) {
 	store.file.ID, store.file.Kind, store.file.State = fileID, kind, domain.Uploaded
 	store.file.Declared, store.file.SHA256 = int64(len(data)), hex.EncodeToString(sum[:])
 	objects := &bucket{parts: map[string][]byte{}, stored: map[string][]byte{}}
-	_ = objects.PutPart(context.Background(), fileID, 0, data)
+	for index := range domain.PartCount(int64(len(data))) {
+		from := index * int(domain.PartBytes)
+		_ = objects.PutPart(context.Background(), fileID, index, data[from:min(from+int(domain.PartBytes), len(data))])
+	}
 	return store, objects
 }
 
@@ -192,7 +200,7 @@ func (a administered) FileByID(context.Context, string) (application.StoredFile,
 func TestAnAddressAllowsOnlyWhatItSigned(t *testing.T) {
 	at := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
 	file := application.StoredFile{FinalKey: "helpdesk/x.jpg"}
-	file.ID, file.Kind, file.State = fileID, domain.Picture, domain.Ready
+	file.ID, file.Kind, file.State, file.Bytes = fileID, domain.Picture, domain.Ready, 5
 	service := &application.Service{Store: administered{file: file}, Objects: &bucket{stored: map[string][]byte{"helpdesk/x.jpg": []byte("bytes")}},
 		Secret: []byte(strings.Repeat("synthetic", 4)), Clock: func() time.Time { return at }}
 	link := service.AdminLink(fileID, "member:one")
@@ -204,8 +212,16 @@ func TestAnAddressAllowsOnlyWhatItSigned(t *testing.T) {
 		t.Fatal(err)
 	}
 	expires, token := address.Query().Get("expires"), address.Query().Get("token")
-	if got, err := service.AdminContent(t.Context(), fileID, "member:one", expires, token); err != nil || string(got.Data) != "bytes" {
+	got, err := service.AdminContent(t.Context(), fileID, "member:one", expires, token)
+	if err != nil || got.Key != file.FinalKey || got.Size != 5 {
 		t.Fatal(got, err)
+	}
+	body, err := service.Open(t.Context(), got, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if piece, err := io.ReadAll(body); err != nil || string(piece) != "yte" {
+		t.Errorf("read %q, %v", piece, err)
 	}
 	later, _ := strconv.ParseInt(expires, 10, 64)
 	refused := func(name string, err error) {
@@ -229,4 +245,48 @@ func TestAnAddressAllowsOnlyWhatItSigned(t *testing.T) {
 	at = at.Add(5 * time.Minute)
 	_, err = service.AdminContent(t.Context(), fileID, "member:one", expires, token)
 	refused("after it expired", err)
+}
+
+// noise is a picture that no encoder shrinks, saved at the given quality.
+func noise(t *testing.T, side, quality int) []byte {
+	t.Helper()
+	random := rand.New(rand.NewPCG(1, 2))
+	img := image.NewRGBA(image.Rect(0, 0, side, side))
+	for i := range img.Pix {
+		img.Pix[i] = byte(random.Uint32())
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality}); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// B-BR-HELP-05: a processed picture is never larger than the largest picture a
+// person may send, which is what the limits count while it is processed.
+func TestAProcessedPictureStaysWithinThePictureBound(t *testing.T) {
+	// Saved with little detail, it grows past the bound at the usual quality.
+	raw := noise(t, 2400, 40)
+	if int64(len(raw)) > domain.MaxPictureBytes {
+		t.Fatalf("the sample itself is %d bytes", len(raw))
+	}
+	store, objects := uploaded(domain.Picture, raw)
+	if err := (application.Processor{Store: store, Objects: objects}).Process(t.Context(), fileID); err != nil {
+		t.Fatal(err)
+	}
+	if store.refused || store.ready == nil {
+		t.Fatalf("decision: %+v", store)
+	}
+	if stored := objects.stored[store.ready.Key]; int64(len(stored)) > domain.MaxPictureBytes || int64(len(stored)) != store.ready.Bytes {
+		t.Fatalf("%d bytes stored, %d recorded", len(stored), store.ready.Bytes)
+	}
+
+	// One that no quality brings within it is refused.
+	store, objects = uploaded(domain.Picture, noise(t, 3400, 20))
+	if err := (application.Processor{Store: store, Objects: objects}).Process(t.Context(), fileID); err != nil {
+		t.Fatal(err)
+	}
+	if !store.refused || len(objects.stored) != 0 {
+		t.Fatalf("decision: %+v, %d stored", store.ready, len(objects.stored))
+	}
 }

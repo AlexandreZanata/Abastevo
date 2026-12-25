@@ -163,8 +163,10 @@ func rewrite(kind domain.Kind, raw []byte) (output []byte, done Processed, ok bo
 		if err != nil {
 			return nil, Processed{}, false
 		}
-		encoded, err := evidencemedia.Sanitize(raw)
-		if err != nil || len(encoded) > domain.MaxProcessedPicture {
+		// The limits count a picture that is being processed as the largest one
+		// a person may send, so the rewritten one stays within that.
+		encoded, err := evidencemedia.SanitizeWithin(raw, domain.MaxPictureBytes)
+		if err != nil {
 			return nil, Processed{}, false
 		}
 		return encoded, Processed{Width: dims.Width, Height: dims.Height}, true

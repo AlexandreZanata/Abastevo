@@ -113,25 +113,40 @@ SELECT * FROM helpdesk_files WHERE id = @id;
 SELECT * FROM helpdesk_files WHERE id = @id FOR UPDATE;
 
 -- name: AccountUploads :one
+-- A file holds its processed size once READY. Before that it holds what it
+-- declared, a picture the largest one a person may send, and a reservation
+-- only until it lapses.
 SELECT count(*) FILTER (WHERE created_at > @hour_ago::timestamptz) AS recent,
     (min(created_at) FILTER (WHERE created_at > @hour_ago::timestamptz))::timestamptz AS recent_oldest,
     COALESCE(sum(declared_bytes) FILTER (WHERE created_at > @day_ago::timestamptz), 0)::bigint AS day_bytes,
     (min(created_at) FILTER (WHERE created_at > @day_ago::timestamptz))::timestamptz AS day_oldest,
-    COALESCE(sum(CASE state WHEN 'READY' THEN final_bytes ELSE declared_bytes END)
-        FILTER (WHERE state IN ('RESERVED', 'UPLOADED', 'READY')), 0)::bigint AS stored_bytes
+    COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+            WHEN kind = 'PICTURE' THEN @picture_bytes::bigint ELSE declared_bytes END)
+        FILTER (WHERE state IN ('UPLOADED', 'READY') OR state = 'RESERVED' AND held_until > @now::timestamptz), 0)::bigint AS stored_bytes,
+    COALESCE(sum(CASE WHEN kind = 'PICTURE' THEN @picture_bytes::bigint ELSE declared_bytes END)
+        FILTER (WHERE state = 'RESERVED' AND held_until > @now::timestamptz), 0)::bigint AS waiting_bytes,
+    (min(held_until) FILTER (WHERE state = 'RESERVED' AND held_until > @now::timestamptz))::timestamptz AS waiting_until
 FROM helpdesk_files WHERE account_id = @account_id;
 
 -- name: HeldBytes :one
-SELECT COALESCE(sum(CASE state WHEN 'READY' THEN final_bytes ELSE declared_bytes END), 0)::bigint AS total
-FROM helpdesk_files WHERE state IN ('RESERVED', 'UPLOADED', 'READY');
+SELECT COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+        WHEN kind = 'PICTURE' THEN @picture_bytes::bigint ELSE declared_bytes END), 0)::bigint AS total
+FROM helpdesk_files
+WHERE state IN ('RESERVED', 'UPLOADED', 'READY') AND (state <> 'RESERVED' OR held_until > @now::timestamptz);
 
 -- name: InsertFile :exec
-INSERT INTO helpdesk_files (id, account_id, client_token, kind, declared_bytes, declared_sha256, state, created_at)
-VALUES (@id, @account_id, @client_token, @kind, @declared_bytes, @declared_sha256, 'RESERVED', @now);
+INSERT INTO helpdesk_files (id, account_id, client_token, kind, declared_bytes, declared_sha256, state, created_at, held_until)
+VALUES (@id, @account_id, @client_token, @kind, @declared_bytes, @declared_sha256, 'RESERVED', @now, @held_until);
+
+-- name: RetireFile :execrows
+-- A lapsed reservation gives its token to the one that replaces it and stays,
+-- counted by the limits of its day, until the sweep removes it.
+UPDATE helpdesk_files SET client_token = gen_random_uuid(), state = 'REMOVED'
+WHERE id = @id AND account_id = @account_id AND state = 'RESERVED' AND held_until <= @now::timestamptz;
 
 -- name: MarkPart :execrows
-UPDATE helpdesk_files SET received_mask = received_mask | @bit::bigint
-WHERE id = @id AND state = 'RESERVED';
+UPDATE helpdesk_files SET received_mask = received_mask | @bit::bigint, held_until = @held_until::timestamptz
+WHERE id = @id AND state = 'RESERVED' AND held_until > @now::timestamptz;
 
 -- name: MarkUploaded :exec
 UPDATE helpdesk_files SET state = 'UPLOADED' WHERE id = @id AND state = 'RESERVED';
@@ -164,6 +179,18 @@ WHERE id IN (
       AND (r.status = 'RESOLVED' OR r.status_changed_at <= @waiting_before::timestamptz)
     LIMIT @batch
     FOR UPDATE SKIP LOCKED);
+
+-- name: ReleaseLapsedUploads :many
+-- The parts of a lapsed reservation count in no limit, so they leave the
+-- storage; the row stays for the limits of its day.
+UPDATE helpdesk_files SET received_mask = 0
+WHERE id IN (
+    SELECT f.id FROM helpdesk_files f
+    WHERE f.message_id IS NULL AND f.received_mask <> 0 AND f.state IN ('RESERVED', 'REMOVED')
+        AND f.held_until <= @now::timestamptz
+    LIMIT @batch
+    FOR UPDATE SKIP LOCKED)
+RETURNING id, declared_bytes;
 
 -- name: ExpireUploads :many
 DELETE FROM helpdesk_files

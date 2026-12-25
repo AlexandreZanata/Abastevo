@@ -43,6 +43,12 @@ Attachment safety is decided in
   account and report match, processing succeeded and nothing used it before.
 - A file is usable only after the server processed it. A refused file is
   deleted and shown as refused, with the message kept.
+- A stored picture is rewritten and at most 3 MiB: one that grows is encoded
+  with less quality, and refused if it still does not fit.
+- A stored recording keeps the tracks that play and blanks the rest; every time
+  it declares stays within the duration bound.
+- A processing job that used every attempt runs again when the owner sends the
+  same file once more.
 
 ## B-BR-HELP-04 Isolation
 
@@ -58,13 +64,23 @@ Attachment safety is decided in
 
 - Attachments travel in parts of 1 MiB, so a weak connection resumes instead
   of restarting.
-- Per account: 20 file reservations per hour, 100 MiB per day and 150 MiB
-  stored at any moment.
+- Per account: 20 file reservations per hour, 100 MiB per day, 150 MiB stored
+  at any moment, and 40 MiB of reservations still waiting for bytes.
 - All reports together store at most the configured budget (default 5 GiB),
   counted when the file is reserved. Over it, new files are refused and text
   still works. The operator is warned at 80 %.
+- In these limits a picture counts 3 MiB until it is processed.
+- A reservation holds room for 30 minutes, and for 2 hours after each part.
+  Then it counts in no limit of stored bytes, its parts leave storage and
+  sending the same token again is a new reservation under every limit.
 - Processing runs outside the request, on its own lane, one file at a time.
-- Report uploads use their own slots, so they never delay price photos.
+- Report transfers use their own slots, so they never delay price photos: 32
+  parts may be arriving, 4 go to storage at a time and 64 files are read. One
+  account holds at most 2 arriving parts and 6 downloads, one client address 8
+  and 12; over it the answer is 503 with `Retry-After`. One address also has 10
+  transfers a second, 200 at once (429).
+- A download streams from storage only the range it asks for, and has one
+  minute plus a second for each 64 KiB to finish.
 
 ## B-BR-HELP-06 States
 
@@ -122,6 +138,9 @@ close at any time.
 
 ## Release conditions
 
+- The help reports are off until the operator switches them on, after the steps
+  in [backup](../operations/backup.md#before-turning-help-reports-on), and are
+  accepted by a smoke test with a recording over 5 MB.
 - The Play Console declaration for the `mediaProjection` foreground service is
   accepted before a build with in-app recording reaches `main`.
 - Privacy policy, terms and Data safety describe report files before release.

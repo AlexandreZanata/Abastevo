@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"image"
 	"image/jpeg"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -188,5 +190,40 @@ func TestFinalKeyIsContentAddressed(t *testing.T) {
 	}
 	if !strings.HasPrefix(FinalKey([]byte("x")), "f/") {
 		t.Error("final key escapes the server namespace")
+	}
+}
+
+func TestSanitizeWithinTradesQualityForSize(t *testing.T) {
+	const side = 512
+	source := image.NewRGBA(image.Rect(0, 0, side, side))
+	seeded := rand.NewChaCha8([32]byte{1})
+	if _, err := seeded.Read(source.Pix); err != nil {
+		t.Fatal(err)
+	}
+	var raw bytes.Buffer
+	if err := jpeg.Encode(&raw, source, &jpeg.Options{Quality: 40}); err != nil {
+		t.Fatal(err)
+	}
+	full, err := Sanitize(raw.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// With room, the result is the one Sanitize gives.
+	same, err := SanitizeWithin(raw.Bytes(), int64(len(full)))
+	if err != nil || !bytes.Equal(same, full) {
+		t.Fatalf("with room: %d bytes, %v", len(same), err)
+	}
+	less, err := SanitizeWithin(raw.Bytes(), int64(len(full))-1)
+	if err != nil || len(less) >= len(full) {
+		t.Fatalf("without room: %d bytes, %v", len(less), err)
+	}
+	if _, err := Inspect(less); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SanitizeWithin(raw.Bytes(), 1024); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("never fits: %v", err)
+	}
+	if _, err := SanitizeWithin([]byte("not a picture"), 1<<20); err == nil {
+		t.Error("accepted what is not a picture")
 	}
 }

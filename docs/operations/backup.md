@@ -75,16 +75,49 @@ them: the daily tar and the [follower](two-servers.md) leave out the storage
 prefixes `helpdesk/` and `helpdesk-q/`. After a restore or a change of the
 primary, a report keeps its text and its attachments answer "not found".
 
-A release changes images only. Before the first release that receives
-attachments, on both servers:
+### Before turning help reports on
 
-1. Render and apply `daily-backup-cronjob.yaml`, as in the steps below, keeping
-   the follower's CronJob suspended.
+A release changes images, not manifests or scripts. The help reports ship off:
+until `ANPFUEL_HELPDESK_ENABLED=true`, every route answers 503 and nothing is
+received. After the release and its migration, on both servers, do these in
+order and set the switch last:
+
+1. Render and apply `daily-backup-cronjob.yaml`, as in the steps of the account
+   export below, keeping the follower's CronJob suspended.
 2. Render and apply `storage-configmap.yaml`, then restart
    `deploy/abastevo-temp-storage`: the start script installs the one-day expiry
    of `helpdesk-q/`.
 3. Install the new `replica.sh` and `sync.sh` ([two servers](two-servers.md)).
-4. After the migration, re-apply the [monitoring role](monitoring.md).
+   They leave the attachments behind, and remove those that an older script had
+   copied to the follower.
+4. Re-apply the [monitoring role](monitoring.md#scheduled-evaluator-staging) and
+   pin the evaluator to the released image.
+5. Holding the deploy agent's lock, as in
+   [enterprise activation](enterprise-activation.md), give API and worker the
+   storage's own address. The host edge takes 2 MB on the public storage path,
+   so without it no recording over 2 MB can be stored:
+
+   ```sh
+   kubectl -n abastevo-temp set env deployment/abastevo-temp-api -c '*' \
+     ANPFUEL_R2_INTERNAL_ENDPOINT=http://abastevo-temp-storage:9000
+   ```
+
+6. Turn the reports on, and record the switch in `api-deployment.yaml` and
+   `test-manifests.py`. `replica.sh settings` compares it between the servers:
+
+   ```sh
+   kubectl -n abastevo-temp set env deployment/abastevo-temp-api -c api \
+     ANPFUEL_HELPDESK_ENABLED=true
+   ```
+
+7. Smoke test from a phone, on the primary: report a problem with a picture and
+   a screen recording **larger than 5 MB**; both must become ready. Open them in
+   the app and on the computer page, answer from the panel, see the notice and
+   close the report. If the recording is refused or stays in processing, set the
+   switch back to `false` and read the worker's log.
+
+Turning the switch off stops every route and keeps the reports; retention goes
+on in the worker.
 
 ### Before turning the account export on
 

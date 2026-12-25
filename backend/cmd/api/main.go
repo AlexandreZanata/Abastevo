@@ -1936,7 +1936,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return evidenceapp.Status(ctx, evidenceStore, caller, id)
 		},
 	}.RegisterRoutes(router)
-	registerHelpdesk(router, cfg, helpdesk, accountService.ValidateAccess)
+	registerHelpdesk(router, cfg, helpdesk, accountService.ValidateAccess, clientSubject(clientIP))
 	mountPrivateStorageRelay(router, cfg)
 	if check != nil {
 		if err := check(router); err != nil {

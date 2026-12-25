@@ -203,7 +203,9 @@ func monitoringEval(m monitoringArgs) error {
 		// refused (B-BR-HELP-05).
 		Name: "helpdesk_storage_high", Severity: alerts.SeverityWarning,
 		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
-			held, err := qhelpdesk.New(pool.Underlying()).HeldBytes(ctx)
+			held, err := qhelpdesk.New(pool.Underlying()).HeldBytes(ctx, qhelpdesk.HeldBytesParams{
+				PictureBytes: helpdeskdomain.MaxPictureBytes, Now: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			})
 			if err != nil {
 				return false, "", err
 			}

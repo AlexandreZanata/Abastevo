@@ -77,6 +77,8 @@ CREATE TABLE helpdesk_files (
     height INTEGER NOT NULL DEFAULT 0,
     duration_ms BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL,
+    -- Until when a RESERVED file holds room in the limits of bytes.
+    held_until TIMESTAMPTZ NOT NULL,
     UNIQUE (account_id, client_token),
     FOREIGN KEY (report_id, account_id)
         REFERENCES helpdesk_reports (id, account_id) ON DELETE CASCADE,
@@ -90,9 +92,12 @@ CREATE INDEX helpdesk_files_report_idx ON helpdesk_files (report_id) WHERE repor
 CREATE INDEX helpdesk_files_message_idx ON helpdesk_files (message_id) WHERE message_id IS NOT NULL;
 CREATE INDEX helpdesk_files_unused_idx ON helpdesk_files (created_at) WHERE message_id IS NULL;
 CREATE INDEX helpdesk_files_age_idx ON helpdesk_files (created_at) WHERE state = 'READY';
+-- Parts in the storage that no longer count in any limit.
+CREATE INDEX helpdesk_files_lapsed_idx ON helpdesk_files (held_until)
+    WHERE message_id IS NULL AND received_mask <> 0 AND state IN ('RESERVED', 'REMOVED');
 -- The bytes that count against the budget of all reports.
 CREATE INDEX helpdesk_files_held_idx
-    ON helpdesk_files (state) INCLUDE (declared_bytes, final_bytes)
+    ON helpdesk_files (state) INCLUDE (kind, declared_bytes, final_bytes, held_until)
     WHERE state IN ('RESERVED', 'UPLOADED', 'READY');
 
 -- Stored objects still to be removed. A row carries no account. due_at lies in

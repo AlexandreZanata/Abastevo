@@ -41,5 +41,5 @@ GRANT SELECT (id, kind, status, attempts, lease_token, created_at) ON TABLE publ
 GRANT SELECT (job_id, lease_token) ON TABLE public.job_dead_acknowledgements TO :"monitoring_role";
 GRANT SELECT (state, pilot, approved, requested_at) ON TABLE public.org_platform_index TO :"monitoring_role";
 GRANT SELECT (review_state, review_deadline) ON TABLE public.coin_visits TO :"monitoring_role";
-GRANT SELECT (state, declared_bytes, final_bytes) ON TABLE public.helpdesk_files TO :"monitoring_role";
+GRANT SELECT (state, kind, declared_bytes, final_bytes, held_until) ON TABLE public.helpdesk_files TO :"monitoring_role";
 COMMIT;

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"regexp"
 	"slices"
 	"strconv"
@@ -262,6 +263,8 @@ func (s *Service) Reserve(ctx context.Context, accountID string, d Declaration) 
 
 // PartTarget is what one part transfer must carry.
 type PartTarget struct {
+	// Account owns the file; it shares the places of uploads.
+	Account  string
 	FileID   string
 	Index    int
 	Length   int64
@@ -285,8 +288,8 @@ func (s *Service) Part(ctx context.Context, fileID, index, expires, token string
 	if !ok {
 		return PartTarget{}, ErrNotFound
 	}
-	target := PartTarget{FileID: file.ID, Index: number, Length: length, Received: file.Received(number)}
-	if !target.Received && file.State != domain.Reserved {
+	target := PartTarget{Account: file.AccountID, FileID: file.ID, Index: number, Length: length, Received: file.Received(number)}
+	if !target.Received && (file.State != domain.Reserved || !file.HeldUntil.After(s.now())) {
 		return PartTarget{}, ErrConflict
 	}
 	return target, nil
@@ -303,7 +306,7 @@ func (s *Service) StorePart(ctx context.Context, target PartTarget, data []byte)
 	if err := s.Objects.PutPart(ctx, target.FileID, target.Index, data); err != nil {
 		return ErrUnavailable
 	}
-	return s.Store.MarkPart(ctx, target.FileID, target.Index)
+	return s.Store.MarkPart(ctx, target.FileID, target.Index, s.now())
 }
 
 // Complete queues processing once every part arrived.
@@ -357,10 +360,13 @@ func (s *Service) AdminLink(fileID, actor string) Link {
 		adminContentCapability, fileID, actor), ExpiresAt: expires}
 }
 
-// Content is the processed bytes of one file.
+// Content is one processed file that a capability allows to read.
 type Content struct {
 	Kind domain.Kind
-	Data []byte
+	Size int64
+	Key  string
+	// Account owns the file; it shares the places of downloads.
+	Account string
 }
 
 // Content serves the owner capability.
@@ -387,18 +393,20 @@ func (s *Service) content(ctx context.Context, fileID string) (Content, error) {
 	if file.State != domain.Ready {
 		return Content{}, ErrNotFound
 	}
-	limit := int64(domain.MaxProcessedBytes)
-	if file.Kind == domain.Picture {
-		limit = domain.MaxProcessedPicture
-	}
-	data, err := s.Objects.Get(ctx, file.FinalKey, limit)
+	return Content{Kind: file.Kind, Size: file.Bytes, Key: file.FinalKey, Account: file.AccountID}, nil
+}
+
+// Open streams length bytes of the file from start, so that a request reads
+// from storage only what it answers with.
+func (s *Service) Open(ctx context.Context, c Content, start, length int64) (io.ReadCloser, error) {
+	body, err := s.Objects.Open(ctx, c.Key, start, length, c.Size)
 	if errors.Is(err, ErrNotFound) {
-		return Content{}, ErrNotFound
+		return nil, ErrNotFound
 	}
 	if err != nil {
-		return Content{}, ErrUnavailable
+		return nil, ErrUnavailable
 	}
-	return Content{Kind: file.Kind, Data: data}, nil
+	return body, nil
 }
 
 func digest(purpose, value string) string {

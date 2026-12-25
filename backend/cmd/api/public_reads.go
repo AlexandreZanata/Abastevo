@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	helpdeskhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/http"
+	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
@@ -93,6 +95,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		// Carriers put many people behind one address: generous on purpose.
 		"boards":   readlimit.NewBurst(20, 200, client, sharedBoardRead, now),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
+		// Five recordings of one message are a hundred parts.
+		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
 	} {
 		if refused != nil {
 			limiter.Refused = func() { refused(kind) }
@@ -122,6 +126,13 @@ func unprovenAccountRequest(r *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// helpdeskTransfer selects the requests that carry or read the bytes of an
+// attachment, which prove themselves only by their address.
+func helpdeskTransfer(r *http.Request) bool {
+	return r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/v1/helpdesk/files/") ||
+		r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/helpdesk/content/")
 }
 
 // Anonymous reads share the request connections by room, so a slow or abused
@@ -192,11 +203,16 @@ func readRoom(r *http.Request) string {
 func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 	return func(r *http.Request) time.Duration {
 		path := r.URL.Path
+		switch {
+		case r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/helpdesk/files/"):
+			return helpdeskhttp.PartTimeout
+		// An attachment is streamed for as long as its reader takes.
+		case r.Method == http.MethodGet && (strings.HasPrefix(path, "/v1/helpdesk/content/") ||
+			strings.HasPrefix(path, "/v1/admin/helpdesk/files/")):
+			return helpdeskhttp.ContentDeadline(helpdeskdomain.MaxRecordingBytes)
+		}
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
-			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/helpdesk/files/") ||
-			r.Method == http.MethodGet && strings.HasPrefix(path, "/v1/helpdesk/content/") ||
-			r.Method == http.MethodGet && strings.HasPrefix(path, "/v1/admin/helpdesk/files/") ||
 			r.Method == http.MethodPost && (path == "/v1/community/drivers/me/photo" ||
 				path == privacyhttp.AccountExportDownloadPath ||
 				strings.HasPrefix(path, "/v1/profile/claims/") && strings.HasSuffix(path, "/proof") ||

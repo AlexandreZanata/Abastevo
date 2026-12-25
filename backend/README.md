@@ -202,6 +202,8 @@ unsafe combinations; staging and production require an explicit DSN.
   default false),
   `ANPFUEL_COINS_ENABLED` (default off; same value for API and worker, on both servers;
   [Abastevo Coins](../docs/product/community/coins.md)),
+  `ANPFUEL_HELPDESK_ENABLED` (default off; API only, needs R2;
+  [release steps](../docs/operations/backup.md#before-turning-help-reports-on)),
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
   the database),

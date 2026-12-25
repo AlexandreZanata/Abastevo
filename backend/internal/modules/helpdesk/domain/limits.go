@@ -19,17 +19,23 @@ const (
 	MaxBytesPerWindow    = 100 << 20
 	BytesWindow          = 24 * time.Hour
 	MaxStoredBytes       = 150 << 20
-	DefaultBudgetBytes   = 5 << 30
-	BudgetWarnPercent    = 80
-	FilesKeptAtMost      = 180 * 24 * time.Hour
-	MaxProcessedBytes    = MaxRecordingBytes
-	MaxProcessedPicture  = 16 << 20
-	CodeLifetime         = 10 * time.Minute
-	SessionLifetime      = time.Hour
-	LinkLifetime         = 5 * time.Minute
-	PartAddressLifetime  = 15 * time.Minute
-	CodeLength           = 8
-	CodeAlphabet         = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	// MaxWaitingBytes is what the reservations of one account that still wait
+	// for bytes may hold at once.
+	MaxWaitingBytes = 40 << 20
+	// A reservation holds room for ReservationHold before its first part, and
+	// for PartialUploadHold after each part.
+	ReservationHold     = 30 * time.Minute
+	PartialUploadHold   = 2 * time.Hour
+	DefaultBudgetBytes  = 5 << 30
+	BudgetWarnPercent   = 80
+	FilesKeptAtMost     = 180 * 24 * time.Hour
+	MaxProcessedBytes   = MaxRecordingBytes
+	CodeLifetime        = 10 * time.Minute
+	SessionLifetime     = time.Hour
+	LinkLifetime        = 5 * time.Minute
+	PartAddressLifetime = 15 * time.Minute
+	CodeLength          = 8
+	CodeAlphabet        = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 )
 
 // Open reports whether a report still waits for someone, which is what the

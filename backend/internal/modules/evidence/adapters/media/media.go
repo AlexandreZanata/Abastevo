@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"image"
 	"image/color"
 	"image/jpeg"
 )
@@ -181,6 +182,31 @@ func assertCleanScan(raw []byte, at int) error {
 // survive. Caps are rechecked on headers first; the input must still be
 // an inspected snapshot by contract.
 func Sanitize(raw []byte) ([]byte, error) {
+	img, err := decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	return encode(img, SanitizeQuality)
+}
+
+// SanitizeWithin is Sanitize for a caller that keeps at most limit bytes: a
+// picture that grows past it is encoded again with less quality, and one that
+// never fits is refused.
+func SanitizeWithin(raw []byte, limit int64) ([]byte, error) {
+	img, err := decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	for _, quality := range []int{SanitizeQuality, 70, 55, 40} {
+		out, err := encode(img, quality)
+		if err != nil || int64(len(out)) <= limit {
+			return out, err
+		}
+	}
+	return nil, ErrTooLarge
+}
+
+func decode(raw []byte) (image.Image, error) {
 	if _, err := Inspect(raw); err != nil {
 		return nil, err
 	}
@@ -188,8 +214,12 @@ func Sanitize(raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, ErrInvalidImage
 	}
+	return img, nil
+}
+
+func encode(img image.Image, quality int) ([]byte, error) {
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: SanitizeQuality}); err != nil {
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality}); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil

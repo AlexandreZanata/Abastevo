@@ -191,6 +191,16 @@ func CheckDeclaration(kind Kind, size int64, sha256Hex string) error {
 	return nil
 }
 
+// HeldSize is what a file that is not processed yet holds in the limits of
+// bytes. A picture is rewritten and may grow, up to the largest one a person
+// may send.
+func HeldSize(kind Kind, declared int64) int64 {
+	if kind == Picture {
+		return MaxPictureBytes
+	}
+	return declared
+}
+
 // PartCount is how many parts carry a file of size bytes.
 func PartCount(size int64) int { return int((size + PartBytes - 1) / PartBytes) }
 

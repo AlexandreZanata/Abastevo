@@ -5,6 +5,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -80,8 +81,18 @@ func (o Objects) Put(ctx context.Context, key, contentType string, data []byte) 
 	return o.put(ctx, storage.HelpdeskPrefix, key, contentType, data)
 }
 
-func (o Objects) Get(ctx context.Context, key string, limit int64) ([]byte, error) {
-	return o.get(ctx, storage.HelpdeskPrefix, key, limit)
+func (o Objects) Open(ctx context.Context, key string, start, length, size int64) (io.ReadCloser, error) {
+	in, cred := o.input(storage.HelpdeskPrefix, key, "", size)
+	signed, err := storage.PresignGET(in, cred)
+	if err != nil {
+		return nil, err
+	}
+	body, err := storage.Open(ctx, nil, signed.URL, start, length, size)
+	var status *storage.StatusError
+	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+		return nil, application.ErrNotFound
+	}
+	return body, err
 }
 
 func (o Objects) Delete(ctx context.Context, key string) error {

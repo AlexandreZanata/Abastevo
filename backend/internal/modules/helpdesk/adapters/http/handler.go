@@ -30,17 +30,23 @@ type Handler struct {
 	// CursorSecret seals the list cursor; Origin binds it.
 	CursorSecret []byte
 	Origin       string
+	// Client groups a request by its client address; nil while addresses
+	// cannot be trusted.
+	Client func(*http.Request) string
 
-	uploads   places
-	downloads places
+	arriving, leaving lane
+	storing           places
 }
 
 // NewHandler gives report uploads and file reads their own places, so neither
 // delays a price photo (B-BR-HELP-05).
-func NewHandler(service *application.Service, sessions func(context.Context, string, string) (string, error), cursorSecret []byte, origin string) *Handler {
+func NewHandler(service *application.Service, sessions func(context.Context, string, string) (string, error), cursorSecret []byte,
+	origin string, client func(*http.Request) string) *Handler {
 	return &Handler{
-		Service: service, Sessions: sessions, CursorSecret: cursorSecret, Origin: origin,
-		uploads: newPlaces(uploadPlaces), downloads: newPlaces(downloadPlaces),
+		Service: service, Sessions: sessions, CursorSecret: cursorSecret, Origin: origin, Client: client,
+		arriving: newLane(accountUploads, addressUploads, readingPlaces),
+		leaving:  newLane(accountDownloads, addressDownloads, downloadPlaces),
+		storing:  newPlaces(storingPlaces),
 	}
 }
 

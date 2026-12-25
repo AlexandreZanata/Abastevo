@@ -220,14 +220,16 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	// (B-BR-HELP-05).
 	t.Setenv("ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES", "1000")
 	if _, err := f.Admin.Exec(ctx, `DELETE FROM job_queue;
-		INSERT INTO helpdesk_files(id,account_id,client_token,kind,declared_bytes,declared_sha256,state,created_at)
-		VALUES(gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'PICTURE',799,repeat('a',64),'RESERVED',now())`); err != nil {
+		INSERT INTO helpdesk_files(id,account_id,client_token,kind,declared_bytes,declared_sha256,state,created_at,held_until)
+		VALUES(gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'RECORDING',799,repeat('a',64),'RESERVED',now(),now()+interval '1 hour'),
+			-- A reservation that lapsed holds nothing.
+			(gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'RECORDING',900,repeat('a',64),'RESERVED',now(),now()-interval '1 second')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := eval(); err != nil || count() != 10 || delivered[9].Name != "jobs_dead" || delivered[9].State != alerts.StateResolved {
 		t.Fatalf("below the warning share: err %v, delivered %+v", err, delivered)
 	}
-	if _, err := f.Admin.Exec(ctx, `UPDATE helpdesk_files SET declared_bytes=800`); err != nil {
+	if _, err := f.Admin.Exec(ctx, `UPDATE helpdesk_files SET declared_bytes=800 WHERE declared_bytes=799`); err != nil {
 		t.Fatal(err)
 	}
 	if err := eval(); err == nil || count() != 11 || delivered[10].Name != "helpdesk_storage_high" || delivered[10].Detail != "used_percent=80" ||
@@ -242,7 +244,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	// A login that still has the grants of an older role script loses the newer
 	// rule only, and says so: the rules before it keep working.
-	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (state, declared_bytes, final_bytes) ON helpdesk_files FROM `+name); err != nil {
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (state, kind, declared_bytes, final_bytes, held_until) ON helpdesk_files FROM `+name); err != nil {
 		t.Fatal(err)
 	}
 	if err := eval(); err == nil || count() != 13 || delivered[12].Name != evalFailedRule || delivered[12].Detail != "code=check_failed rule=helpdesk_storage_high" {

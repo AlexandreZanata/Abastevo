@@ -24,48 +24,93 @@ type movie struct {
 	moovTail [][]byte
 	topTail  [][]byte
 	offset   int // 0 means inside mdat
+	// hidden follows the video sample inside mdat.
+	hidden []byte
+	// length, decode, header and edit replace the duration of one source.
+	length, decode, header, edit int
+	ftypTail                     []byte
+	edtsTail, entryTail          [][]byte
+	name                         []byte // compressor name of the video entry
+	handlerName                  []byte
+	stcoTail                     []byte
+	sampleSize, chunkSamples     int
 }
 
-func videoEntry(codec string) []byte {
-	return box(codec, zeros(6), u16(1), zeros(16), u16(1080), u16(2400), zeros(50), box("avcC", zeros(8)))
+const frame = "frame-bytes"
+
+func videoEntry(codec string, name []byte, tail ...[]byte) []byte {
+	if name == nil {
+		name = zeros(32)
+	}
+	return box(codec, append([][]byte{zeros(6), u16(1), zeros(16), u16(1080), u16(2400), zeros(14), name, u16(24), u16(0xffff),
+		box("avcC", zeros(8))}, tail...)...)
 }
 
-func track(handler string, entry []byte, offset int, dataRef []byte) []byte {
-	return box("trak", box("tkhd", zeros(84)), box("mdia",
-		box("mdhd", zeros(24)),
-		box("hdlr", zeros(8), []byte(handler), zeros(13)),
+type sampled struct {
+	handler                     string
+	entry, dataRef, handlerName []byte
+	offset, size, chunkSamples  int
+	length, decode, header      int // seconds
+	edts, stcoTail              []byte
+}
+
+func track(t sampled) []byte {
+	if t.chunkSamples == 0 {
+		t.chunkSamples = 1
+	}
+	if t.dataRef == nil {
+		t.dataRef = box("url ", u32(1))
+	}
+	if t.handlerName == nil {
+		t.handlerName = zeros(1)
+	}
+	return box("trak", box("tkhd", zeros(20), u32(t.header*1000), zeros(60)), t.edts, box("mdia",
+		box("mdhd", zeros(12), u32(1000), u32(t.length*1000), zeros(4)),
+		box("hdlr", zeros(8), []byte(t.handler), zeros(12), t.handlerName),
 		box("minf", box("vmhd", zeros(12)),
-			box("dinf", box("dref", zeros(4), u32(1), dataRef)),
+			box("dinf", box("dref", zeros(4), u32(1), t.dataRef)),
 			box("stbl",
-				box("stsd", zeros(4), u32(1), entry),
-				box("stts", zeros(8)), box("stsc", zeros(8)), box("stsz", zeros(12)),
-				box("stco", zeros(4), u32(1), u32(offset))))))
+				box("stsd", zeros(4), u32(1), t.entry),
+				box("stts", zeros(4), u32(1), u32(1), u32(t.decode*1000)),
+				box("stsc", zeros(4), u32(1), u32(1), u32(t.chunkSamples), u32(1)),
+				box("stsz", zeros(4), u32(t.size), u32(1)),
+				box("stco", zeros(4), u32(1), u32(t.offset), t.stcoTail)))))
+}
+
+func or(value, fallback int) int {
+	if value == 0 {
+		return fallback
+	}
+	return value
 }
 
 func (m movie) bytes() []byte {
-	if m.seconds == 0 {
-		m.seconds = 30
-	}
+	m.seconds = or(m.seconds, 30)
 	if m.codec == "" {
 		m.codec = "avc1"
 	}
-	if m.dataRef == nil {
-		m.dataRef = box("url ", u32(1))
-	}
-	ftyp := box("ftyp", []byte("isom"), u32(0), []byte("mp42"))
-	mdat := box("mdat", []byte("frame-bytes"))
-	offset := m.offset
-	if offset == 0 {
-		offset = len(ftyp) + 8
+	ftyp := box("ftyp", []byte("isom"), u32(0), []byte("mp42"), m.ftypTail)
+	mdat := box("mdat", []byte(frame), m.hidden)
+	offset := or(m.offset, len(ftyp)+8)
+	var edts []byte
+	if m.edit != 0 || m.edtsTail != nil {
+		children := append([][]byte{box("elst", zeros(4), u32(1), u32(or(m.edit, m.seconds)*1000), u32(0), u32(1<<16))}, m.edtsTail...)
+		edts = box("edts", children...)
 	}
 	moov := [][]byte{
 		box("mvhd", zeros(4), zeros(8), u32(1000), u32(m.seconds*1000), zeros(80)),
-		track("vide", videoEntry(m.codec), offset, m.dataRef),
+		track(sampled{handler: "vide", entry: videoEntry(m.codec, m.name, m.entryTail...), dataRef: m.dataRef,
+			handlerName: m.handlerName, offset: offset, size: or(m.sampleSize, len(frame)), chunkSamples: m.chunkSamples,
+			length: or(m.length, m.seconds), decode: or(m.decode, m.seconds), header: or(m.header, m.seconds),
+			edts: edts, stcoTail: m.stcoTail}),
 	}
 	moov = append(moov, m.moovTail...)
 	out := bytes.Join([][]byte{ftyp, mdat, box("moov", moov...)}, nil)
 	return append(out, bytes.Join(m.topTail, nil)...)
 }
+
+// firstSample is where the media of a built movie begins.
+const firstSample = 28
 
 func TestRecordingAccepted(t *testing.T) {
 	raw := movie{}.bytes()
@@ -88,7 +133,7 @@ func TestMetadataIsBlankedInPlace(t *testing.T) {
 		moovTail: [][]byte{
 			box("udta", box("\xa9xyz", place)),
 			box("meta", place),
-			track("meta", box("mett", place), 28, box("url ", u32(1))),
+			track(sampled{handler: "meta", entry: box("mett", place), offset: firstSample, size: len(frame)}),
 		},
 		topTail: [][]byte{box("uuid", place)},
 	}.bytes()
@@ -127,12 +172,85 @@ func TestRecordingRefused(t *testing.T) {
 		"encrypted":       {movie{codec: "encv"}.bytes(), ErrCodec},
 		"too-long":        {movie{seconds: 92}.bytes(), ErrDuration},
 		"two-sounds": {movie{moovTail: [][]byte{
-			track("soun", box("mp4a", zeros(28)), 28, box("url ", u32(1))),
-			track("soun", box("mp4a", zeros(28)), 28, box("url ", u32(1))),
+			track(sampled{handler: "soun", entry: box("mp4a", zeros(28)), offset: firstSample, size: len(frame)}),
+			track(sampled{handler: "soun", entry: box("mp4a", zeros(28)), offset: firstSample, size: len(frame)}),
 		}}.bytes(), ErrCodec},
 		"audio-only": {bytes.Replace(bytes.Clone(valid), []byte("vide"), []byte("soun"), 1), ErrCodec},
 	} {
 		if _, err := SanitizeRecording(c.raw); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v want %v", name, err, c.want)
+		}
+	}
+}
+
+// B-BR-HELP-04, ADR-035: bytes that no kept track plays never leave the
+// server, whether they were appended to the media or belonged to a track that
+// is dropped.
+func TestMediaThatNothingPlaysIsZeroed(t *testing.T) {
+	place, archive := []byte("+12.3456-055.7000/"), []byte("PK\x03\x04 synthetic archive PK\x05\x06")
+	raw := movie{
+		hidden: append(bytes.Clone(place), archive...),
+		moovTail: [][]byte{track(sampled{handler: "meta", entry: box("mett", zeros(4)),
+			offset: firstSample + len(frame), size: len(place)})},
+	}.bytes()
+	clean := bytes.Clone(raw)
+	if _, err := SanitizeRecording(clean); err != nil {
+		t.Fatal(err)
+	}
+	if len(clean) != len(raw) {
+		t.Fatal("the layout moved")
+	}
+	if bytes.Contains(clean, place) || bytes.Contains(clean, archive) || bytes.Contains(clean, []byte("PK")) {
+		t.Fatal("unplayed media survived")
+	}
+	if !bytes.Equal(clean[firstSample:firstSample+len(frame)], []byte(frame)) {
+		t.Fatal("the video sample changed")
+	}
+}
+
+func TestKeptBoxesCarryNothingElse(t *testing.T) {
+	secret := []byte("synthetic-hidden-payload")
+	name := append([]byte{24}, secret...)
+	name = append(name, zeros(32-len(name))...)
+	for where, m := range map[string]movie{
+		"edit list sibling":   {edtsTail: [][]byte{box("zzzz", secret)}},
+		"sample entry child":  {entryTail: [][]byte{box("uuid", secret)}},
+		"second aspect ratio": {entryTail: [][]byte{box("pasp", zeros(8)), box("pasp", secret[:8])}},
+		"oversized colour":    {entryTail: [][]byte{box("colr", bytes.Repeat(secret, 200))}},
+		"compressor name":     {name: name},
+		"handler name":        {handlerName: append(bytes.Clone(secret), 0)},
+		"tail of a table":     {stcoTail: secret},
+	} {
+		raw := m.bytes()
+		clean := bytes.Clone(raw)
+		if _, err := SanitizeRecording(clean); err != nil {
+			t.Errorf("%s: %v", where, err)
+			continue
+		}
+		if len(clean) != len(raw) || bytes.Contains(clean, secret[:8]) {
+			t.Errorf("%s: the payload survived", where)
+		}
+		if _, err := SanitizeRecording(clean); err != nil {
+			t.Errorf("%s: sanitized output refused: %v", where, err)
+		}
+	}
+}
+
+func TestHiddenLengthAndShapeAreRefused(t *testing.T) {
+	for name, c := range map[string]struct {
+		m    movie
+		want error
+	}{
+		"second media box":       {movie{topTail: [][]byte{box("mdat", []byte("PK\x03\x04"))}}, ErrContainer},
+		"oversized file type":    {movie{ftypTail: zeros(64)}, ErrContainer},
+		"long by media header":   {movie{length: 3600}, ErrDuration},
+		"long by sample times":   {movie{decode: 3600}, ErrDuration},
+		"long by track header":   {movie{header: 3600}, ErrDuration},
+		"long by edit list":      {movie{edit: 3600}, ErrDuration},
+		"sample past the media":  {movie{sampleSize: 4096}, ErrContainer},
+		"samples without a size": {movie{chunkSamples: 2}, ErrContainer},
+	} {
+		if _, err := SanitizeRecording(c.m.bytes()); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v want %v", name, err, c.want)
 		}
 	}
@@ -150,6 +268,7 @@ func TestBoxFloodIsRefused(t *testing.T) {
 
 func FuzzSanitizeRecording(f *testing.F) {
 	f.Add(movie{}.bytes())
+	f.Add(movie{edit: 30, entryTail: [][]byte{box("pasp", zeros(8))}, hidden: []byte("hidden")}.bytes())
 	f.Add(movie{moovTail: [][]byte{box("udta", zeros(4))}}.bytes())
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		size := len(raw)

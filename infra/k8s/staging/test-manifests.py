@@ -72,6 +72,16 @@ class StagingManifests(unittest.TestCase):
         env = {e["name"]:e.get("value") for e in api["containers"][0]["env"]}
         self.assertEqual(env["ANPFUEL_DEV_STORAGE_SERVICE"], "true")
 
+    def test_private_bytes_reach_the_storage_without_the_edge(self):
+        # The host edge takes 2 MB on the storage path, while a processed help
+        # report recording has up to 20 MB (B-BR-HELP-03): API and worker
+        # store and read it at the storage Service.
+        service = obj("storage-service.yaml")
+        direct = "http://%s:%d" % (service["metadata"]["name"], service["spec"]["ports"][0]["port"])
+        for container in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"]:
+            env = {e["name"]: e.get("value") for e in container["env"]}
+            self.assertEqual(env.get("ANPFUEL_R2_INTERNAL_ENDPOINT"), direct, container["name"])
+
     def test_storage_answers_only_the_api_pod(self):
         # The storage left the API pod's loopback for the cluster network that
         # neighbour projects share: only the API pod may open the S3 port.
@@ -303,7 +313,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, declared_bytes, final_bytes)"])
+        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, held_until)"])
         self.assertIn("default_transaction_read_only = on",role)
 
     def test_daily_backup_cronjob_is_bounded_and_isolated(self):

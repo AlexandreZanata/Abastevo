@@ -25,7 +25,7 @@ func mounted(objects application.Objects, sessions func(context.Context, string,
 	service := &application.Service{Store: noStore{}, Objects: objects, Secret: []byte(strings.Repeat("synthetic", 4)),
 		NewID: func() (string, error) { return "", errors.New("unused") }}
 	router := chi.NewRouter()
-	NewHandler(service, sessions, service.Secret, "https://test.invalid").RegisterRoutes(router)
+	NewHandler(service, sessions, service.Secret, "https://test.invalid", nil).RegisterRoutes(router)
 	return router
 }
 

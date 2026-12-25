@@ -16,15 +16,21 @@ SELECT count(*) FILTER (WHERE created_at > $1::timestamptz) AS recent,
     (min(created_at) FILTER (WHERE created_at > $1::timestamptz))::timestamptz AS recent_oldest,
     COALESCE(sum(declared_bytes) FILTER (WHERE created_at > $2::timestamptz), 0)::bigint AS day_bytes,
     (min(created_at) FILTER (WHERE created_at > $2::timestamptz))::timestamptz AS day_oldest,
-    COALESCE(sum(CASE state WHEN 'READY' THEN final_bytes ELSE declared_bytes END)
-        FILTER (WHERE state IN ('RESERVED', 'UPLOADED', 'READY')), 0)::bigint AS stored_bytes
-FROM helpdesk_files WHERE account_id = $3
+    COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+            WHEN kind = 'PICTURE' THEN $3::bigint ELSE declared_bytes END)
+        FILTER (WHERE state IN ('UPLOADED', 'READY') OR state = 'RESERVED' AND held_until > $4::timestamptz), 0)::bigint AS stored_bytes,
+    COALESCE(sum(CASE WHEN kind = 'PICTURE' THEN $3::bigint ELSE declared_bytes END)
+        FILTER (WHERE state = 'RESERVED' AND held_until > $4::timestamptz), 0)::bigint AS waiting_bytes,
+    (min(held_until) FILTER (WHERE state = 'RESERVED' AND held_until > $4::timestamptz))::timestamptz AS waiting_until
+FROM helpdesk_files WHERE account_id = $5
 `
 
 type AccountUploadsParams struct {
-	HourAgo   pgtype.Timestamptz `json:"hour_ago"`
-	DayAgo    pgtype.Timestamptz `json:"day_ago"`
-	AccountID pgtype.UUID        `json:"account_id"`
+	HourAgo      pgtype.Timestamptz `json:"hour_ago"`
+	DayAgo       pgtype.Timestamptz `json:"day_ago"`
+	PictureBytes int64              `json:"picture_bytes"`
+	Now          pgtype.Timestamptz `json:"now"`
+	AccountID    pgtype.UUID        `json:"account_id"`
 }
 
 type AccountUploadsRow struct {
@@ -33,10 +39,21 @@ type AccountUploadsRow struct {
 	DayBytes     int64              `json:"day_bytes"`
 	DayOldest    pgtype.Timestamptz `json:"day_oldest"`
 	StoredBytes  int64              `json:"stored_bytes"`
+	WaitingBytes int64              `json:"waiting_bytes"`
+	WaitingUntil pgtype.Timestamptz `json:"waiting_until"`
 }
 
+// A file holds its processed size once READY. Before that it holds what it
+// declared, a picture the largest one a person may send, and a reservation
+// only until it lapses.
 func (q *Queries) AccountUploads(ctx context.Context, arg AccountUploadsParams) (AccountUploadsRow, error) {
-	row := q.db.QueryRow(ctx, accountUploads, arg.HourAgo, arg.DayAgo, arg.AccountID)
+	row := q.db.QueryRow(ctx, accountUploads,
+		arg.HourAgo,
+		arg.DayAgo,
+		arg.PictureBytes,
+		arg.Now,
+		arg.AccountID,
+	)
 	var i AccountUploadsRow
 	err := row.Scan(
 		&i.Recent,
@@ -44,6 +61,8 @@ func (q *Queries) AccountUploads(ctx context.Context, arg AccountUploadsParams) 
 		&i.DayBytes,
 		&i.DayOldest,
 		&i.StoredBytes,
+		&i.WaitingBytes,
+		&i.WaitingUntil,
 	)
 	return i, err
 }
@@ -296,7 +315,7 @@ func (q *Queries) ExpireUploads(ctx context.Context, arg ExpireUploadsParams) ([
 }
 
 const fileByID = `-- name: FileByID :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files WHERE id = $1
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1
 `
 
 func (q *Queries) FileByID(ctx context.Context, id pgtype.UUID) (HelpdeskFile, error) {
@@ -319,12 +338,13 @@ func (q *Queries) FileByID(ctx context.Context, id pgtype.UUID) (HelpdeskFile, e
 		&i.Height,
 		&i.DurationMs,
 		&i.CreatedAt,
+		&i.HeldUntil,
 	)
 	return i, err
 }
 
 const fileByToken = `-- name: FileByToken :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files WHERE account_id = $1 AND client_token = $2
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE account_id = $1 AND client_token = $2
 `
 
 type FileByTokenParams struct {
@@ -352,6 +372,7 @@ func (q *Queries) FileByToken(ctx context.Context, arg FileByTokenParams) (Helpd
 		&i.Height,
 		&i.DurationMs,
 		&i.CreatedAt,
+		&i.HeldUntil,
 	)
 	return i, err
 }
@@ -366,20 +387,27 @@ func (q *Queries) ForgetPurge(ctx context.Context, objectKey string) error {
 }
 
 const heldBytes = `-- name: HeldBytes :one
-SELECT COALESCE(sum(CASE state WHEN 'READY' THEN final_bytes ELSE declared_bytes END), 0)::bigint AS total
-FROM helpdesk_files WHERE state IN ('RESERVED', 'UPLOADED', 'READY')
+SELECT COALESCE(sum(CASE WHEN state = 'READY' THEN final_bytes
+        WHEN kind = 'PICTURE' THEN $1::bigint ELSE declared_bytes END), 0)::bigint AS total
+FROM helpdesk_files
+WHERE state IN ('RESERVED', 'UPLOADED', 'READY') AND (state <> 'RESERVED' OR held_until > $2::timestamptz)
 `
 
-func (q *Queries) HeldBytes(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, heldBytes)
+type HeldBytesParams struct {
+	PictureBytes int64              `json:"picture_bytes"`
+	Now          pgtype.Timestamptz `json:"now"`
+}
+
+func (q *Queries) HeldBytes(ctx context.Context, arg HeldBytesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, heldBytes, arg.PictureBytes, arg.Now)
 	var total int64
 	err := row.Scan(&total)
 	return total, err
 }
 
 const insertFile = `-- name: InsertFile :exec
-INSERT INTO helpdesk_files (id, account_id, client_token, kind, declared_bytes, declared_sha256, state, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, 'RESERVED', $7)
+INSERT INTO helpdesk_files (id, account_id, client_token, kind, declared_bytes, declared_sha256, state, created_at, held_until)
+VALUES ($1, $2, $3, $4, $5, $6, 'RESERVED', $7, $8)
 `
 
 type InsertFileParams struct {
@@ -390,6 +418,7 @@ type InsertFileParams struct {
 	DeclaredBytes  int64              `json:"declared_bytes"`
 	DeclaredSha256 string             `json:"declared_sha256"`
 	Now            pgtype.Timestamptz `json:"now"`
+	HeldUntil      pgtype.Timestamptz `json:"held_until"`
 }
 
 func (q *Queries) InsertFile(ctx context.Context, arg InsertFileParams) error {
@@ -401,6 +430,7 @@ func (q *Queries) InsertFile(ctx context.Context, arg InsertFileParams) error {
 		arg.DeclaredBytes,
 		arg.DeclaredSha256,
 		arg.Now,
+		arg.HeldUntil,
 	)
 	return err
 }
@@ -567,7 +597,7 @@ func (q *Queries) LockActiveAccount(ctx context.Context, id pgtype.UUID) (string
 }
 
 const lockFile = `-- name: LockFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files WHERE id = $1 FOR UPDATE
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile, error) {
@@ -590,12 +620,13 @@ func (q *Queries) LockFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile, e
 		&i.Height,
 		&i.DurationMs,
 		&i.CreatedAt,
+		&i.HeldUntil,
 	)
 	return i, err
 }
 
 const lockOwnerFile = `-- name: LockOwnerFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files WHERE id = $1 AND account_id = $2 FOR UPDATE
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND account_id = $2 FOR UPDATE
 `
 
 type LockOwnerFileParams struct {
@@ -623,12 +654,13 @@ func (q *Queries) LockOwnerFile(ctx context.Context, arg LockOwnerFileParams) (H
 		&i.Height,
 		&i.DurationMs,
 		&i.CreatedAt,
+		&i.HeldUntil,
 	)
 	return i, err
 }
 
 const lockOwnerFiles = `-- name: LockOwnerFiles :many
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files
 WHERE account_id = $1 AND id = ANY($2::uuid[])
 ORDER BY id
 FOR UPDATE
@@ -665,6 +697,7 @@ func (q *Queries) LockOwnerFiles(ctx context.Context, arg LockOwnerFilesParams) 
 			&i.Height,
 			&i.DurationMs,
 			&i.CreatedAt,
+			&i.HeldUntil,
 		); err != nil {
 			return nil, err
 		}
@@ -770,17 +803,24 @@ func (q *Queries) LockSessionFamily(ctx context.Context, arg LockSessionFamilyPa
 }
 
 const markPart = `-- name: MarkPart :execrows
-UPDATE helpdesk_files SET received_mask = received_mask | $1::bigint
-WHERE id = $2 AND state = 'RESERVED'
+UPDATE helpdesk_files SET received_mask = received_mask | $1::bigint, held_until = $2::timestamptz
+WHERE id = $3 AND state = 'RESERVED' AND held_until > $4::timestamptz
 `
 
 type MarkPartParams struct {
-	Bit int64       `json:"bit"`
-	ID  pgtype.UUID `json:"id"`
+	Bit       int64              `json:"bit"`
+	HeldUntil pgtype.Timestamptz `json:"held_until"`
+	ID        pgtype.UUID        `json:"id"`
+	Now       pgtype.Timestamptz `json:"now"`
 }
 
 func (q *Queries) MarkPart(ctx context.Context, arg MarkPartParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markPart, arg.Bit, arg.ID)
+	result, err := q.db.Exec(ctx, markPart,
+		arg.Bit,
+		arg.HeldUntil,
+		arg.ID,
+		arg.Now,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -877,7 +917,7 @@ func (q *Queries) MessageByToken(ctx context.Context, arg MessageByTokenParams) 
 }
 
 const ownerFile = `-- name: OwnerFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files WHERE id = $1 AND account_id = $2
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND account_id = $2
 `
 
 type OwnerFileParams struct {
@@ -905,6 +945,7 @@ func (q *Queries) OwnerFile(ctx context.Context, arg OwnerFileParams) (HelpdeskF
 		&i.Height,
 		&i.DurationMs,
 		&i.CreatedAt,
+		&i.HeldUntil,
 	)
 	return i, err
 }
@@ -1028,6 +1069,49 @@ func (q *Queries) RecordMessage(ctx context.Context, arg RecordMessageParams) er
 	return err
 }
 
+const releaseLapsedUploads = `-- name: ReleaseLapsedUploads :many
+UPDATE helpdesk_files SET received_mask = 0
+WHERE id IN (
+    SELECT f.id FROM helpdesk_files f
+    WHERE f.message_id IS NULL AND f.received_mask <> 0 AND f.state IN ('RESERVED', 'REMOVED')
+        AND f.held_until <= $1::timestamptz
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED)
+RETURNING id, declared_bytes
+`
+
+type ReleaseLapsedUploadsParams struct {
+	Now   pgtype.Timestamptz `json:"now"`
+	Batch int32              `json:"batch"`
+}
+
+type ReleaseLapsedUploadsRow struct {
+	ID            pgtype.UUID `json:"id"`
+	DeclaredBytes int64       `json:"declared_bytes"`
+}
+
+// The parts of a lapsed reservation count in no limit, so they leave the
+// storage; the row stays for the limits of its day.
+func (q *Queries) ReleaseLapsedUploads(ctx context.Context, arg ReleaseLapsedUploadsParams) ([]ReleaseLapsedUploadsRow, error) {
+	rows, err := q.db.Query(ctx, releaseLapsedUploads, arg.Now, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReleaseLapsedUploadsRow
+	for rows.Next() {
+		var i ReleaseLapsedUploadsRow
+		if err := rows.Scan(&i.ID, &i.DeclaredBytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeAgedFiles = `-- name: RemoveAgedFiles :execrows
 UPDATE helpdesk_files SET state = 'REMOVED', final_key = NULL, final_bytes = 0
 WHERE id IN (
@@ -1120,7 +1204,7 @@ func (q *Queries) ReportByToken(ctx context.Context, arg ReportByTokenParams) (R
 }
 
 const reportFiles = `-- name: ReportFiles :many
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files
 WHERE report_id = $1::uuid AND message_id IS NOT NULL
 ORDER BY created_at, id
 `
@@ -1151,6 +1235,7 @@ func (q *Queries) ReportFiles(ctx context.Context, reportID pgtype.UUID) ([]Help
 			&i.Height,
 			&i.DurationMs,
 			&i.CreatedAt,
+			&i.HeldUntil,
 		); err != nil {
 			return nil, err
 		}
@@ -1203,6 +1288,27 @@ func (q *Queries) ReportMessages(ctx context.Context, reportID pgtype.UUID) ([]R
 	return items, nil
 }
 
+const retireFile = `-- name: RetireFile :execrows
+UPDATE helpdesk_files SET client_token = gen_random_uuid(), state = 'REMOVED'
+WHERE id = $1 AND account_id = $2 AND state = 'RESERVED' AND held_until <= $3::timestamptz
+`
+
+type RetireFileParams struct {
+	ID        pgtype.UUID        `json:"id"`
+	AccountID pgtype.UUID        `json:"account_id"`
+	Now       pgtype.Timestamptz `json:"now"`
+}
+
+// A lapsed reservation gives its token to the one that replaces it and stays,
+// counted by the limits of its day, until the sweep removes it.
+func (q *Queries) RetireFile(ctx context.Context, arg RetireFileParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retireFile, arg.ID, arg.AccountID, arg.Now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sessionAccount = `-- name: SessionAccount :one
 SELECT s.account_id FROM helpdesk_web_sessions s
 JOIN accounts a ON a.id = s.account_id
@@ -1240,7 +1346,7 @@ func (q *Queries) SetReportStatus(ctx context.Context, arg SetReportStatusParams
 }
 
 const supportFile = `-- name: SupportFile :one
-SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at FROM helpdesk_files WHERE id = $1 AND message_id IS NOT NULL
+SELECT id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, received_mask, state, final_key, final_bytes, width, height, duration_ms, created_at, held_until FROM helpdesk_files WHERE id = $1 AND message_id IS NOT NULL
 `
 
 func (q *Queries) SupportFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile, error) {
@@ -1263,6 +1369,7 @@ func (q *Queries) SupportFile(ctx context.Context, id pgtype.UUID) (HelpdeskFile
 		&i.Height,
 		&i.DurationMs,
 		&i.CreatedAt,
+		&i.HeldUntil,
 	)
 	return i, err
 }

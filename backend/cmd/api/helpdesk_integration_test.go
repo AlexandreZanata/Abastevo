@@ -11,11 +11,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -24,12 +28,16 @@ import (
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	qhelpdesk "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/helpdesk"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	evidencestorage "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	helpdeskpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters"
 	helpdeskjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/jobs"
 	helpdeskapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
+	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
@@ -47,6 +55,60 @@ type helpdeskRig struct {
 	bucket   *config.R2Config
 	contract *openapi3.T
 	ownerKey string
+	// storage records what the API asked of the bucket.
+	storage *storageTap
+}
+
+// storageTap stands between the API and the bucket, as the internal address of
+// the storage does, and remembers every read.
+type storageTap struct {
+	mu    sync.Mutex
+	reads []storageRead
+}
+
+type storageRead struct {
+	path, asked string
+	bytes       int64
+}
+
+func newStorageTap(t *testing.T, bucket *config.R2Config) (*storageTap, string) {
+	t.Helper()
+	target, err := url.Parse(bucket.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tap := &storageTap{}
+	proxy := &httputil.ReverseProxy{
+		// The signature covers the public host, which the request keeps.
+		Rewrite: func(p *httputil.ProxyRequest) {
+			p.Out.URL.Scheme, p.Out.URL.Host, p.Out.Host = target.Scheme, target.Host, p.In.Host
+		},
+		ModifyResponse: func(response *http.Response) error {
+			if request := response.Request; request.Method == http.MethodGet {
+				tap.mu.Lock()
+				defer tap.mu.Unlock()
+				tap.reads = append(tap.reads, storageRead{request.URL.Path, request.Header.Get("Range"), response.ContentLength})
+			}
+			return nil
+		},
+	}
+	server := httptest.NewServer(proxy)
+	t.Cleanup(server.Close)
+	return tap, strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+}
+
+// processed lists the reads of processed files since the last call.
+func (s *storageTap) processed() []storageRead {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []storageRead
+	for _, read := range s.reads {
+		if strings.Contains(read.path, "/helpdesk/") {
+			out = append(out, read)
+		}
+	}
+	s.reads = nil
+	return out
 }
 
 type panelUser struct{ cookie, csrf string }
@@ -59,11 +121,14 @@ func newHelpdeskRig(t *testing.T) *helpdeskRig {
 	entropy := make([]byte, 32)
 	_, _ = rand.Read(entropy)
 	ownerKey := admindomain.KeyPrefix + base64.RawURLEncoding.EncodeToString(entropy)
+	tap, internal := newStorageTap(t, bucket)
 	h, _ := startAPIProcess(t, runtimeLogin{role: role, secret: secret}.dsn(t, f.AdminDSN),
 		"ANPFUEL_ADMIN_KEY_SHA256="+admindomain.HashKey(ownerKey), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN="+helpdeskOrigin,
 		"ANPFUEL_R2_ENDPOINT="+bucket.Endpoint, "ANPFUEL_R2_BUCKET="+bucket.Bucket, "ANPFUEL_R2_REGION="+bucket.Region,
-		"ANPFUEL_R2_ACCESS_KEY_ID="+bucket.AccessKeyID, "ANPFUEL_R2_SECRET_ACCESS_KEY="+bucket.SecretAccessKey)
-	return &helpdeskRig{t: t, h: h, f: f, worker: f.ScriptRuntimePool(t, role, secret, 4), bucket: bucket, contract: contractDocument(t), ownerKey: ownerKey}
+		"ANPFUEL_R2_ACCESS_KEY_ID="+bucket.AccessKeyID, "ANPFUEL_R2_SECRET_ACCESS_KEY="+bucket.SecretAccessKey,
+		"ANPFUEL_R2_INTERNAL_ENDPOINT="+internal, "ANPFUEL_HELPDESK_ENABLED=true")
+	return &helpdeskRig{t: t, h: h, f: f, worker: f.ScriptRuntimePool(t, role, secret, 4), bucket: bucket, contract: contractDocument(t),
+		ownerKey: ownerKey, storage: tap}
 }
 
 // send performs one request and checks the answer against the contract of the
@@ -255,11 +320,17 @@ func (r *helpdeskRig) count(t *testing.T, sql string, args ...any) (n int) {
 // bucket.
 func (r *helpdeskRig) objectGone(t *testing.T, key string) bool {
 	t.Helper()
-	_, err := helpdeskpg.Objects{Config: r.bucket}.Get(context.Background(), key, 25<<20)
-	if err != nil && !strings.Contains(err.Error(), "not-found") && err != helpdeskapp.ErrNotFound {
+	signed, err := evidencestorage.PresignHEAD(evidencestorage.PresignInput{Endpoint: r.bucket.Endpoint, Bucket: r.bucket.Bucket,
+		Region: r.bucket.Region, Namespace: evidencestorage.HelpdeskPrefix, Key: key},
+		evidencestorage.Credentials{AccessKeyID: r.bucket.AccessKeyID, SecretAccessKey: r.bucket.SecretAccessKey})
+	if err != nil {
 		t.Fatal(err)
 	}
-	return err != nil
+	present, err := evidencestorage.Exists(context.Background(), nil, signed.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return !present
 }
 
 // syntheticPicture is a JPEG with a made-up EXIF block.
@@ -314,6 +385,10 @@ func TestHelpdeskFromThePhoneToSupport(t *testing.T) {
 	t.Run("only processed attachments are served", r.onlyProcessedAttachmentsAreServed)
 	t.Run("account limits", r.accountLimits)
 	t.Run("limits hold under concurrency", r.concurrentLimits)
+	t.Run("a file is read from storage as it is asked", r.filesAreStreamed)
+	t.Run("one sender cannot take every place", r.oneSenderCannotTakeEveryPlace)
+	t.Run("reservations without bytes let go", r.reservationsWithoutBytesLetGo)
+	t.Run("a processing job that died runs again", r.deadProcessingRunsAgain)
 	t.Run("computer access", r.computerAccess)
 	t.Run("support answers and the audit", r.supportAnswers)
 	t.Run("retention", r.retention)
@@ -546,8 +621,8 @@ func (r *helpdeskRig) accountLimits(t *testing.T) {
 	for range 3 {
 		r.post(t, messagesRoute, session(e, reply(operationID(t), "mais anexos")), 201, full)
 	}
-	r.exec(t, `INSERT INTO helpdesk_files (id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, state, created_at)
-		SELECT gen_random_uuid(), m.account_id, m.report_id, m.id, gen_random_uuid(), 'PICTURE', 1, repeat('a', 64), 'REMOVED', now() - interval '2 days'
+	r.exec(t, `INSERT INTO helpdesk_files (id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, state, created_at, held_until)
+		SELECT gen_random_uuid(), m.account_id, m.report_id, m.id, gen_random_uuid(), 'PICTURE', 1, repeat('a', 64), 'REMOVED', now() - interval '2 days', now()
 		FROM (SELECT *, row_number() OVER (ORDER BY created_at, id) AS place FROM helpdesk_messages WHERE report_id = $1) m,
 		generate_series(1, 5) g WHERE NOT (m.place = 4 AND g = 5)`, full)
 	one, two := r.upload(t, e, "PICTURE", syntheticPicture(t)), r.upload(t, e, "PICTURE", syntheticPicture(t))
@@ -558,7 +633,7 @@ func (r *helpdeskRig) accountLimits(t *testing.T) {
 	r.post(t, messagesRoute, session(e, reply(operationID(t), "mensagem 201")), 409, full)
 
 	// Kind and size are declared before any byte.
-	_, c := r.account(t)
+	uploader, c := r.account(t)
 	declare := func(kind string, size int) map[string]any {
 		return session(c, map[string]any{"client_token": operationID(t), "kind": kind, "bytes": size, "sha256": strings.Repeat("a", 64)})
 	}
@@ -566,9 +641,13 @@ func (r *helpdeskRig) accountLimits(t *testing.T) {
 	r.post(t, filesRoute, declare("RECORDING", 20<<20+1), 413)
 	r.post(t, filesRoute, declare("DOCUMENT", 10), 400)
 	r.post(t, filesRoute, declare("PICTURE", 0), 400)
-	// A hundred mebibytes a day.
+	// A hundred mebibytes a day, of files that arrived: only forty may wait.
+	arrived := func() {
+		r.exec(t, `UPDATE helpdesk_files SET state = 'UPLOADED' WHERE state = 'RESERVED' AND account_id = $1`, uploader)
+	}
 	for range 5 {
 		r.post(t, filesRoute, declare("RECORDING", 20<<20), 201)
+		arrived()
 	}
 	if got := errorCode(r.post(t, filesRoute, declare("PICTURE", 1), 429)); got != "helpdesk.storage-full" {
 		t.Fatal(got)
@@ -578,6 +657,7 @@ func (r *helpdeskRig) accountLimits(t *testing.T) {
 	for range 2 {
 		r.post(t, filesRoute, declare("RECORDING", 20<<20), 201)
 	}
+	arrived()
 	r.post(t, filesRoute, declare("RECORDING", 10<<20), 201)
 	if got := errorCode(r.post(t, filesRoute, declare("PICTURE", 1), 429)); got != "helpdesk.storage-full" {
 		t.Fatal(got)
@@ -585,9 +665,9 @@ func (r *helpdeskRig) accountLimits(t *testing.T) {
 	// Twenty reservations in one hour.
 	_, d := r.account(t)
 	for range 20 {
-		r.post(t, filesRoute, session(d, declaration(operationID(t), "PICTURE", []byte("x"))), 201)
+		r.post(t, filesRoute, session(d, declaration(operationID(t), "RECORDING", []byte("x"))), 201)
 	}
-	if got := errorCode(r.post(t, filesRoute, session(d, declaration(operationID(t), "PICTURE", []byte("x"))), 429)); got != "helpdesk.rate-limited" {
+	if got := errorCode(r.post(t, filesRoute, session(d, declaration(operationID(t), "RECORDING", []byte("x"))), 429)); got != "helpdesk.rate-limited" {
 		t.Fatal(got)
 	}
 }
@@ -1053,20 +1133,25 @@ func (r *helpdeskRig) concurrentLimits(t *testing.T) {
 		t.Errorf("messages in one hour: %v", got)
 	}
 
-	_, c := r.account(t)
-	got, _ = r.atOnce(t, r.posts(t, 8, filesRoute, func() map[string]any {
-		return session(c, map[string]any{"client_token": operationID(t), "kind": "RECORDING", "bytes": 20 << 20, "sha256": strings.Repeat("a", 64)})
-	}))
-	if got[201] != 5 || got[429] != 3 {
-		t.Errorf("bytes in one day: %v", got)
+	// Two recordings wait for bytes at a time, and a hundred mebibytes pass in
+	// one day.
+	uploader, c := r.account(t)
+	for _, granted := range []int{2, 2, 1} {
+		got, _ = r.atOnce(t, r.posts(t, 8, filesRoute, func() map[string]any {
+			return session(c, map[string]any{"client_token": operationID(t), "kind": "RECORDING", "bytes": 20 << 20, "sha256": strings.Repeat("a", 64)})
+		}))
+		if got[201] != granted || got[429] != 8-granted {
+			t.Errorf("bytes at once: %v, want %d", got, granted)
+		}
+		r.exec(t, `UPDATE helpdesk_files SET state = 'UPLOADED' WHERE account_id = $1`, uploader)
 	}
 
 	_, d := r.account(t)
 	for range 15 {
-		r.post(t, filesRoute, session(d, declaration(operationID(t), "PICTURE", []byte("x"))), 201)
+		r.post(t, filesRoute, session(d, declaration(operationID(t), "RECORDING", []byte("x"))), 201)
 	}
 	got, _ = r.atOnce(t, r.posts(t, 9, filesRoute, func() map[string]any {
-		return session(d, declaration(operationID(t), "PICTURE", []byte("x")))
+		return session(d, declaration(operationID(t), "RECORDING", []byte("x")))
 	}))
 	if got[201] != 5 || got[429] != 4 {
 		t.Errorf("reservations in one hour: %v", got)
@@ -1080,9 +1165,9 @@ func (r *helpdeskRig) concurrentLimits(t *testing.T) {
 	}
 
 	// The budget of all reports holds across accounts.
-	var held int64
-	if err := r.f.Admin.QueryRow(t.Context(), `SELECT COALESCE(sum(CASE state WHEN 'READY' THEN final_bytes ELSE declared_bytes END), 0)
-		FROM helpdesk_files WHERE state IN ('RESERVED','UPLOADED','READY')`).Scan(&held); err != nil {
+	held, err := qhelpdesk.New(r.f.Admin).HeldBytes(t.Context(), qhelpdesk.HeldBytesParams{
+		PictureBytes: helpdeskdomain.MaxPictureBytes, Now: pgtype.Timestamptz{Time: time.Now(), Valid: true}})
+	if err != nil {
 		t.Fatal(err)
 	}
 	service := &helpdeskapp.Service{Store: helpdeskpg.Store{Pool: r.worker}, Objects: helpdeskpg.Objects{Config: r.bucket},
@@ -1120,12 +1205,282 @@ func (r *helpdeskRig) concurrentLimits(t *testing.T) {
 	r.post(t, reportsRoute, session(d, newReport(operationID(t), "Sem anexos")), 201)
 }
 
+// SRV-03: a request reads from storage only what it answers with.
+func (r *helpdeskRig) filesAreStreamed(t *testing.T) {
+	_, a := r.account(t)
+	recording := syntheticRecording(t)
+	video := r.upload(t, a, "RECORDING", recording)
+	r.process(t)
+	r.post(t, reportsRoute, session(a, newReport(operationID(t), "Leitura em partes", video)), 201)
+	link := r.post(t, linkRoute, session(a), 200, video)["url"].(string)
+	_, whole := r.get(t, link, nil, 200)
+	size := len(whole)
+	r.storage.processed()
+
+	for asked, want := range map[string][]byte{
+		"bytes=4-11": whole[4:12], "bytes=-4": whole[size-4:], fmt.Sprintf("bytes=%d-", size-6): whole[size-6:],
+		fmt.Sprintf("bytes=8-%d", size+100): whole[8:],
+	} {
+		response, piece := r.get(t, link, map[string]string{"Range": asked}, 206)
+		if !bytes.Equal(piece, want) {
+			t.Fatalf("%s answered %d bytes, want %d", asked, len(piece), len(want))
+		}
+		if !strings.HasSuffix(response.Header.Get("Content-Range"), fmt.Sprintf("/%d", size)) {
+			t.Errorf("%s: Content-Range %q", asked, response.Header.Get("Content-Range"))
+		}
+		if reads := r.storage.processed(); len(reads) != 1 || reads[0].bytes != int64(len(want)) || reads[0].asked == "" {
+			t.Errorf("%s: storage was asked %+v", asked, reads)
+		}
+	}
+	response, _ := r.get(t, link, map[string]string{"Range": fmt.Sprintf("bytes=%d-", size)}, 416)
+	if got := response.Header.Get("Content-Range"); got != fmt.Sprintf("bytes */%d", size) {
+		t.Errorf("Content-Range %q", got)
+	}
+	if reads := r.storage.processed(); len(reads) != 0 {
+		t.Errorf("a range outside the file read %+v", reads)
+	}
+	// Without a validator to compare, a conditional range is the whole file.
+	for _, header := range []map[string]string{{"Range": "bytes=4-11", "If-Range": `"x"`}, {"Range": "items=1-2"}, {"Range": "bytes=9-2"}} {
+		if _, got := r.get(t, link, header, 200); !bytes.Equal(got, whole) {
+			t.Errorf("%v: %d bytes", header, len(got))
+		}
+	}
+}
+
+// slowPart starts sending a part and holds its last byte until released.
+func (r *helpdeskRig) slowPart(t *testing.T, url string, length int, release <-chan struct{}, status chan<- int) {
+	t.Helper()
+	body, writer := io.Pipe()
+	req := r.h.req(http.MethodPut, url, nil)
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Body, req.ContentLength, req.GetBody = body, int64(length), nil
+	go func() {
+		_, _ = writer.Write(make([]byte, length-1))
+		<-release
+		_, _ = writer.Write([]byte{0})
+		_ = writer.Close()
+	}()
+	go func() {
+		response, err := r.h.client.Do(req)
+		if err != nil {
+			status <- 0
+			return
+		}
+		defer response.Body.Close()
+		_, _ = io.Copy(io.Discard, response.Body)
+		status <- response.StatusCode
+	}()
+}
+
+// SRV-01 and OPS-02: a part that is still arriving keeps one of many places,
+// and one account holds only two of them.
+func (r *helpdeskRig) oneSenderCannotTakeEveryPlace(t *testing.T) {
+	_, a := r.account(t)
+	_, b := r.account(t)
+	reserve := func(proof map[string]any) []any {
+		return r.post(t, filesRoute, session(proof, map[string]any{"client_token": operationID(t), "kind": "RECORDING",
+			"bytes": 8 << 20, "sha256": strings.Repeat("a", 64)}), 201)["parts"].([]any)
+	}
+	mine := reserve(a)
+	release, answers := make(chan struct{}), make(chan int, len(mine))
+	const sent = 6
+	for _, item := range mine[:sent] {
+		r.slowPart(t, item.(map[string]any)["url"].(string), 1<<20, release, answers)
+	}
+	// The ones over the account's share are refused at once.
+	refused := 0
+	deadline := time.After(10 * time.Second)
+	for refused < sent-2 {
+		select {
+		case status := <-answers:
+			if status != http.StatusServiceUnavailable {
+				t.Fatalf("a part over the share answered %d", status)
+			}
+			refused++
+		case <-deadline:
+			t.Fatalf("%d parts refused, want %d", refused, sent-2)
+		}
+	}
+	// Another account sends while they are still arriving.
+	other := reserve(b)
+	r.putPart(t, other[0].(map[string]any)["url"].(string), make([]byte, 1<<20), "application/octet-stream", 204)
+	close(release)
+	for range 2 {
+		if status := <-answers; status != http.StatusNoContent {
+			t.Errorf("a slow part answered %d", status)
+		}
+	}
+	r.exec(t, `DELETE FROM helpdesk_files`)
+}
+
+// SRV-02, OPS-03 and SRV-04: what is only declared holds room for a short
+// time, per account and in all.
+func (r *helpdeskRig) reservationsWithoutBytesLetGo(t *testing.T) {
+	r.exec(t, `DELETE FROM helpdesk_files`)
+	now := time.Now()
+	clock := func() time.Time { return now }
+	service := func(budget int64) *helpdeskapp.Service {
+		return &helpdeskapp.Service{Store: helpdeskpg.Store{Pool: r.worker}, Objects: helpdeskpg.Objects{Config: r.bucket},
+			Secret: []byte(strings.Repeat("synthetic", 8)), NewID: newUUID, Budget: budget, Clock: clock}
+	}
+	declare := func(budget int64, account, kind string, size int64, token string) (helpdeskapp.Upload, error) {
+		if token == "" {
+			token, _ = newUUID()
+		}
+		return service(budget).Reserve(t.Context(), account, helpdeskapp.Declaration{
+			ClientToken: token, Kind: kind, Bytes: size, SHA256: strings.Repeat("a", 64)})
+	}
+	want := func(what string, err, refusal error) {
+		t.Helper()
+		if !errors.Is(err, refusal) {
+			t.Errorf("%s: %v, want %v", what, err, refusal)
+		}
+	}
+	const room = int64(5 << 30)
+
+	// Forty mebibytes of one account wait for bytes at a time, whoever asks.
+	a, _ := r.account(t)
+	results := make([]error, 4)
+	var group sync.WaitGroup
+	for i := range results {
+		group.Go(func() { _, results[i] = declare(room, a, "RECORDING", 20<<20, "") })
+	}
+	group.Wait()
+	granted := 0
+	for _, err := range results {
+		if err == nil {
+			granted++
+		} else {
+			want("over the share", err, helpdeskapp.ErrStorageFull)
+		}
+	}
+	if granted != 2 {
+		t.Errorf("%d reservations of 20 MiB wait at once", granted)
+	}
+	now = now.Add(31 * time.Minute)
+	if _, err := declare(room, a, "RECORDING", 20<<20, ""); err != nil {
+		t.Errorf("after the others lapsed: %v", err)
+	}
+
+	// The room of all reports is free again once a reservation lapses, and the
+	// bytes it declared still count for its account that day.
+	r.exec(t, `DELETE FROM helpdesk_files`)
+	b, _ := r.account(t)
+	c, _ := r.account(t)
+	token, _ := newUUID()
+	first, err := declare(20<<20, b, "RECORDING", 20<<20, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = declare(20<<20, c, "RECORDING", 20<<20, "")
+	want("a full budget", err, helpdeskapp.ErrStorageFull)
+	now = now.Add(31 * time.Minute)
+	second, err := declare(20<<20, c, "RECORDING", 20<<20, "")
+	if err != nil {
+		t.Fatalf("a lapsed reservation kept its room: %v", err)
+	}
+	// Sending the token again is a new reservation, under the same limits.
+	_, err = declare(20<<20, b, "RECORDING", 20<<20, token)
+	want("renewed into a full budget", err, helpdeskapp.ErrStorageFull)
+	renewed, err := declare(room, b, "RECORDING", 20<<20, token)
+	if err != nil || renewed.FileID == first.FileID || renewed.Parts[0].URL == "" {
+		t.Fatalf("renewal %v %+v", err, renewed)
+	}
+	if n := r.count(t, `SELECT count(*) FROM helpdesk_files WHERE account_id=$1`, b); n != 2 {
+		t.Errorf("%d rows of the account count toward its day", n)
+	}
+
+	// A part keeps the room for two hours.
+	now = time.Now()
+	r.exec(t, `DELETE FROM helpdesk_files`)
+	partial, err := declare(20<<20, b, "RECORDING", 20<<20, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.putPart(t, partial.Parts[0].URL, make([]byte, 1<<20), "application/octet-stream", 204)
+	now = now.Add(31 * time.Minute)
+	_, err = declare(20<<20, c, "RECORDING", 20<<20, "")
+	want("an upload under way", err, helpdeskapp.ErrStorageFull)
+	objects := helpdeskpg.Objects{Config: r.bucket}
+	part := func() error {
+		_, err := objects.Part(t.Context(), partial.FileID, 0, 1<<20)
+		return err
+	}
+	r.sweep(t, now)
+	if err := part(); err != nil {
+		t.Errorf("the sweep took the part of an upload under way: %v", err)
+	}
+	now = now.Add(2 * time.Hour)
+	if _, err := declare(20<<20, c, "RECORDING", 20<<20, ""); err != nil {
+		t.Errorf("an abandoned upload kept its room: %v", err)
+	}
+	// Its part no longer counts, so it leaves the storage.
+	r.sweep(t, now)
+	want("the part of a lapsed reservation", part(), helpdeskapp.ErrNotFound)
+	if n := r.count(t, `SELECT count(*) FROM helpdesk_files WHERE id=$1 AND received_mask=0`, partial.FileID); n != 1 {
+		t.Errorf("the lapsed row still says it has parts")
+	}
+	// A lapsed reservation takes no more bytes.
+	lapsed, err := declare(room, b, "RECORDING", 20<<20, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `UPDATE helpdesk_files SET held_until = now() - interval '1 second' WHERE id=$1`, lapsed.FileID)
+	r.putPart(t, lapsed.Parts[0].URL, make([]byte, 1<<20), "application/octet-stream", 409)
+
+	// A picture counts as the largest one until it is processed, so that
+	// processing never goes over a limit.
+	now = time.Now()
+	r.exec(t, `DELETE FROM helpdesk_files`)
+	if _, err := declare(4<<20, a, "PICTURE", 1, ""); err != nil {
+		t.Fatal(err)
+	}
+	_, err = declare(4<<20, c, "PICTURE", 1, "")
+	want("a second picture in four mebibytes", err, helpdeskapp.ErrStorageFull)
+	_ = second
+	r.exec(t, `DELETE FROM helpdesk_files`)
+}
+
+// OPS-06: a processing job that used every attempt runs again when its owner
+// sends the file once more.
+func (r *helpdeskRig) deadProcessingRunsAgain(t *testing.T) {
+	_, a := r.account(t)
+	picture := syntheticPicture(t)
+	token := operationID(t)
+	reserved := r.post(t, filesRoute, session(a, declaration(token, "PICTURE", picture)), 201)
+	r.sendParts(t, reserved, picture)
+	id := reserved["file_id"].(string)
+	r.post(t, completeRoute, session(a), 202, id)
+	die := func() {
+		r.exec(t, `UPDATE job_queue SET status='dead', attempts=5 WHERE dedupe_key='helpdesk-process:'||$1`, id)
+	}
+	queued := func() int {
+		return r.count(t, `SELECT count(*) FROM job_queue WHERE dedupe_key='helpdesk-process:'||$1 AND status='queued' AND attempts=0`, id)
+	}
+
+	die()
+	got, _ := r.atOnce(t, r.posts(t, 6, filled(completeRoute, id), func() map[string]any { return session(a) }))
+	if got[202] != 6 || queued() != 1 {
+		t.Errorf("sent again: %v, %d queued", got, queued())
+	}
+	// The same through a repeated reservation, as a client that lost the
+	// answer does.
+	die()
+	if again := r.post(t, filesRoute, session(a, declaration(token, "PICTURE", picture)), 201); again["state"] != "UPLOADED" || queued() != 1 {
+		t.Errorf("reserved again: %v, %d queued", again, queued())
+	}
+	r.process(t)
+	if state := r.post(t, statusRoute, session(a), 200, id)["state"]; state != "READY" {
+		t.Errorf("state %v", state)
+	}
+}
+
 // hotQueries are the statements that run for a person waiting or on a timer.
 var hotQueries = []string{
 	"ReportByToken", "CountOpenReports", "RecentReports", "RecentOwnerMessages", "OwnerReport", "ListReports", "MessageByToken",
 	"ReportMessages", "ReportFiles", "CountReportFiles", "FileByToken", "OwnerFile", "AccountUploads", "HeldBytes", "DuePurge",
 	"CloseQuietReports", "ExpireUploads", "RemoveAgedFiles", "RemoveClosedFiles", "DeleteOldReports", "DeleteExpiredCodes",
-	"DeleteExpiredSessions", "CodeAccount", "SessionAccount", "SupportQueue", "CountWaitingSupport",
+	"DeleteExpiredSessions", "CodeAccount", "SessionAccount", "SupportQueue", "CountWaitingSupport", "ReleaseLapsedUploads",
 }
 
 // Over a few years of history the planner must reach these statements' rows
@@ -1144,9 +1499,9 @@ func (r *helpdeskRig) hotQueriesUseAnIndex(t *testing.T) {
 		`INSERT INTO helpdesk_messages (id, report_id, account_id, author, client_token, request_sha256, body, created_at)
 		 SELECT md5('m'||r.id||g)::uuid, r.id, r.account_id, 'OWNER', md5('k'||r.id||g)::uuid, sha256('x'), 'synthetic', r.created_at
 		 FROM helpdesk_reports r, generate_series(1, 3) g`,
-		`INSERT INTO helpdesk_files (id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, state, final_key, final_bytes, created_at)
+		`INSERT INTO helpdesk_files (id, account_id, report_id, message_id, client_token, kind, declared_bytes, declared_sha256, state, final_key, final_bytes, created_at, held_until)
 		 SELECT md5('f'||m.id)::uuid, m.account_id, m.report_id, m.id, md5('c'||m.id)::uuid, 'PICTURE', 100, repeat('a', 64),
-		   CASE WHEN ready THEN 'READY' ELSE 'REMOVED' END, CASE WHEN ready THEN 'helpdesk/'||m.id END, 100, m.created_at
+		   CASE WHEN ready THEN 'READY' ELSE 'REMOVED' END, CASE WHEN ready THEN 'helpdesk/'||m.id END, 100, m.created_at, m.created_at
 		 FROM (SELECT *, created_at > now() - interval '20 days' AS ready FROM helpdesk_messages) m`,
 		`INSERT INTO helpdesk_purge (object_key, due_at) SELECT 'plan/'||n, now() + (n - 50) * interval '1 hour' FROM generate_series(1, 20000) n`,
 		`INSERT INTO helpdesk_web_codes (code_sha256, account_id, created_at, expires_at)
@@ -1179,7 +1534,7 @@ func (r *helpdeskRig) hotQueriesUseAnIndex(t *testing.T) {
 		"client_token": "'" + report + "'", "token_sha256": "'" + strings.Repeat("a", 64) + "'", "code_sha256": "'" + strings.Repeat("a", 64) + "'",
 		"since": ago(time.Hour), "hour_ago": ago(time.Hour), "day_ago": ago(day), "now": ago(0), "status": "'WAITING_SUPPORT'", "batch": "100",
 		"after_at": "'infinity'", "after_id": "'ffffffff-ffff-ffff-ffff-ffffffffffff'", "resolved_before": ago(495 * day),
-		"waiting_before": ago(495 * day), "before": ago(498 * day),
+		"waiting_before": ago(495 * day), "before": ago(498 * day), "picture_bytes": "3145728",
 	}
 	named := regexp.MustCompile(`@([a-z0-9_]+)`)
 	for _, name := range hotQueries {
@@ -1228,24 +1583,35 @@ func (r *helpdeskRig) hotQueriesUseAnIndex(t *testing.T) {
 	}
 }
 
-func TestHelpdeskWithoutStorageAnswersUnavailable(t *testing.T) {
-	f := orgtest.New(t)
-	role, secret := f.ProvisionScriptRole(t)
-	h, _ := startAPIProcess(t, runtimeLogin{role: role, secret: secret}.dsn(t, f.AdminDSN))
-	contract := contractDocument(t)
-	r := &helpdeskRig{t: t, h: h, f: f, contract: contract}
-	_, a := h.accountLogin("help" + syntheticHex(t, 6))
-	for path, body := range map[string]map[string]any{
-		reportsRoute: session(a, newReport(operationID(t), "Sem armazenamento")),
-		listRoute:    session(a),
-		filesRoute:   session(a, declaration(operationID(t), "PICTURE", []byte("x"))),
-		codesRoute:   session(a),
+// The help reports stay off without private storage, and with it until the
+// release switches them on (B-BR-HELP).
+func TestHelpdeskAnswersUnavailableUntilItIsSetUp(t *testing.T) {
+	storage := []string{"ANPFUEL_R2_ENDPOINT=http://127.0.0.1:9", "ANPFUEL_R2_BUCKET=unused",
+		"ANPFUEL_R2_ACCESS_KEY_ID=synthetic", "ANPFUEL_R2_SECRET_ACCESS_KEY=synthetic-secret"}
+	for name, environment := range map[string][]string{
+		"without storage":          {"ANPFUEL_HELPDESK_ENABLED=true"},
+		"with the switch unset":    storage,
+		"with the switch at false": append([]string{"ANPFUEL_HELPDESK_ENABLED=false"}, storage...),
 	} {
-		if got := errorCode(r.post(t, path, body, 503)); got != "helpdesk.unavailable" {
-			t.Error(path, got)
-		}
+		t.Run(name, func(t *testing.T) {
+			f := orgtest.New(t)
+			role, secret := f.ProvisionScriptRole(t)
+			h, _ := startAPIProcess(t, runtimeLogin{role: role, secret: secret}.dsn(t, f.AdminDSN), environment...)
+			r := &helpdeskRig{t: t, h: h, f: f, contract: contractDocument(t)}
+			_, a := h.accountLogin("help" + syntheticHex(t, 6))
+			for path, body := range map[string]map[string]any{
+				reportsRoute: session(a, newReport(operationID(t), "Sem atendimento")),
+				listRoute:    session(a),
+				filesRoute:   session(a, declaration(operationID(t), "PICTURE", []byte("x"))),
+				codesRoute:   session(a),
+			} {
+				if got := errorCode(r.post(t, path, body, 503)); got != "helpdesk.unavailable" {
+					t.Error(path, got)
+				}
+			}
+			// The rest of the account keeps working.
+			raw, _ := json.Marshal(session(a))
+			h.call(h.req(http.MethodPost, "/v1/notifications/list", raw), 200)
+		})
 	}
-	// The rest of the account keeps working.
-	raw, _ := json.Marshal(session(a))
-	h.call(h.req(http.MethodPost, "/v1/notifications/list", raw), 200)
 }

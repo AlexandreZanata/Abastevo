@@ -26,6 +26,9 @@ type SweepStore interface {
 	RemoveFiles(ctx context.Context, uploadedBefore, closedBefore time.Time, batch int) (int64, error)
 	DeleteReports(ctx context.Context, closedBefore time.Time, batch int) (int64, error)
 	ExpireUploads(ctx context.Context, createdBefore time.Time, batch int) ([]ExpiredUpload, error)
+	// ReleaseLapsedUploads forgets the parts of reservations that lapsed and
+	// answers which to delete.
+	ReleaseLapsedUploads(ctx context.Context, now time.Time, batch int) ([]ExpiredUpload, error)
 	DeleteExpiredAccess(ctx context.Context, now time.Time) error
 	DuePurge(ctx context.Context, now time.Time, batch int) ([]string, error)
 	ForgetPurge(ctx context.Context, key string) error
@@ -61,7 +64,11 @@ func (s Sweeper) Sweep(ctx context.Context) error {
 		return fmt.Errorf("helpdesk: expire uploads: %w", err)
 	}
 	if s.Objects != nil {
-		for _, upload := range expired {
+		lapsed, err := s.Store.ReleaseLapsedUploads(ctx, now, sweepBatch)
+		if err != nil {
+			return fmt.Errorf("helpdesk: release lapsed uploads: %w", err)
+		}
+		for _, upload := range append(expired, lapsed...) {
 			for index := range domain.PartCount(upload.Bytes) {
 				// The storage expires leftover parts after a day.
 				if s.Objects.DeletePart(ctx, upload.ID, index) != nil {

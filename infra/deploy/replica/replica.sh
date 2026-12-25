@@ -166,7 +166,8 @@ promote() {
 
 media() {
   # One writer only: the storage of the other server must be stopped for the last copy.
-  rsync -a --delete --numeric-ids --stats --exclude='/*/helpdesk/' --exclude='/*/helpdesk-q/' -e "ssh -i $SYNC_KEY -o BatchMode=yes -o ConnectTimeout=5" "$PEER:$MEDIA/" "$FILES_ROOT/$MEDIA/" | grep -E 'files transferred'
+  # Help report attachments stay behind, and leave here if an older copy brought any (sync.sh).
+  rsync -a --delete --numeric-ids --stats --filter='hide /*/helpdesk/' --filter='hide /*/helpdesk-q/' -e "ssh -i $SYNC_KEY -o BatchMode=yes -o ConnectTimeout=5" "$PEER:$MEDIA/" "$FILES_ROOT/$MEDIA/" | grep -E 'files transferred'
 }
 
 edge() {

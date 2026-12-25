@@ -116,7 +116,7 @@ func toFile(row helpdesk.HelpdeskFile) application.StoredFile {
 		},
 		AccountID: idText(row.AccountID), ReportID: idText(row.ReportID), Declared: row.DeclaredBytes,
 		SHA256: row.DeclaredSha256, ReceivedMask: uint64(row.ReceivedMask), FinalKey: row.FinalKey.String,
-		CreatedAt: row.CreatedAt.Time,
+		CreatedAt: row.CreatedAt.Time, HeldUntil: row.HeldUntil.Time,
 	}
 	switch out.State {
 	case domain.Ready:
@@ -400,33 +400,45 @@ func (s Store) CloseReport(ctx context.Context, accountID, reportID string, now 
 
 func (s Store) ReserveFile(ctx context.Context, n application.NewFile) (application.StoredFile, error) {
 	var out application.StoredFile
-	err := s.tx(ctx, func(_ pgx.Tx, q *helpdesk.Queries) error {
+	err := s.tx(ctx, func(tx pgx.Tx, q *helpdesk.Queries) error {
 		if err := lockOwner(ctx, q, n.AccountID); err != nil {
 			return err
 		}
 		prior, err := q.FileByToken(ctx, helpdesk.FileByTokenParams{AccountID: uid(n.AccountID), ClientToken: uid(n.ClientToken)})
-		if err == nil {
+		switch {
+		case err == nil:
 			if domain.Kind(prior.Kind) != n.Kind || prior.DeclaredBytes != n.Bytes || prior.DeclaredSha256 != n.SHA256 {
 				return application.ErrConflict
 			}
-			out = toFile(prior)
-			return nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+			// A lapsed reservation is replaced by a new one, under the same
+			// limits as any other.
+			retired, err := q.RetireFile(ctx, helpdesk.RetireFileParams{ID: prior.ID, AccountID: prior.AccountID, Now: stamp(n.Now)})
+			if err != nil {
+				return err
+			}
+			if retired == 0 {
+				out = toFile(prior)
+				if out.State == domain.Uploaded {
+					return processing(ctx, tx, out.ID, n.Now)
+				}
+				return nil
+			}
+		case !errors.Is(err, pgx.ErrNoRows):
 			return err
 		}
 		if err := uploadQuota(ctx, q, n); err != nil {
 			return err
 		}
+		held := n.Now.Add(domain.ReservationHold)
 		if err := q.InsertFile(ctx, helpdesk.InsertFileParams{
 			ID: uid(n.ID), AccountID: uid(n.AccountID), ClientToken: uid(n.ClientToken), Kind: string(n.Kind),
-			DeclaredBytes: n.Bytes, DeclaredSha256: n.SHA256, Now: stamp(n.Now),
+			DeclaredBytes: n.Bytes, DeclaredSha256: n.SHA256, Now: stamp(n.Now), HeldUntil: stamp(held),
 		}); err != nil {
 			return err
 		}
 		out = application.StoredFile{
 			File:      application.File{ID: n.ID, Kind: n.Kind, State: domain.Reserved, Bytes: n.Bytes},
-			AccountID: n.AccountID, Declared: n.Bytes, SHA256: n.SHA256, CreatedAt: n.Now,
+			AccountID: n.AccountID, Declared: n.Bytes, SHA256: n.SHA256, CreatedAt: n.Now, HeldUntil: held,
 		}
 		return nil
 	})
@@ -437,28 +449,31 @@ func (s Store) ReserveFile(ctx context.Context, n application.NewFile) (applicat
 func uploadQuota(ctx context.Context, q *helpdesk.Queries, n application.NewFile) error {
 	used, err := q.AccountUploads(ctx, helpdesk.AccountUploadsParams{
 		AccountID: uid(n.AccountID), HourAgo: stamp(n.Now.Add(-domain.ReservationsWindow)),
-		DayAgo: stamp(n.Now.Add(-domain.BytesWindow)),
+		DayAgo: stamp(n.Now.Add(-domain.BytesWindow)), PictureBytes: domain.MaxPictureBytes, Now: stamp(n.Now),
 	})
 	if err != nil {
 		return err
 	}
+	need := domain.HeldSize(n.Kind, n.Bytes)
 	switch {
 	case used.Recent >= domain.MaxReservations:
 		return application.Wait{Err: application.ErrRateLimited, After: used.RecentOldest.Time.Add(domain.ReservationsWindow).Sub(n.Now)}
 	case used.DayBytes+n.Bytes > domain.MaxBytesPerWindow:
 		return application.Wait{Err: application.ErrStorageFull, After: used.DayOldest.Time.Add(domain.BytesWindow).Sub(n.Now)}
-	case used.StoredBytes+n.Bytes > domain.MaxStoredBytes:
+	case used.WaitingBytes+need > domain.MaxWaitingBytes:
+		return application.Wait{Err: application.ErrStorageFull, After: used.WaitingUntil.Time.Sub(n.Now)}
+	case used.StoredBytes+need > domain.MaxStoredBytes:
 		return application.Wait{Err: application.ErrStorageFull, After: time.Hour}
 	}
 	// One lock for every account: the budget is shared.
 	if err := q.LockQuota(ctx, "helpdesk:budget"); err != nil {
 		return err
 	}
-	held, err := q.HeldBytes(ctx)
+	held, err := q.HeldBytes(ctx, helpdesk.HeldBytesParams{PictureBytes: domain.MaxPictureBytes, Now: stamp(n.Now)})
 	if err != nil {
 		return err
 	}
-	if held+n.Bytes > n.Budget {
+	if held+need > n.Budget {
 		return application.Wait{Err: application.ErrStorageFull, After: time.Hour}
 	}
 	return nil
@@ -480,9 +495,11 @@ func (s Store) FileByID(ctx context.Context, fileID string) (application.StoredF
 	return toFile(row), nil
 }
 
-func (s Store) MarkPart(ctx context.Context, fileID string, index int) error {
+func (s Store) MarkPart(ctx context.Context, fileID string, index int, now time.Time) error {
 	q := helpdesk.New(s.Pool)
-	changed, err := q.MarkPart(ctx, helpdesk.MarkPartParams{ID: uid(fileID), Bit: 1 << uint(index)})
+	changed, err := q.MarkPart(ctx, helpdesk.MarkPartParams{
+		ID: uid(fileID), Bit: 1 << uint(index), Now: stamp(now), HeldUntil: stamp(now.Add(domain.PartialUploadHold)),
+	})
 	if err != nil {
 		return failure(err)
 	}
@@ -507,25 +524,40 @@ func (s Store) CompleteFile(ctx context.Context, accountID, fileID string, now t
 			return missing(err, application.ErrNotFound)
 		}
 		out = toFile(row)
-		if out.State != domain.Reserved {
+		switch {
+		case out.State == domain.Uploaded:
+			return processing(ctx, tx, out.ID, now)
+		case out.State != domain.Reserved:
 			return nil
 		}
 		every := uint64(1)<<uint(domain.PartCount(row.DeclaredBytes)) - 1
-		if out.ReceivedMask&every != every {
+		if out.ReceivedMask&every != every || !out.HeldUntil.After(now) {
 			return application.ErrConflict
 		}
 		if err := q.MarkUploaded(ctx, row.ID); err != nil {
 			return err
 		}
 		out.State = domain.Uploaded
-		payload, err := json.Marshal(map[string]any{"version": 1, "file_id": out.ID})
-		if err != nil {
-			return err
-		}
-		_, err = jobs.Enqueue(ctx, tx, application.ProcessKind, payload, application.ProcessKind+":"+out.ID, processAttempts, now)
-		return err
+		return processing(ctx, tx, out.ID, now)
 	})
 	return out, err
+}
+
+// processing queues the job that turns an uploaded file into a served one. A
+// file has one job, so one that used every attempt is put back.
+func processing(ctx context.Context, tx pgx.Tx, fileID string, now time.Time) error {
+	payload, err := json.Marshal(map[string]any{"version": 1, "file_id": fileID})
+	if err != nil {
+		return err
+	}
+	job, err := jobs.Enqueue(ctx, tx, application.ProcessKind, payload, application.ProcessKind+":"+fileID, processAttempts, now)
+	if err != nil || job.Status != "dead" {
+		return err
+	}
+	if err := jobs.ReplayDeadTx(ctx, tx, job.ID, "helpdesk: the owner sent the file again"); !errors.Is(err, jobs.ErrNotDead) {
+		return err
+	}
+	return nil
 }
 
 func (s Store) QueuePurge(ctx context.Context, key string, due time.Time) error {
@@ -578,6 +610,18 @@ func (s Store) RemoveFiles(ctx context.Context, uploadedBefore, closedBefore tim
 func (s Store) DeleteReports(ctx context.Context, closedBefore time.Time, batch int) (int64, error) {
 	deleted, err := helpdesk.New(s.Pool).DeleteOldReports(ctx, helpdesk.DeleteOldReportsParams{Before: stamp(closedBefore), Batch: int32(batch)})
 	return deleted, failure(err)
+}
+
+func (s Store) ReleaseLapsedUploads(ctx context.Context, now time.Time, batch int) ([]application.ExpiredUpload, error) {
+	rows, err := helpdesk.New(s.Pool).ReleaseLapsedUploads(ctx, helpdesk.ReleaseLapsedUploadsParams{Now: stamp(now), Batch: int32(batch)})
+	if err != nil {
+		return nil, failure(err)
+	}
+	out := make([]application.ExpiredUpload, len(rows))
+	for i, row := range rows {
+		out[i] = application.ExpiredUpload{ID: idText(row.ID), Bytes: row.DeclaredBytes}
+	}
+	return out, nil
 }
 
 func (s Store) ExpireUploads(ctx context.Context, createdBefore time.Time, batch int) ([]application.ExpiredUpload, error) {

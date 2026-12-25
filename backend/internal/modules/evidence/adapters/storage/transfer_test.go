@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGetEnforcesBound(t *testing.T) {
@@ -30,6 +31,56 @@ func TestGetEnforcesBound(t *testing.T) {
 	}
 	if _, err := Get(context.Background(), srv.Client(), srv.URL, 0); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("zero bound = %v, want too-large", err)
+	}
+}
+
+func TestOpenStreamsExactlyWhatWasAsked(t *testing.T) {
+	const content = "0123456789"
+	whole := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if whole {
+			r.Header.Del("Range")
+		}
+		http.ServeContent(w, r, "", time.Time{}, strings.NewReader(content))
+	}))
+	defer srv.Close()
+	read := func(start, length, size int64) (string, error) {
+		body, err := Open(context.Background(), srv.Client(), srv.URL, start, length, size)
+		if err != nil {
+			return "", err
+		}
+		defer body.Close()
+		got, err := io.ReadAll(body)
+		return string(got), err
+	}
+	for _, asked := range [][2]int64{{0, 10}, {0, 1}, {4, 3}, {9, 1}} {
+		got, err := read(asked[0], asked[1], 10)
+		if err != nil || got != content[asked[0]:asked[0]+asked[1]] {
+			t.Errorf("%v: %q, %v", asked, got, err)
+		}
+	}
+	for _, outside := range [][3]int64{{-1, 1, 10}, {0, 0, 10}, {10, 1, 10}, {5, 6, 10}, {1, 1<<63 - 1, 10}} {
+		if _, err := read(outside[0], outside[1], outside[2]); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("%v: %v", outside, err)
+		}
+	}
+	// An object of another size, or a storage that ignores the range, is
+	// refused before a byte is passed on.
+	for name, asked := range map[string][3]int64{"longer than recorded": {0, 8, 8}, "shorter than recorded": {0, 12, 12}} {
+		if got, err := read(asked[0], asked[1], asked[2]); err == nil {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	whole = true
+	if got, err := read(4, 3, 10); err == nil {
+		t.Errorf("a whole object for a range: %q", got)
+	}
+	missing := httptest.NewServer(http.NotFoundHandler())
+	defer missing.Close()
+	_, err := Open(context.Background(), missing.Client(), missing.URL, 0, 1, 1)
+	var status *StatusError
+	if !errors.As(err, &status) || status.Status != http.StatusNotFound {
+		t.Errorf("absent object: %v", err)
 	}
 }
 

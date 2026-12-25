@@ -60,7 +60,7 @@ func NewAdmin(surface *adminhttp.Handler, store SupportStore, service *applicati
 	notify func(context.Context, pgx.Tx, adapters.ReplyNotice) error, cursorSecret []byte) *Admin {
 	return &Admin{
 		Admin: surface, Store: store, Service: service, Notify: notify, CursorSecret: cursorSecret,
-		downloads: newPlaces(downloadPlaces),
+		downloads: newPlaces(adminDownloads),
 	}
 }
 
@@ -362,5 +362,5 @@ func (a *Admin) content(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err)
 		return
 	}
-	serve(w, r, content)
+	send(w, r, a.Service, content, func(w http.ResponseWriter, r *http.Request, err error) { refuse(w, r, err) })
 }
