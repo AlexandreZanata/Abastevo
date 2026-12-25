@@ -14,6 +14,11 @@ absent, and RFC 9421's own test suite is reviewed separately before G09
 
 - P-256 keys as JWK: `{"kty":"EC","crv":"P-256","x":"…","y":"…"}`
   (base64url, 32 bytes each). Private `d` appears only in test vectors.
+- A new key uses the canonical spelling of its coordinates: 43 characters,
+  without padding or line breaks, and with the unused last bits at zero. A
+  registration or rotation with another spelling is refused with 400
+  `identity.bad-body`, so one key has one fingerprint. A stored key keeps its
+  spelling and fingerprint, and its signed requests stay valid.
 - Key fingerprint (`keyid` value `fp:<hex>`): SHA-256 over the RFC 7638
   canonical thumbprint `{"crv":"P-256","kty":"EC","x":"…","y":"…"}` with
   members in that exact order and no whitespace.

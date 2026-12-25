@@ -35,6 +35,13 @@ func b64url(s string) ([]byte, error) {
 	return base64.RawURLEncoding.DecodeString(s)
 }
 
+// canonicalB64url reports whether s is the one spelling the encoder gives its
+// bytes. Decoding alone also takes line breaks and set bits that no byte uses.
+func canonicalB64url(s string) bool {
+	raw, err := b64url(s)
+	return err == nil && base64.RawURLEncoding.EncodeToString(raw) == s
+}
+
 // buildBase reconstructs the canonical base from ordered lines.
 func buildBase(lines []string) string {
 	return strings.Join(lines, "\n")
@@ -153,10 +160,15 @@ func idxOf(lines []string, name string) int {
 
 // Thumbprint returns the "fp:<hex>" key identifier for JWK coordinates,
 // validating the point. Adapters use it to bind challenges and keys to the
-// exact verified key, never to a body-supplied fingerprint.
+// exact verified key, never to a body-supplied fingerprint. Every new key
+// passes here, and only its canonical spelling does, so one key has one
+// fingerprint. Verify takes a stored key in the spelling it was stored with.
 func Thumbprint(jwkX, jwkY string) (string, error) {
 	if _, err := publicKey(jwkX, jwkY); err != nil {
 		return "", err
+	}
+	if !canonicalB64url(jwkX) || !canonicalB64url(jwkY) {
+		return "", fmt.Errorf("profile: JWK coordinates must be canonical base64url")
 	}
 	thumb := `{"crv":"P-256","kty":"EC","x":"` + jwkX + `","y":"` + jwkY + `"}`
 	fp := sha256.Sum256([]byte(thumb))

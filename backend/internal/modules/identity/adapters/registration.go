@@ -253,7 +253,8 @@ func (r *Registrar) Register(ctx context.Context, req domain.RegistrationRequest
 	}, nil
 }
 
-// canonicalJWK stores the public key in thumbprint order.
+// canonicalJWK stores the public key in thumbprint order. The coordinates come
+// from a key that profile.Thumbprint accepted.
 func canonicalJWK(x, y string) string {
 	return `{"crv":"P-256","kty":"EC","x":"` + x + `","y":"` + y + `"}`
 }
