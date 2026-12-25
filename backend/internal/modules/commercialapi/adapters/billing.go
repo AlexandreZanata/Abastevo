@@ -711,18 +711,21 @@ func (b *BillingService) contractStatus(ctx context.Context, db rowQuerier, cID 
 	if err != nil {
 		return domain.AccessStatus{}, ErrUnavailable
 	}
+	// A renewal can be paid before its period starts; the term in force is the
+	// last one that has started.
+	now := b.now().UTC()
 	var start, end pgtype.Timestamptz
 	var amount, refunded int64
 	err = db.QueryRow(ctx, `
 		SELECT i.starts_at, i.ends_at, t.amount, t.refunded
 		FROM commercial_api_paid_terms t
 		JOIN commercial_api_invoices i ON i.invoice_digest = t.invoice_digest
-		WHERE t.checkout_id = $1
-		ORDER BY i.ends_at DESC
+		WHERE t.checkout_id = $1 AND i.starts_at <= $2
+		ORDER BY i.starts_at DESC
 		LIMIT 1
-	`, cID).Scan(&start, &end, &amount, &refunded)
+	`, cID, now).Scan(&start, &end, &amount, &refunded)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// The contract is known but no payment settled yet.
+		// The contract is known but no paid term has started yet.
 		if state == "active" {
 			state = "processing"
 		}
@@ -731,5 +734,5 @@ func (b *BillingService) contractStatus(ctx context.Context, db rowQuerier, cID 
 	if err != nil {
 		return domain.AccessStatus{}, ErrUnavailable
 	}
-	return domain.SubscriptionAccess(state, planCode, true, cancelling, start.Time.UTC(), end.Time.UTC(), refunded, amount, b.now().UTC()), nil
+	return domain.SubscriptionAccess(state, planCode, true, cancelling, start.Time.UTC(), end.Time.UTC(), refunded, amount, now), nil
 }

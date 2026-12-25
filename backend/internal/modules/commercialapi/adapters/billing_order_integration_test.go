@@ -141,6 +141,12 @@ func (p *purchase) invoice(paid int64, scope string) int {
 		p.id, paid, scope, p.now.Add(-time.Hour).Unix(), p.now.Add(29*24*time.Hour).Unix()))
 }
 
+// renewal is the paid invoice of a later month of the same subscription.
+func (p *purchase) renewal(start, end time.Time) int {
+	return p.send("invoice.paid", fmt.Sprintf(`{"object":"invoice","id":"in_%[1]s_next","customer":"cus_%[1]s","currency":"brl","amount_paid":9990,"amount_remaining":0,"billing_reason":"subscription_cycle","parent":{"subscription_details":{"subscription":"sub_%[1]s",%[2]s}},"lines":{"data":[{"period":{"start":%[3]d,"end":%[4]d},"pricing":{"price_details":{"price":"price_starter"}}}]}}`,
+		p.id, billingScope, start.Unix(), end.Unix()))
+}
+
 func (p *purchase) payment() int {
 	return p.send("invoice_payment.paid", fmt.Sprintf(`{"object":"invoice_payment","invoice":"in_%[1]s","payment":{"payment_intent":"pi_%[1]s"}}`, p.id))
 }
@@ -264,6 +270,35 @@ func TestBillingSettlesInEveryDeliveryOrder(t *testing.T) {
 		var refunded int64
 		if err := pool.QueryRow(t.Context(), `SELECT refunded FROM commercial_api_paid_terms t JOIN commercial_api_checkouts c ON c.id=t.checkout_id WHERE c.workspace_id=$1`, p.workspace).Scan(&refunded); err != nil || refunded != 3000 {
 			t.Fatalf("refunded=%d err=%v", refunded, err)
+		}
+	})
+	t.Run("an early renewal keeps the current term", func(t *testing.T) {
+		defer func(clock func() time.Time) { billing.now = clock }(billing.now)
+		p := buyer()
+		deliver(p, []int{0, 1, 2, 3}, p.session, p.contract, func() int { return p.invoice(9990, billingScope) }, p.payment)
+		first := now.Add(29 * 24 * time.Hour)
+		second := first.Add(30 * 24 * time.Hour)
+		if code := p.renewal(first, second); code != http.StatusOK {
+			t.Fatalf("renewal status %d", code)
+		}
+		for _, at := range []struct {
+			when   string
+			now    time.Time
+			active bool
+			state  string
+			end    time.Time
+		}{
+			{"before the renewal starts", now, true, "active", first},
+			{"last second of the first term", first.Add(-time.Second), true, "active", first},
+			{"first second of the renewal", first, true, "active", second},
+			{"after both terms", second, false, "processing", second},
+			{"before the first term", now.Add(-2 * time.Hour), false, "processing", time.Time{}},
+		} {
+			billing.now = func() time.Time { return at.now }
+			p.expect(at.when, at.active, at.state)
+			if st, err := billing.StatusByWorkspace(t.Context(), p.workspace); err != nil || !st.End.Equal(at.end) {
+				t.Fatalf("%s: end=%s err=%v; want %s", at.when, st.End, err, at.end)
+			}
 		}
 	})
 	t.Run("only the listed price in scope buys a term", func(t *testing.T) {
