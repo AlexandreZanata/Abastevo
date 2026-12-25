@@ -8,7 +8,7 @@ Catalog fuel retailers independently of participation in ANP's price survey. A b
 
 The initial public catalog accepts records whose identity/address and authorization evidence satisfy the frozen P25 policy. Community-only suggestions remain private to their submitter and authorized operators until reviewed. P27 freezes a separate reviewed-unverified publication policy before any such visibility; no unverified suggestion is automatically published by this plan. A station without reviewed coordinates can be text-searchable; it cannot claim precise proximity or routing.
 
-## B-BR-D01–D12
+## B-BR-D01–D13
 
 - **D01 — Source separation:** Directory owns stable station identity, source assertions and reviewed location. Official owns dated ANP price observations; Community owns submitted prices and consensus. Catalog insertion creates neither a price nor trust, and never fabricates an ANP price-survey observation.
 - **D02 — Identity and succession:** Validate full branch CNPJ as text using existing numeric/alphanumeric rules. Use SIMP/authorization as additional source identifiers after their scopes are verified. Enforce unique active identifiers transactionally; retain validity history. Different identifiers at one address, or nearby points, are review candidates, never automatic merges. Any succession, duplicate consolidation or identifier reassignment needs an audited, reversible decision preserving references to prices/social facts.
@@ -22,6 +22,14 @@ The initial public catalog accepts records whose identity/address and authorizat
 - **D10 — Source access:** Fetch only approved HTTPS origins with redirect/DNS/IP validation, deadlines, byte/row/page limits, bounded retries and global quotas. No caller-provided fetch URL or remote request in a public search handler. Disable XML external entities/DTD fetching and formula execution. Credentials stay in operator secrets, not task payloads or logs. A provider timeout leaves the last validated state intact and its freshness visible.
 - **D11 — License and representations:** Record storage/redistribution/attribution rights per source before enabling it. OSM and commercial-provider assertions retain provenance and may require separate storage/views; physical separation alone does not settle license obligations. No copying of a restricted provider into an unrestricted permanent catalog. Partner messages require agreed authority and independent authorization verification.
 - **D12 — Measured freshness:** Distinguish opening-to-source delay, source-publication-to-fetch delay, eligibility-to-catalog delay and human-review age. The proposed 24–48-hour objective begins when a record has sufficient validated evidence for publication; it is not a national inauguration SLA. Define eligibility/exclusions before measurement; report unresolved/quarantined records separately so the objective cannot hide backlog. A photo or membership fee never accelerates trust.
+- **D13 — Delisted stations:** A station with the stored status `suspended` or `revoked` is delisted: it leaves the public lists, city lists, search, map and rankings. Its own page, the lookup by CNPJ, prices, history, favourites and shared links keep answering, so an installed app never gets a 404 for a station it saved. No other value delists a station: an unknown status stays listed until this rule names it. Every list reads the current status, so a station that becomes `active` returns without another step. A count, average, minimum or maximum that is computed together with a list covers the listed stations only.
+
+## Delisted stations by surface (B-BR-D13)
+
+| Surface | Delisted station |
+| --- | --- |
+| `GET /v1/stations` (country, state, city, name) and `GET /v1/stations/nearby`, from the database and from the copy in memory | Leaves; the pages of the other stations stay full |
+| `GET /v1/stations/{station_id}`, `/by-cnpj/{cnpj}` and the routes under a station | Keeps answering |
 
 ## Native iOS directory and suggestions
 

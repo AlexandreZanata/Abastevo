@@ -116,12 +116,19 @@ func TestLifecycleClosedSourceAndOfflineReplay(t *testing.T) {
 	if err != nil || report.Reconciled != 1 {
 		t.Fatalf("reconcile = %+v, err = %v", report, err)
 	}
-	// Closed stations stay listed with their sourced status (no silent
-	// disappearance, no closure by missing rows).
+	// A station that its source revoked leaves the search and keeps its page
+	// (B-BR-D13).
 	reader := read.NewReader(pool)
 	found, _, err := reader.Search(ctx, application.SearchFilter{Q: "EPS", Limit: 10})
-	if err != nil || len(found) != 1 {
+	if err != nil || len(found) != 0 {
 		t.Fatalf("search = %+v, err = %v", found, err)
+	}
+	kept, err := reader.ByCNPJ(ctx, "55881177000136")
+	if err != nil {
+		t.Fatalf("by CNPJ: %v", err)
+	}
+	if page, err := reader.Detail(ctx, kept.ID); err != nil || page.ID != kept.ID {
+		t.Fatalf("detail = %+v, err = %v", page, err)
 	}
 	// Offline replay of the identical snapshot converges (no dupes).
 	replay, err := registry.StageCSV(ctx, registryStore, "closed-1", strings.NewReader(closed), limits)

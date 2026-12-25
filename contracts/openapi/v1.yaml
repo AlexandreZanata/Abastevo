@@ -6652,6 +6652,9 @@ paths:
       operationId: searchStations
       tags: [directory]
       security: []
+      description: >-
+        Lists the stations of the directory. A suspended or revoked station is
+        not in the list, and its own routes keep answering.
       parameters:
         - name: state
           in: query
@@ -6896,6 +6899,9 @@ paths:
       operationId: nearbyStations
       tags: [directory]
       security: []
+      description: >-
+        Lists the stations around a point, the closest first. A suspended or
+        revoked station is not in the list.
       parameters:
         - name: lat
           in: query
