@@ -30,7 +30,9 @@ export function orgNotice(org: Organization): string {
   return '';
 }
 export function reachNotice(authority?: Authority): string {
-  return authority?.scoped?.length ? 'Seu acesso cobre uma parte da empresa. As listas mostram só os registros que você pode abrir.' : '';
+  if (authority?.scoped?.length) return 'Seu acesso cobre uma parte da empresa. As listas mostram só os registros que você pode abrir.';
+  // For example the auditor of one unit: the trail is read only over the whole company (B-BR-EMP-866).
+  return authority?.permissions?.length === 0 ? 'Seu papel, com o alcance atual, não abre registros neste painel. Peça a um administrador da empresa para conferir o seu acesso.' : '';
 }
 // B-BR-EMP-865: the auditor reads the trail alone. Any other permission comes
 // from a second role, which keeps all of its panels.

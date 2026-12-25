@@ -11407,7 +11407,9 @@ next one.
   settings and names the section on the first screen. The apps keep the company
   area they show to every member and add the card that opens the panel, the
   only place with the trail. A refused read shows the ordinary "no access"
-  message and never ends the session.
+  message and never ends the session. The role over a part of the company
+  reads no trail, and the first screen of the panel tells the person to ask an
+  administrator to check the access.
 - **B-BR-EMP-867 — The complete export needs two permissions and tells the
   owners.** A format may declare a second required permission; the closed list
   has only `org.settings.manage`, declared by `org.full_export.zip`. The second

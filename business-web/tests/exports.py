@@ -220,6 +220,12 @@ def auditor(browser, origin, screenshots):
     asked = {path for path in api.calls if path.startswith(BASE)}
     assert all("/notifications/self/" in path for path in asked), asked
     viewport_checks(page, "audit", None)
+    context.close()
+    # The same role over one unit reads no trail, and the first screen explains it.
+    api.permissions = []
+    context, page = session(browser, origin, api, errors, section="")
+    expect(page.locator("#scope-note")).to_contain_text("não abre registros neste painel")
+    assert not offered(page, "audit")
     assert not errors
     context.close()
 

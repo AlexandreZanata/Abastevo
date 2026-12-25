@@ -84,3 +84,10 @@ test('only who reads nothing but the trail gets the first screen of the auditor'
     of(['audit.event.read'], ['fleet.asset.read'])]) assert.equal(trailOnly(other), false);
   assert.match(ROLES.AUDITOR, /vê só o registro das alterações/);
 });
+
+test('a role that opens nothing with its reach says so on the first screen', () => {
+  // An auditor of one unit: the trail is read only over the whole company.
+  assert.match(reachNotice({ permissions: [] }), /não abre registros neste painel/);
+  assert.match(reachNotice({ permissions: [], scoped: ['trip.trip.read'] }), /uma parte da empresa/);
+  for (const other of [undefined, {}, { permissions: ['audit.event.read'] }]) assert.equal(reachNotice(other), '');
+});
