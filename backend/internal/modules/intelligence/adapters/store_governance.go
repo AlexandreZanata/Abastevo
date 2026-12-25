@@ -10,7 +10,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -334,11 +333,9 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 			// local day of the company because it names no unit
 			// (BR-TIME-004). The period it names is that month and
 			// the month is open.
-			var reportingDay, reportingMonth string
-			if err := tx.QueryRow(ctx, `SELECT d.day::text, to_char(d.day,'YYYY-MM') FROM (
-				SELECT ($2::timestamptz AT TIME ZONE COALESCE(time_zone,'America/Sao_Paulo'))::date AS day FROM organizations WHERE org_id=$1::uuid) d`, org, at).
-				Scan(&reportingDay, &reportingMonth); err != nil {
-				return mapPGErr(err)
+			reportingDay, reportingMonth, err := localDay(ctx, tx, org, "", at)
+			if err != nil {
+				return err
 			}
 			if in.PeriodMonth != reportingMonth {
 				return app.ErrInvalid
@@ -348,10 +345,8 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 			} else if !own {
 				return app.ErrNotFound
 			}
-			if locked, err := exists(ctx, tx, `SELECT 1 FROM org_finance_periods WHERE org_id=$1::uuid AND period_month=$2::date AND state='LOCKED'`, org, in.PeriodMonth+"-01"); err != nil {
+			if err := requireOpenMonth(ctx, tx, org, reportingMonth); err != nil {
 				return err
-			} else if locked {
-				return orgapi.PeriodLocked
 			}
 			id, err := s.NewID()
 			if err != nil {

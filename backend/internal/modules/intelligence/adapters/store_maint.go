@@ -13,7 +13,6 @@ import (
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -844,12 +843,16 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if completedAt.Valid {
 					compTime = completedAt.Time.UTC()
 				}
-				periodMonth := time.Date(compTime.Year(), compTime.Month(), 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
-				var periodState string
-				if err := tx.QueryRow(ctx, `SELECT state FROM org_finance_periods WHERE org_id=$1::uuid AND period_month=$2::date`, org, periodMonth).Scan(&periodState); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-					return mapPGErr(err)
-				} else if err == nil && periodState == "LOCKED" {
-					return orgapi.PeriodLocked
+				unit, _, err := assetPlace(ctx, tx, org, assetID, compTime)
+				if err != nil {
+					return err
+				}
+				day, month, err := localDay(ctx, tx, org, unit, compTime)
+				if err != nil {
+					return err
+				}
+				if err := requireOpenMonth(ctx, tx, org, month); err != nil {
+					return err
 				}
 				expID, _ := s.NewID()
 				if _, err := tx.Exec(ctx, `UPDATE org_work_orders SET state='CLOSED', expense_id=$3::uuid, invoice_document_id=COALESCE($4::uuid,invoice_document_id), closed_at=clock_timestamp(), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
@@ -859,7 +862,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if _, err := tx.Exec(ctx, `
 					INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,work_order_id,asset_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
 					VALUES($1::uuid,$2::uuid,'WORK_ORDER',$3::uuid,$3::uuid,$4::uuid,'MAINTENANCE',true,$5,$5,$6::date,$7,'APPROVED')`,
-					org, expID, in.WorkOrderID, assetID, paidCents, compTime.Format("2006-01-02"), compTime); err != nil {
+					org, expID, in.WorkOrderID, assetID, paidCents, day, compTime); err != nil {
 					return mapPGErr(err)
 				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "CLOSED", "expense_id": expID, "recognized_expense_cents": paidCents, "revision": rev + 1}

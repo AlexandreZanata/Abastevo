@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"time"
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -15,6 +16,7 @@ import (
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -79,6 +81,32 @@ func (s *Store) ready(write bool) bool {
 func validUUID(raw string) bool {
 	id, err := kernel.ParseOrgID(raw)
 	return err == nil && id.String() == raw
+}
+
+// localDay is the day of a record and the month that holds it: the calendar day
+// of its instant in the time zone of its unit, or of the company when it has no
+// unit (BR-TIME-004).
+func localDay(ctx context.Context, tx pgx.Tx, org, unit string, at time.Time) (day, month string, err error) {
+	err = tx.QueryRow(ctx, `SELECT d.day::text, to_char(d.day,'YYYY-MM') FROM (
+		SELECT ($3::timestamptz AT TIME ZONE COALESCE((SELECT u.time_zone FROM org_units u WHERE u.org_id=o.org_id AND u.id=$2::uuid),o.time_zone,'America/Sao_Paulo'))::date AS day
+		FROM organizations o WHERE o.org_id=$1::uuid) d`, org, optText(unit), at).Scan(&day, &month)
+	return day, month, mapPGErr(err)
+}
+
+// requireOpenMonth refuses a cost in a month that the company locked.
+func requireOpenMonth(ctx context.Context, tx pgx.Tx, org, month string) error {
+	locked, err := exists(ctx, tx, `SELECT 1 FROM org_finance_periods WHERE org_id=$1::uuid AND period_month=$2::date AND state='LOCKED'`, org, month+"-01")
+	if err == nil && locked {
+		return orgapi.PeriodLocked
+	}
+	return err
+}
+
+// assetPlace is the unit and the cost centre that an asset had at an instant.
+func assetPlace(ctx context.Context, tx pgx.Tx, org, asset string, at time.Time) (unit, centre string, err error) {
+	err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT unit_id::text FROM org_asset_unit_periods WHERE org_id=$1::uuid AND asset_id=$2::uuid AND valid_from<=$3 AND(valid_to IS NULL OR $3<valid_to) LIMIT 1),''),
+		COALESCE((SELECT cost_centre_id::text FROM org_asset_cost_centre_periods WHERE org_id=$1::uuid AND asset_id=$2::uuid AND valid_from<=$3 AND(valid_to IS NULL OR $3<valid_to) LIMIT 1),'')`, org, asset, at).Scan(&unit, &centre)
+	return unit, centre, mapPGErr(err)
 }
 
 func optText(v string) any {

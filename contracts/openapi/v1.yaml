@@ -35985,7 +35985,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseStockMovementsRecord
       summary: Record internal fuel receipt, dispense, transfer, adjustment, or reconciliation
-      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing. The document of a receipt is a document of the organization. ADJUST and a RECONCILE that applies its adjustment correct the balance and also need stock.tank.manage; the refusal names it.
+      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing. The document of a receipt is a document of the organization. ADJUST and a RECONCILE that applies its adjustment correct the balance and also need stock.tank.manage; the refusal names it. The cost of a dispense belongs to its local day in the unit of the asset, whose month cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36274,7 +36274,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion in the unit of the asset, whose month cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

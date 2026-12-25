@@ -762,3 +762,74 @@ func TestStockCorrectionNeedsTankManagement(t *testing.T) {
 		t.Fatal("corrected stock", after)
 	}
 }
+
+// BR-TIME-004, BR-MAINT-030: the cost of a closed work order and of an internal
+// fueling belongs to the local day of the asset's unit, and so does the month
+// whose lock refuses it.
+func TestWorkOrderAndDispenseCostsFollowTheUnitDay(t *testing.T) {
+	x := payableHTTP(t)
+	now := x.declaredNow(t).UTC()
+	first := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, time.UTC)
+	// East of the company and west of UTC, so the three differ at night.
+	const zone = "America/Noronha"
+	if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE org_units SET time_zone=$3,revision=revision+1 WHERE org_id=$1 AND id=(SELECT unit_id FROM org_asset_unit_periods WHERE org_id=$1 AND asset_id=$2 AND valid_to IS NULL)`, x.org, x.vehicle.AssetID, zone); err != nil {
+		t.Fatal(err)
+	}
+	if company := x.value(t, `SELECT (($2::timestamptz AT TIME ZONE time_zone)::date)::text FROM organizations WHERE org_id=$1`, first.Add(3*time.Hour)); company != first.AddDate(0, 0, -1).Format(time.DateOnly) {
+		t.Fatal("the company is not west of the unit", company)
+	}
+	plant := func(statement string, args ...any) {
+		t.Helper()
+		if err := pgx.BeginFunc(t.Context(), x.f.Admin, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), `SET LOCAL session_replication_role=replica`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(t.Context(), statement, args...)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plant(`UPDATE org_asset_unit_periods SET valid_from=$3 WHERE org_id=$1 AND asset_id=$2 AND valid_to IS NULL`, x.org, x.vehicle.AssetID, first.AddDate(-1, 0, 0))
+	tank := x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": "Synthetic tank", "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000}), 200, "")["tank"].(map[string]any)["id"].(string)
+	x.ask(t, x.owner, "/stock/movements/record", advanceCommand(t, 0, map[string]any{"kind": "RECEIPT", "tank_id": tank, "product": "DIESEL_S10", "quantity_milli": 100000, "amount_centavos": 60000}), 200, "")
+	x.ask(t, x.owner, "/finance/periods/"+first.AddDate(0, -1, 0).Format("2006-01")+"/close", advanceCommand(t, 1, nil), 200, "")
+
+	expense := map[string]func(t *testing.T, at time.Time, status int, code string) any{
+		"work order": func(t *testing.T, at time.Time, status int, code string) any {
+			order := onboardingID(t)
+			plant(`INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id,approved_cents,lines_json,paid_cents,completed_at)
+ VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic repair','COMPLETED',$4,10000,'[{"kind":"PART","quantity_milli":1000,"unit_price_milli":100000}]',10000,$5)`, x.org, order, x.vehicle.AssetID, x.owner.member, at)
+			got, _ := x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 1, map[string]any{"action": "CLOSE", "work_order_id": order}), status, code)["result"].(map[string]any)
+			return got["expense_id"]
+		},
+		"dispense": func(t *testing.T, at time.Time, status int, code string) any {
+			got, _ := x.ask(t, x.owner, "/stock/movements/record", advanceCommand(t, 0, map[string]any{"kind": "DISPENSE", "tank_id": tank, "product": "DIESEL_S10", "quantity_milli": 1000,
+				"asset_id": x.vehicle.AssetID, "fill": "FULL", "occurred_at": at.Format(time.RFC3339)}), status, code)["result"].(map[string]any)
+			movement, _ := got["movement"].(map[string]any)
+			return movement["expense_id"]
+		},
+	}
+	for name, spend := range expense {
+		t.Run(name, func(t *testing.T) {
+			t.Run("last evening of the locked month", func(t *testing.T) { spend(t, first.Add(time.Hour), 409, "PERIOD_LOCKED") })
+			for moment, c := range map[string]struct {
+				at  time.Time
+				day time.Time
+			}{
+				"first night of the open month":  {first.Add(3 * time.Hour), first},
+				"last evening of the open month": {first.AddDate(0, 1, 0).Add(time.Hour), first.AddDate(0, 1, -1)},
+			} {
+				t.Run(moment, func(t *testing.T) {
+					id := spend(t, c.at, 200, "")
+					if got := x.value(t, `SELECT reporting_day::text FROM org_operating_cost_entries WHERE org_id=$1 AND id=$2`, id); got != c.day.Format(time.DateOnly) {
+						t.Fatal("reporting day", got, c.day)
+					}
+				})
+			}
+		})
+	}
+	if got := x.value(t, `SELECT string_agg(f.reporting_day::text,',' ORDER BY f.occurred_at) FROM org_internal_fuelings f JOIN org_operating_cost_entries c ON (c.org_id,c.source_id,c.reporting_day)=(f.org_id,f.id,f.reporting_day) WHERE f.org_id=$1`); got != first.Format(time.DateOnly)+","+first.AddDate(0, 1, -1).Format(time.DateOnly) {
+		t.Fatal("internal fueling days", got)
+	}
+}
