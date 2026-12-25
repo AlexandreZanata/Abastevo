@@ -36924,6 +36924,9 @@ paths:
         are ordered by recording time and operation ID descending. A sensitive access
         appears once with category SENSITIVE_ACCESS, without access IDs, content or
         capabilities. Unknown and out-of-organization targets both yield an empty list.
+        Each event says who acted: actor_kind, and actor_name when a person of this
+        company did and its register has the name now. Every reader of the trail gets the
+        same fields. A name is not a filter.
         Omit unused filters. Null or empty selectors and limits outside 1..100 are malformed.
       security:
       - CompanySessionCookie: []
@@ -36953,7 +36956,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/EnterpriseF6AuditEventsListResponse'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -71189,6 +71192,46 @@ components:
         recorded_from: {type: string, format: date-time}
         recorded_before: {type: string, format: date-time}
         limit: {type: integer, minimum: 1, maximum: 100}
+    EnterpriseF6AuditEventsListResponse:
+      type: object
+      required: [events, data_mode]
+      properties:
+        events:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/EnterpriseF6AuditEvent'}
+        data_mode: {type: string}
+    EnterpriseF6AuditEvent:
+      type: object
+      required: [id, category, action, actor_id, actor_kind, target_type, target_id, occurred_at]
+      properties:
+        id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        category: {type: string, enum: [AUDIT, SENSITIVE_ACCESS]}
+        action: {type: string}
+        actor_id:
+          allOf:
+          - $ref: '#/components/schemas/EnterpriseUUID'
+          description: Account of the entry. Only with actor_kind PERSON is it the author.
+        actor_kind:
+          type: string
+          enum: [PERSON, AUTOMATIC, PLATFORM]
+          description: >-
+            PERSON did the action. AUTOMATIC is work without a person, and PLATFORM a
+            command of the Abastevo team; neither was done by a member of the company.
+            Earlier servers omit the field; a client shows an unknown value as the
+            identifier alone.
+        actor_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: >-
+            Name in the register of this company now. Only with PERSON, and absent when
+            the company has none for the account, an erased account included. The answer
+            does not tell the reason.
+        target_type: {type: string}
+        target_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        reason: {type: string, description: Registered reason code.}
+        occurred_at: {type: string, format: date-time}
     EnterpriseF6ConsolidationSaveRequest:
       type: object
       additionalProperties: false

@@ -251,9 +251,9 @@ var auditorPositiveWrites = []string{
 }
 
 // auditorEventFields is the closed shape of one entry of the trail: codes,
-// identifiers and an instant, never a name or a value of the record. Only a
-// registered reason code may join them.
-var auditorEventFields = []string{"action", "actor_id", "category", "id", "occurred_at", "target_id", "target_type"}
+// identifiers and an instant, never a value of the record. Only a registered
+// reason code and the name of who acted (B-BR-EMP-869) may join them.
+var auditorEventFields = []string{"action", "actor_id", "actor_kind", "category", "id", "occurred_at", "target_id", "target_type"}
 
 // B-BR-EMP-865, BUC-EMP-428, EDR-455: the AUDITOR on every routed normal
 // organization route of the actual composed company HTTP entry and ordinary
@@ -276,6 +276,12 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	otherOrg := other.scope.OrgID().String()
+	names := map[string]string{owner.account: "Synthetic Registered Owner"}
+	for employee, name := range map[string]string{owner.employee: names[owner.account], target.employee: "Synthetic Unrelated Colleague"} {
+		if err := unitSchemaExec(t, fx.legalFixtureState, `INSERT INTO org_employee_profiles(org_id,employee_id,display_name) VALUES($1,$2,$3)`, org, employee, name); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	// Real source records behind the refused reads, created by the owner.
 	assetBody := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "VEHICLE", "name": "Synthetic audited vehicle", "fleet_number": "AUD-01", "plate": "AUD1T23", "serial_number": "", "usage_basis": "DISTANCE",
@@ -318,8 +324,8 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 	}
 	matrixCall(t, fx, router, owner, base+"/reports/exports/"+export+"/access", map[string]any{}, 200, "", "", nil)
 
-	// The trail is readable alone: it tells what the owner did, with codes and
-	// identifiers only, and reading it changes nothing.
+	// The trail is readable alone: it tells what the owner did, with codes,
+	// identifiers and that name only, and reading it changes nothing.
 	before, beforeExtra := matrixPrivateState(t, fx), auditorExtraState(t, fx)
 	events, _ := call("/v1/orgs/{org_id}/audit/events/list", map[string]any{"limit": 100}, 200, "", "")["events"].([]any)
 	told := map[string]bool{}
@@ -327,13 +333,18 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 		event := entry.(map[string]any)
 		reason, _ := event["reason"].(string)
 		delete(event, "reason")
+		name, _ := event["actor_name"].(string)
+		if want := names[event["actor_id"].(string)]; name != want && (name != "" || event["actor_kind"] == "PERSON") {
+			t.Fatal("audit entry has another name", name, want)
+		}
+		delete(event, "actor_name")
 		if fields := slices.Sorted(maps.Keys(event)); !slices.Equal(fields, auditorEventFields) {
 			t.Fatal("audit entry fields changed: check what an auditor would read", fields)
 		}
 		if event["actor_id"] == owner.account {
 			told[event["action"].(string)+"/"+event["target_id"].(string)] = true
 		}
-		for _, value := range []string{event["action"].(string), event["category"].(string), event["target_type"].(string), reason} {
+		for _, value := range []string{event["action"].(string), event["actor_kind"].(string), event["category"].(string), event["target_type"].(string), reason} {
 			if value != "" && !auditorCode.MatchString(value) {
 				t.Fatal("audit entry carries more than a code", value)
 			}
