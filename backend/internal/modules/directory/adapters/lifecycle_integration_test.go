@@ -43,7 +43,7 @@ func TestLifecycleSourceToAppCatalog(t *testing.T) {
 		t.Fatalf("reconcile = %+v, err = %v", recon, err)
 	}
 
-	intakeStore := &IntakeStore{Q: directory.New(pool)}
+	intakeStore := &IntakeStore{Q: directory.New(pool), Pool: pool}
 	svc := application.IntakeService{
 		Store: intakeStore,
 		Clock: func() time.Time { return time.Now() },

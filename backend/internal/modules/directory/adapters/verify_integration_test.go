@@ -36,7 +36,7 @@ func verifyTestSetup(t *testing.T) (*pgxpool.Pool, *IntakeStore, RegistryCanonic
 	if _, err := registry.ReconcileRun(ctx, registryStore, canon, registry.SourceCSV, "verify-src"); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
-	store := &IntakeStore{Q: directory.New(pool)}
+	store := &IntakeStore{Q: directory.New(pool), Pool: pool}
 	n := 0
 	svc := application.IntakeService{
 		Store: store,

@@ -96,25 +96,22 @@ type ClaimPorts struct {
 	OperatorOf func(ctx context.Context, stationID string) (cnpj, source string, found bool, err error)
 }
 
+// maxOpenClaims bounds the open requests of one account.
+const maxOpenClaims = 3
+
 // OpenClaim creates the private request with its first one-use
-// declaration. The operator link is recorded when known; unknown
-// operators leave the claim pending verification (never inferred).
-// Same key + same request replays; same key + changed request
-// conflicts; over-quota accounts are refused before any write. No
-// grant, CNPJ insight or client flag creates authority here.
+// declaration, both or neither. The operator link is recorded when known;
+// unknown operators leave the claim pending verification (never inferred).
+// Same key + same request replays, also at the quota; same key + changed
+// request conflicts; over-quota accounts are refused before any write,
+// however many calls run at once. No grant, CNPJ insight or client flag
+// creates authority here.
 func OpenClaim(ctx context.Context, ports ClaimPorts, accountID, stationID, role string, scopes []string, clientKey string) (Claim, bool, error) {
 	if accountID == "" || stationID == "" {
 		return Claim{}, false, ErrClaimAuth
 	}
 	if _, err := validScopes(role, scopes); err != nil {
 		return Claim{}, false, err
-	}
-	open, err := ports.Store.CountOpenClaims(ctx, accountID)
-	if err != nil {
-		return Claim{}, false, err
-	}
-	if open >= 3 {
-		return Claim{}, false, ErrClaimQuota
 	}
 	cnpj, source, _, err := ports.OperatorOf(ctx, stationID)
 	if err != nil {
@@ -124,36 +121,58 @@ func OpenClaim(ctx context.Context, ports ClaimPorts, accountID, stationID, role
 	if err != nil {
 		return Claim{}, false, err
 	}
-	row, created, err := ports.Store.CreateClaim(ctx, id, accountID, stationID, cnpj, source, role, joinScopes(scopes), clientKey)
-	if err != nil {
-		return Claim{}, false, err
-	}
-	if !created {
-		existing, err := ports.Store.ClaimByKey(ctx, accountID, clientKey)
-		if err != nil {
-			return Claim{}, false, err
-		}
-		if existing.Role != role || existing.StationID != stationID || strings.Join(existing.Scopes, ",") != strings.Join(scopes, ",") {
-			return Claim{}, false, ErrClaimConflict
-		}
-		declaration, err := ports.Store.ActiveDeclaration(ctx, existing.ID)
-		if err != nil {
-			if errors.Is(err, ErrClaimNotFound) {
-				// The winning writer created the claim but has not
-				// published its first declaration yet. Report a
-				// retryable transient instead of a misleading
-				// not-found: the same request is safe to replay.
-				return Claim{}, false, ErrClaimBusy
+	var claim Claim
+	var created bool
+	err = ports.Tx.LockedAccount(ctx, accountID, func(claims ClaimStore, _ ProofStore) error {
+		row, err := claims.ClaimByKey(ctx, accountID, clientKey)
+		if errors.Is(err, ErrClaimNotFound) {
+			open, countErr := claims.CountOpenClaims(ctx, accountID)
+			if countErr != nil {
+				return countErr
 			}
-			return Claim{}, false, err
+			if open >= maxOpenClaims {
+				return ErrClaimQuota
+			}
+			if row, created, err = claims.CreateClaim(ctx, id, accountID, stationID, cnpj, source, role, joinScopes(scopes), clientKey); err == nil && !created {
+				// A server that does not wait for this account came first.
+				row, err = claims.ClaimByKey(ctx, accountID, clientKey)
+			}
 		}
-		return mapClaim(existing, declaration), false, nil
-	}
-	declaration, err := issueDeclaration(ctx, ports, row.ID, accountID, stationID, cnpj, role, scopes, 1)
+		if err != nil {
+			return err
+		}
+		if !created {
+			claim, err = repeatedClaim(ctx, claims, row, stationID, role, scopes)
+			return err
+		}
+		ports := ports
+		ports.Store = claims
+		declaration, err := issueDeclaration(ctx, ports, row.ID, accountID, stationID, cnpj, role, scopes, 1)
+		claim = mapClaim(row, declaration)
+		return err
+	})
 	if err != nil {
 		return Claim{}, false, err
 	}
-	return mapClaim(row, declaration), true, nil
+	return claim, created, nil
+}
+
+// repeatedClaim answers a key that is already stored.
+func repeatedClaim(ctx context.Context, store ClaimStore, row ClaimRow, stationID, role string, scopes []string) (Claim, error) {
+	if row.Role != role || row.StationID != stationID || strings.Join(row.Scopes, ",") != strings.Join(scopes, ",") {
+		return Claim{}, ErrClaimConflict
+	}
+	declaration, err := store.ActiveDeclaration(ctx, row.ID)
+	if errors.Is(err, ErrClaimNotFound) {
+		// The winning writer created the claim but has not published its
+		// first declaration yet. Report a retryable transient instead of a
+		// misleading not-found: the same request is safe to replay.
+		return Claim{}, ErrClaimBusy
+	}
+	if err != nil {
+		return Claim{}, err
+	}
+	return mapClaim(row, declaration), nil
 }
 
 // ReissueDeclaration versions the challenge and supersedes prior

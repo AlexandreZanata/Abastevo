@@ -11,7 +11,9 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
   one active declaration per claim, held by a unique index (reissue
   versions and invalidates earlier unused challenges in one transaction,
   and a claim without an active one goes on with the next version); max 3
-  open claims per account.
+  open claims per account. The limits of an account hold however many
+  requests arrive at once, and a repeated request gets its stored answer
+  also at the limit.
 - Declaration template fields (exact, in this order): `station_id`,
   `operator_cnpj`, `operator_revision`, `claim_id`, `account_ref`,
   `scopes[]`, `purpose`, `policy_version`, `challenge`,

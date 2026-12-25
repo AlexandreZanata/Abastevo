@@ -156,6 +156,7 @@ func openHTTPClaim(t *testing.T, store *fakeClaimStore, key string) (application
 	n := 0
 	ports := application.ClaimPorts{
 		Store: store,
+		Tx:    &fakeTransactions{claims: store},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			n++

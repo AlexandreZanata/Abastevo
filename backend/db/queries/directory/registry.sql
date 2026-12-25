@@ -120,6 +120,9 @@ SELECT ST_Y(ST_Transform(ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), @s
 -- one row per owner idempotency key; owner-only reads; decisions land
 -- in T02 (approved/rejected), cancellation stays owner-side.
 
+-- name: LockAccountWrites :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
+
 -- name: CreateSuggestion :one
 INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, evidence_ref)
 VALUES (@id, @account_id, @client_submission_id, @proposal, @evidence_ref)

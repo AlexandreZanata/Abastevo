@@ -172,7 +172,7 @@ func verifiableProof(t *testing.T) (*pgxpool.Pool, application.VerifyPorts, appl
 	}
 	clock := func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) }
 	claimPorts := application.ClaimPorts{
-		Store: claimStore, Clock: clock, NewID: newID,
+		Store: claimStore, Tx: transactions, Clock: clock, NewID: newID,
 		OperatorOf: func(context.Context, string) (string, string, bool, error) {
 			return "04218406000104", "registry", true, nil
 		},

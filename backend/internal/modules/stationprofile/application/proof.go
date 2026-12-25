@@ -93,7 +93,8 @@ func objectKeyFor(claimID, proofID, sha string) string {
 // SubmitProof validates, dedups by content hash, records hash-bound metadata
 // and stores the bytes under a server-generated key. The row comes first, so
 // every stored byte has a row the purge can find, whatever stops this call.
-// Identical redelivery stores the same bytes again and returns the existing
+// The documents of one account stay within their limit however many calls run
+// at once. Identical redelivery stores the same bytes again and returns the existing
 // proof (never a second binding), and no delivery is confirmed after its bytes
 // were deleted; foreign/closed claims, expired
 // declarations, oversize/unsafe bytes and missing storage all fail without
@@ -130,29 +131,33 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 	}
 	sum := sha256.Sum256(body)
 	sha := hex.EncodeToString(sum[:])
-	row, err := ports.Proofs.ProofByHash(ctx, claimID, sha)
+	var row ProofRow
 	created := false
-	if errors.Is(err, ErrClaimNotFound) {
-		live, liveErr := ports.Proofs.LiveProofs(ctx, accountID)
-		if liveErr != nil {
-			return Proof{}, false, liveErr
+	err = ports.Tx.LockedAccount(ctx, accountID, func(_ ClaimStore, proofs ProofStore) (err error) {
+		if row, err = proofs.ProofByHash(ctx, claimID, sha); !errors.Is(err, ErrClaimNotFound) {
+			return err
+		}
+		live, err := proofs.LiveProofs(ctx, accountID)
+		if err != nil {
+			return err
 		}
 		if live >= profiledomain.MaxLiveProofs {
-			return Proof{}, false, ErrProofLimit
+			return ErrProofLimit
 		}
-		id, idErr := ports.NewID()
-		if idErr != nil {
-			return Proof{}, false, idErr
+		id, err := ports.NewID()
+		if err != nil {
+			return err
 		}
-		row, created, err = ports.Proofs.CreateProof(ctx, id, claimID, declarationID, sha, "application/pdf", kind, objectKeyFor(claimID, id, sha), int64(len(body)), ports.Clock().Add(retention))
+		row, created, err = proofs.CreateProof(ctx, id, claimID, declarationID, sha, "application/pdf", kind, objectKeyFor(claimID, id, sha), int64(len(body)), ports.Clock().Add(retention))
 		if err == nil && !created {
-			// Another delivery won: the same document converges, a different
-			// one needs its own declaration.
-			if row, err = ports.Proofs.ProofByHash(ctx, claimID, sha); errors.Is(err, ErrClaimNotFound) {
+			// The declaration already has a document. The same one converges,
+			// a different one needs a declaration of its own.
+			if row, err = proofs.ProofByHash(ctx, claimID, sha); errors.Is(err, ErrClaimNotFound) {
 				err = ErrClaimProof
 			}
 		}
-	}
+		return err
+	})
 	if err != nil {
 		return Proof{}, false, err
 	}

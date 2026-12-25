@@ -90,10 +90,12 @@ their own validators land.
   changes an official field.
 - **COR-03 — Proof, quota and idempotency.** Submission requires a live free
   account session and the existing signed-request proof. The account quota is
-  20 submissions per rolling day. One open correction per account + station +
-  field is allowed. `(account_id, client_submission_id)` is unique; the same key
-  with the same body replays the record, the same key with another body is a
-  conflict. Anonymous contributor proof alone is insufficient.
+  20 submissions per rolling day, however many arrive at once. One open
+  correction per account + station + field is allowed.
+  `(account_id, client_submission_id)` is unique; the same key with the same body
+  replays the record, also at the quota, and the same key with another body is a
+  conflict. Suggestions follow the same quota and key rules. Anonymous
+  contributor proof alone is insufficient.
 - **COR-04 — Field validation.** Location must be a finite WGS84 point inside
   Brazil and inside the station municipality polygon (500 m buffer), and may
   not exceed the allowed distance from the current point unless the payload

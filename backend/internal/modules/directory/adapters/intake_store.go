@@ -18,6 +18,17 @@ import (
 // owner-and-pending guarded in SQL as well as the service.
 type IntakeStore struct {
 	Q *directory.Queries
+	// Pool is needed to submit; review and owner reads use Q only.
+	Pool transactional
+}
+
+func (s IntakeStore) ForAccount(ctx context.Context, accountID string, work func(application.IntakeStore) error) error {
+	if s.Pool == nil {
+		return errors.New("adapters: suggestion store cannot submit")
+	}
+	return inAccount(ctx, s.Pool, "station-suggestion", accountID, func(tx pgx.Tx) error {
+		return work(IntakeStore{Q: directory.New(tx), Pool: tx})
+	})
 }
 
 func intakeRow(row directory.StationSuggestion) application.SuggestionRow {

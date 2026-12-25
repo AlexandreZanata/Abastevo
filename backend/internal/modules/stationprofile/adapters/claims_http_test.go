@@ -170,6 +170,12 @@ func (f *fakeTransactions) LockedClaim(ctx context.Context, claimID string, work
 	return work(f.claims, f.proofs, claim)
 }
 
+func (f *fakeTransactions) LockedAccount(_ context.Context, _ string, work func(application.ClaimStore, application.ProofStore) error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return work(f.claims, f.proofs)
+}
+
 func claimTestPorts(store *fakeClaimStore) application.ClaimPorts {
 	n := 0
 	return application.ClaimPorts{

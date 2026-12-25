@@ -363,6 +363,15 @@ func (q *Queries) ListOwnedClaims(ctx context.Context, arg ListOwnedClaimsParams
 	return items, nil
 }
 
+const lockAccountRequests = `-- name: LockAccountRequests :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+func (q *Queries) LockAccountRequests(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockAccountRequests, key)
+	return err
+}
+
 const setClaimReviewState = `-- name: SetClaimReviewState :execrows
 UPDATE profile_claims
 SET state = $1, updated_at = now()

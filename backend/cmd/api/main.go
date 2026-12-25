@@ -858,7 +858,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// service verdicts itself).
 	directoryintake.Handler{
 		Service: directoryapp.IntakeService{
-			Store: directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying())},
+			Store: directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying()), Pool: pool.Underlying()},
 			Clock: time.Now,
 			NewID: newUUID,
 		},

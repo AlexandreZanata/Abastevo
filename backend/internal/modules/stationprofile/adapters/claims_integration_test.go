@@ -237,3 +237,52 @@ func TestReissueKeepsOneActiveDeclaration(t *testing.T) {
 		t.Fatalf("a claim without an active declaration: %v, %d active, version %d of %d", err, active, fresh.Version, highest)
 	}
 }
+
+// together runs work n times at the same moment and counts the answers that
+// were refused for the limit; any other failure ends the test.
+func together(t *testing.T, n int, limit error, work func(i int) error) (refused int) {
+	t.Helper()
+	start, answers := make(chan struct{}), make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { <-start; answers[i] = work(i) })
+	}
+	close(start)
+	wg.Wait()
+	for _, err := range answers {
+		switch {
+		case errors.Is(err, limit):
+			refused++
+		case err != nil:
+			t.Errorf("unexpected answer: %v", err)
+		}
+	}
+	return refused
+}
+
+func TestOpenClaimsStayWithinTheLimit(t *testing.T) {
+	pool, store, stationID := freshClaimDB(t)
+	ctx := context.Background()
+	ports := claimLifecyclePorts(pool, store)
+	ports.NewID = newReviewID
+	const limit, callers = 3, 8
+	for round := range 5 {
+		account := fmt.Sprintf("11111111-1111-4111-8111-%012d", round)
+		open := func(key string) (application.Claim, bool, error) {
+			return application.OpenClaim(ctx, ports, account, stationID, "manager", []string{"profile.edit"}, key)
+		}
+		for i := range limit - 1 {
+			if _, _, err := open(fmt.Sprint("stored ", i)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		refused := together(t, callers, application.ErrClaimQuota, func(i int) error { _, _, err := open(fmt.Sprint("together ", i)); return err })
+		if stored, err := store.CountOpenClaims(ctx, account); err != nil || stored != limit || refused != callers-1 {
+			t.Fatalf("round %d: %d open, %d refused, %v", round, stored, refused, err)
+		}
+		// The answer of an open claim is repeated at the limit too.
+		if again, created, err := open("stored 0"); err != nil || created || again.Declaration == "" {
+			t.Fatalf("replay at the limit: %+v, %v, %v", again, created, err)
+		}
+	}
+}

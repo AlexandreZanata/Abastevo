@@ -9296,8 +9296,9 @@ paths:
         Session-authenticated intake (P27-T01, B-BR-D07/D08): active
         free accounts propose a missing station or correction; the
         author derives server-side from the live session. Same
-        idempotency key plus same body replays the record (200);
-        same key plus changed body conflicts (409). Anonymous
+        idempotency key plus same body replays the record (200),
+        also at the daily limit; same key plus changed body
+        conflicts (409). Anonymous
         contributor proof alone is insufficient (401). Suggestions
         stay private to the submitter and reviewers until a decision;
         knowing a public CNPJ grants nothing.

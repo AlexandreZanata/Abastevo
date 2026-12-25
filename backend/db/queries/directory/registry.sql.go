@@ -417,7 +417,6 @@ func (q *Queries) CreateRegistryRun(ctx context.Context, arg CreateRegistryRunPa
 }
 
 const createSuggestion = `-- name: CreateSuggestion :one
-
 INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, evidence_ref)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (account_id, client_submission_id) DO NOTHING
@@ -433,9 +432,6 @@ type CreateSuggestionParams struct {
 	EvidenceRef        string      `json:"evidence_ref"`
 }
 
-// Owned by directory (station suggestions, P27-T01). Private intake:
-// one row per owner idempotency key; owner-only reads; decisions land
-// in T02 (approved/rejected), cancellation stays owner-side.
 func (q *Queries) CreateSuggestion(ctx context.Context, arg CreateSuggestionParams) (StationSuggestion, error) {
 	row := q.db.QueryRow(ctx, createSuggestion,
 		arg.ID,
@@ -1319,6 +1315,19 @@ func (q *Queries) ListRegistryAssertions(ctx context.Context, runID pgtype.UUID)
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAccountWrites = `-- name: LockAccountWrites :exec
+
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Owned by directory (station suggestions, P27-T01). Private intake:
+// one row per owner idempotency key; owner-only reads; decisions land
+// in T02 (approved/rejected), cancellation stays owner-side.
+func (q *Queries) LockAccountWrites(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockAccountWrites, key)
+	return err
 }
 
 const officialAnchors = `-- name: OfficialAnchors :many

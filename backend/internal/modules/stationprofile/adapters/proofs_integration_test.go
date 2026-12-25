@@ -18,6 +18,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	stationprofile "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/stationprofile"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
@@ -111,6 +112,7 @@ func TestProofIntegrationLifecycleExpiryAndRace(t *testing.T) {
 	n := 0
 	ports := application.ClaimPorts{
 		Store: claimStore,
+		Tx:    Transactions{Pool: pool},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			n++
@@ -267,6 +269,43 @@ func TestProofIntegrationRestoresADocumentThatStayed(t *testing.T) {
 	}
 	if row, _ := proofs.GetProof(ctx, first); row.Status != "rejected" {
 		t.Fatalf("status %s", row.Status)
+	}
+}
+
+func TestLiveDocumentsStayWithinTheLimit(t *testing.T) {
+	pool, claims, proofs, stationID := freshProofDB(t)
+	ctx := context.Background()
+	claimPorts := claimLifecyclePorts(pool, claims)
+	claimPorts.NewID = newReviewID
+	ports := application.ProofPorts{Proofs: proofs, Claims: claims, Tx: Transactions{Pool: pool}, Clock: claimPorts.Clock, NewID: newReviewID, Bytes: &memoryProofBytes{}}
+	for round := range 5 {
+		account := fmt.Sprintf("22222222-2222-4222-8222-%012d", round)
+		var open []application.Claim
+		for i := range 3 {
+			claim, _, err := application.OpenClaim(ctx, claimPorts, account, stationID, "manager", []string{"profile.edit"}, fmt.Sprint("claim ", i))
+			if err != nil {
+				t.Fatal(err)
+			}
+			open = append(open, claim)
+		}
+		// All places but one are taken by documents of earlier declarations.
+		for i := range domain.MaxLiveProofs - 1 {
+			id, _ := newReviewID()
+			if _, err := pool.Exec(ctx, `INSERT INTO claim_declarations (id, claim_id, version, nonce_digest, expected_digest, declaration, state, expires_at)
+				VALUES ($1, $2, $3, $1::uuid::text, 'digest', 'text', 'superseded', now())`, id, open[0].ID, 10+i); err != nil {
+				t.Fatal(err)
+			}
+			if _, created, err := proofs.CreateProof(ctx, id, open[0].ID, id, id, "application/pdf", "scan", id, 1, time.Now().Add(time.Hour)); err != nil || !created {
+				t.Fatalf("stored document: %v, %v", created, err)
+			}
+		}
+		refused := together(t, len(open), application.ErrProofLimit, func(i int) error {
+			_, _, err := application.SubmitProof(ctx, ports, account, open[i].ID, open[i].DeclarationID, "a.pdf", "application/pdf", "scan", validProofPDF())
+			return err
+		})
+		if live, err := proofs.LiveProofs(ctx, account); err != nil || live != domain.MaxLiveProofs || refused != len(open)-1 {
+			t.Fatalf("round %d: %d documents, %d refused, %v", round, live, refused, err)
+		}
 	}
 }
 

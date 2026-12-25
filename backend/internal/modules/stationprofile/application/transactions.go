@@ -9,4 +9,7 @@ type Transactions interface {
 	// LockedClaim gives work the claim as it is now. Until work ends, no other
 	// LockedClaim, decision or state change of the same claim goes on.
 	LockedClaim(ctx context.Context, claimID string, work func(claims ClaimStore, proofs ProofStore, claim ClaimRow) error) error
+	// LockedAccount keeps a count of one account and the row that it allows
+	// together: until work ends, no other LockedAccount of the account goes on.
+	LockedAccount(ctx context.Context, accountID string, work func(claims ClaimStore, proofs ProofStore) error) error
 }
