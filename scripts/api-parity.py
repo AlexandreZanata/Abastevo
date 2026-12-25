@@ -151,7 +151,7 @@ def plan(stations, week):
                 f"/v1/forum/comments/{NOBODY}/replies", f"/v1/charging/places/{NOBODY}", f"/v1/quality/actions/{NOBODY}", f"/v1/quality/sanctions/{NOBODY}",
                 f"/v1/feedback/comments/{NOBODY}/replies", f"/v1/feedback/comments/{NOBODY}/tally", f"/v1/revendas/proposals/{NOBODY}",
                 f"/v1/charging/catalog/{'0' * 64}/offer/derived-database-offer.json", "/v1/contributors/me/observations", "/v1/privacy/training-consent",
-                f"/v1/uploads/{NOBODY}", "/v1/premium/ad-rewards/verify", "/v1/no-such-route"]
+                f"/v1/uploads/{NOBODY}", f"/v1/helpdesk/content/{NOBODY}", "/v1/premium/ad-rewards/verify", "/v1/no-such-route"]
     listings = [ask("/v1/stations", limit=50), ask("/v1/contributors", limit=20), ask("/v1/community/drivers/ranking", limit=50),
                 ask("/v1/community/drivers/monthly", limit=50), ask("/v1/forum/posts", limit=20), ask("/v1/quality/actions", limit=20), ask("/v1/quality/sanctions", limit=20),
                 ask("/v1/quality/enforcement/stations", limit=20)]
