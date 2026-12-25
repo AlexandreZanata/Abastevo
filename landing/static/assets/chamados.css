@@ -25,6 +25,7 @@
 .ch h3 { font-size: 1.2rem; }
 .ch small { display: block; color: var(--ch-muted); font-size: .9375rem; line-height: 1.4; }
 .ch :is(input, textarea, [role=status], h2, .ch-cats) { scroll-margin-block: 6.5rem 4rem; }
+.ch :is(.ch-thumb, [id$=-files-error]) { scroll-margin-block: 6.5rem 1rem; }
 
 /* Top of the page */
 .ch .ch-crumb { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: .75rem; font-size: 1rem; }
@@ -235,7 +236,8 @@
 .v-conversa .ch-reply-text { display: contents; }
 .v-conversa .ch-reply-text label { grid-area: text; }
 .v-conversa #reply-error { grid-area: error; }
-.v-conversa #reply-file-list { grid-area: list; margin-bottom: .4rem; }
+/* Many files scroll in themselves, so the reply box and Send stay on screen. */
+.v-conversa #reply-file-list { grid-area: list; max-height: min(19rem, 40vh); overflow-y: auto; margin-bottom: .4rem; }
 .v-conversa #reply-files-error { grid-area: refused; }
 .v-conversa #reply-form .ch-pick { grid-area: attach; }
 .v-conversa #reply-form .ch-primary { grid-area: send; min-height: 3rem; }
@@ -459,4 +461,11 @@
   .v-protocolo .ch-part > h3 { min-height: 2.25rem; padding: .35rem 0 0 3rem; }
   .v-protocolo .ch-send { padding-left: 0; }
   .v-protocolo #create-form .ch-pick-face { width: 7.5rem; height: 7.5rem; }
+
+  /* One short line for each chosen file, so that all five and the reason fit. */
+  .ch .ch-chosen { display: grid; gap: .4rem; width: 100%; }
+  .ch .ch-chosen .ch-thumb { grid-template-columns: 3rem minmax(0, 1fr) auto; column-gap: .6rem; row-gap: 0; align-content: center; width: 100%; }
+  .ch .ch-chosen .ch-shot { grid-column: 1; grid-row: 1 / span 3; width: 3rem; height: 3rem; }
+  .ch .ch-chosen .ch-thumb > :is(.ch-name, small) { grid-column: 2; }
+  .ch .ch-chosen .ch-link { grid-column: 3; grid-row: 1 / span 3; align-self: center; }
 }

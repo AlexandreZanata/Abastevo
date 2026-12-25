@@ -264,6 +264,22 @@ function renderFiles(form: Form): void {
   }));
 }
 
+/** Scrolls to what a choice or a refused send left: the files, then the reason,
+ *  which is last so that it is sure to show. The send bar of a new report lies
+ *  over the foot of the form, so the person would not see them by themselves. */
+function reveal(form: Form): void {
+  const list = element(form + '-file-list');
+  const refused = list.children[files[form].findIndex((item) => item.state === 'refused')];
+  for (const node of [refused ?? list.lastElementChild, element(form + '-files-error'), element(form + '-status')]) {
+    if (node?.textContent) node.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+/** After a send that failed, its reason is brought on screen. */
+function revealRefusal(form: Form): void {
+  if (element(form + '-status').hasAttribute('data-error')) reveal(form);
+}
+
 function choose(form: Form): void {
   const picker = input(form + '-files');
   const chosen = Array.from(picker.files ?? []);
@@ -289,7 +305,7 @@ function choose(form: Form): void {
       }
     }
     fieldError(form + '-files', problems.join(' '));
-  });
+  }).then(() => reveal(form));
 }
 
 /** Every attachment of the form, READY, in the order chosen. */
@@ -363,7 +379,7 @@ function clearDrafts(): void {
 
 function stopMedia(): void {
   for (const video of document.querySelectorAll<HTMLVideoElement>('.ch video')) {
-    video.onerror = null;
+    video.onerror = video.onloadedmetadata = null;
     video.pause();
     video.removeAttribute('src');
     video.load();
@@ -484,6 +500,23 @@ function closeViewer(): void {
   if (dialog.open) dialog.close();
 }
 
+const NOT_LOADED = 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.';
+const NOT_PLAYED = 'Este navegador não reproduz este vídeo. Abra o chamado no aplicativo ou em outro navegador.';
+
+/** A refused address and an unknown format look alike to a player: asking the
+ *  address again, for one byte, tells them apart. */
+async function answers(address: string, signal: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch(address, {
+      headers: { Range: 'bytes=0-0' }, cache: 'no-store', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer', signal,
+    });
+    void response.body?.cancel();
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** The full file, through a short link asked for at the moment of opening. */
 async function openFile(file: FileItem): Promise<void> {
   closeViewer();
@@ -500,11 +533,20 @@ async function openFile(file: FileItem): Promise<void> {
     const media = picture ? make('img') : make('video');
     if (media instanceof HTMLImageElement) media.alt = 'Foto enviada neste chamado';
     else media.controls = true;
-    media.onerror = () => {
-      media.onerror = null;
+    const give = (message: string) => {
+      stopMedia();
       element('viewer-media').replaceChildren();
-      say(line, 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.', true);
+      say(line, message, true);
     };
+    media.onerror = async () => {
+      media.onerror = null;
+      const code = media instanceof HTMLVideoElement ? media.error?.code : 0;
+      const format = code === MediaError.MEDIA_ERR_DECODE ||
+        (code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED && await answers(address, controller.signal));
+      if (!controller.signal.aborted) give(format ? NOT_PLAYED : NOT_LOADED);
+    };
+    // A browser without the video codec may still play the sound alone.
+    if (media instanceof HTMLVideoElement) media.onloadedmetadata = () => { if (!media.videoWidth) give(NOT_PLAYED); };
     media.src = address;
     element('viewer-media').replaceChildren(media);
     say(line, '');
@@ -534,6 +576,9 @@ function drawSteps(data: Report): void {
 function showReport(data: Report, quiet = false): void {
   const { id, number, subject, category: kind, status, created_at } = data.report;
   const opening = report?.report.id !== id;
+  const news = quiet && !opening && data.messages.at(-1)?.id !== report!.messages.at(-1)?.id;
+  // What was said about the last send is old once something new arrives.
+  if (news && !element('reply-status').hasAttribute('data-error')) say(element('reply-status'), '');
   if (replyFor !== id) {
     resetReply();
     replyFor = id;
@@ -879,6 +924,8 @@ onSubmit('create-form', createForm, () => void run(element('create-status'), 'En
   try {
     data = parseReport(await request('helpdesk/reports', { client_token: clientToken('create', payload), ...payload }));
   } catch (error) {
+    // The count on screen is behind: reading it again also takes the button away.
+    if (error instanceof Failure && error.code === 'helpdesk.open-limit') void reloadList();
     if (!restartFiles('create', error)) throw error;
     throw new Notice('Um anexo já não podia ser usado. Confira na lista se o chamado já não foi aberto; se não, envie de novo, que os anexos vão outra vez.');
   }
@@ -887,7 +934,7 @@ onSubmit('create-form', createForm, () => void run(element('create-status'), 'En
   say(element('reply-status'), 'Chamado aberto.');
   element('report-title').focus();
   void reloadList();
-}));
+}).then(() => revealRefusal('create')));
 onSubmit('reply-form', replyForm, () => void run(element('reply-status'), 'Enviando…', async () => {
   const { id } = report!.report;
   const file_ids = await upload('reply');
@@ -911,7 +958,7 @@ onSubmit('reply-form', replyForm, () => void run(element('reply-status'), 'Envia
   showReport(data);
   say(element('reply-status'), 'Mensagem enviada.');
   void reloadList();
-}));
+}).then(() => revealRefusal('reply')));
 
 for (const form of FORMS) input(form + '-files').addEventListener('change', () => choose(form));
 for (const back of document.querySelectorAll<HTMLButtonElement>('.ch [data-back]')) back.onclick = backToList;

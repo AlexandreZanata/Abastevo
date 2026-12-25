@@ -5,7 +5,7 @@
 import { Failure, Notice } from './account-forms.js';
 import { check, fit, parseFile, parseUpload, PART_BYTES, PICTURE_BYTES, RECORDING_BYTES, type Upload } from './chamados-model.js';
 
-export const REFUSED = 'O arquivo foi recusado e apagado. Use uma foto ou uma gravação de tela em MP4, com vídeo H.264 ou HEVC, de até 90 segundos e 20 MB.';
+export const REFUSED = 'O arquivo foi recusado e apagado. Use uma foto ou uma gravação de tela em MP4, com vídeo H.264 ou HEVC e, se houver som, AAC, de até 90 segundos e 20 MB.';
 const PARTIAL = 'O envio não terminou. Envie de novo para continuar de onde parou.';
 const SLOW = 'O arquivo ainda está em processamento. Espere um pouco e envie de novo.';
 const UNREADABLE = 'Este navegador não abre essa imagem. Salve como JPEG ou PNG e escolha de novo.';

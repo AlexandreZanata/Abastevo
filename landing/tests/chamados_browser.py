@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright, expect
 
 DIST = pathlib.Path(__file__).resolve().parents[1] / 'dist'
+CLIPS = pathlib.Path(__file__).resolve().parent / 'fixtures' / 'chamados'
 ORIGIN = 'https://abastevo.com.br'
 POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
           "connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'; "
@@ -50,6 +51,8 @@ class Server:
         self.thumbs, self.held, self.broken = [], [], set()
         self.hold = False
         self.fail_reads = False
+        # Files whose address no longer answers.
+        self.refused = set()
 
     def code(self, name):
         code = ''.join(secrets.choice(ALPHABET) for _ in range(8))
@@ -152,6 +155,8 @@ class Server:
                     return route.fulfill(status=404, json=dict(error=dict(code='helpdesk.not-found')))
                 return route.fulfill(status=200, body=self.small, content_type='image/jpeg')
             assert parse_qs(url.query)['token'] == ['link']
+            if item['id'] in self.refused:
+                return route.fulfill(status=403, json=dict(error=dict(code='helpdesk.auth-required')))
             kind = 'image/jpeg' if item['kind'] == 'PICTURE' else 'video/mp4'
             return route.fulfill(status=200, body=self.content(item), content_type=kind)
         part = re.fullmatch(r'/v1/helpdesk/files/([^/]+)/parts/(\d+)', url.path)
@@ -227,6 +232,8 @@ class Server:
             if fail == 'drop':
                 return route.abort()
             if body['client_token'] not in self.creations:
+                if sum(r['status'] in ('WAITING_SUPPORT', 'WAITING_USER') for r in self.reports.values()) >= 3:
+                    return refuse(409, 'helpdesk.open-limit')
                 if any(f not in self.files for f in body['file_ids']):
                     return refuse(404, 'helpdesk.not-found')
                 if self.used() & set(body['file_ids']):
@@ -579,7 +586,7 @@ def run(browser, folder):
     expect(at('#viewer')).to_be_hidden()
     expect(at('.ch-media img')).to_have_count(0)
     at('button[aria-label^="Ver gravação"]').click()
-    expect(at('#viewer-status')).to_contain_text('5 minutos')
+    expect(at('#viewer-status')).to_contain_text('não reproduz este vídeo')
     page.keyboard.press('Escape')
     expect(at('#viewer')).to_be_hidden()
     expect(at('.ch video[src]')).to_have_count(0)
@@ -621,6 +628,7 @@ def run(browser, folder):
     at('#reply-form button[type=submit]').click()
     expect(at('#reply-status')).to_contain_text('recusado')
     expect(at('#reply-file-list')).to_contain_text('Recusado')
+    shown(page, at('#reply-file-list .ch-note'))
     expect(at('#reply')).to_have_value('Segue outra gravação.')
     assert not any(path.endswith('/messages') for path, _ in server.calls)
     at('#reply-file-list button').click()
@@ -860,6 +868,157 @@ def until(page, condition):
     raise AssertionError('not reached')
 
 
+def shown(page, target):
+    """In the window and under nothing, with no scrolling by the person."""
+    until(page, lambda: target.evaluate("""e => { const b = e.getBoundingClientRect(), x = b.left + Math.min(b.width / 2, 24);
+        return b.height > 0 && [b.top + 2, b.bottom - 2].every(y => e.contains(document.elementFromPoint(x, y))); }"""))
+
+
+def new_report(page):
+    page.locator('#new').click()
+    page.locator('#category [data-category=MAP]').click()
+    page.locator('#subject').fill('Mais um problema')
+    page.locator('#body').fill('Texto')
+
+
+def attaching(browser):
+    """What was chosen, and why something was not taken, shows with no scrolling."""
+    clips = [dict(name=f'{i}.mp4', mimeType='video/mp4', buffer=mp4(3000)) for i in range(6)]
+    for width, height in ((1280, 900), (1366, 768), (1920, 1080), (390, 800)):
+        for query in ('', '?visual=protocolo'):
+            for form in ('create', 'reply'):
+                where = (width, height, query, form)
+                server = Server()
+                server.add('Uma conversa', 'WAITING_SUPPORT')
+                context, page, errors = signed_in(browser, server, query)
+                page.set_viewport_size(dict(width=width, height=height))
+                at = page.locator
+                at('#new' if form == 'create' else '#reports button').click()
+                row = at(f'#{form}-file-list li')
+
+                def choose(files):
+                    # The person has the button on screen when they use it.
+                    at(f'#{form}-files').scroll_into_view_if_needed()
+                    at(f'#{form}-files').set_input_files(files=files)
+
+                try:
+                    choose(clips[:1])
+                    for part in ('.ch-shot', '.ch-name', 'button'):
+                        shown(page, row.locator(part))
+                    choose(clips[1:])
+                    expect(row).to_have_count(5)
+                    shown(page, at(f'#{form}-files-error'))
+                    # One line of five, or five short lines: all of them.
+                    if width < 700 or not query:
+                        for index in range(5):
+                            shown(page, row.nth(index).locator('button'))
+                    else:
+                        shown(page, row.last.locator('button'))
+                except AssertionError as error:
+                    raise AssertionError(f'{where}: {error}') from error
+                assert not errors, (where, errors)
+                context.close()
+
+    # A file the server refuses is pointed out where it is, with the reason.
+    server = Server()
+    context, page, errors = signed_in(browser, server)
+    page.set_viewport_size(dict(width=1366, height=768))
+    at = page.locator
+    new_report(page)
+    at('#create-files').set_input_files(files=[dict(name='ruim.mp4', mimeType='video/mp4', buffer=mp4(5000, b'refuse-me'))])
+    expect(at('#create-file-list li')).to_have_count(1)
+    at('#create-form button[type=submit]').click()
+    expect(at('#create-status')).to_contain_text('recusado')
+    shown(page, at('#create-file-list .ch-note'))
+    shown(page, at('#create-status'))
+    assert not errors, errors
+    context.close()
+
+
+def playing(browser):
+    """A recording this browser cannot decode is not an address that expired."""
+    server = Server()
+    keys = {}
+    for name in ('hevc', 'hevc-aac', 'h264'):
+        keys[name] = server.stored('RECORDING', 500)
+        server.files[keys[name]]['parts'] = {0: (CLIPS / f'{name}.mp4').read_bytes()}
+    server.add('Gravações', files=list(keys.values()))
+    context, page, errors = signed_in(browser, server)
+    at = page.locator
+    at('#reports button').click()
+
+    def watch(name):
+        at(f'li[data-file="{keys[name]}"] button').click()
+
+    # Without a picture: nothing plays, or only the sound does.
+    for name in ('hevc', 'hevc-aac'):
+        watch(name)
+        expect(at('#viewer-status')).to_have_text(
+            'Este navegador não reproduz este vídeo. Abra o chamado no aplicativo ou em outro navegador.')
+        expect(at('#viewer video')).to_have_count(0)
+        expect(at('#viewer a')).to_have_count(0)
+        at('#viewer-close').click()
+    watch('h264')
+    expect(at('#viewer video')).to_have_js_property('videoWidth', 64)
+    expect(at('#viewer-status')).to_be_empty()
+    at('#viewer-close').click()
+    server.refused.update(keys.values())
+    for name in ('hevc', 'h264'):
+        watch(name)
+        expect(at('#viewer-status')).to_contain_text('O endereço vale 5 minutos')
+        expect(at('#viewer video')).to_have_count(0)
+        at('#viewer-close').click()
+    assert not errors, errors
+    context.close()
+
+
+def limit(browser):
+    """A form opened at 2 of 3 and refused: the list is read again."""
+    server = Server()
+    server.add('Um', 'WAITING_USER')
+    server.add('Dois', 'WAITING_USER')
+    context, page, errors = signed_in(browser, server)
+    at = page.locator
+    expect(at('#open-count')).to_contain_text('2 de 3')
+    new_report(page)
+    server.add('Aberto no celular', 'WAITING_SUPPORT')
+    at('#create-form button[type=submit]').click()
+    expect(at('#create-status')).to_contain_text('máximo de chamados')
+    expect(at('#open-count')).to_contain_text('3 de 3')
+    expect(at('#new')).to_be_hidden()
+    expect(at('#reports li').first).to_contain_text('Aberto no celular')
+    expect(at('#subject')).to_have_value('Mais um problema')
+    assert not errors, errors
+    context.close()
+
+
+def answered(browser):
+    """What was said about the last send does not stay under an answer."""
+    server = Server()
+    server.expires = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3600))
+    context, page, errors = signed_in(browser, server, clock=True)
+    at = page.locator
+    new_report(page)
+    at('#create-form button[type=submit]').click()
+    expect(at('#reply-status')).to_have_text('Chamado aberto.')
+    report = next(iter(server.reports))
+
+    def read():
+        reads = server.reads()
+        page.clock.run_for(31_000)
+        until(page, lambda: server.reads() > reads)
+        page.wait_for_timeout(250)
+
+    read()
+    expect(at('#reply-status')).to_have_text('Chamado aberto.')
+    server.say(report, 'Pode mandar uma foto?')
+    read()
+    expect(at('.ch-message')).to_have_count(2)
+    expect(at('#reply-status')).to_be_empty()
+    assert not errors, errors
+    context.close()
+
+
 def pictures(browser):
     """Small pictures: on screen or about to be, two at a time, silent when they fail."""
     server = Server()
@@ -1052,5 +1211,7 @@ if __name__ == '__main__':
         run(browser, pathlib.Path(temporary))
         pictures(browser)
         refreshing(browser)
+        for check in (attaching, playing, limit, answered):
+            check(browser)
         browser.close()
     print('Problem report browser checks passed (simulated API, all requests intercepted).')
