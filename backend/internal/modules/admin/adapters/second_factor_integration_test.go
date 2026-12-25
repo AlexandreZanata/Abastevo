@@ -506,6 +506,18 @@ func TestSecondFactorUnderRuntimeGrants(t *testing.T) {
 	if _, err := h.service.SetMemberState(ctx, h.own("remove"), id, domain.MemberRemoved); err != nil {
 		t.Fatal(err)
 	}
+
+	// The grants are needed also with the feature off: a login asks nothing of
+	// the tables, but a removal does and is undone without them.
+	store.Sealer = nil
+	id, _ = h.member("Synthetic Second", h.role("Synthetic second reader", string(domain.AuditRead)))
+	if _, err := fixture.Admin.Exec(ctx, "REVOKE ALL ON admin_second_factors, admin_recovery_codes FROM "+role); err != nil {
+		t.Fatal(err)
+	}
+	h.owner = h.login(key)
+	if _, err := h.service.SetMemberState(ctx, h.own("remove"), id, domain.MemberRemoved); !errors.Is(err, domain.ErrUnavailable) || h.find(id).State != domain.MemberActive {
+		t.Fatalf("removal without the grants: %v, state %s", err, h.find(id).State)
+	}
 }
 
 // B-BR-BO-60..65 and 67: what the login itself does.

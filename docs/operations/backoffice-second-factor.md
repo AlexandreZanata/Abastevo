@@ -138,7 +138,8 @@ kubectl -n abastevo-temp rollout restart deploy/abastevo-temp-api
 ```
 
 Enrolments stay in the database: putting the same key back asks for codes
-again. Migration `000490` only adds two tables and stays.
+again. Migration `000490` only adds two tables and stays, with its grants:
+removing a person deletes from them also without the key.
 
 ## The server key was lost or replaced
 

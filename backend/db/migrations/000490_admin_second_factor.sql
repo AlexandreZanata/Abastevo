@@ -1,8 +1,10 @@
 -- 000490: optional one-time code of the backoffice (B-BR-BO-60..68). One row
 -- per person who started an enrolment; no member means the owner. The secret is
 -- sealed with a key that only the server configuration holds, and recovery
--- codes are stored only as SHA-256 of 80 random bits. Additive: nothing reads
--- these tables unless the key is configured.
+-- codes are stored only as SHA-256 of 80 random bits. Additive. Without the key
+-- no login reads these tables, but removing a person and the operator's reset
+-- still delete from them: the tables and their grants must exist before the
+-- release that uses them.
 CREATE TABLE admin_second_factors (
     id UUID PRIMARY KEY,
     member_id UUID REFERENCES backoffice_members (id),
