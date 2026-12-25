@@ -7,9 +7,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/application"
@@ -342,5 +344,37 @@ func TestPGPagePositionMustNameAnIdentifier(t *testing.T) {
 	}
 	if _, err := svc.ListReplies(ctx, testUUID(1), position, 2); !errors.Is(err, domain.ErrTargetInvalid) {
 		t.Errorf("replies: want target-invalid, got %v", err)
+	}
+}
+
+// The answer of an edit belongs to the edit itself: a database that fails right
+// after the commit does not turn a saved text into a missing comment.
+func TestPGEditAnswersWithoutASecondRead(t *testing.T) {
+	svc, pool, station, author, _ := commentSetupPool(t)
+	ctx := context.Background()
+	rec, err := svc.SubmitComment(ctx, author, station, "GASOLINE_REGULAR", "Before")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := pool.Config()
+	var acquired atomic.Int32
+	config.PrepareConn = func(context.Context, *pgx.Conn) (bool, error) {
+		if acquired.Add(1) > 1 {
+			return true, errors.New("connection refused")
+		}
+		return true, nil
+	}
+	single, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer single.Close()
+	got, err := NewPGStore(single).EditComment(ctx, rec.ID, author, "After", 5, 1, svc.Clock.NowUnix())
+	if err != nil || got.Text != "After" || got.Revision != 2 || got.Visibility != domain.VisibilityVisible {
+		t.Errorf("edit answered %+v, %v", got, err)
+	}
+	stored, _, err := svc.Comments.GetComment(ctx, rec.ID)
+	if err != nil || stored != got {
+		t.Errorf("stored %+v (%v), answered %+v", stored, err, got)
 	}
 }

@@ -427,16 +427,16 @@ func (s *PGStore) GetComment(ctx context.Context, id string) (domain.StoredComme
 		}
 		return domain.StoredComment{}, false, err
 	}
-	parent := ""
-	if row.ParentID.Valid {
-		parent = uuidString(row.ParentID)
-	}
+	return toComment(row), true, nil
+}
+
+func toComment(row feedback.GetCommentRow) domain.StoredComment {
 	return domain.StoredComment{
 		ID:         uuidString(row.ID),
 		AccountID:  uuidString(row.AccountID),
 		StationID:  uuidString(row.StationID),
 		Product:    row.Product,
-		ParentID:   parent,
+		ParentID:   uuidString(row.ParentID),
 		Depth:      int(row.Depth),
 		Text:       row.Text,
 		Revision:   int(row.Revision),
@@ -444,7 +444,7 @@ func (s *PGStore) GetComment(ctx context.Context, id string) (domain.StoredComme
 		UpdatedAt:  unix(row.UpdatedAt),
 		DeletedAt:  unix(row.DeletedAt),
 		Visibility: row.Visibility,
-	}, true, nil
+	}
 }
 
 // FlagComment marks a reported comment flagged, once.
@@ -561,15 +561,13 @@ func (s *PGStore) EditComment(ctx context.Context, id, accountID, text string, s
 	if n == 0 {
 		return domain.StoredComment{}, domain.ErrStaleRevision
 	}
-	if err := tx.Commit(ctx); err != nil {
+	// Read before the commit: after it, no failure can hide a saved edit.
+	updated, err := q.GetComment(ctx, uid)
+	if err != nil {
 		return domain.StoredComment{}, err
 	}
-	updated, found, err := s.GetComment(ctx, id)
-	if err != nil || !found {
-		return domain.StoredComment{}, domain.ErrCommentNotFound
-	}
 	_ = scalars
-	return updated, nil
+	return toComment(updated), tx.Commit(ctx)
 }
 
 // DeleteComment tombstones an owned live comment.
