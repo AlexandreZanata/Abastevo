@@ -24,3 +24,14 @@ func TestAdminSecondFactorNeedsItsKey(t *testing.T) {
 		}
 	}
 }
+
+// A standby can be some minutes old, so the state of a factor is never read
+// from one (B-BR-BO-61).
+func TestSecondFactorStaysOnThePrimary(t *testing.T) {
+	list := loadSplitReads(t)
+	for _, path := range []string{"/v1/admin/session", "/v1/admin/second-factor"} {
+		if list.splits(path) {
+			t.Errorf("%s could be answered by a standby", path)
+		}
+	}
+}
