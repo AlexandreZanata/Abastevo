@@ -45,6 +45,7 @@ Exercising your rights with the controller is free. You will receive instruction
 - **Associated personal data.** Where applicable, we delete or anonymize personal data, including links to contributions and personal data in the content. This is more than a temporary account lock.
 - **Evidence photos.** These are temporary evidence, with an operational access window of up to 24 hours from first receipt. The 24-hour rule does not apply to every app file.
 - **Abastevo Coins.** The balance, the entries, the visits, the membership and the Premium time exchanged for coins are erased with the account. They cannot be recovered.
+- **Help reports.** The reports, messages and attachments are erased with the account. They cannot be recovered.
 - **Public history.** Effectively anonymous prices and statistics may remain. Public-source and legally retained information are treated separately.
 - **Security, documents and legal duties.** Records strictly necessary to prevent fraud, defend rights or comply with law may be retained. We explain their category, purpose and applicable period or criterion.
 - **Backups and other devices.** Deletion of restricted copies follows the retention and recovery cycle without putting deleted data back into use. Files you exported and powered-off devices depend on local controls or the destination where the copy resides.
