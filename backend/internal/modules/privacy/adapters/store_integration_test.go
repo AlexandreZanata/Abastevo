@@ -318,13 +318,17 @@ func TestNoDestructiveSQLPaths(t *testing.T) {
 	}
 	upper := strings.ToUpper(string(raw))
 	// The only mutating paths are the three guarded forward transitions
-	// (REQUESTED to READY/FAILED plus deletion receipts) and the two
-	// retention/archive purges; zero row removal, no unguarded UPDATE.
-	if got := strings.Count(upper, "UPDATE PRIVACY_REQUESTS"); got != 5 {
+	// (REQUESTED to READY/FAILED plus deletion receipts), the two
+	// retention/archive purges and the unlinking of old deletion receipts;
+	// zero row removal, no unguarded UPDATE.
+	if got := strings.Count(upper, "UPDATE PRIVACY_REQUESTS"); got != 6 {
 		t.Errorf("privacy.sql has %d UPDATEs, want exactly the guarded transitions plus the purges", got)
 	}
 	if strings.Count(upper, "STATUS = 'REQUESTED'") != 2 || !strings.Contains(upper, "WHERE ID = @ID AND STATUS IN ('REQUESTED', 'FAILED', 'READY') AND TYPE = 'DELETION'") {
 		t.Error("guarded transitions lost their state guard")
+	}
+	if strings.Count(upper, "WHERE TYPE = 'DELETION' AND STATUS = 'READY' AND COMPLETED_AT < @BEFORE::TIMESTAMPTZ\n  AND CONTRIBUTOR_ID = ANY(@CONTRIBUTOR_IDS::TEXT[])") != 1 {
+		t.Error("only completed deletion receipts past the cutoff may lose their identity")
 	}
 	if got := strings.Count(upper, "DELETE FROM PRIVACY_"); got != 1 {
 		t.Errorf("privacy.sql has %d DELETEs, want exactly the ledger-horizon purge", got)

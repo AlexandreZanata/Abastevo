@@ -71,6 +71,11 @@ its live copy instead: it lacks moments, a backup lacks up to a day.
   private payload, links, keys, sessions, objects, trust views and
   export bytes go. A block stays under the anonymized reference, so the
   prices of a blocked contributor never weigh again.
+- Which account used an erased identity goes 35 days after the erasure, when
+  no backup taken before it is left
+  ([retention](../security/retention.md#history-of-erased-identities)). A
+  restored backup brings the history back for the erasures it still knows; the
+  daily job removes it again.
 - A failed replay blocks traffic: fix the scope error, re-run
   `privacy replay` (convergent), and only then proceed. Never bypass
   with manual SQL edits.

@@ -498,6 +498,60 @@ func (q *Queries) DecideSuggestion(ctx context.Context, arg DecideSuggestionPara
 	return result.RowsAffected(), nil
 }
 
+const eraseAccountCorrections = `-- name: EraseAccountCorrections :execrows
+UPDATE station_corrections
+SET status = CASE WHEN status IN ('pending', 'auto_verified') THEN 'cancelled' ELSE status END,
+    decided_at = COALESCE(decided_at, now()), updated_at = now(),
+    proposed_value = CASE WHEN status = 'accepted' THEN proposed_value ELSE '{}'::jsonb END,
+    note = '', evidence_ref = '', proximity_bucket = '',
+    account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_corrections own WHERE own.account_id = $1
+    ORDER BY own.id LIMIT $2
+)
+`
+
+type EraseAccountCorrectionsParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	BatchSize int32       `json:"batch_size"`
+}
+
+// As EraseAccountSuggestions. An accepted value stays: station facts and the
+// charging links read it.
+func (q *Queries) EraseAccountCorrections(ctx context.Context, arg EraseAccountCorrectionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAccountCorrections, arg.AccountID, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const eraseAccountSuggestions = `-- name: EraseAccountSuggestions :execrows
+UPDATE station_suggestions
+SET state = CASE WHEN state = 'pending' THEN 'cancelled' ELSE state END,
+    proposal = CASE WHEN state = 'approved' THEN proposal - 'EvidenceRef' ELSE '{}'::jsonb END,
+    evidence_ref = '', account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_suggestions own WHERE own.account_id = $1
+    ORDER BY own.id LIMIT $2
+)
+`
+
+type EraseAccountSuggestionsParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	BatchSize int32       `json:"batch_size"`
+}
+
+// The deletion of the account closes what it suggested, takes its name off and
+// empties what review did not approve. The rows stay: decisions reference them.
+func (q *Queries) EraseAccountSuggestions(ctx context.Context, arg EraseAccountSuggestionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAccountSuggestions, arg.AccountID, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const findOfficialAssertion = `-- name: FindOfficialAssertion :one
 SELECT a.source, a.source_key, COALESCE(a.source_display_name,a.display_name)::text AS display_name, a.municipality_code, a.state,
     a.auth_state, a.eligibility, r.finished_at AS run_finished_at

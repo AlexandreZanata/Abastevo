@@ -178,6 +178,18 @@ WHERE state = 'pending' AND COALESCE(proposal->>'kind', '') = ''
 ORDER BY created_at ASC
 LIMIT @page_limit::int;
 
+-- The deletion of the account closes what it suggested, takes its name off and
+-- empties what review did not approve. The rows stay: decisions reference them.
+-- name: EraseAccountSuggestions :execrows
+UPDATE station_suggestions
+SET state = CASE WHEN state = 'pending' THEN 'cancelled' ELSE state END,
+    proposal = CASE WHEN state = 'approved' THEN proposal - 'EvidenceRef' ELSE '{}'::jsonb END,
+    evidence_ref = '', account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_suggestions own WHERE own.account_id = @account_id
+    ORDER BY own.id LIMIT @batch_size
+);
+
 -- name: BindPreparedManifest :one
 UPDATE registry_source_runs SET prepared_manifest_sha256 = @manifest_sha256
 WHERE id = @id AND checksum = @checksum
@@ -404,3 +416,17 @@ VALUES (
 )
 RETURNING id, correction_id, decision, reason, decider_kind, decider_id,
     evidence, decided_at;
+
+-- As EraseAccountSuggestions. An accepted value stays: station facts and the
+-- charging links read it.
+-- name: EraseAccountCorrections :execrows
+UPDATE station_corrections
+SET status = CASE WHEN status IN ('pending', 'auto_verified') THEN 'cancelled' ELSE status END,
+    decided_at = COALESCE(decided_at, now()), updated_at = now(),
+    proposed_value = CASE WHEN status = 'accepted' THEN proposed_value ELSE '{}'::jsonb END,
+    note = '', evidence_ref = '', proximity_bucket = '',
+    account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_corrections own WHERE own.account_id = @account_id
+    ORDER BY own.id LIMIT @batch_size
+);

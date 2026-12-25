@@ -401,6 +401,7 @@ sql:
       - db/migrations/000060_account_refresh_history.sql
       - db/migrations/000062_account_admission_events.sql
       - db/migrations/000063_account_erasure_recovery.sql
+      - db/migrations/000080_cloud_devices.sql
       - db/migrations/000301_account_provider_grants.sql
       - db/migrations/000302_account_recovery_profile.sql
       - db/migrations/000304_account_session_purpose.sql

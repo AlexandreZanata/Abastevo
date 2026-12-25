@@ -126,8 +126,9 @@ func workerLogin(t *testing.T, pool *pgxpool.Pool) string {
 	return parsed.String()
 }
 
-// startWorker runs the real worker process (run()) and returns its log.
-func startWorker(t *testing.T, dsn string) func() []byte {
+// startWorker runs the real worker process (run()) and returns its log. env adds
+// test-only variables, which TestWorkerHelperProcess reads.
+func startWorker(t *testing.T, dsn string, env ...string) func() []byte {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestWorkerHelperProcess$")
 	for _, item := range os.Environ() {
@@ -137,6 +138,7 @@ func startWorker(t *testing.T, dsn string) func() []byte {
 	}
 	cmd.Env = append(cmd.Env, "ANPFUEL_WORKER_HELPER=1", "ANPFUEL_ENV=development", "ANPFUEL_ANP_DISCOVERY_ENABLED=false",
 		"ANPFUEL_DATABASE_URL="+dsn, "ANPFUEL_METRICS_ADDR=", "ANPFUEL_CANONICAL_HOST=test.invalid", "ANPFUEL_CURSOR_SECRET="+strings.Repeat("synthetic", 8))
+	cmd.Env = append(cmd.Env, env...)
 	path := filepath.Join(t.TempDir(), "worker.log")
 	log, err := os.Create(path)
 	if err != nil {

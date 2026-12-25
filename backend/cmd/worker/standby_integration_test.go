@@ -27,6 +27,12 @@ func TestWorkerHelperProcess(t *testing.T) {
 		return
 	}
 	standbyWait = 200 * time.Millisecond
+	if since := os.Getenv("ANPFUEL_WORKER_ACCOUNT_RETENTION_SINCE"); since != "" {
+		var err error
+		if accountRetentionSince, err = time.Parse(time.RFC3339, since); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := run(); err != nil && !strings.Contains(err.Error(), "context canceled") {
 		t.Fatal(err)
 	}

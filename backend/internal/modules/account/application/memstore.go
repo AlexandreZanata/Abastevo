@@ -176,13 +176,13 @@ func (m *MemStore) PurgeExpiredCodes(_ context.Context, beforeUnix int64) (int, 
 
 // PurgeExpiredFamilies deletes absolutely-expired families older than
 // beforeUnix and reports the removed rows (SEC01-C bounded
-// retention). Revoked-but-unexpired families stay for reuse defense.
+// retention). Revoked families stay.
 func (m *MemStore) PurgeExpiredFamilies(_ context.Context, beforeUnix int64) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	purged := 0
 	for id, fam := range m.families {
-		if fam.IssuedAt < beforeUnix && domain.RefreshExpired(fam.IssuedAt, beforeUnix) {
+		if fam.RevokedAt == 0 && fam.IssuedAt < beforeUnix && domain.RefreshExpired(fam.IssuedAt, beforeUnix) {
 			delete(m.families, id)
 			purged++
 		}

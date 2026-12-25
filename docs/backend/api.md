@@ -89,6 +89,10 @@ The email-code proof errors are 401 `account.code-unknown`,
 lifetime. The request purpose and locale only change the message. Wrong
 recovery codes return `account.code-unknown` for both bound and unbound addresses.
 
+A session family that is no longer kept answers 401 `account.session-expired`, as
+an expired one does: the app then signs in again with the account key saved on the
+device. `account.session-revoked` and `account.account-deleted` stay final.
+
 A failure no rule names (database, commit, provider) is 503 `account.unavailable`
 on every account route, and 503 on the private Revendas, Pauta and developer
 routes. 401 always means that the proof itself was refused, so a client may end

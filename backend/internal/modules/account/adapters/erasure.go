@@ -127,3 +127,42 @@ func (s *PGStore) OpenErasureRequests(ctx context.Context, ruleSince time.Time) 
 	}
 	return int(row.OpenRequests), int(row.BeforeRule), row.Oldest.Time, nil
 }
+
+// ForgetErasedIdentities removes the history of which account used the given
+// erased identities and answers those it settled: an identity with a deletion
+// still open, or ended at or after before, keeps all of its history. The caller
+// answers for the erasure of each identity, whose holders the account export
+// tells apart by this history while it is in use (B-BR-EXP-08).
+func (s *PGStore) ForgetErasedIdentities(ctx context.Context, contributorIDs []string, before time.Time, batch int32) (settled []string, removed int64, err error) {
+	if batch < 1 {
+		return nil, 0, errors.New("account: invalid purge batch")
+	}
+	q, cutoff := account.New(s.pool), stamp(before.Unix())
+	settled, err = q.SettledErasedIdentities(ctx, account.SettledErasedIdentitiesParams{ContributorIds: contributorIDs, Before: cutoff})
+	if err != nil || len(settled) == 0 {
+		return nil, 0, err
+	}
+	for {
+		n, err := q.PurgeBindingHistory(ctx, account.PurgeBindingHistoryParams{ContributorIds: settled, BatchSize: batch})
+		if err != nil {
+			return nil, removed, err
+		}
+		if removed += n; n < int64(batch) {
+			break
+		}
+	}
+	n, err := q.PurgeErasureIntents(ctx, account.PurgeErasureIntentsParams{ContributorIds: settled, Before: cutoff})
+	if err != nil {
+		return nil, removed, err
+	}
+	return settled, removed + n, nil
+}
+
+// PurgeErasureRequests removes at most batch account deletions that ended since
+// the rule and before the cutoff and have no identity left to forget. It
+// reports how many and when the oldest of them ended.
+func (s *PGStore) PurgeErasureRequests(ctx context.Context, ruleSince, before time.Time, batch int) (int64, time.Time, error) {
+	row, err := account.New(s.pool).PurgeErasureRequests(ctx, account.PurgeErasureRequestsParams{
+		RuleSince: stamp(ruleSince.Unix()), Before: stamp(before.Unix()), BatchSize: int32(batch)})
+	return row.Purged, row.Oldest.Time, err
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbprivacy "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/privacy"
+	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 )
 
@@ -411,4 +412,28 @@ func (s *Store) FindDeletion(ctx context.Context, contributorID, submissionID st
 	}
 	req, err := s.Get(ctx, uuidString(row.ID))
 	return req, err == nil, err
+}
+
+// ErasedIdentities pages, by identity, those whose every deletion ended since
+// the rule and before the cutoff. An empty after starts at the first one.
+func (s *Store) ErasedIdentities(ctx context.Context, ruleSince, before time.Time, after string, limit int) ([]privacyapp.ErasedIdentity, error) {
+	rows, err := dbprivacy.New(s.pool).ErasedIdentities(ctx, dbprivacy.ErasedIdentitiesParams{
+		After: after, RuleSince: pgTime(ruleSince), Before: pgTime(before), PageSize: int32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]privacyapp.ErasedIdentity, len(rows))
+	for i, row := range rows {
+		out[i] = privacyapp.ErasedIdentity{ContributorID: row.ContributorID, ErasedAt: row.ErasedAt.Time}
+	}
+	return out, nil
+}
+
+// UnlinkDeletionRequests takes these identities out of the receipts of their
+// deletions that ended before the cutoff. The receipts stay.
+func (s *Store) UnlinkDeletionRequests(ctx context.Context, contributorIDs []string, before time.Time) (int64, error) {
+	return dbprivacy.New(s.pool).UnlinkDeletionRequests(ctx, dbprivacy.UnlinkDeletionRequestsParams{
+		ContributorIds: contributorIDs, Before: pgTime(before),
+	})
 }

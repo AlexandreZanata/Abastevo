@@ -59,6 +59,11 @@ policy](privacy-policy.md) for the wider Android inventory.
 | SMTP message address and verification code | Deliver the account's verification or recovery message | Code valid for 10 minutes; delivery retention governed by the mail provider | SMTP provider and recipient | Verifier purged by the account job at the 24-hour expiry grace cutoff; no message payload retained by Abastevo |
 | Google issuer and subject | Sign-in and explicit account linking | While linked | Account backend | Unlink/delete; verified authoritative email follows the recovery-address row |
 | Recovery and recovery-email audit | Account security and accountability | 180 days | Restricted backend operations | Minute account sweeper; only ID, account ID, action and timestamp |
+| Sessions: salted token hashes and times | Keep the person signed in | 30 days, then 7 days; a revoked one, or one that a cloud device names, has no fixed period | Server only | Daily retention; the deletion of the account revokes them |
+| Consumed sign-in nonces (Google, Apple) | Refuse a sign-in token used before | 7 days after use | Server only | Daily retention |
+| Which account used which contributor identity, and when | Keep the prices of an earlier holder out of a later holder's export | While the identity lives; 35 days after its erasure | Account export of that account; restricted operators | Daily retention, 35 days after the identity is erased |
+| Account deletion queue and deletion receipts | Finish and prove the deletion | 35 days after it is complete; then only the receipt, naming nobody | Restricted operators | Daily retention |
+| Station suggestions and corrections: proposal, note, evidence reference | Improve the station catalog | While the account lives | Owner and reviewers; an accepted fact is public without its author | With the account: open ones close, note, evidence reference and what was not accepted are emptied, and the account is taken off |
 | Sign in with Apple grant (sealed refresh token) | Revoke the app's Apple authorization when the account is deleted (App Store 5.1.1(v)) | While the account lives; after deletion until Apple accepts the revocation, at most 30 days | Server only; AES-256-GCM, key outside the database | Moved to the revocation queue with the deletion; row deleted on revocation or at 30 days |
 | Abastevo Coins membership, balance and ledger ([program](../product/community/coins.md)) | Run the program the driver joined | While the account lives, also after leaving | Owner; `coins.manage` reads the balance, counts and suspension of one account | Erased by the deletion transaction (`coin_erase_deleted_owner`, `premium_coin_erase_deleted_owner`) |
 | Coins installation digest (SHA-256 of a random identifier) | One account per installation | While the account lives | Server only; never exported | Erased with the account |
@@ -83,7 +88,8 @@ policy](privacy-policy.md) for the wider Android inventory.
 
 - `evidence-sweep-every-minute`: quarantine/final/orphan/hash lifecycle.
 - `privacy-retention-daily`: challenges, idempotency, closed
-  moderation cases, expired export bytes, aged-out ledger rows, plus
+  moderation cases, expired export bytes, aged-out ledger rows, expired
+  sessions, consumed sign-in nonces and the history of erased identities, plus
   per-category overdue metrics in the structured log.
 - `helpdesk-sweep-every-five-minutes`: closes quiet help reports and removes
   expired attachments, report text, computer codes and sessions.

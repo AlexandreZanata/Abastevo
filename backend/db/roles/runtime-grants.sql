@@ -2,17 +2,17 @@
 -- Schema version: 000461.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE ON TABLE public.account_binding_audit TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_contributor_bindings TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_email_codes TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_intents TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_requests TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_erasure_intents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_erasure_requests TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_chunks TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_requests TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_admission_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_credentials TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_notifications TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.account_oidc_nonces TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE ON TABLE public.account_oidc_nonces TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_provider_grants TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_provider_links TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_provider_revocations TO :"runtime_role";

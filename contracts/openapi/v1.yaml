@@ -9876,7 +9876,9 @@ paths:
       description: >
         Mint fresh tokens; presenting a superseded token revokes the
         whole family before refusing. A company_web family never
-        refreshes and refuses like an invalid token.
+        refreshes and refuses like an invalid token. A family that is no
+        longer kept answers 401 `account.session-expired`, as an expired
+        one does.
       requestBody:
         required: true
         description: Live family plus its current refresh token.

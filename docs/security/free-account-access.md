@@ -266,7 +266,9 @@ never to make a failing test pass. Executable mirror:
   per IPv6 /48) per clock hour, spent before the national budgets of 1,000
   creations and 200 codes (defaults) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
-  30-day ceiling; refresh reuse revokes the whole family.
+  30-day ceiling; refresh reuse revokes the whole family. A family that is
+  no longer kept answers as an expired one, never as a wrong credential,
+  because on that answer an app discards the account key it saved.
 - Session budget (A04): at most 10 live families per account; a new login
   over the budget gets 429 `account.session-budget-exhausted`. A
   `standard` family counts until revocation or absolute expiry.
@@ -291,8 +293,11 @@ never to make a failing test pass. Executable mirror:
   fresh device-key proof together; public reads stay anonymous.
 - Inventory/retention: account row, provider links, sealed Apple grants
   (dropped ≤30d after deletion), code verifiers (purged
-  ≤24h after expiry), sessions (purged ≤7d after absolute expiry),
-  public display name and masked verified address hint (cleared on
+  ≤24h after expiry), sessions (purged by the first daily run 7d after
+  absolute expiry; a revoked one, and one that a cloud device names, stays),
+  consumed sign-in nonces (7d), which account used which contributor
+  identity (while the identity lives; 35d after its erasure), public
+  display name and masked verified address hint (cleared on
   deletion), recovery audit (180d). SMTP processes the address and code
   for delivery only. Provider-side delivery retention depends on the SMTP
   operator. Erasure cascades to keys, social
@@ -347,7 +352,11 @@ The signed contributor export of BUC-007
   (unbind or account deletion), and never earlier than one second after that
   account's last entry, because the audit holds whole seconds. Where an earlier
   holder has no recorded release, only what arrived since this account's latest
-  bind is certain. Such an identity shows neither its first day nor its trust.
+  bind is certain. Such an identity shows neither its first day nor its trust,
+  and an erased one shows neither, whoever held it. The history that tells the
+  holders apart therefore has no age limit while the identity is in use; it is
+  removed 35 days after the identity is erased
+  ([retention](retention.md#history-of-erased-identities)).
   What it sent between two holders is in nobody's document. If no other account
   ever held the identity, what it sent before the first bind counts as this
   account's.

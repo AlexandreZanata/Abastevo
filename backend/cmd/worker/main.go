@@ -450,6 +450,15 @@ func run() error {
 				return err
 			}
 
+			// B-BR-COR-07: suggestions and corrections of stations.
+			intakeDone, intakeErr := directoryadapters.EraseAccountBatch(ctx, raw, id, 500)
+			if intakeErr != nil {
+				return intakeErr
+			}
+			if !intakeDone {
+				return accountapp.ErrErasurePending
+			}
+
 			// B-BR-NOTIF-02: the account notification inbox.
 			notificationsDone, notificationsErr := notificationsStore.EraseAccountBatch(ctx, id, 500)
 			if notificationsErr != nil {
@@ -535,6 +544,7 @@ func run() error {
 		}},
 	}
 	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
+	retentionPurges = append(retentionPurges, accountPurges(accountStore, accountadapters.NewPGNonces(raw), privacyStore)...)
 	// resolvePhoto verifies one evidence object for both consumers:
 	// the signals loader counts independent duplicates, the recompute
 	// loader binds validated bytes with proximity. Absent or

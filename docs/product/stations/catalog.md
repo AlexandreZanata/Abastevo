@@ -114,7 +114,8 @@ their own validators land.
   corresponding official tier, never `reviewed`.
 - **COR-06 — Status lifecycle.** Frozen values are `pending`, `auto_verified`,
   `accepted`, `rejected`, `expired`, `cancelled`, `superseded` and `frozen`.
-  Only `pending`/`auto_verified` are open; `cancelled` is owner-only;
+  Only `pending`/`auto_verified` are open; `cancelled` is owner-only, by hand
+  or by deleting the account;
   `expired` follows the evidence/policy window; a newer accepted correction
   supersedes an older open one for the same station+field; `frozen` is a review
   hold for flip-flopping. Every transition is audited. A decision after a
@@ -123,11 +124,13 @@ their own validators land.
 - **COR-07 — Privacy, retention and erasure.** Owner reads are private and
   never list who suggested what to the public. Evidence follows the existing
   24-hour private-media rules and EXIF stripping; expired evidence cannot be
-  re-linked to extend retention. Account erasure deletes or anonymizes
-  correction rows according to P13, while retaining the minimal audited
-  decision metadata required by the moderation policy. No personal name, CPF,
-  personal phone/e-mail or precise contributor GPS enters Git, logs or public
-  APIs.
+  re-linked to extend retention. Account erasure closes the open corrections
+  and suggestions of the account, takes the account and its submission ID off
+  every one and empties the note, the evidence reference, the proximity band
+  and each value that review did not accept. The rows, their decisions and an
+  accepted value stay, because station facts and charging links read them. No
+  personal name, CPF, personal phone/e-mail or precise contributor GPS enters
+  Git, logs or public APIs.
 - **COR-08 — Abuse and audit.** Per-account/day and per-device/network controls
   bound flooding; a bounded per-station queue and a 30-day cooldown per
   station+field after a decision apply unless new evidence arrives.

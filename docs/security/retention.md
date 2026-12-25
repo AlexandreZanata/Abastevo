@@ -11,7 +11,7 @@ periods.
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
 | `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
-| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), observation-age metric |
+| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
 | `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
 
@@ -53,6 +53,32 @@ Cleanup starts 22 h after reception and runs every minute. New photos stop
 15 min, when the last pass failed, or when no pass succeeded for three minutes.
 A running pass keeps the answer of the healthy pass before it. The 24 h promise
 and its audit do not depend on these limits.
+
+## History of erased identities
+
+Which account used which contributor identity is kept while the identity lives,
+whatever its age. The account export needs it: without it a later holder of the
+identity would receive the prices of an earlier one (B-BR-EXP-08). It must never
+be purged by age.
+
+`erased-identities` and `account-erasure-requests`, in the daily job, end it 35
+days (one backup horizon) after the erasure:
+
+- An identity is due when every deletion request for it is complete and the last
+  one ended more than 35 days ago. A failed, open or recent one keeps everything.
+- Its binding history and its completed erasure intents are deleted. Then its
+  deletion requests lose the identity, the attribution token and the submission
+  ID, which names the account; the receipt itself stays under its own ID.
+- The request of an account deletion goes 35 days after it was completed, once no
+  intent of it is left. The daily survivor count reports
+  `completed_since_rule` only while the request is kept.
+
+The rules start on the date in `accountRetentionSince`
+([`account_retention.go`](../../backend/cmd/worker/account_retention.go)), which
+must be later than the release that brings them. An erasure completed before it is
+left as it is: what an earlier release left behind can only be found through this
+history, and cleaning it needs the owner's confirmation. Expired sessions also wait
+for that date, so the API that answers for a removed session is live first.
 
 ## Powered-off devices (frozen limitation, M05)
 
@@ -111,6 +137,13 @@ counts, timestamps and failure flags without account or address identifiers.
   The recovery audit ages out at its own cutoff. At the maximum configured
   email issuance rate of 2,000 codes per hour, minute batches have capacity
   for 30,000 audit rows per hour.
+- Sessions (`account-sessions`): families that expired without being revoked
+  leave 7 days after their 30-day ceiling, with their refresh history, from
+  the start date below on. A revoked family, which includes every family of a
+  deleted account, stays: its row is what tells an app that still holds it to
+  end the session for good. A family that a cloud device names stays with the
+  device.
+- Sign-in nonces (`account-oidc-nonces`): 7 days after their use.
 - Documents of station requests: private PDFs under `claims/`, deleted 24 h
   after they arrive or as soon as the account is deleted (B-BR-BO-38). The
   record keeps the digest and the decision, never the bytes. A document that

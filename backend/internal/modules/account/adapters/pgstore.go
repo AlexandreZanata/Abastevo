@@ -202,14 +202,25 @@ func (s *PGStore) PurgeExpiredCodes(ctx context.Context, beforeUnix int64) (int,
 	return int(n), nil
 }
 
-// PurgeExpiredFamilies deletes absolutely-expired families older than
-// beforeUnix (SEC01-C bounded retention).
+// PurgeExpiredFamilies deletes at most 500 families issued before
+// beforeUnix, oldest first, with their refresh history (SEC01-C bounded
+// retention). A revoked family and one that a cloud device still names stay.
 func (s *PGStore) PurgeExpiredFamilies(ctx context.Context, beforeUnix int64) (int, error) {
 	n, err := account.New(s.pool).PurgeExpiredFamilies(ctx, stamp(beforeUnix))
 	if err != nil {
 		return 0, err
 	}
 	return int(n), nil
+}
+
+// OldestExpiredFamily is when the oldest family that PurgeExpiredFamilies
+// would delete was issued, or the zero time.
+func (s *PGStore) OldestExpiredFamily(ctx context.Context, beforeUnix int64) (time.Time, error) {
+	oldest, err := account.New(s.pool).OldestExpiredFamily(ctx, stamp(beforeUnix))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	return oldest.Time, err
 }
 
 // DeleteCode compensates one issued code by ID (SEC01-D quota
