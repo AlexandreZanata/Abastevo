@@ -60,3 +60,60 @@ func TestPurgeClosedCases(t *testing.T) {
 		t.Errorf("second purge = %d/%d %v %v", cases, actions, oldest, err)
 	}
 }
+
+// A case never outlives its audit rows: one that another session holds keeps
+// them and waits, and the rest of the batch still goes.
+func TestPurgeClosedCasesKeepsCaseAndAuditTogether(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cutoff := time.Now().Add(-365 * 24 * time.Hour)
+	// Seven cases opened at the same instant, two audit rows each.
+	if _, err := pool.Exec(ctx, `WITH due AS (
+		INSERT INTO moderation_cases (id, target_type, target_id, status, priority, reason, opened_at, policy_version)
+		SELECT gen_random_uuid(), 'OBSERVATION', gen_random_uuid(), 'RESOLVED', 'P2', 'r', $1, 'moderation-v1' FROM generate_series(1, 7)
+		RETURNING id)
+		INSERT INTO moderation_actions (id, case_id, actor_id, action, reason, occurred_at, policy_version)
+		SELECT gen_random_uuid(), id, 'op-7', 'RESOLVE', 'r', $1, 'moderation-v1' FROM due, generate_series(1, 2)`,
+		cutoff.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(context.Background()) }()
+	var held string
+	if err := holder.QueryRow(ctx, `SELECT id::text FROM moderation_cases ORDER BY id LIMIT 1 FOR UPDATE`).Scan(&held); err != nil {
+		t.Fatal(err)
+	}
+	purge := func(wantCases, wantActions int64) {
+		t.Helper()
+		limited, stop := context.WithTimeout(ctx, 3*time.Second)
+		defer stop()
+		cases, actions, _, err := s.PurgeClosedCases(limited, cutoff, 2)
+		if err != nil || cases != wantCases || actions != wantActions {
+			t.Errorf("purge = %d cases, %d actions, %v; want %d and %d", cases, actions, err, wantCases, wantActions)
+		}
+	}
+	left := func() (cases, heldActions, actions int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM moderation_cases),
+			(SELECT count(*) FROM moderation_actions WHERE case_id = $1::uuid), (SELECT count(*) FROM moderation_actions)`, held).
+			Scan(&cases, &heldActions, &actions); err != nil {
+			t.Fatal(err)
+		}
+		return cases, heldActions, actions
+	}
+	purge(6, 12)
+	if cases, heldActions, actions := left(); cases != 1 || heldActions != 2 || actions != 2 {
+		t.Errorf("left %d cases and %d actions, %d of the held case; want 1, 2 and 2", cases, actions, heldActions)
+	}
+	if err := holder.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	purge(1, 2)
+	if cases, _, actions := left(); cases != 0 || actions != 0 {
+		t.Errorf("left %d cases and %d actions after the last run", cases, actions)
+	}
+}

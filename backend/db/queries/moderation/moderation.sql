@@ -79,20 +79,17 @@ WHERE status IN ('RESOLVED', 'REJECTED') AND opened_at < @cutoff
 ORDER BY opened_at ASC
 LIMIT 1;
 
--- name: PurgeClosedCaseActions :execrows
-DELETE FROM moderation_actions
-WHERE case_id IN (
-    SELECT old.id FROM moderation_cases AS old
-    WHERE old.status IN ('RESOLVED', 'REJECTED') AND old.opened_at < @cutoff
-    ORDER BY old.opened_at ASC
-    LIMIT @batch
-);
+-- One batch: these cases, their audit rows and the cases themselves leave in
+-- one transaction. A case in use by another session waits for the next run.
+-- name: LockDueClosedCases :many
+SELECT id FROM moderation_cases
+WHERE status IN ('RESOLVED', 'REJECTED') AND opened_at < @cutoff
+ORDER BY opened_at, id
+LIMIT @batch
+FOR UPDATE SKIP LOCKED;
 
--- name: PurgeClosedCases :execrows
-DELETE FROM moderation_cases AS gone
-WHERE gone.id IN (
-    SELECT old.id FROM moderation_cases AS old
-    WHERE old.status IN ('RESOLVED', 'REJECTED') AND old.opened_at < @cutoff
-    ORDER BY old.opened_at ASC
-    LIMIT @batch
-);
+-- name: PurgeCaseActions :execrows
+DELETE FROM moderation_actions WHERE case_id = ANY(@case_ids::uuid[]);
+
+-- name: PurgeCases :execrows
+DELETE FROM moderation_cases WHERE id = ANY(@case_ids::uuid[]);

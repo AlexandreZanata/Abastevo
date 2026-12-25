@@ -129,11 +129,12 @@ func (s *Store) ListActions(ctx context.Context, caseID string) ([]domain.Action
 }
 
 // PurgeClosedCases deletes long-closed cases with their audit rows in
-// bounded batches (P07-T05 retention): audit rows go before their
-// cases, oldest first, and the run reports the total plus the oldest
-// closure observed before purging (zero time when nothing was due).
-// Only RESOLVED/REJECTED cases older than the cutoff go; open and
-// triaged cases are never touched.
+// bounded batches (P07-T05 retention), oldest first. A case and its
+// audit rows go in one transaction, so neither is ever left without the
+// other; a case locked by another session waits for the next run. The
+// run reports the total plus the oldest closure observed before purging
+// (zero time when nothing was due). Only RESOLVED/REJECTED cases older
+// than the cutoff go; open and triaged cases are never touched.
 func (s *Store) PurgeClosedCases(ctx context.Context, cutoff time.Time, batch int32) (cases, actions int64, oldest time.Time, err error) {
 	q := dbmoderation.New(s.pool)
 	ts, oerr := q.OldestClosedCase(ctx, pgTime(cutoff))
@@ -142,20 +143,22 @@ func (s *Store) PurgeClosedCases(ctx context.Context, cutoff time.Time, batch in
 	}
 	oldest = ts.Time
 	for {
-		na, derr := q.PurgeClosedCaseActions(ctx, dbmoderation.PurgeClosedCaseActionsParams{
-			Cutoff: pgTime(cutoff), Batch: batch,
-		})
-		if derr != nil {
-			return cases, actions, oldest, derr
+		var na, nc int64
+		if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			q := dbmoderation.New(tx)
+			ids, err := q.LockDueClosedCases(ctx, dbmoderation.LockDueClosedCasesParams{Cutoff: pgTime(cutoff), Batch: batch})
+			if err != nil || len(ids) == 0 {
+				return err
+			}
+			if na, err = q.PurgeCaseActions(ctx, ids); err != nil {
+				return err
+			}
+			nc, err = q.PurgeCases(ctx, ids)
+			return err
+		}); err != nil {
+			return cases, actions, oldest, err
 		}
-		actions += na
-		nc, derr := q.PurgeClosedCases(ctx, dbmoderation.PurgeClosedCasesParams{
-			Cutoff: pgTime(cutoff), Batch: batch,
-		})
-		if derr != nil {
-			return cases, actions, oldest, derr
-		}
-		cases += nc
+		cases, actions = cases+nc, actions+na
 		if nc < int64(batch) {
 			return cases, actions, oldest, nil
 		}

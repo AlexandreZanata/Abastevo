@@ -154,8 +154,8 @@ counts, timestamps and failure flags without account or address identifiers.
   record keeps the digest and the decision, never the bytes. A document that
   cannot be deleted fails the storage sweep.
 - Moderation closed cases: only `RESOLVED`/`REJECTED` older than 12
-  months; audit rows delete before their cases each batch; open and
-  triaged cases are never touched.
+  months; a case and its audit rows go in one transaction, and a case in
+  use waits for the next day; open and triaged cases are never touched.
 - Driver photo reports leave with their closed case at the same 12 months.
   The digest of an image moderation removed stays until its account is
   deleted, so the same account cannot publish it again. Account deletion

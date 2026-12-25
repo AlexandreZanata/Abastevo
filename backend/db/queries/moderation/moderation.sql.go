@@ -265,6 +265,41 @@ func (q *Queries) ListOpenCases(ctx context.Context, arg ListOpenCasesParams) ([
 	return items, nil
 }
 
+const lockDueClosedCases = `-- name: LockDueClosedCases :many
+SELECT id FROM moderation_cases
+WHERE status IN ('RESOLVED', 'REJECTED') AND opened_at < $1
+ORDER BY opened_at, id
+LIMIT $2
+FOR UPDATE SKIP LOCKED
+`
+
+type LockDueClosedCasesParams struct {
+	Cutoff pgtype.Timestamptz `json:"cutoff"`
+	Batch  int32              `json:"batch"`
+}
+
+// One batch: these cases, their audit rows and the cases themselves leave in
+// one transaction. A case in use by another session waits for the next run.
+func (q *Queries) LockDueClosedCases(ctx context.Context, arg LockDueClosedCasesParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockDueClosedCases, arg.Cutoff, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oldestClosedCase = `-- name: OldestClosedCase :one
 
 SELECT opened_at
@@ -285,46 +320,24 @@ func (q *Queries) OldestClosedCase(ctx context.Context, cutoff pgtype.Timestampt
 	return opened_at, err
 }
 
-const purgeClosedCaseActions = `-- name: PurgeClosedCaseActions :execrows
-DELETE FROM moderation_actions
-WHERE case_id IN (
-    SELECT old.id FROM moderation_cases AS old
-    WHERE old.status IN ('RESOLVED', 'REJECTED') AND old.opened_at < $1
-    ORDER BY old.opened_at ASC
-    LIMIT $2
-)
+const purgeCaseActions = `-- name: PurgeCaseActions :execrows
+DELETE FROM moderation_actions WHERE case_id = ANY($1::uuid[])
 `
 
-type PurgeClosedCaseActionsParams struct {
-	Cutoff pgtype.Timestamptz `json:"cutoff"`
-	Batch  int32              `json:"batch"`
-}
-
-func (q *Queries) PurgeClosedCaseActions(ctx context.Context, arg PurgeClosedCaseActionsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeClosedCaseActions, arg.Cutoff, arg.Batch)
+func (q *Queries) PurgeCaseActions(ctx context.Context, caseIds []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeCaseActions, caseIds)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const purgeClosedCases = `-- name: PurgeClosedCases :execrows
-DELETE FROM moderation_cases AS gone
-WHERE gone.id IN (
-    SELECT old.id FROM moderation_cases AS old
-    WHERE old.status IN ('RESOLVED', 'REJECTED') AND old.opened_at < $1
-    ORDER BY old.opened_at ASC
-    LIMIT $2
-)
+const purgeCases = `-- name: PurgeCases :execrows
+DELETE FROM moderation_cases WHERE id = ANY($1::uuid[])
 `
 
-type PurgeClosedCasesParams struct {
-	Cutoff pgtype.Timestamptz `json:"cutoff"`
-	Batch  int32              `json:"batch"`
-}
-
-func (q *Queries) PurgeClosedCases(ctx context.Context, arg PurgeClosedCasesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeClosedCases, arg.Cutoff, arg.Batch)
+func (q *Queries) PurgeCases(ctx context.Context, caseIds []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeCases, caseIds)
 	if err != nil {
 		return 0, err
 	}
