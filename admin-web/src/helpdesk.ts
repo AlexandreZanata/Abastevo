@@ -3,7 +3,7 @@
 // again by itself, and no attachment is fetched before someone opens it.
 
 import { ApiError, errorMessage, isUnauthorized, type AdminApi } from './api.js';
-import { add, button, checkbox, clear, Commands, field, node, PagedList, type Page } from './dom.js';
+import { add, button, checkbox, clear, Commands, field, menuCount, node, PagedList, type Page } from './dom.js';
 import { drawFacts, drawHead, drawRow, drawSteps, drawThread, fileLabel, type Attachment, type Report, type Summary } from './helpdeskparts.js';
 import { reasonError } from './validators.js';
 
@@ -23,6 +23,14 @@ const FILE_STATES: Record<string, string> = {
   REFUSED: 'Arquivo recusado no processamento. Não pode ser aberto.', REMOVED: 'Apagado pelo prazo de guarda.',
 };
 const NOT_LOADED = 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.';
+const NOT_PLAYED = 'Este navegador não reproduz este vídeo. Use outro navegador.';
+const ADDRESS_MS = 5 * 60_000;
+
+// MediaError 3 is undecodable and 4 unsupported. Chrome also says 4, as
+// "MEDIA_ELEMENT_ERROR", to an address the server refused, and an old address
+// is refused: neither is blamed on the browser.
+const cannotDecode = (error: MediaError | null | undefined, age: number): boolean =>
+  (error?.code === 3 || error?.code === 4) && !error.message?.startsWith('MEDIA_ELEMENT_ERROR') && age < ADDRESS_MS;
 
 // The two views of the page (B-BR-BO-57). Conversa is the default.
 const LOOKS = ['conversa', 'protocolo'] as const;
@@ -38,6 +46,8 @@ export class HelpdeskView {
   private look: Look;
   // What the open report adjusts when the view changes.
   private fit: () => void = () => undefined;
+  // How often the queue on screen gave the menu its number.
+  private counted = 0;
   private readonly queue: PagedList<Summary>;
   private readonly commands = new Commands('helpdesk-detail-status', 'helpdesk-detail-error');
 
@@ -97,6 +107,11 @@ export class HelpdeskView {
     const shown = node('helpdesk-list').children.length;
     const text = node('helpdesk-count');
     clear(text);
+    // With every waiting report on screen, the menu says the same number.
+    if (waiting && !more) {
+      menuCount('helpdesk', shown);
+      ++this.counted;
+    }
     if (shown === 0) return;
     add(text, 'b', `${shown}${more ? '+' : ''}`);
     add(text, 'span', waiting ? ' esperando resposta, o mais antigo primeiro' : shown === 1 && !more ? ' chamado' : ' chamados');
@@ -201,13 +216,28 @@ export class HelpdeskView {
       ? add(content, 'video', '', { controls: '', playsinline: '', preload: 'none', ...shape, src: url, 'aria-label': 'Gravação de tela enviada no chamado' })
       : add(content, 'img', '', { src: url, alt: 'Imagem enviada no chamado', tabindex: '-1' });
     const ticket = this.generation;
+    const opened = Date.now();
     media.addEventListener('error', () => {
       if (ticket !== this.generation) return;
+      if (file.kind === 'RECORDING' && cannotDecode((media as HTMLVideoElement).error, Date.now() - opened)) {
+        this.unplayable(content);
+        return;
+      }
       clear(content);
       this.offer(file, content);
       node('helpdesk-detail-error').textContent = NOT_LOADED;
     });
+    // A picture codec the browser lacks, beside sound it knows, raises no error.
+    media.addEventListener('loadedmetadata', () => {
+      if (ticket === this.generation && (media as HTMLVideoElement).videoWidth === 0) this.unplayable(content);
+    });
     media.focus();
+  }
+
+  // No button stays: another opening would be audited and end the same way.
+  private unplayable(content: HTMLElement): void {
+    clear(content);
+    add(content, 'p', NOT_PLAYED, { role: 'alert' });
   }
 
   // Resolving and closing. Returns what keeps a written reason in sight.
@@ -278,10 +308,29 @@ export class HelpdeskView {
         await this.api.send(path, body, operation);
       } catch (failure) {
         // The person closed it, or somebody answered first: show what is true now, then say why.
-        if (ticket === this.generation && failure instanceof ApiError && failure.status === 409) await Promise.all([this.queue.load(), this.open(id)]);
+        if (failure instanceof ApiError && failure.status === 409) await this.follow(id, ticket);
         throw failure;
       }
-      if (ticket === this.generation) await Promise.all([this.queue.load(), this.open(id, done)]);
+      await this.follow(id, ticket, done);
     });
+  }
+
+  // After the server decided: the queue and the report still on screen are read
+  // again. The answer carries no total (AdminHelpdeskDecided), so the menu takes
+  // it from the queue, or asks when the queue does not hold every waiting report.
+  private async follow(id: string, ticket: number, done = ''): Promise<void> {
+    const counted = this.counted;
+    if (ticket === this.generation) await Promise.all([this.queue.load(), this.open(id, done)]);
+    if (counted === this.counted) void this.recount();
+  }
+
+  private async recount(): Promise<void> {
+    if (!this.api.hasSession()) return;
+    try {
+      const { items } = await this.api.read<{ items: { area: string; count: number }[] }>('/v1/admin/overview');
+      menuCount('helpdesk', items.find((item) => item.area === 'helpdesk')?.count ?? 0);
+    } catch {
+      // What was sent stays sent; the first screen counts again when it opens.
+    }
   }
 }

@@ -59,7 +59,7 @@ async function open(answers = {}, who = OWNER, address = '/admin/login/') {
   const reads = [];
   const page = await app.mount({
     path: address,
-    background: ['/v1/admin/overview'],
+    background: [],
     fetchHandler(input, init) {
       if (input === '/v1/admin/session') return session(who)(input, init);
       const method = init.method ?? 'GET';
@@ -70,6 +70,7 @@ async function open(answers = {}, who = OWNER, address = '/admin/login/') {
       if (typeof answer === 'function') answer = answer(input);
       if (answer instanceof Response || answer instanceof Promise) return answer;
       if (answer !== undefined) return jsonResponse(200, answer);
+      if (path === '/v1/admin/overview') return jsonResponse(200, { items: [] });
       if (method === 'GET' && path === 'reports') return jsonResponse(200, { items: [summary], next_cursor: '' });
       if (method === 'GET' && path === `reports/${summary.id}`) return jsonResponse(200, report);
       if (method === 'POST' && path.startsWith('reports/')) return jsonResponse(200, { id: summary.id, status: 'WAITING_USER' });
@@ -327,6 +328,121 @@ test('an attachment that no longer loads can be opened again', async () => {
   await press(page.detail, 'Abrir gravação');
   assert.ok(page.detail.querySelector('video'));
   assert.equal(page.sent.length, 2);
+});
+
+test('a recording this browser cannot play says so, and offers no retry', async () => {
+  // What Chrome reports for HEVC without sound, a broken stream, and HEVC beside
+  // sound, which raises no error and has no picture.
+  const failures = [
+    ['error', { error: { code: 4, message: 'PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS: FFmpegDemuxer: no supported streams' } }],
+    ['error', { error: { code: 3, message: '' } }],
+    ['loadedmetadata', { videoWidth: 0 }],
+  ];
+  for (const [event, state] of failures) {
+    const page = await openReport(await open({ [openPath(recording)]: link(recording) }));
+    await press(page.detail, 'Abrir gravação');
+    const video = page.detail.querySelector('video');
+    Object.assign(video, state);
+    video.dispatch(event);
+    assert.equal(page.detail.querySelector('video'), null);
+    const said = byClass(page.detail, 'hd-shot').map((shot) => shot.textContent).join(' ');
+    assert.match(said, /Este navegador não reproduz este vídeo\. Use outro navegador\./);
+    assert.doesNotMatch(`${said} ${page.error()}`, /de novo|novamente/);
+    assert.ok(!names(page.detail).includes('Abrir gravação'), 'another opening would be audited for nothing');
+    assert.equal(page.detail.querySelector('a'), null, 'no download link');
+  }
+});
+
+test('a recording that has a picture stays on screen', async () => {
+  const page = await openReport(await open({ [openPath(recording)]: link(recording) }));
+  await press(page.detail, 'Abrir gravação');
+  const video = page.detail.querySelector('video');
+  video.videoWidth = 1080;
+  video.dispatch('loadedmetadata');
+  assert.equal(page.detail.querySelector('video'), video);
+});
+
+test('a refused or expired address is not blamed on the browser', async (t) => {
+  // Chrome answers code 4 to a refused address too.
+  const refused = await openReport(await open({ [openPath(recording)]: link(recording) }));
+  await press(refused.detail, 'Abrir gravação');
+  const video = refused.detail.querySelector('video');
+  video.error = { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' };
+  video.dispatch('error');
+  assert.match(refused.error(), /abra de novo/);
+  assert.ok(names(refused.detail).includes('Abrir gravação'));
+
+  const late = await openReport(await open({ [openPath(recording)]: link(recording) }));
+  await press(late.detail, 'Abrir gravação');
+  const later = Date.now() + 5 * 60_000 + 1000;
+  t.mock.method(Date, 'now', () => later);
+  const expired = late.detail.querySelector('video');
+  expired.error = { code: 4, message: '' };
+  expired.dispatch('error');
+  assert.match(late.error(), /abra de novo/);
+  assert.ok(names(late.detail).includes('Abrir gravação'));
+});
+
+const badge = (page) => (page.byId('count-helpdesk').hidden ? 0 : Number.parseInt(page.byId('count-helpdesk').textContent, 10));
+const counts = (page) => page.reads.filter((url) => url === '/v1/admin/overview').length;
+const OVERVIEW = 'GET /v1/admin/overview';
+const waitingCount = (count) => ({ items: [{ area: 'helpdesk', count }] });
+const answerIt = (page) => {
+  input(page, 'helpdesk-reply').value = 'Atualize o aplicativo.';
+  return press(page.detail, 'Enviar resposta');
+};
+
+test('the menu follows the waiting queue without another request', async () => {
+  let waiting = [summary, { ...summary, id: id(8), number: 13 }];
+  const page = await openReport(await open({
+    'GET reports': () => ({ items: waiting, next_cursor: '' }),
+    [REPLY]: () => { waiting = waiting.slice(1); return { id: summary.id, status: 'WAITING_USER' }; },
+    [CLOSE]: () => { waiting = []; return { id: summary.id, status: 'CLOSED' }; },
+  }));
+  assert.equal(badge(page), 2);
+  await answerIt(page);
+  assert.equal(badge(page), 1);
+  await press(page.detail, 'Encerrar chamado');
+  assert.equal(badge(page), 0);
+  assert.equal(counts(page), 0);
+});
+
+test('the menu asks for the count when the queue on screen does not hold it', async () => {
+  for (const [filter, next_cursor] of [['WAITING_USER', ''], ['WAITING_SUPPORT', 'next-1']]) {
+    const page = await open({ 'GET reports': { items: [summary], next_cursor }, [OVERVIEW]: waitingCount(21) });
+    page.byId('helpdesk-filter').value = filter;
+    page.byId('helpdesk-filter').dispatch('change');
+    await settle();
+    await openReport(page);
+    assert.equal(counts(page), 0);
+    await press(page.detail, 'Marcar como resolvido');
+    assert.equal(counts(page), 1);
+    assert.equal(badge(page), 21);
+  }
+});
+
+test('an answer that lands after the report was left still reaches the menu', async () => {
+  let answer;
+  const page = await openReport(await open({ [REPLY]: () => new Promise((resolve) => { answer = resolve; }) }));
+  assert.equal(badge(page), 1);
+  await answerIt(page);
+  await press(page.detail, 'Voltar à fila');
+  answer(jsonResponse(200, { id: summary.id, status: 'WAITING_USER' }));
+  await settle();
+  assert.equal(counts(page), 1);
+  assert.equal(badge(page), 0);
+  assert.equal(page.byId('helpdesk-detail').hidden, true);
+});
+
+test('a count that cannot be read does not undo what was sent', async () => {
+  const page = await openReport(await open({
+    'GET reports': { items: [summary], next_cursor: 'next-1' },
+    [OVERVIEW]: () => refusal(503, 'helpdesk.unavailable'),
+  }));
+  await answerIt(page);
+  assert.equal(counts(page), 1);
+  assert.equal(page.status(), 'Resposta enviada.');
+  assert.equal(page.error(), '');
 });
 
 test('an answer goes with the choice to resolve, and the report is read again', async () => {
