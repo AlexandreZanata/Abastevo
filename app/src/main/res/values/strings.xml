@@ -1326,6 +1326,9 @@
     <string name="driver_hub_open_premium">See Premium options</string>
     <string name="driver_hub_first_vehicle_title">Start with your vehicle</string>
     <string name="driver_hub_first_vehicle_body">Add a vehicle to unlock entries and real monthly indicators.</string>
+    <string name="driver_hub_free_vehicle_title">Your first vehicle is free</string>
+    <string name="driver_hub_free_vehicle_body">Track expenses and see your monthly totals.</string>
+    <string name="driver_hub_premium_vehicles">Track up to 3 vehicles on this device.</string>
     <string name="driver_hub_add_vehicle">Open vehicles</string>
     <string name="driver_hub_current_vehicle">Vehicle in use</string>
     <string name="driver_hub_register_group">Log expenses</string>

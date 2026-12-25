@@ -1308,6 +1308,9 @@
     <string name="driver_hub_open_premium">Посмотреть варианты Premium</string>
     <string name="driver_hub_first_vehicle_title">Начните с автомобиля</string>
     <string name="driver_hub_first_vehicle_body">Добавьте автомобиль, чтобы открыть реальные записи и месячные показатели.</string>
+    <string name="driver_hub_free_vehicle_title">Первый автомобиль — бесплатно</string>
+    <string name="driver_hub_free_vehicle_body">Записывайте расходы и следите за суммами по месяцам.</string>
+    <string name="driver_hub_premium_vehicles">Ведите до 3 автомобилей на этом устройстве.</string>
     <string name="driver_hub_add_vehicle">Открыть автомобили</string>
     <string name="driver_hub_current_vehicle">Текущий автомобиль</string>
     <string name="driver_hub_register_group">Учёт расходов</string>

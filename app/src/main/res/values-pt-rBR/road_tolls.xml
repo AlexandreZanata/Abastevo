@@ -52,8 +52,15 @@
     <string name="road_open_calculator">Calculadora de viagem</string>
     <string name="road_calculator_summary">Combustível, pedágios e outros gastos da viagem</string>
     <string name="road_hub_group">Viagens</string>
-    <string name="road_locked_title">Saiba quanto a viagem vai custar</string>
-    <string name="road_locked_body">A calculadora junta combustível, pedágios, estacionamento, alimentação e hospedagem e guarda seu último plano. Ela faz parte do Premium. O total de pedágio na sua rota continua grátis.</string>
+    <string name="road_locked_title">Saiba quanto sua viagem vai custar</string>
+    <string name="road_benefit_fuel_tolls_title">Combustível e pedágios</string>
+    <string name="road_benefit_fuel_tolls_body">Estime os custos da sua rota.</string>
+    <string name="road_benefit_extras_title">Despesas adicionais</string>
+    <string name="road_benefit_extras_body">Inclua estacionamento, alimentação e hospedagem.</string>
+    <string name="road_benefit_saved_title">Planejamento salvo</string>
+    <string name="road_benefit_saved_body">Continue de onde parou.</string>
+    <string name="road_free_tolls_title">Consulta de pedágios gratuita</string>
+    <string name="road_free_tolls_body">Você pode consultar o total de pedágios da sua rota mesmo sem Premium.</string>
     <string name="road_signed_out">Entre na sua conta para usar a calculadora com seu Premium.</string>
     <string name="road_access_offline">Não foi possível conferir seu Premium. Conecte à internet e tente de novo.</string>
     <string name="road_source_route">Rota planejada</string>

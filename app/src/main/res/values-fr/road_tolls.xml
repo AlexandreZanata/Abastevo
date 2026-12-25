@@ -53,7 +53,14 @@
     <string name="road_calculator_summary">Carburant, péages et autres frais du trajet</string>
     <string name="road_hub_group">Trajets</string>
     <string name="road_locked_title">Sachez combien coûtera le trajet</string>
-    <string name="road_locked_body">Le calculateur réunit carburant, péages, parking, repas et hébergement, et garde votre dernier plan. Il fait partie de Premium. Le total des péages de votre itinéraire reste gratuit.</string>
+    <string name="road_benefit_fuel_tolls_title">Carburant et péages</string>
+    <string name="road_benefit_fuel_tolls_body">Estimez les coûts de votre itinéraire.</string>
+    <string name="road_benefit_extras_title">Dépenses en plus</string>
+    <string name="road_benefit_extras_body">Ajoutez stationnement, repas et hébergement.</string>
+    <string name="road_benefit_saved_title">Plan enregistré</string>
+    <string name="road_benefit_saved_body">Reprenez là où vous en étiez.</string>
+    <string name="road_free_tolls_title">Péages consultables gratuitement</string>
+    <string name="road_free_tolls_body">Vous pouvez consulter le total des péages de votre itinéraire sans Premium.</string>
     <string name="road_signed_out">Connectez-vous pour utiliser le calculateur avec votre Premium.</string>
     <string name="road_access_offline">Impossible de vérifier votre Premium. Connectez-vous à Internet et réessayez.</string>
     <string name="road_source_route">Itinéraire prévu</string>

@@ -1308,6 +1308,9 @@
     <string name="driver_hub_open_premium">Voir les options Premium</string>
     <string name="driver_hub_first_vehicle_title">Commencez par le véhicule</string>
     <string name="driver_hub_first_vehicle_body">Enregistrez un véhicule pour accéder aux écritures et aux indicateurs mensuels réels.</string>
+    <string name="driver_hub_free_vehicle_title">Votre premier véhicule est gratuit</string>
+    <string name="driver_hub_free_vehicle_body">Enregistrez vos dépenses et suivez vos totaux mensuels.</string>
+    <string name="driver_hub_premium_vehicles">Suivez jusqu’à 3 véhicules sur cet appareil.</string>
     <string name="driver_hub_add_vehicle">Ouvrir les véhicules</string>
     <string name="driver_hub_current_vehicle">Véhicule utilisé</string>
     <string name="driver_hub_register_group">Saisir les dépenses</string>
