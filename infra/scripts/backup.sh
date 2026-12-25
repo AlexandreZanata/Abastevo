@@ -25,6 +25,7 @@
 # next to the artifact. Recovery needs only the passphrase (outside the
 # VPS) plus any PostgreSQL 18 + PostGIS host.
 set -euo pipefail
+umask 077
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -71,26 +72,26 @@ cmd_run() {
     dump="$OUTBOX/$base.dump"
     enc="$dump.enc"
     manifest="$OUTBOX/$base.sha256.json"
+    # A run that fails or is ended leaves no readable or unfinished copy.
+    # Expand now: function-locals vanish before EXIT fires (set -u).
+    # shellcheck disable=SC2064
+    trap "rm -f '$dump' '$enc'" EXIT
     log "dumping $DB_NAME"
     if ! db_exec pg_dump -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes >"$dump" 2>/dev/null; then
-        rm -f "$dump"
         echo "REFUSED: pg_dump failed (check credentials and database)" >&2
         exit 1
     fi
     roles="$(db_exec pg_dumpall -h 127.0.0.1 -r -U "$DB_USER" 2>/dev/null | sha256sum | cut -d' ' -f1)" || {
-        rm -f "$dump"
         echo "REFUSED: roles dump failed" >&2
         exit 1
     }
     exts="$(db_exec psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -tAX -c "SELECT extname || ' ' || extversion FROM pg_extension ORDER BY 1;" 2>/dev/null | tr '\n' ';')" || {
-        rm -f "$dump"
         echo "REFUSED: extensions inventory failed" >&2
         exit 1
     }
     local dump_sha
     dump_sha="$(sha256sum "$dump" | cut -d' ' -f1)"
     if ! printf '%s' "$PASSPHRASE" | openssl enc -aes-256-cbc -pbkdf2 -pass stdin -in "$dump" -out "$enc" 2>/dev/null; then
-        rm -f "$dump" "$enc"
         echo "REFUSED: encryption failed" >&2
         exit 1
     fi
@@ -99,6 +100,7 @@ cmd_run() {
     enc_sha="$(sha256sum "$enc" | cut -d' ' -f1)"
     printf '{"created_at":"%s","db":"%s","artifact":"%s","dump_sha256":"%s","roles_sha256":"%s","extensions":"%s","encrypted_sha256":"%s"}\n' \
         "$ts" "$DB_NAME" "$(basename "$enc")" "$dump_sha" "$roles" "$exts" "$enc_sha" >"$manifest"
+    trap - EXIT
     log "wrote $enc"
     cmd_prune
     echo "$manifest"
@@ -141,13 +143,10 @@ cmd_verify() {
     local container
     container="$(db_container)"
     [[ -n "$container" ]] || { echo "REFUSED: database container not running" >&2; exit 1; }
-    docker cp "$tmp" "$container:/tmp/verify.dump" >/dev/null 2>&1
-    if ! docker exec "$container" pg_restore --list /tmp/verify.dump >/dev/null 2>&1; then
-        docker exec "$container" rm -f /tmp/verify.dump >/dev/null 2>&1 || true
+    if ! docker exec -i "$container" pg_restore --list <"$tmp" >/dev/null 2>&1; then
         echo "REFUSED: archive catalog unreadable" >&2
         exit 1
     fi
-    docker exec "$container" rm -f /tmp/verify.dump >/dev/null 2>&1 || true
     echo "verify ok: $ARTIFACT"
 }
 

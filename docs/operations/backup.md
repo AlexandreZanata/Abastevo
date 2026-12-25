@@ -37,6 +37,8 @@ make test-backup
 - The outbox syncs off-host via operator transport (rsync/rclone/S3
   with credentials separate from the database): the pipeline writes
   self-contained artifacts, transport only moves bytes.
+  Only the user that runs `run` can read them (mode 600), so the transport
+  runs as that user.
 - Retention pruning runs inside every `run`: newest 7 daily copies
   plus newest 4 Sunday copies survive; anything older than 35 days
   drops regardless (backup horizon).

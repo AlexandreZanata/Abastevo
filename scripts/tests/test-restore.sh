@@ -121,6 +121,21 @@ else
     fail "corrupt artifact refused without creating (code=$CAP_CODE)"
 fi
 
+# A dump that ends early passes the catalog check and fails in pg_restore.
+openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASSPHRASE" -in "$ARTIFACT" | head -c -5000 >"$WORK/short.dump"
+openssl enc -aes-256-cbc -pbkdf2 -pass "pass:$PASSPHRASE" -in "$WORK/short.dump" -out "$WORK/short.dump.enc"
+printf '{"dump_sha256":"%s","encrypted_sha256":"%s"}\n' "$(sha256sum "$WORK/short.dump" | cut -d' ' -f1)" \
+    "$(sha256sum "$WORK/short.dump.enc" | cut -d' ' -f1)" >"$WORK/short.sha256.json"
+capture drill_env bash infra/scripts/restore.sh restore --artifact "$WORK/short.dump.enc" --target-db "${DRILL}0"
+LEFT="$(docker compose -f "$COMPOSE" exec -T db sh -c 'ls /tmp/*.dump 2>/dev/null; rm -f /tmp/*.dump' || true)"
+if [[ "$CAP_CODE" -eq 1 && -z "$LEFT" ]] \
+    && [[ "$(psql_dev anpfuel "SELECT COUNT(*) FROM pg_database WHERE datname = '${DRILL}0';")" == "1" ]]; then
+    pass "a failed restore leaves no readable dump in the container"
+else
+    fail "a failed restore leaves no readable dump in the container (code=$CAP_CODE left=$LEFT)"
+fi
+drill_env bash infra/scripts/restore.sh drop --target-db "${DRILL}0" 2>/dev/null || true
+
 # 4. Restore into the isolated drill database.
 capture drill_env bash infra/scripts/restore.sh restore --artifact "$ARTIFACT" --target-db "$DRILL"
 if [[ "$CAP_CODE" -eq 0 && "$CAP_OUT" == RESULT=restored-verified* ]] \
