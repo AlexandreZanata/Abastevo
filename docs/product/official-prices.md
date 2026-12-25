@@ -187,6 +187,28 @@ weeks on the phone stay as they are.
   change nothing. A file is refused when a needed column has no known name, or
   when two columns carry a name of the same one. In the summary, the state and
   the city are needed too.
+- **B-BR-APP-SURVEY-02.** A row is left out when something of it is not certain:
+  - a fuel, unit or state with an unknown name, or a fuel name that fits two;
+  - a price that is missing or impossible for its fuel, by the limits of the
+    shared names;
+  - in the summary, a minimum above the average, or a maximum below it;
+  - a day outside the week that was asked for, or no day;
+  - no city, or a CNPJ whose check digits do not fit after the zeros lost at the
+    start are given back. The letters of a CNPJ are kept.
+
+  Case, accents and repeated spaces of a name change nothing. A deviation or a
+  minimum that cannot be read is only absent.
+- **B-BR-APP-SURVEY-03.** A few such rows are mistakes of the file. More than 1%
+  of the rows, or more than half of them outside the week, refuse the file. A
+  fuel with a new name does not count while every known fuel keeps its usual
+  size: at least 80% of the rows that it has in the last stored week, for the
+  fuels with 100 rows or more. Without a stored week, each of the seven fuels
+  must be in the file. If a fuel shrinks, the new name may be its own, and its
+  rows count. The averages and the stations are two files, each judged alone and
+  stored whole or not at all.
+
+The names, the limits and the reason codes are the ones of the server. Both apps
+prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`.
 
 ---
 

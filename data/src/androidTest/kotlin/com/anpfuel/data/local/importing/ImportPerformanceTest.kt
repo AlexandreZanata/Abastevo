@@ -45,11 +45,11 @@ class ImportPerformanceTest {
         var summaryRows = 0
         var stationRows = 0
         val elapsedMs = measureTimeMillis {
-            val summaryResult = importer.importWeeklySummary(summaryFile)
+            val summaryResult = importer.importWeeklySummary(summaryFile, ImportTestAssets.sampleWeek)
             summaryRows = summaryResult.rowsImported
             val stationResult = importer.importStationDetail(
                 file = stationFile,
-                surveyWeekId = summaryResult.surveyWeekId,
+                surveyWeek = ImportTestAssets.sampleWeek,
             )
             stationRows = stationResult.rowsImported
         }

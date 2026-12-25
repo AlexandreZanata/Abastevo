@@ -40,14 +40,14 @@ class ImmutableImportHistoryTest {
         val context = ImportTestAssets.applicationContext()
         val summaryFile = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE)
 
-        val firstImport = importer.importWeeklySummary(summaryFile)
+        val firstImport = importer.importWeeklySummary(summaryFile, ImportTestAssets.sampleWeek)
         val priceCountAfterFirst = database.averagePriceDao().count()
         val auditCountAfterFirst = database.importAuditLogDao().count()
         val sampleRowBefore = requireNotNull(
             database.averagePriceDao().findAnyBySurveyWeek(firstImport.surveyWeekId),
         )
 
-        val secondImport = importer.importWeeklySummary(summaryFile)
+        val secondImport = importer.importWeeklySummary(summaryFile, ImportTestAssets.sampleWeek)
         val auditEntries = database.importAuditLogDao().findBySurveyWeek(firstImport.surveyWeekId)
 
         assertEquals(firstImport.surveyWeekId, secondImport.surveyWeekId)
@@ -67,15 +67,16 @@ class ImmutableImportHistoryTest {
     @Test
     fun reimportStationDetailPreservesExistingRows() = runBlocking {
         val context = ImportTestAssets.applicationContext()
-        val summaryResult = importer.importWeeklySummary(
+        importer.importWeeklySummary(
             ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+            ImportTestAssets.sampleWeek,
         )
         val stationFile = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.STATION_SAMPLE)
 
-        importer.importStationDetail(stationFile, summaryResult.surveyWeekId)
+        importer.importStationDetail(stationFile, ImportTestAssets.sampleWeek)
         val countAfterFirst = database.stationPriceDao().count()
 
-        importer.importStationDetail(stationFile, summaryResult.surveyWeekId)
+        importer.importStationDetail(stationFile, ImportTestAssets.sampleWeek)
 
         assertEquals(19676, countAfterFirst)
         assertEquals(19676, database.stationPriceDao().count())

@@ -90,7 +90,7 @@ The same as in the summary. Every sheet with the header of the station file is r
 
 | Column | Type | Example |
 |--------|------|---------|
-| CNPJ | string (13 digits, leading zeros lost in Excel) | `61602199002409` |
+| CNPJ | 14 digits or letters, the last two digits; Excel loses the zeros at the start | `61602199002409` |
 | RAZÃO | string | `COMPANHIA ULTRAGAZ S A` |
 | FANTASIA | string | `ULTRAGAZ` |
 | ENDEREÇO | string | `RUA AMARO CASTRO LIMA` |

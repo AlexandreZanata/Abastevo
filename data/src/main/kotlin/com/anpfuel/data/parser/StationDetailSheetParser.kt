@@ -2,7 +2,6 @@ package com.anpfuel.data.parser
 
 import com.anpfuel.data.parser.dto.StationPriceRow
 import java.io.File
-import java.math.BigDecimal
 
 /**
  * Streams the prices of an ANP station file. The columns are found by their names, in every sheet that has them;
@@ -64,8 +63,9 @@ class StationDetailSheetParser {
         brand = cell(row, "brand"),
         productLabel = cell(row, "product").orEmpty(),
         unit = cell(row, "unit"),
-        price = cell(row, "price")?.let(::BigDecimal) ?: error("Missing price at row ${row.rowNumber}"),
+        price = SurveyNumber.parse(cell(row, "price")),
         collectedAt = AnpDateMapper.parseCellValue(cell(row, "collected_on"), date1904),
+        collectedMonthFirst = AnpDateMapper.monthFirst(cell(row, "collected_on")),
     )
 
     private companion object {

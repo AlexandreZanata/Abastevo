@@ -204,10 +204,12 @@ from the server, such as the ranking and the price radar, follow the server colu
 | Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
 | A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
 | Header on another row | Same prices | Same prices | Lower: refuses the station file. Higher: loses rows | Lower: same prices. Higher: loses rows |
-| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Refuses the whole week | Refuses the whole week | Leaves the rows out and counts them |
-| Another unit | Held | Shows the number as it is | Shows the number as it is | Shows the number as it is |
-| File of another week | Held | Summary: stored under its own week. Stations: stored under the week asked for | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
-| A file that is cut, or prices in cents | Held | Shown | Shown | Shown |
+| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Leaves a new fuel out, without a message; known spellings enter | Refuses the whole week | Leaves the rows out and counts them |
+| Another unit | Held | Refused | Shows the number as it is | Shows the number as it is |
+| File of another week | Held | Refused | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
+| Prices in cents | Held | Refused | Shown | Shown |
+| Averages under the name of the minimum | Does not read the averages of the file | Refused | Shown | Shown |
+| A file that is cut | Held | Shows the rows that came | Shows the rows that came | Shows the rows that came |
 | A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file | Keeps the first file |
 
 In every refused case the last imported week stays on the phone with its dates.

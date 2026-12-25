@@ -22,7 +22,7 @@ class StationDetailSheetParserTest {
 
         assertTrue(firstRow.cnpj.isNotBlank())
         assertEquals("GLP", firstRow.productLabel)
-        assertTrue(firstRow.price >= BigDecimal.ZERO)
+        assertTrue(checkNotNull(firstRow.price) >= BigDecimal.ZERO)
         assertTrue(firstRow.address.isNotBlank())
     }
 
