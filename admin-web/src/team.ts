@@ -21,6 +21,8 @@ const PERMISSIONS: Record<string, string> = {
   'moderation.read': 'Moderação: ver denúncias',
   'moderation.decide': 'Moderação: decidir',
   'moderation.block': 'Moderação: bloquear contribuidor',
+  'helpdesk.read': 'Chamados: ler e abrir anexos',
+  'helpdesk.reply': 'Chamados: responder, resolver e encerrar',
   'claims.read': 'Postos: ver pedidos',
   'claims.documents': 'Postos: abrir documentos pessoais',
   'claims.decide': 'Postos: aprovar e negar pedidos',

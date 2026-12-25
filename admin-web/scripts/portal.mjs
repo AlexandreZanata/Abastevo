@@ -22,6 +22,7 @@ const GROUPS = [
   ] },
   { label: 'Clientes', links: [
     link('accounts', 'Contas', 'user', { records: 'search-q', find: 'usuário pessoa cliente premium assinatura' }),
+    link('helpdesk', 'Chamados', 'chat', { count: 'count-helpdesk', find: 'ajuda problema erro aplicativo captura tela gravação imagem anexo responder resolver encerrar' }),
     link('pilots', 'Empresas', 'building', { count: 'count-pilots', records: 'companies-name', find: 'cnpj frota piloto suspender reativar' }),
     link('support', 'Suporte', 'help', { find: 'ajuda atendimento extrato cartão' }),
     link('affiliates', 'Afiliados', 'link', { find: 'pauta indicação parceiro comissão' }),

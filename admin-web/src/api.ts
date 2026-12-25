@@ -1017,6 +1017,11 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'support.conflict': 'Este pedido mudou de situação. Confirme com a empresa e consulte de novo.',
   'support.invalid': 'O pedido não corresponde ao acesso permitido.',
   'support.unavailable': 'Suporte indisponível. Nenhum dado da empresa foi liberado.',
+  'helpdesk.invalid': 'Entrada inválida. Revise o texto e o motivo.',
+  'helpdesk.not-found': 'Chamado ou anexo indisponível. Atualize a lista.',
+  'helpdesk.conflict': 'O chamado mudou e não aceita mais esta ação. Confira a situação atual.',
+  'helpdesk.too-large': 'Texto grande demais.',
+  'helpdesk.unavailable': 'Serviço indisponível. Tente mais tarde.',
 };
 
 export function extraErrorMessage(code: string): string | null {

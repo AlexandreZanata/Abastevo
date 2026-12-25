@@ -3,6 +3,7 @@
 Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
 accounts, grants and staff roles, contributors, station lookup, the visits of
 [Abastevo Coins](../docs/product/community/coins.md) that wait for a person, forum and its agenda, audit,
+the [help reports](../docs/product/helpdesk.md) of app accounts,
 the daily usage funnel, the owner's indicators, the
 [Pauta affiliate panel](../docs/product/pauta-affiliates.md), the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
@@ -20,6 +21,7 @@ station lookups). It is not the company app
 | `src/pilots.ts` | Companies waiting for the pilot and their approval, cleared when the view closes. |
 | `src/stations.ts` | Directory facts of one station. |
 | `src/coins.ts` | Moedas: queue, photo and decision of coin visits, the account in the program and the totals. The photo is drawn on a canvas and has no address. |
+| `src/helpdesk.ts` | Chamados: queue by state, one report with diagnostics, messages and attachments, and the answers. An attachment is pointed at only after its audited opening. |
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |
 | `src/validators.ts` | Form validation (DOM-free, unit-tested). |
 | `src/affiliates.ts` | Pauta partner management and calculated commissions, separated by billing mode. Read-only while disabled. |

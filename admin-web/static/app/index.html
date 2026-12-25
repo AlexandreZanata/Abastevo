@@ -693,6 +693,36 @@
         <p id="moderation-detail-error" class="error" role="alert"></p>
       </section>
     </div>
+    <div class="admin-view admin-grid" id="view-helpdesk" hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title">Chamados</h1>
+        <p class="lp-lead">Responda quem relatou um problema no aplicativo. Quem espera há mais tempo aparece primeiro.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="helpdesk-title">
+        <h2 id="helpdesk-title">Fila de chamados</h2>
+        <div class="admin-form">
+          <label class="admin-control" for="helpdesk-filter">
+            Situação
+            <select id="helpdesk-filter">
+              <option value="WAITING_SUPPORT" selected>Aguardando suporte</option>
+              <option value="WAITING_USER">Aguardando a pessoa</option>
+              <option value="RESOLVED">Resolvidos</option>
+              <option value="CLOSED">Encerrados</option>
+            </select>
+          </label>
+        </div>
+        <p id="helpdesk-status" role="status"></p>
+        <p id="helpdesk-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="helpdesk-list"></ul>
+        <button class="admin-secondary" id="helpdesk-more" type="button" hidden>Carregar mais</button>
+      </section>
+      <section class="admin-card admin-detail" id="helpdesk-detail" aria-labelledby="helpdesk-detail-title" hidden>
+        <h2 id="helpdesk-detail-title" tabindex="-1">Chamado</h2>
+        <div class="admin-case" id="helpdesk-case"></div>
+        <p id="helpdesk-detail-status" role="status"></p>
+        <p id="helpdesk-detail-error" class="error" role="alert"></p>
+      </section>
+    </div>
     <div class="admin-view admin-grid" id="view-coins" data-tabs hidden>
       <div class="admin-view-heading">
         <h1 class="lp-title">Moedas</h1>
