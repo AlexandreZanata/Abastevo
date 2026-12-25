@@ -14,4 +14,8 @@
     <string name="master_explore_charging_cost">Coût total de la recharge</string>
     <string name="master_explore_charging_time">Temps de recharge</string>
     <string name="master_explore_session_fee">Frais par session</string>
+    <string name="master_explore_suggestion_high">Prix le plus élevé relevé pour l’essence ordinaire</string>
+    <string name="master_explore_suggestion_state">Moyenne la plus élevée de l’éthanol par État</string>
+    <string name="master_explore_suggestion_low">Prix le plus bas relevé pour le gazole S10</string>
+    <string name="master_explore_unsupported">Cette recherche est indisponible. Choisissez une suggestion.</string>
 </resources>

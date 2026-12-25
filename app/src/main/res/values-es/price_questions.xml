@@ -14,4 +14,8 @@
     <string name="master_explore_charging_cost">Costo total de la recarga</string>
     <string name="master_explore_charging_time">Tiempo de recarga</string>
     <string name="master_explore_session_fee">Tarifa por sesión</string>
+    <string name="master_explore_suggestion_high">Mayor precio observado de la gasolina común</string>
+    <string name="master_explore_suggestion_state">Mayor promedio de etanol por estado</string>
+    <string name="master_explore_suggestion_low">Menor precio observado del diésel S10</string>
+    <string name="master_explore_unsupported">Esta consulta no está disponible. Elija una sugerencia.</string>
 </resources>

@@ -85,6 +85,7 @@ data class MasterExploreUiState(
     val hasMore: Boolean = false,
     val isLoadingMore: Boolean = false,
     val coverageNote: String? = null,
+    /** A search ran and brought nothing. */
     val empty: Boolean = false,
     val route: String? = null,
     val chargingVehicleId: String? = null,
@@ -93,7 +94,9 @@ data class MasterExploreUiState(
     val energyExecutionPending: Boolean = false,
     val scenarioExecutionPending: Boolean = false,
     val isOffline: Boolean = false,
-    val error: String? = null,
+    /** Why the question cannot be answered: asking it again would not help. */
+    @StringRes val refusal: Int? = null,
+    @StringRes val error: Int? = null,
 )
 
 /**
@@ -129,11 +132,11 @@ class MasterExploreViewModel @Inject constructor(
     }
 
     fun onQuestionChanged(value: String) {
-        _uiState.update { it.copy(question = value, error = null) }
+        _uiState.update { it.copy(question = value, refusal = null, error = null) }
     }
 
     fun askSuggestion(question: String) {
-        _uiState.update { it.copy(question = question, error = null) }
+        _uiState.update { it.copy(question = question, refusal = null, error = null) }
         ask()
     }
 
@@ -144,7 +147,7 @@ class MasterExploreViewModel @Inject constructor(
         // only a successful ask replaces context.
         _uiState.update {
             it.copy(
-                isLoading = true, error = null, lastQuestion = question, coverageNote = null,
+                isLoading = true, refusal = null, error = null, lastQuestion = question, coverageNote = null,
             )
         }
         adopted = null
@@ -152,9 +155,9 @@ class MasterExploreViewModel @Inject constructor(
             runCatching {
                 val now = Instant.now()
                 val result = MasterQuestions.interpret(question, now)
-                applyInterpretation(result.query, result.state.name, result.reason, result.alternatives, null)
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoading = false, error = error.message ?: error.javaClass.simpleName) }
+                applyInterpretation(result.query, result.state.name, result.alternatives, null)
+            }.onFailure {
+                _uiState.update { it.copy(isLoading = false, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
@@ -163,27 +166,30 @@ class MasterExploreViewModel @Inject constructor(
         val pending = pendingAlternatives ?: return
         val chosen = pending.getOrNull(index) ?: return
         adopted = chosen
+        _uiState.update { it.copy(isLoading = true, refusal = null, error = null) }
         viewModelScope.launch {
             runCatching {
-                applyInterpretation(chosen, InterpretationState.RESOLVED.name, "", emptyList(), null)
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoading = false, error = error.message ?: error.javaClass.simpleName) }
+                applyInterpretation(chosen, InterpretationState.RESOLVED.name, emptyList(), null)
+            }.onFailure {
+                _uiState.update { it.copy(isLoading = false, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
 
     private var pendingAlternatives: List<Any>? = null
 
-    private suspend fun applyInterpretation(query: Any?, state: String, reason: String, alternatives: List<Any>, cursor: String?) {
+    private suspend fun applyInterpretation(query: Any?, state: String, alternatives: List<Any>, cursor: String?) {
         pendingAlternatives = if (state == InterpretationState.NEEDS_CHOICE.name) alternatives else null
         when (state) {
             InterpretationState.UNSUPPORTED.name -> {
                 // Refusals keep every held row and route: only the reason surfaces.
-                _uiState.update { it.copy(error = reason) }
+                _uiState.update { it.copy(isLoading = false, refusal = R.string.master_explore_unsupported) }
                 return
             }
             InterpretationState.NEEDS_CHOICE.name -> {
                 _uiState.update { it.copy(
+                    isLoading = false,
+                    empty = false,
                     interpretation = query?.let { describe(it) },
                     alternatives = labels(alternatives).mapIndexed { index, label -> AlternativeView(label, index) },
                     error = null,
@@ -198,6 +204,7 @@ class MasterExploreViewModel @Inject constructor(
                 interpretation = view,
                 alternatives = emptyList(),
                 rows = emptyList(),
+                empty = false,
                 route = null,
                 chargingVehicleId = null,
                 chargingVehicleChoices = emptyList(),
@@ -208,8 +215,6 @@ class MasterExploreViewModel @Inject constructor(
             )
         }
         when {
-            state == InterpretationState.NEEDS_CHOICE.name -> _uiState.update { it.copy(isLoading = false) }
-            state == InterpretationState.UNSUPPORTED.name -> _uiState.update { it.copy(isLoading = false) }
             query is PriceQuery -> executeRanking(query, cursor)
             query is OfficialQuery -> _uiState.update { it.copy(isLoading = false, route = "OFFICIAL") }
             query is ChargingPlaceQuery -> openCharging(query)
@@ -259,6 +264,11 @@ class MasterExploreViewModel @Inject constructor(
     }
 
     private suspend fun executeRanking(query: PriceQuery, cursor: String?) {
+        if (query.condition.kind != "STANDARD") {
+            // The survey has one price per station: no ranking by payment exists.
+            _uiState.update { it.copy(isLoading = false, refusal = R.string.master_explore_unsupported) }
+            return
+        }
         lastPriceQuery = query
         try {
             val page = ranking(query, cursor)
@@ -272,9 +282,10 @@ class MasterExploreViewModel @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is PremiumValidationException) {
-                _uiState.update { it.copy(isLoading = false, error = e.code) }
+                // The only refusal before the wire: a city that the catalog does not have.
+                _uiState.update { it.copy(isLoading = false, refusal = R.string.road_city_not_found) }
             } else {
-                _uiState.update { it.copy(isLoading = false, isOffline = true, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, isOffline = true, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
@@ -290,8 +301,8 @@ class MasterExploreViewModel @Inject constructor(
                 lastCursor = page.nextCursor
                 val more = rows(query, page)
                 _uiState.update { it.copy(isLoadingMore = false, rows = it.rows + more, hasMore = page.nextCursor != null) }
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoadingMore = false, error = error.message ?: error.javaClass.simpleName) }
+            }.onFailure {
+                _uiState.update { it.copy(isLoadingMore = false, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }

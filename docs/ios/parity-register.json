@@ -263,9 +263,9 @@
       ],
       "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
       "reviewed": {
-        "change": "f64b596d1810",
+        "change": "f6dd138c548b",
         "as": "different",
-        "why": "The card of a question about the total cost of charging does not name its parts, such as the charging time and the session fee."
+        "why": "The answer to a question that the app cannot read also points to the filters."
       }
     },
     "occurrences": {
@@ -2395,6 +2395,15 @@
       "texts": [
         "master_explore_charging_time",
         "master_explore_session_fee"
+      ]
+    },
+    {
+      "unit": "questions",
+      "state": "different",
+      "what": "The answer to a question that the app cannot read also points to the filters.",
+      "why": "Only the iPhone has filters on the page of the price questions",
+      "texts": [
+        "master_explore_unsupported"
       ]
     },
     {

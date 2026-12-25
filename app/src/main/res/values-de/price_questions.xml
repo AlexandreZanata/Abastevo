@@ -14,4 +14,8 @@
     <string name="master_explore_charging_cost">Gesamtkosten des Ladens</string>
     <string name="master_explore_charging_time">Ladezeit</string>
     <string name="master_explore_session_fee">Gebühr je Ladevorgang</string>
+    <string name="master_explore_suggestion_high">Höchster erfasster Normalbenzinpreis</string>
+    <string name="master_explore_suggestion_state">Höchster Ethanol-Durchschnitt nach Bundesstaat</string>
+    <string name="master_explore_suggestion_low">Niedrigster erfasster S10-Dieselpreis</string>
+    <string name="master_explore_unsupported">Diese Anfrage wird nicht unterstützt. Vorschlag wählen.</string>
 </resources>

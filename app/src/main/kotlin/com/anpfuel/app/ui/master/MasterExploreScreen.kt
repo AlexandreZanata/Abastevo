@@ -45,14 +45,17 @@ import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import java.util.Locale
 
-/** Frozen suggestion set, mirrored from the backend contract (PRM09-T06). */
-private val FROZEN_SUGGESTIONS = listOf(
-    "Maior preço observado" to "Qual o maior preço observado da gasolina comum no Brasil?",
-    "Maior média por estado" to "Qual a maior média de preço do etanol por estado?",
-    "Menor preço observado" to "Qual o menor preço observado do diesel s10 no Brasil?",
-    "Ações de fiscalização" to "Quais ações de fiscalização da ANP no Distrito Federal?",
-    "Análises de qualidade" to "Quais análises de qualidade do combustível em São Paulo?",
-    "Infrações informadas" to "Quais infrações informadas pela fonte no Rio de Janeiro?",
+/**
+ * Frozen suggestion set: the questions of the backend contract (PRM09-T06), in
+ * Portuguese because that is what the interpreter reads, under translated names.
+ */
+internal val FROZEN_SUGGESTIONS = listOf(
+    R.string.master_explore_suggestion_high to "Qual o maior preço observado da gasolina comum no Brasil?",
+    R.string.master_explore_suggestion_state to "Qual a maior média de preço do etanol por estado?",
+    R.string.master_explore_suggestion_low to "Qual o menor preço observado do diesel s10 no Brasil?",
+    R.string.master_explore_inspections to "Quais ações de fiscalização da ANP no Distrito Federal?",
+    R.string.master_explore_quality to "Quais análises de qualidade do combustível em São Paulo?",
+    R.string.master_explore_infractions to "Quais infrações informadas pela fonte no Rio de Janeiro?",
 )
 
 @Composable
@@ -148,8 +151,17 @@ internal fun MasterExploreContent(
                     FilterChip(
                         selected = false,
                         onClick = { onSuggestion(question) },
-                        label = { Text(text = label) },
+                        // Room for the long names, which take two lines on a narrow phone.
+                        label = { Text(text = stringResource(label), modifier = Modifier.padding(vertical = 6.dp)) },
                     )
+                }
+            }
+            uiState.refusal?.let { refusal ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    border = AnpContainerDefaults.borderStroke(MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    Text(text = stringResource(refusal), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             uiState.interpretation?.let { interpretation ->
@@ -265,14 +277,14 @@ internal fun MasterExploreContent(
                         Text(text = stringResource(R.string.master_explore_more))
                     }
                 }
-            } else if (!uiState.isLoading && uiState.interpretation != null) {
+            } else if (!uiState.isLoading && uiState.empty) {
                 EmptyState(
                     message = stringResource(R.string.master_explore_no_results),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             uiState.error?.let { message ->
-                ErrorState(message = message, modifier = Modifier.fillMaxWidth(), onRetry = onDismissError)
+                ErrorState(message = stringResource(message), modifier = Modifier.fillMaxWidth(), onRetry = onDismissError)
             }
         }
     }

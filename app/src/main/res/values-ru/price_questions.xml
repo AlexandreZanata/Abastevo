@@ -14,4 +14,8 @@
     <string name="master_explore_charging_cost">Полная стоимость зарядки</string>
     <string name="master_explore_charging_time">Время зарядки</string>
     <string name="master_explore_session_fee">Плата за сеанс</string>
+    <string name="master_explore_suggestion_high">Максимальная отмеченная цена обычного бензина</string>
+    <string name="master_explore_suggestion_state">Самая высокая средняя цена этанола по штатам</string>
+    <string name="master_explore_suggestion_low">Минимальная отмеченная цена дизеля S10</string>
+    <string name="master_explore_unsupported">Запрос не поддерживается. Выберите пример.</string>
 </resources>

@@ -4,6 +4,9 @@ import com.anpfuel.app.R
 import com.anpfuel.application.usecase.network.ObserveNetworkConnectivityUseCase
 import com.anpfuel.application.usecase.ranking.GetPriceRankingUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
+import com.anpfuel.domain.exploration.InterpretationState
+import com.anpfuel.domain.exploration.MasterQuestions
+import com.anpfuel.domain.premium.PremiumValidationException
 import com.anpfuel.domain.repository.MunicipalityCatalogRepository
 import com.anpfuel.domain.repository.RankingPage
 import com.anpfuel.domain.repository.RankingStation
@@ -11,9 +14,11 @@ import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.MunicipalityCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
+import java.time.Instant
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -119,6 +125,51 @@ class PriceQuestionTextTest {
     }
 
     @Test
+    fun `a question without an answer says so in words`() {
+        coEvery { ranking.invoke(match { it.geography.municipality == "lugar nenhum" }, any()) } throws PremiumValidationException("unknown-municipality")
+        val unsupported = "Esta consulta não está disponível. Escolha uma sugestão."
+        refused("Qual a previsão do tempo?", unsupported)
+        refused("Qual o preço do querosene?", unsupported)
+        refused("Qual o menor preço observado da gasolina no pix?", unsupported)
+        refused("Qual o menor preço observado da gasolina em lugar nenhum?", "Nenhuma cidade com esse nome.")
+        // No survey has a price by payment, so there is nothing to search and the phone is not offline.
+        refused("Qual o menor preço observado da gasolina à vista?", unsupported)
+        coVerify(exactly = 0) { ranking.invoke(match { it.condition.kind != "STANDARD" }, any()) }
+        assertFalse(viewModel.uiState.value.isOffline)
+    }
+
+    @Test
+    fun `an answer that did not come says so in words`() = runTest(dispatcher) {
+        val question = "Qual o maior preço observado da gasolina comum no Brasil?"
+        coEvery { ranking.invoke(any(), any()) } returns page(next = "more")
+        ask(question)
+        coEvery { ranking.invoke(any(), any()) } throws IllegalStateException("status 503")
+        viewModel.loadMore()
+        advanceUntilIdle()
+        said(viewModel.uiState.value.error, "Falha ao consultar o preço.", question)
+        ask(question)
+        said(viewModel.uiState.value.error, "Falha ao consultar o preço.", question)
+        assertNull(viewModel.uiState.value.refusal)
+        assertFalse(viewModel.uiState.value.empty)
+    }
+
+    @Test
+    fun `the suggestions speak the language of the app and always have an answer`() {
+        assertEquals(
+            listOf(
+                "Maior preço observado da gasolina comum", "Maior média do etanol por estado", "Menor preço observado do diesel S10",
+                "Ações de fiscalização da ANP", "Análises de qualidade do combustível", "Infrações informadas pela fonte",
+            ),
+            FROZEN_SUGGESTIONS.map { (label, _) -> listOf(QuestionText.Label(label)).read("values-pt-rBR") },
+        )
+        for ((label, question) in FROZEN_SUGGESTIONS) {
+            val words = languages.keys.map { listOf(QuestionText.Label(label)).read(it) }
+            assertTrue(words.none { it.isBlank() } && words.toSet().size == languages.size, "$words")
+            assertEquals(InterpretationState.RESOLVED, MasterQuestions.interpret(question, Instant.now()).state, question)
+        }
+    }
+
+    @Test
     fun `the card has the days of the survey only when the answer names them`() = runTest(dispatcher) {
         val question = "Qual o maior preço observado da gasolina comum no Brasil?"
         coEvery { ranking.invoke(any(), any()) } returns page("2026-12-13", "2026-12-19", next = "more")
@@ -156,6 +207,19 @@ class PriceQuestionTextTest {
         val labels = viewModel.uiState.value.alternatives.map { it.label }
         assertEquals(choices.toList(), labels.map { it.read("values-pt-rBR") }, question)
         readable(labels, question)
+    }
+
+    private fun refused(question: String, answer: String) = runTest(dispatcher) {
+        ask(question)
+        said(viewModel.uiState.value.refusal, answer, question)
+        assertNull(viewModel.uiState.value.error, question)
+        assertFalse(viewModel.uiState.value.empty, question)
+    }
+
+    private fun said(text: Int?, words: String, question: String) {
+        val line = listOf(QuestionText.Label(text!!))
+        assertEquals(words, line.read("values-pt-rBR"), question)
+        readable(listOf(line), question)
     }
 
     private fun TestScope.ask(question: String) {

@@ -14,4 +14,8 @@
     <string name="master_explore_charging_cost">充電の総費用</string>
     <string name="master_explore_charging_time">充電時間</string>
     <string name="master_explore_session_fee">1回ごとの料金</string>
+    <string name="master_explore_suggestion_high">レギュラーガソリンの観測最高価格</string>
+    <string name="master_explore_suggestion_state">州別エタノール平均価格の最高値</string>
+    <string name="master_explore_suggestion_low">S10軽油の観測最低価格</string>
+    <string name="master_explore_unsupported">この検索には対応していません。候補を選んでください。</string>
 </resources>

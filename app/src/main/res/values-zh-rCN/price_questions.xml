@@ -14,4 +14,8 @@
     <string name="master_explore_charging_cost">充电总费用</string>
     <string name="master_explore_charging_time">充电时间</string>
     <string name="master_explore_session_fee">每次充电费用</string>
+    <string name="master_explore_suggestion_high">普通汽油观测最高价</string>
+    <string name="master_explore_suggestion_state">各州乙醇最高平均价</string>
+    <string name="master_explore_suggestion_low">S10 柴油观测最低价</string>
+    <string name="master_explore_unsupported">不支持此查询。请选择建议。</string>
 </resources>

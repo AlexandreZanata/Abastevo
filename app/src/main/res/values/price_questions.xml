@@ -14,4 +14,8 @@
     <string name="master_explore_charging_cost">Total charging cost</string>
     <string name="master_explore_charging_time">Charging time</string>
     <string name="master_explore_session_fee">Session fee</string>
+    <string name="master_explore_suggestion_high">Highest observed gasoline price</string>
+    <string name="master_explore_suggestion_state">Highest average for ethanol by state</string>
+    <string name="master_explore_suggestion_low">Lowest observed S10 diesel price</string>
+    <string name="master_explore_unsupported">This request is unsupported. Try a suggestion.</string>
 </resources>
