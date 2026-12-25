@@ -59,8 +59,10 @@ ANP publishes one CSV of fines for each year, and one for 2016 to 2019. `quality
 
 The enforcement edition is one cumulative workbook, so each version replaces the whole published one.
 
-- **B-BR-ENF-01.** A workbook without rows, or whose columns are not the known ones, is refused. The preparer writes nothing, a manifest with zero rows is not accepted, and the published edition stays. The job fails with `native preparation unavailable`, which does not say which of the two it was: open the workbook and compare its first row.
+- **B-BR-ENF-01.** A workbook without rows, or without the known columns, is refused. The preparer writes nothing, a manifest with zero rows is not accepted, and the published edition stays. The job fails with `native preparation unavailable`, which does not say which of the two it was: open the workbook and compare its first row.
 - **B-BR-ENF-02.** A workbook with over a fifth fewer rows than the published edition is held with `row-drop` and both counts, because a cumulative file only grows. A real fall of that size waits for a release: nobody can accept it by hand.
+- **B-BR-ENF-03 (form).** The 11 known columns are found by their exact names, each once, in the first row and in any order. More columns are ignored, and their text is never stored. Every sheet with these names is read, and the number of a row goes on from one sheet to the next; a row that is in two sheets counts once. A sheet that has none of the names and is too narrow for the table, such as a page of notes, is left alone. Any other sheet refuses the whole workbook.
+- **B-BR-ENF-04 (company).** The CNPJ may have letters, as in the rest of the project. When its check digits are wrong, the action stays in the edition and belongs to no company (`other`), as one with an unreadable number does.
 
 ## Geolocation plan
 

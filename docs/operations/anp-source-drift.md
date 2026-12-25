@@ -108,7 +108,7 @@ page. It is not a problem while the week is found.
 one below `second_root` of the contract. The server goes on alone, but the
 installed apps find no new week: follow [When it fires](#when-it-fires) at once.
 
-### Fuel quality and fines
+### Fuel quality, fines and enforcement
 
 These jobs end dead in the same way ([rules](../backend/anp-ingestion.md#fuel-quality-archives)).
 The published data stays in every case, and nobody can accept a refusal by hand:
@@ -121,6 +121,8 @@ it waits for a corrected file or a release.
 | `quality-sanctions-discovery` | `unknown-address` and the links | Open the link. A new name or format of the fines needs a release; the known files go on. |
 | `quality-sanctions-import` | `empty` | The file has only its header, or only people. Wait for ANP. |
 | `quality-sanctions-import` | `native preparation unavailable` | Compare the title and the columns with the file of the year before. Another form needs a release. |
+| `quality-enforcement-import` | `native preparation unavailable` | Open the workbook: no rows, a known column that is renamed, missing or repeated, or a second table in another sheet. A new form needs a release. |
+| `quality-enforcement-import` | `row-drop` and both counts | Compare the end of the file with the published edition. Wait for ANP to correct a file that is cut. |
 
 ### Accept a held week
 
