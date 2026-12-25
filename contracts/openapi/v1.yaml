@@ -6706,6 +6706,10 @@ paths:
       operationId: listMapAssertions
       tags: [map]
       security: []
+      description: >-
+        Lists the assertions of the active map generation inside a box. The
+        assertions of a suspended or revoked station are not in the list; a
+        charger beside it is.
       parameters:
         - name: min_lat
           in: query

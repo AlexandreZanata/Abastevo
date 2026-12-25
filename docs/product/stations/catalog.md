@@ -30,6 +30,7 @@ The initial public catalog accepts records whose identity/address and authorizat
 | --- | --- |
 | `GET /v1/stations` (country, state, city, name) and `GET /v1/stations/nearby`, from the database and from the copy in memory | Leaves; the pages of the other stations stay full |
 | `GET /v1/prices/ranking`, which also feeds the city price radar and the price questions of the apps | Leaves the list, the counts and the city and state means |
+| `GET /v1/map/assertions` and the static map overlay | The assertions of the station leave, named by its id or by its CNPJ; a charger or reference place beside it stays. The overlay follows at its next build |
 | Partner API: `/v1/data/stations`, `/nearby`, `/benchmarks/ranking` and the benchmarks | Leaves the lists and the figures |
 | Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it |
 | City samples of Pauta | Leaves, like on the public page of the city; a city with fewer than five listed stations is not offered |
