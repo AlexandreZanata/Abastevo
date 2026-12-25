@@ -159,9 +159,9 @@ type ErasureReport struct {
 // the settled verdict, then evidence with training derivatives right
 // after their source images, and export archives.
 // Each scope records its ledger row after success; a failure marks the
-// request FAILED for audited retry, and completed scopes converge on
-// re-run. Price facts stay for history with anonymized references;
-// private payload and links go.
+// request FAILED for audited retry without holding the independent
+// scopes, and completed scopes converge on re-run. Price facts stay for
+// history with anonymized references; private payload and links go.
 func Erase(ctx context.Context, p ErasePorts, contributorID string, dto EraseDTO) (ErasureReport, error) {
 	contributorID = strings.TrimSpace(contributorID)
 	if contributorID == "" {
@@ -229,11 +229,13 @@ func Erase(ctx context.Context, p ErasePorts, contributorID string, dto EraseDTO
 	return report, nil
 }
 
-// runScopes executes every erasure scope in ledger order and records
-// one ledger row per completed scope.
+// runScopes executes every erasure scope and records one ledger row per
+// completed scope.
 func runScopes(ctx context.Context, p ErasePorts, contributorID, token, anon, reason string, now time.Time) (ErasureReport, error) {
-	var report ErasureReport
-	ledger := func(scope string) error {
+	return eraseScopes(ctx, p, contributorID, token, anon, func(scope string, erase func() error) error {
+		if err := erase(); err != nil {
+			return err
+		}
 		id, err := p.NewID()
 		if err != nil {
 			return err
@@ -247,59 +249,44 @@ func runScopes(ctx context.Context, p ErasePorts, contributorID, token, anon, re
 		}
 		_, _, err = p.Store.RecordLedger(ctx, entry)
 		return err
-	}
-	deleted, keys, err := p.Identity.DeleteContributor(ctx, contributorID)
-	if err != nil {
+	})
+}
+
+// eraseScopes walks the scopes in ledger order; run carries one out and
+// records it. Nothing runs while the owner can still write, and community
+// waits for the trust verdict its recomputes read. Every other scope runs
+// whatever the rest answer: a failure only keeps the request open.
+func eraseScopes(ctx context.Context, p ErasePorts, contributorID, token, anon string, run func(scope string, erase func() error) error) (ErasureReport, error) {
+	var report ErasureReport
+	if err := run(domain.ScopeIdentity, func() (err error) {
+		report.IdentityRevoked, report.KeysRevoked, err = p.Identity.DeleteContributor(ctx, contributorID)
+		return err
+	}); err != nil {
 		return report, err
 	}
-	report.IdentityRevoked, report.KeysRevoked = deleted, keys
-	if err := ledger(domain.ScopeIdentity); err != nil {
-		return report, err
-	}
-	unlinked, err := p.Trust.EraseContributor(ctx, token, anon)
-	if err != nil {
-		return report, err
-	}
-	report.TrustUnlinked = unlinked
-	if err := ledger(domain.ScopeTrust); err != nil {
-		return report, err
-	}
-	obs, votes, nkeys, err := p.Community.EraseContributor(ctx, token, anon,
-		func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
-			return p.EnqueueJob(ctx, tx, kind, payload, dedupe)
+	social := run(domain.ScopeTrust, func() (err error) {
+		report.TrustUnlinked, err = p.Trust.EraseContributor(ctx, token, anon)
+		return err
+	})
+	if social == nil {
+		social = run(domain.ScopeCommunity, func() (err error) {
+			report.ObsUnlinked, report.VotesUnlinked, report.KeysRecomputed, err = p.Community.EraseContributor(ctx, token, anon, p.EnqueueJob)
+			return err
 		})
-	if err != nil {
-		return report, err
 	}
-	report.ObsUnlinked, report.VotesUnlinked, report.KeysRecomputed = obs, votes, nkeys
-	if err := ledger(domain.ScopeCommunity); err != nil {
-		return report, err
-	}
-	sess, objs, err := p.Evidence.EraseContributor(ctx, token, p.DeleteObject)
-	if err != nil {
-		return report, err
-	}
-	report.SessionsPurged, report.ObjectsPurged = sess, objs
-	if err := ledger(domain.ScopeEvidence); err != nil {
-		return report, err
-	}
-	revoked, tpurged, err := p.Training.EraseContributor(ctx, contributorID, token)
-	if err != nil {
-		return report, err
-	}
-	report.TrainingRevoked, report.TrainingPurged = revoked, tpurged
-	if err := ledger(domain.ScopeTraining); err != nil {
-		return report, err
-	}
-	purged, err := p.Store.PurgeOwnerArchives(ctx, contributorID)
-	if err != nil {
-		return report, err
-	}
-	report.ArchivesPurged = purged
-	if err := ledger(domain.ScopeExports); err != nil {
-		return report, err
-	}
-	return report, nil
+	evidence := run(domain.ScopeEvidence, func() (err error) {
+		report.SessionsPurged, report.ObjectsPurged, err = p.Evidence.EraseContributor(ctx, token, p.DeleteObject)
+		return err
+	})
+	training := run(domain.ScopeTraining, func() (err error) {
+		report.TrainingRevoked, report.TrainingPurged, err = p.Training.EraseContributor(ctx, contributorID, token)
+		return err
+	})
+	exports := run(domain.ScopeExports, func() (err error) {
+		report.ArchivesPurged, err = p.Store.PurgeOwnerArchives(ctx, contributorID)
+		return err
+	})
+	return report, errors.Join(social, evidence, training, exports)
 }
 
 // ReplayLedger reapplies one contributor's recorded removals after a
@@ -325,16 +312,15 @@ func ReplayLedger(ctx context.Context, p ErasePorts, contributorID string) (Eras
 	}
 	token := entries[0].ContributorRef
 	anon := "erased-replay-" + strings.ReplaceAll(entries[0].ID, "-", "")
-	var report ErasureReport
 	scoped := map[string]bool{}
 	for _, e := range entries {
 		scoped[e.Scope] = true
 	}
-	run := func(scope string, fn func() error) error {
+	return eraseScopes(ctx, p, contributorID, token, anon, func(scope string, erase func() error) error {
 		if !scoped[scope] {
 			return nil
 		}
-		if err := fn(); err != nil {
+		if err := erase(); err != nil {
 			return err
 		}
 		for _, e := range entries {
@@ -343,51 +329,5 @@ func ReplayLedger(ctx context.Context, p ErasePorts, contributorID string) (Eras
 			}
 		}
 		return nil
-	}
-	if err := run(domain.ScopeIdentity, func() error {
-		deleted, keys, err := p.Identity.DeleteContributor(ctx, contributorID)
-		report.IdentityRevoked, report.KeysRevoked = deleted, keys
-		return err
-	}); err != nil {
-		return report, err
-	}
-	if err := run(domain.ScopeTrust, func() error {
-		unlinked, err := p.Trust.EraseContributor(ctx, token, anon)
-		report.TrustUnlinked = unlinked
-		return err
-	}); err != nil {
-		return report, err
-	}
-	if err := run(domain.ScopeCommunity, func() error {
-		obs, votes, nkeys, err := p.Community.EraseContributor(ctx, token, anon,
-			func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
-				return p.EnqueueJob(ctx, tx, kind, payload, dedupe)
-			})
-		report.ObsUnlinked, report.VotesUnlinked, report.KeysRecomputed = obs, votes, nkeys
-		return err
-	}); err != nil {
-		return report, err
-	}
-	if err := run(domain.ScopeEvidence, func() error {
-		sess, objs, err := p.Evidence.EraseContributor(ctx, token, p.DeleteObject)
-		report.SessionsPurged, report.ObjectsPurged = sess, objs
-		return err
-	}); err != nil {
-		return report, err
-	}
-	if err := run(domain.ScopeTraining, func() error {
-		revoked, purged, err := p.Training.EraseContributor(ctx, contributorID, token)
-		report.TrainingRevoked, report.TrainingPurged = revoked, purged
-		return err
-	}); err != nil {
-		return report, err
-	}
-	if err := run(domain.ScopeExports, func() error {
-		purged, err := p.Store.PurgeOwnerArchives(ctx, contributorID)
-		report.ArchivesPurged = purged
-		return err
-	}); err != nil {
-		return report, err
-	}
-	return report, nil
+	})
 }

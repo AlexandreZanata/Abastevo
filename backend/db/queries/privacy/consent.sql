@@ -2,8 +2,10 @@
 -- contributor, moved only by the revision-guarded upsert below.
 -- Greater revisions win, equal identical retries return no row (the
 -- caller converges them against the stored row), smaller revisions
--- return no row (the caller maps them stale). No DELETE path and no
--- touch of sibling tables: revocation stops selection here while
+-- return no row (the caller maps them stale). From the last revision a
+-- client may send on, an OFF withdraws the stored grant at its own
+-- revision, because its owner has no greater one left. No DELETE path
+-- and no touch of sibling tables: revocation stops selection here while
 -- physical removal stays with the deletion/purge paths (CS10).
 
 -- name: GetTrainingConsent :one
@@ -26,5 +28,9 @@ ON CONFLICT (contributor_id) DO UPDATE SET
     granted_at = EXCLUDED.granted_at, revoked_at = EXCLUDED.revoked_at,
     decided_at = EXCLUDED.decided_at
 WHERE EXCLUDED.revision > privacy_training_consents.revision
+    OR (EXCLUDED.revision = privacy_training_consents.revision
+        AND EXCLUDED.revision >= @last_client_revision::bigint
+        AND EXCLUDED.state = 'REVOKED'
+        AND privacy_training_consents.state = 'GRANTED')
 RETURNING contributor_id, contributor_ref, purpose, terms_version,
     terms_digest, state, revision, granted_at, revoked_at, decided_at;

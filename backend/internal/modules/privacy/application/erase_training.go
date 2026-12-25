@@ -38,8 +38,10 @@ type TrainingInventory interface {
 // EraseTrainingContributor revokes one owner's training consent and
 // purges its derivatives and bytes, reporting flipped rows and
 // deleted copies. Consent revocation moves past the stored revision
-// (or establishes the baseline when absent); inventory marks
-// converge; byte deletes are idempotent, so crashes resume safely.
+// (or establishes the baseline when absent, or lands in place on a
+// grant past the last client revision), so it holds for any stored
+// one; inventory marks converge; byte deletes are idempotent, so
+// crashes resume safely.
 func EraseTrainingContributor(ctx context.Context, p TrainingErasePorts, contributorID string) (revoked, objectsPurged int, err error) {
 	contributorID = strings.TrimSpace(contributorID)
 	if contributorID == "" {

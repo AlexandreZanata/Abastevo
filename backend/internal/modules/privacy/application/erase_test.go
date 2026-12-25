@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -381,6 +383,65 @@ func TestErasureSettlesTrustBeforeCommunity(t *testing.T) {
 		_, err := ReplayLedger(context.Background(), p, "c1")
 		return err
 	})
+}
+
+type failingTrust struct{}
+
+func (failingTrust) EraseContributor(context.Context, string, string) (int64, error) {
+	return 0, errors.New("trust down")
+}
+
+type failingIdentity struct{}
+
+func (failingIdentity) DeleteContributor(context.Context, string) (bool, int64, error) {
+	return false, 0, errors.New("identity down")
+}
+
+// A scope that fails keeps the request open and leaves the others to run.
+// Two orders stay: nothing runs while the owner can still write, and community
+// waits for the trust verdict its recomputes read.
+func TestEraseScopesDoNotWaitForAFailedOne(t *testing.T) {
+	all := []string{domain.ScopeIdentity, domain.ScopeTrust, domain.ScopeCommunity, domain.ScopeEvidence, domain.ScopeTraining, domain.ScopeExports}
+	for name, c := range map[string]struct {
+		fail    func(*ErasePorts)
+		waiting []string
+	}{
+		"identity":  {func(p *ErasePorts) { p.Identity = failingIdentity{} }, all},
+		"trust":     {func(p *ErasePorts) { p.Trust = failingTrust{} }, []string{domain.ScopeTrust, domain.ScopeCommunity}},
+		"community": {func(p *ErasePorts) { p.Community = &fakeCommunity{fail: true} }, []string{domain.ScopeCommunity}},
+		"training":  {func(p *ErasePorts) { p.Training = &fakeTraining{fail: true} }, []string{domain.ScopeTraining}},
+	} {
+		store := newFakeEraseStore()
+		healthy, ids := erasePorts(store), 0
+		healthy.NewID = func() (string, error) { ids++; return fmt.Sprintf("d0000000-0000-4000-8000-%012d", ids), nil }
+		p := healthy
+		c.fail(&p)
+		dto := EraseDTO{ClientSubmissionID: "erase-independent", Reason: "owner request"}
+		if _, err := Erase(context.Background(), p, "c1", dto); err == nil || err.Error() != name+" down" {
+			t.Errorf("%s failure = %v", name, err)
+		}
+		recorded := map[string]bool{}
+		for _, e := range store.ledger {
+			recorded[e.Scope] = true
+		}
+		for _, scope := range all {
+			if recorded[scope] == slices.Contains(c.waiting, scope) {
+				t.Errorf("%s failing: scope %s recorded = %v", name, scope, recorded[scope])
+			}
+		}
+		// The replay after a restore keeps the same independence.
+		if _, err := Erase(context.Background(), healthy, "c1", dto); err != nil || len(store.ledger) != len(all) {
+			t.Fatal(name, len(store.ledger), err)
+		}
+		if _, err := ReplayLedger(context.Background(), p, "c1"); err == nil || err.Error() != name+" down" {
+			t.Errorf("%s replay failure = %v", name, err)
+		}
+		for _, e := range store.ledger {
+			if _, stamped := store.replays[e.ID]; stamped == slices.Contains(c.waiting, e.Scope) {
+				t.Errorf("%s replay failing: scope %s stamped = %v", name, e.Scope, stamped)
+			}
+		}
+	}
 }
 
 func TestEraseRetriesFailedScopes(t *testing.T) {

@@ -62225,7 +62225,8 @@ components:
         revision:
           type: integer
           minimum: 1
-          description: Per-owner monotonic decision identity; greater moves state, equal identical replays, smaller refuses.
+          maximum: 9007199254740990
+          description: Per-owner monotonic decision identity; greater moves state, equal identical replays, smaller refuses. A grant stops one short of the last revision, which stays free for the withdrawal.
           example: 1
     TrainingConsentRevoke:
       description: Explicit OFF decision with the per-owner monotonic revision.
@@ -62235,6 +62236,8 @@ components:
         revision:
           type: integer
           minimum: 1
+          maximum: 9007199254740991
+          description: The revision after the one the status shows. The last revision withdraws any stored grant.
           example: 2
     TrainingConsentReceipt:
       description: Consent decision receipt; identifiers of the decision only, never contributor, token, key or device material.
@@ -62248,6 +62251,8 @@ components:
         revision:
           type: integer
           minimum: 1
+          maximum: 9007199254740991
+          description: The revision of the acknowledged request.
           example: 1
         terms_version:
           type: string
@@ -62285,6 +62290,8 @@ components:
         revision:
           type: integer
           minimum: 0
+          maximum: 9007199254740990
+          description: The next decision is sent with the revision after this one.
           example: 1
         decided_at:
           type: string

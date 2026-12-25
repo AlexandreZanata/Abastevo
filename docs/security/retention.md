@@ -146,5 +146,8 @@ A failing category fails its job after all categories ran, so one
 stuck category cannot hide the others' metrics; completed categories
 converge and the next tick resumes. The account job attempts erasure and
 both retention batches independently and reports a failure after all three
-operations return. Never reduce thresholds, add skips or suppress errors to
-green a sweep: fix the cause and rerun.
+operations return. A deletion that does not end is tried again after a minute
+and the same run goes on to the next one due. Each attempt draws one of the
+identities the account still has to erase, and inside an identity a failed
+scope leaves the independent ones to run. Never reduce thresholds, add skips
+or suppress errors to green a sweep: fix the cause and rerun.

@@ -13,6 +13,7 @@ policy](privacy-policy.md) for the wider Android inventory.
   bounded archive within a 24 h download window.
 - Deletion: request erasure; writes revoke immediately, links and
   payload purge scope by scope, and you keep an auditable receipt.
+  A scope that fails is retried without holding the independent ones.
   Price facts stay for history with anonymized references (never as
   your data). Backed-up copies age out with the encrypted backup
   horizon (35 days max); notices explain this delay accurately.

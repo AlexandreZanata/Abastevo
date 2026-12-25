@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -606,6 +607,12 @@ func TestFailedErasureResumesAllScopesOnSQL(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT status FROM privacy_requests WHERE client_submission_id=$1", dto.ClientSubmissionID).Scan(&status); err != nil || status != "FAILED" {
 		t.Fatal(status, err)
 	}
+	// Only the scope without its storage waits for the retry.
+	var waiting string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(s,',') FROM unnest(ARRAY['IDENTITY','TRUST','COMMUNITY','EVIDENCE','TRAINING','EXPORTS']) s
+		WHERE NOT EXISTS (SELECT 1 FROM privacy_deletion_ledger l WHERE l.contributor_id=$1 AND l.scope=s)`, eraseContributorID).Scan(&waiting); err != nil || waiting != "EVIDENCE" {
+		t.Fatal("scopes left for the retry", waiting, err)
+	}
 	p.DeleteObject = deleteObject
 	// The production resolver must still work after identity revocation.
 	p.Attribution = identityadapters.NewRegistrar(pool).AttributionToken
@@ -621,7 +628,7 @@ func TestFailedErasureResumesAllScopesOnSQL(t *testing.T) {
 	if err != nil || len(rows) != 6 {
 		t.Fatal(len(rows), err)
 	}
-	if report.ObjectsPurged == 0 || report.TrainingRevoked == 0 {
+	if report.ObjectsPurged == 0 {
 		t.Fatalf("retry skipped failed scopes: %+v", report)
 	}
 	var stillUnlinked bool
@@ -634,5 +641,55 @@ func TestFailedErasureResumesAllScopesOnSQL(t *testing.T) {
 	}
 	if err := s.FailExport(ctx, report.RequestID, time.Now()); !errors.Is(err, privacydomain.ErrBadState) {
 		t.Fatal("ready downgraded", err)
+	}
+}
+
+// Whatever revision is stored, the erasure withdraws the consent, removes the
+// derivatives, records every scope and ends READY.
+func TestErasureRevokesConsentAtAnyStoredRevisionOnSQL(t *testing.T) {
+	for _, revision := range []int64{1, int64(privacydomain.MaxConsentRevision), math.MaxInt64 - 1, math.MaxInt64} {
+		t.Run(fmt.Sprint(revision), func(t *testing.T) {
+			s, pool := freshStore(t)
+			ctx := context.Background()
+			tx, err := pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seedErasureFixtures(t, ctx, tx)
+			if _, err := tx.Exec(ctx, "UPDATE privacy_training_consents SET revision=$1", revision); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.Exec(ctx, "UPDATE privacy_training_derivatives SET consent_revision=$1,object_key=replace(object_key,'-1.jpg','-'||$1::bigint||'.jpg')", revision); err != nil {
+				t.Fatal(err)
+			}
+			if err := tx.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			h := &eraseHarness{privacy: s, clockTime: time.Now().Add(time.Hour)}
+			report, err := privacyapp.Erase(ctx, erasePorts(t, h, s, pool), eraseContributorID, privacyapp.EraseDTO{ClientSubmissionID: "erase-revision", Reason: "owner request"})
+			if err != nil {
+				t.Fatalf("erase = %v", err)
+			}
+			if req, err := s.Get(ctx, report.RequestID); err != nil || req.Status != privacydomain.StatusReady {
+				t.Fatal(req.Status, err)
+			}
+			check, err := pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = check.Rollback(ctx) }()
+			if got := queryText(t, ctx, check, `SELECT state FROM privacy_training_consents WHERE contributor_id = $1`, eraseContributorID); got != "REVOKED" {
+				t.Errorf("consent state = %q", got)
+			}
+			if n := queryCount(t, ctx, check, `SELECT COUNT(*) FROM privacy_training_revocations WHERE contributor_id = $1 AND revision >= $2`, eraseContributorID, revision); n != 1 {
+				t.Errorf("revocation fences = %d, want 1", n)
+			}
+			if got := queryText(t, ctx, check, `SELECT state||' '||output_state FROM privacy_training_derivatives`); got != "REVOKED PURGED" {
+				t.Errorf("derivative = %q", got)
+			}
+			if n := queryCount(t, ctx, check, `SELECT COUNT(*) FROM privacy_deletion_ledger WHERE contributor_id = $1`, eraseContributorID); n != 6 {
+				t.Errorf("ledger rows = %d, want 6", n)
+			}
+		})
 	}
 }

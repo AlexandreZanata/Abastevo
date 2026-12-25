@@ -33,37 +33,54 @@ type ErasureRecovery struct {
 	ErasePrivate func(context.Context, ErasureClaim) error
 }
 
-// Reconcile repairs one account with a one-minute execution budget, below
-// the durable two-minute lease. Lost hints and dead queue jobs cannot lose
-// intent: the recurring scheduler reclaims due requests independently.
+// Reconcile repairs the oldest request due. One that does not end is postponed
+// and the run goes on to the next, so it never takes the turn of another
+// account. The run ends with the first request it advances, or with the one
+// that was running when its minute passed. Lost hints and dead queue jobs
+// cannot lose intent: the recurring scheduler reclaims due requests
+// independently.
 func (r ErasureRecovery) Reconcile(ctx context.Context) error {
 	if r.Store == nil || r.NewNonce == nil || r.Now == nil || r.EraseFeedback == nil || r.EraseContributor == nil {
 		return errors.New("account: erasure recovery not configured")
 	}
-	nonce, err := r.NewNonce()
-	if err != nil {
-		return err
+	run, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	var unfinished error
+	for {
+		nonce, err := r.NewNonce()
+		if err != nil {
+			return joinScopes(unfinished, err)
+		}
+		claim, found, err := r.Store.ClaimErasure(ctx, nonce, r.Now().Unix())
+		if err != nil || !found {
+			return joinScopes(unfinished, err)
+		}
+		erase, finish := r.repair(ctx, claim)
+		unfinished = joinScopes(unfinished, joinScopes(erase, finish))
+		if erase == nil || finish != nil || run.Err() != nil {
+			return unfinished
+		}
 	}
-	claim, found, err := r.Store.ClaimErasure(ctx, nonce, r.Now().Unix())
-	if err != nil || !found {
-		return err
-	}
+}
+
+// repair runs the scopes of one claim with a one-minute execution budget, below
+// the durable two-minute lease, and acknowledges the result.
+func (r ErasureRecovery) repair(ctx context.Context, claim ErasureClaim) (erase, finish error) {
 	work, cancel := context.WithTimeout(ctx, time.Minute)
-	err = r.EraseFeedback(work, claim.AccountID)
-	if err == nil && claim.ContributorID != "" {
-		err = r.EraseContributor(work, claim.AccountID, claim.ContributorID)
-		claim.ContributorErased = err == nil
+	erase = r.EraseFeedback(work, claim.AccountID)
+	if erase == nil && claim.ContributorID != "" {
+		erase = r.EraseContributor(work, claim.AccountID, claim.ContributorID)
+		claim.ContributorErased = erase == nil
 	}
 	if r.ErasePrivate != nil {
-		err = joinScopes(err, r.ErasePrivate(work, claim))
+		erase = joinScopes(erase, r.ErasePrivate(work, claim))
 	}
 	cancel()
 	// A bounded acknowledgement survives cancellation of execution. Lost
 	// acknowledgements are harmless: scope execution is idempotent.
 	ack, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer stop()
-	finish := r.Store.FinishErasure(ack, claim, err == nil, r.Now().Unix())
-	return joinScopes(err, finish)
+	return erase, r.Store.FinishErasure(ack, claim, erase == nil, r.Now().Unix())
 }
 
 // joinScopes joins two results. ErrErasurePending means only unfinished work,

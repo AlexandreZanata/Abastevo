@@ -12,10 +12,12 @@ WITH candidate AS (
 UPDATE account_erasure_requests r SET lease_nonce = @nonce, lease_until = @lease_until
 FROM candidate c WHERE r.account_id = c.account_id RETURNING r.account_id, r.requested_at;
 
+-- Every claim draws one of the identities still to erase, so one that keeps
+-- failing never holds the others.
 -- name: PendingAccountErasureContributor :many
 SELECT contributor_id FROM account_erasure_intents
 WHERE account_id = @account_id AND completed_at IS NULL
-ORDER BY contributor_id LIMIT 1;
+ORDER BY md5(contributor_id || @nonce::text), contributor_id LIMIT 1;
 
 -- name: LockAccountErasureLease :one
 SELECT account_id FROM account_erasure_requests WHERE account_id = @account_id
