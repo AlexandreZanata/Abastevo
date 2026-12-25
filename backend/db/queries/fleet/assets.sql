@@ -10,11 +10,12 @@ SELECT CAST(id AS text) AS id, label FROM org_asset_categories WHERE org_id= CAS
 -- name: InsertAssetCategory :exec
 INSERT INTO org_asset_categories(org_id, id, label) VALUES(CAST(sqlc.arg(org_id)::text AS UUID), CAST(sqlc.arg(id)::text AS UUID), sqlc.arg(label)::text);
 
--- name: GetAsset :one
+-- name: AssetsByID :many
+-- This and the four reads below answer for one asset or for a page of them.
 SELECT CAST(a.id AS text) AS id, a.kind, a.category_id::text AS category_id, c.label AS category_label, a.name, a.fleet_number, a.plate, a.serial_number, a.fleet_key, a.plate_key, a.usage_basis, a.state, a.revision, COALESCE(org_asset_unit_at(a.org_id, a.id, clock_timestamp())::text, '')::text AS unit_id,
 a.acquired_at, a.acquired_submicro, COALESCE(a.disposal_kind, '')::text AS disposal_kind, a.disposed_at, a.disposed_submicro, COALESCE(a.disposal_reason, '')::text AS disposal_reason
 FROM org_assets a JOIN org_asset_categories c ON(c.org_id, c.id)=(a.org_id, a.category_id)
-WHERE a.org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND a.id= CAST(sqlc.arg(id)::text AS UUID);
+WHERE a.org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND a.id=ANY(sqlc.arg(ids)::text[]::uuid[]);
 
 -- name: ListAssetIDs :many
 -- The reach (B-BR-EMP-700) repeats the facts that decide the read of one
@@ -44,13 +45,13 @@ WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND id= CAST(sqlc.arg(id)::te
 DELETE FROM org_assets WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND id= CAST(sqlc.arg(id)::text AS UUID) AND revision= sqlc.arg(expected_revision)::bigint;
 
 -- name: AssetTanks :many
-SELECT position, role, capacity, unit FROM org_asset_tanks WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id= CAST(sqlc.arg(asset_id)::text AS UUID) ORDER BY position;
+SELECT asset_id::text AS asset_id, position, role, capacity, unit FROM org_asset_tanks WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]) ORDER BY org_asset_tanks.asset_id, position;
 
 -- name: AssetTankProducts :many
-SELECT product FROM org_asset_tank_products WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id= CAST(sqlc.arg(asset_id)::text AS UUID) AND tank_position= sqlc.arg(tank_position)::int ORDER BY product COLLATE "C";
+SELECT asset_id::text AS asset_id, tank_position, product FROM org_asset_tank_products WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]) ORDER BY org_asset_tank_products.asset_id, tank_position, product COLLATE "C";
 
 -- name: AssetExpected :many
-SELECT product, basis, value, unit, source, to_char(reference_date, 'YYYY-MM-DD')::text AS reference_date FROM org_asset_expected WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id= CAST(sqlc.arg(asset_id)::text AS UUID) ORDER BY position;
+SELECT asset_id::text AS asset_id, product, basis, value, unit, source, to_char(reference_date, 'YYYY-MM-DD')::text AS reference_date FROM org_asset_expected WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]) ORDER BY org_asset_expected.asset_id, position;
 
 -- name: DeleteAssetExpected :exec
 DELETE FROM org_asset_expected WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id= CAST(sqlc.arg(asset_id)::text AS UUID);
@@ -79,8 +80,8 @@ INSERT INTO org_asset_revisions(org_id, asset_id, revision, operation_id, snapsh
 -- name: InsertAssetAllocation :exec
 INSERT INTO org_asset_unit_allocations(org_id, asset_id, unit_id) VALUES(CAST(sqlc.arg(org_id)::text AS UUID), CAST(sqlc.arg(asset_id)::text AS UUID), CAST(sqlc.arg(unit_id)::text AS UUID));
 
--- name: AssetCurrentAllocation :one
-SELECT unit_id::text AS unit_id, started_at FROM org_asset_unit_allocations WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id= CAST(sqlc.arg(asset_id)::text AS UUID) AND ended_at IS NULL;
+-- name: AssetCurrentAllocations :many
+SELECT asset_id::text AS asset_id, unit_id::text AS unit_id, started_at FROM org_asset_unit_allocations WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]) AND ended_at IS NULL;
 
 -- name: AssetUsage :one
 SELECT org_asset_current_usage(CAST(sqlc.arg(org_id)::text AS UUID), CAST(sqlc.arg(asset_id)::text AS UUID))::jsonb AS usage;
