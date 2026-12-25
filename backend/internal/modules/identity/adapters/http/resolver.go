@@ -66,7 +66,8 @@ func (rs Resolver) ClientIP(r *http.Request) (string, error) {
 	if !rs.trusted(addr) {
 		return peer, nil
 	}
-	xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
+	// Several header lines form one list, in the order they arrived.
+	xff := strings.TrimSpace(strings.Join(r.Header.Values("X-Forwarded-For"), ","))
 	if xff == "" {
 		if xff = strings.TrimSpace(r.Header.Get("X-Real-IP")); xff == "" {
 			return peer, nil
