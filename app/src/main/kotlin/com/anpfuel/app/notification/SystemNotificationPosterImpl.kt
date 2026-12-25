@@ -72,6 +72,8 @@ class SystemNotificationPosterImpl @Inject constructor(
         post(localized, channel, notification.id.hashCode(), text.title, text.body, expiresAtMillis = weather?.endsAt?.toEpochMilli())
     }
 
+    override fun cancelLocal(id: String) = NotificationManagerCompat.from(context).cancel(id.hashCode())
+
     private suspend fun post(
         localized: Context,
         channel: String,

@@ -430,7 +430,8 @@ private struct ExplorePriceResults: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(money(Decimal(row.amountMilliBrl))).font(.titleMedium)
-                            Text(place(row.ibgeCode, row.state) + " · " + AnpWeekText.day(row.collectedOn)).font(.bodySmall)
+                            Text([row.name, place(row.ibgeCode, row.state), AnpWeekText.day(row.collectedOn)].compactMap { $0 }.joined(separator: " · "))
+                                .font(.bodySmall)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if lookingUp == row.id { ProgressView() } else { AbIcon("chevron_right") }

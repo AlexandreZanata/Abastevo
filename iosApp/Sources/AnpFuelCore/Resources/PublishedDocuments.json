@@ -284,7 +284,7 @@
     ]
   },
   "privacy": {
-    "version": "1.4",
+    "version": "1.5",
     "website": "https://abastevo.com.br/privacidade/",
     "blocks": [
       {
@@ -304,7 +304,7 @@
       },
       {
         "kind": "p",
-        "text": "Versão 1.4 · Atualizada em 24 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
+        "text": "Versão 1.5 · Atualizada em 24 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
         "links": []
       },
       {
@@ -575,7 +575,7 @@
       },
       {
         "kind": "p",
-        "text": "Simulações e alertas opcionais. A comparação de desvio e os lembretes de gastos e de consumo usam os dados no aparelho. Ao ativar um alerta por posto, o app consulta periodicamente o identificador do posto e o combustível na API de preços. O limite de preço fica no aparelho. Você pode desligar o alerta em Favoritos e os lembretes em Notificações. O cartão de economia compartilhado usa a pesquisa pública da cidade. O relatório mensal pode incluir nomes de veículos e gastos privados. Confira os dados e o destinatário antes de compartilhar.",
+        "text": "Simulações e alertas opcionais. A comparação de desvio e os lembretes de gastos e de consumo usam os dados no aparelho. Ao ativar um alerta por posto, o app consulta periodicamente o identificador do posto e o combustível na API de preços. O limite de preço fica no aparelho. Ao criar um radar de preço, o app consulta periodicamente na API os preços da cidade e do combustível escolhidos, sem enviar a conta, a localização ou o limite de preço. Os radares ficam no aparelho e você pode removê-los em Notificações. Você pode desligar o alerta em Favoritos e os lembretes em Notificações. O cartão de economia compartilhado usa a pesquisa pública da cidade. O relatório mensal pode incluir nomes de veículos e gastos privados. Confira os dados e o destinatário antes de compartilhar.",
         "links": []
       },
       {

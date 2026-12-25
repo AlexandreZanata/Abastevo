@@ -39,6 +39,7 @@ class NotificationUseCasesTest {
         val items = mutableListOf<AppNotification>()
         override suspend fun list() = items.toList()
         override suspend fun add(notification: AppNotification) { items.removeAll { it.id == notification.id }; items += notification }
+        override suspend fun remove(ids: Set<String>) { items.removeAll { it.id in ids } }
         override suspend fun markRead(ids: Set<String>) { items.replaceAll { if (it.id in ids) it.copy(read = true) else it } }
         override suspend fun markAllRead() { items.replaceAll { it.copy(read = true) } }
     }
@@ -85,6 +86,20 @@ class NotificationUseCasesTest {
         assertEquals(listOf("l1"), feed.items.map { it.id })
         assertEquals(AccountFeedState.SIGNED_OUT, feed.accountState)
         assertTrue(cache.items.isEmpty())
+    }
+
+    @Test
+    fun `a local notice that is read or arrives while the server answers is not undone`() = runTest {
+        inbox.add(local("l1", 20))
+        coEvery { gateway.list(any(), any()) } coAnswers {
+            inbox.markRead(setOf("l1"))
+            inbox.add(local("l2", 30))
+            null
+        }
+
+        val feed = LoadNotificationsUseCase(inbox, gateway, cache)()
+
+        assertEquals(listOf("l2" to false, "l1" to true), feed.items.map { it.id to it.read })
     }
 
     @Test

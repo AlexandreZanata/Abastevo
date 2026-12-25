@@ -85,9 +85,9 @@ provider API details live in the
 - **B-BR-STORE-13 — Benefits shown.** Each app lists a paid benefit only when
   that app delivers it, before and after the purchase. A capability the bundle
   grants for another client or a later release stays out of the list. Android
-  lists up to three vehicles, favorite station price targets and a combined
-  monthly vehicle report. The iPhone app also
-  lists advanced alerts, professional records and professional reports.
+  and the iPhone app list up to three vehicles, the city price radar
+  (B-BR-NOTIF-11), price targets for saved stations (B-BR-NOTIF-08), a combined
+  monthly vehicle report and the trip calculator (B-BR-ROAD-05).
 - **B-BR-STORE-14 — Plan before the account step.** A signed-out Android user
   sees the Play plans, prices, billing note and eligible free month that a
   signed-in owner would see, so the price is known before the account step.

@@ -30,7 +30,6 @@ class LoadNotificationsUseCase(
     private val cache: AccountNotificationCache,
 ) {
     suspend operator fun invoke(): NotificationFeed {
-        val localItems = local.list()
         val (accountItems, state) = try {
             val page = account.list(limit = PAGE_SIZE)
             if (page == null) {
@@ -45,7 +44,8 @@ class LoadNotificationsUseCase(
         } catch (_: Exception) {
             cache.load() to AccountFeedState.NOT_REFRESHED
         }
-        val merged = NotificationFeedRule.merge(accountItems, localItems)
+        // After the wait for the server: a notice may arrive or be read in the meantime.
+        val merged = NotificationFeedRule.merge(accountItems, local.list())
         return NotificationFeed(merged, NotificationFeedRule.unreadCount(merged), state)
     }
 

@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,6 +39,7 @@ import com.anpfuel.app.ui.components.OfflineBanner
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.notifications.NotificationTextFormatter
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import java.util.Locale
@@ -258,8 +260,8 @@ internal fun MasterExploreContent(
                         border = AnpContainerDefaults.borderStroke(MaterialTheme.colorScheme.surfaceContainerHighest),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = row.title, style = MaterialTheme.typography.titleMedium)
-                            Text(text = row.subtitle, style = MaterialTheme.typography.bodySmall)
+                            Text(text = rankingPrice(row.unit, row.amountMilliBrl), style = MaterialTheme.typography.titleMedium)
+                            Text(text = rankingDetail(row), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -279,6 +281,25 @@ internal fun MasterExploreContent(
             }
         }
     }
+}
+
+@Composable
+private fun rankingPrice(unit: String, milliBrl: Long): String = NotificationTextFormatter.unitPrice(
+    LocalContext.current,
+    when (unit) {
+        "M3" -> R.string.notice_cubic
+        "KG_13" -> R.string.notice_cylinder
+        else -> R.string.notice_litre
+    },
+    milliBrl,
+)
+
+/** Where a price was seen and when, or the range behind the mean of an area. */
+@Composable
+private fun rankingDetail(row: RankingRowView): String {
+    val day = row.collectedOn?.let { NotificationTextFormatter.mediumDate(it, LocalConfiguration.current.locales[0]) }
+    val range = row.lowestMilliBrl?.let { low -> row.highestMilliBrl?.let { "${rankingPrice(row.unit, low)} – ${rankingPrice(row.unit, it)}" } }
+    return listOfNotNull(row.place.ifEmpty { null }, day, range).joinToString(" · ")
 }
 
 @Preview(showBackground = true, name = "Master explore")

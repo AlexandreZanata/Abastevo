@@ -46,9 +46,13 @@ import com.anpfuel.domain.valueobject.SurveyWeek
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WeeklyNoticeSheet(detail: NoticeDetail, onClose: () -> Unit, onRetry: () -> Unit) {
+internal fun WeeklyNoticeSheet(
+    detail: NoticeDetail,
+    onClose: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenStation: (String, FuelProduct) -> Unit,
+) {
     val weather = (detail as? NoticeDetail.Weather)?.notice
-    val drop = detail is NoticeDetail.Drop
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -66,7 +70,8 @@ internal fun WeeklyNoticeSheet(detail: NoticeDetail, onClose: () -> Unit, onRetr
                     Icon(
                         when {
                             weather != null -> weatherIcon(weather.alert.severity)
-                            drop -> Icons.AutoMirrored.Outlined.TrendingDown
+                            detail is NoticeDetail.Drop || detail is NoticeDetail.RadarSurvey || detail is NoticeDetail.RadarCommunity ->
+                                Icons.AutoMirrored.Outlined.TrendingDown
                             else -> Icons.Outlined.CalendarMonth
                         },
                         contentDescription = null,
@@ -75,9 +80,11 @@ internal fun WeeklyNoticeSheet(detail: NoticeDetail, onClose: () -> Unit, onRetr
                     )
                     Text(
                         stringResource(
-                            when {
-                                weather != null -> R.string.weather_heading
-                                drop -> R.string.notice_drop_heading
+                            when (detail) {
+                                is NoticeDetail.Weather -> R.string.weather_heading
+                                is NoticeDetail.Drop -> R.string.notice_drop_heading
+                                is NoticeDetail.RadarSurvey -> R.string.radar_official_heading
+                                is NoticeDetail.RadarCommunity -> R.string.radar_community_heading
                                 else -> R.string.notice_city_heading
                             },
                         ),
@@ -88,6 +95,14 @@ internal fun WeeklyNoticeSheet(detail: NoticeDetail, onClose: () -> Unit, onRetr
                 when (detail) {
                     is NoticeDetail.Drop -> CityComparison(detail.notice)
                     is NoticeDetail.Weather -> WeatherAlertDetail(detail.notice)
+                    is NoticeDetail.RadarSurvey -> {
+                        CityPeriod(detail.notice.municipality, detail.notice.stateAbbreviation, detail.notice.survey)
+                        RadarPrices(detail.notice.fuels, R.string.radar_official_note, onOpenStation)
+                    }
+                    is NoticeDetail.RadarCommunity -> {
+                        CityName(detail.notice.municipality, detail.notice.stateAbbreviation)
+                        RadarPrices(detail.notice.fuels, R.string.radar_community_note, onOpenStation)
+                    }
                     is NoticeDetail.Week -> when (val data = detail.data) {
                         NoticeWeek.MissingCity -> Text(stringResource(R.string.notice_pick_city))
                         NoticeWeek.Unavailable -> Text(stringResource(R.string.notice_unavailable))
@@ -110,15 +125,20 @@ internal fun WeeklyNoticeSheet(detail: NoticeDetail, onClose: () -> Unit, onRetr
 }
 
 @Composable
+private fun CityName(city: String, state: String) {
+    Text(
+        "$city, $state",
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.headingSemantics(),
+    )
+}
+
+@Composable
 private fun CityPeriod(city: String, state: String, current: SurveyWeek?, previous: SurveyWeek? = null) {
     val locale = LocalConfiguration.current.locales[0]
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            "$city, $state",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.headingSemantics(),
-        )
+        CityName(city, state)
         Text(
             current?.let { SurveyWeekFormatter.formatRangeCompact(it, locale) } ?: stringResource(R.string.notice_undated),
             style = MaterialTheme.typography.bodyLarge,
@@ -221,6 +241,6 @@ private fun AverageRow(product: FuelProduct, amount: String, decrease: String? =
 }
 
 @Composable
-private fun PriceLabel(price: String) {
+internal fun PriceLabel(price: String) {
     Text(price, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 }

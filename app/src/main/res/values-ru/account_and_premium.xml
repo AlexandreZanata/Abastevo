@@ -6,7 +6,7 @@
     <string name="premium_vehicle_benefit_detail">Учитывайте расходы на топливо для каждого автомобиля отдельно. Первый автомобиль бесплатно.</string>
     <string name="premium_vehicle_benefit_short">Первый автомобиль бесплатно.</string>
     <string name="premium_benefit_alerts_title">Оповещения о ценах</string>
-    <string name="premium_benefit_alerts_detail">Получайте уведомления о ценах на топливо.</string>
+    <string name="premium_benefit_alerts_detail">Целевая цена для сохранённых заправок.</string>
     <string name="premium_benefit_report_title">Ежемесячный отчёт</string>
     <string name="premium_benefit_report_detail">Смотрите расходы по всем автомобилям.</string>
     <string name="premium_plan_price_suffix_week">/нед.</string>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radar_title">Preisradar</string>
+    <string name="radar_intro">Wähle Stadt, Kraftstoff und Höchstpreis. Die App meldet sich, wenn die ANP-Erhebung oder die Community eine Tankstelle innerhalb des Limits zeigt.</string>
+    <string name="radar_free_note">Der Radar gehört zu Premium. Die ANP-Erhebung und die wöchentlichen Hinweise bleiben kostenlos.</string>
+    <string name="radar_create">Radar erstellen</string>
+    <string name="radar_edit">Radar bearbeiten</string>
+    <string name="radar_remove">Radar entfernen</string>
+    <string name="radar_save">Radar speichern</string>
+    <string name="radar_full">Du hast %1$d Radare, das Maximum. Entferne einen, um einen neuen zu erstellen.</string>
+    <string name="radar_rule">%1$s bis %2$s</string>
+    <string name="radar_paused">Radare pausiert. Sie laufen weiter, sobald Premium aktiv ist. Entfernen geht weiterhin.</string>
+    <string name="radar_price_cubic">Höchstpreis (R$/m³)</string>
+    <string name="radar_price_invalid">Gib einen Preis bis 1.000 R$ ein, zum Beispiel 5,99.</string>
+    <string name="radar_coverage_loading">ANP-Erhebung wird gelesen…</string>
+    <string name="radar_coverage_found">ANP-Erhebung vom %1$s bis %2$s. Tankstellen mit diesem Kraftstoff: %3$d. Niedrigster Preis: %4$s.</string>
+    <string name="radar_coverage_none">Die letzte ANP-Erhebung hat für %1$s keinen Preis dieses Kraftstoffs. Der Radar kann weiterhin Community-Preise melden.</string>
+    <string name="radar_coverage_failed">Die ANP-Erhebung konnte nicht geladen werden.</string>
+    <string name="radar_save_failed">Der Radar wurde nicht gespeichert. Prüfe Verbindung und Premium und versuche es erneut.</string>
+    <string name="radar_view_premium">Premium ansehen</string>
+    <string name="radar_needs_permission">Die Hinweise stehen unter Benachrichtigungen. Erlaube Benachrichtigungen, um sie auch auf dem Bildschirm zu sehen.</string>
+    <string name="radar_official_title">%1$s bis %2$s in %3$s</string>
+    <string name="radar_official_title_many">Preise innerhalb deines Limits in %1$s</string>
+    <string name="radar_official_body">%1$s. ANP-Erhebung vom %2$s bis %3$s.</string>
+    <string name="radar_community_title">Community-Preis in %1$s</string>
+    <string name="radar_community_body">%1$s. Von Fahrern gemeldet, zuletzt am %2$s.</string>
+    <string name="radar_station_price">%1$s: %2$s</string>
+    <string name="radar_official_heading">ANP · Preisradar</string>
+    <string name="radar_community_heading">Community · Preisradar</string>
+    <string name="radar_official_note">Von der ANP am angegebenen Tag erhobene Preise. Die Tankstelle kann den Preis seitdem geändert haben.</string>
+    <string name="radar_community_note">Von Fahrern gemeldete Preise, nicht von der ANP. Prüfe sie vor dem Tanken an der Tankstelle.</string>
+    <string name="radar_visited">Erhoben am %1$s</string>
+    <string name="radar_reported">Gemeldet am %1$s</string>
+    <string name="radar_open_station">%1$s öffnen</string>
+    <string name="premium_benefit_radar_title">Preisradar für die Stadt</string>
+    <string name="premium_benefit_radar_detail">Erfahre, wenn eine Tankstelle der Stadt in deinem Limit liegt.</string>
+</resources>

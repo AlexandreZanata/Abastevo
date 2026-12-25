@@ -271,6 +271,7 @@ class AuthFlow(private val ports: AuthPorts) {
         }
         return@withLock when (val res = ports.api.refresh(session.familyId, session.refreshToken)) {
             is AuthApiResult.Err -> {
+                noteErasure(session, res)
                 if (res.verdict == PortableAuth.Verdict.SESSION_EXPIRED && backup != null) {
                     // Ask the old family first: a revoked/reused family must
                     // never silently regain authority through the saved key.
@@ -366,7 +367,7 @@ class AuthFlow(private val ports: AuthPorts) {
         val session = ports.store.load()
         val cleared = clearLocalAuth()
         val result = if (session == null) AuthApiResult.Ok(Unit)
-        else ports.api.revokeAll(session.familyId, session.accessToken)
+        else ports.api.revokeAll(session.familyId, session.accessToken).also { noteErasure(session, it) }
         return@withLock if (cleared) result else AuthApiResult.Err(SECURE_STORAGE_UNAVAILABLE)
     }
 
@@ -452,10 +453,21 @@ class AuthFlow(private val ports: AuthPorts) {
             is AuthApiResult.Ok -> renewed.value ?: return@withLock AuthApiResult.Err(CLIENT_INVALID)
         }
         val result = ports.api.deleteAccount(session)
+        if (result is AuthApiResult.Ok) accountErased(session) else noteErasure(session, result)
         if (result is AuthApiResult.Ok || (result is AuthApiResult.Err && isAuthDenial(result.verdict))) {
             if (!clearLocalAuth()) return@withLock AuthApiResult.Err(SECURE_STORAGE_UNAVAILABLE)
         }
         return@withLock result
+    }
+
+    /** The account may have been erased on another device, or here by a deletion whose answer was lost. */
+    private fun noteErasure(session: PortableAuth.Session, answer: AuthApiResult<*>) {
+        if (answer is AuthApiResult.Err && answer.verdict == PortableAuth.Verdict.ACCOUNT_DELETED) accountErased(session)
+    }
+
+    private fun accountErased(session: PortableAuth.Session) {
+        // What the device cannot remove never blocks leaving the account.
+        runCatching { ports.onAccountErased(session.accountId) }
     }
 
     private val spentNonces: MutableSet<String> = mutableSetOf()
@@ -475,6 +487,8 @@ data class AuthPorts(
     val nonces: PortableNonceSource,
     val api: AuthAccountApi,
     val lock: AuthOperationLock = DirectAuthOperationLock,
+    /** The server erased this account id, now or before: what the device kept for it has no owner anymore. */
+    val onAccountErased: (accountId: String) -> Unit = {},
 )
 
 /** Opaque secure-storage port (Keystore/Keychain adapters own it). */

@@ -28,6 +28,8 @@ extension InterfaceTestData {
             return route.count == 2 ? ["comments": comments(station, fuel: fuel)] : nil
         case "quality":
             return quality(Array(route.dropFirst()), query: query)
+        case "prices":
+            return route.last == "ranking" && query["survey_week_start"] == nil ? latestSurvey(query) : nil
         default:
             return nil
         }
@@ -75,6 +77,35 @@ extension InterfaceTestData {
             ["id": "00000000-0000-4000-8000-000000000" + id, "station_id": station, "product": fuel, "public_alias": alias,
              "text": text, "created_at": time(hours), "depth": 0, "revision": 1]
         }
+    }
+
+    /// The newest survey for the price radar. Only regular gasoline in the invented city has prices.
+    private static func latestSurvey(_ query: [String: String]) -> [String: Any]? {
+        guard let fuel = query["fuel"], let unit = query["unit"], let state = query["uf"], let code = query["ibge_code"] else { return nil }
+        let sold = code == "5107925" && fuel == FuelProduct.gasolineRegular.wireCode
+        let found = sold ? (1...3).compactMap { place("00000000-0000-4000-8000-00000000000\($0)") } : []
+        let stations = found.map { place -> [String: Any] in
+            ["station_id": place.id, "name": place.name, "amount_milli_brl": place.gasolineMilli, "currency": "BRL",
+             "collected_on": day(4), "state": state, "ibge_code": code]
+        }
+        let interpretation: [String: Any] = [
+            "source": ["kind": "ANP_WEEKLY", "survey_week_start": day(6)], "product": ["fuel": fuel, "unit": unit],
+            "condition": ["kind": "STANDARD"],
+            "geography": ["level": "MUNICIPALITY", "country": "BR", "uf": state, "ibge_code": code],
+            "metric": ["kind": "OBSERVATION_PRICE", "group_by": "STATION", "sort": "ASC"],
+            "policy_version": "mex-exploration-v1",
+        ]
+        let coverage: [String: Any] = [
+            "source_observations": found.count, "stations_with_price": found.count, "source_stations": found.count,
+            "municipalities": sold ? 1 : 0, "states": sold ? 1 : 0, "unlocated_observations": 0, "sampled": true,
+            "national_completeness_claimed": false,
+        ]
+        return [
+            "interpretation": interpretation, "coverage": coverage, "stations": stations, "areas": [Any](),
+            "source": ["kind": "ANP_WEEKLY", "survey_week_start": day(6), "survey_week_end": day(1), "revision_id": edition,
+                       "published_at": time(20), "source_url": "https://example.com/", "source_checksum": "example"],
+            "next_cursor": NSNull(), "generated_at": time(0),
+        ]
     }
 
     // MARK: - Quality and occurrences

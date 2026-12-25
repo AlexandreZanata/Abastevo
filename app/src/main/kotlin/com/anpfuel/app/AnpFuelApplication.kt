@@ -57,6 +57,9 @@ class AnpFuelApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var weekNoticeTopic: com.anpfuel.app.push.WeekNoticeTopic
 
+    @Inject
+    lateinit var priceRadars: dagger.Lazy<com.anpfuel.application.usecase.notification.PriceRadars>
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -99,6 +102,8 @@ class AnpFuelApplication : Application(), Configuration.Provider {
         applicationScope.launch {
             syncWorkScheduler.schedulePeriodicSync()
         }
+        // B-BR-NOTIF-11: a saved radar whose check was never scheduled gets one.
+        applicationScope.launch(Dispatchers.IO) { runCatching { priceRadars.get().ensureWork() } }
         maintainWeekNoticeTopic()
     }
 

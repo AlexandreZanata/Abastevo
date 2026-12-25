@@ -31,11 +31,19 @@ public enum PremiumPlanPeriod: Equatable, Sendable {
     }
 }
 
-/// What Premium adds in this app. The bundle grants other capabilities that no screen uses (B-BR-STORE-13).
-public enum PremiumBenefit: String, CaseIterable, Sendable {
-    case vehicles = "vehicles.multiple"
-    case targets = "alerts.advanced"
-    case reports = "professional.report"
+/// What Premium adds in this app, in the order of its lists. The bundle grants other capabilities that no screen
+/// uses (B-BR-STORE-13).
+public enum PremiumBenefit: CaseIterable, Sendable {
+    case vehicles, radar, targets, reports, calculator
+
+    /// What the server grants. One capability can open more than one benefit.
+    public var capability: String {
+        switch self {
+        case .vehicles: return "vehicles.multiple"
+        case .radar, .targets: return "alerts.advanced"
+        case .reports, .calculator: return "professional.report"
+        }
+    }
 }
 
 extension PremiumStatusWire {
@@ -54,5 +62,5 @@ extension PremiumStatusWire {
 
     public var explainsKeptRecords: Bool { state != "ACTIVE" && retainedDataAccess }
 
-    public var listedBenefits: [PremiumBenefit] { PremiumBenefit.allCases.filter { capabilities.contains($0.rawValue) } }
+    public var listedBenefits: [PremiumBenefit] { PremiumBenefit.allCases.filter { capabilities.contains($0.capability) } }
 }

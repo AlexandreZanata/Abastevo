@@ -62,7 +62,12 @@
         "AnpFuelShell/OpenPages",
         "AnpFuelShell/CardPage",
         "AnpFuelCore/PageStack"
-      ]
+      ],
+      "reviewed": {
+        "change": "17ae5b31b84d",
+        "as": "equivalent",
+        "why": "A radar notice opens the station page in WeeklyNoticeSheet.swift and the radar opens Premium with host.activeSheet in PriceRadarViews.swift"
+      }
     },
     "design": {
       "android": [
@@ -973,13 +978,15 @@
         "AnpFuelShell/AdvancedAlertsView",
         "AnpFuelShell/WeatherAlertModel",
         "AnpFuelShell/WeeklyNoticeSheet",
-        "AnpFuelShell/AdvancedAlertsModel"
+        "AnpFuelShell/AdvancedAlertsModel",
+        "AnpFuelShell/PriceRadarViews"
       ],
       "suites": [
         "PersonalInbox",
         "WeatherAlert",
         "DriverReminders",
-        "AdvancedAlerts"
+        "AdvancedAlerts",
+        "PriceRadar"
       ],
       "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta."
     },
@@ -1237,7 +1244,12 @@
         "DomainAndFeatures",
         "FirstSurveyDownload",
         "AmountHeadline"
-      ]
+      ],
+      "reviewed": {
+        "change": "04502a4c57c0",
+        "as": "equivalent",
+        "why": "URLSession repeats by itself a GET whose kept connection the server had closed; only Android turned that off"
+      }
     },
     "rules-savings": {
       "android": [
@@ -1609,7 +1621,12 @@
       "suites": [
         "TrainingConsent",
         "PublishedDocuments"
-      ]
+      ],
+      "reviewed": {
+        "change": "65c3a241b936",
+        "as": "equivalent",
+        "why": "TermsAcceptance.currentPrivacy in IosLocalStore.swift is 1.5 too, with the same documents in PublishedDocuments.json"
+      }
     },
     "rules-premium": {
       "android": [
@@ -1824,6 +1841,7 @@
     "rules-notifications": {
       "android": [
         "domain/src/main/kotlin/com/anpfuel/domain/notification/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/radar/**",
         "domain/src/main/kotlin/com/anpfuel/domain/weather/**",
         "domain/src/main/kotlin/com/anpfuel/domain/rule/PriceDropDetectionRule.kt",
         "domain/src/main/kotlin/com/anpfuel/domain/rule/FavoriteTarget.kt",
@@ -1832,6 +1850,7 @@
         "application/src/main/kotlin/com/anpfuel/application/usecase/alert/**",
         "application/src/main/kotlin/com/anpfuel/application/usecase/notification/**",
         "data/src/main/kotlin/com/anpfuel/data/local/notifications/**",
+        "data/src/main/kotlin/com/anpfuel/data/radar/**",
         "data/src/main/kotlin/com/anpfuel/data/remote/notifications/**",
         "data/src/main/kotlin/com/anpfuel/data/remote/roadcost/WeatherAlertsHttpClient.kt",
         "data/src/main/kotlin/com/anpfuel/data/repository/PriceDrop*",
@@ -1839,6 +1858,7 @@
         "data/src/main/kotlin/com/anpfuel/data/local/preferences/PriceDrop*",
         "data/src/main/kotlin/com/anpfuel/data/worker/AccountNotificationWorker.kt",
         "data/src/main/kotlin/com/anpfuel/data/worker/PriceDropEvaluationWorker.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/PriceRadarWorker.kt",
         "data/src/main/kotlin/com/anpfuel/data/worker/WeatherAlertWorker.kt"
       ],
       "ios": [
@@ -1847,13 +1867,17 @@
         "AnpFuelCore/WeatherAlertClient",
         "AnpFuelCore/AdvancedAlerts",
         "AnpFuelCore/AdvancedAlertStore",
-        "AnpFuelCore/DriverReminders"
+        "AnpFuelCore/DriverReminders",
+        "AnpFuelCore/PriceRadar",
+        "AnpFuelCore/PriceRadars",
+        "AnpFuelCore/RadarSurvey"
       ],
       "suites": [
         "PersonalInbox",
         "WeatherAlert",
         "AdvancedAlerts",
-        "DriverReminders"
+        "DriverReminders",
+        "PriceRadar"
       ]
     },
     "rules-contributors": {

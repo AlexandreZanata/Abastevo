@@ -77,7 +77,9 @@ final class PremiumPresentationTests: XCTestCase {
 
     func testOnlyBenefitsThisAppDeliversAreListed() throws {
         let active = try status("ACTIVE", capabilities: #"["professional.report","cloud.sync","vehicles.multiple","alerts.advanced","professional.write"]"#)
-        XCTAssertEqual(active.listedBenefits, [.vehicles, .targets, .reports])
+        XCTAssertEqual(active.listedBenefits, [.vehicles, .radar, .targets, .reports, .calculator])
+        XCTAssertEqual(try status("ACTIVE", capabilities: #"["professional.report"]"#).listedBenefits, [.reports, .calculator])
+        XCTAssertEqual(try status("ACTIVE", capabilities: #"["alerts.advanced"]"#).listedBenefits, [.radar, .targets])
         XCTAssertEqual(try status("NONE", capabilities: "[]").listedBenefits, [])
     }
 }

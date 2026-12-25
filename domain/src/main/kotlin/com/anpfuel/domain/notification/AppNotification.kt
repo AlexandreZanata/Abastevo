@@ -1,5 +1,8 @@
 package com.anpfuel.domain.notification
 
+import com.anpfuel.domain.radar.RadarFuelPrices
+import com.anpfuel.domain.radar.ReportedPrice
+import com.anpfuel.domain.radar.SurveyedPrice
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.domain.weather.WeatherAlert
@@ -48,6 +51,29 @@ sealed interface AppNotificationContent {
         val municipality: String,
         val stateAbbreviation: String,
     ) : AppNotificationContent
+
+    /** `local.price_radar`: stations of one ANP survey within the limits of the radars of a city (B-BR-NOTIF-11). */
+    data class RadarSurveyPrices(
+        val municipality: String,
+        val stateAbbreviation: String,
+        val survey: SurveyWeek,
+        val fuels: List<RadarFuelPrices<SurveyedPrice>>,
+    ) : AppNotificationContent {
+        init {
+            require(fuels.isNotEmpty()) { "a radar notice has a fuel" }
+        }
+    }
+
+    /** `local.price_radar_community`: community prices within the limits of the radars of a city (B-BR-NOTIF-11). */
+    data class RadarCommunityPrices(
+        val municipality: String,
+        val stateAbbreviation: String,
+        val fuels: List<RadarFuelPrices<ReportedPrice>>,
+    ) : AppNotificationContent {
+        init {
+            require(fuels.isNotEmpty()) { "a radar notice has a fuel" }
+        }
+    }
 }
 
 /** One fuel that got cheaper: the new average and the drop, both in milli-BRL. */

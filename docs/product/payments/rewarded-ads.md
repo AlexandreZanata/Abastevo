@@ -58,13 +58,13 @@ change them without an app release):
 - earned time never runs more than **7 days** ahead.
 
 A user who earns a full month this way brings R$0.69 / R$1.41 / R$2.13
-(low / typical / high), 8–25% of a subscription. On Android today Premium
-unlocks only the second and third vehicle, and vehicles created during Premium
-stay after it ends ([vehicle registration](../vehicle-registration.md#existing-data-lapse-and-upgrade)):
-one Premium period of any length unlocks that benefit for good, which the free
-month (B-BR-STORE-12) already gives. Ads change that little; their value is the
-ad revenue itself and a taste of Premium. For parity-priced ads set
-`ANPFUEL_ADS_REWARD_MINUTES=60` (24 ads per day).
+(low / typical / high), 8–25% of a subscription. Of the
+[benefits](store-billing.md) (B-BR-STORE-13) only vehicles created during
+Premium stay after it ends
+([vehicle registration](../vehicle-registration.md#existing-data-lapse-and-upgrade)).
+The city radar, the station alerts, the monthly report and the trip calculator
+stop with it, so earned time is worth something on every day. For parity-priced
+ads set `ANPFUEL_ADS_REWARD_MINUTES=60` (24 ads per day).
 
 ## Rules
 
@@ -110,8 +110,7 @@ ad revenue itself and a taste of Premium. For parity-priced ads set
   its own without renewal or cancellation.
 - **B-BR-ADS-07 — Honest offer.** Before the ad starts, the offer names the
   time one ad earns, how many ads are left today, the earned end when there is
-  one, and the benefits the app delivers (B-BR-STORE-13: on Android, up to
-  three vehicles on the device). After the ad, the app shows the credited end
+  one, and the benefits the app delivers (B-BR-STORE-13). After the ad, the app shows the credited end
   only once the server confirms it. While the callback has not arrived the app
   says the reward is being confirmed; an ad closed early earns nothing and says
   so.
