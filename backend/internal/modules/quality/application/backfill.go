@@ -1,6 +1,7 @@
 package application
 
 import (
+	"slices"
 	"sort"
 	"strings"
 )
@@ -146,4 +147,19 @@ func sameResource(record RecordedEdition, entry InventoryEntry) bool {
 		}
 	}
 	return false
+}
+
+// FromAnnualArchive picks the months to take from an annual archive. A month that
+// also has its own file on the page (listed) belongs to that file: the annual
+// archive only fills it while nothing of the month is recorded. Without one fixed
+// preference each new version of the annual archive would replace the month.
+func FromAnnualArchive(entries []InventoryEntry, listed []string, recorded []RecordedEdition) []InventoryEntry {
+	taken := make([]InventoryEntry, 0, len(entries))
+	for _, entry := range entries {
+		known := slices.ContainsFunc(recorded, func(r RecordedEdition) bool { return r.Label == entry.Label })
+		if !known || !slices.Contains(listed, entry.Label) {
+			taken = append(taken, entry)
+		}
+	}
+	return taken
 }

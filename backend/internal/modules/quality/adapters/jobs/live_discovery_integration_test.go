@@ -168,6 +168,161 @@ func TestLiveDiscoveryWalksArchivesAndNeverStarvesMembers(t *testing.T) {
 	}
 }
 
+// TestLiveDiscoveryPassesABadArchiveAndTellsIt covers B-BR-PMQC-03: the next
+// readable archive is planned in the same run, the job fails with the name of the
+// bad one, and only its last attempt leaves it behind.
+func TestLiveDiscoveryPassesABadArchiveAndTellsIt(t *testing.T) {
+	pool := freshJobsDB(t)
+	ctx := context.Background()
+	refs, inspect := liveFixtures(t)
+	counts := map[string]int{}
+	bad := map[string]bool{annual2024: true}
+	d := liveDiscovery(pool, refs, inspect, counts)
+	read := d.Inspect
+	d.Inspect = func(ctx context.Context, ref native.ArchiveRef) ([]application.InventoryEntry, error) {
+		entries, err := read(ctx, ref)
+		if bad[ref.URL] {
+			return nil, errors.New("synthetic refusal")
+		}
+		return entries, err
+	}
+	attempt := func(n int32) error { return d.Handle(ctx, platformjobs.Job{Attempts: n, MaxAttempts: 3}) }
+	told := func(err error, names ...string) {
+		t.Helper()
+		for _, name := range names {
+			if err == nil || !strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), "synthetic refusal") {
+				t.Fatal("bad archive not told", err)
+			}
+		}
+	}
+
+	told(attempt(1), "pmqc_2024.zip")
+	if got := importEditions(t, pool); len(got) != 1 || got[0] != "2025-01" {
+		t.Fatal("the good archive waited for the bad one", got)
+	}
+	if cursor := discoveryCursor(t, pool); cursor != "" {
+		t.Fatal("the bad archive was left before the last attempt", cursor)
+	}
+	// A failure that passes: the same archive is read by the next attempt.
+	bad[annual2024] = false
+	if err := attempt(2); err != nil {
+		t.Fatal(err)
+	}
+	if got := importEditions(t, pool); len(got) != 3 || got[0] != "2024-01" {
+		t.Fatal("recovered archive not read", got)
+	}
+
+	// The next days: a failure that stays is told by a dead job, and the archives
+	// after it are reached.
+	bad[annual2025] = true
+	if err := attempt(1); err != nil { // the last month of 2024 was over the budget
+		t.Fatal(err)
+	}
+	for n := int32(1); n <= 3; n++ {
+		told(attempt(n), "pmqc_2025.zip")
+	}
+	if cursor := discoveryCursor(t, pool); cursor != monthly202603 {
+		t.Fatal("bad archive still blocks the listing", cursor)
+	}
+	if got := importEditions(t, pool); len(got) != 5 || got[4] != "2026-03" {
+		t.Fatal("archive after the bad one not planned", got)
+	}
+
+	// Every archive bad, as in an outage: a bounded number of downloads.
+	bad = map[string]bool{annual2024: true, annual2025: true, monthly202603: true}
+	refs = append(refs, native.ArchiveRef{URL: strings.Replace(monthly202603, "_03", "_04", 1), Year: "2026", Month: "04"})
+	bad[refs[3].URL] = true
+	d.List = func(context.Context) ([]native.ArchiveRef, error) { return refs, nil }
+	d.Inspect = func(_ context.Context, ref native.ArchiveRef) ([]application.InventoryEntry, error) {
+		counts["outage"]++
+		return nil, errors.New("synthetic refusal")
+	}
+	told(attempt(3), "pmqc_2026_04.zip", "pmqc_2024.zip", "pmqc_2025.zip")
+	if counts["outage"] != 3 {
+		t.Fatal("unbounded inspections in one run", counts["outage"])
+	}
+	if cursor := discoveryCursor(t, pool); cursor != annual2025 {
+		t.Fatal("outage lost the place in the listing", cursor)
+	}
+}
+
+// TestLiveDiscoveryMonthInTwoFilesHasOnePreference covers B-BR-PMQC-04: on three
+// days in a row the annual archive comes with new bytes and the monthly file does
+// not change. The month is corrected at most once, to its own file.
+func TestLiveDiscoveryMonthInTwoFilesHasOnePreference(t *testing.T) {
+	annual2026 := strings.Replace(annual2025, "2025", "2026", 1)
+	for _, tc := range []struct {
+		name        string
+		first       string
+		corrections int
+	}{{"annual archive read first", "", 1}, {"monthly file read first", annual2026, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := freshJobsDB(t)
+			ctx := context.Background()
+			refs := []native.ArchiveRef{{URL: annual2026, Year: "2026"}, {URL: monthly202603, Year: "2026", Month: "03"}}
+			day := 0
+			d := liveDiscovery(pool, refs, func(ref native.ArchiveRef) []application.InventoryEntry {
+				if ref.IsAnnual() {
+					hash := string("abc"[day])
+					return []application.InventoryEntry{member(annual2026, "2026-02", hash), member(annual2026, "2026-03", hash)}
+				}
+				return []application.InventoryEntry{member(monthly202603, "2026-03", "5")}
+			}, nil)
+			d.MaxEnqueues = 0
+			if tc.first != "" {
+				if err := quality.New(pool).SetDiscoveryCursor(ctx, quality.SetDiscoveryCursorParams{Kind: d.Kind(), CursorUrl: tc.first}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for ; day < 3; day++ {
+				for range refs {
+					if err := d.Handle(ctx, platformjobs.Job{}); err != nil {
+						t.Fatal(err)
+					}
+					importQueued(t, pool)
+				}
+			}
+			var revisions int
+			var published string
+			if err := pool.QueryRow(ctx, `SELECT count(DISTINCT r.id), max(s.url) FILTER (WHERE r.status='published')
+FROM quality_revisions r JOIN quality_editions e ON e.id=r.edition_id JOIN quality_revision_resources s ON s.revision_id=r.id
+WHERE e.edition='2026-03'`).Scan(&revisions, &published); err != nil {
+				t.Fatal(err)
+			}
+			if revisions-1 != tc.corrections || published != monthly202603 {
+				t.Fatal("the month moves between its two files", revisions-1, published)
+			}
+			// A month without its own file follows the annual archive.
+			if err := pool.QueryRow(ctx, "SELECT count(*) FROM quality_revisions r JOIN quality_editions e ON e.id=r.edition_id WHERE e.edition='2026-02'").Scan(&revisions); err != nil || revisions != 3 {
+				t.Fatal("annual month not followed", revisions, err)
+			}
+		})
+	}
+}
+
+// importQueued publishes every queued import as the worker would.
+func importQueued(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	queue := platformjobs.NewQueue(pool)
+	for {
+		job, err := queue.Claim(context.Background(), "quality-import", "discovery-test", time.Minute)
+		if errors.Is(err, platformjobs.ErrNoJob) {
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		var payload ImportPayload
+		if err = json.Unmarshal(job.Payload, &payload); err != nil {
+			t.Fatal(err)
+		}
+		seedMemberEdition(t, pool, payload.Edition, payload.URL, payload.SHA256, payload.Member)
+		if err = queue.Complete(context.Background(), job.ID, job.LeaseToken); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func seedMemberEdition(t *testing.T, pool *pgxpool.Pool, label, archive, hash, member string) {
 	t.Helper()
 	in := application.Input{
