@@ -44,8 +44,9 @@ type CommentPage struct {
 }
 
 // SubmitComment records one top-level comment (F03). Only active
-// accounts write; the gate refusal maps every account failure onto
-// ErrAuthorForbidden so no oracle leaks account status.
+// accounts write; the gate refuses every other account with
+// ErrAuthorForbidden, so no oracle leaks the account status, and a gate
+// that cannot answer keeps its own error.
 func (s *Service) SubmitComment(ctx context.Context, accountID, stationID, product, raw string) (domain.StoredComment, error) {
 	accountID = strings.TrimSpace(accountID)
 	if accountID == "" {
@@ -258,10 +259,7 @@ func (s *Service) authorize(ctx context.Context, accountID string) error {
 	if s.CheckAccount == nil || s.StationExists == nil {
 		return domain.ErrGateRequired
 	}
-	if err := s.CheckAccount(ctx, accountID); err != nil {
-		return domain.ErrAuthorForbidden
-	}
-	return nil
+	return s.CheckAccount(ctx, accountID)
 }
 
 func (s *Service) stationExists(ctx context.Context, stationID string) (bool, error) {

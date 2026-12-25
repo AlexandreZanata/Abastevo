@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -17,6 +18,10 @@ var ErrStaleSequence = errors.New("community: helpfulness target moved on")
 // state: serving un-annotated counts would hide an open review, so the
 // read fails closed for honest retry instead.
 var ErrReviewUnavailable = errors.New("community: review state unavailable")
+
+// ErrUnavailable marks a dependency that could not answer: the command was
+// neither accepted nor refused, so the caller may retry it.
+var ErrUnavailable = errors.New("community: dependency unavailable")
 
 // HelpfulnessTarget is the resolved vote target: an existing,
 // validated, visible contribution plus the immutable revision the
@@ -284,8 +289,9 @@ func checkHelpfulnessAccount(ctx context.Context, p HelpfulnessPorts, contributo
 	if p.CheckAccount == nil {
 		return ErrAccountBlocked
 	}
-	if err := p.CheckAccount(ctx, contributorID); err != nil {
-		return ErrAccountBlocked
+	err := p.CheckAccount(ctx, contributorID)
+	if err == nil || errors.Is(err, ErrAccountBlocked) {
+		return err
 	}
-	return nil
+	return fmt.Errorf("%w: %w", ErrUnavailable, err)
 }

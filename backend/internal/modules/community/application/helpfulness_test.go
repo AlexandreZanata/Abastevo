@@ -181,12 +181,30 @@ func TestCastRefusesSelfVoteBeforeMutation(t *testing.T) {
 func TestCastRefusesInactiveAccount(t *testing.T) {
 	store := newFakeHelpfulnessStore()
 	ports := helpfulPorts(store)
-	ports.CheckAccount = func(_ context.Context, _ string) error { return errors.New("suspended") }
+	ports.CheckAccount = func(_ context.Context, _ string) error { return ErrAccountBlocked }
 	if _, err := Cast(context.Background(), ports, helpfulCaller(), helpfulDTO()); err != ErrAccountBlocked {
 		t.Fatalf("inactive account must map onto ErrAccountBlocked, got %v", err)
 	}
 	if store.casts != 0 {
 		t.Fatal("blocked account must never reach the store")
+	}
+}
+
+// A gate that cannot answer is an outage, not a blocked account.
+func TestCastKeepsAnOutageApartFromABlock(t *testing.T) {
+	store := newFakeHelpfulnessStore()
+	ports := helpfulPorts(store)
+	outage := errors.New("connection refused")
+	ports.CheckAccount = func(_ context.Context, _ string) error { return outage }
+	_, cast := Cast(context.Background(), ports, helpfulCaller(), helpfulDTO())
+	remove := Remove(context.Background(), ports, helpfulCaller(), "obs-1", 3)
+	for name, err := range map[string]error{"cast": cast, "remove": remove} {
+		if !errors.Is(err, ErrUnavailable) || !errors.Is(err, outage) || errors.Is(err, ErrAccountBlocked) {
+			t.Errorf("%s during an outage: got %v", name, err)
+		}
+	}
+	if store.casts != 0 {
+		t.Fatal("an unchecked account must never reach the store")
 	}
 }
 

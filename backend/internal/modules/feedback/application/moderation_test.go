@@ -79,8 +79,7 @@ func TestReportValidation(t *testing.T) {
 	if err := svc.ReportComment(ctx, "acc-2", "missing", "spam"); !errors.Is(err, domain.ErrCommentNotFound) {
 		t.Errorf("missing target must be not-found, got %v", err)
 	}
-	denied := errors.New("feedback: suspended test")
-	svc.CheckAccount = func(context.Context, string) error { return denied }
+	svc.CheckAccount = func(context.Context, string) error { return domain.ErrAuthorForbidden }
 	if err := svc.ReportComment(ctx, "acc-2", top.ID, "spam"); !errors.Is(err, domain.ErrAuthorForbidden) {
 		t.Errorf("gate failure must map to author-forbidden, got %v", err)
 	}

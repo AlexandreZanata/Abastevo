@@ -155,8 +155,7 @@ func TestVoteRevisionMoveOnEdit(t *testing.T) {
 
 func TestVoteGateAndTarget(t *testing.T) {
 	ctx := context.Background()
-	denied := errors.New("feedback: suspended test")
-	svc, _ := testVoteService(func(context.Context, string) error { return denied })
+	svc, _ := testVoteService(func(context.Context, string) error { return domain.ErrAuthorForbidden })
 	if _, err := svc.Vote(ctx, "voter-1", "missing", domain.VoteValid); !errors.Is(err, domain.ErrAuthorForbidden) {
 		t.Errorf("gate failure must map to author-forbidden, got %v", err)
 	}

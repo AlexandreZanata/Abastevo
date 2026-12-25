@@ -10644,6 +10644,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings/remove:
     post:
       summary: Remove my station/fuel rating.
@@ -10699,6 +10701,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings/stats:
     get:
       summary: Read a station/fuel rating aggregate.
@@ -10798,6 +10802,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: List station/fuel comments.
       operationId: listComments
@@ -10925,6 +10931,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: List replies of a comment.
       operationId: listReplies
@@ -11044,6 +11052,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/votes/remove:
     post:
       summary: Remove my validity vote from a comment.
@@ -11100,6 +11110,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/tally:
     get:
       summary: Read a comment's exact vote tally.
@@ -11215,6 +11227,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/edit:
     post:
       summary: Edit an owned comment.
@@ -11281,6 +11295,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/remove:
     post:
       summary: Delete an owned comment.
@@ -11339,6 +11355,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/revendas/catalog:
     get:
       tags: [revendas]

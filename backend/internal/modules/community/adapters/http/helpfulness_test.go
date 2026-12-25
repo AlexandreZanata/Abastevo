@@ -126,6 +126,7 @@ func TestCastHelpfulnessMapsDomainErrors(t *testing.T) {
 		{"blocked", application.ErrAccountBlocked, http.StatusForbidden, "community.account-blocked"},
 		{"not found", application.ErrTargetNotFound, http.StatusNotFound, "community.not-found"},
 		{"ineligible", application.ErrIneligibleTarget, http.StatusConflict, "community.ineligible-target"},
+		{"outage", application.ErrUnavailable, http.StatusServiceUnavailable, "community.unavailable"},
 	}
 	for _, tc := range cases {
 		h := helpfulHandler()

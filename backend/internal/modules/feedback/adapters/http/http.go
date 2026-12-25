@@ -118,7 +118,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, msg = http.StatusBadRequest, "feedback.vote-choice-invalid", "vote must be VALID or INVALID"
 	case "report-invalid":
 		status, code, msg = http.StatusBadRequest, "feedback.report-invalid", "report reason required"
-	case "ok":
+	case "ok", "invalid-value":
+		// No verdict names the error: a dependency failed, so the same
+		// request may succeed later.
+		w.Header().Set("Retry-After", "5")
 		status, code, msg = http.StatusServiceUnavailable, "feedback.unavailable", "feedback service unavailable"
 	}
 	httpapi.WriteError(w, r, status, code, msg, nil)

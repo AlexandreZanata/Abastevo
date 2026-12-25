@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -376,6 +377,28 @@ func TestPublicReadsAnonymous(t *testing.T) {
 	rec = call(t, h, "GET", "/v1/feedback/comments?product=P", "")
 	if rec.Code != 400 {
 		t.Errorf("missing station must be 400, got %d", rec.Code)
+	}
+}
+
+// A failure that no verdict names, in the session check or behind it, is a
+// service to retry later: never a refused session or a refused author.
+func TestOutagesAnswerServiceUnavailable(t *testing.T) {
+	check := func(name string, rec *httptest.ResponseRecorder) {
+		t.Helper()
+		if rec.Code != 503 || !strings.Contains(rec.Body.String(), "feedback.unavailable") || rec.Header().Get("Retry-After") == "" {
+			t.Errorf("%s: want 503 feedback.unavailable with Retry-After, got %d %v (%s)", name, rec.Code, rec.Header(), rec.Body.String())
+		}
+	}
+	const comment = authed + `,"station_id":"s1","product":"P","text":"x"}`
+	svc, h := testHandler()
+	svc.err = errors.New("connection refused")
+	check("write", call(t, h, "POST", "/v1/feedback/comments", comment))
+	check("read", call(t, h, "GET", "/v1/feedback/comments/c1/tally", ""))
+	svc, h = testHandler()
+	h.Sessions = func(context.Context, string, string) (string, error) { return "", httpapi.ErrProofUnavailable }
+	check("session", call(t, h, "POST", "/v1/feedback/comments", comment))
+	if len(svc.comments) != 0 {
+		t.Error("an unchecked session must not write")
 	}
 }
 

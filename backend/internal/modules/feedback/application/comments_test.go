@@ -75,8 +75,7 @@ func TestCommentTextRules(t *testing.T) {
 	if _, err := svc.SubmitComment(ctx, "acc-1", "unknown", "GASOLINE_REGULAR", "ok"); err == nil {
 		t.Error("unknown station must refuse")
 	}
-	denied := errors.New("feedback: suspended test")
-	svc, _ = testCommentService(func(context.Context, string) error { return denied })
+	svc, _ = testCommentService(func(context.Context, string) error { return domain.ErrAuthorForbidden })
 	if _, err := svc.SubmitComment(ctx, "acc-1", "station-1", "GASOLINE_REGULAR", "ok"); !errors.Is(err, domain.ErrAuthorForbidden) {
 		t.Errorf("gate failure must map to author-forbidden, got %v", err)
 	}
@@ -90,6 +89,29 @@ func TestCommentTextRules(t *testing.T) {
 	}
 	if _, err := bare.SubmitComment(ctx, "acc-1", "station-1", "GASOLINE_REGULAR", "ok"); !errors.Is(err, domain.ErrGateRequired) {
 		t.Errorf("missing ports must fail closed, got %v", err)
+	}
+}
+
+// A gate that cannot answer is an outage, not a refused author.
+func TestCommentGateKeepsOutagesApart(t *testing.T) {
+	ctx := context.Background()
+	outage := errors.New("connection refused")
+	for _, gate := range []error{outage, domain.ErrAuthorForbidden} {
+		svc, _ := testCommentService(func(context.Context, string) error { return gate })
+		svc.Votes = svc.Comments.(VoteStore)
+		_, submit := svc.SubmitComment(ctx, "acc-1", "station-1", "GASOLINE_REGULAR", "ok")
+		_, edit := svc.EditComment(ctx, "acc-1", "comment-1", "ok", 1)
+		_, vote := svc.Vote(ctx, "acc-1", "comment-1", domain.VoteValid)
+		for name, err := range map[string]error{
+			"submit": submit, "edit": edit, "vote": vote,
+			"delete": svc.DeleteComment(ctx, "acc-1", "comment-1"),
+			"unvote": svc.RemoveVote(ctx, "acc-1", "comment-1"),
+			"report": svc.ReportComment(ctx, "acc-1", "comment-1", "spam"),
+		} {
+			if !errors.Is(err, gate) || errors.Is(err, domain.ErrAuthorForbidden) != (gate == domain.ErrAuthorForbidden) {
+				t.Errorf("%s with gate %q: got %v", name, gate, err)
+			}
+		}
 	}
 }
 
