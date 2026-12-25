@@ -19,9 +19,9 @@ type SurveySeller struct {
 	State            string
 }
 
-// surveyCPF is a CPF in two forms that the sheets have and the shared rule of
-// kernel does not: with only the last separator, or with a digit lost.
-var surveyCPF = regexp.MustCompile(`(^|[^0-9A-Za-z])(?:[0-9]{9}-[0-9]{2}|[0-9]{10})([^0-9A-Za-z]|$)`)
+// surveyCPF is a CPF with a digit lost, a form that the sheets have and the
+// shared rule of kernel (B-BR-017) does not.
+var surveyCPF = regexp.MustCompile(`(^|[^0-9A-Za-z])[0-9]{10}([^0-9A-Za-z]|$)`)
 
 // Name is the display name of the seller without any CPF, or empty when the
 // sheet has none (B-BR-STATION-SURVEY-01 and 02).
