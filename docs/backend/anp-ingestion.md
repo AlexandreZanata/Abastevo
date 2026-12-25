@@ -47,7 +47,7 @@ Parser/library selection is D06: compare bounded streaming implementation with a
 
 A past week starts no notice, bulletin or export. The station tables read the last 12 weeks at most and the [price history series](../enterprise/portal-routes.md#price-history-series) reads 104; the periodic check of the export builds it again when one of those weeks appears or is replaced.
 
-To name the sellers stored as `Posto <CNPJ>` before 2026-12-24, run `ops prices history --weeks 16` once after the release: only the weekly import creates sellers, and the first one in production was the survey of 2026-10-18. It changes no price. Count what is left with:
+To name the sellers stored as `Posto <CNPJ>` before 2026-12-24, run `ops prices history --weeks 16` once after the release: only the weekly import creates sellers, and the first one in production was the survey of 2026-10-18. It changes no price. Before it, install `station-load` and `station-sync` of that release for the [daily registry sync](../../infra/deploy/registry/README.md#installation-and-resources): the older ones do not know a name or city that came from the survey, and one seller whose survey city differs from the registry stops their whole publication. Count what is left with:
 
 ```sql
 SELECT count(*) FILTER (WHERE s.display_name = 'Posto ' || i.normalized_value) AS without_name,
