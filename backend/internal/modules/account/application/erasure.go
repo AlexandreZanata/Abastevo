@@ -23,14 +23,46 @@ type ErasureRecoveryStore interface {
 	FinishErasure(context.Context, ErasureClaim, bool, int64) error
 }
 type ErasureRecovery struct {
-	Store            ErasureRecoveryStore
-	NewNonce         func() (string, error)
-	Now              func() time.Time
-	EraseFeedback    func(context.Context, string) error
+	Store    ErasureRecoveryStore
+	NewNonce func() (string, error)
+	Now      func() time.Time
+	// EraseFeedback removes what the account wrote or asked for, which its
+	// owners keep under the account ID.
+	EraseFeedback func(context.Context, string) error
+	// EraseContributor erases one identity of the account.
 	EraseContributor func(context.Context, string, string) error
-	// ErasePrivate is the account's private data scope. It runs whatever the
-	// other scopes answer, and none of them waits for it. Optional.
+	// ErasePrivate is the account's private data scope. Optional.
 	ErasePrivate func(context.Context, ErasureClaim) error
+}
+
+// EraseScope erases one independent part of a deleted account. It answers
+// ErrErasurePending while it has work left for another attempt.
+type EraseScope func(ctx context.Context, accountID string) error
+
+// EraseInBatches is the scope that removes one bounded batch in each attempt
+// and reports whether nothing is left.
+func EraseInBatches(batch func(ctx context.Context, accountID string) (done bool, err error)) EraseScope {
+	return func(ctx context.Context, accountID string) error {
+		done, err := batch(ctx, accountID)
+		if err == nil && !done {
+			return ErrErasurePending
+		}
+		return err
+	}
+}
+
+// EraseScopes runs every scope whatever the others answer, so one that fails or
+// has work left never holds the rest, and joins the answers. Once ctx ends it
+// starts no other scope, and those left out are work for another attempt.
+func EraseScopes(ctx context.Context, accountID string, scopes ...EraseScope) error {
+	var unfinished error
+	for _, erase := range scopes {
+		if ctx.Err() != nil {
+			return joinScopes(unfinished, ErrErasurePending)
+		}
+		unfinished = joinScopes(unfinished, erase(ctx, accountID))
+	}
+	return unfinished
 }
 
 // Reconcile repairs the oldest request due. One that does not end is postponed
@@ -67,14 +99,18 @@ func (r ErasureRecovery) Reconcile(ctx context.Context) error {
 // the durable two-minute lease, and acknowledges the result.
 func (r ErasureRecovery) repair(ctx context.Context, claim ErasureClaim) (erase, finish error) {
 	work, cancel := context.WithTimeout(ctx, time.Minute)
-	erase = r.EraseFeedback(work, claim.AccountID)
-	if erase == nil && claim.ContributorID != "" {
-		erase = r.EraseContributor(work, claim.AccountID, claim.ContributorID)
-		claim.ContributorErased = erase == nil
+	scopes := []EraseScope{r.EraseFeedback}
+	if claim.ContributorID != "" {
+		scopes = append(scopes, func(ctx context.Context, accountID string) error {
+			err := r.EraseContributor(ctx, accountID, claim.ContributorID)
+			claim.ContributorErased = err == nil
+			return err
+		})
 	}
 	if r.ErasePrivate != nil {
-		erase = joinScopes(erase, r.ErasePrivate(work, claim))
+		scopes = append(scopes, func(ctx context.Context, _ string) error { return r.ErasePrivate(ctx, claim) })
 	}
+	erase = EraseScopes(work, claim.AccountID, scopes...)
 	cancel()
 	// A bounded acknowledgement survives cancellation of execution. Lost
 	// acknowledgements are harmless: scope execution is idempotent.

@@ -412,62 +412,32 @@ func run() error {
 	accountRecovery := accountapp.ErasureRecovery{
 		Store: accountStore, NewNonce: jobs.NewUUIDv4, Now: time.Now,
 		EraseFeedback: func(ctx context.Context, id string) error {
-			qualityDone, qualityErr := qualityReportStore.EraseAccountBatch(ctx, id)
-			if qualityErr != nil {
-				return qualityErr
-			}
-			if !qualityDone {
-				return accountapp.ErrErasurePending
-			}
-
-			done, err := feedbackStore.EraseAccountBatch(ctx, id, time.Now().Unix())
-			if err == nil && !done {
-				return accountapp.ErrErasurePending
-			}
-			if err != nil {
-				return err
-			}
-
-			forumDone, _, forumErr := forumStore.EraseAccountBatch(ctx, id, 100)
-			if forumErr != nil {
-				return forumErr
-			}
-			if !forumDone {
-				return accountapp.ErrErasurePending
-			}
-
-			// B-BR-SAFE-08: blocks made or received and report detail.
-			safetyDone, safetyErr := safetyStore.EraseAccountBatch(ctx, id, 200)
-			if safetyErr != nil {
-				return safetyErr
-			}
-			if !safetyDone {
-				return accountapp.ErrErasurePending
-			}
-
-			// B-BR-BO-38: station requests, representations and documents.
-			if err := pgx.BeginFunc(ctx, raw, func(tx pgx.Tx) error { return stationpg.EraseAccount(ctx, tx, id) }); err != nil {
-				return err
-			}
-
-			// B-BR-COR-07: suggestions and corrections of stations.
-			intakeDone, intakeErr := directoryadapters.EraseAccountBatch(ctx, raw, id, 500)
-			if intakeErr != nil {
-				return intakeErr
-			}
-			if !intakeDone {
-				return accountapp.ErrErasurePending
-			}
-
-			// B-BR-NOTIF-02: the account notification inbox.
-			notificationsDone, notificationsErr := notificationsStore.EraseAccountBatch(ctx, id, 500)
-			if notificationsErr != nil {
-				return notificationsErr
-			}
-			if !notificationsDone {
-				return accountapp.ErrErasurePending
-			}
-			return nil
+			return accountapp.EraseScopes(ctx, id,
+				accountapp.EraseInBatches(qualityReportStore.EraseAccountBatch),
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return feedbackStore.EraseAccountBatch(ctx, id, time.Now().Unix())
+				}),
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					done, _, err := forumStore.EraseAccountBatch(ctx, id, 100)
+					return done, err
+				}),
+				// B-BR-SAFE-08: blocks made or received and report detail.
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return safetyStore.EraseAccountBatch(ctx, id, 200)
+				}),
+				// B-BR-BO-38: station requests, representations and documents.
+				func(ctx context.Context, id string) error {
+					return pgx.BeginFunc(ctx, raw, func(tx pgx.Tx) error { return stationpg.EraseAccount(ctx, tx, id) })
+				},
+				// B-BR-COR-07: suggestions and corrections of stations.
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return directoryadapters.EraseAccountBatch(ctx, raw, id, 500)
+				}),
+				// B-BR-NOTIF-02: the account notification inbox.
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return notificationsStore.EraseAccountBatch(ctx, id, 500)
+				}),
+			)
 		},
 		// B-BR-PR12a: the synced ledger and the alerts.
 		ErasePrivate: eraseAccountPrivateData(raw),

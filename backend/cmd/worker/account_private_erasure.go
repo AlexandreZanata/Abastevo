@@ -30,26 +30,19 @@ var privateErasureRuleSince = time.Date(2026, time.December, 24, 0, 0, 0, 0, tim
 // account (B-BR-PR12a). A large account stays pending and continues in the
 // next pass. A deletion requested before the rule is left as it is.
 func eraseAccountPrivateData(pool *pgxpool.Pool) func(context.Context, accountapp.ErasureClaim) error {
-	ledger, alerts := ledgeradapters.NewStore(pool), alertsadapters.NewStore(pool)
+	batches := func(erase func(context.Context, string, int) (bool, error)) accountapp.EraseScope {
+		return accountapp.EraseInBatches(func(ctx context.Context, accountID string) (done bool, err error) {
+			for batch := 0; batch < privateEraseBatches && !done && err == nil; batch++ {
+				done, err = erase(ctx, accountID, privateEraseRows)
+			}
+			return done, err
+		})
+	}
+	ledger, alerts := batches(ledgeradapters.NewStore(pool).EraseAccountBatch), batches(alertsadapters.NewStore(pool).EraseAccountBatch)
 	return func(ctx context.Context, claim accountapp.ErasureClaim) error {
 		if claim.RequestedAt.Before(privateErasureRuleSince) {
 			return nil
 		}
-		for _, erase := range []func(context.Context, string, int) (bool, error){
-			ledger.EraseAccountBatch,
-			alerts.EraseAccountBatch,
-		} {
-			done := false
-			for batch := 0; batch < privateEraseBatches && !done; batch++ {
-				var err error
-				if done, err = erase(ctx, claim.AccountID, privateEraseRows); err != nil {
-					return err
-				}
-			}
-			if !done {
-				return accountapp.ErrErasurePending
-			}
-		}
-		return nil
+		return accountapp.EraseScopes(ctx, claim.AccountID, ledger, alerts)
 	}
 }

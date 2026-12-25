@@ -163,10 +163,10 @@ func startWorker(t *testing.T, dsn string, env ...string) func() []byte {
 }
 
 // The real worker erases the ledger and the alerts of a deleted account
-// (B-BR-PR12a): a large account takes more than one pass, a failure keeps the
-// request pending, a rerun ends it, another account is untouched and an account
-// whose deletion an earlier release completed is only counted, apart from the
-// older ones when it was requested since the rule.
+// (B-BR-PR12a): a large ledger takes more than one pass without holding the
+// alerts, a failure keeps the request pending, a rerun ends it, another account
+// is untouched and an account whose deletion an earlier release completed is
+// only counted, apart from the older ones when it was requested since the rule.
 func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	pool := freshNativeWorkerDB(t)
 	ctx := t.Context()
@@ -181,8 +181,6 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	seedPrivateData(t, pool, privateOld, "deleted", 3)
 	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at,completed_at) VALUES($1,'2026-12-24T10:00:00Z',now(),now())`, privateOld)
 	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at) VALUES($1,now(),'2000-01-01')`, privateDeleted)
-	exec(`CREATE FUNCTION synthetic_refusal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'`)
-	exec(`CREATE TRIGGER synthetic_refusal BEFORE DELETE ON alert_push_tokens FOR EACH STATEMENT EXECUTE FUNCTION synthetic_refusal()`)
 	kept, old := privateHeld(t, pool, privateKept), privateHeld(t, pool, privateOld)
 	if len(kept) != len(privateContent) || len(old) != len(privateContent) {
 		t.Fatalf("seed: kept %v old %v", kept, old)
@@ -236,7 +234,12 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	})
 	if held := privateHeld(t, pool, privateDeleted); held["ledger_records"] == 0 || held["ledger_records"] >= 25_000 {
 		t.Fatalf("one pass must erase a bounded part: %v", held)
+	} else if held["alert_rules"]+held["alert_operations"]+held["alert_inbox"]+held["alert_push_tokens"] != 0 {
+		t.Fatalf("the alerts waited for the ledger: %v", held)
 	}
+	exec(`INSERT INTO alert_push_tokens(account_id,token) VALUES($1,'synthetic-token')`, privateDeleted)
+	exec(`CREATE FUNCTION synthetic_refusal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'`)
+	exec(`CREATE TRIGGER synthetic_refusal BEFORE DELETE ON alert_push_tokens FOR EACH STATEMENT EXECUTE FUNCTION synthetic_refusal()`)
 	if again("synthetic-failing-pass") {
 		t.Fatal("an injected failure must keep the request pending")
 	}

@@ -224,6 +224,56 @@ func TestAccountErasureNeverWaitsForAFailingIdentityOnSQL(t *testing.T) {
 	}
 }
 
+// A part of the account that keeps failing never holds its identities: each one
+// is erased and recorded, and only the request of the account stays open.
+func TestAccountErasureErasesEveryIdentityBesideAFailingScopeOnSQL(t *testing.T) {
+	svc, clock, _ := freshService(t)
+	ctx := context.Background()
+	store := svc.Store.(*PGStore)
+	svc.RequestErasure = func(context.Context, string, []string) error { return nil }
+	svc.RequestBillingExit = func(context.Context, string) error { return nil }
+	account := deletedAccount(t, svc, clock, "scopeowner", 2201, 2202, 2203)
+	failure, erased, nonces := errors.New("feedback down"), map[string]int{}, 5000
+	recovery := application.ErasureRecovery{
+		Store: store, Now: func() time.Time { return time.Unix(clock.NowUnix(), 0) },
+		NewNonce:      func() (string, error) { nonces++; return testUUID(nonces), nil },
+		EraseFeedback: func(context.Context, string) error { return failure },
+		EraseContributor: func(_ context.Context, _, contributor string) error {
+			erased[contributor]++
+			return nil
+		},
+	}
+	state := func() (left int, completed bool) {
+		t.Helper()
+		if err := store.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM account_erasure_intents WHERE account_id=$1 AND completed_at IS NULL), completed_at IS NOT NULL
+			FROM account_erasure_requests WHERE account_id=$1`, account).Scan(&left, &completed); err != nil {
+			t.Fatal(err)
+		}
+		return left, completed
+	}
+	for range 4 {
+		if err := recovery.Reconcile(ctx); !errors.Is(err, failure) {
+			t.Fatal(err)
+		}
+		clock.advance(time.Minute)
+	}
+	if left, completed := state(); left != 0 || completed || len(erased) != 3 {
+		t.Fatalf("erased %v, %d identities left, completed %v", erased, left, completed)
+	}
+	recovery.EraseFeedback = func(context.Context, string) error { return nil }
+	if err := recovery.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, completed := state(); !completed {
+		t.Fatal("the request must end with its last scope")
+	}
+	for identity, times := range erased {
+		if times != 1 {
+			t.Errorf("%s was erased %d times", identity, times)
+		}
+	}
+}
+
 // One run goes past a failing request to the next one due.
 func TestAccountErasureRunServesTheNextRequestAfterAFailureOnSQL(t *testing.T) {
 	svc, clock, _ := freshService(t)

@@ -185,7 +185,11 @@ stuck category cannot hide the others' metrics; completed categories
 converge and the next tick resumes. The account job attempts erasure and
 both retention batches independently and reports a failure after all three
 operations return. A deletion that does not end is tried again after a minute
-and the same run goes on to the next one due. Each attempt draws one of the
-identities the account still has to erase, and inside an identity a failed
-scope leaves the independent ones to run. Never reduce thresholds, add skips
-or suppress errors to green a sweep: fix the cause and rerun.
+and the same run goes on to the next one due. Each attempt runs every part of
+the account (quality reports, station comments and ratings, forum, blocks and
+reports, station requests, suggestions and corrections, notifications, ledger,
+alerts) and draws one of the identities it still has to erase. A part that
+fails, or that needs more attempts, holds neither the others nor the identity,
+and inside an identity a failed scope leaves the independent ones to run. The
+deletion ends when all of them have. Never reduce thresholds, add skips or
+suppress errors to green a sweep: fix the cause and rerun.
