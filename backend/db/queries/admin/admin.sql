@@ -10,16 +10,21 @@ VALUES (@id, @token_lookup, @token_salt, @token_hash, @csrf_salt, @csrf_hash,
     @key_fingerprint, @created_at, @last_seen_at, @expires_at, sqlc.narg('member_id')::uuid);
 
 -- The person and their permissions are read with the session on every request
--- (B-BR-BO-02). A session whose person may not work returns no row.
+-- (B-BR-BO-02). A session whose person may not work returns no row, and the
+-- refused request does not count as activity.
 -- name: TouchSession :one
 WITH touched AS (
-    UPDATE admin_sessions
+    UPDATE admin_sessions s
     SET last_seen_at = @now
-    WHERE token_lookup = @token_lookup
-      AND revoked_at IS NULL
-      AND expires_at > @now
-      AND last_seen_at > @idle_cutoff
-    RETURNING *
+    WHERE s.token_lookup = @token_lookup
+      AND s.revoked_at IS NULL
+      AND s.expires_at > @now
+      AND s.last_seen_at > @idle_cutoff
+      AND (s.member_id IS NULL OR EXISTS (
+          SELECT 1 FROM backoffice_members b
+          WHERE b.id = s.member_id AND b.state = 'ACTIVE'
+            AND (b.access_until IS NULL OR b.access_until > @now)))
+    RETURNING s.*
 )
 SELECT t.id, t.token_salt, t.token_hash, t.csrf_salt, t.csrf_hash, t.key_fingerprint,
     t.created_at, t.last_seen_at, t.expires_at, t.member_id,
@@ -29,9 +34,7 @@ SELECT t.id, t.token_salt, t.token_hash, t.csrf_salt, t.csrf_hash, t.key_fingerp
           unnest(r.permissions) AS p
           WHERE mr.member_id = t.member_id)::text[] AS permissions
 FROM touched t
-LEFT JOIN backoffice_members m ON m.id = t.member_id
-WHERE t.member_id IS NULL
-   OR (m.state = 'ACTIVE' AND (m.access_until IS NULL OR m.access_until > @now));
+LEFT JOIN backoffice_members m ON m.id = t.member_id;
 
 -- name: RevokeSession :execrows
 UPDATE admin_sessions SET revoked_at = @now

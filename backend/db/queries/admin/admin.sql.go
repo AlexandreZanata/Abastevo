@@ -678,13 +678,17 @@ func (q *Queries) SumLoginFailures(ctx context.Context, arg SumLoginFailuresPara
 
 const touchSession = `-- name: TouchSession :one
 WITH touched AS (
-    UPDATE admin_sessions
+    UPDATE admin_sessions s
     SET last_seen_at = $1
-    WHERE token_lookup = $2
-      AND revoked_at IS NULL
-      AND expires_at > $1
-      AND last_seen_at > $3
-    RETURNING id, token_lookup, token_salt, token_hash, csrf_salt, csrf_hash, key_fingerprint, created_at, last_seen_at, expires_at, revoked_at, member_id
+    WHERE s.token_lookup = $2
+      AND s.revoked_at IS NULL
+      AND s.expires_at > $1
+      AND s.last_seen_at > $3
+      AND (s.member_id IS NULL OR EXISTS (
+          SELECT 1 FROM backoffice_members b
+          WHERE b.id = s.member_id AND b.state = 'ACTIVE'
+            AND (b.access_until IS NULL OR b.access_until > $1)))
+    RETURNING s.id, s.token_lookup, s.token_salt, s.token_hash, s.csrf_salt, s.csrf_hash, s.key_fingerprint, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at, s.member_id
 )
 SELECT t.id, t.token_salt, t.token_hash, t.csrf_salt, t.csrf_hash, t.key_fingerprint,
     t.created_at, t.last_seen_at, t.expires_at, t.member_id,
@@ -695,8 +699,6 @@ SELECT t.id, t.token_salt, t.token_hash, t.csrf_salt, t.csrf_hash, t.key_fingerp
           WHERE mr.member_id = t.member_id)::text[] AS permissions
 FROM touched t
 LEFT JOIN backoffice_members m ON m.id = t.member_id
-WHERE t.member_id IS NULL
-   OR (m.state = 'ACTIVE' AND (m.access_until IS NULL OR m.access_until > $1))
 `
 
 type TouchSessionParams struct {
@@ -721,7 +723,8 @@ type TouchSessionRow struct {
 }
 
 // The person and their permissions are read with the session on every request
-// (B-BR-BO-02). A session whose person may not work returns no row.
+// (B-BR-BO-02). A session whose person may not work returns no row, and the
+// refused request does not count as activity.
 func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (TouchSessionRow, error) {
 	row := q.db.QueryRow(ctx, touchSession, arg.Now, arg.TokenLookup, arg.IdleCutoff)
 	var i TouchSessionRow

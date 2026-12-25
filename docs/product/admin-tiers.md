@@ -48,8 +48,8 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   `__Host-abv_admin` (`HttpOnly; Secure; SameSite=Strict; Path=/`). Stored as a
   salted hash in `admin_sessions` with `key_fingerprint` (first 12 hex of the
   configured hash that matched), `created_at`, `last_seen_at`, `expires_at`,
-  `revoked_at`. Idle timeout 30 min, absolute lifetime 8 h. Login always issues
-  a new session (no fixation).
+  `revoked_at`. Idle timeout 30 min, absolute lifetime 8 h. A refused request
+  does not count as activity. Login always issues a new session (no fixation).
 - **ADM-06** CSRF: login also returns `{"csrf_token": "..."}` (random, stored
   hashed per session). Every non-GET admin request must carry header
   `X-Admin-CSRF` matching it **and** an `Origin` header exactly equal to
