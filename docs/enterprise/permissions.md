@@ -532,5 +532,5 @@ current auditor is reduced at the next evaluation.
 
 `audit.event.read` includes the name of who did each action (EDR-456,
 B-BR-EMP-869), equal for the three roles that hold it. It is the only employee
-data the key opens: the register, its search and every other name of the
-company stay under `idn.employee.read`.
+data the key opens: the register and its search need `idn.employee.read`, and
+any other name needs the permission of the screen that shows it.
