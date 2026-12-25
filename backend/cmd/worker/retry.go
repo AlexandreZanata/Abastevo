@@ -41,18 +41,19 @@ func (s spacedHandler) RetryDelay(attempts int32) time.Duration {
 // enqueueOfficialImport queues one import per file content. A dead import
 // would keep its key forever and the week would never arrive, so a later
 // discovery of the same content queues it again under a new key. It cannot
-// repeat within a day: a life takes hours to end.
-func enqueueOfficialImport(db platform.DBTX) func(context.Context, officialjobs.ImportPayload, string) error {
-	return func(ctx context.Context, payload officialjobs.ImportPayload, dedupe string) error {
+// repeat within a day: a life takes hours to end. ended says that the import of
+// this content had already finished, so nothing was queued.
+func enqueueOfficialImport(db platform.DBTX) func(context.Context, officialjobs.ImportPayload, string) (ended bool, err error) {
+	return func(ctx context.Context, payload officialjobs.ImportPayload, dedupe string) (bool, error) {
 		encoded, err := json.Marshal(payload)
 		if err != nil {
-			return err
+			return false, err
 		}
 		key := dedupe
 		for life := 1; ; life++ {
 			queued, err := jobs.Enqueue(ctx, db, "anp-import", encoded, key, officialImportAttempts, time.Time{})
 			if err != nil || queued.Status != "dead" || life == officialImportLives {
-				return err
+				return queued.Status == "done", err
 			}
 			key = fmt.Sprintf("%s:life-%d", dedupe, life+1)
 		}

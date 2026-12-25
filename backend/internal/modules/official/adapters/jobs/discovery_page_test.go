@@ -38,6 +38,7 @@ type survey struct {
 	URL       string
 	Now       time.Time
 	Published map[string]adapters.Sheet // by the first day of the week
+	Ended     []string                  // the keys whose import already ended
 	Enqueued  []ImportPayload
 	Keys      []string
 	Warnings  []string
@@ -59,9 +60,12 @@ func (s *survey) discover(t *testing.T) error {
 		Fetch:       discoveryFetcher(t, s.URL),
 		ListingBase: s.URL + "/arquivos-lpc/",
 		ListingURL:  s.URL + pagePath,
-		Enqueue: func(_ context.Context, p ImportPayload, key string) error {
+		Enqueue: func(_ context.Context, p ImportPayload, key string) (bool, error) {
+			if slices.Contains(s.Ended, key) {
+				return true, nil
+			}
 			s.Enqueued, s.Keys = append(s.Enqueued, p), append(s.Keys, key)
-			return nil
+			return false, nil
 		},
 		Now:              func() time.Time { return s.Now },
 		MissingWeekGrace: 3 * 24 * time.Hour,
@@ -536,6 +540,65 @@ func TestDiscoveryNeverGuessesAnotherFileForAPublishedWeek(t *testing.T) {
 		}
 		s.queued(t, usual)
 	})
+}
+
+// ANP copied the block of the last week, changed the dates and forgot the link.
+// The import of that file ended a week ago, so the queue has nothing to do and
+// no job would ever say that the new week is missing.
+func TestDiscoveryTellsAWeekWhoseFileWasAlreadyImported(t *testing.T) {
+	const last, usual = "/arquivos-lpc/2026/revendas_lpc_2026_12_13-2026_12_19.xlsx", "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
+	before := weekOnPage("13/12/2026 a 19/12/2026", last)
+	s := newSurvey(t, at("2026-12-19 12:00"), before, last)
+	if err := s.discover(t); err != nil {
+		t.Fatal(err)
+	}
+	s.queued(t, last)
+	s.Ended, s.Enqueued = s.Keys, nil
+	s.publish("2026-12-13", last, "workbook "+last)
+
+	s.Now = at("2026-12-26 12:00")
+	s.set(pagePath, weekOnPage("20/12/2026 a 26/12/2026", last)+before)
+	told(t, s.discover(t), "listed-not-imported", "2026-12-20..2026-12-26", last)
+	s.queued(t)
+	// The right file may stand under its usual name.
+	s.set(usual, "workbook "+usual)
+	if err := s.discover(t); err != nil {
+		t.Fatal(err)
+	}
+	s.queued(t, usual)
+	if p := s.Enqueued[0]; p.SurveyStart != "2026-12-20" || p.SurveyEnd != "2026-12-26" {
+		t.Errorf("payload = %+v", p)
+	}
+	// Once the week has its prices, the wrong link is no problem.
+	s.publish("2026-12-20", usual, "workbook "+usual)
+	s.Ended, s.Enqueued = append(s.Ended, s.Keys...), nil
+	if err := s.discover(t); err != nil {
+		t.Fatal(err)
+	}
+	s.queued(t)
+}
+
+// The release before this one ended the job of a held week as done.
+func TestDiscoveryTellsAWeekThatAnEarlierReleaseHeld(t *testing.T) {
+	const file = "/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
+	for name, status := range map[string]int{"on the page": http.StatusOK, "without the page": http.StatusBadGateway} {
+		t.Run(name, func(t *testing.T) {
+			s := newSurvey(t, at("2026-12-30 12:00"), weekOnPage("20/12/2026 a 26/12/2026", file), file)
+			if err := s.discover(t); err != nil {
+				t.Fatal(err)
+			}
+			s.Ended, s.Enqueued = s.Keys, nil
+			if status != http.StatusOK {
+				s.statuses = map[string]int{pagePath: status}
+			}
+			err := s.discover(t)
+			told(t, err, "listed-not-imported", "2026-12-20..2026-12-26", file)
+			if strings.Contains(err.Error(), "source-gone") {
+				t.Errorf("the file exists: %v", err)
+			}
+			s.queued(t)
+		})
+	}
 }
 
 // The import needs it to know a refused content without a download.

@@ -10,6 +10,7 @@ const (
 	HoldPeriodChanged    = "period-changed"
 	HoldTwoStationFiles  = "two-station-files"
 	HoldFileMissing      = "file-missing"
+	HoldNotImported      = "listed-not-imported"
 	HoldSurveyLate       = "survey-late"
 	HoldSourceGone       = "source-gone"
 
@@ -26,6 +27,7 @@ var holdSentences = map[string]string{
 	HoldPeriodChanged:    "the page shows a period that is not Sunday to Saturday",
 	HoldTwoStationFiles:  "the page links different station files for one week",
 	HoldFileMissing:      "the page links a file that does not exist",
+	HoldNotImported:      "this file was read before and gave the week no prices, so it is of another week or an earlier release held it",
 	HoldSurveyLate:       "ANP has published no newer week for too long",
 	HoldSourceGone:       "the ANP page cannot be read and the week is not under its usual names",
 	HoldEmpty:            "no row of the file could be used",

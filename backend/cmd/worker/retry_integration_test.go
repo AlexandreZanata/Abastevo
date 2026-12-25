@@ -142,8 +142,8 @@ func TestDeadImportGetsAnotherLife(t *testing.T) {
 	payload := officialjobs.ImportPayload{Version: 1, SourceURL: "https://source.example/week.xlsx", SurveyStart: "2026-12-13", SurveyEnd: "2026-12-19"}
 	discover := func() (live, all int) {
 		t.Helper()
-		if err := enqueue(t.Context(), payload, "anp-import:week:sha"); err != nil {
-			t.Fatal(err)
+		if ended, err := enqueue(t.Context(), payload, "anp-import:week:sha"); err != nil || ended {
+			t.Fatalf("ended = %t, %v", ended, err)
 		}
 		if err := pool.QueryRow(t.Context(), "SELECT count(*) FILTER (WHERE status = 'queued'), count(*) FROM job_queue WHERE kind = 'anp-import'").Scan(&live, &all); err != nil {
 			t.Fatal(err)
@@ -180,9 +180,10 @@ func TestFinishedImportStaysFinished(t *testing.T) {
 	pool := freshNativeWorkerDB(t)
 	enqueue := enqueueOfficialImport(pool)
 	payload := officialjobs.ImportPayload{Version: 1, SourceURL: "https://source.example/week.xlsx"}
-	for range 3 {
-		if err := enqueue(t.Context(), payload, "anp-import:week:sha"); err != nil {
-			t.Fatal(err)
+	for run := range 3 {
+		// Discovery tells the week that still has no prices then.
+		if ended, err := enqueue(t.Context(), payload, "anp-import:week:sha"); err != nil || ended != (run > 0) {
+			t.Fatalf("discovery %d: ended = %t, %v", run, ended, err)
 		}
 		if _, err := pool.Exec(t.Context(), "UPDATE job_queue SET status = 'done'"); err != nil {
 			t.Fatal(err)

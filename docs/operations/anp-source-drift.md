@@ -56,6 +56,7 @@ they are in every case, and the weeks without a problem were queued.
 | `survey-late` | The newest week ended more than 11 days ago. | Look for a notice of ANP. The last week stays with its dates. |
 | `period-changed` | The header of the week is not Sunday to Saturday, and no file has the dates of the week in its name. | If it is a typing error, [queue the file](#queue-one-file). If ANP changed the period, it needs a release. |
 | `two-station-files` | Different files under one week. The last `-N` correction of a dated name is taken alone; any other pair waits. | Open both and [queue the right one](#queue-one-file); it is followed from then on. |
+| `listed-not-imported` | The file of the week was read before, and the week has no prices. | Compare the dates in the file with the week. If they are of another week, wait for ANP to correct the link, or [queue the right file](#queue-one-file). If they match, an earlier release held it without telling: the run below has the reason. |
 | `file-missing` | The page links a file that answers 404, more than 3 days after the week. | Wait for ANP, or look for the file in the other year folder. |
 
 An `anp-import` job that ends dead with one of these codes held the sheet of a

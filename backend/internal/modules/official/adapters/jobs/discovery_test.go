@@ -117,10 +117,10 @@ func runDiscoveryPayload(t *testing.T, now time.Time, srv *httptest.Server, payl
 	d := Discovery{
 		Fetch:       discoveryFetcher(t, srv.URL),
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue: func(_ context.Context, p ImportPayload, key string) error {
+		Enqueue: func(_ context.Context, p ImportPayload, key string) (bool, error) {
 			payloads = append(payloads, p)
 			keys = append(keys, key)
-			return nil
+			return false, nil
 		},
 		Now: func() time.Time { return now },
 	}
@@ -253,9 +253,9 @@ func TestDiscoverySkipsUnpublishedAndRetriesOtherErrors(t *testing.T) {
 		d := Discovery{
 			Fetch:       discoveryFetcher(t, srv.URL),
 			ListingBase: srv.URL + "/arquivos-lpc/",
-			Enqueue: func(context.Context, ImportPayload, string) error {
+			Enqueue: func(context.Context, ImportPayload, string) (bool, error) {
 				t.Error("enqueued behind a rate limit")
-				return nil
+				return false, nil
 			},
 			Now: func() time.Time { return time.Date(2026, 10, 24, 12, 0, 0, 0, time.UTC) },
 		}
@@ -283,7 +283,7 @@ func TestDiscoveryRejectsBadPayload(t *testing.T) {
 	d := Discovery{
 		Fetch:       discoveryFetcher(t, srv.URL),
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue:     func(context.Context, ImportPayload, string) error { return nil },
+		Enqueue:     func(context.Context, ImportPayload, string) (bool, error) { return false, nil },
 	}
 	if err := d.Handle(context.Background(), jobs.Job{Payload: []byte(`not-json`)}); err == nil {
 		t.Fatal("bad payload accepted")
@@ -295,9 +295,9 @@ func driftDiscovery(t *testing.T, srv *httptest.Server, now time.Time, enqueued 
 	return Discovery{
 		Fetch:       discoveryFetcher(t, srv.URL),
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue: func(_ context.Context, p ImportPayload, _ string) error {
+		Enqueue: func(_ context.Context, p ImportPayload, _ string) (bool, error) {
 			*enqueued = append(*enqueued, p)
-			return nil
+			return false, nil
 		},
 		Now:              func() time.Time { return now },
 		MissingWeekGrace: 3 * 24 * time.Hour,

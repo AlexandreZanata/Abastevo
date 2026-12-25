@@ -216,10 +216,10 @@ func TestDiscoveryEnqueuesChangedOnly(t *testing.T) {
 	d := Discovery{
 		Fetch:       &fetcher,
 		ListingBase: srv.URL + "/arquivos-lpc/",
-		Enqueue: func(_ context.Context, p ImportPayload, key string) error {
+		Enqueue: func(_ context.Context, p ImportPayload, key string) (bool, error) {
 			enqueued = append(enqueued, p)
 			keys = append(keys, key)
-			return nil
+			return false, nil
 		},
 		Now: func() time.Time { return time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC) },
 	}

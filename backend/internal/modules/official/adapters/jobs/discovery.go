@@ -54,8 +54,10 @@ type Discovery struct {
 	ListingURL string
 	// ListingBase is the folder of the usual names, one folder per year below it.
 	ListingBase string
-	Enqueue     func(ctx context.Context, payload ImportPayload, dedupe string) error
-	Now         func() time.Time
+	// Enqueue queues the import of one file content. ended says that nothing was
+	// queued because the import of this content already ended without an error.
+	Enqueue func(ctx context.Context, payload ImportPayload, dedupe string) (ended bool, err error)
+	Now     func() time.Time
 	// MissingWeekGrace, when positive, is how long after a survey week ends
 	// (Saturday 24:00 UTC) its station file may still be missing. Past it, a
 	// file that the page links must exist, and without the page the most recent

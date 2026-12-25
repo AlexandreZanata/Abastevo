@@ -79,7 +79,7 @@ func (s *search) run(ctx context.Context, weeks int) error {
 			// Only the most recent overdue week decides: older weeks are
 			// corrections, and their absence was already reported.
 			checkedOverdue = true
-			if s.page.err != nil && !found && !have {
+			if s.page.err != nil && !found && !have && held.code == "" {
 				s.tell(week.String(), hold{odomain.HoldSourceGone, s.usualNames(week)})
 			}
 		}
@@ -202,13 +202,19 @@ func (s *search) findWeek(ctx context.Context, week surveyWeek, published adapte
 		}
 	}
 	for _, file := range files {
-		found, err := s.take(ctx, file, week, published)
+		found, ended, err := s.take(ctx, file, week, published)
 		if target, moved := source.RedirectTarget(file, err); moved {
 			held = hold{odomain.HoldUnknownAddress, target}
 			continue
 		}
 		if err != nil {
 			return false, held, err
+		}
+		if ended && published.SourceURL == "" {
+			// ANP copies the block of a week and forgets the link: the content
+			// has its import, and nothing else would say that this week has none.
+			held = hold{odomain.HoldNotImported, file}
+			continue
 		}
 		if found {
 			return true, hold{}, nil
@@ -217,24 +223,25 @@ func (s *search) findWeek(ctx context.Context, week surveyWeek, published adapte
 	return false, held, nil
 }
 
-// take enqueues a file that exists. The published bytes under another address
-// are not news.
-func (s *search) take(ctx context.Context, file string, week surveyWeek, published adapters.Sheet) (found bool, err error) {
+// take enqueues a file that exists, and says when its import had already ended.
+// The published bytes under another address are not news.
+func (s *search) take(ctx context.Context, file string, week surveyWeek, published adapters.Sheet) (found, ended bool, err error) {
 	checksum, err := s.probe(ctx, file)
 	if err != nil || checksum == "" {
-		return false, err
+		return false, false, err
 	}
 	if checksum == published.Checksum && file != published.SourceURL {
-		return true, nil
+		return true, false, nil
 	}
 	// The import fetches the bytes again, unless this content was already
 	// refused, and BeginRun treats an identical checksum as a no-op. Leaving
 	// ETag empty avoids a conditional 304 hiding content that changed after
 	// this probe.
 	start, end := weekStrings(week.start)
-	return true, s.Enqueue(ctx, ImportPayload{
+	ended, err = s.Enqueue(ctx, ImportPayload{
 		Version: 1, SourceURL: file, SurveyStart: start, SurveyEnd: end, Checksum: checksum,
 	}, "anp-import:"+file+":"+checksum)
+	return true, ended, err
 }
 
 // probe returns the checksum of a file, or none when it does not exist.

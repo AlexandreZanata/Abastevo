@@ -8,7 +8,7 @@ import (
 func TestExplainHoldHasASentenceForEveryReason(t *testing.T) {
 	codes := []string{
 		HoldUnknownAddress, HoldUnreadableFormat, HoldNoWeekLinks, HoldPeriodChanged, HoldTwoStationFiles,
-		HoldFileMissing, HoldSurveyLate, HoldSourceGone, HoldEmpty, HoldQuarantineShare, HoldRowDrop,
+		HoldFileMissing, HoldNotImported, HoldSurveyLate, HoldSourceGone, HoldEmpty, HoldQuarantineShare, HoldRowDrop,
 	}
 	if len(codes) != len(holdSentences) {
 		t.Errorf("%d codes and %d sentences", len(codes), len(holdSentences))
