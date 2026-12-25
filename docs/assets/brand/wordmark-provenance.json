@@ -17,8 +17,9 @@
   "original_logo_sha256_unchanged": "706fc79d36df750838256dab85f05791eeb8476dc031717dd6c3559c6d57fe0d",
   "assets": {
     "abastevo-wordmark.svg": {
-      "sha256": "a2986a6a6db9c90ffb922b63fcaf9ba7c9e661acbd39710dcb3d24f37e501a70",
-      "bytes": 194860
+      "sha256": "82802c0813aa7ffb388c040b7086b50f7d8c6f4857c75f3d38df12f7033dab57",
+      "bytes": 39057,
+      "coordinates": "Same curves, written relative and rounded to 0.01 of the 415 x 50 box on 2026-12-25; the 194860-byte tracing had 16 decimals"
     },
     "abastevo-readme-banner-v2.svg": {
       "sha256": "f7bd9a4866d3660dafe0c1697c0ff85844d13e60b18e31bf0bf9839486e99d20",
