@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -103,6 +104,76 @@ func TestReportQuotaDenies(t *testing.T) {
 	var denied *domain.QuotaDeniedError
 	if !errors.As(err, &denied) || denied.RetryAfterSeconds != 30 {
 		t.Errorf("quota denial must propagate with delay, got %v", err)
+	}
+}
+
+// A hidden comment answers like a deleted one until it is restored.
+func TestHiddenCommentRefusesInteractions(t *testing.T) {
+	svc, _, _, opened := testModerationService()
+	n := 0
+	svc.IDGen = func() (string, error) { n++; return "comment-" + strconv.Itoa(n), nil }
+	ctx := context.Background()
+	const station, product = "station-1", "GASOLINE_REGULAR"
+	top, err := svc.SubmitComment(ctx, "acc-1", station, product, "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Reply(ctx, "acc-2", station, product, top.ID, "Reply"); err != nil {
+		t.Fatal(err)
+	}
+	interactions := func() map[string]error {
+		_, vote := svc.Vote(ctx, "acc-2", top.ID, domain.VoteValid)
+		_, tally := svc.Tally(ctx, top.ID)
+		_, edit := svc.EditComment(ctx, "acc-1", top.ID, "Edited", 1)
+		return map[string]error{
+			"vote": vote, "tally": tally, "edit": edit,
+			"unvote": svc.RemoveVote(ctx, "acc-2", top.ID),
+			"report": svc.ReportComment(ctx, "acc-2", top.ID, "spam"),
+		}
+	}
+	replies := func() int {
+		t.Helper()
+		page, err := svc.ListReplies(ctx, top.ID, "", 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(page.Items)
+	}
+
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityHidden); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range interactions() {
+		if !errors.Is(err, domain.ErrCommentNotFound) {
+			t.Errorf("%s of a hidden comment: want not-found, got %v", name, err)
+		}
+	}
+	if _, err := svc.Reply(ctx, "acc-2", station, product, top.ID, "Late"); !errors.Is(err, domain.ErrParentInvalid) {
+		t.Errorf("reply to a hidden comment: want parent-invalid, got %v", err)
+	}
+	if got := replies(); got != 0 {
+		t.Errorf("a hidden comment lists %d replies", got)
+	}
+	if len(*opened) != 0 {
+		t.Errorf("a hidden comment opened cases: %v", *opened)
+	}
+
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityVisible); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range interactions() {
+		if err != nil {
+			t.Errorf("%s of a restored comment: %v", name, err)
+		}
+	}
+	if got := replies(); got != 1 {
+		t.Errorf("a restored comment lists %d replies, want 1", got)
+	}
+	if err := svc.DeleteComment(ctx, "acc-1", top.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := replies(); got != 1 {
+		t.Errorf("a deleted comment lists %d replies, want the reply of the other person", got)
 	}
 }
 

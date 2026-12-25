@@ -83,7 +83,7 @@ func (s *Service) submit(ctx context.Context, accountID, stationID, product, par
 		if err != nil {
 			return domain.StoredComment{}, err
 		}
-		if !found || !parent.Live() || parent.IsReply() ||
+		if !found || !parent.VisibleToPublic() || parent.IsReply() ||
 			parent.StationID != target.StationID || parent.Product != target.Product {
 			return domain.StoredComment{}, domain.ErrParentInvalid
 		}
@@ -115,9 +115,9 @@ func (s *Service) submit(ctx context.Context, accountID, stationID, product, par
 	return rec, nil
 }
 
-// Reply records one one-level reply (F04). The parent must be a live
-// top-level comment of the same target; replies to replies, foreign
-// targets and tombstoned parents refuse.
+// Reply records one one-level reply (F04). The parent must be a
+// publicly readable top-level comment of the same target; replies to
+// replies, foreign targets and hidden or tombstoned parents refuse.
 func (s *Service) Reply(ctx context.Context, accountID, stationID, product, parentID, raw string) (domain.StoredComment, error) {
 	accountID = strings.TrimSpace(accountID)
 	if accountID == "" {
@@ -132,7 +132,8 @@ func (s *Service) Reply(ctx context.Context, accountID, stationID, product, pare
 
 // EditComment replaces the text of an owned live comment, bumping the
 // revision only when the expected revision still holds. Cross-author
-// edits, tombstoned rows and stale revisions refuse distinctly.
+// edits, tombstoned rows and stale revisions refuse distinctly. A hidden
+// comment keeps the text that was moderated: it answers like a deleted one.
 func (s *Service) EditComment(ctx context.Context, accountID, commentID, raw string, expectedRevision int) (domain.StoredComment, error) {
 	if strings.TrimSpace(accountID) == "" {
 		return domain.StoredComment{}, domain.ErrTargetInvalid
@@ -199,7 +200,8 @@ func (s *Service) ListComments(ctx context.Context, stationID, product, cursor s
 	return pageOf(items, limit), nil
 }
 
-// ListReplies pages live replies of one comment oldest-first.
+// ListReplies pages live replies of one comment oldest-first. A hidden
+// parent hides its replies; those of a deleted parent stay readable.
 func (s *Service) ListReplies(ctx context.Context, parentID, cursor string, limit int) (CommentPage, error) {
 	afterUnix, afterID, err := decodeCursor(cursor)
 	if err != nil {

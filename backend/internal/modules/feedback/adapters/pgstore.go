@@ -490,7 +490,8 @@ func (s *PGStore) AttributeBusinessComment(ctx context.Context, id, accountID, s
 	return nil
 }
 
-// SetVisibility moves one live comment along the moderator lane.
+// SetVisibility moves one live comment along the moderator lane. The author's
+// deletion is final: an unknown or deleted comment is not found.
 func (s *PGStore) SetVisibility(ctx context.Context, id, visibility string) error {
 	if visibility != domain.VisibilityVisible && visibility != domain.VisibilityFlagged &&
 		visibility != domain.VisibilityHidden {
@@ -500,10 +501,14 @@ func (s *PGStore) SetVisibility(ctx context.Context, id, visibility string) erro
 	if err != nil {
 		return domain.ErrCommentNotFound
 	}
-	return feedback.New(s.pool).SetVisibility(ctx, feedback.SetVisibilityParams{
+	n, err := feedback.New(s.pool).SetVisibility(ctx, feedback.SetVisibilityParams{
 		Visibility: visibility,
 		ID:         uid,
 	})
+	if err == nil && n == 0 {
+		return domain.ErrCommentNotFound
+	}
+	return err
 }
 
 // SettleReportedTx applies a moderation decision to one comment inside the
@@ -537,7 +542,8 @@ func (s *PGStore) EditComment(ctx context.Context, id, accountID, text string, s
 		}
 		return domain.StoredComment{}, err
 	}
-	if row.DeletedAt.Valid {
+	// A hidden comment keeps the text that was moderated.
+	if row.DeletedAt.Valid || row.Visibility == domain.VisibilityHidden {
 		return domain.StoredComment{}, domain.ErrCommentNotFound
 	}
 	if uuidString(row.AccountID) != accountID {

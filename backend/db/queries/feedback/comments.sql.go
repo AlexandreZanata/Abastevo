@@ -197,6 +197,7 @@ SELECT c.id, c.account_id, COALESCE(a.display_name, a.alias)::text AS alias, c.s
 FROM feedback_comments c
 JOIN accounts a ON a.id = c.account_id
 WHERE c.parent_id = $1 AND c.deleted_at IS NULL AND c.visibility <> 'hidden'
+    AND NOT EXISTS (SELECT 1 FROM feedback_comments p WHERE p.id = $1 AND p.visibility = 'hidden')
     AND (c.created_at, c.id) > ($2, $3::uuid)
 ORDER BY c.created_at, c.id
 LIMIT $4
@@ -226,6 +227,8 @@ type ListRepliesRow struct {
 	BusinessGrantID   pgtype.UUID        `json:"business_grant_id"`
 }
 
+// A hidden parent hides its replies. A deleted parent does not: the replies of
+// other people stay readable.
 func (q *Queries) ListReplies(ctx context.Context, arg ListRepliesParams) ([]ListRepliesRow, error) {
 	rows, err := q.db.Query(ctx, listReplies,
 		arg.ParentID,
@@ -394,8 +397,8 @@ func (q *Queries) LockComment(ctx context.Context, id pgtype.UUID) (LockCommentR
 	return i, err
 }
 
-const setVisibility = `-- name: SetVisibility :exec
-UPDATE feedback_comments SET visibility = $1 WHERE id = $2
+const setVisibility = `-- name: SetVisibility :execrows
+UPDATE feedback_comments SET visibility = $1 WHERE id = $2 AND deleted_at IS NULL
 `
 
 type SetVisibilityParams struct {
@@ -403,9 +406,12 @@ type SetVisibilityParams struct {
 	ID         pgtype.UUID `json:"id"`
 }
 
-func (q *Queries) SetVisibility(ctx context.Context, arg SetVisibilityParams) error {
-	_, err := q.db.Exec(ctx, setVisibility, arg.Visibility, arg.ID)
-	return err
+func (q *Queries) SetVisibility(ctx context.Context, arg SetVisibilityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setVisibility, arg.Visibility, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const settleReportedComment = `-- name: SettleReportedComment :execrows

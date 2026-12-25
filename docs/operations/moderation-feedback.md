@@ -26,7 +26,8 @@ account-footprint export/erasure (P14-T05B). Device evidence stays deferred to r
    or `ops feedback show --comment <id> --case <id>` (RESOLVE).
    The command refuses unless the case is OPEN/IN_REVIEW and
    targets the comment as COMMENT. Author tombstones win over
-   later un-hides (deletion is terminal for display).
+   later un-hides (deletion is terminal for display): a deleted or
+   unknown comment is refused as not found and nothing changes.
 
 ## User reports and blocks (B-BR-SAFE-01…09)
 
@@ -98,8 +99,11 @@ answers are cached for 60 seconds.
 
 - `visible`: default, reads normally.
 - `flagged`: under review, reads normally.
-- `hidden`: vanishes from public reads and views; stays for
-  audit and for the author's own history queries.
+- `hidden`: vanishes from public reads and views, with its replies
+  and vote tally; stays for audit and for the author's own history
+  queries. It takes no vote, report, reply or edit: those answer 404
+  like a deleted comment, so the moderated text is preserved. The
+  author can still delete it. A restored comment works again.
 - Author `deleted_at` tombstone: invisible everywhere, takes
   precedence over any visibility move.
 - Suspended/deleted accounts cannot write (403/410 at every
