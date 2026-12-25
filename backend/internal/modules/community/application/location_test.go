@@ -2,9 +2,11 @@ package application
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 type locationFixture struct {
@@ -176,4 +178,34 @@ func containsFold(haystack, needle string) bool {
 		}
 	}
 	return false
+}
+
+func TestClassifyFixTreatsInvalidAccuracyAsUnknown(t *testing.T) {
+	fix := func(accuracy float64, skew int64) FixRisk {
+		age := int64(10)
+		return ClassifyFix(FixInput{PermissionGranted: true, HasFix: true, SourceInfoPresent: true,
+			AccuracyMeters: &accuracy, FixAgeSeconds: &age, ClockSkewSeconds: &skew})
+	}
+	for _, accuracy := range []float64{math.NaN(), math.Inf(-1), math.Inf(1), -1} {
+		if risk := fix(accuracy, 0); risk.Verdict != FixUnknown || risk.Reason != FixReasonNoFix || risk.Accuracy != FixAccuracyUnknown || risk.AllowsClaim {
+			t.Errorf("accuracy %v: %+v", accuracy, risk)
+		}
+	}
+	for _, skew := range []int64{math.MinInt64, -MaxClockSkewSeconds - 1, MaxClockSkewSeconds + 1, math.MaxInt64} {
+		if risk := fix(10, skew); risk.Verdict != FixUnknown || risk.Reason != FixReasonClockAnomaly {
+			t.Errorf("skew %d: %+v", skew, risk)
+		}
+	}
+	for _, skew := range []int64{-MaxClockSkewSeconds, MaxClockSkewSeconds} {
+		if risk := fix(0, skew); risk.Verdict != FixVerified {
+			t.Errorf("exact position with skew %d: %+v", skew, risk)
+		}
+	}
+	// A phone clock that runs a little ahead of the server is not a refusal.
+	receipt, accuracy := time.Now(), 10.0
+	captured := receipt.Add(500 * time.Millisecond)
+	if got, err := VerifyDeviceFix(DeviceFix{PermissionGranted: true, HasFix: true, SourceInfoPresent: true,
+		AccuracyMeters: &accuracy, CapturedAt: &captured, ClaimedVerdict: FixVerified}, receipt); err != nil || !got.AllowsClaim {
+		t.Errorf("capture half a second ahead: %+v, %v", got, err)
+	}
 }
