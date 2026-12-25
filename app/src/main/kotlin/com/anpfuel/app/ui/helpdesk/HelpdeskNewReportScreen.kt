@@ -270,13 +270,16 @@ internal fun ProtocolForm(
         val submit: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiagnosticsText(diagnostics)
-                if (!byFiles) DraftProblemText(draft, actions.signIn, reason)
-                HelpdeskPrimaryButton(
-                    onClick = actions.send,
-                    enabled = draft.readyToOpen(),
-                    modifier = Modifier.fillMaxWidth().testTag("helpdesk-send"),
-                ) {
-                    Text(stringResource(if (draft.sending) R.string.helpdesk_sending else R.string.helpdesk_open_protocol))
+                // Brought on screen together, so that a failed send can be tried again at once.
+                Column(if (byFiles) Modifier else reason, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!byFiles) DraftProblemText(draft, actions.signIn)
+                    HelpdeskPrimaryButton(
+                        onClick = actions.send,
+                        enabled = draft.readyToOpen(),
+                        modifier = Modifier.fillMaxWidth().testTag("helpdesk-send"),
+                    ) {
+                        Text(stringResource(if (draft.sending) R.string.helpdesk_sending else R.string.helpdesk_open_protocol))
+                    }
                 }
             }
         }
