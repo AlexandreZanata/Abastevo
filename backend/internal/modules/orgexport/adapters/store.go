@@ -44,6 +44,25 @@ type Store struct {
 	Pool      *pgxpool.Pool
 	Authority app.Authority
 	Audit     auditing.TransactionRunner
+	// Owners is needed only to accept a complete company export.
+	Owners OwnerNotices
+}
+
+// OwnerNotices tells every owner of the company, in the transaction of the
+// request, that a complete export was requested (BR-RPT-012).
+type OwnerNotices interface {
+	CompleteExportTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, operationID, exportID string) error
+}
+
+// announce refuses a complete export whose owners cannot be told.
+func (s *Store) announce(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, exportID string, c app.Command) error {
+	if !c.Complete() {
+		return nil
+	}
+	if missing(s.Owners) {
+		return app.ErrUnavailable
+	}
+	return s.Owners.CompleteExportTx(ctx, tx, scope, c.OperationID(), exportID)
 }
 
 var (
@@ -131,13 +150,40 @@ func viewOf(r viewRow) (app.View, error) {
 	return v, nil
 }
 
+// checkData proves every permission a kind declares, in the caller's
+// transaction and after CheckExportTx (EMP-AUTH-011).
+func (s *Store) checkData(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member string, needs []permission.Permission) error {
+	if len(needs) == 0 {
+		return app.ErrUnavailable
+	}
+	for _, need := range needs {
+		if err := s.Authority.CheckDataTx(ctx, tx, scope, actor, member, need); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkRequester is checkData for a recorded requester without a session.
+func (s *Store) checkRequester(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, requester app.Requester, kind string, needs []permission.Permission) error {
+	if len(needs) == 0 {
+		return app.ErrUnavailable
+	}
+	for _, need := range needs {
+		if err := s.Authority.CheckRequesterTx(ctx, tx, scope, requester, kind, need); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // authorizeRequest proves rpt.export.run for a request and then, in the same
-// transaction, the data permission the kind declares (EMP-AUTH-011).
+// transaction, the data permissions the kind declares (EMP-AUTH-011).
 func (s *Store) authorizeRequest(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member string, c app.Command) error {
 	if err := s.Authority.CheckExportTx(ctx, tx, scope, actor, member, app.ActionRequest); err != nil {
 		return err
 	}
-	if err := s.Authority.CheckDataTx(ctx, tx, scope, actor, member, c.ReadPermission()); err != nil {
+	if err := s.checkData(ctx, tx, scope, actor, member, c.DataPermissions()); err != nil {
 		return err
 	}
 	return c.CheckInputsTx(ctx, tx, scope)
@@ -203,6 +249,9 @@ func (s *Store) Request(ctx context.Context, scope kernel.OrgScope, actor app.Ac
 		if repeated {
 			// The operation was recorded without a job: another module's event.
 			return app.ErrOperationReused
+		}
+		if err := s.announce(ctx, tx, scope, exportID, c); err != nil {
+			return err
 		}
 		if view, err = s.readTx(ctx, tx, scope, member, exportID); err != nil {
 			return err
@@ -320,13 +369,13 @@ func (s *Store) Deliverable(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return err
 		}
-		// The file carries the kind's data: its declared read permission is
+		// The file carries the kind's data: its declared permissions are
 		// checked again now, before the state is disclosed (EMP-AUTH-011).
 		format, admitted := formats.Lookup(row.Kind)
 		if !admitted {
 			return app.ErrFormatUnavailable
 		}
-		if err := s.Authority.CheckDataTx(ctx, tx, scope, actor, member, format.ReadPermission()); err != nil {
+		if err := s.checkData(ctx, tx, scope, actor, member, app.DataPermissions(format)); err != nil {
 			return err
 		}
 		switch domain.State(row.State) {
@@ -446,7 +495,7 @@ func (s *Store) unclaimable(ctx context.Context, tx pgx.Tx, scope kernel.OrgScop
 	return false, app.ErrBusy
 }
 
-func (s *Store) CheckRequester(ctx context.Context, scope kernel.OrgScope, c app.Claim, read permission.Permission) error {
+func (s *Store) CheckRequester(ctx context.Context, scope kernel.OrgScope, c app.Claim, needs []permission.Permission) error {
 	if err := s.workerReady(scope, c.ExportID); err != nil {
 		return err
 	}
@@ -454,7 +503,7 @@ func (s *Store) CheckRequester(ctx context.Context, scope kernel.OrgScope, c app
 		return app.ErrUnavailable
 	}
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		return s.Authority.CheckRequesterTx(ctx, tx, scope, c.Requester, c.Kind, read)
+		return s.checkRequester(ctx, tx, scope, c.Requester, c.Kind, needs)
 	})
 	switch {
 	case err == nil:

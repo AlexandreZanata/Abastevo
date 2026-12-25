@@ -157,7 +157,7 @@ Every permission used by any module is listed here. A module that needs a new ke
 | `stock.reconcile` | Record measurements and adjustments |
 | `kpi.dashboard.read` | Read indicators |
 | `find.finding.read` / `find.finding.resolve` | Read / decide findings |
-| `rpt.export.run` | Run exports and reports; each export kind also needs the read permission it declares (EMP-AUTH-011) |
+| `rpt.export.run` | Run exports and reports; each export kind also needs the read permission it declares (EMP-AUTH-011), and the complete company export `org.settings.manage` as well (B-BR-EMP-867) |
 | `audit.event.read` | Read the audit trail |
 | `import.batch.run` | Import files |
 | `notif.rule.manage` | Maintain organization alert rules |

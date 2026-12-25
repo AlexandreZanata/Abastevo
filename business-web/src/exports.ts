@@ -18,6 +18,8 @@ export const FORMATS = {
   'org.full_export.zip': ['Pacote da empresa', 'audit.event.read', zip, 'empresa.zip'],
 } as const;
 export type Format = keyof typeof FORMATS;
+// B-BR-EMP-867: the complete export takes the administration of the company too.
+const SECOND: Partial<Record<Format, string>> = { 'org.full_export.zip': 'org.settings.manage' };
 export const JOBS = { QUEUED: 'Na fila', RUNNING: 'Em preparação', READY: 'Disponível', FAILED: 'Falhou', EXPIRED: 'Expirou' };
 export const FAILURES = {
   EXPORT_TOO_LARGE: 'O arquivo excedeu o limite. Reduza o período ou use filtros.',
@@ -188,7 +190,8 @@ export class Reports {
   get exports(): boolean { return !!this.state.authority?.permissions?.includes('rpt.export.run'); }
   get audits(): boolean { return !!this.state.authority?.permissions?.includes('audit.event.read'); }
   allowed(kind: unknown): kind is Format {
-    return this.exports && known(FORMATS, kind) && !!this.state.authority?.permissions?.includes(FORMATS[kind][1]);
+    const held = this.state.authority?.permissions;
+    return this.exports && known(FORMATS, kind) && !!held?.includes(FORMATS[kind][1]) && (!SECOND[kind] || held.includes(SECOND[kind]));
   }
   get downloadable(): boolean {
     const { job } = this.state;

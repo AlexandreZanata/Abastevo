@@ -14,7 +14,7 @@ const help: Record<Format, string> = {
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
   'rpt.trip_logbook.pdf': 'PDF com as 200 viagens mais recentes, quando disponíveis.',
   'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
-  'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e até 1.000 eventos de auditoria.',
+  'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e até 1.000 eventos de auditoria. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
 };
 const all = (choices: Record<string, string>) => ({ '': 'Todos', ...choices });

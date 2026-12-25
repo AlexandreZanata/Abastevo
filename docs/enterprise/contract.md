@@ -4075,7 +4075,8 @@ Evidence.
   location (`gps.*`); a kind that declares `rpt.export.run`, any non-read key
   (including `doc.document.view_content`), a location key or an unknown key
   is not admitted. A missing data permission is `FORBIDDEN` with that key,
-  and no job, audit event or queue job is written.
+  and no job, audit event or queue job is written. The complete company export
+  needs a second permission too (B-BR-EMP-867).
 - **B-BR-EMP-249 — The data permission is re-checked at every later step.**
   Each worker attempt re-evaluates the recorded requester's `rpt.export.run`
   and the kind's declared read permission; losing either (role ended or
@@ -11398,3 +11399,20 @@ next one.
   dead`, fixes the cause and replays the closure of one company. The worker
   closes it. A request that was cancelled meanwhile is refused, and the
   operator acknowledges that job instead.
+
+## The auditor reads the trail and the complete export is for administrators (2026-12-25)
+
+- **B-BR-EMP-867 — The complete export needs two permissions and tells the
+  owners.** A format may declare a second required permission; the closed list
+  has only `org.settings.manage`, declared by `org.full_export.zip`. The second
+  one is checked wherever the first is: at the request, before the worker
+  writes the file and at each step of the delivery, and a missing one is
+  `FORBIDDEN` with its key. With `audit.event.read` it leaves the file to
+  `OWNER` and `ADMIN`. The transaction that creates the job also writes the
+  mandatory notice `rpt.full_export.requested`, without values, to every
+  current owner, the requester included; a request whose notice cannot be
+  written creates no job. The trail keeps who asked.
+- **BUC-EMP-429 — Somebody asks for everything.** Bruno, `ADMIN`, asks for the
+  complete export. Ana, the owner, gets a notice at once and finds who asked in
+  the audit trail. Bruno loses the role before the file is ready: the job ends
+  without a file.

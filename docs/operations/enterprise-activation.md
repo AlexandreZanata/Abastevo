@@ -280,6 +280,14 @@ the `rpt.report.ready`, `rpt.schedule.paused` and `rpt.schedule.skipped`
 notices. Rollback: with the switch off nothing runs or is resumed; schedules,
 the run ledger and already requested files stay.
 
+## Auditors and the complete export
+
+Every request for the complete export writes the notice
+`rpt.full_export.requested` to the owners (B-BR-EMP-867). Serve the panel that
+knows it before the API or together with it: an older open page shows only that a
+notice exists. A complete export that an auditor had asked for ends without a file,
+or refuses the download when it was ready.
+
 ## Owed before real organizations
 
 Scheduling of `identity_rate_windows` cleanup (EMP-PLAT-014);

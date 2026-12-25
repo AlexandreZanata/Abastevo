@@ -176,3 +176,19 @@ test('a valid large export may exceed the regular JSON limit only on the audited
   const got=await api.privateExport(org,id,new AbortController().signal);
   assert.equal(got.sha256,payload.sha256);
 });
+
+test('the complete export is offered only with both permissions, and an auditor keeps the search alone', async()=>{
+  const kind='org.full_export.zip', only=(...permissions)=>({...authority,permissions});
+  for(const [permissions,offered] of [
+    [['rpt.export.run','audit.event.read','org.settings.manage'],true], [['rpt.export.run','audit.event.read'],false],
+    [['rpt.export.run','org.settings.manage'],false], [['audit.event.read','org.settings.manage'],false],
+  ]) {
+    const {r,calls}=fixture(undefined,undefined,only(...permissions));
+    assert.equal(r.allowed(kind),offered,permissions.join());
+    await r.request(kind,{},op); assert.equal(calls.length,offered?1:0,permissions.join());
+  }
+  const {r,calls}=fixture(async()=>events,undefined,only('audit.event.read'));
+  assert.deepEqual([r.exports,r.audits,Object.keys(FORMATS).filter(k=>r.allowed(k))],[false,true,[]]);
+  await r.list(''); assert.equal(calls.length,0);
+  await r.audit({limit:'25'}); assert.equal(calls.length,1); assert.equal(r.state.events.length,1);
+});

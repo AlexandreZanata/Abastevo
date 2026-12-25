@@ -34,7 +34,7 @@ type CommandInput struct {
 type Command struct {
 	private
 	operationID, kind, digest, mediaType string
-	read                                 permissions.Permission
+	read, second                         permissions.Permission
 	parameters                           []byte
 	limits                               domain.Limits
 	retention                            time.Duration
@@ -68,12 +68,19 @@ func NewCommand(scope kernel.OrgScope, registry Registry, in CommandInput) (Comm
 		return Command{}, domain.ErrInvalid
 	}
 	admission, _ := format.(FormatAdmission)
-	return Command{admission: admission, operationID: in.OperationID, kind: in.Kind, digest: digest, mediaType: format.MediaType(), read: format.ReadPermission(), parameters: bytes.Clone(admitted),
+	return Command{admission: admission, operationID: in.OperationID, kind: in.Kind, digest: digest, mediaType: format.MediaType(), read: format.ReadPermission(), second: secondPermission(format), parameters: bytes.Clone(admitted),
 		limits: format.Limits(), retention: domain.DefaultRetention}, nil
 }
 
 // ReadPermission is the read permission the kind declares (EMP-AUTH-011).
 func (c Command) ReadPermission() permissions.Permission { return c.read }
+
+// DataPermissions lists every permission the kind declares, the read first.
+func (c Command) DataPermissions() []permissions.Permission { return dataPermissions(c.read, c.second) }
+
+// Complete reports the complete company export: the kind that needs the second
+// permission and is announced to the owners (BR-RPT-012).
+func (c Command) Complete() bool { return c.second != "" }
 
 func (c Command) CheckInputsTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) error {
 	if c.admission == nil {
