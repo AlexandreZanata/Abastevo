@@ -32,7 +32,6 @@ import (
 	accountapple "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/apple"
 	accounthttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/http"
 	accountkeyprover "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/keyprover"
-	accountmail "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/mail"
 	accountoidc "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/oidc"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
@@ -616,19 +615,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
 	addressLimiter := identityadapters.NewAddressLimiter(pool.Underlying(), identitydomain.AddressQuotaPolicy(), identitydomain.WideAddressQuotaPolicy())
 	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, CheckAddress: addressLimiter.Check, KnownKey: identityRegistrar.KnownKey, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
-	// Production issues codes only with explicitly configured TLS delivery.
-	var accountMail accountdomain.MailSender
-	switch cfg.MailMode {
-	case "memory":
-		accountMail = accountmail.NewOutbox(unixClock{}, accountmail.DefaultMaxRetained)
-	case "smtp":
-		accountMail, err = accountmail.NewSMTP(accountmail.SMTPConfig{
-			Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, TLS: cfg.SMTP.TLS, Username: cfg.SMTP.Username,
-			Password: cfg.SMTP.Password, From: cfg.SMTP.From, FromName: cfg.SMTP.FromName,
-		})
-		if err != nil {
-			return errors.New("api: account SMTP configuration unavailable")
-		}
+	accountMail, err := newAccountMail(cfg)
+	if err != nil {
+		return err
 	}
 	// FREE provider verification (P13-T03C). Production JWKS over HTTPS
 	// with the frozen 1h cache plus the DB-backed nonce ledger; stub
@@ -1079,7 +1068,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			},
 		},
 	}.RegisterStationRoutes(privateProfiles)
-	logger.Info(context.Background(), "api.mail-sink", "sink", "memory-preview")
+	logger.Info(context.Background(), "api.mail-sink", "sink", cfg.MailMode)
 	authVerifier := &identityauth.Verifier{Pool: pool.Underlying(), Authority: cfg.CanonicalHost}
 	// Store billing (B-BR-STORE-01..10): Google Play and App Store channels
 	// start only with complete configuration; otherwise every port stays nil
