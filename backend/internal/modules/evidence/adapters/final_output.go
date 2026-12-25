@@ -61,10 +61,10 @@ func (s *Store) BeginVerificationWrite(ctx context.Context, sessionID, key, sani
 	if err != nil {
 		return none, err
 	}
-	// The bytes belong to their first submission while its copy exists, is being
-	// written or waits for its deletion (B-BR-C03). The same bytes from another
+	// The bytes belong to their first submission as long as this record exists,
+	// also after the deletion of its copy (B-BR-C03). The same bytes from another
 	// session are a repeated photo at once, never a write to try again.
-	if row.SessionID != uid && row.State != "PURGED" {
+	if row.SessionID != uid {
 		return application.FinalWrite{Reused: true}, tx.Commit(ctx)
 	}
 	if !now.Add(finalWriteLease).Before(row.DeadlineAt.Time.Add(-application.CleanupMargin)) {

@@ -153,6 +153,12 @@ counts, timestamps and failure flags without account or address identifiers.
   after they arrive or as soon as the account is deleted (B-BR-BO-38). The
   record keeps the digest and the decision, never the bytes. A document that
   cannot be deleted fails the storage sweep.
+- Repeated photo (`evidence_final_outputs`): the registry keeps the SHA-256 of
+  each valid photo and the session that sent it first. The same bytes from another
+  session are refused while that record exists (B-BR-C03): after the 24 h of the
+  first copy, after the 90 d of the perceptual hash and after an account erasure.
+  No job deletes the record, so today the refusal has no end. Without the record
+  the bytes are accepted as a new photo.
 - Moderation closed cases: only `RESOLVED`/`REJECTED` older than 12
   months; a case and its audit rows go in one transaction, and a case in
   use waits for the next day; open and triaged cases are never touched.

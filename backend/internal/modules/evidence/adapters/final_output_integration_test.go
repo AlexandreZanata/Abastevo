@@ -194,8 +194,9 @@ func TestFinalOutputOfAnotherSessionIsAlwaysAReuse(t *testing.T) {
 		"waiting for its write":  `state='PENDING'`,
 		"being written":          `state='WRITING',` + lease,
 		"being deleted":          `state='PURGING',` + lease,
+		"already deleted":        `state='PURGED',purged_at=now(),deadline_at=now()-interval '1 minute'`,
 	} {
-		if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET state='READY',lease_nonce=NULL,lease_until=NULL,deadline_at=$2 WHERE final_key=$1`, obj.FinalKey, first.CreatedAt.Add(application.CopyRetention)); err != nil {
+		if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET state='READY',purged_at=NULL,lease_nonce=NULL,lease_until=NULL,deadline_at=$2 WHERE final_key=$1`, obj.FinalKey, first.CreatedAt.Add(application.CopyRetention)); err != nil {
 			t.Fatal(name, err)
 		}
 		if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET `+set+` WHERE final_key=$1`, obj.FinalKey); err != nil {
@@ -218,13 +219,32 @@ func TestFinalOutputOfAnotherSessionIsAlwaysAReuse(t *testing.T) {
 			t.Errorf("%s: the first copy changed\n%s\n%s", name, before, after)
 		}
 	}
-	// After the deletion of the first copy no session may write these bytes.
-	if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET state='PURGED',lease_nonce=NULL,lease_until=NULL,purged_at=now() WHERE final_key=$1`, obj.FinalKey); err != nil {
+	// The deletion of the first copy opens no second write, not even to its own session.
+	if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET state='PURGED',lease_nonce=NULL,lease_until=NULL,purged_at=now(),deadline_at=$2 WHERE final_key=$1`, obj.FinalKey, first.CreatedAt.Add(application.CopyRetention)); err != nil {
 		t.Fatal(err)
 	}
-	second, _ := finalVerifyingFixture(t, s)
-	if got, err := s.BeginVerificationWrite(ctx, second.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t)); !errors.Is(err, domain.ErrBadTransition) {
-		t.Errorf("deleted copy: %+v, %v", got, err)
+	if _, err := pool.Exec(ctx, `UPDATE evidence_sessions SET status='VERIFYING' WHERE id=$1`, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.BeginVerificationWrite(ctx, first.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t)); !errors.Is(err, domain.ErrBadTransition) {
+		t.Errorf("same session after the deletion: %+v, %v", got, err)
+	}
+	// The refusal ends with the registry record, not with the hashes of the photo.
+	for _, step := range []struct {
+		remove string
+		reused bool
+	}{
+		{`DELETE FROM evidence_objects WHERE final_key=$1`, true},
+		{`DELETE FROM evidence_final_outputs WHERE final_key=$1`, false},
+	} {
+		if _, err := pool.Exec(ctx, step.remove, obj.FinalKey); err != nil {
+			t.Fatal(err)
+		}
+		second, _ := finalVerifyingFixture(t, s)
+		got, err := s.BeginVerificationWrite(ctx, second.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t))
+		if err != nil || got.Reused != step.reused || (got.Nonce == "") != step.reused {
+			t.Errorf("after %s: %+v, %v", step.remove, got, err)
+		}
 	}
 }
 
