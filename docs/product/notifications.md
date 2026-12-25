@@ -64,6 +64,7 @@ alert itself is still created locally. Account push remains future work
 | --- | --- | --- |
 | `forum.reply` | the first publication of a reply on a topic of the account: comments are premoderated, so this happens when an operator approves it (`ReviewCommentTx`), only while the topic (and the parent, for an answer) is published; re-approval after an edit stays silent; parent-comment authors are not notified | `topic_id`, `topic_title` (≤ 160), `comment_id`, `author_name` (≤ 80) |
 | `contribution.validated` | a community observation attributed to a contributor bound to the account reaches a VALIDATED decision (`RecordDecisionTx`, used by the worker and by moderators) | `observation_id`, `station_id`, `station_name` (≤ 160), `fuel` (wire product, e.g. `ETHANOL`) |
+| `helpdesk.reply` | support replies to a help report of the account, in the same transaction as the reply ([B-BR-HELP-07](helpdesk.md)) | `report_id`, `number`, `subject` (≤ 120) |
 | `contribution.rejected` | the same observation reaches a REJECTED decision, including a later moderator invalidation (so one observation may produce both notices) | same as validated, plus `reason`: `invalid-station`, `invalid-supersedes`, `evidence-owner-mismatch`, `evidence-timeout`, `evidence-reused`, `contributor-blocked` or `moderation-invalid` |
 
 - Unknown kinds are skipped by the app, so new kinds can ship server-first.

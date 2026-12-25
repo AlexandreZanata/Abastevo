@@ -48,7 +48,7 @@ host's own disk:
   `pg_dump -Fc` of the database (owner DSN, without the account export documents
   of `account_export_chunks`, which live 24 hours, once the live CronJob is
   [up to date](#before-turning-the-account-export-on)) and a tar of the private media
-  hostPath into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
+  hostPath, without the [help report attachments](#help-report-attachments), into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
   dump with `pg_restore --list` and the tar with `tar -t`, writes and verifies
   `SHA256SUMS`, and only then renames it to `daily-<ts>`. Retention runs only
   after a verified copy: newest 7 daily, then 4 Sunday copies, nothing past
@@ -67,6 +67,24 @@ Provisioning, once, as root on the host: `install -d -m 0700
 `PRIVATE_MEDIA_PATH` in a render file outside Git (mode 600), then render and
 apply only this manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
 run it once with `kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup <name>`.
+
+### Help report attachments
+
+Attachments of help reports leave after 30 days (B-BR-HELP-10), so no copy keeps
+them: the daily tar and the [follower](two-servers.md) leave out the storage
+prefixes `helpdesk/` and `helpdesk-q/`. After a restore or a change of the
+primary, a report keeps its text and its attachments answer "not found".
+
+A release changes images only. Before the first release that receives
+attachments, on both servers:
+
+1. Render and apply `daily-backup-cronjob.yaml`, as in the steps below, keeping
+   the follower's CronJob suspended.
+2. Render and apply `storage-configmap.yaml`, then restart
+   `deploy/abastevo-temp-storage`: the start script installs the one-day expiry
+   of `helpdesk-q/`.
+3. Install the new `replica.sh` and `sync.sh` ([two servers](two-servers.md)).
+4. After the migration, re-apply the [monitoring role](monitoring.md).
 
 ### Before turning the account export on
 

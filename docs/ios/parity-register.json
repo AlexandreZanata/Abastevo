@@ -62,7 +62,12 @@
         "AnpFuelShell/OpenPages",
         "AnpFuelShell/CardPage",
         "AnpFuelCore/PageStack"
-      ]
+      ],
+      "reviewed": {
+        "change": "a0cbdcc66160",
+        "as": "pending",
+        "why": "Navigation to the helpdesk list, new report and thread, kept on the Profile tab."
+      }
     },
     "design": {
       "android": [
@@ -536,12 +541,7 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
-      "reviewed": {
-        "change": "286b71430299",
-        "as": "equivalent",
-        "why": "The blank map came from the CoMaps engine before its first frame, which MapKit does not have; the iPhone map already frames the chosen city from that city's stations, saved ones included, and again when they arrive"
-      }
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
     },
     "navigation": {
       "android": [
@@ -802,7 +802,12 @@
         "DriverPhotoCrop",
         "OwnerDriverStore"
       ],
-      "acceptance": "Perfil público, foto removida e acesso de visitante."
+      "acceptance": "Perfil público, foto removida e acesso de visitante.",
+      "reviewed": {
+        "change": "5c4e138d12fa",
+        "as": "pending",
+        "why": "The Help and reports row of the Profile screen."
+      }
     },
     "account": {
       "android": [
@@ -940,6 +945,31 @@
       ],
       "acceptance": "Ajuda, termos, privacidade e contato."
     },
+    "helpdesk": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/helpdesk/**",
+        "app/src/main/kotlin/com/anpfuel/app/di/HelpdeskDeviceModule.kt",
+        "app/src/main/kotlin/com/anpfuel/app/notification/HelpdeskOpenRequest.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/helpdesk/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/helpdesk/**",
+        "application/src/main/kotlin/com/anpfuel/application/port/HelpdeskAttachmentFiles.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/helpdesk/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/helpdesk/**",
+        "data/src/main/kotlin/com/anpfuel/data/di/HelpdeskModule.kt"
+      ],
+      "screens": [
+        "Helpdesk",
+        "HelpdeskNewReport",
+        "HelpdeskThread"
+      ],
+      "ios": [],
+      "acceptance": "Abrir chamado com anexos pelo seletor de fotos, enviar em partes com conexão ruim, responder, encerrar, abrir pela notificação e gerar o código do computador.",
+      "reviewed": {
+        "change": "77cb51dd1498",
+        "as": "pending",
+        "why": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released."
+      }
+    },
     "games": {
       "android": [
         "app/src/main/kotlin/com/anpfuel/app/games/**"
@@ -981,7 +1011,12 @@
         "DriverReminders",
         "AdvancedAlerts"
       ],
-      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta."
+      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta.",
+      "reviewed": {
+        "change": "d99e0a36de45",
+        "as": "pending",
+        "why": "The notice that support answered a report, opening that report."
+      }
     },
     "update-notice": {
       "android": [
@@ -1589,7 +1624,12 @@
         "PortableIdTime",
         "PublicName",
         "SignedRequestTransport"
-      ]
+      ],
+      "reviewed": {
+        "change": "82b27d5ab2a6",
+        "as": "pending",
+        "why": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them."
+      }
     },
     "rules-privacy": {
       "android": [
@@ -1854,7 +1894,12 @@
         "WeatherAlert",
         "AdvancedAlerts",
         "DriverReminders"
-      ]
+      ],
+      "reviewed": {
+        "change": "9a3bf4d1a370",
+        "as": "pending",
+        "why": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it."
+      }
     },
     "rules-contributors": {
       "android": [
@@ -2256,6 +2301,13 @@
     },
     {
       "unit": "header-and-tabs",
+      "state": "pending",
+      "what": "Navigation to the helpdesk list, new report and thread, kept on the Profile tab.",
+      "risk": "medium",
+      "since": "2bdf342df"
+    },
+    {
+      "unit": "header-and-tabs",
       "state": "different",
       "what": "Pages that open over a tab have the arrow of the system and return to the page that asked for them.",
       "why": "iOS navigation",
@@ -2394,20 +2446,6 @@
       ]
     },
     {
-      "unit": "coins",
-      "state": "different",
-      "what": "Sentences with two numbers are put together from two texts (`coins.*` in the catalog), and the name of the program stands in the code.",
-      "why": "A plural of the String Catalog counts one number, and the name is the same in all eight languages",
-      "texts": [
-        "coins_exchange_body",
-        "coins_offer_missing",
-        "coins_sent_missing",
-        "coins_sent_was_stale",
-        "coins_visits_in_month",
-        "coins_title"
-      ]
-    },
-    {
       "unit": "contribution",
       "state": "pending",
       "risk": "low",
@@ -2424,6 +2462,20 @@
       "why": "The number helps nobody",
       "texts": [
         "profile_contributions_*"
+      ]
+    },
+    {
+      "unit": "coins",
+      "state": "different",
+      "what": "Sentences with two numbers are put together from two texts (`coins.*` in the catalog), and the name of the program stands in the code.",
+      "why": "A plural of the String Catalog counts one number, and the name is the same in all eight languages",
+      "texts": [
+        "coins_exchange_body",
+        "coins_offer_missing",
+        "coins_sent_missing",
+        "coins_sent_was_stale",
+        "coins_visits_in_month",
+        "coins_title"
       ]
     },
     {
@@ -2588,6 +2640,13 @@
       ]
     },
     {
+      "unit": "profile",
+      "state": "pending",
+      "what": "The Help and reports row of the Profile screen.",
+      "risk": "medium",
+      "since": "2bdf342df"
+    },
+    {
       "unit": "account",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
@@ -2670,12 +2729,111 @@
       ]
     },
     {
+      "unit": "helpdesk",
+      "state": "pending",
+      "what": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released.",
+      "risk": "medium",
+      "since": "2bdf342df",
+      "texts": [
+        "helpdesk_add_files",
+        "helpdesk_attachments",
+        "helpdesk_author_support",
+        "helpdesk_category",
+        "helpdesk_category_app_error",
+        "helpdesk_category_payment",
+        "helpdesk_close",
+        "helpdesk_close_message",
+        "helpdesk_close_question",
+        "helpdesk_closed_note",
+        "helpdesk_computer",
+        "helpdesk_computer_address",
+        "helpdesk_computer_code_title",
+        "helpdesk_computer_expired",
+        "helpdesk_computer_expires",
+        "helpdesk_computer_hint",
+        "helpdesk_computer_new_code",
+        "helpdesk_computer_warning",
+        "helpdesk_counter",
+        "helpdesk_diagnostics",
+        "helpdesk_diagnostics_note",
+        "helpdesk_diagnostics_title",
+        "helpdesk_empty",
+        "helpdesk_empty_hint",
+        "helpdesk_error_conflict",
+        "helpdesk_error_not_found",
+        "helpdesk_error_offline",
+        "helpdesk_error_open_limit",
+        "helpdesk_error_rate_limited",
+        "helpdesk_error_signed_out",
+        "helpdesk_error_storage_full",
+        "helpdesk_error_too_large",
+        "helpdesk_error_unavailable",
+        "helpdesk_file_preparing",
+        "helpdesk_file_processing",
+        "helpdesk_file_refused",
+        "helpdesk_file_removed",
+        "helpdesk_file_sending",
+        "helpdesk_file_sent",
+        "helpdesk_file_waiting",
+        "helpdesk_intro",
+        "helpdesk_limits",
+        "helpdesk_number",
+        "helpdesk_open_count",
+        "helpdesk_open_limit_reached",
+        "helpdesk_picture",
+        "helpdesk_record",
+        "helpdesk_record_active",
+        "helpdesk_record_attach",
+        "helpdesk_record_channel",
+        "helpdesk_record_explanation",
+        "helpdesk_record_failed",
+        "helpdesk_record_notifications_needed",
+        "helpdesk_record_ready",
+        "helpdesk_record_ready_notification",
+        "helpdesk_record_ready_title",
+        "helpdesk_record_stop",
+        "helpdesk_record_system",
+        "helpdesk_record_title",
+        "helpdesk_record_watch",
+        "helpdesk_refused_not_supported",
+        "helpdesk_refused_too_large",
+        "helpdesk_refused_too_long",
+        "helpdesk_refused_unreadable",
+        "helpdesk_reply",
+        "helpdesk_resolved_note",
+        "helpdesk_send",
+        "helpdesk_server_refused",
+        "helpdesk_sign_in",
+        "helpdesk_status_closed",
+        "helpdesk_status_resolved",
+        "helpdesk_status_waiting_support",
+        "helpdesk_status_waiting_user",
+        "helpdesk_still_processing",
+        "helpdesk_subject_hint",
+        "helpdesk_title",
+        "helpdesk_too_many_files",
+        "helpdesk_unread",
+        "helpdesk_video",
+        "helpdesk_viewer_failed"
+      ]
+    },
+    {
       "unit": "games",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
       "why": "The system shows them",
       "texts": [
         "games_*"
+      ]
+    },
+    {
+      "unit": "notifications",
+      "state": "pending",
+      "what": "The notice that support answered a report, opening that report.",
+      "risk": "medium",
+      "since": "2bdf342df",
+      "texts": [
+        "helpdesk_notification_title"
       ]
     },
     {
@@ -2840,6 +2998,20 @@
       "risk": "high",
       "since": "d1c5b0d69",
       "what": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
+    },
+    {
+      "unit": "rules-account",
+      "state": "pending",
+      "what": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them.",
+      "risk": "medium",
+      "since": "2bdf342df"
+    },
+    {
+      "unit": "rules-notifications",
+      "state": "pending",
+      "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
+      "risk": "medium",
+      "since": "2bdf342df"
     }
   ],
   "look": {

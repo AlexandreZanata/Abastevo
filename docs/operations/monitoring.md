@@ -98,6 +98,7 @@ jobs_dead
 | `pilots_waiting` | warning | companies that asked for the pilot in the last 14 days and are not approved (`waiting=N`) | Open "Empresas" in the administration panel, confirm the company and approve it; `ops enterprise pending` prints the same list. Reminds once a day |
 | `coin_reviews_due` | warning | photos of [coin visits](../product/community/coins.md) that nobody decided and that expire within six hours (`due=N`) | Open "Moedas" in the administration panel and compare the first photos. A flagged visit without a decision closes with zero coins (B-BR-COIN-11) |
 | `coin_visits_waiting` | warning | queued `coins-visit` jobs with three or more failed attempts (`waiting=N`) | [Waiting coin visits](#waiting-coin-visits): repair the coins now, before the photos expire |
+| `helpdesk_storage_high` | warning | attachments of [help reports](../product/helpdesk.md) hold 80% or more of their budget (`used_percent=N`) | Uploads are refused at 100%. Close reports that are done, so their files leave after 30 days, or raise `ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES` (default 5 GB) on the API and on the evaluator if the disk allows it |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -241,10 +242,13 @@ Operate:
   provisioning: before the coin program is turned on, re-apply the role script,
   which now also grants the two columns of `coin_visits` and the columns `kind`
   and `attempts` of `job_queue`, and then re-pin the image. In the other order
-  the first of them without its grant raises `eval_failed`; they are the last
-  two, so the rules before them keep working.
+  the first of them without its grant raises `eval_failed`; they come after the
+  older rules, so those keep working.
+- `helpdesk_storage_high` came with migration 000450: after it, re-apply the
+  role script, which now also grants three columns of `helpdesk_files`, and then
+  re-pin the image. It is the last rule, so an older login loses only it.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
-  `org_platform_index` or `coin_visits`, re-apply the role script before re-pinning the image;
+  `org_platform_index`, `coin_visits` or `helpdesk_files`, re-apply the role script before re-pinning the image;
   `eval_failed` names a missing grant.
 
 ## Worker process
@@ -258,6 +262,8 @@ the schema is not the one it was built for.
   (`verify-evidence`) have their own lane, so a long import or cleanup in the
   general lane never delays a photo, and the general lane never takes a photo
   check. A worker that starts without the photo check handler refuses to start.
+  Attachments of help reports (`helpdesk-process`) have a lane too, one file at a
+  time, so a screen recording never delays a price photo.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,
@@ -280,8 +286,9 @@ the schema is not the one it was built for.
   A handler can also postpone its job in the same way while another process
   holds a resource it needs (`jobs.Postpone`).
 - **Retries.** A failed job runs again after one minute, except:
-  - a photo check (`verify-evidence`): 1, 4, 10 and 30 minutes, so a private
-    storage outage of half an hour loses no photo;
+  - a photo check (`verify-evidence`) and a help report attachment
+    (`helpdesk-process`): 1, 4, 10 and 30 minutes, so a private storage outage of
+    half an hour loses no file;
   - an ANP week (`anp-import`): eight attempts over almost seven hours. If they
     all fail, the next daily discovery of the same file queues it again, at
     most twice. Each of those can become a dead job of its own;

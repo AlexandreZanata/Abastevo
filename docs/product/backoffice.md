@@ -21,6 +21,7 @@ these permissions that the owner creates and edits.
 | `contributors.read`, `contributors.manage` | Contributor queue; decisions, links and hiding |
 | `forum.read`, `forum.publish`, `forum.comments` | Editorial list and [agenda](forum/contract.md) (B-BR-FOR-20); writing, scheduling and publishing; pending comments |
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
+| `helpdesk.read`, `helpdesk.reply` | [Help reports](helpdesk.md): queue, report and attachments; answering, resolving and closing |
 | `claims.read`, `claims.documents`, `claims.decide`, `claims.authority` | Station requests; opening the PDFs; deciding; suspending or ending a representation |
 | `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |
 | `coins.review`, `coins.manage` | [Coin](community/coins.md) totals, review queue, photos and decisions; program state and suspension of one account |
@@ -206,6 +207,31 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
 `POST /v1/admin/accounts/{id}/public-name/reset` takes `{"reason": "..."}` and
 answers `{"account_id": "...", "alias": "..."}`.
 
+### Help reports
+
+The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
+**Chamados** (`/admin/helpdesk/`).
+
+- **BO-53** The queue lists the reports of one state, by default those waiting
+  for support, the longest wait first, under the public name of the account. It
+  never shows an e-mail, a key or an account ID (B-BR-HELP-07). The first screen
+  and the menu count the reports waiting for support.
+- **BO-54** `helpdesk.read` opens the queue, one report with its messages and
+  diagnostics, and its attachments. `helpdesk.reply` adds answering, resolving
+  and closing. The panel offers only the actions the server lists for that
+  report and person. An answer can also mark the report resolved. Closing is
+  final and asks for a confirmation.
+- **BO-55** Answers, resolutions, closings and opened attachments are audited
+  as `admin.helpdesk.reply`, `.resolve`, `.close` and `.file`. The panel states
+  a fixed reason for an answer and for an opened attachment; for a resolution or
+  a closing the reason is optional and a fixed one is used when it is blank.
+  Neither the audit nor the stored command result carries the message text.
+- **BO-56** An attachment opens only when the person asks. The server audits the
+  opening before it gives the address, which works for 5 minutes and only for
+  who asked (B-BR-HELP-04). The panel points an image or a video at it, keeps no
+  copy, fetches nothing of a recording before play and drops the address when
+  the report or the page is left.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
@@ -221,3 +247,4 @@ answers `{"account_id": "...", "alias": "..."}`.
 | BUC-BO-09 | Manager | Finds an account by its ID or from a visit, reads its balance and visits, suspends it or lifts the suspension | never joined 404, own account 403 |
 | BUC-BO-10 | Moderator | Opens an account, resets an offensive public name with a reason | missing permission 403, no name or deleted 409, unknown 404 |
 | BUC-BO-11 | Owner | Gives the ready role of photo reviewer to a new or an existing person, and takes it away | access already ended, stale revision 409 |
+| BUC-BO-12 | Support | Opens a waiting report, reads it, opens an attachment, answers and resolves or closes | missing permission 403, closed report 409, attachment removed 404 |
