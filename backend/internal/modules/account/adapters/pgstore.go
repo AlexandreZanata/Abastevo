@@ -1008,11 +1008,15 @@ func (s *PGStore) SuspendAccount(ctx context.Context, accountID string, nowUnix 
 		}
 		return err
 	}
-	if err := q.SetAccountStatus(ctx, account.SetAccountStatusParams{
+	changed, err := q.SetLiveAccountStatus(ctx, account.SetLiveAccountStatusParams{
 		Status: domain.StatusSuspended,
 		ID:     id,
-	}); err != nil {
+	})
+	if err != nil {
 		return enterpriseRefusal(err)
+	}
+	if changed == 0 {
+		return domain.ErrAccountDeleted
 	}
 	if err := q.RevokeAccountFamilies(ctx, account.RevokeAccountFamiliesParams{
 		Now:       stamp(nowUnix),
@@ -1057,10 +1061,17 @@ func (s *PGStore) ReactivateAccount(ctx context.Context, accountID string) error
 	if row.Status == domain.StatusDeleted {
 		return domain.ErrAccountDeleted
 	}
-	return account.New(s.pool).SetAccountStatus(ctx, account.SetAccountStatusParams{
+	changed, err := account.New(s.pool).SetLiveAccountStatus(ctx, account.SetLiveAccountStatusParams{
 		Status: domain.StatusActive,
 		ID:     id,
 	})
+	if err != nil {
+		return err
+	}
+	if changed == 0 {
+		return domain.ErrAccountDeleted
+	}
+	return nil
 }
 
 // DeleteAccount marks the account deleted, revokes every session family,
@@ -1125,6 +1136,9 @@ func (s *PGStore) DeleteAccount(ctx context.Context, accountID string, nowUnix i
 	}
 	// SEC04-C: key verifiers never survive the owner.
 	if err := q.DeleteAccountKeys(ctx, id); err != nil {
+		return nil, err
+	}
+	if err := q.AuditAccountUnbinds(ctx, account.AuditAccountUnbindsParams{AccountID: id, OccurredAt: stamp(nowUnix)}); err != nil {
 		return nil, err
 	}
 	if err := q.DeleteAccountBindings(ctx, id); err != nil {
@@ -1198,17 +1212,17 @@ func (s *PGStore) BindContributor(ctx context.Context, binding domain.Contributo
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	row, err := q.GetAccountByID(ctx, accountID)
+	status, err := q.LockBindingAccount(ctx, accountID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrAccountNotFound
 		}
 		return err
 	}
-	if row.Status == domain.StatusDeleted {
+	if status == domain.StatusDeleted {
 		return domain.ErrAccountDeleted
 	}
-	if row.Status != domain.StatusActive {
+	if status != domain.StatusActive {
 		return domain.ErrAccountSuspended
 	}
 	if owner, err := q.FindBindingOwner(ctx, binding.ContributorID); err == nil {
@@ -1277,17 +1291,17 @@ func (s *PGStore) UnbindContributor(ctx context.Context, accountID, contributorI
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	row, err := q.GetAccountByID(ctx, id)
+	status, err := q.LockBindingAccount(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrAccountNotFound
 		}
 		return err
 	}
-	if row.Status == domain.StatusDeleted {
+	if status == domain.StatusDeleted {
 		return domain.ErrAccountDeleted
 	}
-	if row.Status != domain.StatusActive {
+	if status != domain.StatusActive {
 		return domain.ErrAccountSuspended
 	}
 	if _, err := q.GetBinding(ctx, account.GetBindingParams{

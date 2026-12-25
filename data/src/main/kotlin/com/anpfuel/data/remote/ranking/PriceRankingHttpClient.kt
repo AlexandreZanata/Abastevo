@@ -34,7 +34,6 @@ data class PriceRankingParams(
     val metric: String,
     val groupBy: String,
     val sort: String,
-    val revision: String?,
     val limit: Int,
     val cursor: String?,
 )
@@ -45,6 +44,7 @@ data class PriceRankingStation(
     val collectedOn: String,
     val state: String?,
     val ibgeCode: String?,
+    val name: String? = null,
 )
 
 data class PriceRankingArea(
@@ -65,19 +65,23 @@ data class PriceRankingPage(
     val nextCursor: String?,
     val revisionId: String,
     val generatedAt: String,
+    val surveyWeekStart: String? = null,
+    val surveyWeekEnd: String? = null,
+    val stationsWithPrice: Long? = null,
 )
 
 /**
  * Bounded, anonymous typed price ranking reads over MEX-29.
  * Strict typed parsing with server order preserved (stable ties are
  * never re-sorted client-side); corrupt, oversize or foreign bodies
- * fail closed without disclosure. Cancellable, no redirects/retry, no
- * response cache. A repeated cursor fails closed instead of looping.
+ * fail closed without disclosure. Cancellable, no redirects, no response
+ * cache. A request repeats only when the connection failed, as a kept one that
+ * the server closed. A repeated cursor fails closed instead of looping.
  */
 class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
     private val origin = baseUrl.toHttpUrl()
     private val client = http.newBuilder().followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).callTimeout(20, TimeUnit.SECONDS).build()
+        .callTimeout(20, TimeUnit.SECONDS).build()
 
     suspend fun rank(params: PriceRankingParams): PriceRankingPage {
         validate(params)
@@ -91,7 +95,6 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
         )
         params.uf?.let { query["uf"] = it }
         params.ibgeCode?.let { query["ibge_code"] = it }
-        params.revision?.let { query["revision_id"] = it }
         params.cursor?.let { query["cursor"] = it }
         val body = read(query)
         val page = decode(body)
@@ -115,7 +118,6 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
         if (params.groupBy !in setOf("STATION", "MUNICIPALITY", "STATE")) throw PriceRankingUnavailable("bad group")
         if (params.sort !in setOf("ASC", "DESC")) throw PriceRankingUnavailable("bad sort")
         if (params.limit !in 1..100) throw PriceRankingUnavailable("bad limit")
-        if (params.revision != null && !canonicalId.matches(params.revision)) throw PriceRankingUnavailable("bad revision")
     }
 
     private suspend fun read(params: Map<String, String?>): JSONObject {
@@ -186,7 +188,8 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
                 }
                 PriceRankingStation(
                     stationId = id, amountMilliBrl = amount, collectedOn = collected,
-                    state = row.optString("state", null), ibgeCode = row.optString("ibge_code", null),
+                    state = row.text("state"), ibgeCode = row.text("ibge_code"),
+                    name = row.text("name"),
                 )
             }
             if (stationRows.map { it.stationId }.distinct().size != stationRows.size) {
@@ -216,11 +219,21 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
                 }
             }
             val next = if (body.isNull("next_cursor")) null else body.optString("next_cursor", null)?.takeIf { it.isNotEmpty() }
-            return PriceRankingPage(stationRows, areaRows, next, revision, generated)
+            val covered = body.optJSONObject("coverage")?.optLong("stations_with_price", -1)?.takeIf { it >= 0 }
+            return PriceRankingPage(
+                stationRows, areaRows, next, revision, generated,
+                surveyWeekStart = lease.day("survey_week_start"), surveyWeekEnd = lease.day("survey_week_end"),
+                stationsWithPrice = covered,
+            )
         } catch (e: PriceRankingUnavailable) {
             throw e
         } catch (e: Exception) {
             throw PriceRankingUnavailable("ranking refused", e)
         }
     }
+
+    /** Android reads a JSON null as the word "null" with `optString`. */
+    private fun JSONObject.text(key: String): String? = (opt(key) as? String)?.trim()?.ifEmpty { null }
+
+    private fun JSONObject.day(key: String): String? = optString(key, "").takeIf(isoDay::matches)
 }

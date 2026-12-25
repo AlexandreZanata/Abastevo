@@ -126,7 +126,8 @@ private struct LedgerMonthlyCSVFile: Transferable {
     }
 }
 
-/// An explicit request produces a short-lived, in-memory attachment, never an automatic upload.
+/// B-BR-PR26: every vehicle of the month in words, or as a spreadsheet. An explicit request produces
+/// a short-lived, in-memory attachment, never an automatic upload.
 @MainActor
 struct GarageMonthlyExport: View {
     @ObservedObject var app: AppStateViewModel
@@ -135,8 +136,15 @@ struct GarageMonthlyExport: View {
     let month: Int
     @Environment(\.scenePhase) private var phase
     @State private var attachment: Attachment?
-    @State private var request: UUID?
+    @State private var request: Request?
     @State private var unavailable = false
+
+    private struct Request: Equatable {
+        enum Form { case words, spreadsheet }
+
+        let id = UUID()
+        let form: Form
+    }
 
     private struct Attachment: Identifiable {
         let id = UUID()
@@ -144,26 +152,25 @@ struct GarageMonthlyExport: View {
         let status: PremiumStatusWire
         let generated: Date
         let zone: String
-        let file: LedgerMonthlyCSVFile
+        let content: GarageShareSheet.Content
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(String(localized: "android.garage_hint")).font(.bodySmall)
-            Button(String(localized: "android.garage_action")) {
-                unavailable = false
-                attachment = nil
-                request = UUID()
-            }
-            .buttonStyle(.abastevoWideText)
-            .disabled(request != nil)
+            Button(String(localized: "android.garage_action")) { start(.words) }
+                .buttonStyle(.abastevoWideText)
+                .disabled(request != nil)
+            Button(String(localized: "android.garage_sheet")) { start(.spreadsheet) }
+                .buttonStyle(.abastevoWideText)
+                .disabled(request != nil)
             if request != nil { ProgressView() }
             if unavailable { Text(String(localized: "android.garage_unavailable")).font(.bodyLarge) }
         }
         .task(id: request) { if let request { await prepare(request) } }
         #if os(iOS)
         .sheet(item: $attachment) { ready in
-            GarageShareSheet(file: ready.file, title: String(localized: "android.garage_name"))
+            GarageShareSheet(content: ready.content, title: String(localized: "android.garage_name"))
                 .presentationDetents([.medium, .large])
         }
         #endif
@@ -172,6 +179,12 @@ struct GarageMonthlyExport: View {
         .onChange(of: app.snapshot.ledgerEntries) { _, _ in clear() }
         .onChange(of: phase) { _, next in if next == .background { clear() } }
         .onDisappear { clear() }
+    }
+
+    private func start(_ form: Request.Form) {
+        unavailable = false
+        attachment = nil
+        request = Request(form: form)
     }
 
     private func clear() {
@@ -187,7 +200,7 @@ struct GarageMonthlyExport: View {
             && value.status.permits(["professional.report"], at: Int64(now.timeIntervalSince1970 * 1_000))
     }
 
-    private func prepare(_ token: UUID) async {
+    private func prepare(_ token: Request) async {
         defer {
             if token == request {
                 request = nil
@@ -202,34 +215,60 @@ struct GarageMonthlyExport: View {
         guard let rows = try? app.snapshot.vehicles.map({ vehicle in
             try LedgerIndicators.monthly(vehicle: vehicle, records: records, year: year, month: month, timezone: zone)
         }), let csv = LedgerMonthlyCSV.garage(rows, year: year, month: month, timezone: zone) else { return }
-        let file = LedgerMonthlyCSVFile(bytes: Data(csv.utf8), filename: String(format: "abastevo-%04d-%02d.csv", year, month))
-        let result = Attachment(owner: scope, status: status, generated: Date(), zone: zone, file: file)
+        let content: GarageShareSheet.Content
+        switch token.form {
+        case .words:
+            content = .words(MonthlySentences.report(year: year, month: month, vehicles: rows.map(sentences)))
+        case .spreadsheet:
+            content = .file(LedgerMonthlyCSVFile(
+                bytes: Data(csv.utf8), filename: String(format: "abastevo-%04d-%02d.csv", year, month)
+            ))
+        }
+        let result = Attachment(owner: scope, status: status, generated: Date(), zone: zone, content: content)
         // The share sheet opens at once, so this is the last look at the access before the file is offered.
         guard valid(result, at: Date()) else { return }
         attachment = result
     }
+
+    private func sentences(_ row: LedgerMonthlyIndicators) -> MonthlySentences {
+        let ledger = app.ledger
+        let saved = ledger.estimateScope.flatMap { ledger.estimatedEfficiency(for: row.vehicleId, in: $0) }
+        return MonthlySentences(result: row, estimate: saved?.fallback(for: row))
+    }
+}
+
+/// Offers the report from memory: text for a message, or a file under its own name. Nothing is written to the device.
+private struct GarageShareSheet {
+    enum Content {
+        case words(String)
+        case file(LedgerMonthlyCSVFile)
+    }
+
+    let content: Content
+    let title: String
 }
 
 #if os(iOS)
-/// Offers the file from memory under its own name. Nothing is written to the device.
-private struct GarageShareSheet: UIViewControllerRepresentable {
-    let file: LedgerMonthlyCSVFile
-    let title: String
-
+extension GarageShareSheet: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let bytes = file.bytes
-        let provider = NSItemProvider()
-        provider.suggestedName = file.filename
-        provider.registerDataRepresentation(
-            forTypeIdentifier: UTType.commaSeparatedText.identifier, visibility: .all
-        ) { completion in
-            completion(bytes, nil)
-            return nil
+        switch content {
+        case .words(let text):
+            return UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        case .file(let file):
+            let bytes = file.bytes
+            let provider = NSItemProvider()
+            provider.suggestedName = file.filename
+            provider.registerDataRepresentation(
+                forTypeIdentifier: UTType.commaSeparatedText.identifier, visibility: .all
+            ) { completion in
+                completion(bytes, nil)
+                return nil
+            }
+            let title = self.title
+            let items = UIActivityItemsConfiguration(itemProviders: [provider])
+            items.metadataProvider = { key in key == .title ? title : nil }
+            return UIActivityViewController(activityItemsConfiguration: items)
         }
-        let title = self.title
-        let items = UIActivityItemsConfiguration(itemProviders: [provider])
-        items.metadataProvider = { key in key == .title ? title : nil }
-        return UIActivityViewController(activityItemsConfiguration: items)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

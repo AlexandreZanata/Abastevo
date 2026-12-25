@@ -84,7 +84,10 @@
     <string name="ledger_entry_total">总计 (R$)</string>
     <string name="ledger_entry_unit_price">单价 (R$/L，可选)</string>
     <string name="ledger_entry_odometer">里程表 (km)</string>
-    <string name="ledger_entry_station">油站ID (可选)</string>
+    <string name="ledger_entry_station">加油站（可选）</string>
+    <string name="ledger_entry_station_choose">选择加油站</string>
+    <string name="ledger_entry_station_saved">已保存的加油站</string>
+    <string name="ledger_entry_station_remove">移除加油站</string>
     <string name="ledger_entry_note">备注 (可选)</string>
     <string name="master_explore_title">探索</string>
     <string name="master_explore_hint">询问价格、记录或充电…</string>
@@ -98,7 +101,6 @@
     <string name="master_explore_scenario_pending">完整场景需要所选地点的费率和组成。此版本不会编造运营商费率；解释仍会显示。</string>
     <string name="master_explore_alternatives">您的意思是:</string>
     <string name="master_explore_results">结果</string>
-    <string name="master_explore_revision">版本 %1$s</string>
     <string name="master_explore_empty">暂无结果。请在上方提问。</string>
     <string name="master_explore_more">显示更多</string>
     <string name="master_explore_open_official">打开官方记录</string>
@@ -248,7 +250,7 @@
     <string name="ledger_entry_validation_total">请输入有效的总计</string>
     <string name="ledger_entry_validation_unit_price">请输入有效的单价</string>
     <string name="ledger_entry_validation_odometer">请输入有效的里程表读数</string>
-    <string name="ledger_entry_validation_station">请输入有效的油站ID</string>
+    <string name="ledger_entry_validation_station">请重新选择加油站。</string>
     <string name="vehicle_premium_required_title">更多车辆需要 Premium</string>
     <string name="vehicle_premium_required_message">您的第一辆车免费。第二或第三辆车需要 Premium 车辆功能。您的车辆和数据将保留。</string>
     <string name="vehicle_premium_required_dismiss">知道了</string>

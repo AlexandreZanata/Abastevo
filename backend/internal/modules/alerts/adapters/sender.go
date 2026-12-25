@@ -35,6 +35,9 @@ func (s *Store) EnrollToken(ctx context.Context, accountID, token string) error 
 		return errUnavailable()
 	}
 	defer rollback(tx)
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return err
+	}
 	if err = q.New(tx).EnrollPushToken(ctx, q.EnrollPushTokenParams{AccountID: uid(accountID), Token: token}); err != nil {
 		return errUnavailable()
 	}
@@ -55,6 +58,9 @@ func (s *Store) RevokeToken(ctx context.Context, accountID, token string) error 
 		return errUnavailable()
 	}
 	defer rollback(tx)
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return err
+	}
 	if _, err = q.New(tx).RevokePushToken(ctx, q.RevokePushTokenParams{AccountID: uid(accountID), Token: token}); err != nil {
 		return errUnavailable()
 	}
@@ -83,6 +89,9 @@ func (s *Store) SendInbox(ctx context.Context, accountID, inboxID, token string)
 		if err = s.Paid(ctx, tx, accountID); err != nil {
 			return "", err
 		}
+	}
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return "", err
 	}
 	revoked, err := query.GetPushToken(ctx, q.GetPushTokenParams{AccountID: uid(accountID), Token: token})
 	if err != nil {
@@ -139,6 +148,9 @@ func (s *Store) recordSend(ctx context.Context, accountID, inboxID, messageID st
 		return errUnavailable()
 	}
 	defer rollback(tx)
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return err
+	}
 	query := q.New(tx)
 	row, err := query.GetInboxRow(ctx, q.GetInboxRowParams{AccountID: uid(accountID), InboxID: uid(inboxID)})
 	if err != nil {

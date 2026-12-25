@@ -55,6 +55,8 @@ public struct PhotoCaptureGrant: Codable, Equatable, Sendable {
     public let issuedAtMillis: Int64
     public let cameraExpiresAtMillis: Int64
     public let expiresAtMillis: Int64
+    /// The server accepted location evidence with this receipt (B-BR-COIN-03); it is not the band that it derived.
+    public var locationSent: Bool?
 
     public init(captureId: String, stationId: String, issuedAtMillis: Int64, cameraExpiresAtMillis: Int64, expiresAtMillis: Int64) {
         self.captureId = captureId
@@ -214,12 +216,11 @@ public enum CommunityWire {
 
     // MARK: Photo capture and media
 
-    public static func photoCaptureBody(clientCaptureId: String, stationId: String) -> Data? {
+    public static func photoCaptureBody(clientCaptureId: String, stationId: String, fix: PresenceFix? = nil) -> Data? {
         guard isUuid(clientCaptureId), isUuid(stationId) else { return nil }
-        return DeviceIdentityWire.encode([
-            "client_capture_id": clientCaptureId,
-            "station_id": stationId.lowercased(),
-        ])
+        var body: [String: Any] = ["client_capture_id": clientCaptureId, "station_id": stationId.lowercased()]
+        if let fix { body["location"] = fix.evidence }
+        return DeviceIdentityWire.encode(body)
     }
 
     public static func decodePhotoCaptureGrant(_ data: Data, stationId: String, nowMillis: Int64) -> PhotoCaptureGrant? {
@@ -499,6 +500,7 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
     private let sessions: SignedSessionSource
     private let photoBytes: @Sendable (String) throws -> Data?
     private let nowMillis: @Sendable () -> Int64
+    static let photoChecks = 8
 
     public init(
         transport: SignedRequestTransport,
@@ -567,10 +569,28 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
 
     // MARK: Price observations and evidence
 
+    /// `fix` goes only with the receipt of a member of Abastevo Coins (B-BR-COIN-03).
     public func authorizePhotoCapture(
-        stationId: String, clientCaptureId: String, expectedOwnerScope: String
+        stationId: String, clientCaptureId: String, expectedOwnerScope: String, fix: PresenceFix? = nil
     ) async throws -> PhotoCaptureGrant {
-        guard let body = CommunityWire.photoCaptureBody(clientCaptureId: clientCaptureId, stationId: stationId) else {
+        guard let fix else {
+            return try await photoCaptureGrant(stationId, clientCaptureId, expectedOwnerScope, nil)
+        }
+        do {
+            var grant = try await photoCaptureGrant(stationId, clientCaptureId, expectedOwnerScope, fix)
+            grant.locationSent = true
+            return grant
+        } catch SignedTransportError.refused(status: 400, code: let code, _)
+            where code == "community.capture-invalid" || code == "community.location-forged" {
+            // A position never costs the photo. The server refused the field before it reserved the key.
+            return try await photoCaptureGrant(stationId, clientCaptureId, expectedOwnerScope, nil)
+        }
+    }
+
+    private func photoCaptureGrant(
+        _ stationId: String, _ clientCaptureId: String, _ expectedOwnerScope: String, _ fix: PresenceFix?
+    ) async throws -> PhotoCaptureGrant {
+        guard let body = CommunityWire.photoCaptureBody(clientCaptureId: clientCaptureId, stationId: stationId, fix: fix) else {
             throw CommunityWriteError.invalid("photo.capture-invalid")
         }
         let response = try await transport.signedRequest(
@@ -595,11 +615,7 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
         }
         if let saved = photo.uploadSessionId {
             guard CommunityWire.isUuid(saved) else { throw CommunityWriteError.invalidReceipt }
-            let response = try await transport.signedRequest(method: "GET", path: CommunityWire.uploadsPath + "/" + saved, body: nil)
-            guard let status = CommunityWire.decodeUploadStatus(response.body), status.uploadId == saved else {
-                throw CommunityWriteError.invalidReceipt
-            }
-            if let progress = try Self.progress(from: status) {
+            if let progress = try Self.progress(from: try await checked(try await uploadStatus(saved))) {
                 return progress
             }
         }
@@ -640,10 +656,37 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
         guard let status = CommunityWire.decodeUploadStatus(complete.body), status.uploadId == authorization.uploadId else {
             throw CommunityWriteError.invalidReceipt
         }
-        if let progress = try Self.progress(from: status) {
+        if let progress = try Self.progress(from: try await checked(status)) {
             return progress
         }
         return EvidenceProgress(uploadSessionId: authorization.uploadId, evidenceId: nil)
+    }
+
+    private func uploadStatus(_ id: String) async throws -> UploadStatus {
+        let response = try await transport.signedRequest(method: "GET", path: CommunityWire.uploadsPath + "/" + id, body: nil)
+        guard let status = CommunityWire.decodeUploadStatus(response.body), status.uploadId == id else {
+            throw CommunityWriteError.invalidReceipt
+        }
+        return status
+    }
+
+    private func checked(_ first: UploadStatus) async throws -> UploadStatus {
+        try await Self.checked(
+            first, wait: { try await Task.sleep(nanoseconds: 1_000_000_000) }, read: { try await self.uploadStatus($0) }
+        )
+    }
+
+    /// The server checks a photo in a second or two. Without this short wait every price of the photo would fail
+    /// and pay the wait of the next attempt (Android `ContributionUploadHttpClient.verified`).
+    static func checked(
+        _ first: UploadStatus, wait: () async throws -> Void, read: (String) async throws -> UploadStatus
+    ) async throws -> UploadStatus {
+        var status = first
+        for _ in 0..<photoChecks where status.state == "VERIFYING" {
+            try await wait()
+            status = try await read(status.uploadId)
+        }
+        return status
     }
 
     static func progress(from status: UploadStatus) throws -> EvidenceProgress? {

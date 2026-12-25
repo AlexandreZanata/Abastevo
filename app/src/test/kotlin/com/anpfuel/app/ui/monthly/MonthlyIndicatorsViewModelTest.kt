@@ -130,9 +130,8 @@ class MonthlyIndicatorsViewModelTest {
         var status = active
         coEvery { premium.invoke() } answers { PremiumStatusSnapshot("owner", status) }
         val report = MonthlyReport(sessions, premium, indicators)
-        suspend fun generate() = report.build(YearMonth.of(2026, 3), ZoneId.of("UTC"))
-        val csv = requireNotNull(generate())
-        assertTrue(csv.contains("2026-03,Gol,purchase_centavos,24800"))
+        suspend fun generate() = report.rows(YearMonth.of(2026, 3), ZoneId.of("UTC"))
+        assertEquals(listOf(row()), generate())
         status = active.copy(capabilities = setOf("vehicles.multiple"))
         assertNull(generate())
         status = active.copy(validUntil = "2000-01-01T00:00:00Z")

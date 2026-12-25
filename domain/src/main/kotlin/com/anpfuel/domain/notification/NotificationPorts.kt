@@ -4,6 +4,7 @@ package com.anpfuel.domain.notification
 interface LocalNotificationInbox {
     suspend fun list(): List<AppNotification>
     suspend fun add(notification: AppNotification)
+    suspend fun remove(ids: Set<String>)
     suspend fun markRead(ids: Set<String>)
     suspend fun markAllRead()
 }
@@ -29,6 +30,8 @@ interface SystemNotificationPoster {
     suspend fun postAccount(notification: AppNotification)
     suspend fun postAccountSummary(moreCount: Int)
     suspend fun postLocal(notification: AppNotification)
+    /** Takes a posted local notice out of the notification shade. */
+    fun cancelLocal(id: String)
 }
 
 /** Ids of account items already posted as Android notifications (B-BR-NOTIF-04). */

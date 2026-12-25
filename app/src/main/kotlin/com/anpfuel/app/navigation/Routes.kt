@@ -25,6 +25,13 @@ object Routes {
         require(java.util.UUID.fromString(tripId).toString() == tripId)
         return "map/plan/$tripId"
     }
+
+    /** Stations that need a price, on the map; the optional station starts selected. */
+    const val MISSIONS_MAP = "map/missions?stationId={stationId}"
+    fun missionsMap(stationId: String? = null): String = "map/missions" + stationId?.let { "?stationId=$it" }.orEmpty()
+
+    const val COINS_WALLET = "coins/wallet"
+    const val COINS_JOIN = "coins/join"
     const val PROFILE = "profile"
     const val CONTRIBUTORS = "contributors"
     const val CONTRIBUTOR_CLAIM = "contributor-claim"
@@ -38,6 +45,13 @@ object Routes {
     const val SETTINGS = "settings"
     const val NOTIFICATIONS = "notifications"
     const val HELP = "help"
+    const val HELPDESK = "helpdesk"
+    const val HELPDESK_NEW = "helpdesk/new"
+    const val HELPDESK_REPORT_ARG = "reportId"
+    const val HELPDESK_REPORT = "helpdesk/report/{reportId}"
+
+    /** Route for a server-supplied report id, or null when it is malformed. */
+    fun helpdeskReportOrNull(reportId: String): String? = canonicalForumId(reportId)?.let { "helpdesk/report/$it" }
     const val PRIVACY = "privacy"
     const val VEHICLES = "vehicles"
     const val VEHICLE_ENTRIES = "vehicle-entries/{vehicleId}"
@@ -161,6 +175,9 @@ object Routes {
     /** Contextual capture for one canonical station + wire fuel (P37-T01). */
     fun capture(stationId: String, fuelProductWire: String): String =
         "capture?stationId=$stationId&fuel=$fuelProductWire"
+
+    /** Capture for a station that needs any price; the driver confirms the fuels of the board. */
+    fun capture(stationId: String): String = "capture?stationId=$stationId"
 
     const val FORUM_FEED = "forum/feed"
     const val FORUM_POST = "forum/posts/{postId}"

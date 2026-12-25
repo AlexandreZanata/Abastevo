@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	urlpath "path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -39,12 +40,14 @@ func loadSplitReads(t *testing.T) splitReads {
 	return list
 }
 
-// pathCovers reads a pattern as the edge does: a trailing * is a prefix.
+// pathCovers reads a pattern as the edge does: a trailing * is a prefix, and
+// one inside stands for one part of the path.
 func pathCovers(pattern, path string) bool {
 	if prefix, ok := strings.CutSuffix(pattern, "*"); ok {
 		return strings.HasPrefix(path, prefix)
 	}
-	return path == pattern
+	matched, err := urlpath.Match(pattern, path)
+	return err == nil && matched
 }
 
 func (l splitReads) splits(path string) bool {
@@ -106,5 +109,33 @@ func TestEverySplitReadHasAnExample(t *testing.T) {
 	}
 	if split < 30 {
 		t.Fatalf("only %d split routes found", split)
+	}
+}
+
+// A standby can be some minutes old and shares no memory with the primary. So
+// everything of Abastevo Coins and its community reads stays on the primary:
+// the wallet right after an exchange (B-BR-COIN-16), a guardian title that was
+// just turned off (B-BR-COIN-24), and the goal, missions, ranking and standing
+// that a driver reads right after a visit (B-BR-COIN-21, -22, -23, -25).
+func TestCoinRoutesStayOnThePrimary(t *testing.T) {
+	list := loadSplitReads(t)
+	own := regexp.MustCompile(`^/v1/coins/|^/v1/community/(goal|missions|drivers/monthly|drivers/standing)$|/guardian$`)
+	found := 0
+	for _, route := range productionRoutes(t) {
+		path := regexp.MustCompile(`\{[^}]+\}`).ReplaceAllString(route[1], "x")
+		if !own.MatchString(path) {
+			continue
+		}
+		found++
+		if list.splits(path) {
+			t.Errorf("%s %s could be answered by a standby", route[0], route[1])
+		}
+	}
+	if found != 11 {
+		t.Errorf("%d routes checked, want the 11 of docs/product/community/coins.md", found)
+	}
+	// Without an administrator key the reviews of the team are not composed here.
+	if list.splits("/v1/admin/coins/reviews") {
+		t.Error("the reviews of the team could be answered by a standby")
 	}
 }

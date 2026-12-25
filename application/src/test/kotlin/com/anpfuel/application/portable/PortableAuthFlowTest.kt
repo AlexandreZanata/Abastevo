@@ -264,6 +264,40 @@ class PortableAuthFlowTest {
     }
 
     @Test
+    fun aRefusedAccessTokenIsRotatedOnceWhateverTheClockSays() {
+        val store = FakeStore()
+        val api = FakeApi()
+        val f = flow(now = 1_000_000L, store = store, api = api)
+        val first = signup(f)
+        val rotated = f.refreshSession(rejectedAccess = first.accessToken)
+        check(rotated is AuthApiResult.Ok)
+        assertTrue(rotated.value != first)
+        // Another reader of the same refused token takes the session that replaced it.
+        assertEquals(rotated, f.refreshSession(rejectedAccess = first.accessToken))
+        assertEquals(2, api.sessions)
+    }
+
+    @Test
+    fun aSessionThatJustArrivedIsLiveOnAWrongClock() {
+        // The fake server issues sessions at 1_000_000 for 900 s.
+        for (phone in listOf(1_003_600L, 996_400L)) {
+            val api = FakeApi()
+            val clock = FakeClock(phone)
+            val f = AuthFlow(AuthPorts(FakeStore(), FakeKeys(), clock, FakeNonces(), api))
+            val first = signup(f)
+            clock.now += 839
+            assertEquals(AuthApiResult.Ok(first), f.refreshSession(), "clock $phone")
+            clock.now += 1
+            assertTrue(f.refreshSession() != AuthApiResult.Ok(first), "clock $phone")
+            assertEquals(2, api.sessions)
+            // A clock that was moved back proves nothing about the session.
+            clock.now -= 10
+            f.refreshSession()
+            assertEquals(3, api.sessions)
+        }
+    }
+
+    @Test
     fun deadSessionNeedsRelogin() {
         val store = FakeStore()
         val f = flow(now = 1_000_000L, store = store)
@@ -570,4 +604,33 @@ class PortableAuthFlowTest {
         assertTrue(f.rehydrate() is AuthFlow.AuthState.Active)
     }
 
+    @Test
+    fun `an account that the server erased is told once, however the phone learns it`() {
+        val gone = mutableListOf<String>()
+        fun signedIn(now: Long, api: FakeApi, erased: (String) -> Unit = { gone += it }): AuthFlow {
+            val store = FakeStore()
+            signup(AuthFlow(AuthPorts(store, FakeKeys(), FakeClock(1_000_000L), FakeNonces(), api)))
+            return AuthFlow(AuthPorts(store, FakeKeys(), FakeClock(now), FakeNonces(), api, onAccountErased = erased))
+        }
+        val live = 1_000_000L
+        val expired = 1_000_901L
+        listOf(
+            PortableAuth.UNAVAILABLE, PortableAuth.Verdict.SESSION_REVOKED, PortableAuth.Verdict.ACCOUNT_SUSPENDED,
+        ).forEach { verdict ->
+            val api = FakeApi()
+            val flows = listOf(signedIn(live, api), signedIn(live, api), signedIn(expired, api))
+            api.verdict = verdict
+            flows[0].deleteAccount(); flows[1].logout(); flows[2].refreshSession()
+        }
+        assertTrue(gone.isEmpty())
+
+        val api = FakeApi()
+        val flows = listOf(signedIn(live, api), signedIn(live, api), signedIn(expired, api), signedIn(live, api))
+        assertEquals(AuthApiResult.Ok(Unit), flows[0].deleteAccount())
+        api.verdict = PortableAuth.Verdict.ACCOUNT_DELETED
+        flows[1].deleteAccount(); flows[2].refreshSession(); flows[3].logout()
+        assertEquals(List(4) { "account-1" }, gone)
+
+        assertEquals(AuthApiResult.Ok(Unit), signedIn(live, FakeApi()) { error("disk") }.deleteAccount())
+    }
 }

@@ -31,6 +31,7 @@ class CheckWeatherAlertsUseCaseTest {
         val items = mutableListOf<AppNotification>()
         override suspend fun list() = items.toList()
         override suspend fun add(notification: AppNotification) { items.removeAll { it.id == notification.id }; items += notification }
+        override suspend fun remove(ids: Set<String>) { items.removeAll { it.id in ids } }
         override suspend fun markRead(ids: Set<String>) { items.replaceAll { if (it.id in ids) it.copy(read = true) else it } }
         override suspend fun markAllRead() { items.replaceAll { it.copy(read = true) } }
     }

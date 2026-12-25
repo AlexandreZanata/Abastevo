@@ -11,56 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const communityBaseline = `-- name: CommunityBaseline :many
-SELECT DISTINCT ON (o.station_id) o.id,o.station_id,o.fuel_product,o.unit,o.amount_milli_brl,o.condition_kind,o.received_at FROM community_observations o
-WHERE o.station_id=ANY($1::uuid[]) AND o.fuel_product=$2 AND o.unit=$3 AND o.received_at<=$4
-AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
-ORDER BY o.station_id,o.received_at DESC
+const alertContentAccounts = `-- name: AlertContentAccounts :many
+SELECT a.id::uuid AS id FROM unnest($1::uuid[]) AS a(id)
+WHERE EXISTS (SELECT 1 FROM alert_rules r WHERE r.account_id=a.id AND (NOT r.deleted OR r.payload<>'{}'))
+ OR EXISTS (SELECT 1 FROM alert_inbox i WHERE i.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM alert_operations o WHERE o.account_id=a.id)
+ OR EXISTS (SELECT 1 FROM alert_push_tokens k WHERE k.account_id=a.id)
 `
 
-type CommunityBaselineParams struct {
-	Column1     []pgtype.UUID      `json:"column_1"`
-	FuelProduct string             `json:"fuel_product"`
-	Unit        string             `json:"unit"`
-	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
-}
-
-type CommunityBaselineRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	StationID      pgtype.UUID        `json:"station_id"`
-	FuelProduct    string             `json:"fuel_product"`
-	Unit           string             `json:"unit"`
-	AmountMilliBrl int64              `json:"amount_milli_brl"`
-	ConditionKind  string             `json:"condition_kind"`
-	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
-}
-
-func (q *Queries) CommunityBaseline(ctx context.Context, arg CommunityBaselineParams) ([]CommunityBaselineRow, error) {
-	rows, err := q.db.Query(ctx, communityBaseline,
-		arg.Column1,
-		arg.FuelProduct,
-		arg.Unit,
-		arg.ReceivedAt,
-	)
+// Which of these accounts still hold alert content (counts only upstream).
+func (q *Queries) AlertContentAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, alertContentAccounts, accountIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CommunityBaselineRow
+	var items []pgtype.UUID
 	for rows.Next() {
-		var i CommunityBaselineRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
-			&i.AmountMilliBrl,
-			&i.ConditionKind,
-			&i.ReceivedAt,
-		); err != nil {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -69,37 +41,78 @@ func (q *Queries) CommunityBaseline(ctx context.Context, arg CommunityBaselinePa
 }
 
 const communityPrices = `-- name: CommunityPrices :many
-SELECT o.id,o.station_id,o.fuel_product,o.unit,o.amount_milli_brl,o.condition_kind,o.received_at FROM community_observations o
-WHERE o.station_id=ANY($1::uuid[]) AND o.fuel_product=$2 AND o.unit=$3 AND o.received_at>$4
-AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
-ORDER BY o.station_id,o.received_at DESC LIMIT $5
+SELECT p.station_id, p.qualifier_key, p.amount_milli_brl::bigint AS amount_milli_brl, o.id AS observation_id, o.received_at AS priced_at, p.expires_at,
+ COALESCE(low.amount_milli_brl,0)::bigint AS baseline_milli_brl, b.received_at AS baseline_at
+FROM community_current_prices p
+JOIN community_observations o ON o.id=p.representative_observation_id
+LEFT JOIN LATERAL (
+ SELECT h.received_at FROM community_observations h
+ WHERE $1::int>0 AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
+  AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
+  AND h.received_at<=o.received_at-make_interval(hours => $1::int)
+  AND h.received_at>=o.received_at-make_interval(hours => $1::int+$2::int)
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+  AND NOT EXISTS (SELECT 1 FROM trust_current t WHERE t.contributor_ref=h.contributor_ref AND t.tier='BLOCKED')
+ ORDER BY h.received_at DESC,h.id LIMIT 1
+) b ON true
+LEFT JOIN LATERAL (
+ SELECT min(h.amount_milli_brl)::bigint AS amount_milli_brl FROM community_observations h
+ WHERE b.received_at IS NOT NULL AND h.station_id=p.station_id AND h.fuel_product=p.fuel_product AND h.unit=p.unit
+  AND h.condition_kind=p.condition_kind AND h.qualifier_key=p.qualifier_key
+  AND h.received_at<=b.received_at
+  AND h.received_at>=b.received_at-make_interval(hours => $3::int)
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=h.contributor_ref AND x.supersedes_id=h.id)
+  AND NOT EXISTS (SELECT 1 FROM trust_current t WHERE t.contributor_ref=h.contributor_ref AND t.tier='BLOCKED')
+) low ON true
+WHERE p.station_id=ANY($4::uuid[]) AND p.fuel_product=$5 AND p.unit=$6 AND p.condition_kind=$7
+ AND p.availability='AVAILABLE' AND p.amount_milli_brl IS NOT NULL
+ AND p.anchor_received_at<=$8::timestamptz AND p.expires_at>$8::timestamptz
+ AND o.hidden_at IS NULL AND o.deleted_at IS NULL
+ AND COALESCE((SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY d.sequence DESC LIMIT 1),'')<>'REJECTED'
+ AND NOT EXISTS (SELECT 1 FROM community_observations x WHERE x.contributor_ref=o.contributor_ref AND x.supersedes_id=o.id)
+ORDER BY p.station_id,p.qualifier_key LIMIT $9::int
 `
 
 type CommunityPricesParams struct {
-	Column1     []pgtype.UUID      `json:"column_1"`
-	FuelProduct string             `json:"fuel_product"`
-	Unit        string             `json:"unit"`
-	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
-	Limit       int32              `json:"limit"`
+	BaselineHours int32              `json:"baseline_hours"`
+	SlackHours    int32              `json:"slack_hours"`
+	WindowHours   int32              `json:"window_hours"`
+	Stations      []pgtype.UUID      `json:"stations"`
+	FuelProduct   string             `json:"fuel_product"`
+	Unit          string             `json:"unit"`
+	ConditionKind string             `json:"condition_kind"`
+	Now           pgtype.Timestamptz `json:"now"`
+	RowLimit      int32              `json:"row_limit"`
 }
 
 type CommunityPricesRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	StationID      pgtype.UUID        `json:"station_id"`
-	FuelProduct    string             `json:"fuel_product"`
-	Unit           string             `json:"unit"`
-	AmountMilliBrl int64              `json:"amount_milli_brl"`
-	ConditionKind  string             `json:"condition_kind"`
-	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
+	StationID        pgtype.UUID        `json:"station_id"`
+	QualifierKey     string             `json:"qualifier_key"`
+	AmountMilliBrl   int64              `json:"amount_milli_brl"`
+	ObservationID    pgtype.UUID        `json:"observation_id"`
+	PricedAt         pgtype.Timestamptz `json:"priced_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	BaselineMilliBrl int64              `json:"baseline_milli_brl"`
+	BaselineAt       pgtype.Timestamptz `json:"baseline_at"`
 }
 
+// The public current price of each station (B-BR-PR28) with the baseline of a
+// change predicate (B-BR-PR31) in the same pass. baseline_hours 0 reads none.
 func (q *Queries) CommunityPrices(ctx context.Context, arg CommunityPricesParams) ([]CommunityPricesRow, error) {
 	rows, err := q.db.Query(ctx, communityPrices,
-		arg.Column1,
+		arg.BaselineHours,
+		arg.SlackHours,
+		arg.WindowHours,
+		arg.Stations,
 		arg.FuelProduct,
 		arg.Unit,
-		arg.ReceivedAt,
-		arg.Limit,
+		arg.ConditionKind,
+		arg.Now,
+		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
@@ -109,13 +122,14 @@ func (q *Queries) CommunityPrices(ctx context.Context, arg CommunityPricesParams
 	for rows.Next() {
 		var i CommunityPricesRow
 		if err := rows.Scan(
-			&i.ID,
 			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
+			&i.QualifierKey,
 			&i.AmountMilliBrl,
-			&i.ConditionKind,
-			&i.ReceivedAt,
+			&i.ObservationID,
+			&i.PricedAt,
+			&i.ExpiresAt,
+			&i.BaselineMilliBrl,
+			&i.BaselineAt,
 		); err != nil {
 			return nil, err
 		}
@@ -138,6 +152,24 @@ func (q *Queries) CountRules(ctx context.Context, accountID pgtype.UUID) (int64,
 	return count, err
 }
 
+const deferInbox = `-- name: DeferInbox :execrows
+UPDATE alert_inbox SET due_at=$3 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated'
+`
+
+type DeferInboxParams struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	DueAt     pgtype.Timestamptz `json:"due_at"`
+}
+
+func (q *Queries) DeferInbox(ctx context.Context, arg DeferInboxParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deferInbox, arg.AccountID, arg.InboxID, arg.DueAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteRule = `-- name: DeleteRule :one
 UPDATE alert_rules SET deleted=true,revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id=$1 AND rule_id=$2 AND NOT deleted RETURNING revision
@@ -156,18 +188,29 @@ func (q *Queries) DeleteRule(ctx context.Context, arg DeleteRuleParams) (int64, 
 }
 
 const dueInbox = `-- name: DueInbox :many
-SELECT account_id,inbox_id,rule_id,payload FROM alert_inbox WHERE status='evaluated' ORDER BY created_at,inbox_id LIMIT $1 FOR UPDATE SKIP LOCKED
+SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
+WHERE status='evaluated' AND due_at<=$1::timestamptz
+ AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id=alert_inbox.account_id AND a.status='deleted')
+ORDER BY due_at,inbox_id LIMIT $2::int
 `
 
-type DueInboxRow struct {
-	AccountID pgtype.UUID `json:"account_id"`
-	InboxID   pgtype.UUID `json:"inbox_id"`
-	RuleID    pgtype.UUID `json:"rule_id"`
-	Payload   []byte      `json:"payload"`
+type DueInboxParams struct {
+	Now      pgtype.Timestamptz `json:"now"`
+	RowLimit int32              `json:"row_limit"`
 }
 
-func (q *Queries) DueInbox(ctx context.Context, limit int32) ([]DueInboxRow, error) {
-	rows, err := q.db.Query(ctx, dueInbox, limit)
+type DueInboxRow struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	RuleID    pgtype.UUID        `json:"rule_id"`
+	Payload   []byte             `json:"payload"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+// Due candidates, read without locks: each is then settled in its own
+// transaction, locking account, rule and inbox item in that order (B-BR-PR33).
+func (q *Queries) DueInbox(ctx context.Context, arg DueInboxParams) ([]DueInboxRow, error) {
+	rows, err := q.db.Query(ctx, dueInbox, arg.Now, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -180,6 +223,7 @@ func (q *Queries) DueInbox(ctx context.Context, limit int32) ([]DueInboxRow, err
 			&i.InboxID,
 			&i.RuleID,
 			&i.Payload,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -214,13 +258,52 @@ func (q *Queries) EraseAlertInbox(ctx context.Context, accountID pgtype.UUID) er
 	return err
 }
 
+const eraseAlertInboxBatch = `-- name: EraseAlertInboxBatch :execrows
+DELETE FROM alert_inbox WHERE account_id=$1::uuid AND inbox_id IN (
+ SELECT i.inbox_id FROM alert_inbox i WHERE i.account_id=$1::uuid LIMIT $2::int)
+`
+
+type EraseAlertInboxBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) EraseAlertInboxBatch(ctx context.Context, arg EraseAlertInboxBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAlertInboxBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const eraseAlertRules = `-- name: EraseAlertRules :exec
-UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND NOT deleted
+UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp() WHERE account_id=$1 AND (NOT deleted OR payload<>'{}')
 `
 
 func (q *Queries) EraseAlertRules(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, eraseAlertRules, accountID)
 	return err
+}
+
+const eraseAlertRulesBatch = `-- name: EraseAlertRulesBatch :execrows
+UPDATE alert_rules SET payload='{}',deleted=true,revision=revision+1,updated_at=clock_timestamp()
+WHERE account_id=$1::uuid AND rule_id IN (
+ SELECT r.rule_id FROM alert_rules r WHERE r.account_id=$1::uuid AND (NOT r.deleted OR r.payload<>'{}') LIMIT $2::int)
+`
+
+type EraseAlertRulesBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+// The account erasure worker removes one bounded batch of each kind per
+// transaction.
+func (q *Queries) EraseAlertRulesBatch(ctx context.Context, arg EraseAlertRulesBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAlertRulesBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getAlertOperation = `-- name: GetAlertOperation :one
@@ -283,7 +366,7 @@ func (q *Queries) GetPushToken(ctx context.Context, arg GetPushTokenParams) (pgt
 }
 
 const getRule = `-- name: GetRule :one
-SELECT payload,revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2 FOR UPDATE
+SELECT payload,revision,content_revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2 FOR UPDATE
 `
 
 type GetRuleParams struct {
@@ -292,10 +375,11 @@ type GetRuleParams struct {
 }
 
 type GetRuleRow struct {
-	Payload  []byte `json:"payload"`
-	Revision int64  `json:"revision"`
-	Enabled  bool   `json:"enabled"`
-	Deleted  bool   `json:"deleted"`
+	Payload         []byte `json:"payload"`
+	Revision        int64  `json:"revision"`
+	ContentRevision int64  `json:"content_revision"`
+	Enabled         bool   `json:"enabled"`
+	Deleted         bool   `json:"deleted"`
 }
 
 func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (GetRuleRow, error) {
@@ -304,6 +388,7 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (GetRuleRow, e
 	err := row.Scan(
 		&i.Payload,
 		&i.Revision,
+		&i.ContentRevision,
 		&i.Enabled,
 		&i.Deleted,
 	)
@@ -311,14 +396,18 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (GetRuleRow, e
 }
 
 const insertInboxCandidate = `-- name: InsertInboxCandidate :execrows
-INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status) VALUES($1,$2,$3,$4,'evaluated') ON CONFLICT DO NOTHING
+INSERT INTO alert_inbox(account_id,inbox_id,rule_id,payload,status,created_at,due_at)
+VALUES($1,$2,$3,$4,'evaluated',$5::timestamptz,$5::timestamptz)
+ON CONFLICT(account_id,inbox_id) DO UPDATE SET status='evaluated',payload=EXCLUDED.payload,created_at=EXCLUDED.created_at,due_at=EXCLUDED.due_at
+WHERE alert_inbox.status='dropped'
 `
 
 type InsertInboxCandidateParams struct {
-	AccountID pgtype.UUID `json:"account_id"`
-	InboxID   pgtype.UUID `json:"inbox_id"`
-	RuleID    pgtype.UUID `json:"rule_id"`
-	Payload   []byte      `json:"payload"`
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	RuleID    pgtype.UUID        `json:"rule_id"`
+	Payload   []byte             `json:"payload"`
+	Now       pgtype.Timestamptz `json:"now"`
 }
 
 func (q *Queries) InsertInboxCandidate(ctx context.Context, arg InsertInboxCandidateParams) (int64, error) {
@@ -327,6 +416,7 @@ func (q *Queries) InsertInboxCandidate(ctx context.Context, arg InsertInboxCandi
 		arg.InboxID,
 		arg.RuleID,
 		arg.Payload,
+		arg.Now,
 	)
 	if err != nil {
 		return 0, err
@@ -335,7 +425,7 @@ func (q *Queries) InsertInboxCandidate(ctx context.Context, arg InsertInboxCandi
 }
 
 const lastDispatch = `-- name: LastDispatch :one
-SELECT MAX(created_at)::timestamptz FROM alert_inbox WHERE account_id=$1 AND rule_id=$2 AND status='dispatched'
+SELECT MAX(dispatched_at)::timestamptz FROM alert_inbox WHERE account_id=$1 AND rule_id=$2 AND dispatched_at IS NOT NULL
 `
 
 type LastDispatchParams struct {
@@ -351,7 +441,7 @@ func (q *Queries) LastDispatch(ctx context.Context, arg LastDispatchParams) (pgt
 }
 
 const listInbox = `-- name: ListInbox :many
-SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 ORDER BY created_at,inbox_id LIMIT $2
+SELECT inbox_id,rule_id,payload,status FROM alert_inbox WHERE account_id=$1 AND dispatched_at IS NOT NULL AND NOT payload ? 'retired' ORDER BY dispatched_at DESC,inbox_id DESC LIMIT $2
 `
 
 type ListInboxParams struct {
@@ -366,6 +456,7 @@ type ListInboxRow struct {
 	Status  string      `json:"status"`
 }
 
+// Delivered items only (B-BR-PR34).
 func (q *Queries) ListInbox(ctx context.Context, arg ListInboxParams) ([]ListInboxRow, error) {
 	rows, err := q.db.Query(ctx, listInbox, arg.AccountID, arg.Limit)
 	if err != nil {
@@ -427,15 +518,88 @@ func (q *Queries) ListRules(ctx context.Context, accountID pgtype.UUID) ([]ListR
 	return items, nil
 }
 
+const lockAccount = `-- name: LockAccount :one
+SELECT id FROM accounts WHERE id=$1 FOR NO KEY UPDATE
+`
+
+// The owner's erasure takes the account first and alone, so no rule change,
+// evaluation or dispatch of the account runs inside it (B-BR-PR33).
+func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockDeletedAccount = `-- name: LockDeletedAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status='deleted' FOR SHARE
+`
+
+// The batch erasure is irreversible: it starts only on a deleted account and
+// holds the row, so the status cannot change under it.
+func (q *Queries) LockDeletedAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDeletedAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockDueInbox = `-- name: LockDueInbox :one
+SELECT account_id,inbox_id,rule_id,payload,created_at FROM alert_inbox
+WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated' AND due_at<=$3::timestamptz FOR UPDATE SKIP LOCKED
+`
+
+type LockDueInboxParams struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	Now       pgtype.Timestamptz `json:"now"`
+}
+
+type LockDueInboxRow struct {
+	AccountID pgtype.UUID        `json:"account_id"`
+	InboxID   pgtype.UUID        `json:"inbox_id"`
+	RuleID    pgtype.UUID        `json:"rule_id"`
+	Payload   []byte             `json:"payload"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) LockDueInbox(ctx context.Context, arg LockDueInboxParams) (LockDueInboxRow, error) {
+	row := q.db.QueryRow(ctx, lockDueInbox, arg.AccountID, arg.InboxID, arg.Now)
+	var i LockDueInboxRow
+	err := row.Scan(
+		&i.AccountID,
+		&i.InboxID,
+		&i.RuleID,
+		&i.Payload,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const lockLiveAccount = `-- name: LockLiveAccount :one
+SELECT id FROM accounts WHERE id=$1 AND status<>'deleted' FOR SHARE
+`
+
+// Writers share the account row while they insert, so nothing is accepted once
+// the deletion is committed (B-BR-PR12a). Share mode: it is taken after the
+// entitlement check, which already holds the row for update.
+func (q *Queries) LockLiveAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockLiveAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const markInbox = `-- name: MarkInbox :execrows
-UPDATE alert_inbox SET status=$3,payload=$4 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated'
+UPDATE alert_inbox SET status=$3,payload=$4,dispatched_at=$5 WHERE account_id=$1 AND inbox_id=$2 AND status='evaluated'
 `
 
 type MarkInboxParams struct {
-	AccountID pgtype.UUID `json:"account_id"`
-	InboxID   pgtype.UUID `json:"inbox_id"`
-	Status    string      `json:"status"`
-	Payload   []byte      `json:"payload"`
+	AccountID    pgtype.UUID        `json:"account_id"`
+	InboxID      pgtype.UUID        `json:"inbox_id"`
+	Status       string             `json:"status"`
+	Payload      []byte             `json:"payload"`
+	DispatchedAt pgtype.Timestamptz `json:"dispatched_at"`
 }
 
 func (q *Queries) MarkInbox(ctx context.Context, arg MarkInboxParams) (int64, error) {
@@ -444,6 +608,7 @@ func (q *Queries) MarkInbox(ctx context.Context, arg MarkInboxParams) (int64, er
 		arg.InboxID,
 		arg.Status,
 		arg.Payload,
+		arg.DispatchedAt,
 	)
 	if err != nil {
 		return 0, err
@@ -469,48 +634,76 @@ func (q *Queries) MarkInboxSent(ctx context.Context, arg MarkInboxSentParams) (i
 	return result.RowsAffected(), nil
 }
 
-const officialBaseline = `-- name: OfficialBaseline :many
-SELECT DISTINCT ON (p.station_id) p.id,p.station_id,p.fuel_product,p.unit,p.amount_milli_brl,p.collected_on FROM official_station_prices p
-WHERE p.station_id=ANY($1::uuid[]) AND p.fuel_product=$2 AND p.unit=$3 AND p.collected_on<=$4 ORDER BY p.station_id,p.collected_on DESC
+const officialPrices = `-- name: OfficialPrices :many
+SELECT s.id AS station_id, cur.id AS price_id, cur.amount_milli_brl, cur.collected_on,
+ COALESCE(base.amount_milli_brl,0)::bigint AS baseline_milli_brl, base.collected_on AS baseline_on
+FROM directory_stations s
+CROSS JOIN LATERAL (
+ SELECT p.id,p.amount_milli_brl,p.collected_on FROM official_station_prices p
+ JOIN official_current_revisions c ON c.revision_id=p.revision_id
+ JOIN official_revisions r ON r.id=c.revision_id AND r.status='published'
+ WHERE p.station_id=s.id AND p.fuel_product=$1 AND p.unit=$2
+  AND p.collected_on>=$3::date AND p.collected_on<=$4::date
+ ORDER BY p.collected_on DESC,p.id LIMIT 1
+) cur
+LEFT JOIN LATERAL (
+ SELECT p.amount_milli_brl,p.collected_on FROM official_station_prices p
+ JOIN official_current_revisions c ON c.revision_id=p.revision_id
+ JOIN official_revisions r ON r.id=c.revision_id AND r.status='published'
+ WHERE $5::int>0 AND p.station_id=s.id AND p.fuel_product=$1 AND p.unit=$2
+  AND p.collected_on<=cur.collected_on-$5::int
+  AND p.collected_on>=cur.collected_on-$5::int-$6::int
+ ORDER BY p.collected_on DESC,p.id LIMIT 1
+) base ON true
+WHERE s.id=ANY($7::uuid[])
+ORDER BY s.id
 `
 
-type OfficialBaselineParams struct {
-	Column1     []pgtype.UUID `json:"column_1"`
-	FuelProduct string        `json:"fuel_product"`
-	Unit        string        `json:"unit"`
-	CollectedOn pgtype.Date   `json:"collected_on"`
+type OfficialPricesParams struct {
+	FuelProduct  string        `json:"fuel_product"`
+	Unit         string        `json:"unit"`
+	Since        pgtype.Date   `json:"since"`
+	Today        pgtype.Date   `json:"today"`
+	BaselineDays int32         `json:"baseline_days"`
+	SlackDays    int32         `json:"slack_days"`
+	Stations     []pgtype.UUID `json:"stations"`
 }
 
-type OfficialBaselineRow struct {
-	ID             pgtype.UUID `json:"id"`
-	StationID      pgtype.UUID `json:"station_id"`
-	FuelProduct    string      `json:"fuel_product"`
-	Unit           string      `json:"unit"`
-	AmountMilliBrl int64       `json:"amount_milli_brl"`
-	CollectedOn    pgtype.Date `json:"collected_on"`
+type OfficialPricesRow struct {
+	StationID        pgtype.UUID `json:"station_id"`
+	PriceID          pgtype.UUID `json:"price_id"`
+	AmountMilliBrl   int64       `json:"amount_milli_brl"`
+	CollectedOn      pgtype.Date `json:"collected_on"`
+	BaselineMilliBrl int64       `json:"baseline_milli_brl"`
+	BaselineOn       pgtype.Date `json:"baseline_on"`
 }
 
-func (q *Queries) OfficialBaseline(ctx context.Context, arg OfficialBaselineParams) ([]OfficialBaselineRow, error) {
-	rows, err := q.db.Query(ctx, officialBaseline,
-		arg.Column1,
+// The newest price of each station in a current published revision, with the
+// baseline collected baseline_days before it. baseline_days 0 reads none.
+func (q *Queries) OfficialPrices(ctx context.Context, arg OfficialPricesParams) ([]OfficialPricesRow, error) {
+	rows, err := q.db.Query(ctx, officialPrices,
 		arg.FuelProduct,
 		arg.Unit,
-		arg.CollectedOn,
+		arg.Since,
+		arg.Today,
+		arg.BaselineDays,
+		arg.SlackDays,
+		arg.Stations,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OfficialBaselineRow
+	var items []OfficialPricesRow
 	for rows.Next() {
-		var i OfficialBaselineRow
+		var i OfficialPricesRow
 		if err := rows.Scan(
-			&i.ID,
 			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
+			&i.PriceID,
 			&i.AmountMilliBrl,
 			&i.CollectedOn,
+			&i.BaselineMilliBrl,
+			&i.BaselineOn,
 		); err != nil {
 			return nil, err
 		}
@@ -522,54 +715,100 @@ func (q *Queries) OfficialBaseline(ctx context.Context, arg OfficialBaselinePara
 	return items, nil
 }
 
-const officialPrices = `-- name: OfficialPrices :many
-SELECT p.id,p.station_id,p.fuel_product,p.unit,p.amount_milli_brl,p.collected_on FROM official_station_prices p
-WHERE p.station_id=ANY($1::uuid[]) AND p.fuel_product=$2 AND p.unit=$3 AND p.collected_on>$4 ORDER BY p.station_id,p.collected_on DESC LIMIT $5
+const patchInbox = `-- name: PatchInbox :exec
+UPDATE alert_inbox SET payload=payload||$1::jsonb WHERE account_id=$2::uuid AND inbox_id=$3::uuid
 `
 
-type OfficialPricesParams struct {
-	Column1     []pgtype.UUID `json:"column_1"`
-	FuelProduct string        `json:"fuel_product"`
-	Unit        string        `json:"unit"`
-	CollectedOn pgtype.Date   `json:"collected_on"`
-	Limit       int32         `json:"limit"`
+type PatchInboxParams struct {
+	Patch     []byte      `json:"patch"`
+	AccountID pgtype.UUID `json:"account_id"`
+	InboxID   pgtype.UUID `json:"inbox_id"`
 }
 
-type OfficialPricesRow struct {
-	ID             pgtype.UUID `json:"id"`
-	StationID      pgtype.UUID `json:"station_id"`
-	FuelProduct    string      `json:"fuel_product"`
-	Unit           string      `json:"unit"`
-	AmountMilliBrl int64       `json:"amount_milli_brl"`
-	CollectedOn    pgtype.Date `json:"collected_on"`
+func (q *Queries) PatchInbox(ctx context.Context, arg PatchInboxParams) error {
+	_, err := q.db.Exec(ctx, patchInbox, arg.Patch, arg.AccountID, arg.InboxID)
+	return err
 }
 
-func (q *Queries) OfficialPrices(ctx context.Context, arg OfficialPricesParams) ([]OfficialPricesRow, error) {
-	rows, err := q.db.Query(ctx, officialPrices,
-		arg.Column1,
+const priceStayedCurrent = `-- name: PriceStayedCurrent :one
+WITH seen AS (
+ SELECT $2::timestamptz AS at
+ UNION ALL
+ SELECT h.received_at FROM community_observations h
+ WHERE h.station_id=$3::uuid AND h.fuel_product=$4 AND h.unit=$5
+  AND h.condition_kind=$6 AND h.qualifier_key=$7 AND h.amount_milli_brl=$8
+  AND h.received_at>$2::timestamptz AND h.received_at<=$9::timestamptz
+  AND h.hidden_at IS NULL AND h.deleted_at IS NULL
+  AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=h.id ORDER BY d.sequence DESC LIMIT 1)='VALIDATED'
+  AND NOT EXISTS (SELECT 1 FROM trust_current t WHERE t.contributor_ref=h.contributor_ref AND t.tier='BLOCKED')
+)
+SELECT COALESCE(bool_and(COALESCE(g.gap<=make_interval(hours => $1::int),true)),true)::boolean
+FROM (SELECT at-lag(at) OVER (ORDER BY at) AS gap FROM seen) g
+`
+
+type PriceStayedCurrentParams struct {
+	WindowHours    int32              `json:"window_hours"`
+	Since          pgtype.Timestamptz `json:"since"`
+	StationID      pgtype.UUID        `json:"station_id"`
+	FuelProduct    string             `json:"fuel_product"`
+	Unit           string             `json:"unit"`
+	ConditionKind  string             `json:"condition_kind"`
+	QualifierKey   string             `json:"qualifier_key"`
+	AmountMilliBrl int64              `json:"amount_milli_brl"`
+	Now            pgtype.Timestamptz `json:"now"`
+}
+
+// Whether reports of the amount followed each other without a gap longer than
+// the consensus window since the given one.
+func (q *Queries) PriceStayedCurrent(ctx context.Context, arg PriceStayedCurrentParams) (bool, error) {
+	row := q.db.QueryRow(ctx, priceStayedCurrent,
+		arg.WindowHours,
+		arg.Since,
+		arg.StationID,
 		arg.FuelProduct,
 		arg.Unit,
-		arg.CollectedOn,
-		arg.Limit,
+		arg.ConditionKind,
+		arg.QualifierKey,
+		arg.AmountMilliBrl,
+		arg.Now,
 	)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const pricedStations = `-- name: PricedStations :many
+SELECT s.id FROM directory_stations s
+WHERE s.id=ANY($1::uuid[]) AND COALESCE(
+ (SELECT true FROM community_current_prices p WHERE p.station_id=s.id AND p.availability='AVAILABLE' AND p.expires_at>$2::timestamptz LIMIT 1),
+ (SELECT true FROM official_station_prices o WHERE o.station_id=s.id AND o.collected_on>=$3::date LIMIT 1),
+ false)
+`
+
+type PricedStationsParams struct {
+	Stations []pgtype.UUID      `json:"stations"`
+	Now      pgtype.Timestamptz `json:"now"`
+	Since    pgtype.Date        `json:"since"`
+}
+
+// The stations of a page that have a current price of any fuel; a rule with
+// none of them has nothing to evaluate. Fuel, source and revision are checked
+// by the evaluation itself. The scalar subqueries keep one index probe per
+// station: written as EXISTS, the planner reads every recent price of the
+// country to hash them, once per page of rules.
+func (q *Queries) PricedStations(ctx context.Context, arg PricedStationsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, pricedStations, arg.Stations, arg.Now, arg.Since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OfficialPricesRow
+	var items []pgtype.UUID
 	for rows.Next() {
-		var i OfficialPricesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.StationID,
-			&i.FuelProduct,
-			&i.Unit,
-			&i.AmountMilliBrl,
-			&i.CollectedOn,
-		); err != nil {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -584,6 +823,132 @@ DELETE FROM alert_operations WHERE account_id=$1
 func (q *Queries) PurgeAlertOperations(ctx context.Context, accountID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, purgeAlertOperations, accountID)
 	return err
+}
+
+const purgeAlertOperationsBatch = `-- name: PurgeAlertOperationsBatch :execrows
+DELETE FROM alert_operations WHERE account_id=$1::uuid AND operation_id IN (
+ SELECT o.operation_id FROM alert_operations o WHERE o.account_id=$1::uuid LIMIT $2::int)
+`
+
+type PurgeAlertOperationsBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) PurgeAlertOperationsBatch(ctx context.Context, arg PurgeAlertOperationsBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeAlertOperationsBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeAlertPushTokens = `-- name: PurgeAlertPushTokens :exec
+DELETE FROM alert_push_tokens WHERE account_id=$1
+`
+
+func (q *Queries) PurgeAlertPushTokens(ctx context.Context, accountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeAlertPushTokens, accountID)
+	return err
+}
+
+const purgeAlertPushTokensBatch = `-- name: PurgeAlertPushTokensBatch :execrows
+DELETE FROM alert_push_tokens WHERE account_id=$1::uuid AND token IN (
+ SELECT k.token FROM alert_push_tokens k WHERE k.account_id=$1::uuid LIMIT $2::int)
+`
+
+type PurgeAlertPushTokensBatchParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+func (q *Queries) PurgeAlertPushTokensBatch(ctx context.Context, arg PurgeAlertPushTokensBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeAlertPushTokensBatch, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeInbox = `-- name: PurgeInbox :one
+WITH doomed AS (
+ SELECT i.account_id,i.inbox_id,i.rule_id,i.payload,i.dispatched_at,i.created_at,o.status AS owner_status
+ FROM alert_inbox i JOIN accounts o ON o.id=i.account_id
+ WHERE i.created_at<=$1::timestamptz
+ ORDER BY i.created_at LIMIT $2::int FOR UPDATE OF i SKIP LOCKED FOR SHARE OF o SKIP LOCKED
+), standing AS (
+ SELECT d.account_id,d.inbox_id FROM doomed d
+ JOIN alert_rules r ON r.account_id=d.account_id AND r.rule_id=d.rule_id AND NOT r.deleted
+  AND r.content_revision::text=split_part(d.payload->>'series','|',2)
+ WHERE d.owner_status<>'deleted' AND d.dispatched_at IS NOT NULL AND d.payload->>'ended' IS DISTINCT FROM 'true'
+  AND ((d.payload->>'until')::timestamptz>$3::timestamptz OR EXISTS(
+   SELECT 1 FROM community_current_prices p WHERE p.station_id=(d.payload->>'station_id')::uuid
+    AND p.fuel_product=d.payload->>'fuel' AND p.unit=d.payload->>'unit' AND p.condition_kind=d.payload->>'condition'
+    AND p.qualifier_key=d.payload->>'qualifier' AND p.amount_milli_brl=(d.payload->>'milli')::bigint
+    AND p.availability='AVAILABLE' AND p.expires_at>$3::timestamptz))
+), kept AS (
+ UPDATE alert_inbox a SET created_at=$3::timestamptz,payload=a.payload||'{"retired":true}'
+ FROM standing s WHERE a.account_id=s.account_id AND a.inbox_id=s.inbox_id
+), gone AS (
+ DELETE FROM alert_inbox a USING doomed d WHERE a.account_id=d.account_id AND a.inbox_id=d.inbox_id
+  AND NOT EXISTS(SELECT 1 FROM standing s WHERE s.account_id=d.account_id AND s.inbox_id=d.inbox_id)
+)
+SELECT count(*) AS purged, min(created_at)::timestamptz AS oldest FROM doomed
+`
+
+type PurgeInboxParams struct {
+	Cutoff   pgtype.Timestamptz `json:"cutoff"`
+	RowLimit int32              `json:"row_limit"`
+	Now      pgtype.Timestamptz `json:"now"`
+}
+
+type PurgeInboxRow struct {
+	Purged int64              `json:"purged"`
+	Oldest pgtype.Timestamptz `json:"oldest"`
+}
+
+// Retention (B-BR-PR34): one batch of the oldest items past the horizon. A
+// delivered community item whose price still stands stays as what was already
+// said: out of the inbox and looked at again one retention later. A deleted
+// account keeps no such marker. The account is shared so that its status holds;
+// an item whose account is busy waits for a later batch, and nothing here ever
+// waits for a lock.
+func (q *Queries) PurgeInbox(ctx context.Context, arg PurgeInboxParams) (PurgeInboxRow, error) {
+	row := q.db.QueryRow(ctx, purgeInbox, arg.Cutoff, arg.RowLimit, arg.Now)
+	var i PurgeInboxRow
+	err := row.Scan(&i.Purged, &i.Oldest)
+	return i, err
+}
+
+const readRule = `-- name: ReadRule :one
+SELECT payload,revision,content_revision,enabled,deleted FROM alert_rules WHERE account_id=$1 AND rule_id=$2
+`
+
+type ReadRuleParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RuleID    pgtype.UUID `json:"rule_id"`
+}
+
+type ReadRuleRow struct {
+	Payload         []byte `json:"payload"`
+	Revision        int64  `json:"revision"`
+	ContentRevision int64  `json:"content_revision"`
+	Enabled         bool   `json:"enabled"`
+	Deleted         bool   `json:"deleted"`
+}
+
+// Evaluation reads without a row lock and locks only to write (B-BR-PR37).
+func (q *Queries) ReadRule(ctx context.Context, arg ReadRuleParams) (ReadRuleRow, error) {
+	row := q.db.QueryRow(ctx, readRule, arg.AccountID, arg.RuleID)
+	var i ReadRuleRow
+	err := row.Scan(
+		&i.Payload,
+		&i.Revision,
+		&i.ContentRevision,
+		&i.Enabled,
+		&i.Deleted,
+	)
+	return i, err
 }
 
 const revokePushToken = `-- name: RevokePushToken :execrows
@@ -601,6 +966,60 @@ func (q *Queries) RevokePushToken(ctx context.Context, arg RevokePushTokenParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const ruleItems = `-- name: RuleItems :many
+SELECT DISTINCT ON (COALESCE(payload->>'series',inbox_id::text),payload->>'milli') inbox_id,status,payload,dispatched_at,
+ (max(dispatched_at) OVER same)::timestamptz AS delivered_at,
+ (max((payload->>'seen')::timestamptz) FILTER (WHERE dispatched_at IS NOT NULL) OVER same)::timestamptz AS delivered_seen
+FROM alert_inbox
+WHERE account_id=$1 AND rule_id=$2
+WINDOW same AS (PARTITION BY COALESCE(payload->>'series',inbox_id::text),payload->>'milli')
+ORDER BY COALESCE(payload->>'series',inbox_id::text),payload->>'milli',created_at DESC,inbox_id DESC
+`
+
+type RuleItemsParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RuleID    pgtype.UUID `json:"rule_id"`
+}
+
+type RuleItemsRow struct {
+	InboxID       pgtype.UUID        `json:"inbox_id"`
+	Status        string             `json:"status"`
+	Payload       []byte             `json:"payload"`
+	DispatchedAt  pgtype.Timestamptz `json:"dispatched_at"`
+	DeliveredAt   pgtype.Timestamptz `json:"delivered_at"`
+	DeliveredSeen pgtype.Timestamptz `json:"delivered_seen"`
+}
+
+// What the rule already said (B-BR-PR33): every official item and the latest
+// community item of each price series and amount, with the last delivery of
+// that series and amount by any item. Retention bounds it to 30 days.
+func (q *Queries) RuleItems(ctx context.Context, arg RuleItemsParams) ([]RuleItemsRow, error) {
+	rows, err := q.db.Query(ctx, ruleItems, arg.AccountID, arg.RuleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RuleItemsRow
+	for rows.Next() {
+		var i RuleItemsRow
+		if err := rows.Scan(
+			&i.InboxID,
+			&i.Status,
+			&i.Payload,
+			&i.DispatchedAt,
+			&i.DeliveredAt,
+			&i.DeliveredSeen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ruleStation = `-- name: RuleStation :one
@@ -640,7 +1059,7 @@ func (q *Queries) SaveAlertOperation(ctx context.Context, arg SaveAlertOperation
 const saveRule = `-- name: SaveRule :one
 INSERT INTO alert_rules(account_id,rule_id,payload,enabled)
 VALUES($1::uuid,$2::uuid,$3::jsonb,$4::boolean)
-ON CONFLICT(account_id,rule_id) DO UPDATE SET payload=EXCLUDED.payload,enabled=EXCLUDED.enabled,revision=alert_rules.revision+1,updated_at=clock_timestamp()
+ON CONFLICT(account_id,rule_id) DO UPDATE SET payload=EXCLUDED.payload,enabled=EXCLUDED.enabled,revision=alert_rules.revision+1,content_revision=alert_rules.revision+1,updated_at=clock_timestamp()
 WHERE NOT alert_rules.deleted
 RETURNING revision,enabled
 `
@@ -667,6 +1086,45 @@ func (q *Queries) SaveRule(ctx context.Context, arg SaveRuleParams) (SaveRuleRow
 	var i SaveRuleRow
 	err := row.Scan(&i.Revision, &i.Enabled)
 	return i, err
+}
+
+const scanRules = `-- name: ScanRules :many
+SELECT account_id,rule_id,payload FROM alert_rules
+WHERE enabled AND NOT deleted AND (account_id,rule_id)>($1::uuid,$2::uuid)
+ORDER BY account_id,rule_id LIMIT $3::int
+`
+
+type ScanRulesParams struct {
+	AfterAccount pgtype.UUID `json:"after_account"`
+	AfterRule    pgtype.UUID `json:"after_rule"`
+	RowLimit     int32       `json:"row_limit"`
+}
+
+type ScanRulesRow struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RuleID    pgtype.UUID `json:"rule_id"`
+	Payload   []byte      `json:"payload"`
+}
+
+// Fan-out (B-BR-PR37): one page of the enabled rules of every account.
+func (q *Queries) ScanRules(ctx context.Context, arg ScanRulesParams) ([]ScanRulesRow, error) {
+	rows, err := q.db.Query(ctx, scanRules, arg.AfterAccount, arg.AfterRule, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScanRulesRow
+	for rows.Next() {
+		var i ScanRulesRow
+		if err := rows.Scan(&i.AccountID, &i.RuleID, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setRuleEnabled = `-- name: SetRuleEnabled :one

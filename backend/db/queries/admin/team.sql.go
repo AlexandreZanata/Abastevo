@@ -72,13 +72,28 @@ func (q *Queries) ArchiveRole(ctx context.Context, arg ArchiveRoleParams) error 
 	return err
 }
 
-const clearMemberRoles = `-- name: ClearMemberRoles :exec
-DELETE FROM backoffice_member_roles WHERE member_id = $1
+const clearMemberRoles = `-- name: ClearMemberRoles :many
+DELETE FROM backoffice_member_roles WHERE member_id = $1 RETURNING role_id
 `
 
-func (q *Queries) ClearMemberRoles(ctx context.Context, memberID pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, clearMemberRoles, memberID)
-	return err
+func (q *Queries) ClearMemberRoles(ctx context.Context, memberID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, clearMemberRoles, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var role_id pgtype.UUID
+		if err := rows.Scan(&role_id); err != nil {
+			return nil, err
+		}
+		items = append(items, role_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countMembers = `-- name: CountMembers :one

@@ -62,6 +62,11 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT reason FROM job_dead_acknowledgements LIMIT 1",
 		"SELECT count(*) FROM organizations",
 		"SELECT org_id FROM org_platform_index",
+		"SELECT account_id FROM coin_visits",
+		"SELECT station_id FROM coin_visits",
+		"SELECT account_id FROM helpdesk_files",
+		"SELECT final_key FROM helpdesk_files",
+		"DELETE FROM helpdesk_files",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -153,6 +158,97 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if err := eval(); err != nil || count() != 4 || delivered[3].Name != "pilots_waiting" || delivered[3].State != alerts.StateResolved {
 		t.Fatalf("approved company: err %v, delivered %+v", err, delivered)
+	}
+	// A photo that nobody compared warns the team while there is still time
+	// (B-BR-BO-51). A photo with more time left stays quiet.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO accounts(id,alias,status) VALUES('7b0e2a54-0000-4000-8000-0000000000b1','synthetic-driver','active');
+		INSERT INTO coin_accounts(account_id,joined_at,terms_version,terms_accepted_at,updated_at) VALUES('7b0e2a54-0000-4000-8000-0000000000b1',now(),'t1',now(),now());
+		INSERT INTO directory_stations(id,display_name,municipality_code,state,status) VALUES('7b0e2a54-0000-4000-8000-0000000000b2','Synthetic','5103403','MT','ACTIVE');
+		INSERT INTO coin_visits(id,account_id,capture_id,station_id,received_at,coin_day,coin_week,presence,external_camera,state,coins,flags,review_state,review_deadline,settle_after,settled_at,release_at)
+		SELECT gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b2',t,t::date,t::date-(extract(isodow FROM t)::int-1),'NEAR',false,'PENDING',20,'{sample}','WAITING',t+interval '7 hours',t,t,t+interval '48 hours' FROM (SELECT now() t) x`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 4 {
+		t.Fatalf("a photo with seven hours left: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE coin_visits SET review_deadline=now()+interval '5 hours'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 5 || delivered[4].Name != "coin_reviews_due" || delivered[4].Detail != "due=1" || delivered[4].Severity != alerts.SeverityWarning {
+		t.Fatalf("photo about to expire: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE coin_visits SET review_state='APPROVED',decided_by='owner',decided_at=now()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 6 || delivered[5].Name != "coin_reviews_due" || delivered[5].State != alerts.StateResolved {
+		t.Fatalf("reviewed photo: err %v, delivered %+v", err, delivered)
+	}
+	// A coins visit that failed three times warns hours before its job is dead.
+	// Fewer attempts, another kind and a finished or dead visit stay quiet.
+	if _, err := f.Admin.Exec(ctx, `DELETE FROM job_queue;
+		INSERT INTO job_queue(id,kind,status,attempts,max_attempts) VALUES
+		('7b0e2a54-0000-4000-8000-0000000000c1','coins-visit','queued',2,24),(gen_random_uuid(),'anp-import','queued',3,8),
+		(gen_random_uuid(),'coins-sweep','queued',4,5),(gen_random_uuid(),'coins-visit','done',5,24)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 6 {
+		t.Fatalf("no visit with three attempts: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE job_queue SET attempts=3 WHERE id='7b0e2a54-0000-4000-8000-0000000000c1'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 7 || delivered[6].Name != "coin_visits_waiting" || delivered[6].State != alerts.StateFiring ||
+		delivered[6].Detail != "waiting=1" || delivered[6].Severity != alerts.SeverityWarning {
+		t.Fatalf("visit with three attempts: err %v, delivered %+v", err, delivered)
+	}
+	// More visits join while the fault lasts. They do not notify again each time.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO job_queue(id,kind,status,attempts,max_attempts) VALUES(gen_random_uuid(),'coins-visit','queued',4,24)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 7 {
+		t.Fatalf("second waiting visit: err %v, delivered %+v", err, delivered)
+	}
+	// A dead visit belongs to jobs_dead.
+	if _, err := f.Admin.Exec(ctx, `UPDATE job_queue SET status='dead',attempts=24 WHERE kind='coins-visit' AND status='queued'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 9 || delivered[7].Name != "jobs_dead" || delivered[7].Detail != "dead=2" ||
+		delivered[8].Name != "coin_visits_waiting" || delivered[8].State != alerts.StateResolved {
+		t.Fatalf("dead visits: err %v, delivered %+v", err, delivered)
+	}
+	// Attachments of help reports warn from 80% of their budget on
+	// (B-BR-HELP-05).
+	t.Setenv("ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES", "1000")
+	if _, err := f.Admin.Exec(ctx, `DELETE FROM job_queue;
+		INSERT INTO helpdesk_files(id,account_id,client_token,kind,declared_bytes,declared_sha256,state,created_at,held_until)
+		VALUES(gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'RECORDING',799,repeat('a',64),'RESERVED',now(),now()+interval '1 hour'),
+			-- A reservation that lapsed holds nothing.
+			(gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'RECORDING',900,repeat('a',64),'RESERVED',now(),now()-interval '1 second')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 10 || delivered[9].Name != "jobs_dead" || delivered[9].State != alerts.StateResolved {
+		t.Fatalf("below the warning share: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE helpdesk_files SET declared_bytes=800 WHERE declared_bytes=799`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 11 || delivered[10].Name != "helpdesk_storage_high" || delivered[10].Detail != "used_percent=80" ||
+		delivered[10].Severity != alerts.SeverityWarning {
+		t.Fatalf("at the warning share: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `DELETE FROM helpdesk_files`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 12 || delivered[11].Name != "helpdesk_storage_high" || delivered[11].State != alerts.StateResolved {
+		t.Fatalf("space freed: err %v, delivered %+v", err, delivered)
+	}
+	// A login that still has the grants of an older role script loses the newer
+	// rule only, and says so: the rules before it keep working.
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until) ON helpdesk_files FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 13 || delivered[12].Name != evalFailedRule || delivered[12].Detail != "code=check_failed rule=helpdesk_storage_high" {
+		t.Fatalf("older grants: err %v, delivered %+v", err, delivered)
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {

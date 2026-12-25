@@ -46,10 +46,13 @@ TOP_QUERIES = 20
 FAMILIES = (
     "home", "guias", "ferramentas", "como-usar", "glossario", "institucional",
     "precos-hub", "combustivel", "estado", "cidade", "combustivel-estado",
-    "combustivel-cidade", "paridade", "posto", "forum", "fiscalizacao", "dados",
+    "combustivel-cidade", "historico", "paridade", "boletim", "posto", "forum", "fiscalizacao", "dados",
     "consultar", "metodologia", "curiosidades", "outros",
 )
 PARITY_SLUG = "etanol-ou-gasolina"
+BULLETIN_SLUG = "boletim-gasolina"
+HISTORY_SEGMENT = "historico"
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # First path segment to family, for routes whose family does not depend on the
 # rest of the path. Guides, tools and /precos/ are decided in classify().
 SECTIONS = {
@@ -100,7 +103,13 @@ def price_family(rest, locale):
         return "precos-hub"
     if not translated and rest == [PARITY_SLUG]:
         return "paridade"
+    if not translated and rest[0] == BULLETIN_SLUG and (
+            len(rest) == 1 or len(rest) == 2 and DATE.fullmatch(rest[1])):
+        return "boletim"
     fuel = rest[0] in LOCALE_FUELS[locale]
+    if not translated and fuel and rest[1:2] == [HISTORY_SEGMENT]:
+        area = rest[2:]
+        return "historico" if not area or len(area) == 1 and UF.fullmatch(area[0]) else "outros"
     place = rest[1:] if fuel else rest
     if (len(place) > 2 or (place and not UF.fullmatch(place[0]))
             or (len(place) == 2 and not SLUG.fullmatch(place[1]))):

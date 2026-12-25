@@ -19,8 +19,9 @@ policy](privacy-policy.md) for the wider Android inventory.
 - After your photo expires: the bytes are gone from storage (backups
   never held them — database backups carry keys and hashes only),
   while the price fact you supported stays as history with an
-  anonymized reference and duplicate-detection hashes age out at
-  90 days. An expired photo is never advertised as still available
+  anonymized reference. The perceptual hash ages out at 90 days; the
+  SHA-256 of the file has no fixed period, also after the erasure of
+  the account. An expired photo is never advertised as still available
   for audit; reviewers see the retained fact with its confidence
   explanation instead.
 - A powered-off device cannot run its cleanup job: on-device
@@ -40,7 +41,9 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Exact GPS/fix, OCR claims | Short-lived proximity derivation | Deleted after derivation, hard cap 24 h | Worker only | Immediate post-derivation delete (no long-lived store in v1) |
 | Quarantine photo | Decoding/verification only | Deleted after sanitization, hard cap 24 h | Worker only | Retention sweeper (`evidence-sweep-every-minute`) |
 | Sanitized evidence | Private review | Every copy 24 h from first receipt (P15); reviews never extend it | Restricted moderation via 60 s audited download, denied at the deadline even before cleanup | Sweeper; erasure purges immediately |
-| Verified/perceptual hashes, fraud signals | Duplicate detection | 90 days | Restricted trust role | Sweeper; erasure purges immediately |
+| Perceptual hashes | Duplicate detection | 90 days, also after erasure | Restricted trust role | Sweeper |
+| Risk codes and bands of a price | Review of suspicious prices | Same as the observation | Restricted trust role | None of their own |
+| SHA-256 of a sent photo | Refuse the same file again; link the upload to its copy | No fixed period: upload session and output registry | Restricted trust role | None; after erasure the opaque ref beside it names nobody |
 | Observation facts (product/price/condition/provenance) | Product history | 24 months initially, then anonymization review | Public (source-separated, no identities) | Unlinked on erasure; timed purge needs FK-consistent cascade design (metrics visible, enforcement follows) |
 | Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure |
 | Trust verdicts | Reliability from reviewed outcomes | Current view rebuildable; decisions under review | Restricted operators | Current dropped, history unlinked on erasure |
@@ -55,7 +58,21 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Google issuer and subject | Sign-in and explicit account linking | While linked | Account backend | Unlink/delete; verified authoritative email follows the recovery-address row |
 | Recovery and recovery-email audit | Account security and accountability | 180 days | Restricted backend operations | Minute account sweeper; only ID, account ID, action and timestamp |
 | Sign in with Apple grant (sealed refresh token) | Revoke the app's Apple authorization when the account is deleted (App Store 5.1.1(v)) | While the account lives; after deletion until Apple accepts the revocation, at most 30 days | Server only; AES-256-GCM, key outside the database | Moved to the revocation queue with the deletion; row deleted on revocation or at 30 days |
+| Abastevo Coins membership, balance and ledger ([program](../product/community/coins.md)) | Run the program the driver joined | While the account lives, also after leaving | Owner; `coins.manage` reads the balance, counts and suspension of one account | Erased by the deletion transaction (`coin_erase_deleted_owner`, `premium_coin_erase_deleted_owner`) |
+| Coins installation digest (SHA-256 of a random identifier) | One account per installation | While the account lives | Server only; never exported | Erased with the account |
+| Coins visit: station, receipt, band, coins, reason, review | Pay, review and explain a visit | Station and receipt 90 days; the rest while the account lives | Owner (without review reasons); `coins.review` for a waiting visit | `coins-sweep-every-minute` forgets station and receipt; erased with the account |
+| Location with the photo receipt of a joined driver | Near the station or not | Memory of one request; only the band stays, 24 h on the receipt | Server only | Nothing to delete: never stored or logged |
+| Coins review audit | Accountability of the team | With the admin audit | `audit.read` | A decision names the visit and the reviewer, never the station or the account; a suspension names the account ID |
+| Help report: category, subject, messages, state and dates ([rules](../product/helpdesk.md)) | Answer the problem the person reports | While open; 12 months after it closes | Owner; `helpdesk.read` sees it with the public name, `helpdesk.reply` answers | `helpdesk-sweep-every-five-minutes`; removed with the account. In the account export |
+| Help report diagnostics: app version, system version, device model (app only, shown before sending) | Diagnose the problem | With the report | Same as the report | With the report |
+| Help report attachments: screenshots, pictures, screen recordings. They may show anything that was on screen; a recording from the phone's recorder may have sound | Show the problem | 30 days after the report closes, 180 days at most; one never used in a message 24 h; left out of backups and of the second server's file copy | Owner through a 5-minute link; support through the audited admin route | Sweeper and purge queue; removed with the account. Not in the account export |
+| Help computer code and session (SHA-256 only) | Follow a report on a computer | Code 10 minutes, one use; session 1 hour | Server only; reaches help reports and nothing else | Sweeper; suspension, deletion or signing out everywhere |
+| Help reply notice (report number and subject) | Tell the person about an answer | 30 days | Account session only | Notification expiry, account erasure |
+| Help support audit | Accountability of the team | With the admin audit | `audit.read` | Identifiers and states, never the message text or a file |
 | Export archives | Rights access | 24 h download window | Owner only | Bytes purged on expiry/erasure; receipts stay |
+| Account data export (off by default) | Rights access for the account | 24 h download window; request rows 30 days | Account session only | Bytes purged on expiry or replacement and left out of backups; rows and bytes removed with the account |
+| Saved price alert rules (stations, thresholds, schedule) | Alerts the person asked for | Until the person deletes them or the account | Account session only | Erased by the person or with the account |
+| Alert inbox items | Show the alerts that matched | 30 days; a community item whose amount still stands is kept unlisted until it no longer does | Account session only | Daily retention, erasure of alerts, or with the account |
 | Deletion ledger | Restore-safe replay | Backup horizon (35 days) | Restricted operators | Aged out by retention; never payload |
 | Operational logs | Diagnosis | 14 days trace data; 12-month aggregates without individual labels | Operators | Rotation (no sensitive bodies/tokens/URLs ever logged) |
 | Encrypted backups | Disaster recovery | 7 daily + 4 weekly (35 days max) | Recovery credentials only | Expiry; transient tables excluded so short retention survives backup |
@@ -66,6 +83,8 @@ policy](privacy-policy.md) for the wider Android inventory.
 - `privacy-retention-daily`: challenges, idempotency, closed
   moderation cases, expired export bytes, aged-out ledger rows, plus
   per-category overdue metrics in the structured log.
+- `helpdesk-sweep-every-five-minutes`: closes quiet help reports and removes
+  expired attachments, report text, computer codes and sessions.
 - `account-erasure-every-minute`: account erasure, expired email code
   verifiers and recovery audit. Logs give counts and recovery-audit backlog
   age without account or address identifiers.

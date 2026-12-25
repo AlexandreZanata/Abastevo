@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.stations
 import androidx.lifecycle.SavedStateHandle
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
+import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.directory.*
 import com.anpfuel.application.usecase.price.GetStationPricesUseCase
 import com.anpfuel.application.usecase.price.StationPricesOutcome
@@ -15,6 +16,11 @@ import com.anpfuel.data.repository.ChargingDiscoveryRepository
 import com.anpfuel.data.repository.PlaceDetail
 import com.anpfuel.domain.charging.ChargingAccess
 import com.anpfuel.domain.charging.ChargingPlace
+import com.anpfuel.domain.coins.CoinsFailure
+import com.anpfuel.domain.coins.CoinsResult
+import com.anpfuel.domain.coins.CommunityMissionsGateway
+import com.anpfuel.domain.coins.StationGuardian
+import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.StationLocationQuality
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -37,6 +43,7 @@ class StationPageViewModelTest {
     private val cityFeed = mockk<GetCityCommunityFeedUseCase>()
     private val auth = mockk<AuthFlow>()
     private val charging = mockk<ChargingDiscoveryRepository>()
+    private val community = mockk<CommunityMissionsGateway>()
     private val id = "d6c74c23-63db-4c24-a2e5-408cb23bad26"
     private val station = ServerStation.create(id, "Central", StationLocationQuality.UNKNOWN,
         null, null, "04218406000104", null, "SP", null)
@@ -49,11 +56,12 @@ class StationPageViewModelTest {
         coEvery { cityFeed.city() } returns null
         coEvery { charging.linkedToStation(any()) } returns emptyList()
         every { auth.refreshSession() } returns AuthApiResult.Ok(null)
+        coEvery { community.guardian(any()) } returns CoinsResult.Ok(null)
     }
     @AfterEach fun after() { Dispatchers.resetMain() }
     private fun vm(key: String = id, fuel: String = "ETHANOL", pin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null) = StationPageViewModel(
         SavedStateHandle(mapOf("stationKey" to key, "fuelProduct" to fuel)), local, resolve, detail,
-        prices, profile, cityFeed, auth, charging, pin).also { it.ioDispatcher = dispatcher }
+        prices, profile, cityFeed, auth, charging, pin, CommunityMissions(community, mockk())).also { it.ioDispatcher = dispatcher }
 
     @Test fun malformedRouteDoesNotReadOrInventStation() = runTest(dispatcher) {
         val vm = vm("../auth"); vm.load(Locale.US); advanceUntilIdle()
@@ -281,6 +289,56 @@ class StationPageViewModelTest {
         assertNull(vm.state.value.profile)
         assertNull(vm.state.value.communityItem)
         assertFalse(vm.state.value.priceUnavailable)
+    }
+
+    private val guardian = StationGuardian(DriverProfile("rph3-qv4s-7ckw", 9, false, "Ana L."), 9)
+
+    /** B-BR-COIN-24. */
+    @Test fun thePageShowsTheGuardianAfterOneReadAndNeverWaitsForIt() = runTest(dispatcher) {
+        answersEverything()
+        val answer = CompletableDeferred<CoinsResult<StationGuardian?>>()
+        coEvery { community.guardian(id) } coAnswers { answer.await() }
+        val vm = vm(); vm.load(Locale.US); advanceUntilIdle()
+        assertFalse(vm.state.value.loading)
+        assertTrue(vm.state.value.canParticipate)
+        assertNotNull(vm.state.value.communityItem)
+        assertNull(vm.state.value.guardian)
+        vm.selectFuel(FuelProduct.DIESEL_S10, Locale.US); advanceUntilIdle()
+        answer.complete(CoinsResult.Ok(guardian)); advanceUntilIdle()
+        assertEquals(guardian, vm.state.value.guardian)
+        vm.load(Locale.US); advanceUntilIdle()
+        assertEquals(guardian, vm.state.value.guardian)
+        coVerify(exactly = 1) { community.guardian(any()) }
+    }
+
+    /** B-BR-COIN-24: nobody, a closed program or an older server, no network, a busy server: all alike. */
+    @Test fun withoutAGuardianThePageIsTheSame() = runTest(dispatcher) {
+        answersEverything()
+        val quiet = listOf(CoinsResult.Ok(null)) +
+            listOf(CoinsFailure.OFF, CoinsFailure.OFFLINE, CoinsFailure.UNAVAILABLE).map { CoinsResult.Failed(it) }
+        val pages = quiet.map { answer ->
+            coEvery { community.guardian(id) } returns answer
+            vm().also { it.load(Locale.US); advanceUntilIdle() }.state.value
+        }
+        assertEquals(1, pages.toSet().size)
+        assertNull(pages.first().guardian)
+        assertFalse(pages.first().priceUnavailable)
+        assertFalse(pages.first().unavailable)
+    }
+
+    /** B-BR-COIN-24: the title belongs to the station that the server names, and the one read is kept for it. */
+    @Test fun theGuardianIsReadOnlyForAStationThatTheServerJustConfirmed() = runTest(dispatcher) {
+        coEvery { community.guardian(id) } returns CoinsResult.Ok(guardian)
+        coEvery { resolve(any()) } returns ServerStationDetailOutcome.StaleCache(station, IOException())
+        val vm = vm("04218406000104"); vm.load(Locale.US); advanceUntilIdle()
+        coVerify(exactly = 0) { community.guardian(any()) }
+        coEvery { resolve(any()) } returns ServerStationDetailOutcome.Fresh(station)
+        vm.load(Locale.US); advanceUntilIdle()
+        assertEquals(guardian, vm.state.value.guardian)
+        coEvery { resolve(any()) } returns ServerStationDetailOutcome.Disabled
+        vm.load(Locale.US); advanceUntilIdle()
+        assertNull(vm.state.value.canonical)
+        assertNull(vm.state.value.guardian)
     }
 
     @Test fun directoryExceptionLeavesRecoverableUnavailableState() = runTest(dispatcher) {

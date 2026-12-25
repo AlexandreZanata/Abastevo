@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -309,16 +308,7 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 		s.Admin.FinishMutation(w, r, result, admindomain.ErrConflict, false)
 		return
 	}
-	head := w.Header()
-	head.Set("Content-Type", "application/pdf")
-	head.Set("Content-Length", strconv.Itoa(len(body)))
-	head.Set("Content-Disposition", `inline; filename="documento.pdf"`)
-	head.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	head.Set("Cross-Origin-Resource-Policy", "same-origin")
-	head.Set("X-Content-Type-Options", "nosniff")
-	head.Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
+	writePrivateFile(w, "application/pdf", "documento.pdf", body)
 }
 
 func (s Suite) decideClaim(w http.ResponseWriter, r *http.Request) {

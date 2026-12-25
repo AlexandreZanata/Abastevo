@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-// cpfShapedToken matches a standalone 11-digit or NNN.NNN.NNN-NN token, the
-// same shape the portal privacy check refuses.
-var cpfShapedToken = regexp.MustCompile(`(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)`)
+// cpfShapedToken matches a standalone 11-digit, NNNNNNNNN-NN or NNN.NNN.NNN-NN
+// token, the same shape the portal privacy check refuses.
+var cpfShapedToken = regexp.MustCompile(`(^|[^0-9A-Za-z])([0-9]{9}-?[0-9]{2}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)`)
 
 // mayHoldCPF is the cheap first test: the token needs eleven digits, and almost
 // no station name has that many. It never decides that a token is present.

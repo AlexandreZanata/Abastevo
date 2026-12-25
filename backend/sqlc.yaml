@@ -295,6 +295,7 @@ sql:
       - db/migrations/000148_station_fact_reprojection_campaigns.sql
       - db/migrations/000149_station_address_provenance.sql
       - db/migrations/000329_station_public_search.sql
+      - db/migrations/000440_station_survey_facts.sql
     gen:
       go:
         package: directory
@@ -335,6 +336,7 @@ sql:
       - db/migrations/000046_photo_observation_subset.sql
       - db/migrations/000048_development_photo_capture_policy.sql
       - db/migrations/000054_community_helpfulness.sql
+      - db/migrations/000392_photo_capture_presence.sql
     gen:
       go:
         package: community
@@ -499,6 +501,7 @@ sql:
       - db/migrations/000141_entitlement_grants.sql
       - db/migrations/000300_subscription_store_provider.sql
       - db/migrations/000322_premium_ad_rewards.sql
+      - db/migrations/000393_premium_coin_time.sql
     gen:
       go:
         package: subscription
@@ -553,15 +556,21 @@ sql:
       - db/migrations/000002_directory.sql
       - db/migrations/000003_official.sql
       - db/migrations/000008_community.sql
+      - db/migrations/000014_trust.sql
+      - db/migrations/000015_community_projection.sql
       - db/migrations/000020_accounts.sql
+      - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000089_alert_rules.sql
       - db/migrations/000090_alert_push_tokens.sql
+      - db/migrations/000400_alert_delivery.sql
+      - db/migrations/000403_alert_rule_content.sql
     gen:
       go:
         package: alerts
         out: db/queries/alerts
         sql_package: pgx/v5
         emit_json_tags: true
+        omit_unused_structs: true
 
   # Account notification inbox (B-BR-NOTIF-02/03). accounts is listed for
   # the recipient status check only.
@@ -1124,6 +1133,7 @@ sql:
       - db/migrations/000347_organization_fueling_late_entry.sql
       - db/migrations/000354_organization_expense_splits.sql
       - db/migrations/000357_organization_fueling_imports.sql
+      - db/migrations/000410_organization_scheduled_work.sql
     gen:
       go:
         package: intelligence
@@ -1280,10 +1290,44 @@ sql:
       - db/migrations/000308_community_driver_aliases.sql
       - db/migrations/000309_community_driver_photos.sql
       - db/migrations/000319_driver_photo_reports.sql
+      - db/migrations/000037_profile_claims.sql
+      - db/migrations/000039_claim_decisions_grants.sql
     gen:
       go:
         package: driverprofile
         out: db/queries/driverprofile
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/coins
+    schema:
+      - db/migrations/000001_enable_postgis.sql
+      - db/migrations/000002_directory.sql
+      - db/migrations/000004_identity.sql
+      - db/migrations/000008_community.sql
+      - db/migrations/000009_attribution.sql
+      - db/migrations/000010_evidence.sql
+      - db/migrations/000012_community_signals.sql
+      - db/migrations/000013_community_votes.sql
+      - db/migrations/000014_trust.sql
+      - db/migrations/000016_moderation.sql
+      - db/migrations/000017_moderation_actions.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000022_account_bindings.sql
+      - db/migrations/000037_profile_claims.sql
+      - db/migrations/000039_claim_decisions_grants.sql
+      - db/migrations/000043_photo_captures.sql
+      - db/migrations/000046_photo_observation_subset.sql
+      - db/migrations/000047_shared_photo_evidence.sql
+      - db/migrations/000054_community_helpfulness.sql
+      - db/migrations/000068_evidence_final_output.sql
+      - db/migrations/000391_abastevo_coins.sql
+      - db/migrations/000392_photo_capture_presence.sql
+    gen:
+      go:
+        package: coins
+        out: db/queries/coins
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
@@ -1354,6 +1398,19 @@ sql:
       go:
         package: pauta
         out: db/queries/pauta
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/helpdesk
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000302_account_recovery_profile.sql
+      - db/migrations/000450_helpdesk.sql
+    gen:
+      go:
+        package: helpdesk
+        out: db/queries/helpdesk
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true

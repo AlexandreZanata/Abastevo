@@ -77,6 +77,7 @@ public final class AppStateViewModel: ObservableObject {
     let tripRecording: TripRecordingCoordinator
     lazy var driverAccounting = DriverAccountingModel(host: self)
     private(set) lazy var roadCosts = RoadCostCenter(host: self)
+    private(set) lazy var coins = CoinsCenter(host: self)
     lazy var driverWork = DriverWorkModel(host: self)
 
     // Community & Outbox
@@ -239,12 +240,14 @@ public final class AppStateViewModel: ObservableObject {
         #endif
         self.proofSigner = IosDeviceProofSigner()
         self.httpClient = AbastevoHttpClient(environment: loaded.apiEnvironment)
+        let origin = loaded.apiEnvironment.origin
         let ports = AuthPorts(
             store: keychain,
             keys: keychain,
             clock: SystemWallClock(),
             nonces: RandomNonceSource(),
-            api: httpClient
+            api: httpClient,
+            onAccountErased: { PriceRadarStore().erase(origin: origin, account: $0) }
         )
         self.authFlow = AuthFlow(ports: ports)
         let cache = IosTransientPhotoCache(
@@ -495,11 +498,11 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     private func nearestCity(_ matches: [NearbyStationMatch]) -> Municipality? {
-        for match in matches {
-            if let code = match.municipalityCode, let city = municipalityCatalog.municipality(code: code),
-               city.state == match.state { return city }
+        DeviceCityRule.city(matches) { match in
+            guard let code = match.municipalityCode, let city = municipalityCatalog.municipality(code: code),
+                  city.state == match.state else { return nil }
+            return city
         }
-        return nil
     }
 
     func deviceCity() async -> Municipality? {
@@ -623,6 +626,7 @@ public final class AppStateViewModel: ObservableObject {
         purgeChargingReports()
         personalInbox.purge()
         profileHeader.purge()
+        coins.forgetAccount()
         let previousDriverOrigin = snapshot.apiEnvironment.origin
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
         premiumStore.invalidate()
@@ -631,6 +635,7 @@ public final class AppStateViewModel: ObservableObject {
         refreshSavedMap()
         httpClient.environment = env
         identity.updateEnvironment(env)
+        coins.reconnect()
         driverAccounting.contextChanged()
         configureCommunitySafety()
         configureTrainingConsent()
@@ -838,6 +843,8 @@ public final class AppStateViewModel: ObservableObject {
             premiumStore.invalidate()
             navigation.stop()
             navigationDestination = nil
+            // An answer that was still on its way could have written after a sign-out.
+            if currentAccountIdOrNil == nil { coins.forgetAccount() } else { coins.accountChanged() }
         }
         accountAccess.ownerChanged(to: currentAccountIdOrNil)
         switch state {
@@ -889,6 +896,7 @@ public final class AppStateViewModel: ObservableObject {
     public func loginWithAccountKey(_ rawKey: String) {
         let flow = authFlow
         accountAccess.clearError()
+        guard AccountInput.isAccountKey(rawKey) else { return accountAccess.show(.invalidKeyFormat) }
         runAuth({ flow.loginWithKey(rawKey: rawKey) }) { viewModel, result in
             switch result {
             case .ok:
@@ -1012,6 +1020,7 @@ public final class AppStateViewModel: ObservableObject {
         purgeChargingReports()
         personalInbox.purge()
         profileHeader.purge()
+        coins.forgetAccount()
         communitySafety.clear()
         photoCache.purgeAll()
         identity.purgeOwnedData()
@@ -1064,7 +1073,9 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        personalInbox.eraseRadars(origin: snapshot.apiEnvironment.origin, account: ownerId)
         profileHeader.purge()
+        coins.forgetAccount()
         communitySafety.clear()
         proofSigner.resetKey()
         identity.forgetDeviceIdentity()
@@ -1761,6 +1772,7 @@ public final class AppStateViewModel: ObservableObject {
         identity.discardCapture()
         personalInbox.purge()
         profileHeader.purge()
+        coins.forgetAccount()
         photoCache.purgeAll()
         publicReadCache.clear()
         publicCatalog.clear()
@@ -1826,6 +1838,10 @@ public enum AppModalSheet: String, Identifiable {
     case contributors
     case myContributions
     case driverRanking
+    case coinsWallet
+    case coinsJoin
+    case missionsMap
+    case missionPrice
     case evTripPlanner
     case savedPlaces
     case mapDownloads

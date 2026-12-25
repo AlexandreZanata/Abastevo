@@ -18,22 +18,25 @@ const stationRecentSurveyWeeks = 8
 type pageFamily string
 
 const (
-	familyHub           pageFamily = "hub"
-	familyFiscalHub     pageFamily = "fiscal-hub"
-	familyFiscalPage    pageFamily = "fiscal-page"
-	familyFiscalRecord  pageFamily = "fiscal-record"
-	familyFuel          pageFamily = "fuel"
-	familyState         pageFamily = "state"
-	familyCity          pageFamily = "city"
-	familyFuelState     pageFamily = "fuel-state"
-	familyFuelCity      pageFamily = "fuel-city"
-	familyParity        pageFamily = "parity"
-	familyBulletin      pageFamily = "bulletin"
-	familyStation       pageFamily = "station"
-	familyForumHub      pageFamily = "forum-hub"
-	familyForumCategory pageFamily = "forum-category"
-	familyForumPost     pageFamily = "forum-post"
-	familyNotFound      pageFamily = "not-found"
+	familyHub          pageFamily = "hub"
+	familyFiscalHub    pageFamily = "fiscal-hub"
+	familyFiscalPage   pageFamily = "fiscal-page"
+	familyFiscalRecord pageFamily = "fiscal-record"
+	familyFuel         pageFamily = "fuel"
+	familyState        pageFamily = "state"
+	familyCity         pageFamily = "city"
+	familyFuelState    pageFamily = "fuel-state"
+	familyFuelCity     pageFamily = "fuel-city"
+	familyParity       pageFamily = "parity"
+	familyBulletin     pageFamily = "bulletin"
+	familyHistory      pageFamily = "history"
+	// familyBulletinArchive is never indexable (B-BR-SEO-69).
+	familyBulletinArchive pageFamily = "bulletin-archive"
+	familyStation         pageFamily = "station"
+	familyForumHub        pageFamily = "forum-hub"
+	familyForumCategory   pageFamily = "forum-category"
+	familyForumPost       pageFamily = "forum-post"
+	familyNotFound        pageFamily = "not-found"
 )
 
 // indexFacts are the data facts the indexation policy reads.
@@ -48,6 +51,8 @@ type indexFacts struct {
 	// PublishedEditorial: a forum post of the export's editorial projection
 	// (published, visible, approved Abastevo source; B-BR-SEO-08).
 	PublishedEditorial bool
+	// ObservedWeeks: the shown weeks of a history page (B-BR-HIST-19).
+	ObservedWeeks int
 }
 
 // pageIndexable is the single indexation decision (B-BR-SEO-01): robots meta
@@ -62,6 +67,8 @@ func pageIndexable(facts indexFacts) bool {
 		return true
 	case familyFiscalHub, familyFuel, familyState, familyCity, familyFuelState, familyFuelCity, familyParity, familyBulletin:
 		return facts.HasCurrentData
+	case familyHistory:
+		return facts.HasCurrentData && facts.ObservedWeeks >= historyIndexableWeeks
 	case familyStation:
 		return facts.RecentOfficialPrice && facts.CompleteAddress
 	case familyForumHub, familyForumCategory:

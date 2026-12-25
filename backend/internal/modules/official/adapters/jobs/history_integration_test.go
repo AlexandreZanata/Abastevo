@@ -110,11 +110,12 @@ func replaceSheet(t *testing.T, workbook []byte, sheet string) []byte {
 
 func historyImport(pool *pgxpool.Pool) HistoryImport {
 	return HistoryImport{
-		Parser: anp.Parser{Limits: anp.DefaultLimits()},
-		Import: officialadapters.NewImporter(pool),
-		Known:  parentdirectory.NewRepository(pool).KnownCNPJs,
-		DB:     pool,
-		Now:    func() time.Time { return time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC) },
+		Parser:   anp.Parser{Limits: anp.DefaultLimits()},
+		Import:   officialadapters.NewImporter(pool),
+		Known:    parentdirectory.NewRepository(pool).KnownCNPJs,
+		Describe: describeIn(pool),
+		DB:       pool,
+		Now:      func() time.Time { return time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC) },
 	}
 }
 
@@ -380,9 +381,14 @@ func TestHistoryLeavesTheNewestWeeksToTheWeeklyImport(t *testing.T) {
 // weeklyImport runs the weekly import of one workbook, as discovery queues it.
 func weeklyImport(t *testing.T, pool *pgxpool.Pool, start time.Time, rows []sheetRow, change func(*Import)) error {
 	t.Helper()
+	return weeklyWorkbook(t, pool, start, weekWorkbook(t, start, rows), change)
+}
+
+func weeklyWorkbook(t *testing.T, pool *pgxpool.Pool, start time.Time, workbook []byte, change func(*Import)) error {
+	t.Helper()
 	first, last := weekStrings(start)
 	name := "revendas_lpc_" + first + "_" + last
-	srv := fixtureServer(t, name, weekWorkbook(t, start, rows))
+	srv := fixtureServer(t, name, workbook)
 	weekly := importHandler(t, pool, loopbackEntries(t, srv.URL))
 	weekly.Known = parentdirectory.NewRepository(pool).KnownCNPJs
 	if change != nil {

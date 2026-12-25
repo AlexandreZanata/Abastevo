@@ -131,6 +131,7 @@ type CommunityPhotoCapture struct {
 	PolicyVersion     string             `json:"policy_version"`
 	EvidenceSessionID pgtype.UUID        `json:"evidence_session_id"`
 	CapturedAt        pgtype.Timestamptz `json:"captured_at"`
+	PresenceBand      pgtype.Text        `json:"presence_band"`
 }
 
 type CommunityProjectionInput struct {

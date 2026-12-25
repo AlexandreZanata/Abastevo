@@ -12,7 +12,7 @@ history. Source publication guards lock expected active identifier/station rows
 and recheck canonical continuity through the publication transaction, including
 replay; they never create or reassign a station.
 
-- `directory_stations(id,display_name,address,municipality_code,state,status,created_at)`; canonical ID independent of source identity.
+- `directory_stations(id,display_name,address,municipality_code,state,status,created_at)`; canonical ID independent of source identity. `name_survey_start` and `locality_survey_start` hold the first day of the survey week that the name or the city came from, and are empty when it has another source (B-BR-STATION-SURVEY-05).
 - `directory_identifiers(id,station_id,kind,normalized_value,valid_from,valid_to,source_revision_id)`; unique active `(kind,normalized_value)`; ASCII normalized CNPJ with format/checksum validated by domain. Historical identifier changes remain recorded.
 - `directory_location_revisions(id,station_id,point geography(Point,4326),quality,provider,source_reference,obtained_at,supersedes_id)`; append-only; current station location projection stores one reviewed point/quality and revision reference. GiST on current point, B-tree municipality/state; nullable/unverified location must remain explicit.
 - `directory_condition_qualifiers(id,kind,normalized_name,status)` for canonical APP/LOYALTY/OTHER restrictions. Unresolved client text is not an automatically trusted catalog entry.
@@ -75,7 +75,7 @@ See SECURITY_PRIVACY for the authoritative proposed retention periods. Initial s
 
 Do not partition v1. Reassess time partitions when retention deletion/vacuum, index size or p95 queries miss budgets after indexing/tuning. A future partition design must preserve natural uniqueness, FKs and idempotency across partitions; document it in an ADR before migration. Object storage growth depends on photo rate×average bytes×retention, not MAU alone.
 
-Migrations are SQL and append-only after application. Every migration includes forward change, lock estimate, compatibility with old application version, recovery/rollback plan and tests from empty plus previous supported schema. Irreversible data transformations require backup and explicit operator review. Expand→deploy→backfill→validate→contract; rolling back a binary must not require deleting user data.
+Migrations are SQL and append-only after application. Every migration includes forward change, lock estimate, compatibility with old application version, recovery/rollback plan and tests from empty plus previous supported schema. Irreversible data transformations require backup and explicit operator review. Expand→deploy→backfill→validate→contract; rolling back a binary must not require deleting user data. After the chain and the grants, the runner analyzes the tables with rows that have a column without statistics: a rewritten column loses them, and autovacuum counts only written rows. A busy table is named in the log and does not stop the release.
 
 ## City feed read boundary
 

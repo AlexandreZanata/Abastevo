@@ -139,3 +139,20 @@ JOIN accounts a ON a.id=m.account_id AND a.status='active'
 JOIN (SELECT membership_id,bool_and(received) AS received FROM people GROUP BY membership_id) p ON p.membership_id=m.id
 WHERE m.org_id=sqlc.arg(org_id)::text::uuid AND m.state='ACTIVE'
 ORDER BY p.received,m.id;
+
+-- name: HasOverdueFinding :one
+SELECT EXISTS(SELECT 1 FROM org_findings WHERE org_id=sqlc.arg(org_id)::text::uuid AND state='OPEN' AND assigned_membership_id IS NULL
+ AND escalated_at IS NULL AND created_at<=sqlc.arg(raised_before))::boolean AS due;
+
+-- name: LockFindingCompany :one
+-- The company before its findings, the order of every other writer.
+SELECT org_id::text FROM organizations WHERE org_id=sqlc.arg(org_id)::text::uuid FOR UPDATE;
+
+-- name: MarkOverdueFindings :execrows
+-- B-BR-EMP-851. The oldest first and a bounded number in one run; the mark
+-- moves no revision. A second run finds them already marked.
+UPDATE org_findings SET escalated_at=clock_timestamp()
+WHERE org_findings.org_id=sqlc.arg(org_id)::text::uuid AND id IN (
+ SELECT o.id FROM org_findings o WHERE o.org_id=sqlc.arg(org_id)::text::uuid AND o.state='OPEN' AND o.assigned_membership_id IS NULL
+  AND o.escalated_at IS NULL AND o.created_at<=sqlc.arg(raised_before) ORDER BY o.created_at,o.id LIMIT sqlc.arg(row_limit))
+ AND state='OPEN' AND assigned_membership_id IS NULL AND escalated_at IS NULL;

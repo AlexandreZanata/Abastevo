@@ -43,7 +43,7 @@ class GetPriceRankingUseCase(
                 uf = query.geography.uf.ifEmpty { null },
                 ibgeCode = ibge,
                 metric = query.metric.kind, groupBy = query.metric.groupBy, sort = query.metric.sort,
-                revision = null, limit = query.page.limit.coerceIn(1, 100), cursor = cursor,
+                limit = query.page.limit.coerceIn(1, 100), cursor = cursor,
             ),
             cursor,
         )

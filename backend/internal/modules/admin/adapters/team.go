@@ -246,7 +246,8 @@ func (s *Store) EditMember(ctx context.Context, m app.Mutation, in app.MemberInp
 		}); err != nil {
 			return app.MutationResult{}, nil, taken(err)
 		}
-		if err := q.ClearMemberRoles(ctx, current.ID); err != nil {
+		had, err := q.ClearMemberRoles(ctx, current.ID)
+		if err != nil {
 			return app.MutationResult{}, nil, domain.ErrUnavailable
 		}
 		if err := setRoles(ctx, q, in.ID, in.RoleIDs); err != nil {
@@ -254,7 +255,7 @@ func (s *Store) EditMember(ctx context.Context, m app.Mutation, in app.MemberInp
 		}
 		return app.MutationResult{Status: 200, Body: facts(map[string]any{"id": in.ID, "revision": in.Revision + 1})}, []app.AuditEvent{{
 			Action: m.Action, TargetType: m.TargetType, TargetID: in.ID, Reason: m.Reason,
-			Before: facts(memberFacts{Name: current.Name, State: current.State, AccountID: idstr(current.AccountID), AccessUntil: moment(current.AccessUntil)}),
+			Before: facts(memberFacts{current.Name, current.State, roleIDs(had), idstr(current.AccountID), moment(current.AccessUntil)}),
 			After:  facts(memberFacts{in.Name, current.State, in.RoleIDs, in.AccountID, in.AccessUntil}),
 		}}, nil
 	})
@@ -282,8 +283,9 @@ func (s *Store) SetMemberState(ctx context.Context, m app.Mutation, id, state st
 		if err := q.RevokeMemberSessions(ctx, qadmin.RevokeMemberSessionsParams{Now: stamp(m.Now), MemberID: current.ID}); err != nil {
 			return app.MutationResult{}, nil, domain.ErrUnavailable
 		}
+		var lost []pgtype.UUID
 		if state == domain.MemberRemoved {
-			if err := q.ClearMemberRoles(ctx, current.ID); err != nil {
+			if lost, err = q.ClearMemberRoles(ctx, current.ID); err != nil {
 				return app.MutationResult{}, nil, domain.ErrUnavailable
 			}
 			if _, err := q.DeleteSecondFactor(ctx, current.ID); err != nil {
@@ -292,7 +294,7 @@ func (s *Store) SetMemberState(ctx context.Context, m app.Mutation, id, state st
 		}
 		return app.MutationResult{Status: 204}, []app.AuditEvent{{
 			Action: m.Action, TargetType: m.TargetType, TargetID: id, Reason: m.Reason,
-			Before: facts(memberFacts{Name: current.Name, State: current.State}), After: facts(memberFacts{Name: current.Name, State: state}),
+			Before: facts(memberFacts{Name: current.Name, State: current.State, RoleIDs: roleIDs(lost)}), After: facts(memberFacts{Name: current.Name, State: state}),
 		}}, nil
 	})
 }
@@ -349,6 +351,16 @@ func (s *Store) team(ctx context.Context, m app.Mutation, fn func(context.Contex
 		}
 		return fn(ctx, q)
 	})
+}
+
+// roleIDs puts the roles that a person lost in a stable order.
+func roleIDs(rows []pgtype.UUID) []string {
+	ids := make([]string, len(rows))
+	for i, id := range rows {
+		ids[i] = idstr(id)
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 func setRoles(ctx context.Context, q *qadmin.Queries, member string, roles []string) error {

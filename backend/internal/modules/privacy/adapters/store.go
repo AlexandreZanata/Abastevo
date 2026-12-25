@@ -108,7 +108,14 @@ func (s *Store) RequestExport(ctx context.Context, r domain.Request, enqueue fun
 // job in a single transaction, converging retries like exports. The
 // reason travels in the job payload for the ledger rows.
 func (s *Store) RequestDeletion(ctx context.Context, r domain.Request, reason string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, bool, error) {
-	return s.requestIntent(ctx, r, "privacy-erasure", erasurePayload(r.ID, reason), "privacy-erasure:"+r.ID, enqueue)
+	return s.requestIntent(ctx, r, "privacy-erasure", erasurePayload(r.ID, reason), "privacy-erasure:"+r.ID,
+		func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
+			// A ready account export must not outlive the data (B-BR-EXP-06).
+			if err := discardBoundExports(ctx, tx, r.ContributorID); err != nil {
+				return err
+			}
+			return enqueue(ctx, tx, kind, payload, dedupe)
+		})
 }
 
 func (s *Store) requestIntent(ctx context.Context, r domain.Request, kind string, payload []byte, dedupe string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, bool, error) {
@@ -311,9 +318,17 @@ func (s *Store) MarkLedgerReplayed(ctx context.Context, id string, at time.Time)
 }
 
 // PurgeOwnerArchives removes one owner's READY export bytes after
-// erasure. History rows stay for audit; only payload goes.
-func (s *Store) PurgeOwnerArchives(ctx context.Context, contributorID string) (int64, error) {
-	return dbprivacy.New(s.pool).PurgeOwnerArchives(ctx, contributorID)
+// erasure, and the account export copies made since the request for it
+// (B-BR-EXP-06). History rows stay for audit; only payload goes.
+func (s *Store) PurgeOwnerArchives(ctx context.Context, contributorID string) (purged int64, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := discardBoundExports(ctx, tx, contributorID); err != nil {
+			return err
+		}
+		purged, err = dbprivacy.New(tx).PurgeOwnerArchives(ctx, contributorID)
+		return err
+	})
+	return purged, err
 }
 
 // CompleteDeletionRequest moves a REQUESTED deletion intent to READY

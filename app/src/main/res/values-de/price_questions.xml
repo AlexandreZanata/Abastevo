@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">Erfasster Tankstellenpreis</string>
+    <string name="master_explore_mean_state">Durchschnitt je Bundesstaat</string>
+    <string name="master_explore_mean_city">Durchschnitt je Gemeinde</string>
+    <string name="master_explore_survey_note">ANP-Wochenerhebung · Standardpreise. Die Preise können sich seitdem geändert haben.</string>
+    <string name="master_explore_inspections">ANP-Kontrollen</string>
+    <string name="master_explore_quality">Kraftstoffanalysen</string>
+    <string name="master_explore_infractions">Gemeldete Verstöße</string>
+    <string name="master_explore_energy">Energie</string>
+    <string name="master_explore_current_ac">Wechselstrom (AC)</string>
+    <string name="master_explore_current_dc">Gleichstrom (DC)</string>
+    <string name="master_explore_charging_price">Ladepreis</string>
+    <string name="master_explore_charging_cost">Gesamtkosten des Ladens</string>
+    <string name="master_explore_charging_time">Ladezeit</string>
+    <string name="master_explore_session_fee">Gebühr je Ladevorgang</string>
+    <string name="master_explore_suggestion_high">Höchster erfasster Normalbenzinpreis</string>
+    <string name="master_explore_suggestion_state">Höchster Ethanol-Durchschnitt nach Bundesstaat</string>
+    <string name="master_explore_suggestion_low">Niedrigster erfasster S10-Dieselpreis</string>
+    <string name="master_explore_unsupported">Diese Anfrage wird nicht unterstützt. Vorschlag wählen.</string>
+</resources>

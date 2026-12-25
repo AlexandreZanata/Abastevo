@@ -45,8 +45,10 @@ host's own disk:
 
 - **Daily:** CronJob [`abastevo-daily-backup`](../../infra/k8s/staging/daily-backup-cronjob.yaml)
   runs at 02:37 America/Cuiaba, before the registry sync. It writes
-  `pg_dump -Fc` of the database (owner DSN) and a tar of the private media
-  hostPath into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
+  `pg_dump -Fc` of the database (owner DSN, without the account export documents
+  of `account_export_chunks`, which live 24 hours, once the live CronJob is
+  [up to date](#before-turning-the-account-export-on)) and a tar of the private media
+  hostPath, without the [help report attachments](#help-report-attachments), into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
   dump with `pg_restore --list` and the tar with `tar -t`, writes and verifies
   `SHA256SUMS`, and only then renames it to `daily-<ts>`. Retention runs only
   after a verified copy: newest 7 daily, then 4 Sunday copies, nothing past
@@ -65,6 +67,86 @@ Provisioning, once, as root on the host: `install -d -m 0700
 `PRIVATE_MEDIA_PATH` in a render file outside Git (mode 600), then render and
 apply only this manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
 run it once with `kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup <name>`.
+
+### Help report attachments
+
+Attachments of help reports leave after 30 days (B-BR-HELP-10), so no copy keeps
+them: the daily tar and the [follower](two-servers.md) leave out the storage
+prefixes `helpdesk/` and `helpdesk-q/`. After a restore or a change of the
+primary, a report keeps its text and its attachments answer "not found".
+
+### Before turning help reports on
+
+A release changes images, not manifests or scripts. The help reports ship off:
+until `ANPFUEL_HELPDESK_ENABLED=true`, every route answers 503 and nothing is
+received. After the release and its migration, on both servers, do these in
+order and set the switch last:
+
+1. Render and apply `daily-backup-cronjob.yaml`, as in the steps of the account
+   export below, keeping the follower's CronJob suspended.
+2. Render and apply `storage-configmap.yaml`, then restart
+   `deploy/abastevo-temp-storage`: the start script installs the one-day expiry
+   of `helpdesk-q/`.
+3. Install the new `replica.sh` and `sync.sh` ([two servers](two-servers.md)).
+   They leave the attachments behind, and remove those that an older script had
+   copied to the follower.
+4. Re-apply the [monitoring role](monitoring.md#scheduled-evaluator-staging) and
+   pin the evaluator to the released image.
+5. Holding the deploy agent's lock, as in
+   [enterprise activation](enterprise-activation.md), give API and worker the
+   storage's own address. The host edge takes 2 MB on the public storage path,
+   so without it no recording over 2 MB can be stored:
+
+   ```sh
+   kubectl -n abastevo-temp set env deployment/abastevo-temp-api -c '*' \
+     ANPFUEL_R2_INTERNAL_ENDPOINT=http://abastevo-temp-storage:9000
+   ```
+
+6. Turn the reports on, and record the switch in `api-deployment.yaml` and
+   `test-manifests.py`. `replica.sh settings` compares it between the servers:
+
+   ```sh
+   kubectl -n abastevo-temp set env deployment/abastevo-temp-api -c api \
+     ANPFUEL_HELPDESK_ENABLED=true
+   ```
+
+7. Smoke test from a phone, on the primary: report a problem with a picture and
+   a screen recording **larger than 5 MB**; both must become ready. Open them in
+   the app and on the computer page, answer from the panel, see the notice and
+   close the report. If the recording is refused or stays in processing, set the
+   switch back to `false` and read the worker's log.
+
+Turning the switch off stops every route and keeps the reports; retention goes
+on in the worker.
+
+### Before turning the account export on
+
+Both dump commands leave `account_export_chunks` out only in the files of this
+repository. A release changes images, not them. Before setting
+`ANPFUEL_ACCOUNT_EXPORT_ENABLED=true`, on both servers, as root, from a checkout
+of the released commit:
+
+1. Install the agent's adapter, under its lock:
+   `flock /var/lib/abastevo-deploy/agent.lock install -m 0644 infra/deploy/agent/runtime/k8s.sh /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh`
+2. Render `daily-backup-cronjob.yaml` alone
+   ([render](../../infra/k8s/staging/README.md#render-and-compare)) into
+   `daily-backup.yaml` and apply it. The manifest says `"suspend": false`, but
+   the CronJobs of a [follower](two-servers.md) stay suspended, so on the
+   follower change the rendered file first, then apply and check:
+
+   ```sh
+   sed -i 's/"suspend": false/"suspend": true/' daily-backup.yaml
+   kubectl apply -f daily-backup.yaml
+   kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o jsonpath='{.spec.suspend}'  # true
+   ```
+
+3. Check both; each must print a number above zero:
+   `kubectl -n abastevo-temp get cronjob abastevo-daily-backup -o yaml | grep -c account_export_chunks`
+   and
+   `grep -c account_export_chunks /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh`
+
+The dump flag works on a database without that table, so this can be done at
+any time.
 
 Restore a daily copy: `sha256sum --check SHA256SUMS` in its directory, then
 `pg_restore` `db.dump` into an isolated database first

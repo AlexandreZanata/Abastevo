@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"math/big"
+	"regexp"
 )
 
 // aliasAlphabet drops ambiguous glyphs (0/o, 1/i/l) so aliases read aloud.
@@ -75,6 +76,14 @@ func GenerateToken() (string, error) {
 	}
 	return hex.EncodeToString(b[:]), nil
 }
+
+// generatedAlias is the form GenerateAlias mints. A username has no dash, so a
+// login chosen as alias never has this form.
+var generatedAlias = regexp.MustCompile(`^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$`)
+
+// IsGeneratedAlias says whether an alias is an opaque one that may be shown as
+// a new signature, rather than a login the person chose.
+func IsGeneratedAlias(alias string) bool { return generatedAlias.MatchString(alias) }
 
 // GenerateAlias mints an opaque public alias like "k7q2-m9zx-42ab".
 func GenerateAlias() (string, error) {

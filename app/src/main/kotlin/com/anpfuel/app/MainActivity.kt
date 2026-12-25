@@ -68,11 +68,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         com.anpfuel.app.notification.NotificationOpenRequest.from(intent)
+        com.anpfuel.app.notification.HelpdeskOpenRequest.from(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) com.anpfuel.app.notification.NotificationOpenRequest.from(intent)
+        if (savedInstanceState == null) {
+            com.anpfuel.app.notification.NotificationOpenRequest.from(intent)
+            com.anpfuel.app.notification.HelpdeskOpenRequest.from(intent)
+        }
         // Resume and maintain short-lived tokens while the app is visible.
         // AuthFlow serializes rotations with logout; failures retain no live grant.
         lifecycleScope.launch {

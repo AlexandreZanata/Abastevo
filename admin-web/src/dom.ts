@@ -35,6 +35,14 @@ export function when(raw: string | null | undefined): string {
   return Number.isNaN(time) ? '—' : new Date(time).toLocaleString('pt-BR');
 }
 
+// The number of waiting items beside an area of the menu.
+export function menuCount(area: string, count: number): void {
+  const badge = node(`count-${area}`);
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+  add(badge, 'span', count === 1 ? ' pendência' : ' pendências', { class: 'portal-sr' });
+}
+
 // Facts without a value are left out.
 export function facts(parent: HTMLElement, rows: [label: string, value: string][]): void {
   const list = add(parent, 'dl', '', { class: 'admin-facts' });

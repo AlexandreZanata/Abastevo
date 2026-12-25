@@ -74,6 +74,7 @@ func (ManagementRecords) Check(_ context.Context, scope kernel.OrgScope, subject
 		app.SettingsManagePolicy(),
 		app.FindingSettingsReadPolicy(),
 		app.AuditReadPolicy(),
+		app.ReportSchedulePolicy(false), app.ReportSchedulePolicy(true), app.ReportScheduleStopPolicy(),
 		app.GroupManagePolicy(false), app.GroupManagePolicy(true):
 		if !own {
 			return nil

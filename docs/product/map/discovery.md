@@ -119,6 +119,23 @@ estimates of what the pump charges today.
 - Co-located services expose both service types without duplicate selectable
   pins or duplicated prices.
 
+### B-BR-MAP-OPEN-01 — The map opens where it was asked
+
+- Opening the map shows the stored or chosen city without any tap.
+- Before its first frame the engine answers with the view of an empty screen
+  (latitude 88.26, longitude 320). A camera outside Web Mercator (latitude
+  beyond 85.06 or longitude beyond 180) is never believed, applied or stored.
+  Cameras stored by versions that could believe it are not read.
+- Without the server, the camera of a chosen city comes from its saved
+  stations; stations of other cities do not frame it.
+- While it starts, the engine also reports views on the way to the asked one.
+  A camera is owed until the engine is seen showing it: meanwhile the engine's
+  report is neither believed nor stored, and the camera is sent again for up to
+  eight seconds. A touch on the map, a station, a route or a map that follows
+  the person ends the debt.
+- Tests: `MapOpensWhereAskedTest`, `CameraKeeperTest` and
+  `MapDiscoveryViewModelTest`.
+
 ### B-BR-MAP-FOCUS-01 — Focused station
 
 - A tapped fuel or charging station becomes the focused station. The map
@@ -147,6 +164,57 @@ estimates of what the pump charges today.
   the station is picked again. A price is never drawn anywhere but on its pin.
 - Tests: `PinProjectionTest` (drag, fling, pinch, rotation, double tap, slow
   engine, refusals) and `StationSelectionTest` (placement and clipping).
+
+### B-BR-MAP-MISSION-01 — Mission markers
+
+The missions map (`MissionsMapScreen`) is a layer over the map of the app, not
+another engine. It exists only while the Abastevo Coins program answers.
+
+- The engine draws only the pins of its symbol atlas, so the app draws the coin
+  markers over it, and the engine leaves the marked stations out of its own pins.
+  A marker is where its station is on the map, or it is hidden.
+- The markers are there only while the map rests. The engine reports a camera
+  before it drew it, so a marker that follows a movement runs ahead of the map.
+  Every touch of the map, a mission chosen in the list, every other camera
+  command, the first position of the phone and every move that nobody asked for
+  hide them until the map is measured again. When the app itself makes the map
+  jump (a chosen mission, the recenter button, the first position), the markers
+  leave first and the map goes three frames later.
+- `MarkerTracker` measures it, because the engine offers no projection. Once no
+  finger is down and the camera rested for 250 ms, the app scrolls the map by a
+  few pixels (4 at street level, about 30 at the closest zoom), the other way and
+  back to where it was. How far the engine's centre went tells scale and rotation.
+  The last two answers must agree within 0.05 pixel, which no other movement does;
+  otherwise it tries again, with other steps and after a longer rest. An engine
+  that gives no answer is asked about every 20 seconds.
+- A finger on a marker belongs to the marker, so after a gesture of two fingers
+  the map may never hear the last one leave. Two seconds after the first one left,
+  without another touch, the map counts as free.
+- Limits. The markers come back about 0.5 seconds after the map rests, and later
+  on a phone that draws slowly. A map that never rests has none. The engine
+  reports no move below 0.00001 degree, so a marker may be 1 metre off. When the
+  engine stops drawing for more than 100 ms just as a measure ends, the map is
+  still one step of it away. Measuring ends the engine's following of the position.
+- Choosing a mission in the list wins over the first position after a tap on the
+  recenter button. A centring that the engine dropped is asked again, up to three
+  times, unless the person moved the map.
+- While the markers cannot be placed for 1.2 seconds, as in a long drag, the
+  engine shows its own pins, the selected mission as the focused one. After
+  5 seconds a button centres the mission again.
+- "Rota" opens the route above this screen, so Back returns to the same mission.
+- Selecting a mission centres it once in the free map. A city that finishes
+  loading does not move the camera away from it.
+- The list in the sheet holds every mission; the markers add nothing to it for a
+  screen reader. A mission without a point says so and has no marker, no
+  distance and no route.
+- Opening it never asks for the location. Without a permission the missions are
+  those of the chosen city, without a distance.
+- Leaving it gives the map back with all pins and nothing selected. The camera
+  then goes to a city that was chosen meanwhile, except when the person leaves
+  with a route.
+- Tests: `MarkerTrackerTest` (each gesture and command on a simulated engine that
+  is late, drops commands or takes them in another order) and
+  `MissionsMapViewModelTest`.
 
 ### B-BR-MAP-OVERLAY-01 — No redraw flash
 

@@ -119,6 +119,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
   'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
+  'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
   'team.state': 'A situação mudou. Atualize a página e confira.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
@@ -274,6 +275,14 @@ export class AdminApi {
 
   async getAccount(accountId: string): Promise<AccountDetail> {
     return this.request<AccountDetail>('GET', `/v1/admin/accounts/${encodeURIComponent(accountId)}`);
+  }
+
+  async resetPublicName(accountId: string, reason: string): Promise<{ account_id: string; alias: string }> {
+    return this.request<{ account_id: string; alias: string }>(
+      'POST',
+      `/v1/admin/accounts/${encodeURIComponent(accountId)}/public-name/reset`,
+      { body: { reason } },
+    );
   }
 
   async createGrant(accountId: string, input: CreateGrantInput): Promise<GrantResult> {
@@ -1001,6 +1010,10 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'station-claim.own-request': 'Você não pode decidir o seu próprio pedido.',
   'station-claim.representation-state': 'A situação da representação mudou. Atualize a lista.',
   'station-claim.document-unavailable': 'O documento não pôde ser lido com segurança. Tente mais tarde.',
+  'coins.closed': 'Esta visita já foi decidida ou encerrada. Veja a situação atual.',
+  'coins.review-not-ready': 'Esta visita não pode mais ser aprovada: a foto venceu ou a análise já terminou.',
+  'coins.own-visit': 'Você não pode decidir sobre a conta ligada a você. Peça a outra pessoa da equipe.',
+  'coins.photo-unavailable': 'A foto não pôde ser lida com segurança. Tente mais tarde.',
   'organization.conflict': 'A empresa mudou depois que a lista foi aberta. Confira a situação atual na lista e tente de novo.',
   'organization.invalid': 'Dados inválidos. Revise o motivo.',
   'organization.not-found': 'A empresa não está mais nesta situação. Atualize a lista.',
@@ -1009,6 +1022,11 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'support.conflict': 'Este pedido mudou de situação. Confirme com a empresa e consulte de novo.',
   'support.invalid': 'O pedido não corresponde ao acesso permitido.',
   'support.unavailable': 'Suporte indisponível. Nenhum dado da empresa foi liberado.',
+  'helpdesk.invalid': 'Entrada inválida. Revise o texto e o motivo.',
+  'helpdesk.not-found': 'Chamado ou anexo indisponível. Atualize a lista.',
+  'helpdesk.conflict': 'O chamado mudou e não aceita mais esta ação. Confira a situação atual.',
+  'helpdesk.too-large': 'Texto grande demais.',
+  'helpdesk.unavailable': 'Serviço indisponível. Tente mais tarde.',
 };
 
 export function extraErrorMessage(code: string): string | null {

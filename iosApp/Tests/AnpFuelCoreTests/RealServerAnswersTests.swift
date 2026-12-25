@@ -25,6 +25,7 @@ final class RealServerAnswersTests: XCTestCase {
         for (placeholder, value) in [
             "<generated_at>": generatedAt, "<fetched_at>": generatedAt, "<policy_version>": "mex-exploration-v1",
             "<next_cursor>": cursor, "<trace_id>": String(repeating: "0", count: 32),
+            "<month>": "2026-01", "<week_starts_at>": "2026-01-19T03:00:00Z", "<week_ends_at>": "2026-01-26T03:00:00Z",
         ] {
             text = text.replacingOccurrences(of: placeholder, with: value)
         }
@@ -98,6 +99,17 @@ final class RealServerAnswersTests: XCTestCase {
         )
         XCTAssertEqual(areas.areas.first?.state, .MT)
         XCTAssertEqual(areas.areas.first?.meanMilliBrl, 6190)
+    }
+
+    func testTheLatestSurveyOfACityForThePriceRadar() throws {
+        var question = URLComponents()
+        question.path = ExploreRanking.path
+        question.queryItems = RadarSurvey.query(city: city, fuel: .gasolineRegular)
+        let survey = try RadarSurvey(data: answer(XCTUnwrap(question.string)), city: city, fuel: .gasolineRegular)
+        XCTAssertEqual(survey.week, AnpSurveyWeekRef(startIso: "2026-01-11", endIso: "2026-01-17"))
+        XCTAssertEqual(survey.stationsWithPrice, 2)
+        XCTAssertEqual(survey.stations.map(\.name), ["Posto Beta", "Posto Alfa"])
+        XCTAssertEqual(survey.stations.map(\.amountMilli), [6090, 6290])
     }
 
     func testCommunitySummaryAndFeedOfACityWithoutPrices() throws {

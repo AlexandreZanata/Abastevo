@@ -142,7 +142,8 @@ func TestAdminGrant_ENT07_RevokeThenCheckDenies(t *testing.T) {
 
 // TestAdminGrant_ENT10_UnconfiguredPaymentsOnlyAdminUnlocks keeps the pre-A2
 // payment gate: with payment ports unconfigured a verified Play row unlocks
-// nothing, while an admin grant still does (ENT-10).
+// nothing, while an admin grant and the time that the server itself verified,
+// from ads or coins (B-BR-COIN-16), still do (ENT-10).
 func TestAdminGrant_ENT10_UnconfiguredPaymentsOnlyAdminUnlocks(t *testing.T) {
 	pool := freshDB(t)
 	store := NewStore(pool)
@@ -159,14 +160,24 @@ func TestAdminGrant_ENT10_UnconfiguredPaymentsOnlyAdminUnlocks(t *testing.T) {
 		newid(t), granted.AccountID); err != nil {
 		t.Fatal(err)
 	}
-	check := func(owner string, adminOnly bool) error {
+	coins, ads, ended := seedOwner(t, pool), seedOwner(t, pool), seedOwner(t, pool)
+	if _, err := extendCoins(store, coins.AccountID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := extendCoins(store, ended.AccountID, time.Now().Add(-coinWeek)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO premium_ad_balances(account_id,valid_until,updated_at) VALUES($1,clock_timestamp()+interval '1 hour',clock_timestamp())`, ads.AccountID); err != nil {
+		t.Fatal(err)
+	}
+	check := func(owner string, unconfigured bool) error {
 		tx, err := pool.Begin(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer tx.Rollback(ctx)
-		if adminOnly {
-			return store.RequireAdminCapability(ctx, tx, owner, "cloud.sync")
+		if unconfigured {
+			return store.RequireOwnGrant(ctx, tx, owner, "cloud.sync")
 		}
 		return store.RequireCapability(ctx, tx, owner, "cloud.sync")
 	}
@@ -178,5 +189,15 @@ func TestAdminGrant_ENT10_UnconfiguredPaymentsOnlyAdminUnlocks(t *testing.T) {
 	}
 	if err := check(granted.AccountID, true); err != nil {
 		t.Fatalf("unconfigured payments deny the admin grant: %v", err)
+	}
+	for name, owner := range map[string]string{"coins": coins.AccountID, "ads": ads.AccountID} {
+		for _, unconfigured := range []bool{false, true} {
+			if err := check(owner, unconfigured); err != nil {
+				t.Fatalf("time from %s, unconfigured %t: %v", name, unconfigured, err)
+			}
+		}
+	}
+	if err := check(ended.AccountID, true); !errors.Is(err, subdomain.ErrDenied) {
+		t.Fatalf("coin time that ended: %v", err)
 	}
 }

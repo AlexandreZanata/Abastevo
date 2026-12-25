@@ -31,7 +31,7 @@ sealed interface CityFollowOutcome {
  * B-BR-LOC-01..03 — a driver who travels from city to city gets the city they
  * are in without picking it. The fix goes only to the anonymous nearby read
  * (no third-party geocoder, nothing persisted); the city is the municipality
- * of the nearest station, looked up in the local IBGE catalog.
+ * the nearest stations name, looked up in the local IBGE catalog.
  */
 class FollowDeviceCityUseCase(
     private val nearbyStations: GetNearbyServerStationsUseCase,

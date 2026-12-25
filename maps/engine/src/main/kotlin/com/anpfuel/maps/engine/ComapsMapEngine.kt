@@ -5,12 +5,14 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import app.organicmaps.sdk.util.Config
 import app.organicmaps.sdk.Framework
+import app.organicmaps.sdk.Map as NativeMap
 import app.organicmaps.sdk.MapViewHelper
 import app.organicmaps.sdk.OrganicMaps
 import app.organicmaps.sdk.PlacePageActivationListener
@@ -95,10 +97,17 @@ class ComapsMapEngine(
     private var lastOverlayMarkers: List<MapOverlayMarker> = emptyList()
     private var highlightListener: DataChangedListener? = null
     private var firstFixListener: LocationListener? = null
+    private var firstFixCenters = false
     private val readyCallbacks = MapReadyCallbacks()
     private var searchGeneration = 0L
     @Volatile
     private var lastViewport: MapCamera? = null
+    private val cameraKeeper = CameraKeeper(
+        send = ::sendCamera,
+        shown = ::shownCamera,
+        later = { delayMillis, run -> Handler(Looper.getMainLooper()).postDelayed({ run() }, delayMillis) },
+        follows = ::followsPerson,
+    )
     private var lastReadyRequest: NativeRouteRequest? = null
     private var guidanceRequest: NativeRouteRequest? = null
     private var guiding = false
@@ -173,9 +182,7 @@ class ComapsMapEngine(
             lastViewport?.let { vp ->
                 if (initialized) {
                     cameraEpoch++
-                    Framework.nativeZoomToPoint(vp.latitude, vp.longitude, vp.zoom, false)
-                    Framework.nativeSetViewportCenter(vp.latitude, vp.longitude, vp.zoom)
-                    Framework.nativeSetSearchViewport(vp.latitude, vp.longitude, vp.zoom)
+                    cameraKeeper.ask(vp)
                 }
             }
         }, {
@@ -183,6 +190,7 @@ class ComapsMapEngine(
             stationFrame?.let(::applyStationFrame)
         }).also { view ->
             view.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) cameraKeeper.release()
                 surfaceTouchObserver?.let { observer -> event.toSurfaceTouch()?.let(observer) }
                 false
             }
@@ -191,12 +199,18 @@ class ComapsMapEngine(
 
     override fun liveView(): MapLiveView? {
         val center = liveScreenCenter() ?: return null
-        val scale = try {
-            Framework.nativeGetDrawScale()
+        return try {
+            val mode = LocationState.getMode()
+            MapLiveView(
+                center,
+                Framework.nativeGetDrawScale(),
+                cameraEpoch,
+                follows = mode == LocationState.FOLLOW || mode == LocationState.FOLLOW_AND_ROTATE,
+                waits = mode == LocationState.PENDING_POSITION,
+            )
         } catch (_: Exception) {
-            return null
+            null
         }
-        return MapLiveView(center, scale, cameraEpoch)
     }
 
     override fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?) {
@@ -207,19 +221,35 @@ class ComapsMapEngine(
 
 
     override fun setViewport(latitude: Double, longitude: Double, zoom: Int) {
-        if (guiding) return
+        if (guiding || !MapCenter(latitude, longitude).isOnMap) return
         val clampedZoom = zoom.coerceIn(1, 20)
-        lastViewport = MapCamera(latitude, longitude, clampedZoom)
+        val camera = MapCamera(latitude, longitude, clampedZoom)
+        lastViewport = camera
         cameraEpoch++
-        if (initialized) {
-            Framework.nativeZoomToPoint(latitude, longitude, clampedZoom, false)
-            Framework.nativeSetViewportCenter(latitude, longitude, clampedZoom)
-            Framework.nativeSetSearchViewport(latitude, longitude, clampedZoom)
-        }
+        if (initialized) cameraKeeper.ask(camera)
+    }
+
+    private fun followsPerson(): Boolean {
+        val mode = runCatching { LocationState.getMode() }.getOrNull()
+        return mode == LocationState.FOLLOW || mode == LocationState.FOLLOW_AND_ROTATE
+    }
+
+    private fun sendCamera(camera: MapCamera) {
+        if (!initialized || guiding) return
+        Framework.nativeZoomToPoint(camera.latitude, camera.longitude, camera.zoom, false)
+        Framework.nativeSetViewportCenter(camera.latitude, camera.longitude, camera.zoom)
+        Framework.nativeSetSearchViewport(camera.latitude, camera.longitude, camera.zoom)
+    }
+
+    private fun shownCamera(): MapCamera? {
+        val center = liveScreenCenter() ?: return null
+        val scale = runCatching { Framework.nativeGetDrawScale() }.getOrDefault(0)
+        return MapCamera(center.latitude, center.longitude, scale)
     }
 
     override fun focusStation(latitude: Double, longitude: Double) {
         if (!initialized || guiding || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+        cameraKeeper.release()
         Framework.nativeStopLocationFollow()
         Framework.nativeZoomToPoint(latitude, longitude, KEEP_STATION_ZOOM, false)
     }
@@ -232,13 +262,24 @@ class ComapsMapEngine(
         if (initialized && renderingReady) applyStationFrame(frame)
     }
 
+    override fun scrollDown(pixels: Double) {
+        if (guiding || !initialized || !renderingReady) return
+        cameraKeeper.release()
+        NativeMap.onScroll(0.0, pixels)
+        // A scroll that arrives as the render thread goes to sleep waits there; a message always wakes it.
+        Framework.nativeStopLocationFollow()
+    }
+
     private fun applyStationFrame(frame: StationViewport) {
         if (guiding) return
+        // A station chosen after the recenter tap keeps the camera; the late first fix only shows where the person is.
+        if (frame.center != null) firstFixCenters = false
         val rect = frame.bounds
         Framework.nativeSetVisibleRect(rect.left, rect.top, rect.right, rect.bottom)
         // CoMaps matches the requested point to the visible rectangle's
         // center, including when the surface is rotated. Never fit the pins.
         frame.center?.let {
+            cameraKeeper.release()
             Framework.nativeStopLocationFollow()
             Framework.nativeZoomToPoint(it.latitude, it.longitude, frame.zoom, false)
         }
@@ -246,56 +287,25 @@ class ComapsMapEngine(
 
     private fun liveScreenCenter(): MapCenter? {
         if (!initialized) return null
-        val screenCenter = try {
-            Framework.nativeGetScreenRectCenter()
-        } catch (_: Exception) {
-            null
-        }
-        if (
-            screenCenter != null &&
-            screenCenter.size == 2 &&
-            !screenCenter[0].isNaN() &&
-            !screenCenter[1].isNaN() &&
-            (kotlin.math.abs(screenCenter[0]) > 1e-6 || kotlin.math.abs(screenCenter[1]) > 1e-6)
-        ) {
-            return MapCenter(screenCenter[0], screenCenter[1])
-        }
-        return null
+        return readableCenter(runCatching { Framework.nativeGetScreenRectCenter() }.getOrNull())
     }
 
     override fun currentCenter(): MapCenter? {
         if (!initialized) return null
-        liveScreenCenter()?.let { return it }
-        val parsed = try {
-            Framework.nativeGetParsedCenterLatLon()
-        } catch (_: Exception) {
-            null
-        }
-        if (
-            parsed != null &&
-            parsed.size == 2 &&
-            !parsed[0].isNaN() &&
-            !parsed[1].isNaN() &&
-            (kotlin.math.abs(parsed[0]) > 1e-6 || kotlin.math.abs(parsed[1]) > 1e-6)
-        ) {
-            return MapCenter(parsed[0], parsed[1])
-        }
-        return lastViewport?.let { MapCenter(it.latitude, it.longitude) }
+        cameraKeeper.pending?.let { return MapCenter(it.latitude, it.longitude) }
+        return liveScreenCenter()
+            ?: readableCenter(runCatching { Framework.nativeGetParsedCenterLatLon() }.getOrNull())
+            ?: lastViewport?.let { MapCenter(it.latitude, it.longitude) }
     }
 
     override fun currentCamera(): MapCamera? {
         if (!initialized) return null
-        val live = liveScreenCenter()
-        if (live != null) {
-            val scale = try {
-                Framework.nativeGetDrawScale()
-            } catch (_: Exception) {
-                0
-            }
-            val zoom = if (scale in 1..20) scale else (lastViewport?.zoom ?: 13)
-            return MapCamera(live.latitude, live.longitude, zoom).also { lastViewport = it }
+        val shown = shownCamera()?.let {
+            if (it.zoom in 1..20) it else it.copy(zoom = lastViewport?.zoom ?: 13)
         }
-        return lastViewport ?: currentCenter()?.let { MapCamera(it.latitude, it.longitude, 13) }
+        // While a camera is owed, the engine's report is neither believed nor kept.
+        val believed = cameraKeeper.believe(shown)?.also { lastViewport = it }
+        return believed ?: lastViewport ?: currentCenter()?.let { MapCamera(it.latitude, it.longitude, 13) }
     }
 
     override fun lastMapLocation(): Location? =
@@ -304,8 +314,25 @@ class ComapsMapEngine(
     override fun recenter(): Boolean {
         if (!initialized) return false
         val position = organicMaps?.locationHelper?.myPosition ?: return false
-        setViewport(position.lat, position.lon, 15)
+        firstFixCenters = true
+        showPerson(position.lat, position.lon)
         return true
+    }
+
+    /**
+     * Goes to where the person is, unless a station was chosen meanwhile. The new
+     * epoch takes the markers that the app draws off the screen
+     * (B-BR-MAP-MISSION-01); the map jumps after they left.
+     */
+    private fun showPerson(latitude: Double, longitude: Double) {
+        cameraEpoch++
+        afterFrames(if (surfaceTouchObserver == null) 0 else MARKERS_LEAVE_FRAMES) {
+            if (firstFixCenters) setViewport(latitude, longitude, 15)
+        }
+    }
+
+    private fun afterFrames(frames: Int, run: () -> Unit) {
+        if (frames == 0) run() else Choreographer.getInstance().postFrameCallback { afterFrames(frames - 1, run) }
     }
 
     override fun startMyLocation(onFix: (MapCenter) -> Unit): Boolean {
@@ -323,11 +350,12 @@ class ComapsMapEngine(
                     override fun onLocationUpdated(location: Location) {
                         helper.removeListener(this)
                         if (firstFixListener === this) firstFixListener = null
-                        setViewport(location.latitude, location.longitude, 15)
+                        if (firstFixCenters) showPerson(location.latitude, location.longitude)
                         onFix(MapCenter(location.latitude, location.longitude))
                     }
                 }
                 firstFixListener = listener
+                firstFixCenters = true
                 helper.addListener(listener)
                 if (!helper.isActive) helper.start()
             } catch (_: SecurityException) {
@@ -496,6 +524,7 @@ class ComapsMapEngine(
     override fun buildRoute(request: NativeRouteRequest, onResult: (NativeRouteResult) -> Unit): Boolean {
         if (guiding) return false
         lastReadyRequest = null
+        cameraKeeper.release()
         val accepted = routePlanner.buildRoute(request) { result ->
             lastReadyRequest = request.takeIf { result is NativeRouteResult.Ready }
             onResult(result)
@@ -510,6 +539,7 @@ class ComapsMapEngine(
         if (!initialized || !renderingReady || guiding || !Framework.nativeIsRouteBuilt()) return false
         val ready = lastReadyRequest ?: return false
         if (!GuidancePolicy.sameRoute(ready, request)) return false
+        cameraKeeper.release()
         return try {
             stopMyLocation()
             // Never record a trace while guiding; the service owns no saved track.
@@ -1000,6 +1030,7 @@ class ComapsMapEngine(
     @Synchronized
     override fun release() {
         readyCallbacks.invalidate()
+        cameraKeeper.release()
         organicMaps?.locationHelper?.stop()
         overlayGeneration++
         cancelSearch()

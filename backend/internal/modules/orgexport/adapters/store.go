@@ -36,7 +36,7 @@ const RequestedAction = "rpt.export.requested"
 // AuditDefinitions registers the request event and the EXPORT_FILE part of
 // the sensitive-access vocabulary.
 func AuditDefinitions() []audit.Definition {
-	return append([]audit.Definition{{Action: RequestedAction, TargetType: TargetType}}, audit.AccessDefinitions(audit.ExportFile)...)
+	return append([]audit.Definition{{Action: RequestedAction, TargetType: TargetType}, {Action: ScheduledAction, TargetType: TargetType}}, audit.AccessDefinitions(audit.ExportFile)...)
 }
 
 // Store is the export repository and worker store.

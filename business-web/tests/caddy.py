@@ -267,6 +267,26 @@ def run():
             (portal / "consultar/index.html").unlink()
             assert request(f"/{old_search}/indice.json")[0] == 404, "A withdrawn portal still serves search files"
             print("PASS: Caddy earlier hashed assets and search files, without withdrawn records")
+            # A server that never published a portal, such as the second one after
+            # the loss of the first: "try again soon", because a 404 tells search
+            # engines to drop the page and the CDN to replace its good copy.
+            for item in portal.iterdir():
+                shutil.rmtree(item) if item.is_dir() else item.unlink()
+            generated = ["/consultar/", "/precos/", "/postos/x/", "/forum/", "/fiscalizacao/", "/sitemap-portal.xml",
+                         f"/{old_search}/indice.json", *portal_pages]
+            for route in generated:
+                code, headers, raw = request(route)
+                assert code == 503 and headers["Retry-After"] == "300", f"{route}: {code}"
+                assert headers["Cache-Control"] == "no-store" and not headers.get(edge_ttl), f"{route} could be stored"
+                assert headers["Content-Security-Policy"] and "alguns minutos" in raw.decode(), route
+            for route, expected in (("/", 200), ("/robots.txt", 200), ("/sitemap.xml", 200), ("/revendas/", 200), ("/empresas/entrar/", 200),
+                                    ("/assets/styles.0a1b2c3d.css", 200), ("/precos", 308), ("/missing/", 404), ("/dados/mapa/x", 404)):
+                assert request(route)[0] == expected, f"{route} depends on the portal"
+            # A withdrawal leaves the publisher's state behind and must win: gone.
+            subprocess.run(["docker", "exec", name, "touch", "/srv/portal/state.json"], check=True)
+            for route in generated:
+                assert request(route)[0] == 404, f"{route} is withdrawn, not late"
+            print("PASS: Caddy asks for a new visit while no portal was published yet, and not after a withdrawal")
             print("PASS: Caddy localized portal routing and canonical redirects")
             print("PASS: Caddy company entry, canonical deep links, private cache/conditional rules without validators, fingerprinted-only immutable assets, revalidated licences, real 404s, public/admin separation, official-origin indexing with private noindex")
         finally:

@@ -119,11 +119,11 @@ final class ContributionFlowTests: XCTestCase {
     // MARK: Result
 
     private func item(
-        _ id: String, _ status: CommunityItemStatus, attempts: Int = 0, state: String? = nil, code: String? = nil
+        _ id: String, _ status: CommunityItemStatus, attempts: Int = 0, receipt: String? = nil, state: String? = nil, code: String? = nil
     ) -> CommunityOutboxItem {
         CommunityOutboxItem(
             id: id, kind: .priceObservation, ownerScope: "device", origin: "https://api.example", createdAtMillis: 1,
-            status: status, attempts: attempts, serverState: state, lastCode: code
+            status: status, attempts: attempts, receiptId: receipt, serverState: state, lastCode: code
         )
     }
 
@@ -152,6 +152,44 @@ final class ContributionFlowTests: XCTestCase {
         let partial = [item("a", .accepted, state: "RECEIVED"), item("b", .expired, code: "contribution.photo-expired")]
         XCTAssertEqual(ContributionOutcome.resolve(["a", "b"], in: partial), .partial(sent: 1, advice: .photoExpired))
         XCTAssertEqual(ContributionOutcome.resolve(["b"], in: partial), .partial(sent: 0, advice: .photoExpired))
+    }
+
+    /// B-BR-COIN-08: the first validated price of a receipt makes the visit.
+    @MainActor
+    func testOneValidatedPriceIsEnoughAndAWaitingOneIsAskedOnce() async {
+        var server: [String: String] = [:]
+        var asked: [String] = []
+        func isConfirmed(_ ids: [String], _ items: [CommunityOutboxItem]) async -> Bool {
+            asked = []
+            return await ContributionValidation.isConfirmed(ids, in: items) { receipt in
+                asked.append(receipt)
+                guard let state = server[receipt] else { throw URLError(.notConnectedToInternet) }
+                return state
+            }
+        }
+        let a = item("a", .accepted, receipt: "ra", state: "RECEIVED"), b = item("b", .accepted, receipt: "rb", state: "VALIDATING")
+        server = ["ra": "VALIDATED", "rb": "VALIDATED"]
+        var answer = await isConfirmed(["a", "b"], [b, a])
+        XCTAssertTrue(answer)
+        XCTAssertEqual(asked, ["ra"])
+        answer = await isConfirmed(["a"], [item("a", .accepted, receipt: "ra", state: "VALIDATED")])
+        XCTAssertTrue(answer)
+        XCTAssertEqual(asked, [], "the phone knows it already")
+
+        server = ["ra": "VALIDATING", "rb": "VALIDATED"]
+        answer = await isConfirmed(["a", "b"], [a, b])
+        XCTAssertFalse(answer, "the prices of one photo are decided together")
+        XCTAssertEqual(asked, ["ra"])
+        server["ra"] = "REJECTED"
+        answer = await isConfirmed(["a", "b"], [a, b])
+        XCTAssertTrue(answer, "a refused price leaves the word to the next")
+        server["ra"] = nil
+        answer = await isConfirmed(["a", "b"], [a, b])
+        XCTAssertFalse(answer, "a failure is no validation")
+
+        answer = await isConfirmed(["x", "y", "z"], [item("x", .pending), item("y", .refused)])
+        XCTAssertFalse(answer)
+        XCTAssertEqual(asked, [])
     }
 
     func testRefusalsGiveAdviceAndHideTheirCode() {

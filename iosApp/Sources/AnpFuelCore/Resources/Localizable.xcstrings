@@ -3506,49 +3506,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a valid station ID"
+            "value": "Choose the station again."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informe um ID de posto válido"
+            "value": "Escolha o posto de novo."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingrese un ID de estación válido"
+            "value": "Elige la estación de nuevo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geben Sie eine gültige Tankstellen-ID ein"
+            "value": "Wählen Sie die Tankstelle erneut."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saisissez un ID de station valide"
+            "value": "Choisissez à nouveau la station."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "有効なスタンドIDを入力してください"
+            "value": "給油所をもう一度選んでください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Введите корректный ID станции"
+            "value": "Выберите АЗС ещё раз."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入有效的油站ID"
+            "value": "请重新选择加油站。"
           }
         }
       }

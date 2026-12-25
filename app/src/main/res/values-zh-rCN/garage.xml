@@ -1,6 +1,7 @@
 <resources>
     <string name="garage_name">所有车辆的月度报告</string>
-    <string name="garage_action">高级月报 (CSV)</string>
+    <string name="garage_action">高级月报</string>
+    <string name="garage_sheet">所有车辆的表格 (CSV)</string>
     <string name="garage_hint">包含所选月份所有车辆的支出和可用能耗数据。分享前请检查。</string>
     <string name="garage_unavailable">请检查高级版和网络。本月需有记录。</string>
 </resources>

@@ -20,6 +20,9 @@ func StationDisplayName(legalName, tradeName, cnpj, correction string) string {
 	return trade
 }
 
+// UnnamedStation is what a station is called while no source has named it.
+func UnnamedStation(cnpj string) string { return "Posto " + cnpj }
+
 func usableTradeName(trade, legal, cnpj string) bool {
 	alphanumeric := func(value string) string {
 		return strings.Map(func(r rune) rune {

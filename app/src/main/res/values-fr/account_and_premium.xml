@@ -6,7 +6,7 @@
     <string name="premium_vehicle_benefit_detail">Suivez les dépenses de carburant de chaque véhicule séparément. Le premier est gratuit.</string>
     <string name="premium_vehicle_benefit_short">Le premier véhicule est gratuit.</string>
     <string name="premium_benefit_alerts_title">Alertes de prix</string>
-    <string name="premium_benefit_alerts_detail">Recevez des alertes sur le prix du carburant.</string>
+    <string name="premium_benefit_alerts_detail">Prix cible pour vos stations enregistrées.</string>
     <string name="premium_benefit_report_title">Rapport mensuel</string>
     <string name="premium_benefit_report_detail">Consultez les dépenses de tous vos véhicules.</string>
     <string name="premium_plan_price_suffix_week">/sem.</string>

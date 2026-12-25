@@ -131,7 +131,9 @@ from the same file. The table shows the pt-BR paths as the family reference.
 | `cidade` | `/precos/{uf}/{city-slug}/` |
 | `combustivel-estado` | `/precos/{fuel-slug}/{uf}/` |
 | `combustivel-cidade` | `/precos/{fuel-slug}/{uf}/{city-slug}/` |
+| `historico` | `/precos/{fuel-slug}/historico/`, `/precos/{fuel-slug}/historico/{uf}/` |
 | `paridade` | `/precos/etanol-ou-gasolina/` |
+| `boletim` | `/precos/boletim-gasolina/`, `/precos/boletim-gasolina/{date}/` |
 | `posto` | `/postos/…` |
 | `forum` | `/forum/…` |
 | `fiscalizacao` | `/fiscalizacao/…` |
@@ -148,7 +150,8 @@ from the same file. The table shows the pt-BR paths as the family reference.
   canonical fuel vocabulary.
 - The report groups en and es national, state, fuel, fuel-by-state and supported
   city price paths with the matching pt-BR families. Station, forum, enforcement,
-  search, fuel-by-city and ethanol-to-gasoline ratio pages are available in pt-BR.
+  search, fuel-by-city, price history, gasoline bulletin and ethanol-to-gasoline
+  ratio pages are available in pt-BR.
 - The locale registry holds no translated page slugs. Under a locale prefix, a
   single slug that no other rule matches (such as `/en/about/`) is the
   registry's `page` kind and counts as `institucional`.

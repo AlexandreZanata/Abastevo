@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Abastevo Coins (docs/product/community/coins.md). The rules text belongs to CoinsPolicyV1.TERMS_VERSION. -->
+<resources>
+
+    <!-- Header, Comunidade tab -->
+    <string name="coins_pill_join">Mitmachen</string>
+    <string name="coins_pill_open">%1$s. Abastevo Coins öffnen</string>
+    <string name="coins_pill_join_description">Bei Abastevo Coins mitmachen</string>
+    <string name="coins_mission_nearest">Nächste Mission</string>
+    <string name="coins_mission_in_city">Mission in %1$s</string>
+    <string name="coins_distance_from_here">%1$s entfernt</string>
+    <plurals name="coins_days_without_price">
+        <item quantity="one">seit %d Tag ohne Preis</item>
+        <item quantity="other">seit %d Tagen ohne Preis</item>
+    </plurals>
+    <string name="coins_never_priced">noch nie ein Preis</string>
+    <string name="coins_missions_title">Tankstellen mit Münzen</string>
+    <string name="coins_missions_map">Missionen auf der Karte ansehen</string>
+    <plurals name="coins_worth">
+        <item quantity="one">bringt %d Münze</item>
+        <item quantity="other">bringt %d Münzen</item>
+    </plurals>
+    <plurals name="coins_room_open">
+        <item quantity="one">Heute kannst du noch an %d Tankstelle verdienen.</item>
+        <item quantity="other">Heute kannst du noch an %d Tankstellen verdienen.</item>
+    </plurals>
+    <string name="coins_room_day_full">Dein Limit für heute ist erreicht. Morgen geht es weiter.</string>
+    <string name="coins_room_week_full">Dein Münzlimit für diese Woche ist erreicht.</string>
+    <string name="coins_room_suspended">Dein Verdienst ist gesperrt.</string>
+    <string name="coins_room_join">Mach mit und verdiene Münzen für diese Besuche.</string>
+    <plurals name="coins_balance">
+        <item quantity="one">%,d Münze</item>
+        <item quantity="other">%,d Münzen</item>
+    </plurals>
+    <string name="coins_premium_with">Premium ab %1$d</string>
+    <string name="coins_can_exchange">Einlösbar</string>
+    <string name="coins_tile_join">Münzen verdienen</string>
+    <string name="coins_tile_join_hint">%1$d bringen Premium</string>
+    <string name="coins_place">Platz %1$d</string>
+    <plurals name="coins_visits_in_month">
+        <item quantity="one">%1$d Besuch im %2$s</item>
+        <item quantity="other">%1$d Besuche im %2$s</item>
+    </plurals>
+    <string name="coins_ranking_tile">Rangliste</string>
+    <string name="coins_ranking_tile_hint">Fahrer deiner Stadt</string>
+    <string name="coins_guardian_of">Wächter von %1$s</string>
+    <string name="coins_station_guardian">Wächter der Tankstelle</string>
+    <plurals name="coins_guardian_days">
+        <item quantity="one">%d Besuchstag in 30 Tagen</item>
+        <item quantity="other">%d Besuchstage in 30 Tagen</item>
+    </plurals>
+    <string name="coins_open_station">Tankstelle öffnen</string>
+
+    <!-- Wallet -->
+    <string name="coins_balance_label">Dein Guthaben</string>
+    <string name="coins_pending">%1$s werden in bis zu 48 Std. frei, wenn anerkannt</string>
+    <plurals name="coins_premium_days">
+        <item quantity="one">%d Tag Premium</item>
+        <item quantity="other">%d Tage Premium</item>
+    </plurals>
+    <plurals name="coins_offer_missing">
+        <item quantity="one">Kostet %1$d Münzen. Noch %2$d.</item>
+        <item quantity="other">Kostet %1$d Münzen. Noch %2$d.</item>
+    </plurals>
+    <string name="coins_offer_ready">Kostet %1$d Münzen. Du kannst jetzt einlösen.</string>
+    <string name="coins_offer_price">Kostet %1$d Münzen.</string>
+    <string name="coins_exchange">%1$d Münzen einlösen</string>
+    <string name="coins_inform_price">Preis melden</string>
+    <string name="coins_step_account">Erste Einlösung ab %1$s</string>
+    <string name="coins_step_visits">%1$d von %2$d Besuchen mit Münzen</string>
+    <string name="coins_step_days">Besuche an %1$d von %2$d verschiedenen Tagen</string>
+    <string name="coins_step_premium_active">Du hast schon Premium. Löse ein, wenn es endet.</string>
+    <string name="coins_step_bank_full">Du hast schon die Höchstzahl an Tagen gesammelt.</string>
+    <string name="coins_step_suspended">Verdienen und Einlösen sind gesperrt.</string>
+    <string name="coins_step_suspended_until">Verdienen und Einlösen sind bis %1$s gesperrt.</string>
+    <string name="coins_step_off">Das Einlösen ist pausiert.</string>
+    <string name="coins_step_unknown">Einlösen ist gerade nicht möglich.</string>
+    <string name="coins_premium_until">Premium durch Münzen bis %1$s</string>
+    <string name="coins_today">Heute</string>
+    <string name="coins_yesterday">Gestern</string>
+    <string name="coins_this_week">Diese Woche</string>
+    <string name="coins_day_use">%1$d von %2$d Tankstellen</string>
+    <string name="coins_week_use">%1$d von %2$d Münzen</string>
+    <string name="coins_movements">Verlauf</string>
+    <string name="coins_movements_empty">Noch keine Besuche</string>
+    <string name="coins_movements_empty_hint">Fotografiere die Preistafel einer Tankstelle und verdiene Münzen.</string>
+    <string name="coins_movements_more">Mehr ansehen</string>
+    <string name="coins_station_unnamed">Tankstellenbesuch</string>
+    <string name="coins_row_exchange">Für Premium eingelöst</string>
+    <string name="coins_row_taken_back">Münzen zurückgenommen</string>
+    <string name="coins_row_other">Guthabenänderung</string>
+    <plurals name="coins_a11y_pending">
+        <item quantity="one">%d Münze noch nicht frei</item>
+        <item quantity="other">%d Münzen noch nicht frei</item>
+    </plurals>
+    <plurals name="coins_a11y_gained">
+        <item quantity="one">%,d Münze erhalten</item>
+        <item quantity="other">%,d Münzen erhalten</item>
+    </plurals>
+    <plurals name="coins_a11y_spent">
+        <item quantity="one">%,d Münze weniger</item>
+        <item quantity="other">%,d Münzen weniger</item>
+    </plurals>
+    <string name="coins_reason_checking">Preise werden geprüft</string>
+    <string name="coins_reason_in_review">Foto wird vom Team geprüft</string>
+    <string name="coins_reason_held">wird noch geprüft</string>
+    <string name="coins_reason_stale">Tankstelle ohne aktuellen Preis</string>
+    <string name="coins_reason_updated">Preis aktualisiert</string>
+    <string name="coins_reason_confirmed">anderen Fahrer bestätigt</string>
+    <string name="coins_reason_partial">durch das Wochenlimit gekürzt</string>
+    <string name="coins_reason_price_removed">Preis wurde entfernt</string>
+    <string name="coins_reason_suspended">Verdienst war gesperrt</string>
+    <string name="coins_reason_blocked">dieses Konto kann keine Münzen verdienen</string>
+    <string name="coins_reason_own_station">Tankstelle, die du vertrittst</string>
+    <string name="coins_reason_too_far">Foto weit von der Tankstelle entfernt</string>
+    <string name="coins_reason_no_location">Foto ohne Standort</string>
+    <string name="coins_reason_recent_price">Preis war schon aktuell</string>
+    <string name="coins_reason_daily_limit">Tageslimit erreicht</string>
+    <string name="coins_reason_station_limit">Limit für diese Tankstelle erreicht</string>
+    <string name="coins_reason_weekly_limit">Wochenlimit erreicht</string>
+    <string name="coins_reason_review_expired">Foto vor der Prüfung abgelaufen</string>
+    <string name="coins_reason_rejected">Foto passte nicht zu den Preisen</string>
+    <string name="coins_reason_fraud">vom Team abgelehnt</string>
+    <string name="coins_reason_expired">Frist abgelaufen</string>
+    <string name="coins_reason_unknown">keine Münzen für diesen Besuch</string>
+    <string name="coins_reason_open_unknown">App aktualisieren, um Details zu sehen</string>
+    <string name="coins_guardian_switch">Als Wächter erscheinen</string>
+    <string name="coins_guardian_switch_hint">Wenn du Wächter einer Tankstelle bist, sehen alle auf ihrer Seite deinen öffentlichen Namen und dein Foto.</string>
+    <string name="coins_location_needed">Ohne genauen Standort bringen deine Besuche keine Münzen.</string>
+    <string name="coins_location_allow">Standort erlauben</string>
+    <string name="coins_left_title">Du hast das Programm verlassen</string>
+    <string name="coins_left_hint">Dein Guthaben bleibt hier. Mach wieder mit, um weiter zu verdienen.</string>
+    <string name="coins_stale_offline">Keine Verbindung. Stand: %1$s.</string>
+    <string name="coins_stale">Aktualisierung fehlgeschlagen. Stand: %1$s.</string>
+    <string name="coins_sign_in_needed">Melde dich an, um deine Münzen zu sehen</string>
+    <string name="coins_leave">Programm verlassen</string>
+    <string name="coins_leave_title">Abastevo Coins verlassen?</string>
+    <string name="coins_leave_body">Du verdienst sofort keine Münzen mehr. Dein Guthaben bleibt, und du kannst zurückkommen.</string>
+    <string name="coins_leave_confirm">Verlassen</string>
+    <string name="coins_delete_note">Auch Ihre Münzen und das damit eingetauschte Premium werden gelöscht.</string>
+    <string name="coins_exchange_title">%1$d Münzen einlösen?</string>
+    <plurals name="coins_exchange_body">
+        <item quantity="one">Du bekommst %1$d Tag Premium. Dein Guthaben ist dann %2$,d. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">Du bekommst %1$d Tage Premium. Dein Guthaben ist dann %2$,d. Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
+    <string name="coins_exchange_confirm">Einlösen</string>
+    <string name="coins_exchange_done">Fertig! Premium bis %1$s.</string>
+    <string name="coins_exchange_uncertain">Das Einlösen wurde nicht bestätigt. Versuche es erneut: Münzen werden nie doppelt ausgegeben.</string>
+
+    <!-- Joining -->
+    <string name="coins_join_title">Münzen für Preisfotos verdienen</string>
+    <string name="coins_join_value">%1$d Münzen sind %2$d Tage Premium wert.</string>
+    <string name="coins_join_photo">Fotografiere die Tafel an der Tankstelle</string>
+    <string name="coins_join_photo_hint">%1$d Münzen, wenn seit %2$d Tagen kein Preis da ist</string>
+    <string name="coins_join_update">Aktualisiere einen Preis</string>
+    <string name="coins_join_update_hint">%1$d Münzen, wenn er neu oder älter als 24 Std. ist</string>
+    <string name="coins_join_confirm">Bestätige mit Foto</string>
+    <string name="coins_join_confirm_hint">%1$d Münzen für die erste Bestätigung</string>
+    <string name="coins_join_location">Dein Standort nur beim Fotografieren</string>
+    <string name="coins_join_location_hint">Wir speichern nur, ob du nah oder fern warst</string>
+    <plurals name="coins_join_limits">
+        <item quantity="one">Bis zu %d Tankstelle am Tag</item>
+        <item quantity="other">Bis zu %d Tankstellen am Tag</item>
+    </plurals>
+    <string name="coins_join_limits_hint">Und bis zu %1$d Münzen pro Woche</string>
+    <string name="coins_join_action">Mitmachen</string>
+    <string name="coins_see_rules">Regeln ansehen</string>
+
+    <!-- Failures -->
+    <string name="coins_error_device">Dieses Handy macht schon mit einem anderen Konto mit. Melde dich damit an, um die Münzen zu nutzen. Preise kannst du weiter ohne Münzen melden.</string>
+    <string name="coins_error_terms">Die Regeln haben sich geändert. Aktualisiere die App, um mitzumachen.</string>
+    <string name="coins_error_off">Abastevo Coins ist gerade pausiert.</string>
+    <string name="coins_error_offline">Keine Verbindung. Prüfe dein Internet und versuche es erneut.</string>
+    <string name="coins_error_session">Melde dich erneut an, um fortzufahren.</string>
+    <string name="coins_error_balance">Dein Guthaben reicht dafür nicht aus.</string>
+    <string name="coins_error_first">Für die erste Einlösung fehlen noch Zeit oder Besuche.</string>
+    <string name="coins_error_generic">Etwas ist schiefgelaufen. Versuche es erneut.</string>
+
+    <!-- Rules -->
+    <string name="coins_terms">Programmbedingungen</string>
+    <string name="coins_terms_hint">Mit dem Mitmachen stimmst du ihnen zu. Text auf Portugiesisch</string>
+    <string name="coins_rules_title">Programmregeln</string>
+    <string name="coins_rules_close">Verstanden</string>
+    <string name="coins_rules_worth_title">Was ein Besuch bringt</string>
+    <string name="coins_rules_worth">20 Münzen: Tankstelle seit 7 Tagen ohne Community-Preis. 10 Münzen: Preis geändert oder älter als 24 Stunden. 5 Münzen: erste Bestätigung eines anderen Fahrers mit eigenem Foto. Bestätigen ohne Foto bringt keine Münzen.</string>
+    <string name="coins_rules_limits_title">Limits</string>
+    <string name="coins_rules_limits">Bis zu 3 Besuche am Tag und 100 Münzen pro Woche. An derselben Tankstelle ein Besuch am Tag und zwei pro Woche. Die Tankstelle, die du vertrittst, bringt keine Münzen.</string>
+    <string name="coins_rules_location_title">Foto und Standort</string>
+    <string name="coins_rules_location">Das Foto muss neu sein und nahe der Tankstelle entstehen. Der Standort wird nur dann gelesen. Wir speichern nur nah oder fern, nie den Ort. Ohne Standort hilft der Preis trotzdem, bringt aber keine Münzen.</string>
+    <string name="coins_rules_review_title">Prüfung und Freigabe</string>
+    <string name="coins_rules_review">Das Team prüft deine ersten 5 Besuche und einige weitere. Sende die Preise bald: Ein Foto, das nicht rechtzeitig geprüft wird, kann null zählen. Münzen kommen innerhalb von 48 Stunden aufs Guthaben, früher bei Bestätigung durch andere. Ein strittiger Preis wartet auf die Klärung.</string>
+    <string name="coins_rules_exchange_title">Einlösen</string>
+    <string name="coins_rules_exchange">100 Münzen sind 7 Tage Premium wert. Für die erste Einlösung brauchst du ein 14 Tage altes Konto und 5 Besuche mit Münzen an 3 verschiedenen Tagen. Die Tage summieren sich bis 31. Mit Premium aus anderer Quelle löst du ein, wenn es endet.</string>
+    <string name="coins_rules_money_title">Münzen sind kein Geld</string>
+    <string name="coins_rules_money">Sie werden nie verkauft, übertragen oder ausgezahlt. Sie ändern weder Vertrauen noch Preise oder Rangliste, und die Rangliste gibt keinen Preis. Unter diesen Regeln verfallen sie nicht. Das Team kann das Programm mit Ankündigung beenden.</string>
+    <string name="coins_rules_account_title">Dein Konto</string>
+    <string name="coins_rules_account">Ein Konto pro Handy. Du kannst jederzeit gehen, das Guthaben bleibt. Kontolöschung löscht alles. Ein falsches oder wiederholtes Foto kann das Guthaben löschen und den Verdienst sperren. Ein gesperrtes Konto behält das Guthaben, verdient aber nichts und löst nichts ein.</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">Rangliste %1$s</string>
+    <string name="coins_you">Du</string>
+    <plurals name="coins_visits">
+        <item quantity="one">%d Besuch</item>
+        <item quantity="other">%d Besuche</item>
+    </plurals>
+    <string name="coins_ranking_note">Pro Tankstelle und Tag zählt ein Besuch. Münzen ändern den Platz nicht und die Rangliste bringt keinen Preis.</string>
+    <string name="coins_ranking_empty">In diesem Monat gibt es noch keine Besuche.</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">Missionen in deiner Nähe</string>
+    <string name="coins_route">Route</string>
+    <string name="coins_map_empty">Hier braucht gerade keine Tankstelle einen Preis.</string>
+    <string name="coins_no_point">Tankstelle ohne Punkt auf der Karte</string>
+    <string name="coins_sent_marker">Gesendet</string>
+    <string name="coins_next_mission">Nächste Mission</string>
+    <string name="coins_next_go">Zur nächsten</string>
+    <string name="coins_done">Fertig</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">Preis gesendet</string>
+    <string name="coins_sent_thanks">Danke! Dein Preis wurde gesendet.</string>
+    <string name="coins_goal_half">Du hast %1$s zur Hälfte des Ziels gebracht</string>
+    <string name="coins_goal_complete">Du hast das Ziel von %1$s erreicht</string>
+    <string name="coins_goal_progress">%1$s hat %2$d von %3$d Tankstellen des Wochenziels</string>
+    <plurals name="coins_ring_of">
+        <item quantity="one">von %d Tankstelle</item>
+        <item quantity="other">von %d Tankstellen</item>
+    </plurals>
+    <plurals name="coins_ring_over">
+        <item quantity="one">Tankstelle, Ziel von %d erreicht</item>
+        <item quantity="other">Tankstellen, Ziel von %d erreicht</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="one">%1$s hatte seit %2$d Tag keinen Preis.</item>
+        <item quantity="other">%1$s hatte seit %2$d Tagen keinen Preis.</item>
+    </plurals>
+    <string name="coins_sent_was_new">%1$s hatte noch nie einen Preis.</string>
+    <string name="coins_sent_release">In bis zu 48 Std., wenn der Besuch anerkannt wird. Früher, wenn ein anderer Fahrer bestätigt.</string>
+    <string name="coins_sent_release_long">Sie kommen in bis zu 48 Std. aufs Guthaben, wenn der Besuch anerkannt wird. Früher, wenn ein anderer Fahrer bestätigt.</string>
+    <string name="coins_sent_checking">Dein Besuch wird geprüft</string>
+    <string name="coins_sent_checking_hint">Das Ergebnis siehst du bei deinen Münzen.</string>
+    <string name="coins_sent_none">Dieser Besuch bringt keine Münzen</string>
+    <string name="coins_sent_no_location">Dieses Foto ging ohne genauen Standort raus. Nur mit ihm bringt ein Besuch Münzen.</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="one">Noch %1$d bis Platz %2$d</item>
+        <item quantity="other">Noch %1$d bis Platz %2$d</item>
+    </plurals>
+    <string name="coins_next_mission_go">Zur nächsten Mission</string>
+</resources>

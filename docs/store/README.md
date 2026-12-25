@@ -6,6 +6,8 @@ App Store release.
 | Path | Contents |
 |---|---|
 | [PLAY_STORE_READINESS.md](play-readiness.md) | Play requirements checklist with verdicts (valid / fixed / blocking / to confirm) and sources |
+| [coins-store-answers.md](coins-store-answers.md) | What to change in Play Console and App Store Connect before Abastevo Coins is turned on, screen by screen |
+| [helpdesk-store-answers.md](helpdesk-store-answers.md) | What to declare in Play Console before help reports reach users, screen by screen |
 | APPLE_APP_STORE_ASSETS.md | App Store Connect screenshot, preview and icon specs (the iOS app is not published yet) |
 | [../play-store-listing.md](play-store-listing.md) | Listing text (pt-BR default, en-US), metadata, alt text, graphics map |
 | `screenshots/raw/` | Unedited emulator captures, opaque RGB PNG |

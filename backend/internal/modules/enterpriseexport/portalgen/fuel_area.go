@@ -86,6 +86,7 @@ type fuelAreaPage struct {
 	Lead       string
 	Summary    []summaryRow
 	Comparison *comparisonView
+	Trend      *trendView
 	History    []fuelHistoryRow
 	// CitiesTitle and Cities list the cities of a state that have the fuel.
 	CitiesTitle string
@@ -296,6 +297,7 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 			if hub.Code == parityGasoline {
 				base.Modules = append(base.Modules, g.bulletinModule())
 			}
+			base.Modules = append(base.Modules, g.historyModule("Histórico de preços", hub.Code, uf, trendBrazil))
 			lead := "Preços encontrados na pesquisa da ANP"
 			if g.period != "" {
 				lead += " de " + g.period
@@ -305,6 +307,7 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 				pageBase: base, H1: h1, Lead: lead, Summary: rows,
 				Comparison: g.comparison(summaries, analytics.LevelState, uf, hub.Code), History: g.fuelHistory(key),
 				CitiesTitle: "Cidades de " + state + " com preço na amostra", Cities: cities, Rankings: views,
+				Trend: g.trend(g.locales[defaultPortalLocale], uf, state, hub.Code),
 			}
 			facts := fuelFacts{Code: hub.Code, Place: state, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)
@@ -435,6 +438,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				{Title: hub.Label + " em cidades próximas", Links: nearby},
 				{Title: "Outros combustíveis em " + city.Name, Links: siblings},
 				g.priceGuides(" em "+city.Name, []string{hub.Code}),
+				g.historyModule("Histórico de preços", hub.Code, uf, trendBrazil),
 			}
 			lead := "Preços encontrados na pesquisa da ANP"
 			if g.period != "" {
@@ -447,6 +451,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				Stations: stationRows, StationsTotal: total,
 				Detour:       g.detourLink(rows, hub.Code),
 				ContextTitle: hub.Label + " em " + state + " e no Brasil", Context: context,
+				Trend: g.trend(g.locales[defaultPortalLocale], code, place, hub.Code),
 			}
 			facts := fuelFacts{Code: hub.Code, Place: place, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)

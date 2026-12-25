@@ -1,5 +1,7 @@
 package com.anpfuel.data.remote
 
+import com.anpfuel.data.remote.coins.CoinsHttp
+import com.anpfuel.data.remote.coins.CommunityMissionsHttpClient
 import com.anpfuel.data.remote.contributor.ContributorsHttpClient
 import com.anpfuel.data.remote.forum.ForumHttpClient
 import com.anpfuel.data.remote.profile.StationProfileHttpClient
@@ -7,6 +9,10 @@ import com.anpfuel.data.remote.ranking.PriceRankingHttpClient
 import com.anpfuel.data.remote.ranking.PriceRankingParams
 import com.anpfuel.data.repository.BackendPriceHttpGatewayImpl
 import com.anpfuel.data.repository.DirectoryStationGatewayImpl
+import com.anpfuel.domain.coins.CityGoal
+import com.anpfuel.domain.coins.CoinsResult
+import com.anpfuel.domain.coins.MissionQuery
+import com.anpfuel.domain.coins.valueOrNull
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverRanking
 import com.anpfuel.domain.community.FeedCity
@@ -20,6 +26,7 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.File
 import java.time.Instant
+import java.time.YearMonth
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl
@@ -199,6 +206,29 @@ class RealServerAnswersTest {
         assertTrue(ContributorsHttpClient(http, origin).page(null).items.isEmpty())
     }
 
+    /** docs/product/community/coins.md, on a server with the program switched off. */
+    @Test
+    fun `the city goal, the missions, the monthly ranking and the guardian`() = runTest {
+        val community = CommunityMissionsHttpClient(CoinsHttp(http, origin), mockk())
+        answer("/v1/community/goal?state=MT&municipality_code=5107925")
+        assertEquals(CityGoal(city, 2, 0, 2), community.goal(city).valueOrNull())
+
+        answer("/v1/community/missions?state=MT&municipality_code=5107925")
+        val missions = checkNotNull(community.missions(MissionQuery.InCity(city)).valueOrNull())
+        assertNull(missions.coins)
+        assertEquals(listOf(ALFA to "Posto Alfa", BETA to "Posto Beta"), missions.missions.map { it.stationId to it.stationName })
+        assertTrue(missions.missions.all { it.distanceMeters == null && it.lastPriceOn == null })
+        assertEquals(-12.54 to -55.71, missions.missions.first().run { latitude to longitude })
+
+        answer("/v1/community/drivers/monthly")
+        val month = checkNotNull(community.monthlyRanking(DriverRanking(DriverArea.BRAZIL, null)).valueOrNull())
+        assertEquals(YearMonth.of(2026, 1), month.month)
+        assertTrue(month.drivers.isEmpty())
+
+        answer("/v1/stations/$ALFA/guardian")
+        assertEquals(CoinsResult.Ok(null), community.guardian(ALFA))
+    }
+
     /** The published examples of the contract fill the lists that the recorded process answers leave empty. */
     @Test
     fun `the examples of the contract with community prices`() {
@@ -219,7 +249,7 @@ class RealServerAnswersTest {
 
     private fun ranked(metric: String, groupBy: String, sort: String) = PriceRankingParams(
         fuel = "GASOLINE_REGULAR", unit = "L", geography = "COUNTRY", uf = null, ibgeCode = null,
-        metric = metric, groupBy = groupBy, sort = sort, revision = null, limit = 100, cursor = null,
+        metric = metric, groupBy = groupBy, sort = sort, limit = 100, cursor = null,
     )
 
     /** The next read gets the recorded answer of [request]. */
@@ -242,6 +272,9 @@ class RealServerAnswersTest {
         val ANSWERS: Map<String, JSONObject> = File("../backend/cmd/api/testdata/expected_public_reads.json").readText()
             .replace("<generated_at>", GENERATED_AT)
             .replace("<fetched_at>", GENERATED_AT)
+            .replace("<week_starts_at>", "2026-01-19T03:00:00Z")
+            .replace("<week_ends_at>", "2026-01-26T03:00:00Z")
+            .replace("<month>", "2026-01")
             .replace("<trace_id>", "0".repeat(32))
             .replace("<policy_version>", "mex-exploration-v1")
             .replace("<next_cursor>", CURSOR)

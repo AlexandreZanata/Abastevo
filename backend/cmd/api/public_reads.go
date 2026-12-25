@@ -5,6 +5,9 @@ import (
 	"strings"
 	"time"
 
+	helpdeskhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/http"
+	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
+	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
@@ -23,16 +26,19 @@ const youngAnswer = 5 * time.Second
 // this process, such as one by the worker, shows after this time at most.
 const boardLifetime = 5 * time.Second
 
-// unseenWrite names the frequent requests that write and change no shared
-// answer: a counted page view, the challenge before a signed request and the
-// renewal of a session.
+// unseenWrite names the frequent requests that change no shared answer: a
+// counted page view, the challenge before a signed request, the renewal of a
+// session, the reads of an account export, which are POSTs, and everything
+// about help reports, which only their owner and support see.
 func unseenWrite(path string) bool {
-	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh"
+	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
+		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
+		strings.HasPrefix(path, "/v1/helpdesk/")
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
-// A nearby request holds the reader's position, so not even its URL may be
-// kept in memory. Young answers are for screens whose data comes from imports
+// A nearby or mission request holds the reader's position, so not even its URL
+// may be kept in memory. Young answers are for screens whose data comes from imports
 // or from a station owner; a price or a charging report that a person has just
 // sent stays out. The community boards say no-store to every client and are
 // kept only here.
@@ -40,7 +46,8 @@ func sharedPublicRead(path string) publiccache.Rule {
 	switch {
 	case path == "/v1/stations/nearby":
 		return publiccache.Rule{}
-	case path == "/v1/community/feed", path == "/v1/community/summary", path == "/v1/community/drivers/ranking", path == "/v1/forum/categories":
+	case path == "/v1/community/feed", path == "/v1/community/summary", path == "/v1/community/drivers/ranking", path == "/v1/forum/categories",
+		path == "/v1/community/goal", path == "/v1/community/drivers/monthly":
 		return publiccache.Rule{Lifetime: boardLifetime}
 	case strings.HasPrefix(path, "/v1/quality/"):
 		return publiccache.Rule{Shared: true, Young: youngAnswer}
@@ -48,6 +55,9 @@ func sharedPublicRead(path string) publiccache.Rule {
 		_, part, _ := strings.Cut(strings.TrimPrefix(path, "/v1/stations/"), "/")
 		if part == "" || part == "profile" {
 			return publiccache.Rule{Shared: true, Young: youngAnswer}
+		}
+		if part == "guardian" { // turning the title off counts on the next read
+			return publiccache.Rule{}
 		}
 		return publiccache.Rule{Shared: true}
 	}
@@ -61,7 +71,8 @@ func costlyPublicRead(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking":
+	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking",
+		"/v1/community/drivers/monthly", "/v1/community/goal", "/v1/community/missions":
 		return true
 	}
 	return false
@@ -84,6 +95,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		// Carriers put many people behind one address: generous on purpose.
 		"boards":   readlimit.NewBurst(20, 200, client, sharedBoardRead, now),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
+		// Five recordings of one message are a hundred parts.
+		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
 	} {
 		if refused != nil {
 			limiter.Refused = func() { refused(kind) }
@@ -108,10 +121,18 @@ func unprovenAccountRequest(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes":
+	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes",
+		"/v1/helpdesk/web-sessions":
 		return true
 	}
 	return false
+}
+
+// helpdeskTransfer selects the requests that carry or read the bytes of an
+// attachment, which prove themselves only by their address.
+func helpdeskTransfer(r *http.Request) bool {
+	return r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/v1/helpdesk/files/") ||
+		r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/helpdesk/content/")
 }
 
 // Anonymous reads share the request connections by room, so a slow or abused
@@ -182,9 +203,18 @@ func readRoom(r *http.Request) string {
 func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 	return func(r *http.Request) time.Duration {
 		path := r.URL.Path
+		switch {
+		case r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/helpdesk/files/"):
+			return helpdeskhttp.PartTimeout
+		// An attachment is streamed for as long as its reader takes.
+		case r.Method == http.MethodGet && (strings.HasPrefix(path, "/v1/helpdesk/content/") ||
+			strings.HasPrefix(path, "/v1/admin/helpdesk/files/")):
+			return helpdeskhttp.ContentDeadline(helpdeskdomain.MaxRecordingBytes)
+		}
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
 			r.Method == http.MethodPost && (path == "/v1/community/drivers/me/photo" ||
+				path == privacyhttp.AccountExportDownloadPath ||
 				strings.HasPrefix(path, "/v1/profile/claims/") && strings.HasSuffix(path, "/proof") ||
 				strings.HasPrefix(path, "/v1/orgs/") && strings.HasSuffix(path, "/content/upload")) {
 			return 30 * time.Second

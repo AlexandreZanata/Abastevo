@@ -438,6 +438,7 @@
           "collected_on": "2026-01-14",
           "currency": "BRL",
           "ibge_code": "3550308",
+          "name": "Auto Posto Gama",
           "state": "SP",
           "station_id": "a0000000-0000-4000-8000-000000000003"
         },
@@ -446,6 +447,7 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Beta",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000002"
         },
@@ -454,6 +456,7 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Alfa",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000001"
         }
@@ -599,6 +602,7 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Alfa",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000001"
         },
@@ -607,8 +611,82 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Beta",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000002"
+        }
+      ]
+    }
+  },
+  {
+    "request": "/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&condition=STANDARD&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=20",
+    "status": 200,
+    "body": {
+      "areas": [],
+      "coverage": {
+        "municipalities": 1,
+        "national_completeness_claimed": false,
+        "sampled": true,
+        "source_observations": 2,
+        "source_stations": 2,
+        "states": 1,
+        "stations_with_price": 2,
+        "unlocated_observations": 0
+      },
+      "generated_at": "<generated_at>",
+      "interpretation": {
+        "condition": {
+          "kind": "STANDARD"
+        },
+        "geography": {
+          "country": "BR",
+          "ibge_code": "5107925",
+          "level": "MUNICIPALITY",
+          "uf": "MT"
+        },
+        "metric": {
+          "group_by": "STATION",
+          "kind": "OBSERVATION_PRICE",
+          "sort": "ASC"
+        },
+        "policy_version": "<policy_version>",
+        "product": {
+          "fuel": "GASOLINE_REGULAR",
+          "unit": "L"
+        },
+        "source": {
+          "kind": "ANP_WEEKLY",
+          "survey_week_start": "2026-01-11"
+        }
+      },
+      "next_cursor": null,
+      "source": {
+        "kind": "ANP_WEEKLY",
+        "published_at": "2026-01-19T12:00:00Z",
+        "revision_id": "c0000000-0000-4000-8000-000000000002",
+        "source_checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "source_url": "https://source.test.invalid/week-2.xlsx",
+        "survey_week_end": "2026-01-17",
+        "survey_week_start": "2026-01-11"
+      },
+      "stations": [
+        {
+          "amount_milli_brl": 6090,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "name": "Posto Beta",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000002"
+        },
+        {
+          "amount_milli_brl": 6290,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "name": "Posto Alfa",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
         }
       ]
     }
@@ -697,6 +775,100 @@
     "status": 200,
     "body": {
       "items": []
+    }
+  },
+  {
+    "request": "/v1/community/drivers/monthly",
+    "status": 200,
+    "body": {
+      "items": [],
+      "month": "<month>"
+    }
+  },
+  {
+    "request": "/v1/community/goal?state=MT&municipality_code=5107925",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "goal": 2,
+      "municipality_code": "5107925",
+      "state": "MT",
+      "stations": 2,
+      "updated": 0,
+      "week_ends_at": "<week_ends_at>",
+      "week_starts_at": "<week_starts_at>"
+    }
+  },
+  {
+    "request": "/v1/community/missions?state=MT&municipality_code=5107925",
+    "status": 200,
+    "body": {
+      "coins": null,
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.71
+          },
+          "distance_m": null,
+          "last_price_day": null,
+          "station_address": {
+            "municipio": "Cidade Modelo",
+            "number": "100",
+            "street": "Avenida Central",
+            "uf": "MT"
+          },
+          "station_id": "a0000000-0000-4000-8000-000000000001",
+          "station_name": "Posto Alfa"
+        },
+        {
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.72
+          },
+          "distance_m": null,
+          "last_price_day": null,
+          "station_address": {},
+          "station_id": "a0000000-0000-4000-8000-000000000002",
+          "station_name": "Posto Beta"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "request": "/v1/community/missions?lat=-12.54&lon=-55.71&radius_m=2000&limit=1",
+    "status": 200,
+    "body": {
+      "coins": null,
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.71
+          },
+          "distance_m": 0,
+          "last_price_day": null,
+          "station_address": {
+            "municipio": "Cidade Modelo",
+            "number": "100",
+            "street": "Avenida Central",
+            "uf": "MT"
+          },
+          "station_id": "a0000000-0000-4000-8000-000000000001",
+          "station_name": "Posto Alfa"
+        }
+      ],
+      "next_cursor": "<next_cursor>"
+    }
+  },
+  {
+    "request": "/v1/stations/a0000000-0000-4000-8000-000000000001/guardian",
+    "status": 200,
+    "body": {
+      "guardian": null
     }
   },
   {

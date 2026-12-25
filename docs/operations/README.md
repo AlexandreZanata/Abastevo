@@ -49,6 +49,7 @@
 | Monitoring, host check and outside check | [monitoring.md](monitoring.md) |
 | Edge cache | [edge-cache.md](edge-cache.md) |
 | Capacity, database settings and scaling order | [capacity.md](capacity.md) |
+| Many people at once: signs, steps and what never to do | [overload.md](overload.md) |
 | Second server, change of the primary, loss of a server | [two-servers.md](two-servers.md) |
 | Operator access | [operator-access.md](operator-access.md) |
 | Optional second factor of the backoffice: key, enrolment, reset, rollback | [backoffice-second-factor.md](backoffice-second-factor.md) |

@@ -200,14 +200,14 @@ const templates = `
 {{define "bulletinCities"}}<div class="table-wrap"><table>
     <caption>Gasolina comum, média da amostra por litro; só cidades com pelo menos 5 postos</caption>
     <thead><tr><th scope="col" class="num">Posição</th><th scope="col">Cidade</th><th scope="col" class="num">Média da amostra</th><th scope="col" class="num">Postos</th></tr></thead>
-    <tbody>{{range .}}<tr><td class="num">{{.Position}}</td><td><a href="{{.Href}}">{{.Label}}</a></td><td class="num">{{brl .Mean}}</td><td class="num">{{.Stations}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .}}<tr><td class="num">{{.Position}}</td><td>{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</td><td class="num">{{brl .Mean}}</td><td class="num">{{.Stations}}</td></tr>{{end}}</tbody>
   </table></div>{{end}}
 
-{{define "bulletinCity"}}{{with .}}<a href="{{.Href}}">{{.Name}}</a> — {{brl .Mean}}{{else}}—{{end}}{{end}}
+{{define "bulletinCity"}}{{with .}}{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}} — {{brl .Mean}}{{else}}—{{end}}{{end}}
 
 {{define "bulletin"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
-  <h1>Boletim da gasolina: menor e maior média por estado</h1>
+  <h1>{{.Heading}}</h1>
   <p class="lead">{{.Lead}}</p>
   <h2>Brasil</h2>
   <p>Média da amostra da gasolina comum no Brasil: <strong>{{brl .NationalMean}}</strong> em {{.NationalStations}} postos.</p>
@@ -219,11 +219,12 @@ const templates = `
   <div class="table-wrap"><table>
     <caption>Gasolina comum, média da amostra por litro. Menor e maior média só com pelo menos 2 cidades comparadas</caption>
     <thead><tr><th scope="col">Estado</th><th scope="col" class="num">Média do estado</th><th scope="col" class="num">Postos</th><th scope="col" class="num">Cidades comparadas</th><th scope="col">Menor média</th><th scope="col">Maior média</th></tr></thead>
-    <tbody>{{range .States}}<tr><td><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num">{{.Stations}}</td><td class="num">{{.Ranked}}</td><td>{{template "bulletinCity" .Lowest}}</td><td>{{template "bulletinCity" .Highest}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .States}}<tr><td>{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td class="num">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num">{{.Stations}}</td><td class="num">{{.Ranked}}</td><td>{{template "bulletinCity" .Lowest}}</td><td>{{template "bulletinCity" .Highest}}</td></tr>{{end}}</tbody>
   </table></div>
   {{with .Regional}}<h2>Comparativo da Grande Cuiabá</h2><p>{{.}}</p>{{end}}
   <h2>Como citar</h2>
-  <p>{{.Citation}}</p>
+  <p>{{.Citation}}</p>{{if .Dated}}
+  <p class="muted">Este endereço por data sai do ar quando a pesquisa deixa as semanas guardadas pelo portal; por isso a citação usa o endereço permanente do boletim.</p>{{end}}
   <p class="muted">A média da amostra soma o último preço de cada posto e divide pelo número de postos. A pesquisa da ANP cobre parte das cidades e dos postos do país; cidades fora dela não aparecem.</p>
   {{template "modules" .}}
   <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para as médias da amostra.</p></div>
@@ -362,7 +363,7 @@ const templates = `
   <div class="notice"><strong>Mesma unidade, mesmo combustível.</strong><p>Esta página compara apenas {{.Label}} em R$ por {{.UnitLabel}}. Mínimo, máximo e dispersão vêm dos postos com observação no período; a amostra não cobre todos os postos.</p></div>
   <h2>Brasil</h2>
   {{template "summary" .National}}
-  {{template "comparison" .Comparison}}
+  {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
   <h2>Por estado</h2>
   {{if .States}}<div class="table-wrap"><table>
     <caption>{{.Label}} por estado na amostra; R$ por {{.UnitLabel}}</caption>
@@ -391,7 +392,7 @@ const templates = `
   <h2>Resumo da amostra</h2>
   {{template "summary" .Summary}}
   {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
-  {{template "comparison" .Comparison}}
+  {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
   {{if .Stations}}<h2>Postos com preço nesta pesquisa</h2>
   <p class="muted">{{.StationsTotal}} {{plural .StationsTotal "posto" "postos"}} na amostra.{{if gt .StationsTotal (len .Stations)}} Exibindo {{len .Stations}} de {{.StationsTotal}} postos, pelos menores preços.{{end}}</p>
   <div class="table-wrap"><table>
@@ -494,3 +495,25 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 `
+
+// trendTemplate is the year of the series on the pages of one fuel, in every
+// language (B-BR-HIST-18). Presentation attributes style it, so the style
+// sheet and the pages without it do not change.
+const trendTemplate = `{{define "trend"}}
+  <section class="price-trend" data-price-trend>
+    <h2>{{.Title}}</h2>
+    <p class="muted">{{.Basis}}</p>
+    <p>{{.Period}} {{.Unit}}</p>
+    <svg role="img" aria-label="{{.Summary}}" width="100%" height="220" fill="currentColor" font-size="13">
+      <text x="0" y="14">{{.Top}}</text>
+      <svg x="0" y="20" width="100%" height="170" viewBox="0 0 1000 170" preserveAspectRatio="none" overflow="visible" fill="none">
+        <path d="M0 8H1000M0 162H1000" stroke="#e2e2e2" vector-effect="non-scaling-stroke"/>
+        <path d="{{.Line}}" stroke="#007a4b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path d="{{.Dots}}" stroke="#007a4b" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <text x="0" y="202">{{.Bottom}}</text>
+      <text x="0" y="218">{{.FromDate}}</text>
+      <text x="100%" y="218" text-anchor="end">{{.ToDate}}</text>
+    </svg>
+    <p>{{.Latest}} {{.Low}} {{.High}} {{.Change}}</p>
+  </section>{{end}}`

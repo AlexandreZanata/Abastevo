@@ -128,6 +128,26 @@ func (q *Queries) CompleteJob(ctx context.Context, arg CompleteJobParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const countRetryingJobs = `-- name: CountRetryingJobs :one
+SELECT COUNT(*) FROM job_queue
+WHERE kind = $1 AND status = 'queued' AND attempts >= $2::integer
+`
+
+type CountRetryingJobsParams struct {
+	Kind        string `json:"kind"`
+	MinAttempts int32  `json:"min_attempts"`
+}
+
+// Jobs of one kind that failed at least so many times and wait for the next
+// try. The alert evaluator runs it with a login that reads only the kind, the
+// status and the attempts.
+func (q *Queries) CountRetryingJobs(ctx context.Context, arg CountRetryingJobsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRetryingJobs, arg.Kind, arg.MinAttempts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deadJobAcknowledgementState = `-- name: DeadJobAcknowledgementState :one
 SELECT j.status, EXISTS (
     SELECT 1 FROM job_dead_acknowledgements AS a
@@ -328,7 +348,9 @@ func (q *Queries) JobDedupePrefixStats(ctx context.Context, prefix string) ([]Jo
 }
 
 const listUnacknowledgedDeadJobs = `-- name: ListUnacknowledgedDeadJobs :many
-SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at
+SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at,
+    COALESCE(CASE j.kind WHEN 'org.lifecycle.close' THEN j.payload->>'org_id'
+        WHEN 'org_data_watch' THEN j.payload->>'organization_id' END, '')::text AS org_id
 FROM job_queue AS j
 WHERE j.status = 'dead' AND NOT EXISTS (
     SELECT 1 FROM job_dead_acknowledgements AS a
@@ -343,8 +365,10 @@ type ListUnacknowledgedDeadJobsRow struct {
 	Attempts  int32              `json:"attempts"`
 	LastError string             `json:"last_error"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	OrgID     string             `json:"org_id"`
 }
 
+// org_id is filled only for the two kinds an operator replays per company.
 func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32) ([]ListUnacknowledgedDeadJobsRow, error) {
 	rows, err := q.db.Query(ctx, listUnacknowledgedDeadJobs, rowLimit)
 	if err != nil {
@@ -360,6 +384,7 @@ func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32
 			&i.Attempts,
 			&i.LastError,
 			&i.CreatedAt,
+			&i.OrgID,
 		); err != nil {
 			return nil, err
 		}
@@ -369,6 +394,37 @@ func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockJob = `-- name: LockJob :one
+SELECT id, kind, payload, dedupe_key, status, attempts, max_attempts,
+    lease_token, lease_expires_at, worker_id, not_before, last_error, created_at
+FROM job_queue
+WHERE id = $1
+FOR UPDATE
+`
+
+// Holds the row while an operator replay is decided, so one death is
+// replayed once.
+func (q *Queries) LockJob(ctx context.Context, id pgtype.UUID) (JobQueue, error) {
+	row := q.db.QueryRow(ctx, lockJob, id)
+	var i JobQueue
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Payload,
+		&i.DedupeKey,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.LeaseToken,
+		&i.LeaseExpiresAt,
+		&i.WorkerID,
+		&i.NotBefore,
+		&i.LastError,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const postponeJob = `-- name: PostponeJob :execrows

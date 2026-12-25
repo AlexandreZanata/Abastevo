@@ -105,6 +105,9 @@ outlines and indicators.
   field holds the city (green pin) and, as a light chip at its right end, the
   survey week. On Explore, the fuel cards identify ANP as the source. The
   full attribution is available in history and station details.
+  While Abastevo Coins is on, Comunidade shows a `control` pill with the small
+  coin and the balance ("Participar" before joining) instead of the profile
+  button; the name gets smaller before it is cut.
 - **Top app bar** (`AnpTopAppBar`): solid chrome with white title and icons.
 - **Bottom bar** (`AbastevoBottomBar`): solid chrome extending under the
   gesture area, no hairline. The selected tab sits in a light pill with a
@@ -118,6 +121,34 @@ outlines and indicators.
   explanation, a light filled action). The forum follows as one white
   tappable row card: black icon badge, title, one line and a chevron. No
   accent tint.
+- **Abastevo Coins** (`ui/coins`): the coin is a drawing
+  (`ic_abastevo_coin`, below 40dp `ic_abastevo_coin_small`), always beside a
+  text that says the same. Gold belongs to the coin and the progress bar
+  (`CoinsColors`); waiting coins use a clock and amber text. The nearest
+  mission uses the dark green community hero, the balance and the invitation
+  use `hero` black, everything else is a white outlined card. Without the
+  program the app has none of this. A coin is drawn only where coins may still
+  come: a price that earns none has a black round badge. Balances use the
+  thousands separator of the language.
+  - Mission marker: a black pill with a white border, larger when selected and
+    with a green check after a price. On the dark map the white line also goes
+    around its point.
+  - Sheets over the map: the handle and the main actions stay, the text between
+    them scrolls; a thin line above the actions says that there is more. A
+    button with an icon starts its second line beside the icon. "Preço enviado"
+    lower than 480dp, as on a phone on its side, scrolls its actions with the text.
+  - Program off: a wallet keeps one white row of Comunidade, without the coin, the
+    pill or a hero.
+  - Monthly ranking: it keeps the bottom bar. Podium blocks are `primary`,
+    white with the container outline where a place has no driver. The person has
+    a 3dp `primary` ring around the photo on the podium, or a 2dp `primary`
+    border on the row. The places of the list share one column width.
+  - Station guardian: one quiet white row card below the community price of the
+    station page, with the photo or the initials and a small black shield on
+    it, the label, the name and the days. It takes no room without a guardian.
+  - Large text: above 1.3 the coin of a mission goes below the station name,
+    which grows up to 1.5 times and takes at most four lines. Letters in the
+    goal ring, the podium, the markers and the map attribution stop at 1.3.
 - **Week picker**: one card says what every week contains; each week is a
   white card with a calendar badge (black once downloaded), the date, an
   "Atual" tag for the latest week and a black "Baixar" action or an outlined

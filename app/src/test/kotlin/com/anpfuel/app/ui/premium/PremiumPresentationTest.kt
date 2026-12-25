@@ -66,15 +66,19 @@ class PremiumPresentationTest {
             "vehicles.multiple", "cloud.sync", "cloud.backup", "cloud.restore",
             "alerts.advanced", "professional.write", "professional.report",
         )
-        assertEquals(listOf(R.string.premium_vehicle_benefit, R.string.watch_title, R.string.garage_name), premiumCapabilityLabels(bundle))
-        assertEquals(listOf(R.string.watch_title, R.string.garage_name), premiumCapabilityLabels(bundle - "vehicles.multiple"))
+        val vehicles = listOf(R.string.premium_vehicle_benefit)
+        val alerts = listOf(R.string.premium_benefit_radar_title, R.string.watch_title)
+        val reports = listOf(R.string.garage_name, R.string.road_open_calculator)
+        assertEquals(vehicles + alerts + reports, premiumCapabilityLabels(bundle))
+        assertEquals(vehicles + alerts + reports, premiumBenefitLabels)
+        assertEquals(alerts + reports, premiumCapabilityLabels(bundle - "vehicles.multiple"))
+        assertEquals(vehicles + reports, premiumCapabilityLabels(bundle - "alerts.advanced"))
         assertEquals(emptyList<Int>(), premiumCapabilityLabels(bundle - "vehicles.multiple" - "alerts.advanced" - "professional.report"))
     }
 
     @Test
     fun `unknown capabilities never expose technical identifiers`() {
-        assertNull(premiumCapabilityLabelRes("invented.capability"))
-        assertNull(premiumCapabilityLabelRes(""))
+        assertEquals(emptyList<Int>(), premiumCapabilityLabels(setOf("invented.capability", "")))
     }
 
     @Test

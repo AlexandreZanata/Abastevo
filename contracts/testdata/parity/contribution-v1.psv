@@ -1,0 +1,12 @@
+# rule | input | expected. Times in milliseconds.
+photo-expired | 1000;86400999 | false
+photo-expired | 1000;86401000 | true
+photo-expired | 86401000;1000 | false
+photo-fits | 262144 | true
+photo-fits | 262145 | false
+photo-fits | 0 | false
+photo-sample | 1600;1200 | 1
+photo-sample | 4032;3024 | 4
+photo-sample | 3201;100 | 2
+photo-format | image/jpeg | true
+photo-format | image/gif | false

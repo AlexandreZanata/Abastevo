@@ -112,9 +112,13 @@ for suite in test-merge-checks test-ci-cadence test-ci-verified-tree test-backen
     test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql; do
     python3 "$ROOT/scripts/tests/$suite.py"
 done
-# ios.yml does not start for Android files, so a new Android screen without an
-# iOS mapping would only fail the next change of the iOS app.
+# ios.yml does not start for Android files, so an Android change would only
+# show in the iPhone app when somebody looks. This reads both without a Mac
+# (docs/ios/parity.md).
+echo "== Android and iOS stay equal =="
+python3 -m unittest discover -s "$ROOT/scripts/ios_parity" -p 'test_*.py'
 python3 -m unittest scripts.tests.test_ios_flow_evidence
+python3 "$ROOT/scripts/ios_parity" check
 fi
 
 # Collect changed files from working tree (tracked + untracked) and, when
@@ -236,11 +240,12 @@ else
     # Bounded landing selection (P25-T02): landing-area changes run the
     # static build, check and tests. The road pages are built from the
     # road-cost snapshot, and its tests read the locale registry, the
-    # portal's stylesheet and texts and the served web Caddyfile.
+    # portal's stylesheet and texts, the served web Caddyfile and the rules
+    # that the terms of Abastevo Coins must repeat.
     LANDING_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*)
+            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*|backend/internal/modules/coins/domain/policy.go|backend/internal/modules/coins/domain/presence.go|domain/src/main/kotlin/com/anpfuel/domain/coins/CoinsWallet.kt|app/src/main/res/values-pt-rBR/coins.xml)
                 LANDING_CHANGED=1
                 break
                 ;;
@@ -333,11 +338,13 @@ else
             echo "WARNING: host Caddy check not run locally: Docker unavailable" >&2
         fi
     fi
-    # The tools of the second server: syntax, and the copier between two folders.
+    # The tools of the second server: syntax, the copier between two folders and
+    # the comparison of the settings.
     if grep -q '^infra/deploy/replica/' <<< "$CHANGED_ALL" && runs web; then
         echo "== second server selection =="
         for f in infra/deploy/replica/*.sh; do bash -n "$f"; done
         python3 infra/deploy/replica/tests/test_sync.py
+        python3 infra/deploy/replica/tests/test_settings.py
     fi
     # Bounded Rust selection (RST-04): tools-area changes run the frozen
     # Rust gate (fmt, clippy, locked tests). Quick verification itself is

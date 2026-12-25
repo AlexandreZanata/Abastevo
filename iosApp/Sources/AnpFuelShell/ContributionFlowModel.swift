@@ -28,6 +28,9 @@ final class ContributionFlowModel: ObservableObject {
     private static let readingSeconds = 15.0
 
     let host: AppStateViewModel
+    /// What Abastevo Coins has to say about the sent price. Silent while the program is off.
+    let celebration: PriceSentModel
+    private var sentPrice: SentPrice?
     private var identity: IdentityCoordinator { host.identity }
 
     // MARK: Station
@@ -71,6 +74,7 @@ final class ContributionFlowModel: ObservableObject {
 
     init(host: AppStateViewModel, station: StationRecord?, fuel: FuelProduct? = nil) {
         self.host = host
+        celebration = PriceSentModel(host.coins.services, late: host.coins.late)
         startFuel = fuel
         let known = station.flatMap { CommunityWire.isUuid($0.id) ? $0 : nil }
         isBound = known != nil
@@ -116,6 +120,17 @@ final class ContributionFlowModel: ObservableObject {
         lookup?.cancel()
         lookup = nil
         if assist == .locating { assist = .dismissed }
+        celebration.leave()
+    }
+
+    /// Reads the program and the goal of the city while the prices are under review.
+    func prepareCelebration() {
+        guard isReviewing, let target else { return }
+        celebration.prepare(stationId: target.id, city: host.municipalityCatalog.municipality(code: target.municipalityCode))
+    }
+
+    func celebrate(_ outcome: ContributionOutcome) {
+        if let sentPrice { celebration.follow(sentPrice, outcome) }
     }
 
     /// Keeps the distances and the suggestion current while the driver chooses, without a stored position.
@@ -237,6 +252,8 @@ final class ContributionFlowModel: ObservableObject {
         lookup = nil
         clearReview()
         submitted = []
+        sentPrice = nil
+        celebration.reset()
         target = nil
         isBound = false
         choices = []
@@ -465,7 +482,11 @@ final class ContributionFlowModel: ObservableObject {
         case .success(let items):
             IosHaptics.success()
             problem = nil
-            submitted = items.map(\.id)
+            let ids = items.map(\.id)
+            sentPrice = SentPrice(ids: ids, stationId: target.id, stationName: target.name, locationSent: evidence?.grant.locationSent == true)
+            // Before the usual feedback could show.
+            celebrate(ContributionOutcome.resolve(ids, in: identity.outboxItems))
+            submitted = ids
             // The outbox keeps the only copy of the photo from here on.
             evidence = nil
         case .failure(let error):

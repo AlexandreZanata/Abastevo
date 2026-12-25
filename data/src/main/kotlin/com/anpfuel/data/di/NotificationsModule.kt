@@ -1,5 +1,6 @@
 package com.anpfuel.data.di
 
+import com.anpfuel.application.port.InboxArrivals
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.usecase.notification.EvaluateWeeklyLocalAlertsUseCase
 import com.anpfuel.application.usecase.notification.LoadNotificationsUseCase
@@ -34,6 +35,9 @@ object NotificationsModule {
 
     @Provides
     fun localInbox(store: LocalNotificationStore): LocalNotificationInbox = store
+
+    @Provides
+    fun inboxArrivals(store: LocalNotificationStore): InboxArrivals = store
 
     @Provides
     fun accountCache(store: LocalNotificationStore): AccountNotificationCache = store

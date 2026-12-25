@@ -220,7 +220,7 @@ fun AccountScreen(
             SignedInAccountContent(
                 state = authState,
                 viewModel = authViewModel,
-                onDelete = { showDeleteConfirm = true },
+                onDelete = { showDeleteConfirm = true; authViewModel.onDeletionAsked() },
                 googleEnabled = googleEnabled,
                 onOpenDriverPhoto = { showDriverPhoto = true },
             )
@@ -228,6 +228,7 @@ fun AccountScreen(
     }
     if (showDeleteConfirm) {
         ConfirmAccountDeletion(
+            coins = authViewModel.coinsToErase.collectAsStateWithLifecycle().value,
             onDismiss = { showDeleteConfirm = false },
             onConfirm = {
                 showDeleteConfirm = false

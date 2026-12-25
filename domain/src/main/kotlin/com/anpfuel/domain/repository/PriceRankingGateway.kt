@@ -18,7 +18,6 @@ data class RankingQuery(
     val metric: String,
     val groupBy: String,
     val sort: String,
-    val revision: String? = null,
     val limit: Int = 20,
     val cursor: String? = null,
 )
@@ -29,6 +28,8 @@ data class RankingStation(
     val collectedOn: String,
     val state: String?,
     val ibgeCode: String?,
+    /** Null when the server sent no usable name. */
+    val name: String? = null,
 )
 
 data class RankingArea(
@@ -49,6 +50,11 @@ data class RankingPage(
     val nextCursor: String?,
     val revisionId: String,
     val generatedAt: String,
+    /** The survey that answered: a query names none and gets the latest published one. */
+    val surveyWeekStart: String? = null,
+    val surveyWeekEnd: String? = null,
+    /** Stations of the whole query with a price, not only of this page. */
+    val stationsWithPrice: Long? = null,
 )
 
 interface PriceRankingGateway {

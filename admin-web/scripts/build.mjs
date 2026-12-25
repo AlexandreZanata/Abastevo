@@ -171,11 +171,13 @@ export function build(options = {}) {
       { srcRel: 'app/index.html', destRel: 'overview/index.html' },
       { srcRel: 'app/index.html', destRel: 'usage/index.html' },
       { srcRel: 'app/index.html', destRel: 'pilots/index.html' },
+      { srcRel: 'app/index.html', destRel: 'coins/index.html' },
       { srcRel: 'app/index.html', destRel: 'moderation/index.html' },
       { srcRel: 'app/index.html', destRel: 'team/index.html' },
       { srcRel: 'app/index.html', destRel: 'indicators/index.html' },
       { srcRel: 'app/index.html', destRel: 'affiliates/index.html' },
       { srcRel: 'app/index.html', destRel: 'agenda/index.html' },
+      { srcRel: 'app/index.html', destRel: 'helpdesk/index.html' },
       { srcRel: 'app/index.html', destRel: 'security/index.html' },
       { srcRel: '404.html', destRel: '404.html' },
     ];

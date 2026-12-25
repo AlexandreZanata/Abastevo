@@ -3,6 +3,7 @@ package com.anpfuel.application.portable
 import com.anpfuel.domain.account.PublicName
 import com.anpfuel.domain.portable.AccountInput
 import com.anpfuel.domain.portable.PortableAuth
+import kotlin.math.abs
 
 /**
  * Orchestrates free account access and secure local custody. The account API
@@ -19,6 +20,11 @@ class AuthFlow(private val ports: AuthPorts) {
 
         /** Backend bodies cap at 8KiB; proofs must fit comfortably inside. */
         const val MAX_PROOF_CHARS: Int = 8192
+
+        private const val REFRESH_MARGIN_SECONDS = 60L
+
+        /** With a larger error every use rotates the session, which still works. */
+        private const val MAX_CLOCK_REPAIR_SECONDS = 86_400L
     }
 
     /** Opaque login outcome: the session plus whether signup created it. */
@@ -249,11 +255,13 @@ class AuthFlow(private val ports: AuthPorts) {
     /**
      * Returns a live session, rotating first when only the refresh
      * family survives. Null means re-login: no usable session remains.
+     * [rejectedAccess] is an access token that the server refused: it is
+     * rotated even when this phone's clock, which may be wrong, calls it live.
      */
-    fun refreshSession(): AuthApiResult<PortableAuth.Session?> = ports.lock.withLock {
+    fun refreshSession(rejectedAccess: String? = null): AuthApiResult<PortableAuth.Session?> = ports.lock.withLock {
         val session = ports.store.load() ?: return@withLock AuthApiResult.Ok(null)
         val now = ports.clock.nowEpochSeconds()
-        if (PortableAuth.isAccessLive(session, now) && session.accessExpiresAt - now > 60L) {
+        if (session.accessToken != rejectedAccess && isFresh(session, now)) {
             return@withLock AuthApiResult.Ok(session)
         }
         val backup = ports.keys.loadKey()
@@ -263,6 +271,7 @@ class AuthFlow(private val ports: AuthPorts) {
         }
         return@withLock when (val res = ports.api.refresh(session.familyId, session.refreshToken)) {
             is AuthApiResult.Err -> {
+                noteErasure(session, res)
                 if (res.verdict == PortableAuth.Verdict.SESSION_EXPIRED && backup != null) {
                     // Ask the old family first: a revoked/reused family must
                     // never silently regain authority through the saved key.
@@ -294,6 +303,24 @@ class AuthFlow(private val ports: AuthPorts) {
         }
     }
 
+    /** When the last session arrived, on a phone whose clock is wrong. Its life counts from there, on that same clock. */
+    private data class Arrival(val accessToken: String, val at: Long)
+
+    @Volatile private var arrival: Arrival? = null
+
+    private fun noteArrival(session: PortableAuth.Session) {
+        val now = ports.clock.nowEpochSeconds()
+        val wrongBy = abs(now + PortableAuth.ACCESS_TTL_SECONDS - session.accessExpiresAt)
+        arrival = Arrival(session.accessToken, now).takeIf { wrongBy in REFRESH_MARGIN_SECONDS..MAX_CLOCK_REPAIR_SECONDS }
+    }
+
+    /** Live for long enough to be used now. */
+    private fun isFresh(session: PortableAuth.Session, now: Long): Boolean {
+        val arrived = arrival?.takeIf { it.accessToken == session.accessToken }?.at
+            ?: return PortableAuth.isAccessLive(session, now) && session.accessExpiresAt - now > REFRESH_MARGIN_SECONDS
+        return now - arrived in 0 until PortableAuth.ACCESS_TTL_SECONDS - REFRESH_MARGIN_SECONDS
+    }
+
     private fun saveKey(backup: KeyBackup): Boolean = try {
         ports.keys.saveKey(backup)
         ports.keys.loadKey() == backup
@@ -303,6 +330,7 @@ class AuthFlow(private val ports: AuthPorts) {
 
     private fun persistSession(session: PortableAuth.Session): Boolean {
         return try {
+            noteArrival(session)
             ports.store.save(session)
             ports.store.load() == session
         } catch (_: Exception) {
@@ -339,7 +367,7 @@ class AuthFlow(private val ports: AuthPorts) {
         val session = ports.store.load()
         val cleared = clearLocalAuth()
         val result = if (session == null) AuthApiResult.Ok(Unit)
-        else ports.api.revokeAll(session.familyId, session.accessToken)
+        else ports.api.revokeAll(session.familyId, session.accessToken).also { noteErasure(session, it) }
         return@withLock if (cleared) result else AuthApiResult.Err(SECURE_STORAGE_UNAVAILABLE)
     }
 
@@ -425,10 +453,21 @@ class AuthFlow(private val ports: AuthPorts) {
             is AuthApiResult.Ok -> renewed.value ?: return@withLock AuthApiResult.Err(CLIENT_INVALID)
         }
         val result = ports.api.deleteAccount(session)
+        if (result is AuthApiResult.Ok) accountErased(session) else noteErasure(session, result)
         if (result is AuthApiResult.Ok || (result is AuthApiResult.Err && isAuthDenial(result.verdict))) {
             if (!clearLocalAuth()) return@withLock AuthApiResult.Err(SECURE_STORAGE_UNAVAILABLE)
         }
         return@withLock result
+    }
+
+    /** The account may have been erased on another device, or here by a deletion whose answer was lost. */
+    private fun noteErasure(session: PortableAuth.Session, answer: AuthApiResult<*>) {
+        if (answer is AuthApiResult.Err && answer.verdict == PortableAuth.Verdict.ACCOUNT_DELETED) accountErased(session)
+    }
+
+    private fun accountErased(session: PortableAuth.Session) {
+        // What the device cannot remove never blocks leaving the account.
+        runCatching { ports.onAccountErased(session.accountId) }
     }
 
     private val spentNonces: MutableSet<String> = mutableSetOf()
@@ -448,6 +487,8 @@ data class AuthPorts(
     val nonces: PortableNonceSource,
     val api: AuthAccountApi,
     val lock: AuthOperationLock = DirectAuthOperationLock,
+    /** The server erased this account id, now or before: what the device kept for it has no owner anymore. */
+    val onAccountErased: (accountId: String) -> Unit = {},
 )
 
 /** Opaque secure-storage port (Keystore/Keychain adapters own it). */
@@ -529,8 +570,11 @@ data class KeyLogin(
 /** API outcome: success value or stable backend verdict, never thrown. */
 sealed interface AuthApiResult<out T> {
     data class Ok<T>(val value: T) : AuthApiResult<T>
-    /** [retryAfterSeconds] is the server's own wait, when it sent one. */
-    data class Err(val verdict: String, val retryAfterSeconds: Long? = null) : AuthApiResult<Nothing>
+    /**
+     * [retryAfterSeconds] is the server's own wait, when it sent one. [offline] tells an [PortableAuth.UNAVAILABLE]
+     * without any answer of the server from one that the server caused.
+     */
+    data class Err(val verdict: String, val retryAfterSeconds: Long? = null, val offline: Boolean = false) : AuthApiResult<Nothing>
 }
 
 /** Serializes load/network/save against logout; Android supplies a reentrant lock. */

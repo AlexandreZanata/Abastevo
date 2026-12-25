@@ -398,7 +398,8 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/master/MasterExploreViewModel.kt"
           ],
           "context": {
             "city": "sao-paulo-sp"
@@ -417,7 +418,8 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/master/MasterExploreViewModel.kt"
           ],
           "context": {
             "city": "sao-paulo-sp"
@@ -515,11 +517,13 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/MissionsMapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/PriceRadarUi.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
           ],
           "context": {
@@ -845,6 +849,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/MissionsMapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt",
@@ -1162,11 +1167,13 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/MissionsMapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/PriceRadarUi.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
           ],
           "context": {
@@ -1338,7 +1345,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/ledger/LedgerEntriesScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/monthly/MonthlyIndicatorsScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/monthly/MonthlySentences.kt"
           ],
           "context": {
             "city": "sorriso-mt"
@@ -1700,6 +1707,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CoinsWalletScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
@@ -1755,6 +1763,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CoinsWalletScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
@@ -1918,6 +1927,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CommunityCoinsSection.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt"

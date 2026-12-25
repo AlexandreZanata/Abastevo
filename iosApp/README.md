@@ -2,6 +2,8 @@
 
 The native app runs on iOS 17 and later. Open `AnpFuel.xcodeproj` and select the shared `AnpFuel` scheme. `AnpFuelShell` owns SwiftUI presentation. `AnpFuelCore` contains business rules, wire codecs, storage and platform adapters. The app bundle identifier is `com.anpfuel.app`.
 
+**Android on `main` is the base of this app.** What must be equal, what may differ and how a change is recorded: [Android and iOS stay equal](../docs/ios/parity.md). `python3 scripts/ios_parity pending` lists what is still missing here.
+
 The parity contract describes supported journeys, backend boundaries, and staging and device acceptance. The public read contract covers source attribution, offline cache, missing data and map pin eligibility. [Android and iOS parity](PARITY.md) · [Public reads](PUBLIC_READS.md)
 
 - **Explore and community.** Browse verified ANP weeks, the station dossier, registry and community prices, quality data and enforcement. Forum, observation and station-feedback journeys use their public and signed routes with private blocking and reporting.
@@ -18,6 +20,7 @@ From the repository root on Linux or macOS, run the structural and localization 
 
 ```sh
 python3 scripts/ios_sync_xcodeproj.py --check
+python3 scripts/ios_parity check
 python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization
 bash scripts/check-mobile.sh --static-only
 ```
@@ -71,4 +74,4 @@ terms and city confirmation gates. Follow
 
 ### Trace a tested revision
 
-Run `python3 scripts/ios_flow_evidence.py` at the repository root to map Android screens to their Swift sources and related suites. For a completed simulator job, pass `--log PATH --tested-revision SHA` with the downloaded Xcode text log and the full tested commit in a clean checkout of that commit. The Markdown report counts each method once and retains failures on retry. Inspect the UI attachments, the negative paths in PARITY.md and the device results separately. A mapped file or a passed suite does not measure end-to-end parity.
+Run `python3 scripts/ios_flow_evidence.py` at the repository root to list the Android screens with the Swift sources and suites that the parity register gives them. For a completed simulator job, pass `--log PATH --tested-revision SHA` with the downloaded Xcode text log and the full tested commit in a clean checkout of that commit. The Markdown report counts each method once and retains failures on retry. Inspect the UI attachments, the negative paths in PARITY.md and the device results separately. A mapped file or a passed suite does not measure end-to-end parity.

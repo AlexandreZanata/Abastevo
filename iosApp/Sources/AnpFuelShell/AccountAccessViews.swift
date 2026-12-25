@@ -9,7 +9,10 @@ enum AccountAccessCopy {
     static func message(for error: AccountAccessError) -> String {
         switch error {
         case .invalidInput: return String(localized: "android.auth_error_input")
+        case .invalidEmail: return String(localized: "android.auth_error_email")
+        case .invalidKeyFormat: return String(localized: "android.auth_error_key_format")
         case .wrongCode: return String(localized: "android.auth_error_code")
+        case .usedCode: return String(localized: "android.auth_error_code_used")
         case .wrongKey: return String(localized: "android.auth_error_key")
         case .expiredCode: return String(localized: "android.auth_error_expired")
         case .lockedCode: return String(localized: "android.auth_error_locked")
@@ -25,7 +28,10 @@ enum AccountAccessCopy {
         case .recoveryNoAccount: return String(localized: "android.auth_error_recovery_no_account")
         case .reauthenticationRequired: return String(localized: "android.auth_error_fresh_login")
         case .emailLoginRetired: return String(localized: "auth.error.email_login_retired")
-        case .throttled: return String(localized: "auth.error.throttled")
+        case .throttled: return String(localized: "android.auth_error_too_many")
+        case .signUpsFull: return String(localized: "android.auth_error_signups_full")
+        case .deviceLimit: return String(localized: "android.auth_error_device_limit")
+        case .lastOwner: return String(localized: "android.auth_error_last_owner")
         case .mailDelivery: return String(localized: "android.auth_error_mail_delivery")
         case .codeCooldown: return String(localized: "android.auth_error_code_cooldown")
         case .providerEmailInUse: return String(localized: "android.auth_error_provider_email_in_use")
@@ -231,7 +237,7 @@ struct AccountCodeJourneyView: View {
     @ViewBuilder
     private var codeSection: some View {
         heading(String(localized: "android.auth_email_verification_title"))
-        hint(String(localized: "android.auth_email_check_inbox"))
+        hint(String(format: String(localized: "android.auth_code_destination"), access.form.codeSentTo ?? ""))
         if journey == .recovery { hint(String(localized: "android.auth_recovery_warning")) }
         FormField(String(localized: "android.auth_code_label"), text: codeBinding)
             .keyboardType(.numberPad)
@@ -239,6 +245,7 @@ struct AccountCodeJourneyView: View {
         Button(String(localized: "android.auth_verify_code")) { access.verifyCode(for: journey) { dismiss() } }
             .buttonStyle(.abastevoWideFilled)
             .disabled(viewModel.isAuthWorking || !access.canVerifyCode)
+        Text(String(localized: "android.auth_code_help")).font(.bodySmall).foregroundStyle(.secondary)
         Button(resendLabel) { access.requestCode(for: journey) }
             .buttonStyle(.abastevoWideOutlined)
             .disabled(viewModel.isAuthWorking || access.form.resendSeconds > 0)

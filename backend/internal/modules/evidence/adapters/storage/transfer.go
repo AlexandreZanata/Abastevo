@@ -55,6 +55,38 @@ func Get(ctx context.Context, client *http.Client, rawURL string, limit int64) (
 	return raw, nil
 }
 
+// Open streams length bytes from start of an object of size bytes, without
+// holding them in memory. An answer of any other length is refused, so that a
+// caller can announce it before the first byte arrives.
+func Open(ctx context.Context, client *http.Client, rawURL string, start, length, size int64) (io.ReadCloser, error) {
+	if start < 0 || length < 1 || length > size-start {
+		return nil, ErrTooLarge
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	// A compressed answer would not say its length.
+	req.Header.Set("Accept-Encoding", "identity")
+	want := http.StatusOK
+	if length != size {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, start+length-1))
+		want = http.StatusPartialContent
+	}
+	resp, err := privateClient(client).Do(req)
+	if err != nil {
+		return nil, errors.New("storage: transport unavailable")
+	}
+	if resp.StatusCode == want && resp.ContentLength == length {
+		return resp.Body, nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return nil, statusError(resp)
+	}
+	return nil, errors.New("storage: unexpected object length")
+}
+
 // Put uploads one object with the exact content type the presigned URL
 // covers. A signature mismatch fails server-side; anything else surfaces
 // as a status error for retry decisions upstream.

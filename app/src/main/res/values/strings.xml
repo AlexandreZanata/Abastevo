@@ -207,7 +207,10 @@
     <string name="ledger_entry_total">Total (R$)</string>
     <string name="ledger_entry_unit_price">Unit price (R$/L, optional)</string>
     <string name="ledger_entry_odometer">Odometer (km)</string>
-    <string name="ledger_entry_station">Station ID (optional)</string>
+    <string name="ledger_entry_station">Station (optional)</string>
+    <string name="ledger_entry_station_choose">Choose station</string>
+    <string name="ledger_entry_station_saved">Saved station</string>
+    <string name="ledger_entry_station_remove">Remove station</string>
     <string name="ledger_entry_note">Note (optional)</string>
     <string name="master_explore_title">Explore</string>
     <string name="master_explore_hint">Ask about prices, records or charging…</string>
@@ -221,7 +224,6 @@
     <string name="master_explore_scenario_pending">A complete scenario needs the chosen place tariff and components. This build does not invent a provider tariff; the interpretation stays visible.</string>
     <string name="master_explore_alternatives">Did you mean:</string>
     <string name="master_explore_results">Results</string>
-    <string name="master_explore_revision">Revision %1$s</string>
     <string name="master_explore_empty">No results yet. Ask a question above.</string>
     <string name="master_explore_more">Show more</string>
     <string name="master_explore_open_official">Open official records</string>
@@ -371,7 +373,7 @@
     <string name="ledger_entry_validation_total">Enter a valid total</string>
     <string name="ledger_entry_validation_unit_price">Enter a valid unit price</string>
     <string name="ledger_entry_validation_odometer">Enter a valid odometer reading</string>
-    <string name="ledger_entry_validation_station">Enter a valid station ID</string>
+    <string name="ledger_entry_validation_station">Choose the station again.</string>
     <string name="vehicle_premium_required_title">Extra vehicles need Premium</string>
     <string name="vehicle_premium_required_message">Your first vehicle is free. A second or third vehicle needs the Premium vehicles capability. Your vehicles and data are preserved.</string>
     <string name="vehicle_premium_required_dismiss">Got it</string>

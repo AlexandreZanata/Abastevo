@@ -23,7 +23,7 @@ the task needs ([docs/README.md](docs/README.md) is the index).
 | `infra/` | Compose for local dev/validation, k8s staging manifests, Caddy, deploy agent. |
 | `scripts/` | CI gates, release helpers, asset generators and their tests. |
 | `release/` | Android release channel, signing certificate and bundled third-party notices. |
-| `iosApp/` | Native iOS app, not on the App Store yet. Work on it only when asked; [CI builds and tests it](.github/workflows/ios.yml). |
+| `iosApp/` | Native iOS app, not on the App Store yet. It follows Android: see step 9 below. [CI builds and tests it](.github/workflows/ios.yml). |
 | `docs/` | Architecture, product rules, operations runbooks, decisions. |
 
 ## Architecture rules
@@ -67,6 +67,8 @@ the task needs ([docs/README.md](docs/README.md) is the index).
 | Change-aware gate | `make quick-verify` (what the required `Quick verification` check runs) |
 | Secrets | `bash scripts/scan-secrets.sh` |
 
+`python3 scripts/ios_parity check` compares the iPhone app with Android and
+`python3 scripts/ios_parity pending` lists what it still lacks.
 `make help` lists the remaining infra, deploy, backup and portal targets.
 
 ## How to work
@@ -100,6 +102,11 @@ the task needs ([docs/README.md](docs/README.md) is the index).
    [capture contract](docs/assets/app-tutorial/CAPTURE_CONTRACT.md): recapture
    on the emulator under the frozen conditions and update the site page or
    label that shows it.
+9. An Android change that a user can notice also goes to `iosApp` in the same
+   pull request, or into the [parity register](docs/ios/parity.md) as pending,
+   different on purpose or not for iOS, with one command. Run
+   `python3 scripts/ios_parity check`; Quick verification does. Other work on
+   `iosApp` only when asked.
 
 ## Deployment
 

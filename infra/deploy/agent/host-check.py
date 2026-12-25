@@ -8,6 +8,7 @@ reminder every HOST_CHECK_REPEAT_HOURS, and a resolved notice. Findings never
 fail the unit; only a lost notification or an unwritable ledger does.
 """
 from datetime import datetime, timezone
+from ipaddress import ip_network
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ from urllib.request import Request, urlopen
 
 
 USER_AGENT = "abastevo-host-check/1 (+https://abastevo.com.br/)"
+CDN_LISTS = ("https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6")
 DAILY_BACKUP = re.compile(r"^daily-(\d{8}T\d{6}Z)$")
 WATCHED_UNIT_PREFIXES = ("abastevo-", "k3s")
 API_APP = "abastevo-temp-api"
@@ -42,6 +44,7 @@ REPLICA_STATE = """SELECT pg_is_in_recovery(), slot.active,
 STUCK_REASONS = ("CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "ErrImageNeverPull",
                  "CreateContainerConfigError", "CreateContainerError", "InvalidImageName")
 REQUESTS_TOTAL = re.compile(r'^http_requests_total\{(.*)\} (\S+)$')  # route templates hold braces
+REFUSED_TOTAL = re.compile(r'^http_refused_total\{(.*)\} (\S+)$')
 LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 
 
@@ -82,9 +85,14 @@ class Settings:
         self.unready_minutes = env_number("HOST_CHECK_UNREADY_MINUTES", 5)
         self.min_api_errors = env_number("HOST_CHECK_MIN_API_ERRORS", 20)
         self.max_api_error_pct = env_number("HOST_CHECK_MAX_API_ERROR_PCT", 5)
+        # Refused since the last run, per cause and kind. One address over its
+        # own allowance makes many 429 alone, so they need far more.
+        self.min_busy_refusals = env_number("HOST_CHECK_MIN_BUSY_REFUSALS", 20)
+        self.min_client_refusals = env_number("HOST_CHECK_MIN_CLIENT_REFUSALS", 500)
         self.public_urls = os.environ.get("HOST_CHECK_PUBLIC_URLS", "https://abastevo.com.br/health/ready "
                                           "https://abastevo.com.br/").split()
         self.public_retry_seconds = env_number("HOST_CHECK_PUBLIC_RETRY_SECONDS", 20)
+        self.cdn_ranges_file = Path(os.environ.get("HOST_CHECK_CDN_RANGES_FILE", "/etc/caddy/cloudflare-ranges.caddy"))
         # Two servers: empty settings mean that there is no second one.
         self.server = os.environ.get("HOST_CHECK_SERVER", "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{0,20}", self.server):
@@ -145,6 +153,24 @@ def http_status(url):
         return 0
 
 
+def published_ranges():
+    """The address ranges that the CDN publishes; an error page is no list."""
+    ranges = []
+    for url in CDN_LISTS:
+        with urlopen(Request(url, headers={"User-Agent": USER_AGENT}), timeout=10) as response:
+            listed = [ip_network(line) for line in response.read(64 << 10).decode("ascii").split()]
+        if not listed or any(network.prefixlen < 8 for network in listed):
+            raise ValueError(url)
+        ranges += map(str, listed)
+    return ranges
+
+
+def uncovered(ranges, others):
+    """The ranges that no single range of others contains."""
+    return [str(r) for r in ranges
+            if not any(r.version == other.version and r.subnet_of(other) for other in others)]
+
+
 def request_counts(exposition):
     """Requests and 5xx answers per route; probes are not users."""
     total, errors = 0, {}
@@ -162,6 +188,17 @@ def request_counts(exposition):
     return total, errors
 
 
+def refusal_counts(exposition):
+    """Requests that the API refused before any work, per cause/kind."""
+    refused = {}
+    for line in exposition.splitlines():
+        match = REFUSED_TOTAL.match(line)
+        if match:
+            labels = dict(LABEL.findall(match.group(1)))
+            refused[f"{labels.get('cause', '')}/{labels.get('kind', '')}"] = int(float(match.group(2)))
+    return refused
+
+
 def parse_time(value):
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
@@ -177,14 +214,17 @@ class Checker:
     change notices; the detail carries the numbers of this run.
     """
 
-    def __init__(self, settings, run=run_command, now=None, counters=None, metrics=None, http=http_status):
+    def __init__(self, settings, run=run_command, now=None, counters=None, metrics=None, http=http_status,
+                 published=published_ranges):
         self.s = settings
         self.run = run
         self.metrics = metrics or (lambda pod: pod_metrics(settings.kubectl, settings.namespace, pod))
         self.http = http
+        self.published = published
         self.counters = dict(counters or {})
         self.now = now or datetime.now(timezone.utc)
         self.follower = False
+        self.reading = None
         self.findings = []
         self.failed_checks = []
 
@@ -199,7 +239,8 @@ class Checker:
             else (self.cronjobs, self.backup, self.replica)
         for check in (self.discard, self.fstrim, self.timers, self.failed_units, self.sync_user,
                       self.memory, self.io_pressure, self.disk, *own,
-                      self.release, self.pods, self.api_errors, self.edge, self.sites):
+                      self.release, self.pods, self.api_errors, self.readers_refused,
+                      self.edge, self.cdn_ranges, self.sites):
             self.attempt(check)
         if self.failed_checks:
             names = ",".join(self.failed_checks)
@@ -522,15 +563,37 @@ class Checker:
             shown = ", ".join(sorted(set(troubles)))
             self.add("pod_unhealthy", "critical", shown, "containers that died or cannot serve: " + shown)
 
-    def api_errors(self):
+    def api_reading(self):
+        """(pod, metrics) of the serving API pod, or None without one.
+
+        Read once per run for the rules that need it.
+        """
+        if self.reading is None:
+            try:
+                self.reading = (self.read_api(), None)
+            except Exception as error:
+                self.reading = (None, error)
+        value, error = self.reading
+        if error:
+            raise error
+        return value
+
+    def read_api(self):
         serving = [p["metadata"]["name"] for p in self.service_pods()
                    if p["metadata"].get("labels", {}).get("app") == API_APP
                    and not p["metadata"].get("deletionTimestamp")
                    and self.ready_condition(p).get("status") == "True"]
         if not serving:
-            return  # pod_unhealthy and public_site_down own that case
+            return None
         pod = sorted(serving)[-1]
-        total, errors = request_counts(self.metrics(pod))
+        return pod, self.metrics(pod)
+
+    def api_errors(self):
+        reading = self.api_reading()
+        if reading is None:
+            return  # pod_unhealthy and public_site_down own that case
+        pod, exposition = reading
+        total, errors = request_counts(exposition)
         previous = self.counters.get("api")
         self.counters["api"] = {"pod": pod, "at": self.now.timestamp(), "total": total, "errors": errors}
         if previous is None:
@@ -549,11 +612,74 @@ class Checker:
         self.add("api_errors", severity, severity,
                  f"{failed} of {requests} API requests answered 5xx in {minutes:.0f} min, most on {worst}")
 
+    def readers_refused(self):
+        reading = self.api_reading()
+        if reading is None:
+            return
+        pod, exposition = reading
+        total, _ = request_counts(exposition)
+        refused = refusal_counts(exposition)
+        previous = self.counters.get("refused")
+        self.counters["refused"] = {"pod": pod, "at": self.now.timestamp(), "total": total, "series": refused}
+        if previous is None:
+            return
+        # Counters start again with every pod and every restart of its
+        # container, which shows as a total that went back.
+        same = previous["pod"] == pod and previous["total"] <= total \
+            and all(refused.get(series, 0) >= count for series, count in previous["series"].items())
+        base = previous["series"] if same else {}
+        fresh = {series: count - base.get(series, 0) for series, count in refused.items()}
+        minimum = {"busy": self.s.min_busy_refusals, "client": self.s.min_client_refusals}
+        over = {series: count for series, count in fresh.items()
+                if count and count >= minimum.get(series.partition("/")[0], self.s.min_busy_refusals)}
+        if not over:
+            return
+        minutes = (self.now.timestamp() - previous["at"]) / 60
+        shown = ", ".join(f"{over[series]} {series}" for series in sorted(over, key=lambda s: (-over[s], s)))
+        # Keyed by cause alone: a kind that hovers around its minimum must not
+        # send the notice again in every run.
+        causes = sorted({series.partition("/")[0] for series in over})
+        self.add("readers_refused", "warning", ",".join(causes),
+                 f"readers refused in {minutes:.0f} min: {shown} (busy: 503, the room is full; "
+                 "client: 429, one address over its allowance)")
+
     def edge(self):
         # Shared by every site of the host and without Restart= in its unit.
         state = self.systemd_show("caddy.service", "ActiveState").get("ActiveState")
         if state != "active":
             self.add("edge_down", "critical", "caddy.service", f"caddy.service is {state}")
+
+    def cdn_ranges(self):
+        # The edge believes the visitor's address only from these ranges. From
+        # a missing one all visitors count as one client and share its
+        # allowance; with direct requests refused they get no answer at all.
+        try:
+            lines = self.s.cdn_ranges_file.read_text().splitlines()
+        except FileNotFoundError:
+            return
+        stamp = self.now.timestamp()
+        known = self.counters.setdefault("cdn", {"at": stamp, "ranges": []})
+        if not known["ranges"] or stamp - known["at"] >= 24 * 3600:
+            try:
+                known = self.counters["cdn"] = {"at": stamp, "ranges": self.published()}
+            except (OSError, ValueError):
+                pass  # their outage is no fault here: the last list still counts
+        if stamp - known["at"] > 72 * 3600:
+            self.add("cdn_ranges", "warning", "unknown",
+                     "the published address list of the CDN could not be read for three days")
+            return
+        if not known["ranges"]:
+            return
+        listed = [ip_network(word) for line in lines if not line.lstrip().startswith("#")
+                  for word in line.split() if "/" in word]
+        published = [ip_network(word) for word in known["ranges"]]
+        missing, extra = uncovered(published, listed), uncovered(listed, published)
+        if missing:
+            self.add("cdn_ranges", "critical", ",".join(sorted(missing)),
+                     f"the CDN uses addresses that {self.s.cdn_ranges_file.name} lacks: {', '.join(missing)}")
+        elif extra:
+            self.add("cdn_ranges", "warning", ",".join(sorted(extra)),
+                     f"{self.s.cdn_ranges_file.name} trusts addresses that the CDN does not list: {', '.join(extra)}")
 
     def sites(self):
         # Through the public address, so DNS, Cloudflare and the certificate
@@ -644,11 +770,12 @@ def save_ledger(path, rules, counters):
     os.replace(handle.name, path)
 
 
-def main(run=run_command, send=None, now=None, metrics=None, http=http_status):
+def main(run=run_command, send=None, now=None, metrics=None, http=http_status, published=published_ranges):
     settings = Settings()
     now = now or datetime.now(timezone.utc)
     ledger, counters = load_ledger(settings.state)
-    checker = Checker(settings, run=run, now=now, counters=counters, metrics=metrics, http=http)
+    checker = Checker(settings, run=run, now=now, counters=counters, metrics=metrics, http=http,
+                      published=published)
     findings = checker.evaluate()
     send = send or ntfy_sender(settings)
     updated, failures = notify(ledger, findings, send, now, settings.repeat_hours, settings.server)

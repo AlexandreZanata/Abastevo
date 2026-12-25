@@ -21,9 +21,15 @@ import (
 const maxRules = 20
 
 type Store struct {
-	Pool   *pgxpool.Pool
-	Paid   func(context.Context, pgx.Tx, string) error
-	Sender application.PushProvider
+	Pool *pgxpool.Pool
+	Paid func(context.Context, pgx.Tx, string) error
+	// DiscardExports removes, in the erasure's own transaction, the account
+	// export copies of what EraseAll erases; nil keeps none to remove.
+	DiscardExports func(context.Context, pgx.Tx, string) error
+	// Entitled is Paid without row locks, which the scan asks once per account
+	// before it reads the rules; nil falls back to Paid.
+	Entitled func(context.Context, pgx.Tx, string) error
+	Sender   application.PushProvider
 }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
@@ -130,10 +136,15 @@ func (s *Store) Apply(ctx context.Context, accountID string, batch application.B
 			needsPaid = true
 		}
 	}
+	// Account, then rule: the entitlement check locks the account for update. A
+	// batch of deletions needs no capability and takes it here (B-BR-PR33).
 	if needsPaid && s.Paid != nil {
 		if err = s.Paid(ctx, tx, accountID); err != nil {
 			return application.BatchResult{}, err
 		}
+	}
+	if err = lockActiveAlertOwner(ctx, tx, accountID); err != nil {
+		return application.BatchResult{}, err
 	}
 	query := q.New(tx)
 	result := application.BatchResult{Results: []application.CommandResult{}}
@@ -207,6 +218,10 @@ func (s *Store) applyOne(ctx context.Context, query *q.Queries, accountID string
 			return 0, err
 		}
 		canonical = bytes
+		// City rules are never evaluated, so none is saved (B-BR-PR32).
+		if rule.Target.City != "" {
+			return 0, errInvalid()
+		}
 		for _, station := range rule.Target.StationIDs {
 			if _, err = query.RuleStation(ctx, uid(station)); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
@@ -311,6 +326,9 @@ func (s *Store) EraseAll(ctx context.Context, accountID string) error {
 	}
 	defer rollback(tx)
 	query := q.New(tx)
+	if _, err = query.LockAccount(ctx, uid(accountID)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return errUnavailable()
+	}
 	if err = query.EraseAlertRules(ctx, uid(accountID)); err != nil {
 		return errUnavailable()
 	}
@@ -319,6 +337,14 @@ func (s *Store) EraseAll(ctx context.Context, accountID string) error {
 	}
 	if err = query.PurgeAlertOperations(ctx, uid(accountID)); err != nil {
 		return errUnavailable()
+	}
+	if err = query.PurgeAlertPushTokens(ctx, uid(accountID)); err != nil {
+		return errUnavailable()
+	}
+	if s.DiscardExports != nil {
+		if err = s.DiscardExports(ctx, tx, accountID); err != nil {
+			return errUnavailable()
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return errUnavailable()

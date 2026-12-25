@@ -87,6 +87,8 @@ class QuickPathSelection(unittest.TestCase):
     def test_every_web_part_follows_its_shared_inputs(self):
         for name, yes, no in (
             ('LANDING_CHANGED', ['contracts/i18n/locales.json', 'backend/internal/modules/enterpriseexport/portalgen/assets/portal.css',
+                                 'backend/internal/modules/coins/domain/policy.go', 'backend/internal/modules/coins/domain/presence.go',
+                                 'domain/src/main/kotlin/com/anpfuel/domain/coins/CoinsWallet.kt', 'app/src/main/res/values-pt-rBR/coins.xml',
                                  'infra/caddy/staging-web.Caddyfile', 'landing/static/index.html'],
              ['backend/internal/modules/enterpriseexport/portalgen/render.go', 'contracts/openapi/v1.yaml']),
             ('BUSINESS_WEB_CHANGED', ['contracts/i18n/locales.json', 'contracts/testdata/enterprise/expense/split-equal-v1.json'],

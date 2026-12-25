@@ -45,7 +45,8 @@ image, so validate there again before the switch.
 | `GET /v1/prices/ranking` | `public, max-age=0, must-revalidate` | yes | Stored but always checked |
 | `GET /v1/premium/catalog`, `/v1/developer/terms` | `public, max-age=300` | n/a | |
 | `GET /v1/contributors` | outside every edge rule | n/a | The answer varies by `Origin` |
-| `GET /v1/stations/nearby?...` | `no-store` | n/a | Request position never cached, logged or echoed |
+| `GET /v1/stations/nearby?...`, `GET /v1/community/missions?...` | `no-store` | n/a | Request position never cached, logged or echoed |
+| `GET /v1/stations/{id}/guardian` | `private, no-store` | n/a | Turning the title off counts on the next read |
 | `GET /v1/road-costs/{catalog}` | `public, max-age=3600` | yes | Snapshot shipped with the server; carries no identity |
 | `GET /v1/road-costs/trip?...`, `/freight?...` | `public, max-age=3600` | n/a | Municipality codes only, never a position |
 | `GET /v1/road-costs/weather-alerts?...` | `public, max-age=300` | n/a | One municipality code |
@@ -137,9 +138,10 @@ That Caddy also serves other sites, so check them after a reload. Sources, in
   client's address and, for a nearby search, the position. The two loggers serve
   every site of the host.
 - A request that skips Cloudflare is still answered. The refusal is written and
-  switched off (`abastevo_origin` in `abastevo.caddy`). Switch it on only
-  together with a regular comparison of the list with Cloudflare's published
-  one: a missing range refuses real visitors.
+  switched off (`abastevo_origin` in `abastevo.caddy`). Switch it on only while
+  the `cdn_ranges` rule of the
+  [host check](../../infra/deploy/agent/README.md#host-check) runs on that
+  server: a missing range would refuse real visitors.
 
 Install a change, on the host as root:
 
@@ -176,15 +178,19 @@ stations and city lists stay cheap even when the edge does not cache.
   or takes an answer of at most 5 s. Any write that this process accepts ends
   those answers at once. Prices, promotions and charging reports stay out: a
   person who has just sent one must see it.
-- `/v1/community/feed`, `/v1/community/summary`, `/v1/community/drivers/ranking`
-  and `/v1/forum/categories` say `no-store` to every client and still live here
+- `/v1/community/feed`, `/v1/community/summary`, `/v1/community/goal`,
+  `/v1/community/drivers/ranking`, `/v1/community/drivers/monthly` and
+  `/v1/forum/categories` say `no-store` to every client and still live here
   for at most 5 s, because their answer depends on the query only. Any write
   that this process accepts drops them all before its own answer leaves, except
   a counted page view, a challenge and a renewed session (`unseenWrite`). So an
   erased account, a hidden photo or the reader's own post is right in the next
-  read; a change by the worker shows within 5 s. Never add a path whose answer
-  depends on who asks. The bodies carry `generated_at` and no app keeps an
-  `ETag` for them, so they get no `304`.
+  read; a change by the worker shows within 5 s. Behind the monthly ranking and
+  the own place stands one count of the whole month for each process
+  (B-BR-COIN-23, `driverprofile/adapters/tally.go`): one database connection at
+  a time, busy for at most a sixtieth of the time for each month that somebody
+  reads. Never add a path whose answer depends on who asks. The bodies carry
+  `generated_at` and no app keeps an `ETag` for them, so they get no `304`.
 - Identical concurrent misses run once. The reader who runs it may leave while
   others wait; the query ends early only when nobody wants the answer. A
   failure (`5xx`) goes to all who waited for it, so it is not repeated once per
@@ -196,7 +202,7 @@ allowance, so none of them refuses the station screens:
 
 | Kind | Per second | At once |
 |---|---:|---:|
-| Station lists, nearby, price ranking, enforcement list, feed, drivers' ranking | the setting | six seconds of it |
+| Station lists, nearby, price ranking, enforcement list, feed, drivers' rankings, city goal, missions | the setting | six seconds of it |
 | Trip and freight calculation | 2 | 20 |
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |

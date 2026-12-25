@@ -32,8 +32,11 @@ class Access(Reviews):
     def answer(self, path, body, csrf):
         if not path.startswith(BASE):
             return super().answer(path, body, csrf)
-        self.calls.append(path)
         tail = path[len(BASE):]
+        # The menu count of B-BR-EMP-855 is no role or membership command.
+        if tail.endswith("/notifications/self/count"):
+            return 200, dict(**DATA, unread=0, more=False)
+        self.calls.append(path)
         if tail == "roles/list":
             assert body["page"]["limit"] == 20
             return 200, dict(items=self.roles, next_cursor="")

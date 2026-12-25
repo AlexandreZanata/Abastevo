@@ -17,14 +17,22 @@ const ServerPrefix = "org/"
 // ClaimPrefix holds the private documents of station representation requests.
 const ClaimPrefix = "claims/"
 
-var ErrServerNamespace = errors.New("storage: server transfers are limited to organization originals and station documents")
+// Helpdesk attachments (ADR-035): unprocessed parts, which expire after a day,
+// and processed files, which only the module removes.
+const (
+	HelpdeskPartPrefix = "helpdesk-q/"
+	HelpdeskPrefix     = "helpdesk/"
+)
+
+var ErrServerNamespace = errors.New("storage: server transfers are limited to organization originals, station documents and helpdesk files")
 
 // PresignServerPUT reuses the SigV4 core for a server-only transfer. Unlike
 // community client intake, the caller owns type/size inspection inside
-// ServerPrefix or ClaimPrefix.
+// ServerPrefix, ClaimPrefix or the helpdesk prefixes.
 // The URL stays internal. MaxBytes is enforced by the caller, not by presigning.
 func PresignServerPUT(in PresignInput, cred Credentials) (PresignedPUT, error) {
-	if in.Namespace != ClaimPrefix && (!strings.HasPrefix(in.Namespace, ServerPrefix) || len(in.Namespace) == len(ServerPrefix)) {
+	if in.Namespace != ClaimPrefix && in.Namespace != HelpdeskPartPrefix && in.Namespace != HelpdeskPrefix &&
+		(!strings.HasPrefix(in.Namespace, ServerPrefix) || len(in.Namespace) == len(ServerPrefix)) {
 		return PresignedPUT{}, ErrServerNamespace
 	}
 	mediaType, params, err := mime.ParseMediaType(in.ContentType)

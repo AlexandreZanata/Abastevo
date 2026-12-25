@@ -31,56 +31,20 @@ func (OrganizationClosureWorker) Kind() string { return organizationClosureKind 
 func (OrganizationClosureWorker) Version() int { return 1 }
 
 func (w OrganizationClosureWorker) Handle(ctx context.Context, job jobs.Job) error {
-	var payload organizationClosureJob
-	if w.Pool == nil || job.Kind != w.Kind() || job.LeaseToken < 1 || !audit.ValidID(job.ID) ||
-		json.Unmarshal(job.Payload, &payload) != nil || payload.Version != w.Version() || !audit.ValidID(payload.OperationID) {
-		return errOrganizationClosureJob
-	}
-	org, err := kernel.ParseOrgID(payload.OrgID)
-	if err != nil || org.String() != payload.OrgID {
-		return errOrganizationClosureJob
-	}
-	scope, err := kernel.NewOrgScope(org)
-	if err != nil {
+	payload, scope, ok := decodeClosureJob(job)
+	if w.Pool == nil || job.LeaseToken < 1 || !ok {
 		return errOrganizationClosureJob
 	}
 	roots := NewStore(w.Pool)
-	err = database.WithOrgTx(ctx, w.Pool, scope, func(tx pgx.Tx) error {
+	err := database.WithOrgTx(ctx, w.Pool, scope, func(tx pgx.Tx) error {
+		current, next, err := closureReadyTx(ctx, tx, scope, payload.OperationID, job.ID)
+		if errors.Is(err, errClosureSettled) {
+			return nil
+		}
+		if err != nil {
+			return errOrganizationClosureJob
+		}
 		queries := q.New(tx)
-		// Take account locks before the organization. Archived organizations
-		// refuse new memberships while their closure request is pending.
-		if _, err := queries.LockOrganizationClosureAccounts(ctx, payload.OrgID); err != nil {
-			return err
-		}
-		if _, err := queries.LockLegalOrganization(ctx, q.LockLegalOrganizationParams{OrgID: payload.OrgID,
-			TermsVersion: d.SyntheticTermsVersion, TermsDigest: d.SyntheticTermsDigest}); err != nil {
-			return err
-		}
-		request, err := queries.FindScheduledOrganizationClosure(ctx, q.FindScheduledOrganizationClosureParams{OrgID: payload.OrgID,
-			OperationID: payload.OperationID, JobID: job.ID})
-		if err != nil || request.State != "PENDING" {
-			return err
-		}
-		now, err := queries.CurrentOnboardingTime(ctx)
-		if err != nil || !now.Valid || !request.ClosesAt.Valid || !d.ClosureDue(now.Time, request.ClosesAt.Time) {
-			return errOrganizationClosureJob
-		}
-		root, err := read(ctx, tx, scope)
-		if err != nil {
-			return err
-		}
-		current, err := root.Snapshot(scope)
-		if err != nil {
-			return err
-		}
-		next, err := root.Transition(scope, current.Revision, d.Closed, d.Conditions{Closure: d.ClosureElapsed})
-		if err != nil {
-			return err
-		}
-		items, err := organizationOpenItems(ctx, tx, payload.OrgID)
-		if err != nil || items.Trips > 0 || items.Agreements > 0 {
-			return errOrganizationClosureJob
-		}
 		var holds int64
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_retention_and_holds h WHERE h.org_id=$1 AND h.record_kind='LEGAL_HOLD' AND h.hold_active
  AND NOT EXISTS(SELECT 1 FROM org_retention_and_holds r WHERE r.org_id=h.org_id AND r.record_kind='LEGAL_HOLD' AND r.category=h.category AND r.target_id IS NOT DISTINCT FROM h.target_id AND NOT r.hold_active AND (r.created_at,r.id)>(h.created_at,h.id))`,
@@ -104,6 +68,74 @@ func (w OrganizationClosureWorker) Handle(ctx context.Context, job jobs.Job) err
 		return errOrganizationClosureJob
 	}
 	return nil
+}
+
+// decodeClosureJob accepts only the payload scheduleOrganizationClosure writes.
+func decodeClosureJob(job jobs.Job) (organizationClosureJob, kernel.OrgScope, bool) {
+	var payload organizationClosureJob
+	worker := OrganizationClosureWorker{}
+	if job.Kind != worker.Kind() || !audit.ValidID(job.ID) || json.Unmarshal(job.Payload, &payload) != nil ||
+		payload.Version != worker.Version() || !audit.ValidID(payload.OperationID) {
+		return payload, kernel.OrgScope{}, false
+	}
+	org, err := kernel.ParseOrgID(payload.OrgID)
+	if err != nil || org.String() != payload.OrgID {
+		return payload, kernel.OrgScope{}, false
+	}
+	scope, err := kernel.NewOrgScope(org)
+	return payload, scope, err == nil
+}
+
+// closureReadyTx locks the company and says whether this job may close it now.
+// The handler and the operator replay ask the same question.
+func closureReadyTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, operation, jobID string) (current d.Snapshot, next d.Organization, err error) {
+	org := scope.OrgID().String()
+	queries := q.New(tx)
+	// Take account locks before the organization. Archived organizations
+	// refuse new memberships while their closure request is pending.
+	if _, err := queries.LockOrganizationClosureAccounts(ctx, org); err != nil {
+		return current, next, err
+	}
+	if _, err := queries.LockLegalOrganization(ctx, q.LockLegalOrganizationParams{OrgID: org,
+		TermsVersion: d.SyntheticTermsVersion, TermsDigest: d.SyntheticTermsDigest}); err != nil {
+		return current, next, err
+	}
+	request, err := queries.FindScheduledOrganizationClosure(ctx, q.FindScheduledOrganizationClosureParams{OrgID: org,
+		OperationID: operation, JobID: jobID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return current, next, errOrganizationClosureJob
+	}
+	if err != nil {
+		return current, next, err
+	}
+	if request.State != "PENDING" {
+		return current, next, errClosureSettled
+	}
+	now, err := queries.CurrentOnboardingTime(ctx)
+	if err != nil || !now.Valid || !request.ClosesAt.Valid {
+		return current, next, errOrganizationClosureJob
+	}
+	if !d.ClosureDue(now.Time, request.ClosesAt.Time) {
+		return current, next, ErrClosureReplayNotDue
+	}
+	root, err := read(ctx, tx, scope)
+	if err != nil {
+		return current, next, err
+	}
+	if current, err = root.Snapshot(scope); err != nil {
+		return current, next, err
+	}
+	if next, err = root.Transition(scope, current.Revision, d.Closed, d.Conditions{Closure: d.ClosureElapsed}); err != nil {
+		return current, next, err
+	}
+	items, err := organizationOpenItems(ctx, tx, org)
+	if err != nil {
+		return current, next, err
+	}
+	if items.Trips > 0 || items.Agreements > 0 {
+		return current, next, ErrClosureReplayOpenItems
+	}
+	return current, next, nil
 }
 
 func endOrganizationConnectorAccess(ctx context.Context, tx pgx.Tx, org string) error {

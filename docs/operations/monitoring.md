@@ -94,8 +94,11 @@ jobs_dead
 |---|---|---|---|
 | `db_down` | critical | `db_up == 0` (pool ping fails) | Writes already 503 with readiness false; restore connectivity/disk per the failure-mode runbook; never pretend writes stored |
 | `jobs_dead` | critical | unacknowledged dead jobs > 0 (`dead=N`) | [Dead-job review](#dead-job-review): fix the cause, replay only a job that can now succeed, otherwise acknowledge it; never delete |
-| `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week, and a price history plan queues its weeks one minute apart: look for `jobs.finished` with `retry` and for waiting `anp-history-import` jobs first. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
+| `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week, and a price history plan queues its weeks one minute apart: look for `jobs.finished` with `retry` and for waiting `anp-history-import` jobs first. A `coins-visit` that keeps failing has its own rule, `coin_visits_waiting`. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
 | `pilots_waiting` | warning | companies that asked for the pilot in the last 14 days and are not approved (`waiting=N`) | Open "Empresas" in the administration panel, confirm the company and approve it; `ops enterprise pending` prints the same list. Reminds once a day |
+| `coin_reviews_due` | warning | photos of [coin visits](../product/community/coins.md) that nobody decided and that expire within six hours (`due=N`) | Open "Moedas" in the administration panel and compare the first photos. A flagged visit without a decision closes with zero coins (B-BR-COIN-11) |
+| `coin_visits_waiting` | warning | queued `coins-visit` jobs with three or more failed attempts (`waiting=N`) | [Waiting coin visits](#waiting-coin-visits): repair the coins now, before the photos expire |
+| `helpdesk_storage_high` | warning | attachments of [help reports](../product/helpdesk.md) hold 80% or more of their budget (`used_percent=N`) | Uploads are refused at 100%. Close reports that are done, so their files leave after 30 days, or raise `ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES` (default 5 GB) on the API and on the evaluator if the disk allows it |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -106,6 +109,36 @@ scheduled runs notify a rule when it starts firing, when the `jobs_dead`
 or `pilots_waiting` count changes, again every `--repeat` (default 4 h) while it keeps firing,
 and once with a resolved notice when it stops. Without `--state`, a
 15-minute cooldown lives in the process only.
+
+### Waiting coin visits
+
+A price is validated even when its coin visit cannot be stored; a `coins-visit`
+job then creates the visit later ([worker](../product/community/coins.md#worker)).
+`coin_visits_waiting` fires when such a job failed three times, about six minutes
+after its first try. It exists because the other two rules are too late or too
+quiet: `jobs_dead` tells only after almost twenty hours, and `jobs_stuck` may
+already fire for another job. The photo can be reviewed for 22 hours only, so
+visits lose their review meanwhile, and a flagged one closes with zero coins
+(B-BR-COIN-11).
+
+1. Read why it fails. The full text is in `job_queue.last_error`:
+
+   ```sh
+   kubectl -n abastevo-temp logs deploy/abastevo-temp-api -c worker --since=2h | grep '"coins-visit"'
+   ```
+
+2. Repair the cause, for example a missing grant on the coin tables or a fault
+   of the last release. Turning the program off does not help: the waiting
+   visits are still created.
+3. Replay nothing. Each job tries again by itself within an hour, and the log
+   `coins.visit-recorded` tells that it ended.
+4. Then open "Moedas" in the administration panel: the visits arrive late, so
+   their photos have little time left.
+
+More waiting visits do not notify again before the next reminder. The resolved
+notice means that no visit waits after three failures; when `jobs_dead` fires in
+the same run, the visits died instead: follow the [dead-job review](#dead-job-review)
+and replay them within 24 hours of the photo.
 
 ## Notification route
 
@@ -143,13 +176,13 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, status, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
 
 Provisioning, once, as root on the host after the release with migration
-000332 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
+000391 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
 and database from the owner DSN as in
 [enterprise activation](enterprise-activation.md)):
 
@@ -205,8 +238,18 @@ Operate:
 - Rotate the topic: rebuild the Secret the same way with `kubectl replace -f -`
   (not `apply`, which would copy the data into an annotation) and give the
   owner the new topic.
-- After a schema change to `job_queue`, `job_dead_acknowledgements` or
-  `org_platform_index`, re-apply the role script before re-pinning the image;
+- `coin_reviews_due` and `coin_visits_waiting` came after the first
+  provisioning: before the coin program is turned on, re-apply the role script,
+  which now also grants the two columns of `coin_visits` and the columns `kind`
+  and `attempts` of `job_queue`, and then re-pin the image. In the other order
+  the first of them without its grant raises `eval_failed`; they come after the
+  older rules, so those keep working.
+- `helpdesk_storage_high` came with migration 000450: after it, re-apply the
+  role script, which now also grants five columns of `helpdesk_files` (`state`,
+  `kind`, `declared_bytes`, `final_bytes`, `held_until`), and then re-pin the
+  image. It is the last rule, so an older login loses only it.
+- After a schema change to `job_queue`, `job_dead_acknowledgements`,
+  `org_platform_index`, `coin_visits` or `helpdesk_files`, re-apply the role script before re-pinning the image;
   `eval_failed` names a missing grant.
 
 ## Worker process
@@ -216,6 +259,12 @@ worker that exits also takes the public API out of the Service. The worker
 therefore exits only on a signal, on a configuration that cannot work, or when
 the schema is not the one it was built for.
 
+- **Job lanes.** Each lane runs one job at a time. Photo checks
+  (`verify-evidence`) have their own lane, so a long import or cleanup in the
+  general lane never delays a photo, and the general lane never takes a photo
+  check. A worker that starts without the photo check handler refuses to start.
+  Attachments of help reports (`helpdesk-process`) have a lane too, one file at a
+  time, so a screen recording never delays a price photo.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,
@@ -238,12 +287,15 @@ the schema is not the one it was built for.
   A handler can also postpone its job in the same way while another process
   holds a resource it needs (`jobs.Postpone`).
 - **Retries.** A failed job runs again after one minute, except:
-  - a photo check (`verify-evidence`): 1, 4, 15 and 40 minutes, so a private
-    storage outage of 15 minutes loses no photo;
+  - a photo check (`verify-evidence`) and a help report attachment
+    (`helpdesk-process`): 1, 4, 10 and 30 minutes, so a private storage outage of
+    half an hour loses no file;
   - an ANP week (`anp-import`): eight attempts over almost seven hours. If they
     all fail, the next daily discovery of the same file queues it again, at
     most twice. Each of those can become a dead job of its own;
-  - a store acknowledgement (`subscription-acknowledge`): up to one hour.
+  - a store acknowledgement (`subscription-acknowledge`): up to one hour;
+  - a postponed coins visit (`coins-visit`): 1, 5, 15 and 30 minutes, then every
+    hour, 24 attempts over almost twenty hours.
 - **Lease superseded** (`jobs.lease-superseded`). Another worker claimed the
   job while this one still ran it, for example after a database outage longer
   than a lease. The handler is cancelled, its late outcome is dropped and the
@@ -283,9 +335,31 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
   append-only) records the job, its lease token, kind, reason, operator and
   time; the job row stays dead and replayable. The lease token pins one
   death: a replayed job that dies again counts and pages again.
+- A dead company closure (`org.lifecycle.close`) or Data watch
+  (`org_data_watch`) has its own checked replay
+  ([B-BR-EMP-862..864](../enterprise/contract.md)). `jobs dead` prints the
+  company ID of these two kinds in its last column:
+
+  ```sh
+  kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
+    /ops jobs replay-dead --org <uuid> --operator <uuid> --reason cause_fixed <job-uuid>
+  ```
+
+  Reasons are `cause_fixed`, `database_fixed` and `config_fixed`. A refusal
+  names what no longer holds and changes nothing. A cancelled closure or an
+  ended watch is acknowledged instead.
 - Always acknowledge a dead `moderation-applied` job. The kind has no handler
   and is no longer enqueued; the decision it names is already complete in
   `moderation_actions`.
+- After a rollback, the older worker fails the kinds it does not know as
+  `unknown kind`, so they can park as dead and page. Acknowledge
+  `coins-sweep`, `account-erasure-survivors`, `alerts-evaluate`,
+  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule` and
+  `account-export-build`: the scheduled kinds are queued again by the next
+  release, and an export request left open reads as `FAILED` after one hour and
+  no longer blocks a new one. Keep `coins-visit` and replay it once a worker
+  that knows it is back, within 24 hours of the photo, before its receipt is
+  deleted.
 - Re-running `ack-dead` on an acknowledged death is a no-op (`already
   acknowledged`); a job that is not dead is reported and fails the command.
 
@@ -300,13 +374,31 @@ disk, the freshness of the registry, monitoring and daily backup CronJobs,
 the newest verified daily backup and the last off-host pull. It also watches what
 users feel: a refused release (`release_rejected`), containers that die or cannot
 serve (`pod_unhealthy`), the share of 5xx answers since the last run
-(`api_errors`), the host's Caddy (`edge_down`) and the public site through DNS
+(`api_errors`), the readers that the API turns away
+(`readers_refused`), the host's Caddy (`edge_down`) and the public site through DNS
 and Cloudflare (`public_site_down`). It pushes to the same ntfy topic, so it also
 notices when this evaluator stops (`monitoring_stale`).
 
 `api_errors` counts a 503 that the API answers to protect itself as an error.
 Refusals with 429 fall into the class `4xx` together with ordinary client
-mistakes, so the check cannot tell them apart.
+mistakes, so `readers_refused` reads `http_refused_total` instead. It warns when,
+since the last run, one cause and kind reached its minimum: 20 for `busy` (503,
+the [room](edge-cache.md#rooms-for-anonymous-reads) of that kind is full) or 500
+for `client` (429, an address over its allowance, which one address alone can
+cause). Set `HOST_CHECK_MIN_BUSY_REFUSALS` or `HOST_CHECK_MIN_CLIENT_REFUSALS`
+in a drop-in of the service to change them. A new pod or a restarted container
+counts from zero, and the first run of a new installation only remembers.
+
+- `busy`: look at `public_cache_reads_total`, `db_pool_wait_seconds_total` and
+  `http.slow` before any room or pool is made larger.
+- `client`: one reader, or many behind one carrier address. It needs no action
+  while the site answers the others.
+- `client/accounts` is the exception: it counts sign-in, recovery, session and
+  e-mail code requests, not reading. Repeated attempts from one address can be
+  an attack on accounts: look for the source and read the account logs.
+
+A release does not install the host check. After a change to
+`host-check.py`, [copy it to each server by hand](../../infra/deploy/agent/README.md#install-and-rbac).
 
 ## Outside check
 

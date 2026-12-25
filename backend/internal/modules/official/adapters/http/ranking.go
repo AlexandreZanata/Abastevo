@@ -80,6 +80,9 @@ func (h RankingHandler) ranking(w http.ResponseWriter, r *http.Request) {
 	if r.Context().Err() != nil {
 		return
 	}
+	// From here the question names its survey, so the answer, the cursor and the
+	// ETag are the same with and without the week in the request.
+	q.Source.SurveyWeekStart = revision.SurveyWeekStart
 	filterHash := rankingFilterHash(q, revision)
 	positionKey, err := httpapi.ParseCursor(h.Secrets, r.URL.Query().Get("cursor"), filterHash, now)
 	if err != nil {
@@ -159,6 +162,10 @@ func parseRankingQuery(r *http.Request) (application.RankingQuery, error) {
 	}
 	if cursor, present := values["cursor"]; present && strings.TrimSpace(cursor[0]) == "" {
 		return application.RankingQuery{}, fmt.Errorf("empty cursor")
+	}
+	// Only an absent week means the latest survey; a blank one is a mistake.
+	if week, present := values["survey_week_start"]; present && strings.TrimSpace(week[0]) == "" {
+		return application.RankingQuery{}, fmt.Errorf("empty survey week")
 	}
 	limit, err := httpapi.ParseLimit(values.Get("limit"))
 	if err != nil {
@@ -312,6 +319,7 @@ type rankingRational struct {
 
 type rankingStation struct {
 	StationID      string  `json:"station_id"`
+	Name           string  `json:"name"`
 	AmountMilliBrl int64   `json:"amount_milli_brl"`
 	Currency       string  `json:"currency"`
 	CollectedOn    string  `json:"collected_on"`
@@ -386,7 +394,7 @@ func wireRanking(q application.RankingQuery, result application.RankingResult) (
 	stations := make([]rankingStation, 0, len(result.Stations))
 	for _, station := range result.Stations {
 		stations = append(stations, rankingStation{
-			StationID: station.StationID, AmountMilliBrl: station.AmountMilliBrl,
+			StationID: station.StationID, Name: station.Name, AmountMilliBrl: station.AmountMilliBrl,
 			Currency: "BRL", CollectedOn: station.CollectedOn,
 			State: station.State, IBGECode: station.MunicipalityCode,
 		})

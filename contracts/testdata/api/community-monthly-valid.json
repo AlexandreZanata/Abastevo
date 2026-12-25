@@ -1,0 +1,30 @@
+{
+  "id": "community-monthly-valid",
+  "version": 1,
+  "schema": "CommunityMonthlyRanking",
+  "valid": true,
+  "provenance": "B-BR-COIN-23; synthetic",
+  "value": {
+    "month": "2026-12",
+    "items": [
+      {
+        "public_alias": "aaaa-bbbb-0001",
+        "public_name": "Ana Modelo",
+        "visits": 18,
+        "has_photo": true
+      },
+      {
+        "public_alias": "aaaa-bbbb-0002",
+        "public_name": null,
+        "visits": 14,
+        "has_photo": false
+      },
+      {
+        "public_alias": "aaaa-bbbb-0003",
+        "public_name": null,
+        "visits": 14,
+        "has_photo": false
+      }
+    ]
+  }
+}

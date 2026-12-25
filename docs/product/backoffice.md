@@ -17,11 +17,14 @@ these permissions that the owner creates and edits.
 | `accounts.read` | [Account directory](admin-accounts.md), search and detail |
 | `accounts.benefits` | Granting and revoking tiers |
 | `accounts.badges` | Public staff badges |
+| `accounts.names` | Resetting the public name of an app account (BO-45) |
 | `contributors.read`, `contributors.manage` | Contributor queue; decisions, links and hiding |
 | `forum.read`, `forum.publish`, `forum.comments` | Editorial list and [agenda](forum/contract.md) (B-BR-FOR-20); writing, scheduling and publishing; pending comments |
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
+| `helpdesk.read`, `helpdesk.reply` | [Help reports](helpdesk.md): queue, report and attachments; answering, resolving and closing |
 | `claims.read`, `claims.documents`, `claims.decide`, `claims.authority` | Station requests; opening the PDFs; deciding; suspending or ending a representation |
 | `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |
+| `coins.review`, `coins.manage` | [Coin](community/coins.md) totals, review queue, photos and decisions; program state and suspension of one account |
 | `usage.read` | Usage funnel |
 | `audit.read` | Audit |
 
@@ -65,6 +68,14 @@ only.
 - **BO-10** Every mutation and every opened document writes the append-only
   audit in the same transaction, with the person who acted.
 - **BO-11** At most 200 people who are not removed and 50 active roles.
+- **BO-52** The panel offers ready roles that most teams need. The first is
+  "Revisor de fotos", with `coins.review` only. A ready role is created at its
+  first use, by its own button or together with the person who gets it, and is
+  then a role like any other: the owner may edit or archive it. "Mudar cargos"
+  changes only the roles of a person who already works here, without a new
+  invitation. The change takes effect on the next request (BO-02), and the open
+  panel of that person shows or hides the areas on the next click. The audit
+  keeps the roles before and after.
 
 ### Moderation
 
@@ -130,6 +141,113 @@ BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
 `companies.read`; the commands need `companies.manage`. A suspension sends no
 message: the company sees the notice in its own panel, so tell the owner.
 
+### Coin visits
+
+The rules are B-BR-COIN-10 to -13 of [Abastevo Coins](community/coins.md). The
+routes under `/v1/admin/coins` work with the program on or off, because visits
+already made still need a decision. The page is **Moedas** (`/admin/coins/`).
+
+- **BO-40** The queue has only visits that can still be approved, the first
+  photo to expire first. The detail shows the prices sent, the flags and what
+  the team decided before about the driver, under the public alias. The account
+  ID needs `coins.manage`.
+- **BO-41** A photo opens like a station document (BO-31, BO-32): audited before
+  the first byte, checked against the stored SHA-256, `no-store`, sandboxed,
+  one key for one photo. It opens while the visit is pending and the photo has
+  not expired; after that it is `404`. `photo_until` is when the evidence cleanup
+  may delete the photo, 22 hours after its upload began. Without the stored photo
+  a visit cannot be approved, only rejected or marked as fraud.
+- **BO-42** Nobody decides a visit, or changes the suspension, of the app
+  account linked to them. Fraud states the days of the suspension, or 0 for no
+  end. A lifted suspension stays in the answer with `active: false` and the time
+  it ended, because it still covers the visits made during it.
+- **BO-43** The page opens with `coins.review` or `coins.manage`, and each part
+  needs its own: queue, detail and totals the first, the account view the second.
+  Whether the program is on is shown as information; nothing in the panel changes
+  it.
+- **BO-44** The panel draws the photo inside the visit, without an address to
+  copy or open again. It leaves the page with the visit, with the page and at
+  `photo_until`. The panel offers the approval only after the photo was opened
+  there, because the review is that comparison (B-BR-COIN-10). An approval without
+  a written reason is audited as "Preços conferidos com a foto"; the other
+  decisions need one. Every decision asks for a confirmation that says its effect.
+- **BO-50** The page says how many visits wait, for how long the oldest one has
+  waited and when the first photo expires. Photos with less than six hours left
+  are counted apart, there and on the first screen. A visit that closes with zero
+  coins when nobody decides (B-BR-COIN-11) carries that warning in the queue; the
+  server answers it from the rule of the release itself. The page asks again
+  only when a person asks, so an empty chair does not keep a session alive.
+- **BO-51** Six hours before the first waiting photo expires, the operator
+  route sends `coin_reviews_due` with the number of photos, and again four hours
+  later ([monitoring](../operations/monitoring.md#alert-catalog)). It names
+  no visit, station or person.
+
+### Public names
+
+- **BO-45** A person with `accounts.names` can reset the public name of an app
+  account that is not deleted, with a reason. The stored name is removed and
+  every public line that carried it shows the account alias: station comments
+  read it live, and the forum topics of that account signed with exactly that
+  name (ignoring case and repeated spaces) are signed again in the same
+  transaction: with the alias when it is a generated one, and with no signature
+  when it is a username the person chose, which topics never showed.
+- **BO-46** A reset is not a sanction. It sends no notice, blocks nothing and
+  does not end a session: the person may choose a name again, under the usual
+  [name rules](../security/free-account-access.md).
+- **BO-47** The removed name is personal data: the audit, the stored command
+  result and the answer never repeat it. The audit keeps who acted, the account,
+  the reason and that a name existed.
+- **BO-48** The reset, its forum lines and the audit commit together. A repeated
+  command returns the first answer; an account without a name, or a deleted one,
+  answers `409 account.no-public-name` and records nothing.
+- **BO-49** The command does not reach text the person typed elsewhere: a topic
+  signed with another name is moderated in the forum, and contributor and driver
+  profiles keep their own controls.
+
+`POST /v1/admin/accounts/{id}/public-name/reset` takes `{"reason": "..."}` and
+answers `{"account_id": "...", "alias": "..."}`.
+
+### Help reports
+
+The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
+**Chamados** (`/admin/helpdesk/`).
+
+- **BO-53** The queue lists the reports of one state, by default those waiting
+  for support, the longest wait first, under the public name of the account and
+  its number (`#128`). Conversa also shows the start of the last message, after
+  `Suporte:` when support wrote it. The queue never shows an e-mail, a key or an
+  account ID (B-BR-HELP-07). The first screen and the menu count the reports
+  waiting for support.
+- **BO-54** `helpdesk.read` opens the queue, one report with its messages and
+  diagnostics, and its attachments. `helpdesk.reply` adds answering, resolving
+  and closing. The panel offers only the actions the server lists for that
+  report and person. An answer can also mark the report resolved. Closing is
+  final and asks for a confirmation. When a command is refused because the
+  report changed, the written answer and reason stay while an answer is still
+  possible. A command that fails after its report left the screen says which
+  report it was.
+- **BO-55** Answers, resolutions, closings and opened attachments are audited
+  as `admin.helpdesk.reply`, `.resolve`, `.close` and `.file`. The panel states
+  a fixed reason for an answer and for an opened attachment; for a resolution or
+  a closing the reason is optional and a fixed one is used when it is blank.
+  Neither the audit nor the stored command result carries the message text.
+- **BO-56** An attachment opens only when the person asks. The server audits the
+  opening before it gives the address, which works for 5 minutes and only for
+  who asked (B-BR-HELP-04). The panel points an image or a video at it, keeps no
+  copy, fetches nothing of a recording before play and drops the address when
+  the report or the page is left. The panel shows no thumbnail: a file is a
+  tile until it is opened.
+- **BO-57** The page has two views of the same data, chosen by the switch
+  `Conversa | Protocolo`. **Conversa**, the default, puts the queue beside the
+  chat: the person's messages are black bubbles, support's are white with an
+  outline and the label `Suporte`. **Protocolo** shows the queue as a table and
+  one report with its number, a step bar (`Em análise`, `Respondido`,
+  `Resolvido`; the last reads `Encerrado` when closed), the status in words and
+  the messages as a timeline. Choosing a view changes presentation only:
+  nothing is requested, and written text and opened files stay. The address
+  keeps the choice (`?view=protocolo`); nothing is stored in the browser. The
+  page does not read again by itself.
+
 ### Second factor (optional one-time code)
 
 A person of the backoffice, the owner included, may protect their login with a
@@ -193,7 +311,12 @@ no session is opened. The person's own state and changes are under
 | BUC-BO-04 | Moderator | Opens a case, reads the content, decides | missing permission 403, closed case 409 |
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
+| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |
+| BUC-BO-08 | Reviewer | Opens a coin visit, compares the photo with the prices, decides | expired photo 404, own visit 403, already closed 409 |
+| BUC-BO-09 | Manager | Finds an account by its ID or from a visit, reads its balance and visits, suspends it or lifts the suspension | never joined 404, own account 403 |
+| BUC-BO-10 | Moderator | Opens an account, resets an offensive public name with a reason | missing permission 403, no name or deleted 409, unknown 404 |
+| BUC-BO-11 | Owner | Gives the ready role of photo reviewer to a new or an existing person, and takes it away | access already ended, stale revision 409 |
+| BUC-BO-12 | Support | Opens a waiting report, reads it, opens an attachment, answers and resolves or closes | missing permission 403, closed report 409, attachment removed 404 |
 | BUC-BO-08 | Anyone in the team | Starts an enrolment with their key, keeps the recovery codes, adds the secret to the authenticator, confirms with a code | wrong code refused, too many 429 |
 | BUC-BO-09 | Anyone in the team | Disables their own second factor with a code | wrong code refused |
 | BUC-BO-10 | Operator | Resets the second factor of a person who lost the authenticator and the recovery codes | nobody enrolled: nothing changes |
-| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |

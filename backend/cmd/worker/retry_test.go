@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
+	coinsdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/domain"
 	evidencejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/jobs"
 	evidenceapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
@@ -58,5 +60,16 @@ func TestRetryPlansFitTheirDeadlines(t *testing.T) {
 	// Longer than a source outage, over before the next daily discovery.
 	if span := total(officialImportWaits); span < 4*time.Hour || span > 12*time.Hour {
 		t.Errorf("import retries take %s", span)
+	}
+	visit := coinsVisitHandler(nil, nil, nil).(jobs.Backoff)
+	var visitWaits []time.Duration
+	for attempt := int32(1); attempt < coinsVisitAttempts; attempt++ {
+		visitWaits = append(visitWaits, visit.RetryDelay(attempt))
+	}
+	// Longer than a night without anybody at work, shorter than the time in which
+	// the team can see a photo, and never far from the next try after a repair.
+	const photo = 24 * time.Hour
+	if span := total(visitWaits); span < 19*time.Hour || span > photo-coinsdomain.PhotoCleanupMargin-time.Hour || slices.Max(visitWaits) > time.Hour {
+		t.Errorf("visit retries take %s: %s", span, visitWaits)
 	}
 }

@@ -3,7 +3,8 @@ import SwiftUI
 
 /// SCR-ORG-02: one card per step, as on Android: the code, what it offers, and the answer.
 struct EnterpriseInvitationView: View {
-    static let maxCodeLength = 256
+    /// Long enough for the whole invitation link.
+    static let maxCodeLength = 2_048
 
     @ObservedObject var enterprise: EnterpriseCoordinator
     var openSignIn: () -> Void = {}
@@ -12,6 +13,7 @@ struct EnterpriseInvitationView: View {
     @StateObject private var connection = EnterpriseConnection()
     @State private var code = ""
     @State private var consented = false
+    @State private var isIncomplete = false
 
     private var isConnected: Bool { connection.isConnected && !enterprise.isOfflineProbe() }
     private var isSignedIn: Bool { enterprise.accountId != nil }
@@ -74,9 +76,14 @@ struct EnterpriseInvitationView: View {
             .autocorrectionDisabled(true)
             .disabled(isBusy || !isSignedIn)
             .onChange(of: code) { _, typed in
+                isIncomplete = false
                 if typed.count > Self.maxCodeLength { code = String(typed.prefix(Self.maxCodeLength)) }
             }
-        Button(String(localized: "android.enterprise_invitation_preview")) { enterprise.previewInvitation(code: code) }
+        if isIncomplete { EnterpriseLiveText(String(localized: "android.enterprise_invitation_code_incomplete")).enterpriseError() }
+        Button(String(localized: "android.enterprise_invitation_preview")) {
+            isIncomplete = !EnterpriseCompanyWire.isInvitationCodeComplete(code)
+            if !isIncomplete { enterprise.previewInvitation(code: code) }
+        }
             .buttonStyle(.abastevoWideFilled)
             .disabled(!isConnected || !isSignedIn || isBusy || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
@@ -138,7 +145,7 @@ struct EnterpriseInvitationView: View {
             EnterpriseLiveText(String(localized: "android.enterprise_invitation_busy"))
         }
         let error = enterprise.invitationError
-        if let error { EnterpriseLiveText(EnterpriseCoordinator.accessMessage(error)).enterpriseError() }
+        if let error { EnterpriseLiveText(message(error)).enterpriseError() }
         if !isSignedIn || error == .signInRequired || error == .freshAuthRequired {
             Button(String(localized: "android.enterprise_invitation_sign_in")) {
                 restart()
@@ -151,6 +158,16 @@ struct EnterpriseInvitationView: View {
             Button(String(localized: "android.enterprise_invitation_restart"), action: restart)
                 .buttonStyle(.abastevoWideText)
                 .disabled(isBusy || enterprise.invitationRetryAccept != nil)
+        }
+    }
+
+    /// An invitation explains some refusals in its own words.
+    private func message(_ error: EnterpriseAccessError) -> String {
+        switch error {
+        case .conflict: return String(localized: "android.enterprise_invitation_conflict")
+        case .managedRestricted: return String(localized: "android.enterprise_invitation_managed")
+        case .stale: return String(localized: "android.enterprise_invitation_stale")
+        default: return EnterpriseCoordinator.accessMessage(error)
         }
     }
 

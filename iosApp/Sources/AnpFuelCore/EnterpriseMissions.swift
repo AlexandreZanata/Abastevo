@@ -171,9 +171,9 @@ public enum EnterpriseMissionWire {
         EnterpriseValues.isValidText(text, maxScalars: EnterpriseValues.maxReasonScalars)
     }
 
-    private static func validPlanText(_ text: String) -> Bool {
+    static func validPlanText(_ text: String) -> Bool {
         validText(text) && text.range(
-            of: #"(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)"#,
+            of: #"(^|[^0-9A-Za-z])([0-9]{9}-?[0-9]{2}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)"#,
             options: .regularExpression
         ) == nil
     }

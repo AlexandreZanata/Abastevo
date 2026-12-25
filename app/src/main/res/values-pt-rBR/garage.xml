@@ -1,6 +1,7 @@
 <resources>
     <string name="garage_name">Relatório mensal de todos os veículos</string>
-    <string name="garage_action">Relatório mensal Premium (CSV)</string>
-    <string name="garage_hint">Inclui gastos e consumo disponível de todos os veículos do mês selecionado. Revise o arquivo antes de compartilhar.</string>
+    <string name="garage_action">Relatório mensal Premium</string>
+    <string name="garage_sheet">Planilha de todos os veículos (CSV)</string>
+    <string name="garage_hint">Inclui gastos e consumo disponível de todos os veículos do mês selecionado. Revise antes de compartilhar.</string>
     <string name="garage_unavailable">Confira o Premium e a conexão. É preciso ter lançamentos no mês.</string>
 </resources>

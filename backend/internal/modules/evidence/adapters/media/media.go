@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"image"
 	"image/color"
 	"image/jpeg"
 )
@@ -88,8 +89,9 @@ func checkDims(w, h int) error {
 // assertCleanStructure walks JPEG segments from SOI: every pre-SOS marker
 // is consumed by its declared length, and the entropy-coded scan ends at
 // the first EOI with nothing after it. Anything else — truncation,
-// unknown scan markers, trailing payloads — fails instead of riding
-// along into the verified output.
+// a progressive frame, unknown scan markers, trailing payloads — fails instead of riding
+// along into the verified output. The walk may only skip bytes the decoder
+// skips too: what it jumps over and the decoder parses escapes every rule here.
 func assertCleanStructure(raw []byte) error {
 	i := 2 // past SOI
 	for {
@@ -109,12 +111,19 @@ func assertCleanStructure(raw []byte) error {
 		marker := raw[i]
 		i++
 		switch {
+		case marker == 0xC2:
+			// Progressive frame: the decoder would hold every coefficient.
+			return ErrInvalidImage
+		case marker < 0xC0 || marker == 0xD8:
+			// None of these starts a segment. The decoder reads on after FF 00,
+			// so a length taken from it would hide frames and scans from the walk.
+			return ErrInvalidImage
 		case marker == 0xD9:
 			// EOI before any scan data: empty image.
 			return ErrInvalidImage
 		case marker == 0xDA:
 			return assertCleanScan(raw, i)
-		case marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7):
+		case marker >= 0xD0 && marker <= 0xD7:
 			// Standalone markers carry no length.
 			continue
 		default:
@@ -173,6 +182,42 @@ func assertCleanScan(raw []byte, at int) error {
 // survive. Caps are rechecked on headers first; the input must still be
 // an inspected snapshot by contract.
 func Sanitize(raw []byte) ([]byte, error) {
+	img, err := decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	return encode(img, SanitizeQuality)
+}
+
+// SanitizeWithin is Sanitize for a caller that keeps at most limit bytes: a
+// picture that grows past it is encoded again with less quality, and one that
+// never fits is refused.
+func SanitizeWithin(raw []byte, limit int64) ([]byte, error) {
+	out, _, err := SanitizeWithinPixels(raw, limit)
+	return out, err
+}
+
+// SanitizeWithinPixels is SanitizeWithin for a caller that derives more from
+// the picture: it also answers the decoded pixels, so that the bytes a sender
+// chose are decoded once.
+func SanitizeWithinPixels(raw []byte, limit int64) ([]byte, image.Image, error) {
+	img, err := decode(raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, quality := range []int{SanitizeQuality, 70, 55, 40} {
+		out, err := encode(img, quality)
+		if err != nil {
+			return nil, nil, err
+		}
+		if int64(len(out)) <= limit {
+			return out, img, nil
+		}
+	}
+	return nil, nil, ErrTooLarge
+}
+
+func decode(raw []byte) (image.Image, error) {
 	if _, err := Inspect(raw); err != nil {
 		return nil, err
 	}
@@ -180,8 +225,12 @@ func Sanitize(raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, ErrInvalidImage
 	}
+	return img, nil
+}
+
+func encode(img image.Image, quality int) ([]byte, error) {
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: SanitizeQuality}); err != nil {
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality}); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil

@@ -22,8 +22,9 @@ provider API details live in the
   off. The website sells through Stripe and Asaas and never through a store.
 - **B-BR-STORE-02 — One entitlement.** Every channel grants the frozen PRO
   capability bundle. The status read merges Play, App Store, web, rewarded-ad
-  ([rewarded ads](rewarded-ads.md)) and admin sources for the account. A
-  purchase from one channel unlocks the account on every platform. The status
+  ([rewarded ads](rewarded-ads.md)), coin
+  ([Abastevo Coins](../community/coins.md)) and admin sources for the account.
+  A purchase from one channel unlocks the account on every platform. The status
   lists each active source with its own paid-through time.
 - **B-BR-STORE-03 — Server authority.** A client result, receipt, signed
   transaction or notification never grants access by itself. The server asks
@@ -84,9 +85,9 @@ provider API details live in the
 - **B-BR-STORE-13 — Benefits shown.** Each app lists a paid benefit only when
   that app delivers it, before and after the purchase. A capability the bundle
   grants for another client or a later release stays out of the list. Android
-  lists up to three vehicles, favorite station price targets and a combined
-  monthly vehicle report. The iPhone app also
-  lists advanced alerts, professional records and professional reports.
+  and the iPhone app list up to three vehicles, the city price radar
+  (B-BR-NOTIF-11), price targets for saved stations (B-BR-NOTIF-08), a combined
+  monthly vehicle report and the trip calculator (B-BR-ROAD-05).
 - **B-BR-STORE-14 — Plan before the account step.** A signed-out Android user
   sees the Play plans, prices, billing note and eligible free month that a
   signed-in owner would see, so the price is known before the account step.
@@ -177,7 +178,7 @@ store:
 }
 ```
 
-`tiers[].source` is `play`, `app_store`, `web`, `ads` or `admin`.
+`tiers[].source` is `play`, `app_store`, `web`, `ads`, `coins` or `admin`.
 
 `/v1/premium/purchases/verify` and `/v1/premium/purchases/restore` take the
 session proof, a fresh UUID `operation_id`, `purchase_token` and `provider`

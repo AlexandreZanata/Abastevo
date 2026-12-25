@@ -20,6 +20,7 @@ const (
 	KindForumReply            = "forum.reply"
 	KindContributionValidated = "contribution.validated"
 	KindContributionRejected  = "contribution.rejected"
+	KindHelpdeskReply         = "helpdesk.reply"
 )
 
 // Bounds from B-BR-NOTIF-02/03.
@@ -28,6 +29,7 @@ const (
 	MaxTopicTitle    = 160
 	MaxAuthorName    = 80
 	MaxStationName   = 160
+	MaxReportSubject = 120
 	MaxPayloadBytes  = 2048
 	MaxEventKeyRunes = 200
 	DefaultListLimit = 30
@@ -81,6 +83,14 @@ type Contribution struct {
 	Reason        string `json:"reason,omitempty"`
 }
 
+// HelpdeskReply is the helpdesk.reply payload. It carries the report's
+// subject, never the answer text (B-BR-HELP-07).
+type HelpdeskReply struct {
+	ReportID string `json:"report_id"`
+	Number   int64  `json:"number"`
+	Subject  string `json:"subject"`
+}
+
 // IsUUID reports a canonical lower-case UUID.
 func IsUUID(s string) bool { return canonicalUUID.MatchString(s) }
 
@@ -100,6 +110,19 @@ func NewForumReply(recipient, actor string, p ForumReply, now time.Time) (Event,
 		return Event{}, ErrInvalid
 	}
 	return newEvent(recipient, KindForumReply, KindForumReply+":"+p.CommentID, p, now)
+}
+
+// NewHelpdeskReply builds the notice for the owner of a report that support
+// answered. messageID names the answer, so each one is announced once.
+func NewHelpdeskReply(recipient, messageID string, p HelpdeskReply, now time.Time) (Event, error) {
+	if !IsUUID(recipient) || !IsUUID(messageID) || !IsUUID(p.ReportID) || p.Number < 1 {
+		return Event{}, ErrInvalid
+	}
+	p.Subject = Clip(p.Subject, MaxReportSubject)
+	if p.Subject == "" {
+		return Event{}, ErrInvalid
+	}
+	return newEvent(recipient, KindHelpdeskReply, KindHelpdeskReply+":"+messageID, p, now)
 }
 
 // NewContributionDecision builds the validated or rejected notice for the

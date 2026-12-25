@@ -35,6 +35,16 @@ type ContributionFacts struct {
 	Reason         string
 }
 
+// HelpdeskReplyFacts describes an answer of support to one report, as the
+// helpdesk reports it.
+type HelpdeskReplyFacts struct {
+	AccountID string
+	ReportID  string
+	MessageID string
+	Number    int64
+	Subject   string
+}
+
 // Producers turns producer facts into notices inside the producing
 // transaction. Skips (no recipient account, actor is the recipient) return
 // nil so the event itself still commits; every other failure is returned
@@ -97,6 +107,19 @@ func (p Producers) ContributionDecided(ctx context.Context, tx pgx.Tx, f Contrib
 		ObservationID: f.ObservationID, StationID: f.StationID, StationName: f.StationName,
 		Fuel: f.Fuel, Reason: f.Reason,
 	}, p.now())
+	if err != nil {
+		return err
+	}
+	return p.Notifier.Notify(ctx, tx, event)
+}
+
+// HelpdeskReply notifies the owner of a report about an answer of support.
+func (p Producers) HelpdeskReply(ctx context.Context, tx pgx.Tx, f HelpdeskReplyFacts) error {
+	if p.Notifier == nil {
+		return errNotConfigured
+	}
+	event, err := domain.NewHelpdeskReply(f.AccountID, f.MessageID,
+		domain.HelpdeskReply{ReportID: f.ReportID, Number: f.Number, Subject: f.Subject}, p.now())
 	if err != nil {
 		return err
 	}

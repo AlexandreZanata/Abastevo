@@ -250,6 +250,16 @@ func (s *Store) Dispatch(ctx context.Context, scope kernel.OrgScope, tx pgx.Tx, 
 	return nil
 }
 
+// EligibleTx says whether a member may receive what permission protects now,
+// for work that runs without the member's session.
+func (s *Store) EligibleTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member, permission string) (bool, error) {
+	stamp, err := q.New(tx).DatabaseNow(ctx)
+	if err != nil || !stamp.Valid {
+		return false, domain.ErrUnavailable
+	}
+	return s.eligible(ctx, tx, scope, member, permission, stamp.Time)
+}
+
 // eligible evaluates current AUTH-003 authority at dispatch (BR-AUTH-014).
 func (s *Store) eligible(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member, permission string, now time.Time) (bool, error) {
 	account, err := q.New(tx).MembershipAccount(ctx, q.MembershipAccountParams{OrgID: scope.OrgID().String(), MembershipID: member})
@@ -382,6 +392,26 @@ func (s *Store) ListInbox(ctx context.Context, scope kernel.OrgScope, v app.Self
 		return app.InboxPage{}, err
 	}
 	return page, nil
+}
+
+// CountUnread reads at most one row above the cap, on the unread index.
+func (s *Store) CountUnread(ctx context.Context, scope kernel.OrgScope, v app.Self) (app.UnreadCount, error) {
+	var out app.UnreadCount
+	err := s.run(ctx, scope, func(tx pgx.Tx) error {
+		if err := s.self(ctx, tx, scope, v); err != nil {
+			return err
+		}
+		n, err := q.New(tx).CountUnread(ctx, q.CountUnreadParams{OrgID: scope.OrgID().String(), MembershipID: v.MembershipID, RowLimit: app.MaxUnread + 1})
+		if err != nil {
+			return err
+		}
+		out = app.UnreadCount{Unread: int(min(n, app.MaxUnread)), More: n > app.MaxUnread}
+		return nil
+	})
+	if err != nil {
+		return app.UnreadCount{}, err
+	}
+	return out, nil
 }
 
 // reserve records the command receipt first; a committed receipt with the

@@ -10,7 +10,7 @@
       },
       {
         "kind": "p",
-        "text": "Última atualização: Dezembro de 2026 · Versão 1.3",
+        "text": "Última atualização: Dezembro de 2026 · Versão 1.5",
         "links": []
       },
       {
@@ -264,11 +264,48 @@
             "url": "tel:+556696314240"
           }
         ]
+      },
+      {
+        "kind": "h2",
+        "text": "8. Programa Abastevo Coins",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "O Abastevo Coins é um programa opcional do aplicativo, aberto só quando aparece nele. Quem participa ganha moedas por fotos de preço e pode trocá-las por dias de Premium. Moedas não são dinheiro. O regulamento do Abastevo Coins traz as regras completas e vale junto com estes termos.",
+        "links": [
+          {
+            "title": "regulamento do Abastevo Coins",
+            "offset": 198,
+            "url": "https://abastevo.com.br/regulamento-abastevo-coins/"
+          }
+        ]
+      },
+      {
+        "kind": "h2",
+        "text": "9. Ajuda e chamados",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "O atendimento por chamados está aberto só quando aparece no aplicativo. Com ele e uma conta, você pode relatar um problema ao suporte pelo aplicativo ou pelo computador e acompanhar as respostas no mesmo chamado. Só dá para abrir um novo chamado com menos de 3 sem solução. Há também limites de mensagens e de anexos, e um arquivo pode ser recusado. Um chamado resolvido encerra após 7 dias sem resposta sua, e um que aguarda a sua resposta, após 30 dias. Um chamado encerrado não pode ser reaberto.",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "Envie só o necessário para explicar o problema. Capturas e gravações de tela podem mostrar qualquer coisa que estava na tela: confira antes de enviar e não inclua senhas, a chave da conta, documentos ou dados de cartão. No computador, digite apenas um código criado no seu próprio celular e não o envie a ninguém. Os dados usados e os prazos estão na Política de Privacidade.",
+        "links": [
+          {
+            "title": "Política de Privacidade",
+            "offset": 351,
+            "url": "https://abastevo.com.br/privacidade/#ajuda-e-chamados"
+          }
+        ]
       }
     ]
   },
   "privacy": {
-    "version": "1.3",
+    "version": "1.5",
     "website": "https://abastevo.com.br/privacidade/",
     "blocks": [
       {
@@ -288,7 +325,7 @@
       },
       {
         "kind": "p",
-        "text": "Versão 1.3 · Atualizada em 22 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
+        "text": "Versão 1.5 · Atualizada em 25 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
         "links": []
       },
       {
@@ -459,6 +496,23 @@
       },
       {
         "kind": "dt",
+        "text": "Abastevo Coins (opcional, só quando o programa está aberto no app)",
+        "links": [],
+        "anchor": "https://abastevo.com.br/privacidade/#abastevo-coins"
+      },
+      {
+        "kind": "dd",
+        "text": "Quando você entra no programa, guardamos a data, a versão do regulamento que você aceitou e um resumo criptográfico (hash) de um identificador aleatório que o app cria. Ele serve para aceitar uma só conta por celular e não descreve o seu aparelho. Para cada visita com foto, guardamos o posto, o horário, as moedas, o motivo quando o valor é zero, se a foto veio da câmera do app, os motivos e o resultado da conferência, quem decidiu, se você estava perto do posto, longe ou se não foi possível saber. Também guardamos o saldo, os movimentos, até quando vale o Premium trocado e uma eventual suspensão. O cálculo é automático e segue o regulamento. Pessoas autorizadas da equipe podem abrir a foto para comparar com os preços, e cada abertura fica registrada. Elas também podem ver o saldo, a contagem de visitas e a suspensão de uma conta, para atender e para evitar fraude. Se você ligar a opção de aparecer como guardião, seu nome público, sua foto pública e o número de dias com visita aparecem na página do posto. Essa opção começa desligada. Não usamos esses dados para publicidade.",
+        "links": [
+          {
+            "title": "regulamento",
+            "offset": 637,
+            "url": "https://abastevo.com.br/regulamento-abastevo-coins/"
+          }
+        ]
+      },
+      {
+        "kind": "dt",
         "text": "Anúncios recompensados (opcional, app da Play Store)",
         "links": [],
         "anchor": "https://abastevo.com.br/privacidade/#anuncios-recompensados"
@@ -496,6 +550,17 @@
       },
       {
         "kind": "dt",
+        "text": "Ajuda e chamados (com conta)",
+        "links": [],
+        "anchor": "https://abastevo.com.br/privacidade/#ajuda-e-chamados"
+      },
+      {
+        "kind": "dd",
+        "text": "Quando você relata um problema ao suporte, guardamos na sua conta o assunto escolhido, o título, as suas mensagens, as respostas do suporte, a situação do chamado e as datas. Um chamado aberto no aplicativo leva também a versão do app, a versão do sistema e o modelo do aparelho, mostrados antes do envio; um chamado aberto no computador não leva esses dados. O chamado não anexa localização, registros do sistema nem identificadores do aparelho. Você pode juntar capturas de tela, fotos e gravações de tela que escolher, e elas só são enviadas quando você manda o chamado ou a resposta. Uma captura ou gravação pode mostrar qualquer coisa que estava na tela, inclusive notificações, conversas, nomes e dados de outras pessoas. Uma gravação feita pelo gravador do celular também pode ter som. Confira antes de enviar e não inclua senhas, a chave da conta, documentos ou dados de cartão. Antes de liberar um anexo, o servidor grava a imagem de novo, sem os metadados, e retira da gravação os metadados que não servem para reproduzi-la, como local e dados do aparelho. O que aparece ou se ouve continua no arquivo. O chamado e os anexos não são publicados: podem vê-los você e pessoas autorizadas da equipe. No atendimento, a equipe vê o nome público da conta, não o e-mail nem a chave, e cada abertura de um anexo por ela fica registrada. Quando o suporte responde, criamos um aviso na sua conta com o número e o título do chamado. Para acompanhar pelo computador, você pode entrar com a chave da conta ou com um código de uso único criado no app. Guardamos só um resumo criptográfico (hash) desse código e da sessão que ele abre, e essa sessão dá acesso apenas aos chamados.",
+        "links": []
+      },
+      {
+        "kind": "dt",
         "text": "Atendimento e escolhas de privacidade",
         "links": []
       },
@@ -522,12 +587,17 @@
       },
       {
         "kind": "p",
+        "text": "Abastevo Coins e postos que precisam de preço: se você participa do programa e já permitiu a localização, o app lê sua posição na hora da foto, enquanto a câmera está aberta, e a envia com o pedido de autorização da foto. O servidor usa a posição na memória para saber se você estava perto do posto e guarda só esse resultado. Não guardamos coordenadas, distância nem precisão. Quem não participa não envia posição com a foto. A lista de postos que precisam de preço também pode usar sua posição para mostrar os mais próximos. O servidor responde e não guarda essa posição.",
+        "links": []
+      },
+      {
+        "kind": "p",
         "text": "Navegação, gravação de trajetos e GPS do turno: quando você inicia uma dessas ações, o app pode acompanhar sua localização precisa durante a atividade, inclusive com a tela bloqueada ou outro app em primeiro plano. O Android mostra uma notificação da atividade. Você pode parar pelo app ou pela notificação. A gravação opcional salva o trajeto no aparelho; o GPS do turno auxilia o cálculo da distância. A permissão não autoriza publicar esses deslocamentos nem manter rastreamento oculto fora da ação iniciada.",
         "links": []
       },
       {
         "kind": "p",
-        "text": "Câmera e arquivos: são usados quando você decide fotografar ou selecionar um comprovante, uma foto de veículo, documento ou arquivo de mapa. Não solicitamos acesso ao microfone, contatos, SMS ou chamadas para essas funções. A navegação por voz utiliza as vozes locais compatíveis do sintetizador do sistema, sem gravar sua voz.",
+        "text": "Câmera e arquivos: são usados quando você decide fotografar ou selecionar um comprovante, uma foto de veículo, documento ou arquivo de mapa. Não solicitamos acesso ao microfone, contatos, SMS ou chamadas para essas funções. A navegação por voz utiliza as vozes locais compatíveis do sintetizador do sistema, sem gravar sua voz. Para um chamado de ajuda no aplicativo, você escolhe as imagens e gravações no seletor do sistema, sem liberar o acesso à galeria. Se a sua versão oferecer a gravação de tela dentro do chamado, o Android pede permissão antes, um aviso com botão de parar fica visível e a gravação termina em 90 segundos ou 20 MB; essa gravação não usa o microfone.",
         "links": []
       },
       {
@@ -537,7 +607,7 @@
       },
       {
         "kind": "p",
-        "text": "Simulações e alertas opcionais. A comparação de desvio e os lembretes de gastos e de consumo usam os dados no aparelho. Ao ativar um alerta por posto, o app consulta periodicamente o identificador do posto e o combustível na API de preços. O limite de preço fica no aparelho. Você pode desligar o alerta em Favoritos e os lembretes em Notificações. O cartão de economia compartilhado usa a pesquisa pública da cidade. O relatório mensal pode incluir nomes de veículos e gastos privados. Confira os dados e o destinatário antes de compartilhar.",
+        "text": "Simulações e alertas opcionais. A comparação de desvio e os lembretes de gastos e de consumo usam os dados no aparelho. Ao ativar um alerta por posto, o app consulta periodicamente o identificador do posto e o combustível na API de preços. O limite de preço fica no aparelho. Ao criar um radar de preço, o app consulta periodicamente na API os preços da cidade e do combustível escolhidos, sem enviar a conta, a localização ou o limite de preço. Os radares ficam no aparelho e você pode removê-los em Notificações. Você pode desligar o alerta em Favoritos e os lembretes em Notificações. O cartão de economia compartilhado usa a pesquisa pública da cidade. O relatório mensal pode incluir nomes de veículos e gastos privados. Confira os dados e o destinatário antes de compartilhar.",
         "links": []
       },
       {
@@ -571,6 +641,11 @@
             "url": "https://abastevo.com.br/privacidade/#retencao"
           }
         ]
+      },
+      {
+        "kind": "p",
+        "text": "Foto repetida: para reconhecer a mesma foto enviada de novo, guardamos por até 90 dias um resumo numérico da imagem. O registro do envio guarda também um código calculado a partir do arquivo (hash), sem prazo fixo, inclusive depois da exclusão da conta. Nenhum dos dois permite ver a foto.",
+        "links": []
       },
       {
         "kind": "p",
@@ -809,12 +884,34 @@
       },
       {
         "kind": "dt",
+        "text": "Abastevo Coins",
+        "links": [],
+        "anchor": "https://abastevo.com.br/privacidade/#retencao-abastevo-coins"
+      },
+      {
+        "kind": "dd",
+        "text": "A foto segue a janela de até 24 horas descrita acima. Depois de 90 dias, a visita deixa de guardar o posto e a ligação com a foto. Continuam a data, as moedas, o motivo quando o valor é zero, se a foto veio da câmera do app, os motivos e o resultado da conferência, quem decidiu e a indicação de perto ou longe. Essas informações, o saldo, os movimentos e a participação ficam guardados enquanto a conta existir, mesmo que você saia do programa. Excluir a conta apaga todos eles e o tempo de Premium trocado, na mesma operação. O registro interno das decisões sobre fotos permanece, sem o posto e sem a sua conta. O registro de uma suspensão mantém só o identificador interno da conta, o motivo escrito pela equipe e a data.",
+        "links": []
+      },
+      {
+        "kind": "dt",
         "text": "Anúncios recompensados",
         "links": []
       },
       {
         "kind": "dd",
         "text": "Os registros de cada anúncio ficam guardados por pelo menos 30 dias e são apagados no primeiro pedido de anúncio da conta após esse prazo; a data até a qual vale o tempo ganho fica guardada enquanto a conta existir. Excluir a conta apaga ambos na mesma operação. Os dados coletados pelo SDK seguem a política do Google.",
+        "links": []
+      },
+      {
+        "kind": "dt",
+        "text": "Ajuda e chamados",
+        "links": [],
+        "anchor": "https://abastevo.com.br/privacidade/#retencao-ajuda-e-chamados"
+      },
+      {
+        "kind": "dd",
+        "text": "Os anexos são apagados 30 dias depois do encerramento do chamado e, no máximo, 180 dias depois do envio, mesmo que ele continue aberto. Um arquivo que não entrou em nenhuma mensagem é apagado depois de 24 horas. O texto do chamado e das mensagens fica guardado enquanto o chamado estiver aberto e é apagado 12 meses depois do encerramento. Um chamado marcado como resolvido encerra após 7 dias sem resposta sua, e um que aguarda a sua resposta, após 30 dias; você também pode encerrar quando quiser. O aviso de resposta expira em 30 dias. O código para o computador vale por 10 minutos e uma única vez, e a sessão que ele abre dura 1 hora; excluir ou suspender a conta e sair de todos os aparelhos encerram códigos e sessões. Excluir a conta apaga os chamados, as mensagens e os anexos. Permanece o registro interno das ações da equipe, sem o texto das mensagens e sem os arquivos. Os anexos não entram nas cópias de segurança; o texto segue o ciclo dos backups descrito abaixo. A cópia dos dados da conta inclui os chamados e as mensagens, sem os anexos.",
         "links": []
       },
       {

@@ -15,12 +15,14 @@ const GROUPS = [
   { label: 'Revisar', links: [
     link('moderation', 'Moderação', 'flag', { count: 'count-moderation', find: 'denúncia abuso ocultar retirar conteúdo' }),
     link('stations', 'Postos', 'pin', { count: 'count-station-claims', find: 'estação combustível representante dono procuração cnpj' }),
+    link('coins', 'Moedas', 'coin', { count: 'count-coin-reviews', find: 'visita foto placa preço aprovar recusar fraude saldo' }),
     link('forum', 'Fórum', 'chat', { count: 'count-forum-comments', find: 'comunidade artigo publicação comentário' }),
     link('agenda', 'Agenda do fórum', 'calendar', { count: 'count-forum-agenda', find: 'agendar programar post data hora calendário notícia relatório artigo escrever publicar depois' }),
     link('contributors', 'Contribuidores', 'check', { count: 'count-contributors', find: 'github código colaborador' }),
   ] },
   { label: 'Clientes', links: [
     link('accounts', 'Contas', 'user', { records: 'search-q', find: 'usuário pessoa cliente premium assinatura' }),
+    link('helpdesk', 'Chamados', 'chat', { count: 'count-helpdesk', find: 'ajuda problema erro aplicativo captura tela gravação imagem anexo responder resolver encerrar' }),
     link('pilots', 'Empresas', 'building', { count: 'count-pilots', records: 'companies-name', find: 'cnpj frota piloto suspender reativar' }),
     link('support', 'Suporte', 'help', { find: 'ajuda atendimento extrato cartão' }),
     link('affiliates', 'Afiliados', 'link', { find: 'pauta indicação parceiro comissão' }),

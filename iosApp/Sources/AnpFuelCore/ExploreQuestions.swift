@@ -176,6 +176,16 @@ public struct ExploreRankQuery: Hashable, Sendable {
         self.week = week
     }
 
+    /// The cheapest stations of a city, for the price radar.
+    init(cheapestIn city: Municipality, fuel: FuelProduct, week: AnpSurveyWeekRef) {
+        self.fuel = fuel
+        metric = .station
+        ascending = true
+        state = city.state
+        self.city = city
+        self.week = week
+    }
+
     var geography: String { city != nil ? "MUNICIPALITY" : (state != nil ? "STATE" : "COUNTRY") }
     var sort: String { ascending ? "ASC" : "DESC" }
 
@@ -191,6 +201,8 @@ public struct ExploreRankQuery: Hashable, Sendable {
 }
 
 public struct ExploreRanking: Sendable {
+    static let path = "/v1/prices/ranking"
+
     public struct Source: Decodable, Equatable, Sendable {
         let kind, surveyWeekStart, surveyWeekEnd, sourceUrl, sourceChecksum: String
         public let revisionId, publishedAt: String
@@ -210,6 +222,8 @@ public struct ExploreRanking: Sendable {
     public struct Station: Decodable, Sendable, Identifiable {
         public var id: String { stationId }
         public let stationId, collectedOn: String
+        /// Servers before the price radar did not name the station.
+        public let name: String?
         public let state: BrazilianState?
         public let ibgeCode: String?
         public let amountMilliBrl: Int64
@@ -382,7 +396,7 @@ public struct ExploreRanking: Sendable {
 public extension AbastevoHttpClient {
     func explorePrices(_ query: ExploreRankQuery, previous: ExploreRanking? = nil) async throws -> ExploreRanking {
         if let previous, previous.query != query || previous.cursor == nil { throw HttpClientError.invalidRequest }
-        guard let endpoint = environment.join("/v1/prices/ranking"),
+        guard let endpoint = environment.join(ExploreRanking.path),
               var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
             throw HttpClientError.invalidRequest
         }

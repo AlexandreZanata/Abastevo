@@ -19,6 +19,7 @@ const (
 	AccountsRead       Permission = "accounts.read"
 	AccountsBenefits   Permission = "accounts.benefits"
 	AccountsBadges     Permission = "accounts.badges"
+	AccountsNames      Permission = "accounts.names"
 	ContributorsRead   Permission = "contributors.read"
 	ContributorsManage Permission = "contributors.manage"
 	ForumRead          Permission = "forum.read"
@@ -27,6 +28,8 @@ const (
 	ModerationRead     Permission = "moderation.read"
 	ModerationDecide   Permission = "moderation.decide"
 	ModerationBlock    Permission = "moderation.block"
+	HelpdeskRead       Permission = "helpdesk.read"
+	HelpdeskReply      Permission = "helpdesk.reply"
 	ClaimsRead         Permission = "claims.read"
 	ClaimsDocuments    Permission = "claims.documents"
 	ClaimsDecide       Permission = "claims.decide"
@@ -34,6 +37,8 @@ const (
 	CompaniesRead      Permission = "companies.read"
 	CompaniesManage    Permission = "companies.manage"
 	CompaniesSupport   Permission = "companies.support"
+	CoinsReview        Permission = "coins.review"
+	CoinsManage        Permission = "coins.manage"
 	UsageRead          Permission = "usage.read"
 	AuditRead          Permission = "audit.read"
 
@@ -45,10 +50,10 @@ const (
 
 // Permissions is the grantable catalog in display order.
 var Permissions = []Permission{
-	AccountsRead, AccountsBenefits, AccountsBadges, ContributorsRead, ContributorsManage,
+	AccountsRead, AccountsBenefits, AccountsBadges, AccountsNames, ContributorsRead, ContributorsManage,
 	ForumRead, ForumPublish, ForumComments, ModerationRead, ModerationDecide, ModerationBlock,
-	ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
-	CompaniesRead, CompaniesManage, CompaniesSupport, UsageRead, AuditRead,
+	HelpdeskRead, HelpdeskReply, ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
+	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, AuditRead,
 }
 
 // routePermissions names the power of every administrative route. A route that
@@ -80,6 +85,7 @@ var routePermissions = map[string]Permission{
 	"GET /v1/admin/roles":                                     AccountsRead,
 	"POST /v1/admin/accounts/{id}/roles":                      AccountsBadges,
 	"POST /v1/admin/role-assignments/{id}/revoke":             AccountsBadges,
+	"POST /v1/admin/accounts/{id}/public-name/reset":          AccountsNames,
 	"GET /v1/admin/audit":                                     AuditRead,
 	"GET /v1/admin/usage":                                     UsageRead,
 	"GET /v1/admin/owner-overview":                            OwnerOnly,
@@ -124,6 +130,20 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/organizations/{org_id}/reactivate":        CompaniesManage,
 	"POST /v1/admin/organizations/{org_id}/support/request":   CompaniesSupport,
 	"POST /v1/admin/organizations/{org_id}/support/read":      CompaniesSupport,
+	"GET /v1/admin/coins/overview":                            CoinsReview,
+	"GET /v1/admin/coins/reviews":                             CoinsReview,
+	"GET /v1/admin/coins/reviews/{id}":                        CoinsReview,
+	"POST /v1/admin/coins/reviews/{id}/photo":                 CoinsReview,
+	"POST /v1/admin/coins/reviews/{id}/decide":                CoinsReview,
+	"GET /v1/admin/coins/accounts/{id}":                       CoinsManage,
+	"POST /v1/admin/coins/accounts/{id}/suspension":           CoinsManage,
+	"GET /v1/admin/helpdesk/reports":                          HelpdeskRead,
+	"GET /v1/admin/helpdesk/reports/{id}":                     HelpdeskRead,
+	"POST /v1/admin/helpdesk/reports/{id}/reply":              HelpdeskReply,
+	"POST /v1/admin/helpdesk/reports/{id}/resolve":            HelpdeskReply,
+	"POST /v1/admin/helpdesk/reports/{id}/close":              HelpdeskReply,
+	"POST /v1/admin/helpdesk/files/{id}/open":                 HelpdeskRead,
+	"GET /v1/admin/helpdesk/files/{id}/content":               HelpdeskRead,
 }
 
 // Routes lists every route of the table.

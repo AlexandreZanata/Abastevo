@@ -18,11 +18,16 @@ public enum LedgerMonthlyCSV {
         let period = String(format: "%04d-%02d,", year, month)
         var csv = "period,vehicle,metric,value\n"
         for report in reports {
-            let name = report.vehicleName.components(separatedBy: .controlCharacters.union(.newlines))
-                .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-            csv += rows(report, name: name.isEmpty ? "—" : name, prefix: period)
+            csv += rows(report, name: label(report.vehicleName), prefix: period)
         }
         return csv
+    }
+
+    /// A name typed by the driver, on one line.
+    public static func label(_ vehicleName: String) -> String {
+        let name = vehicleName.components(separatedBy: .controlCharacters.union(.newlines))
+            .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "—" : name
     }
 
     private static func rows(_ report: LedgerMonthlyIndicators, name: String, prefix: String) -> String {

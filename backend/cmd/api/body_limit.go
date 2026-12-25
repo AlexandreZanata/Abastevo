@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	documentapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/application"
+	evidencestorage "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	evidencedomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
+	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	media "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgmedia/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 )
@@ -18,6 +20,11 @@ func requestBodyLimit(cfg config.Config) func(*http.Request) int64 {
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 		if r.Method == http.MethodPut && len(parts) == 4 && parts[0] == "v1" && parts[1] == "uploads" && parts[3] == "bytes" {
 			return evidencedomain.MaxUploadBytes + 1
+		}
+		// One part of a help report attachment (B-BR-HELP-03); the extra byte
+		// lets the handler name an oversized body.
+		if r.Method == http.MethodPut && len(parts) == 6 && parts[0] == "v1" && parts[1] == "helpdesk" && parts[2] == "files" && parts[4] == "parts" {
+			return helpdeskdomain.PartBytes + 1
 		}
 		// One station request document in base64 (B-BR-BO-37), only while open.
 		if cfg.StationClaimsEnabled && r.Method == http.MethodPost && len(parts) == 5 && parts[0] == "v1" && parts[1] == "profile" && parts[2] == "claims" && parts[4] == "proof" {
@@ -35,6 +42,12 @@ func requestBodyLimit(cfg config.Config) func(*http.Request) int64 {
 		preview := cfg.PrivateStorageRelay()
 		if preview && r.Method == http.MethodPut && (strings.HasPrefix(r.URL.Path, "/abastevo-dev-photos/q/") || strings.HasPrefix(r.URL.Path, "/abastevo-dev-photos/f/")) {
 			return evidencedomain.MaxUploadBytes
+		}
+		if preview && r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/abastevo-dev-photos/"+evidencestorage.HelpdeskPrefix) {
+			return helpdeskdomain.MaxProcessedBytes
+		}
+		if preview && r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/abastevo-dev-photos/"+evidencestorage.HelpdeskPartPrefix) {
+			return max(cfg.MaxBodyBytes, helpdeskdomain.PartBytes)
 		}
 		return cfg.MaxBodyBytes
 	}

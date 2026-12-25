@@ -65,6 +65,12 @@ WHERE n.org_id=CAST(@org_id::text AS uuid) AND n.membership_id=CAST(@membership_
 ORDER BY n.position DESC
 LIMIT @row_limit;
 
+-- name: CountUnread :one
+SELECT count(*)::bigint AS unread FROM (
+ SELECT 1 FROM org_notification_notices
+ WHERE org_id=CAST(@org_id::text AS uuid) AND membership_id=CAST(@membership_id::text AS uuid) AND read_at IS NULL
+ LIMIT @row_limit) AS capped;
+
 -- name: GetNotice :one
 SELECT n.id::text AS id,n.position,n.created_at,n.read_at,r.kind,r.template,r.params,COALESCE(r.link_path,'')::text AS link_path
 FROM org_notification_notices n JOIN org_notification_requests r ON r.org_id=n.org_id AND r.id=n.request_id

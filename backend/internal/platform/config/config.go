@@ -129,6 +129,7 @@ const (
 	keyPublicWebOrigins            = "ANPFUEL_PUBLIC_WEB_ORIGINS"
 	keyDriverEnabled               = "ANPFUEL_DRIVER_ENABLED"
 	keyForumEnabled                = "ANPFUEL_FORUM_ENABLED"
+	keyCoinsEnabled                = "ANPFUEL_COINS_ENABLED"
 	keyEnterpriseBillingEnabled    = "ANPFUEL_ENTERPRISE_BILLING_ENABLED"
 	keyEnterpriseEnabled           = "ANPFUEL_ENTERPRISE_ENABLED"
 	keyStationClaimsEnabled        = "ANPFUEL_STATION_CLAIMS_ENABLED"
@@ -197,8 +198,21 @@ type Config struct {
 	StationClaimsEnabled bool
 	// ForumEnabled gates forum read endpoints, news collection and admin surface.
 	ForumEnabled bool
+	// AccountExportEnabled serves the account data export; default off.
+	AccountExportEnabled bool
+	// HelpdeskEnabled serves the help reports; default off. Their retention
+	// runs either way.
+	HelpdeskEnabled bool
+	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
+	// zero keeps the default.
+	HelpdeskStorageBudgetBytes int64
+	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
+	// (B-BR-COIN-19). Default off; off still finishes pending visits.
+	CoinsEnabled bool
 	// EnterpriseEnabled gates private organization surfaces; default off.
 	EnterpriseEnabled bool
+	// EnterpriseScheduledWorkEnabled: see enterprise_scheduled.go; default off.
+	EnterpriseScheduledWorkEnabled bool
 	// EnterpriseBillingEnabled adds the organization's plan capability provider.
 	EnterpriseBillingEnabled    bool
 	EnterpriseWebhookKeyRoot    string
@@ -255,6 +269,7 @@ type Config struct {
 	EnterpriseExportEnabled     bool
 	EnterpriseExportRoot        string
 	EnterpriseExportWindowWeeks int
+	EnterprisePriceHistory      bool
 	// Enterprise portal refresh builds and promotes a verified static release
 	// from the export candidate. It is off by default and requires the export
 	// builder plus an absolute private root and a public origin.
@@ -291,6 +306,9 @@ type Config struct {
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
 	Push PushConfig
+	// AlertEvaluationEnabled lets the worker evaluate and dispatch saved price
+	// alerts (B-BR-PR37); off by default.
+	AlertEvaluationEnabled bool
 	// AdminKeyHashes are the accepted lowercase SHA-256 digests (current
 	// plus optional rotation value). Empty keeps the admin routes unmounted.
 	// AdminOrigin must exactly match the browser Origin for non-GET admin
@@ -311,6 +329,8 @@ type Config struct {
 	// native sign-in route answering provider-unavailable.
 	AppleSignIn  AppleSignInConfig
 	GoogleSignIn GoogleSignInConfig
+	// ConsensusShadow turns the worker's consensus-v3 measurement on.
+	ConsensusShadow bool
 }
 
 // LogValue renders Config for slog without secrets: the DSN never appears,
@@ -327,7 +347,12 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("usage_db_configured", c.UsageDatabaseURL != ""),
 		slog.Bool("admin_configured", len(c.AdminKeyHashes) > 0),
 		slog.Bool("forum_enabled", c.ForumEnabled),
+		slog.Bool("alert_evaluation_enabled", c.AlertEvaluationEnabled),
+		slog.Bool("account_export_enabled", c.AccountExportEnabled),
+		slog.Bool("coins_enabled", c.CoinsEnabled),
+		slog.Bool("helpdesk_enabled", c.HelpdeskEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
+		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
 		slog.Bool("commercial_api_enabled", c.CommercialAPI.Enabled),
@@ -401,6 +426,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_ENTERPRISE_EXPORT_ENABLED must be boolean")
 		}
 		cfg.EnterpriseExportEnabled = enabled
+	}
+	var historyErr error
+	if cfg.EnterprisePriceHistory, historyErr = priceHistorySwitch(getenv); historyErr != nil {
+		return Config{}, historyErr
 	}
 	cfg.EnterpriseExportWindowWeeks = 5
 	if raw, present := getenv("ANPFUEL_ENTERPRISE_EXPORT_WINDOW_WEEKS"); present {
@@ -504,12 +533,28 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		cfg.DriverEnabled = enabled
 	}
 
+	if err := loadAccountExport(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+
+	if err := loadHelpdesk(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+
 	if raw, present := getenv(keyForumEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {
 			return Config{}, fmt.Errorf("ANPFUEL_FORUM_ENABLED must be boolean")
 		}
 		cfg.ForumEnabled = enabled
+	}
+
+	if raw, present := getenv(keyCoinsEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_COINS_ENABLED must be boolean")
+		}
+		cfg.CoinsEnabled = enabled
 	}
 
 	if raw, present := getenv(keyStationClaimsEnabled); present {
@@ -527,6 +572,11 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		}
 		cfg.EnterpriseEnabled = enabled
 	}
+	scheduledWork, err := loadEnterpriseScheduledWork(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.EnterpriseScheduledWorkEnabled = scheduledWork
 	if raw, present := getenv(keyEnterpriseBillingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -559,6 +609,11 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		cfg.EnterpriseMeterPlausibility = enabled
 	}
 
+	alerts, err := loadAlertEvaluation(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.AlertEvaluationEnabled = alerts
 	cfg.PriceRankingEnabled = true
 	if raw, present := getenv(keyPriceRankingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
@@ -803,6 +858,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
 	cfg.RewardedAds = loadRewardedAds(getenv)
+	if cfg.ConsensusShadow, err = loadConsensusShadow(getenv); err != nil {
+		return Config{}, err
+	}
 	cfg.Revendas, err = loadRevendas(getenv)
 	if err != nil {
 		return Config{}, err

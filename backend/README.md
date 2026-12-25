@@ -114,6 +114,9 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
 - `migratetest.Apply` gives a test its own migrated database by copying a
   template that is built once per chain of migrations; it runs the real
   migrator whenever the target is not an empty local database.
+- `TestAlertFanOutUnderSeededLoad` (`./cmd/worker`) checks the plans and reads of
+  the alert job on 2,000 rules. `ANPFUEL_ALERT_LOAD_RULES=50000` with `-v
+  -timeout 25m` measures it: time per statement, `EXPLAIN` and Go heap.
 - CI (`.github/workflows/backend.yml`) splits integration into eight parallel
   legs: `organization/adapters` in 3 shards, `platform/apicontract` and
   `cmd/api` in one each and the other packages in 3, balanced by the seconds in
@@ -150,6 +153,44 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
   not track them. `go test -run '^$'` only compiles and is never test evidence.
 - `ANPFUEL_TEST_RUNTIME_GRANTS=script` reruns the orgtest suites and the API
   process tests as a role provisioned by `infra/db/runtime-role.sql`.
+
+### Help reports: contract and load tests
+
+Both are in `cmd/api`, drive the real process and need Docker for MinIO and
+`ANPFUEL_TEST_DATABASE_URL` as above.
+
+`TestHelpdeskHTTPContract` runs every helpdesk operation of
+`contracts/openapi/v1.yaml` and validates each answer (status, body, headers)
+against that file. A new operation or documented status fails it until it is
+exercised or listed with its reason in `helpdeskUnprovoked`. It uses fresh
+identities, so it repeats on one database:
+
+```bash
+go test -race -count=2 -tags=integration -run '^TestHelpdeskHTTPContract$' ./cmd/api/
+```
+
+`TestHelpdeskLoad` is skipped unless `ANPFUEL_HELPDESK_LOAD=1`, so CI compiles it
+and does not run it. It seeds years of reports, then lists, reads, replies and
+uploads at rising concurrency. It fails on any answer other than success or a
+documented 429/503 with `Retry-After`, on an action that does not succeed on
+retry or is kept twice, on a whole read of a large helpdesk table, and on an API
+process above 1 GiB. Latencies are reported, not asserted. Run it without
+`-race`, against a database limited like production:
+
+```bash
+docker run -d --rm --name helpdesk-load-db --cpus 1 --memory 1g -p 127.0.0.1:5435:5432 \
+  -e POSTGRES_USER=anpfuel -e POSTGRES_PASSWORD=anpfuel -e POSTGRES_DB=anpfuel \
+  postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677 \
+  -c shared_buffers=256MB
+ANPFUEL_HELPDESK_LOAD=1 \
+ANPFUEL_TEST_DATABASE_URL='postgres://anpfuel:anpfuel@127.0.0.1:5435/anpfuel?sslmode=disable' \
+  go test -count=1 -tags=integration -run '^TestHelpdeskLoad$' -v -timeout 20m ./cmd/api/
+docker stop helpdesk-load-db
+```
+
+`ANPFUEL_HELPDESK_LOAD_` plus `LEVELS` (`10,50,100,200`), `ACCOUNTS` (5000),
+`REPORTS` (40000), `ROUNDS` (actions per unit of concurrency, 10), `MINIMUM`
+(actions per level, 600) or `ACTORS` (twice the largest level) changes its size.
 
 Tool pins (match CI): sqlc `v1.31.1`, staticcheck `v0.8.1` and govulncheck
 `v1.8.0` installed and run under `GOTOOLCHAIN=go1.27.1` (staticcheck cannot
@@ -197,7 +238,12 @@ unsafe combinations; staging and production require an explicit DSN.
   ([runbook](../docs/operations/backoffice-second-factor.md)).
 - Feature switches: `ANPFUEL_STATION_CLAIMS_ENABLED` (requests to represent a
   station, needs R2), `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
-  `ANPFUEL_ANP_DISCOVERY_ENABLED`,
+  `ANPFUEL_ANP_DISCOVERY_ENABLED`, `ANPFUEL_ALERT_EVALUATION_ENABLED` (worker,
+  default false),
+  `ANPFUEL_COINS_ENABLED` (default off; same value for API and worker, on both servers;
+  [Abastevo Coins](../docs/product/community/coins.md)),
+  `ANPFUEL_HELPDESK_ENABLED` (default off; API only, needs R2;
+  [release steps](../docs/operations/backup.md#before-turning-help-reports-on)),
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
   the database),
@@ -208,13 +254,16 @@ unsafe combinations; staging and production require an explicit DSN.
 - Enterprise: `ANPFUEL_ENTERPRISE_ENABLED` (default false),
   `ANPFUEL_ENTERPRISE_DEVICE_LIMIT` (1–5, default 3),
   `ANPFUEL_ENTERPRISE_METER_PLAUSIBILITY` (rollback switch),
-  `ANPFUEL_ENTERPRISE_EXPORT_{ENABLED,ROOT,WINDOW_WEEKS}`,
+  `ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED` (API and worker, default false),
+  `ANPFUEL_ENTERPRISE_EXPORT_{ENABLED,ROOT,WINDOW_WEEKS,PRICE_HISTORY}`,
   `ANPFUEL_ENTERPRISE_PORTAL_{ROOT,SITE_URL,LANDING_URL,SEARCH_JS,INDEXABLE,OFFICIAL_ONLY,REFRESH_ENABLED}`.
 - Accounts: `ANPFUEL_APPLE_NATIVE_AUDIENCE` (iOS bundle ID; unset keeps native
   Sign in with Apple answering 503, never `anpfuel-backend`);
   `ANPFUEL_APPLE_{TEAM_ID,KEY_ID,PRIVATE_KEY_FILE,GRANT_KEY_FILE}` (all or
   none, absolute file paths, read by API and worker at start) enable Apple
   token revocation on account deletion.
+  `ANPFUEL_ACCOUNT_EXPORT_ENABLED` (default false; API only) mounts the
+  [account data export](../docs/security/free-account-access.md#server-account-data-export-b-br-exp-0110--buc-a04).
 - Push (worker): `ANPFUEL_FCM_SERVICE_ACCOUNT_FILE` or
   `ANPFUEL_FCM_SERVICE_ACCOUNT_BASE64` (one of them; the FCM sender's
   service account JSON key with a `project_id`). Unset keeps the 15-minute

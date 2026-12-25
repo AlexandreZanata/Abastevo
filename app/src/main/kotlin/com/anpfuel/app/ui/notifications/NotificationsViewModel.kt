@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.notifications
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.application.port.InboxArrivals
 import com.anpfuel.application.usecase.notification.AccountFeedState
 import com.anpfuel.application.usecase.notification.LoadNotificationsUseCase
 import com.anpfuel.application.usecase.notification.MarkNotificationsReadUseCase
@@ -10,6 +11,7 @@ import com.anpfuel.application.usecase.notification.ReadNoticeWeekUseCase
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
+import com.anpfuel.domain.valueobject.FuelProduct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -34,6 +36,8 @@ data class NotificationsUiState(
 sealed interface NoticeDetail {
     data class Drop(val notice: AppNotificationContent.CityAverageDrop) : NoticeDetail
     data class Weather(val notice: AppNotificationContent.WeatherWarning) : NoticeDetail
+    data class RadarSurvey(val notice: AppNotificationContent.RadarSurveyPrices) : NoticeDetail
+    data class RadarCommunity(val notice: AppNotificationContent.RadarCommunityPrices) : NoticeDetail
     data object Loading : NoticeDetail
     data class Week(val data: NoticeWeek) : NoticeDetail
     data class Failed(val notice: AppNotificationContent.NewSurveyWeek) : NoticeDetail
@@ -42,8 +46,10 @@ sealed interface NoticeDetail {
 /** Where tapping an item leads (B-BR-NOTIF-01). */
 sealed interface NotificationTarget {
     data class ForumTopic(val topicId: String) : NotificationTarget
+    data class HelpdeskReport(val reportId: String) : NotificationTarget
     data object Contributions : NotificationTarget
     data object Explore : NotificationTarget
+    data class Station(val stationId: String, val fuel: FuelProduct) : NotificationTarget
 }
 
 /** B-BR-NOTIF-01 — the Notifications screen: one list, mark read, open the target. */
@@ -52,21 +58,28 @@ class NotificationsViewModel @Inject constructor(
     private val load: LoadNotificationsUseCase,
     private val markRead: MarkNotificationsReadUseCase,
     private val readWeek: ReadNoticeWeekUseCase,
+    inbox: InboxArrivals,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(NotificationsUiState())
     val state: StateFlow<NotificationsUiState> = _state.asStateFlow()
+    private var refreshJob: Job? = null
     private var detailJob: Job? = null
 
+    init {
+        viewModelScope.launch { inbox.arrivals.collect { refresh() } }
+    }
+
+    /** Only the first one shows the loading state: a notice may arrive while the person uses the page. */
     fun refresh() {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = it.items.isEmpty()) }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val feed = load()
             _state.update { it.copy(loading = false, items = feed.items, unread = feed.unread, accountState = feed.accountState) }
         }
     }
 
-    /** Weekly details stay in the inbox. Only other kinds return a navigation target. */
+    /** Notices with a detail stay in the inbox. Only other kinds return a navigation target. */
     fun open(item: AppNotification): NotificationTarget? {
         closeDetail()
         if (!item.read) {
@@ -76,6 +89,7 @@ class NotificationsViewModel @Inject constructor(
         return when (val notice = item.content) {
             is AppNotificationContent.ForumReply -> NotificationTarget.ForumTopic(notice.topicId)
             is AppNotificationContent.ContributionDecided -> NotificationTarget.Contributions
+            is AppNotificationContent.HelpdeskReply -> NotificationTarget.HelpdeskReport(notice.reportId)
             is AppNotificationContent.VehiclePriceDrop -> NotificationTarget.Explore
             is AppNotificationContent.CityAverageDrop -> {
                 _state.update { it.copy(detail = NoticeDetail.Drop(notice)) }
@@ -87,6 +101,14 @@ class NotificationsViewModel @Inject constructor(
             }
             is AppNotificationContent.WeatherWarning -> {
                 _state.update { it.copy(detail = NoticeDetail.Weather(notice)) }
+                null
+            }
+            is AppNotificationContent.RadarSurveyPrices -> {
+                _state.update { it.copy(detail = NoticeDetail.RadarSurvey(notice)) }
+                null
+            }
+            is AppNotificationContent.RadarCommunityPrices -> {
+                _state.update { it.copy(detail = NoticeDetail.RadarCommunity(notice)) }
                 null
             }
         }

@@ -225,6 +225,35 @@ public struct NearbyStationMatch: Sendable {
     public var hasMapPin: Bool { station.pinTier.allowsMapPin }
 }
 
+/// B-BR-LOC-02. The nearest station names the city of the device, unless its reported position is
+/// contradicted: no station elsewhere in the page is of its city, and another city has stations at
+/// `contradictionPositions` positions within `contradictionMeters` of the device.
+public enum DeviceCityRule {
+    public static let contradictionMeters = 3_000.0
+    static let contradictionPositions = 3
+
+    public static func city(
+        _ matches: [NearbyStationMatch], resolve: (NearbyStationMatch) -> Municipality?
+    ) -> Municipality? {
+        let named = matches.sorted { $0.distanceMeters < $1.distanceMeters }
+            .compactMap { match in resolve(match).map { (match: match, city: $0) } }
+        func positions(_ rows: [(match: NearbyStationMatch, city: Municipality)]) -> [String: Int] {
+            Dictionary(grouping: rows, by: \.city.ibgeCode).mapValues { Set($0.map { position($0.match) }).count }
+        }
+        let page = positions(named)
+        let close = positions(named.filter { $0.match.distanceMeters <= contradictionMeters })
+        return named.first { row in
+            page[row.city.ibgeCode, default: 0] > 1
+                || !close.contains { $0.key != row.city.ibgeCode && $0.value >= contradictionPositions }
+        }?.city
+    }
+
+    /// Stations on the same coordinates count once; without a pin, each station counts for itself.
+    private static func position(_ match: NearbyStationMatch) -> String {
+        match.hasMapPin ? "\(match.station.latitude),\(match.station.longitude)" : match.stationId
+    }
+}
+
 /// B-BR-LOC-01. Count plausible branches across municipal borders before
 /// filtering by city. Same-name stations with distinct identifiers stay distinct.
 public struct PhotoStationChoices: Sendable {

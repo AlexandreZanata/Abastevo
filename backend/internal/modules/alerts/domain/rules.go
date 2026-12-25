@@ -194,7 +194,7 @@ func NormalizeSchedule(s Schedule) (Schedule, error) {
 	if len(s.Timezone) == 0 || len(s.Timezone) > 64 {
 		return Schedule{}, ErrInvalidSchedule
 	}
-	if _, err := time.LoadLocation(s.Timezone); err != nil {
+	if _, err := Location(s.Timezone); err != nil {
 		return Schedule{}, ErrInvalidSchedule
 	}
 	if s.CooldownHours < 0 || s.CooldownHours > 168 {
@@ -239,6 +239,44 @@ type Price struct {
 	At        time.Time
 }
 
+// Freshness and baseline bounds (B-BR-PR29 and B-BR-PR31). A baseline older
+// than the slack says nothing about a recent drop.
+const (
+	OfficialFreshness      = 14 * 24 * time.Hour
+	CommunityBaselineSlack = 7 * 24 * time.Hour
+	// CommunityBaselineWindow is the consensus window: the baseline is the
+	// lowest amount reported in it (B-BR-PR31).
+	CommunityBaselineWindow = 48 * time.Hour
+	OfficialBaselineSlack   = 14 * 24 * time.Hour
+)
+
+// DueLookahead is how long before its window opens a rule is evaluated, so a
+// window shorter than the time between passes is not missed (B-BR-PR37).
+const DueLookahead = time.Hour
+
+// Lifetimes of an inbox item (B-BR-PR33 and B-BR-PR34).
+const (
+	CandidateTTL   = 24 * time.Hour
+	InboxRetention = 30 * 24 * time.Hour
+)
+
+// BaselineFunc returns the price a change predicate compares with, or nil.
+type BaselineFunc func(Predicate) *Price
+
+// comparable tells whether base is the same key as price and old enough for
+// the predicate without being too old to say anything.
+func comparable(p Predicate, price, base Price) bool {
+	if base.Source != price.Source || base.Fuel != price.Fuel || base.Unit != price.Unit || base.Condition != price.Condition {
+		return false
+	}
+	slack := CommunityBaselineSlack
+	if price.Source == Official {
+		slack = OfficialBaselineSlack
+	}
+	latest := price.At.Add(-time.Duration(p.BaselineHours) * time.Hour)
+	return !base.At.After(latest) && !base.At.Before(latest.Add(-slack))
+}
+
 func inWindow(minutes, start, end int) bool {
 	if start == end {
 		return true
@@ -263,9 +301,9 @@ func WindowContains(minutes int, start, end string) (bool, error) {
 	return inWindow(minutes, from, to), nil
 }
 
-func Evaluate(rule Rule, price Price, baseline *Price, now time.Time, lastDispatched *time.Time) (bool, []string) {
+func Evaluate(rule Rule, price Price, baselines BaselineFunc, now time.Time, lastDispatched *time.Time) (bool, []string) {
 	reasons := []string{}
-	loc, err := time.LoadLocation(rule.Schedule.Timezone)
+	loc, err := Location(rule.Schedule.Timezone)
 	if err != nil {
 		return false, []string{"invalid-timezone"}
 	}
@@ -308,7 +346,7 @@ func Evaluate(rule Rule, price Price, baseline *Price, now time.Time, lastDispat
 			reasons = append(reasons, "incompatible-product")
 			continue
 		}
-		if (p.Condition == kernel.Loyalty) != (price.Condition == kernel.Loyalty) {
+		if p.Condition != price.Condition {
 			matched[i] = false
 			reasons = append(reasons, "incompatible-condition")
 			continue
@@ -320,7 +358,11 @@ func Evaluate(rule Rule, price Price, baseline *Price, now time.Time, lastDispat
 				reasons = append(reasons, "threshold-met")
 			}
 		case Change:
-			if baseline == nil {
+			var baseline *Price
+			if baselines != nil {
+				baseline = baselines(p)
+			}
+			if baseline == nil || !comparable(p, price, *baseline) {
 				matched[i] = false
 				reasons = append(reasons, "missing-baseline")
 				continue
@@ -349,15 +391,6 @@ func Evaluate(rule Rule, price Price, baseline *Price, now time.Time, lastDispat
 		for _, m := range matched {
 			predicatesOK = predicatesOK || m
 		}
-	}
-	if len(reasons) > 0 {
-		hasPositive := false
-		for _, reason := range reasons {
-			if reason == "threshold-met" || reason == "change-met" {
-				hasPositive = true
-			}
-		}
-		_ = hasPositive
 	}
 	scheduleOK := true
 	for _, reason := range reasons {

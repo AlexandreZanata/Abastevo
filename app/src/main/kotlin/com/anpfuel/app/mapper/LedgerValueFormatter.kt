@@ -27,13 +27,29 @@ object LedgerValueFormatter {
 
     fun efficiency(kmPerUnit: String, locale: Locale): String? {
         val (n, d) = parts(kmPerUnit) ?: return null
-        val value = n.divide(d, 2, RoundingMode.HALF_UP)
-        return NumberFormat.getNumberInstance(locale).apply {
+        return efficiency(n.divide(d, 2, RoundingMode.HALF_UP), locale)
+    }
+
+    /** The driver's own estimate, stored as a plain decimal such as `12.5`. */
+    fun estimate(kmPerLitre: String, locale: Locale): String? =
+        kmPerLitre.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { efficiency(it, locale) }
+
+    private fun efficiency(value: BigDecimal, locale: Locale): String =
+        NumberFormat.getNumberInstance(locale).apply {
             isGroupingUsed = false
             minimumFractionDigits = 0
             maximumFractionDigits = 2
             roundingMode = RoundingMode.HALF_UP
         }.format(value)
+
+    /** An exact ratio or change such as `800/3` or `-25/3` with one decimal place. */
+    fun rounded(value: String, locale: Locale): String? {
+        val (n, d) = parts(value.removePrefix("-")) ?: return null
+        val amount = n.divide(d, 1, RoundingMode.HALF_UP)
+        return NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 1
+        }.format(if (value.startsWith("-")) amount.negate() else amount)
     }
 
     fun kilometres(metres: Long, locale: Locale): String = NumberFormat.getNumberInstance(locale).apply {

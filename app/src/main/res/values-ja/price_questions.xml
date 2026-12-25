@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">給油所の観測価格</string>
+    <string name="master_explore_mean_state">州別平均</string>
+    <string name="master_explore_mean_city">市町村別平均</string>
+    <string name="master_explore_survey_note">ANP週次調査 · 標準価格。現在の価格は調査時と異なる場合があります。</string>
+    <string name="master_explore_inspections">ANPの検査</string>
+    <string name="master_explore_quality">燃料品質分析</string>
+    <string name="master_explore_infractions">情報源が報告した違反</string>
+    <string name="master_explore_energy">電力</string>
+    <string name="master_explore_current_ac">交流（AC）</string>
+    <string name="master_explore_current_dc">直流（DC）</string>
+    <string name="master_explore_charging_price">充電料金</string>
+    <string name="master_explore_charging_cost">充電の総費用</string>
+    <string name="master_explore_charging_time">充電時間</string>
+    <string name="master_explore_session_fee">1回ごとの料金</string>
+    <string name="master_explore_suggestion_high">レギュラーガソリンの観測最高価格</string>
+    <string name="master_explore_suggestion_state">州別エタノール平均価格の最高値</string>
+    <string name="master_explore_suggestion_low">S10軽油の観測最低価格</string>
+    <string name="master_explore_unsupported">この検索には対応していません。候補を選んでください。</string>
+</resources>

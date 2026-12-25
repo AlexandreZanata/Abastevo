@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Notifications
@@ -295,6 +297,11 @@ private fun PremiumHeroPlanCard(
                         subtitle = stringResource(R.string.premium_vehicle_benefit_short),
                     )
                     PremiumHeroBenefitRow(
+                        icon = Icons.AutoMirrored.Outlined.TrendingDown,
+                        title = stringResource(R.string.premium_benefit_radar_title),
+                        subtitle = stringResource(R.string.premium_benefit_radar_detail),
+                    )
+                    PremiumHeroBenefitRow(
                         icon = Icons.Outlined.Notifications,
                         title = stringResource(R.string.premium_benefit_alerts_title),
                         subtitle = stringResource(R.string.premium_benefit_alerts_detail),
@@ -303,6 +310,11 @@ private fun PremiumHeroPlanCard(
                         icon = Icons.Outlined.Assessment,
                         title = stringResource(R.string.premium_benefit_report_title),
                         subtitle = stringResource(R.string.premium_benefit_report_detail),
+                    )
+                    PremiumHeroBenefitRow(
+                        icon = Icons.Outlined.Calculate,
+                        title = stringResource(R.string.road_open_calculator),
+                        subtitle = stringResource(R.string.road_calculator_summary),
                     )
                 }
                 HorizontalDivider(color = PremiumHeroDivider)
@@ -398,8 +410,8 @@ internal fun PremiumVehicleBenefit() {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(stringResource(R.string.watch_title), style = MaterialTheme.typography.titleSmall)
-        Text(stringResource(R.string.garage_name), style = MaterialTheme.typography.titleSmall)
+        // The vehicles are the heading above.
+        premiumBenefitLabels.drop(1).forEach { Text(stringResource(it), style = MaterialTheme.typography.titleSmall) }
     }
 }
 

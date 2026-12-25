@@ -28,22 +28,26 @@ class PriceRankingGatewayTest {
         val gateway = PriceRankingGatewayImpl(client)
         val page = PriceRankingPage(
             stations = listOf(
-                PriceRankingStation("11111111-1111-4111-8111-111111111111", 5990, "2026-10-18", "DF", "5300108"),
+                PriceRankingStation("11111111-1111-4111-8111-111111111111", 5990, "2026-10-18", "DF", "5300108", "Posto Alfa"),
                 PriceRankingStation("22222222-2222-4222-8222-222222222222", 5890, "2026-10-18", null, null),
             ),
             areas = listOf(
                 PriceRankingArea("STATE", "DF", "", "599/100", "1", 5900, 6100, 200, 8),
             ),
             nextCursor = null, revisionId = "rev-1", generatedAt = "2026-10-19T00:00:00Z",
+            surveyWeekStart = "2026-10-12", surveyWeekEnd = "2026-10-18", stationsWithPrice = 8,
         )
         coEvery { client.rank(any()) } returns page
         val got = gateway.rank(
-            RankingQuery("GASOLINE_REGULAR", "L", "STANDARD", "COUNTRY", null, null, "OBSERVATION_PRICE", "STATION", "DESC", null, 20, null),
+            RankingQuery("GASOLINE_REGULAR", "L", "STANDARD", "COUNTRY", null, null, "OBSERVATION_PRICE", "STATION", "DESC", 20, null),
             null,
         )
         assertEquals(2, got.stations.size)
         assertEquals(5990L, got.stations[0].amountMilliBrl)
         assertEquals("599/100", got.areas.single().meanNumerator)
+        assertEquals(listOf("Posto Alfa", null), got.stations.map { it.name })
+        assertEquals("2026-10-12" to "2026-10-18", got.surveyWeekStart to got.surveyWeekEnd)
+        assertEquals(8L, got.stationsWithPrice)
         coVerify(exactly = 1) { client.rank(any()) }
     }
 

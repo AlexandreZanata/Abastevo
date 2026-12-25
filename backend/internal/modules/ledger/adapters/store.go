@@ -21,6 +21,9 @@ import (
 type Store struct {
 	Pool *pgxpool.Pool
 	Paid func(context.Context, pgx.Tx, string) error
+	// DiscardExports removes, in the erasure's own transaction, the account
+	// export copies of what EraseAll erases; nil keeps none to remove.
+	DiscardExports func(context.Context, pgx.Tx, string) error
 }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
@@ -175,7 +178,7 @@ func (s *Store) Apply(ctx context.Context, accountID string, batch application.B
 		}
 	}
 	query := q.New(tx)
-	if err = lockLedgerOwner(ctx, tx, accountID); err != nil {
+	if err = lockActiveLedgerOwner(ctx, tx, accountID); err != nil {
 		return application.BatchResult{}, err
 	}
 	if err = query.EnsureLedgerConsent(ctx, uid(accountID)); err != nil {

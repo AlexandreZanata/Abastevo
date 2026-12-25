@@ -11,16 +11,16 @@ public struct StationDetailSheetView: View {
 
     @StateObject private var dossier = StationDossierModel()
     @StateObject private var business = StationBusinessProfileModel()
-    /// The fuel of this page only. It starts as the fuel of the app and never changes it.
+    /// The fuel of this page only. It starts as the fuel of the app, or of the notice that led here, and never changes it.
     @State private var fuel: FuelProduct
     @State private var readAttempt = 0
     @State private var route: RouteRequest?
     @State private var captureTarget: StationRecord?
 
-    init(viewModel: AppStateViewModel, station: StationRecord) {
+    init(viewModel: AppStateViewModel, station: StationRecord, fuel: FuelProduct? = nil) {
         self.viewModel = viewModel
         self.station = station
-        _fuel = State(initialValue: viewModel.snapshot.selectedFuel)
+        _fuel = State(initialValue: fuel ?? viewModel.snapshot.selectedFuel)
     }
 
     /// What the button meant when it was tapped; a later answer of the directory does not change an open route.
@@ -138,6 +138,9 @@ public struct StationDetailSheetView: View {
             StationCommunityPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel, retry: retry)
             StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel)
             if let canonicalId { StationOfficialHistoryCard(viewModel: viewModel, stationId: canonicalId, fuel: fuel) }
+            if let canonicalId, viewModel.coins.community.tab != nil {
+                StationGuardianRow(host: viewModel, stationId: canonicalId, attempt: readAttempt)
+            }
         }
     }
 

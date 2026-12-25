@@ -119,7 +119,7 @@ func samplePath(t *testing.T, path string, item *openapi3.PathItem, operation *o
 func sampleValue(name string, reference *openapi3.SchemaRef) string {
 	fixed := map[string]string{
 		"region": "br", "package_id": "none", "cnpj": "11222333000181", "public_alias": "abcd-efgh-jkmn", "municipality_code": "3550308", "state": "SP",
-		"fuel_product": "GASOLINE_REGULAR", "product": "GASOLINE_REGULAR", "fuel": "GASOLINE_REGULAR", "unit": "L", "survey_week_start": "2026-01-04",
+		"fuel_product": "GASOLINE_REGULAR", "product": "GASOLINE_REGULAR", "fuel": "GASOLINE_REGULAR", "unit": "L",
 		"lat": "-23.55", "lon": "-46.63", "min_lat": "-23.6", "min_lon": "-46.7", "max_lat": "-23.5", "max_lon": "-46.6",
 		"revision": strings.Repeat("0", 64), "sample_ref": "sample:none", "decision_sequence": "1", "metric": "OBSERVATION_PRICE", "group_by": "STATION",
 	}
@@ -185,7 +185,7 @@ func TestEveryContractOperationAnswersAsDocumented(t *testing.T) {
 	ownerDSN, owner := migratedDatabase(t, "api_contract")
 	login := newRuntimeLogin(t, owner)
 	applyRuntimeScript(t, owner, login)
-	h, _ := startAPIProcess(t, login.dsn(t, ownerDSN), "ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true",
+	h, _ := startAPIProcess(t, login.dsn(t, ownerDSN), "ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_ACCOUNT_EXPORT_ENABLED=true",
 		"ANPFUEL_ADMIN_KEY_SHA256="+strings.Repeat("ab", 32), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN=https://admin.test.invalid",
 		"ANPFUEL_ADMIN_TOTP_KEY="+base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	document := contractDocument(t)
@@ -275,11 +275,17 @@ var expectedReads = []string{
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=DESC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC",
+	"/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&condition=STANDARD&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=20",
 	"/v1/community/summary?state=MT&municipality_code=5107925",
 	"/v1/community/feed?state=MT&municipality_code=5107925&fuel_product=GASOLINE_REGULAR",
 	"/v1/forum/categories",
 	"/v1/forum/posts",
 	"/v1/community/drivers/ranking",
+	"/v1/community/drivers/monthly",
+	"/v1/community/goal?state=MT&municipality_code=5107925",
+	"/v1/community/missions?state=MT&municipality_code=5107925",
+	"/v1/community/missions?lat=-12.54&lon=-55.71&radius_m=2000&limit=1",
+	"/v1/stations/a0000000-0000-4000-8000-000000000001/guardian",
 	"/v1/contributors",
 	"/v1/stations?limit=0",
 	"/v1/stations/a0000000-0000-4000-8000-0000000000ff",
@@ -287,7 +293,8 @@ var expectedReads = []string{
 }
 
 // ownClock lists values that each answer or each server makes for itself.
-var ownClock = map[string]bool{"next_cursor": true, "trace_id": true, "generated_at": true, "evaluated_at": true, "fetched_at": true, "policy_version": true}
+var ownClock = map[string]bool{"next_cursor": true, "trace_id": true, "generated_at": true, "evaluated_at": true, "fetched_at": true, "policy_version": true,
+	"month": true, "week_starts_at": true, "week_ends_at": true}
 
 func comparableBody(value any) any {
 	switch v := value.(type) {

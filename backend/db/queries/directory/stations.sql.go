@@ -175,6 +175,62 @@ func (q *Queries) CreateStation(ctx context.Context, arg CreateStationParams) (C
 	return i, err
 }
 
+const describeSurveySellers = `-- name: DescribeSurveySellers :execrows
+WITH sheet AS (
+    SELECT unnest($2::text[]) AS cnpj, unnest($3::text[]) AS name,
+        unnest($4::text[]) AS municipality_code, unnest($5::text[]) AS state
+), seller AS (
+    SELECT s.id, sheet.name, sheet.municipality_code, sheet.state,
+        sheet.name <> '' AND (s.name_survey_start <= $1::date
+            OR (s.name_survey_start IS NULL AND s.display_name = 'Posto ' || sheet.cnpj)) IS TRUE AS names,
+        sheet.municipality_code <> '' AND (s.locality_survey_start <= $1::date
+            OR (s.municipality_code IS NULL AND s.state IS NULL)) IS TRUE AS places
+    FROM sheet
+    JOIN directory_identifiers AS i ON i.kind = 'CNPJ' AND i.normalized_value = sheet.cnpj AND i.valid_to IS NULL
+    JOIN directory_stations AS s ON s.id = i.station_id
+    WHERE s.municipality_code IS NULL OR s.display_name = 'Posto ' || sheet.cnpj
+        OR s.name_survey_start IS NOT NULL OR s.locality_survey_start IS NOT NULL
+    ORDER BY s.id
+    FOR NO KEY UPDATE OF s
+)
+UPDATE directory_stations AS s
+SET display_name = CASE WHEN seller.names THEN seller.name ELSE s.display_name END,
+    name_survey_start = CASE WHEN seller.names THEN $1::date ELSE s.name_survey_start END,
+    municipality_code = CASE WHEN seller.places THEN seller.municipality_code ELSE s.municipality_code END,
+    state = CASE WHEN seller.places THEN seller.state ELSE s.state END,
+    locality_survey_start = CASE WHEN seller.places THEN $1::date ELSE s.locality_survey_start END
+FROM seller
+WHERE s.id = seller.id
+    AND ((seller.names AND (s.display_name, s.name_survey_start) IS DISTINCT FROM (seller.name, $1::date))
+        OR (seller.places AND (s.municipality_code, s.state::text, s.locality_survey_start)
+            IS DISTINCT FROM (seller.municipality_code, seller.state, $1::date)))
+`
+
+type DescribeSurveySellersParams struct {
+	SurveyStart       pgtype.Date `json:"survey_start"`
+	Cnpjs             []string    `json:"cnpjs"`
+	Names             []string    `json:"names"`
+	MunicipalityCodes []string    `json:"municipality_codes"`
+	States            []string    `json:"states"`
+}
+
+// Name and city of the sellers of one survey sheet (B-BR-STATION-SURVEY-04, 05).
+// A value is open while it is missing or while an equal or older survey wrote it.
+// The rows are locked in a stable order, and only those that change are written.
+func (q *Queries) DescribeSurveySellers(ctx context.Context, arg DescribeSurveySellersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, describeSurveySellers,
+		arg.SurveyStart,
+		arg.Cnpjs,
+		arg.Names,
+		arg.MunicipalityCodes,
+		arg.States,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const exportFingerprint = `-- name: ExportFingerprint :one
 SELECT (SELECT count(*) FROM directory_stations)::bigint AS stations,
     COALESCE((

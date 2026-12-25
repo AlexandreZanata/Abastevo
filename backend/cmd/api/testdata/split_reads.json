@@ -1,5 +1,5 @@
 {
-  "about": "Anonymous reads that an API beside a standby database may answer. A path ending in * covers everything below it, as in Caddy. A request may go to either server when its method is GET or HEAD, its path is in either and not in primary, and it carries no Signature, Authorization or Cookie header and no Cache-Control: no-cache. Every other request goes to the server of the primary. The requests are examples: cmd/api asks both databases for each one under either, and the test of the edge file asks where each one goes.",
+  "about": "Anonymous reads that an API beside a standby database may answer. A path ending in * covers everything below it and a * inside a path stands for one part, as in Caddy. A request may go to either server when its method is GET or HEAD, its path is in either and not in primary, and it carries no Signature, Authorization or Cookie header and no Cache-Control: no-cache. Every other request goes to the server of the primary. The requests are examples: cmd/api asks both databases for each one under either, and the test of the edge file asks where each one goes.",
   "either": [
     {"path": "/v1/stations", "requests": [
       "/v1/stations?state=MT&municipality_code=5107925",
@@ -21,7 +21,8 @@
     {"path": "/v1/prices/ranking", "requests": [
       "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC",
       "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=DESC",
-      "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC"
+      "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC",
+      "/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&condition=STANDARD&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=20"
     ]},
     {"path": "/v1/quality/*", "requests": [
       "/v1/quality/revisions?stream=pmqc-assay-v1",
@@ -62,6 +63,9 @@
     ]}
   ],
   "primary": [
+    {"path": "/v1/stations/*/guardian", "why": "a title that its driver turned off must be gone on the next read", "requests": [
+      "/v1/stations/a0000000-0000-4000-8000-000000000001/guardian"
+    ]},
     {"path": "/v1/quality/enforcement/stations", "why": "locks the rows it reads", "requests": [
       "/v1/quality/enforcement/stations?state=MT"
     ]},
@@ -78,7 +82,10 @@
     {"path": "/v1/community/*", "why": "the author of a change must see it", "requests": [
       "/v1/community/feed?state=MT&municipality_code=5107925&fuel_product=GASOLINE_REGULAR",
       "/v1/community/summary?state=MT&municipality_code=5107925",
-      "/v1/community/drivers/ranking"
+      "/v1/community/drivers/ranking",
+      "/v1/community/drivers/monthly?state=MT",
+      "/v1/community/goal?state=MT&municipality_code=5107925",
+      "/v1/community/missions?lat=-12.54&lon=-55.71&radius_m=2000"
     ]},
     {"path": "/v1/forum/*", "why": "the author of a change must see it, and the live stream needs the primary", "requests": [
       "/v1/forum/categories",

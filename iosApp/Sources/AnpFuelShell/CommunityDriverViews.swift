@@ -34,6 +34,10 @@ struct CommunityDriverRankingView: View {
     @State private var pendingArea: CommunityDriverArea?
     @State private var loaded: Query?
     @State private var rows: [CommunityDriver] = []
+    /// The month of the ranking by visits while the coins program runs; nil shows `rows`.
+    @State private var month: CoinMonth?
+    @State private var board: RankingBoard?
+    @State private var showsNote = false
     @State private var failed = false
     @State private var retry = UUID()
     @State private var generation = UUID()
@@ -49,6 +53,7 @@ struct CommunityDriverRankingView: View {
     init(host: AppStateViewModel) {
         self.host = host
         _area = State(initialValue: host.selectedMunicipality == nil ? .brazil : .city)
+        _month = State(initialValue: host.coins.community.tab == nil ? nil : CoinMonth(Date()))
     }
 
     private var query: Query {
@@ -58,17 +63,31 @@ struct CommunityDriverRankingView: View {
 
     var body: some View {
         CardPage {
-            areaSelector
-            NavigationLink {
-                CommunityDriverProfileView(host: host, selected: nil)
-            } label: {
-                IconLabel(title: String(localized: "android.drivers_mine"), icon: "person")
+            if month == nil {
+                areaSelector
+                NavigationLink {
+                    CommunityDriverProfileView(host: host, selected: nil)
+                } label: {
+                    IconLabel(title: String(localized: "android.drivers_mine"), icon: "person")
+                }
+                .buttonStyle(.abastevoWideFilled)
+                results
+            } else {
+                FlowRow { filters }
+                if query.city == nil { Button(String(localized: "android.feed_choose_city")) { chooseCity(for: .city) } }
+                MonthlyRankingContent(host: host, board: failed ? nil : board, isLoading: loaded != query) { retry = UUID() }
             }
-            .buttonStyle(.abastevoWideFilled)
-            results
         }
-        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
-        .pageTitle(String(localized: "android.drivers_ranking"))
+        .background((month == nil ? AbastevoTheme.cardBackground(scheme) : AbastevoTheme.screenBackground(scheme)).ignoresSafeArea())
+        .pageTitle(title)
+        .toolbar {
+            if month != nil { ToolbarItem(placement: .primaryAction) { CoinsInfoButton { showsNote = true } } }
+        }
+        .alert(title, isPresented: $showsNote) {
+            Button(String(localized: "android.coins_rules_close"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "android.coins_ranking_note"))
+        }
         .onChange(of: host.selectedMunicipality) { _, city in
             area = city == nil ? .brazil : (pendingArea ?? .city)
             pendingArea = nil
@@ -76,6 +95,8 @@ struct CommunityDriverRankingView: View {
         .task(id: query) { await refresh(query) }
         .refreshable { await refresh(query) }
     }
+
+    private var title: String { month.map(CoinsText.rankingTitle) ?? String(localized: "android.drivers_ranking") }
 
     private var areaSelector: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -160,18 +181,39 @@ struct CommunityDriverRankingView: View {
         host.activeSheet = .locationPicker
     }
 
+    /// Nil when the program is off or the server has no monthly ranking to give now.
+    private func monthly(_ input: Query) async -> RankingBoard? {
+        guard host.coins.community.tab != nil, !input.offline else { return nil }
+        let missions = host.coins.services.missions
+        guard let ranking = await missions.monthlyRanking(input.area, city: input.city).value else { return nil }
+        var standing: OwnStanding?
+        if let city = input.city { standing = await missions.standing(city).value }
+        return RankingBoard(ranking, area: input.area, standing: standing)
+    }
+
     private func refresh(_ input: Query) async {
         let token = UUID()
         generation = token
         loaded = nil
         rows = []
+        board = nil
         failed = false
+        if let monthly = await monthly(input) {
+            guard !Task.isCancelled, token == generation, query == input else { return }
+            board = monthly
+            month = monthly.month
+            loaded = input
+            return
+        }
+        guard !Task.isCancelled, token == generation, query == input else { return }
         do {
             guard !input.offline else { throw HttpClientError.unavailable }
             let directory = CommunityDriverDirectory(environment: input.environment)
             let result = try await directory.ranking(area: input.area, city: input.city)
             guard !Task.isCancelled, token == generation, query == input else { return }
             rows = result
+            // Without the month the ranking of all contributions shows.
+            month = nil
         } catch {
             guard !Task.isCancelled, token == generation, query == input else { return }
             failed = true
@@ -180,7 +222,7 @@ struct CommunityDriverRankingView: View {
     }
 }
 
-private struct DriverFailureView: View {
+struct DriverFailureView: View {
     let retry: () -> Void
 
     var body: some View {
@@ -189,18 +231,32 @@ private struct DriverFailureView: View {
     }
 }
 
-private struct DriverPortrait: View {
+struct DriverPortrait: View {
     @Environment(\.colorScheme) private var scheme
     let driver: CommunityDriver
     let environment: ApiEnvironment
-    let small: Bool
+    let side: CGFloat
+    /// The podium says who it is with letters while there is no photo.
+    var showsInitials = false
     @State private var photo: CGImage?
 
+    init(driver: CommunityDriver, environment: ApiEnvironment, side: CGFloat, showsInitials: Bool = false) {
+        self.driver = driver
+        self.environment = environment
+        self.side = side
+        self.showsInitials = showsInitials
+    }
+
+    init(driver: CommunityDriver, environment: ApiEnvironment, small: Bool) {
+        self.init(driver: driver, environment: environment, side: small ? 44 : 132)
+    }
+
     var body: some View {
-        let side: CGFloat = small ? 44 : 132
         Group {
             if let photo {
                 Image(decorative: photo, scale: 1).resizable().scaledToFill()
+            } else if showsInitials, let initials = driver.initials {
+                Text(initials).font(.system(size: side * 0.36, weight: .bold)).foregroundStyle(AbastevoTheme.onAccentContainer(scheme))
             } else {
                 AbIcon("person", size: side / 2).foregroundStyle(AbastevoTheme.onAccentContainer(scheme))
             }
@@ -214,7 +270,7 @@ private struct DriverPortrait: View {
             guard driver.hasPhoto else { return }
             let directory = CommunityDriverDirectory(environment: environment)
             guard let data = try? await directory.photo(driver), !Task.isCancelled else { return }
-            let result = try? CommunityAvatar.display(data, thumbnail: small)
+            let result = try? CommunityAvatar.display(data, thumbnail: side < 100)
             if !Task.isCancelled { photo = result }
         }
     }

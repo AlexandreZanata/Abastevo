@@ -83,16 +83,22 @@ public struct PremiumStatusWire: Decodable, Equatable, Sendable {
         return !capabilities.isEmpty && (state == "ACTIVE" || state == "CANCELED" || state == "GRACE")
     }
 
-    /// Android PremiumStatus.onlyAdEarned. Unknown or missing active sources block checkout.
-    public var onlyAdEarned: Bool {
-        isPremiumActive && !tiers.isEmpty && tiers.allSatisfy { $0.source == "ads" }
+    /// Sources that earn time and buy nothing (B-BR-ADS-06, B-BR-COIN-16).
+    static let earnedSources: Set<String> = ["ads", "coins"]
+
+    /// Active access that comes only from time earned with ads or coins. Unknown or missing active sources block checkout.
+    public var onlyEarned: Bool {
+        isPremiumActive && !tiers.isEmpty && tiers.allSatisfy { Self.earnedSources.contains($0.source) }
     }
 
-    public var hasPaidSource: Bool { isPremiumActive && !onlyAdEarned }
+    /// Android PremiumStatus.onlyAdEarned: the ads card already tells when this access ends.
+    public var onlyAdEarned: Bool { onlyEarned && tiers.allSatisfy { $0.source == "ads" } }
+
+    public var hasPaidSource: Bool { isPremiumActive && !onlyEarned }
 
     public var allowsAdOffer: Bool {
         guard reason != "account-inactive", !hasPaidSource else { return false }
-        if onlyAdEarned { return true }
+        if onlyEarned { return true }
         return capabilities.isEmpty && tiers.isEmpty && ["NONE", "EXPIRED", "REVOKED"].contains(state)
     }
 
@@ -286,7 +292,7 @@ public enum PremiumStoreBilling {
 
     public static func availability(for status: PremiumStatusWire) -> PremiumPurchaseAvailability {
         if status.hasPaidSource { return .active }
-        if !status.onlyAdEarned {
+        if !status.onlyEarned {
             switch status.state {
             case "PENDING": return .pending
             case "ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED": return .managed

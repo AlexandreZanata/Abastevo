@@ -18,6 +18,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -149,7 +150,8 @@ class ContributionUploadHttpClient(
         }
         if (nowMillis() >= requireNotNull(intent.expiresAt) || nowMillis() - intent.capturedAt >= 86_400_000L) throw ContributionPhotoExpired()
         if (saved != null) {
-            readyOrPending(intent, saved, proof.get("/v1/uploads/${saved.sessionId}", intent.scope.ownerScope))?.let { return it }
+            val status = proof.get("/v1/uploads/${saved.sessionId}", intent.scope.ownerScope)
+            readyOrPending(intent, saved, verified(intent, saved.sessionId, status))?.let { return it }
         }
         val bytes = withContext(Dispatchers.IO) { photoCache.get(requireNotNull(intent.photoId)) } ?: throw ContributionPhotoExpired()
         if (!PortablePhoto.fitsWireCap(bytes.size.toLong())) throw DomainException("contribution.photo-size")
@@ -168,7 +170,22 @@ class ContributionUploadHttpClient(
         put(reserve, bytes, deadline)
         checkScope(intent)
         val status = proof.post("/v1/uploads/$sessionId/complete", "complete:$capture", JSONObject(), intent.scope.ownerScope)
-        return readyOrPending(intent, saved, status) ?: throw IOException("contribution.media-not-ready")
+        return readyOrPending(intent, saved, verified(intent, sessionId, status)) ?: throw IOException("contribution.media-not-ready")
+    }
+
+    /**
+     * The server checks a photo in a second or two. Without this short wait
+     * every price of the photo would fail and pay the 30 s of the next attempt.
+     */
+    private suspend fun verified(intent: Intent, sessionId: String, first: JSONObject): JSONObject {
+        var status = first
+        repeat(VERIFYING_CHECKS) {
+            if (status.optString("state") != "VERIFYING") return status
+            delay(VERIFYING_CHECK_MILLIS)
+            checkScope(intent)
+            status = proof.get("/v1/uploads/$sessionId", intent.scope.ownerScope)
+        }
+        return status
     }
 
     private suspend fun readyOrPending(intent: Intent, saved: PhotoUploadSessionEntity, result: JSONObject): String? {
@@ -207,6 +224,9 @@ class ContributionUploadHttpClient(
     }
 
     companion object {
+        private const val VERIFYING_CHECKS = 8
+        private const val VERIFYING_CHECK_MILLIS = 1_000L
+
         /**
          * Server upload authorizations live 5 minutes. Phones trailing the
          * server clock would otherwise refuse every authorization as

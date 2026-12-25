@@ -258,6 +258,25 @@ func TestSelfNoticeRoutesOverRealCookiePlaneAndCurrentMembership(t *testing.T) {
 		return "/v1/orgs/" + org.OrgID().String() + "/memberships/" + id(n) + "/notification-preferences/self"
 	}
 
+	// B-BR-EMP-854: the count is the caller's own unread notices and nothing
+	// else; another member, another company and a missing token are refused.
+	count := func(s *session, org kernel.OrgScope, n, want int, more bool) {
+		t.Helper()
+		got := call(s, inbox(org, n)+"/count", map[string]any{}, 200, "EnterpriseNoticeCount", nil)
+		if got["unread"] != float64(want) || got["more"] != more || len(got) != 3 {
+			t.Fatal("unread count", n, got)
+		}
+	}
+	count(owner, a, 601, 2, false)
+	count(driver, a, 603, 1, false)
+	count(driver, b, 701, 0, false)
+	call(driver, inbox(a, 601)+"/count", map[string]any{}, 404, "EnterpriseError", nil)
+	call(owner, inbox(a, 603)+"/count", map[string]any{}, 404, "EnterpriseError", nil)
+	call(owner, inbox(b, 701)+"/count", map[string]any{}, 404, "EnterpriseError", nil)
+	call(owner, inbox(b, 601)+"/count", map[string]any{}, 404, "EnterpriseError", nil)
+	call(owner, inbox(a, 601)+"/count", map[string]any{}, 403, "EnterpriseError", func(r *http.Request) { r.Header.Del("X-CSRF") })
+	call(nil, inbox(a, 601)+"/count", map[string]any{}, 401, "EnterpriseError", nil)
+
 	// Owner sees both own notices newest first with the re-authorizable link.
 	page := call(owner, inbox(a, 601)+"/list", map[string]any{}, 200, "EnterpriseNoticePage", nil)
 	notices := page["notices"].([]any)
@@ -317,6 +336,7 @@ func TestSelfNoticeRoutesOverRealCookiePlaneAndCurrentMembership(t *testing.T) {
 	if len(unread["notices"].([]any)) != 1 {
 		t.Fatal("unread filter after read", unread)
 	}
+	count(owner, a, 601, 1, false)
 
 	// Preferences: every registered kind with defaults; mandatory kinds refuse muting.
 	listed := call(owner, prefs(a, 601)+"/read", map[string]any{}, 200, "EnterpriseNoticePreferences", nil)
@@ -362,6 +382,74 @@ func TestSelfNoticeRoutesOverRealCookiePlaneAndCurrentMembership(t *testing.T) {
 		t.Fatal("revisioned preference", done)
 	}
 
+	// A muted kind is never delivered, so it is never counted.
+	call(owner, prefs(a, 601)+"/update", map[string]any{"schema_version": 1, "operation_id": id(960), "kind": "test.budget.alert", "muted": true, "revision": 2}, 200, "EnterpriseNoticePreferenceResult", nil)
+	publish(a, ownerAccount, id(902), domain.Request{Key: "budget:muted", Kind: "test.budget.alert", Template: "test.budget.alert.v1", Recipients: []string{id(601)}})
+	count(owner, a, 601, 1, false)
+
+	// 99 unread is exact, one more reads "more", and the query stays on the
+	// unread index however long the read history is.
+	seed := func(first, last int, read bool) {
+		t.Helper()
+		tx, err := f.Admin.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(context.Background()) //nolint:errcheck
+		if _, err := tx.Exec(t.Context(), "SET LOCAL session_replication_role='replica'"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(t.Context(), `INSERT INTO org_notification_notices(org_id,id,request_id,membership_id,created_at,read_at)
+			SELECT $1::uuid,gen_random_uuid(),gen_random_uuid(),$2::uuid,now(),CASE WHEN $5::boolean THEN now() END FROM generate_series($3::int,$4::int)`,
+			a.OrgID().String(), id(601), first, last, read); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed(1, 5000, true)
+	seed(1, 98, false)
+	count(owner, a, 601, 99, false)
+	seed(1, 1, false)
+	count(owner, a, 601, 99, true)
+	seed(1, 150, false)
+	count(owner, a, 601, 99, true)
+	if _, err := f.Admin.Exec(t.Context(), "ANALYZE org_notification_notices"); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.WithOrgTx(t.Context(), f.Runtime, a, func(tx pgx.Tx) error {
+		rows, err := tx.Query(t.Context(), `EXPLAIN SELECT count(*) FROM (SELECT 1 FROM org_notification_notices
+			WHERE org_id=$1 AND membership_id=$2 AND read_at IS NULL LIMIT 100) unread`, a.OrgID().String(), id(601))
+		if err != nil {
+			return err
+		}
+		plan, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err == nil && !strings.Contains(strings.Join(plan, "\n"), "org_notification_notices_unread") {
+			t.Fatal("unread count does not use its index", plan)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A suspended member is told so and learns no number.
+	suspend := func(state string) {
+		t.Helper()
+		if err := database.WithOrgTx(t.Context(), f.Runtime, a, func(tx pgx.Tx) error {
+			_, err := tx.Exec(t.Context(), `UPDATE org_memberships SET state=$3,suspension_origin=CASE WHEN $3::text='SUSPENDED' THEN 'MANAGER' ELSE '' END,revision=revision+1 WHERE org_id=$1 AND id=$2`, a.OrgID().String(), id(603), state)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	suspend("SUSPENDED")
+	refused := call(driver, inbox(a, 603)+"/count", map[string]any{}, 403, "EnterpriseError", nil)
+	if _, leaked := refused["unread"]; leaked {
+		t.Fatal("suspended member count", refused)
+	}
+	suspend("ACTIVE")
+
 	// Ending the membership applies to the next request (BR-AUTH-014).
 	if err := database.WithOrgTx(t.Context(), f.Runtime, a, func(tx pgx.Tx) error {
 		_, err := tx.Exec(t.Context(), `UPDATE org_memberships SET state='ENDED',end_reason='OFFBOARDED',revision=revision+1 WHERE org_id=$1 AND id=$2`, a.OrgID().String(), id(603))
@@ -371,5 +459,6 @@ func TestSelfNoticeRoutesOverRealCookiePlaneAndCurrentMembership(t *testing.T) {
 	}
 	call(driver, inbox(a, 603)+"/list", map[string]any{}, 404, "EnterpriseError", nil)
 	call(driver, prefs(a, 603)+"/read", map[string]any{}, 404, "EnterpriseError", nil)
+	call(driver, inbox(a, 603)+"/count", map[string]any{}, 404, "EnterpriseError", nil)
 	call(driver, inbox(b, 701)+"/list", map[string]any{}, 200, "EnterpriseNoticePage", nil)
 }

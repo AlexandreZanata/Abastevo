@@ -83,6 +83,9 @@ func parseAckDeadArgs(args []string, getenv func(string) string) (ackDeadArgs, e
 }
 
 func runJobs(args []string, getenv func(string) string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "replay-dead" {
+		return runReplayDead(args[1:], getenv, out)
+	}
 	if len(args) == 0 || (args[0] != "dead" && args[0] != "ack-dead") {
 		return fmt.Errorf("unknown jobs command %q", strings.Join(args, " "))
 	}
@@ -120,10 +123,14 @@ func printDeadJobs(ctx context.Context, out io.Writer, store deadJobStore, limit
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "id\tkind\tattempts\tcreated_at\tlast_error")
+	fmt.Fprintln(out, "id\tkind\tattempts\tcreated_at\tlast_error\torg_id")
 	for _, r := range rows {
-		fmt.Fprintf(out, "%s\t%s\t%d\t%s\t%s\n", r.ID, r.Kind, r.Attempts,
-			r.CreatedAt.UTC().Format(time.RFC3339), oneLine(r.LastError, deadErrorWidth))
+		company := ""
+		if r.OrgID != "" {
+			company = "\t" + r.OrgID
+		}
+		fmt.Fprintf(out, "%s\t%s\t%d\t%s\t%s%s\n", r.ID, r.Kind, r.Attempts,
+			r.CreatedAt.UTC().Format(time.RFC3339), oneLine(r.LastError, deadErrorWidth), company)
 	}
 	fmt.Fprintf(out, "unacknowledged dead jobs listed: %d (limit %d)\n", len(rows), limit)
 	return nil

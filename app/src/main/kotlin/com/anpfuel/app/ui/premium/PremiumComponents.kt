@@ -132,7 +132,7 @@ internal fun PremiumCapabilitiesSkeletonCard(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            repeat(3) { index ->
+            repeat(premiumBenefitLabels.size) { index ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,

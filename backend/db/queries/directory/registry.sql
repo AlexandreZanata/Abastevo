@@ -242,15 +242,18 @@ ORDER BY a.id LIMIT 100;
 -- name: SetInitialRegistryLocality :one
 -- B-BR-SYNC05: source-backed locality fills a missing value, confirms an equal
 -- one, or replaces a canonical locality that is itself previously published
--- source evidence (an official correction). A curated or otherwise unproven
--- locality matches no completed source assertion and still refuses (no row).
+-- source evidence (an official correction) or came from the weekly survey. A
+-- curated or otherwise unproven locality matches no completed source assertion
+-- and still refuses (no row).
 UPDATE directory_stations s
 SET municipality_code = @municipality_code,
-    state = @state
+    state = @state,
+    locality_survey_start = NULL
 WHERE s.id = @id
   AND (
     ((s.municipality_code IS NULL OR s.municipality_code = @municipality_code)
       AND (s.state IS NULL OR s.state = @state))
+    OR s.locality_survey_start IS NOT NULL
     OR EXISTS(SELECT 1 FROM registry_assertions a WHERE a.station_id=s.id
       AND a.municipality_code=s.municipality_code AND a.state=s.state
       AND a.source IN ('registry-csv','registry-api','station-prep')

@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func insertCommunityPrice(t *testing.T, pool *pgxpool.Pool, station, fuel, unit string, milli int64, condition string, received time.Time, validated bool) {
+func insertCommunityPrice(t *testing.T, pool *pgxpool.Pool, station, fuel, unit string, milli int64, condition string, received time.Time, validated bool) string {
 	t.Helper()
 	ctx := context.Background()
 	observation := newid(t)
@@ -23,6 +23,22 @@ func insertCommunityPrice(t *testing.T, pool *pgxpool.Pool, station, fuel, unit 
 		state = "VALIDATED"
 	}
 	if _, err := pool.Exec(ctx, "INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version) VALUES($1,$2,1,$3,'v1')", newid(t), observation, state); err != nil {
+		t.Fatal(err)
+	}
+	if validated {
+		project(t, pool, observation)
+	}
+	return observation
+}
+
+// project writes the public current price the way the community projection
+// does: the newest validated observation of a key represents it for 48 hours.
+func project(t *testing.T, pool *pgxpool.Pool, observation string) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `INSERT INTO community_current_prices AS p(station_id,fuel_product,unit,condition_kind,qualifier_key,amount_milli_brl,availability,representative_observation_id,anchor_received_at,expires_at,algorithm_version,policy_config_version)
+SELECT station_id,fuel_product,unit,condition_kind,qualifier_key,amount_milli_brl,'AVAILABLE',id,received_at,received_at+interval '48 hours','v1','v1' FROM community_observations WHERE id=$1
+ON CONFLICT(station_id,fuel_product,unit,condition_kind,qualifier_key) DO UPDATE SET amount_milli_brl=EXCLUDED.amount_milli_brl,availability='AVAILABLE',representative_observation_id=EXCLUDED.representative_observation_id,anchor_received_at=EXCLUDED.anchor_received_at,expires_at=EXCLUDED.expires_at
+WHERE p.anchor_received_at<EXCLUDED.anchor_received_at`, observation); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -11,14 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -28,10 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -234,8 +228,8 @@ private fun TripRoadCard(ui: TripCalculatorUi, actions: TripCalculatorActions) {
             Text(stringResource(R.string.road_result_distance, LedgerValueFormatter.kilometres(ui.route.distanceMeters, locale)))
             RoadNote(stringResource(R.string.road_private))
         } else {
-            CityField(R.string.road_from, ui.plan.from, ui, actions.onRetryCities) { city -> actions.onEdit { it.copy(from = city) } }
-            CityField(R.string.road_to, ui.plan.to, ui, actions.onRetryCities) { city -> actions.onEdit { it.copy(to = city) } }
+            TripCityField(R.string.road_from, "trip-from", ui.plan.from, ui, actions) { city -> actions.onEdit { it.copy(from = city) } }
+            TripCityField(R.string.road_to, "trip-to", ui.plan.to, ui, actions) { city -> actions.onEdit { it.copy(to = city) } }
             RoadNote(stringResource(R.string.road_cities_note))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm)) {
@@ -421,67 +415,24 @@ private fun TripNumber(
 }
 
 @Composable
-private fun CityField(label: Int, city: RoadCity?, ui: TripCalculatorUi, onRetry: () -> Unit, onSelect: (RoadCity) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-    OutlinedButton(
-        onClick = {
-            if (ui.cities == null) onRetry()
-            open = true
-        },
-        modifier = Modifier.fillMaxWidth().testTag(if (label == R.string.road_from) "trip-from" else "trip-to"),
-    ) { Text(city?.let { "${it.name} - ${it.uf}" } ?: stringResource(R.string.road_choose_city)) }
-    if (open) CityDialog(ui, onRetry, onDismiss = { open = false }) { open = false; onSelect(it) }
-}
-
-@Composable
-private fun CityDialog(ui: TripCalculatorUi, onRetry: () -> Unit, onDismiss: () -> Unit, onSelect: (RoadCity) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val cities = ui.cities
-    val search = remember(cities) { cities?.let(::CitySearch) }
-    val found = remember(search, query) { search?.find(query).orEmpty() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.road_choose_city)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it.take(MAX_QUERY_CHARS) },
-                    label = { Text(stringResource(R.string.road_search_city)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("trip-city-search"),
-                )
-                when {
-                    ui.citiesFailed -> {
-                        Text(stringResource(R.string.road_unavailable), color = MaterialTheme.colorScheme.error)
-                        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.driver_hub_retry))
-                        }
-                    }
-                    cities == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    found.isEmpty() -> Text(stringResource(R.string.road_city_not_found))
-                    else -> LazyColumn(
-                        Modifier.heightIn(max = 320.dp),
-                        verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs),
-                    ) {
-                        items(found, key = { it.ibge }) { city ->
-                            OutlinedButton(onClick = { onSelect(city) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("${city.name} - ${city.uf}")
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
+private fun TripCityField(
+    label: Int,
+    tag: String,
+    city: RoadCity?,
+    ui: TripCalculatorUi,
+    actions: TripCalculatorActions,
+    onSelect: (RoadCity) -> Unit,
+) {
+    CityField(
+        label = label,
+        chosen = city?.let { "${it.name} - ${it.uf}" },
+        cities = ui.cities,
+        failed = ui.citiesFailed,
+        onLoad = actions.onRetryCities,
+        modifier = Modifier.testTag(tag),
+        onSelect = onSelect,
     )
 }
 
 internal const val LARGE_TEXT = 1.3f
 private const val MAX_NUMBER_CHARS = 16
-private const val MAX_QUERY_CHARS = 80
