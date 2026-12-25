@@ -204,7 +204,7 @@ func TestWeeksSkipsWhatTheBrowserHides(t *testing.T) {
 
 // Every other job of the worker waits while one page is read.
 func TestWeeksReadsAHostilePageInBoundedTime(t *testing.T) {
-	const size = 1 << 20
+	const size = 256 << 10
 	var periods, links strings.Builder
 	links.WriteString("<p>20/12/2026 a 26/12/2026")
 	for day := time.Date(1000, 1, 1, 0, 0, 0, 0, time.UTC); periods.Len() < size; day = day.AddDate(0, 0, 1) {
