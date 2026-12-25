@@ -279,7 +279,7 @@ func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID
 			grant = &created
 			events = append(events, adminapp.AuditEvent{
 				Action: "admin.grant.create", TargetType: "entitlement_grant", TargetID: created.ID,
-				Reason: m.Reason, After: mustJSON(created),
+				Reason: m.Reason, After: mustJSON(adminapp.View(created)),
 			})
 		}
 		login, err := s.Store.InsertGitHubLink(ctx, tx, claim.AccountID, claim.GitHubLogin, now)

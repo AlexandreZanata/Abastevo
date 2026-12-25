@@ -137,14 +137,16 @@ func seedClaim(t *testing.T, pool *pgxpool.Pool, accountID, login, state, proof 
 }
 
 // assertAuditHasNoClaimSecrets is CTB-13: decided claims clear their code and
-// audit rows must not keep a copy of it (or the operation id).
+// audit rows must not keep a copy of it (or the operation id). A grant is
+// written in its documented form, which has no session of its own.
 func assertAuditHasNoClaimSecrets(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	var leaks int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM admin_audit_events
 		WHERE coalesce(before::text, '') || coalesce(after::text, '') LIKE '%abastevo-contributor-%'
 		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%OperationID%'
-		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%operation_id%'`).Scan(&leaks); err != nil || leaks != 0 {
+		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%operation_id%'
+		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%SessionID%'`).Scan(&leaks); err != nil || leaks != 0 {
 		t.Fatalf("audit rows with claim secrets=%d err=%v", leaks, err)
 	}
 }
