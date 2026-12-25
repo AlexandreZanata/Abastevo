@@ -331,9 +331,10 @@ apply_prune_backups() {
     while IFS= read -r dump; do
         [[ -n "$dump" ]] || continue
         file="$(basename "$dump")"
-        [[ "$file" == "$APPLY_BACKUP_NAME.dump" ]] && continue
+        [[ "$file" == "$APPLY_BACKUP_NAME.dump.gpg" ]] && continue
         rm -f "$dump" "$dump.sha256"
-    done < <(find "$ABASTEVO_BACKUP_DIR" -maxdepth 1 -name 'pre-*.dump' -printf '%T@ %p\n' \
+    # Dumps of before the encryption end in .dump and leave in the same order.
+    done < <(find "$ABASTEVO_BACKUP_DIR" -maxdepth 1 \( -name 'pre-*.dump' -o -name 'pre-*.dump.gpg' \) -printf '%T@ %p\n' \
         | sort -nr | tail -n +$((ABASTEVO_BACKUP_KEEP + 1)) | cut -d' ' -f2-)
 }
 
@@ -347,7 +348,7 @@ apply_backup() {
         "$release_sha" "$ABASTEVO_JOB_TIMEOUT" \
         || apply_fail "backup" "backup job failed"
     APPLY_BACKUP_JOB="$job"
-    dump="$ABASTEVO_BACKUP_DIR/$APPLY_BACKUP_NAME.dump"
+    dump="$ABASTEVO_BACKUP_DIR/$APPLY_BACKUP_NAME.dump.gpg"
     hashfile="$dump.sha256"
     [[ -s "$dump" ]] || apply_fail "backup" "backup archive is missing"
     [[ -s "$hashfile" ]] || apply_fail "backup" "backup checksum is missing"
@@ -356,7 +357,7 @@ apply_backup() {
     [[ "$expected" =~ ^[0-9a-f]{64}$ && "$expected" == "$actual" ]] \
         || apply_fail "backup" "backup checksum mismatch"
     apply_prune_backups
-    apply_log "backup verified: $APPLY_BACKUP_NAME.dump"
+    apply_log "backup verified: $APPLY_BACKUP_NAME.dump.gpg"
 }
 
 apply_migrate() {

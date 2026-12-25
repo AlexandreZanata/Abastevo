@@ -171,22 +171,37 @@ spec:
               # The dump directory belongs to the agent's user, mode 700.
               add: ["DAC_OVERRIDE"]
           command:
-            - sh
+            - bash
             - -c
             - |
               set -euo pipefail
-              out="/backup/$backup_name.dump"
-              pg_dump "\$ANPFUEL_DATABASE_URL" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes -f "\$out"
-              pg_restore --list "\$out" >/dev/null
+              tmp="\$(mktemp -d)"
+              encrypt() { gpg --batch --quiet --homedir "\$tmp" --trust-model always --compress-algo none --recipient-file /backup-key/backup-public.asc --encrypt; }
+              if ! encrypt < /dev/null > /dev/null; then echo "backup refused: ConfigMap abastevo-backup-key has no usable public key" >&2; exit 1; fi
+              out="/backup/$backup_name.dump.gpg"
+              # Checked and encrypted in one pass: the disk never holds a readable copy.
+              mkfifo "\$tmp/check"
+              { pg_restore --list > /dev/null && cat > /dev/null; } < "\$tmp/check" &
+              check=\$!
+              pg_dump "\$ANPFUEL_DATABASE_URL" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes | tee "\$tmp/check" | encrypt > "\$out"
+              wait "\$check"
               sha256sum "\$out" | cut -d' ' -f1 > "\$out.sha256"
           volumeMounts:
             - name: backup
               mountPath: /backup
+            - name: backup-key
+              mountPath: /backup-key
+              readOnly: true
       volumes:
         - name: backup
           hostPath:
             path: $backup_dir
             type: Directory
+        # Optional, so that a missing key ends the Job at once with its reason.
+        - name: backup-key
+          configMap:
+            name: abastevo-backup-key
+            optional: true
 YAML
     then
         return 1

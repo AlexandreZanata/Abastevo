@@ -18,7 +18,7 @@ only patches images and switches the landing release
 | `services.yaml`, `resourcequota.yaml`, `limitrange.yaml` | Services, ResourceQuota `abastevo-temp-quota` and LimitRange `abastevo-temp-limits`. |
 | not templated | ConfigMap `abastevo-regions` (map regions, 1 MB), built by the command in [owner overview](../../../docs/operations/owner-overview.md). |
 | `registry-sync-cronjob.yaml` | CronJob `abastevo-registry-sync` (daily official registry refresh). |
-| `daily-backup-cronjob.yaml` | CronJob `abastevo-daily-backup`: verified daily database + private media copy with retention ([backup](../../../docs/operations/backup.md#staging-host-k3s)). |
+| `daily-backup-cronjob.yaml` | CronJob `abastevo-daily-backup`: verified, encrypted daily database + private media copy with retention ([backup](../../../docs/operations/backup.md#staging-host-k3s)). |
 | `monitoring-cronjob.yaml` | CronJob `abastevo-monitoring`: `ops monitoring eval` every 5 minutes on the read-only monitoring login ([monitoring](../../../docs/operations/monitoring.md#scheduled-evaluator-staging)). |
 | `rbac/deploy-agent-rbac.yaml` | Namespace-scoped ServiceAccount/Role/RoleBinding of the deploy agent. |
 | `render.py`, `normalize-diff.py`, `test-manifests.py` | Placeholder renderer, semantic diff normalizer, structural tests. |
@@ -63,6 +63,8 @@ the files, so they appear as live only.
 - `api-deployment.yaml` also needs the Secrets `abastevo-play-billing` (store
   keys and service account), `abastevo-play-testers-20261214` (optional) and
   `abastevo-recovery-smtp` (mail login and sender).
+- The backup Jobs read the public key of the ConfigMap `abastevo-backup-key`,
+  [installed by hand](../../../docs/operations/backup.md#install-the-key).
 - Every pod runs with the `RuntimeDefault` system call filter. The agent's Jobs
   read one Secret value, drop every capability (the backup keeps
   `DAC_OVERRIDE`, its directory belongs to another user) and end before the agent

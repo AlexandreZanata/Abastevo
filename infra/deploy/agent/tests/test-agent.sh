@@ -207,14 +207,14 @@ case "${cmd[0]:-}" in
         fi
         if [[ "$role" == "backup" ]]; then
             backup_dir="$(sed -n 's/^ *path: //p' "$KUBECTL_JOBS_DIR/$name.yaml" | tail -n1)"
-            backup_name="$(sed -n 's/.*out="\/backup\/\([^"]*\)\.dump".*/\1/p' "$KUBECTL_JOBS_DIR/$name.yaml" | head -n1)"
+            backup_name="$(sed -n 's/.*out="\/backup\/\([^"]*\.dump\.gpg\)".*/\1/p' "$KUBECTL_JOBS_DIR/$name.yaml" | head -n1)"
             if [[ -n "$backup_dir" && -n "$backup_name" ]]; then
                 mkdir -p "$backup_dir"
-                printf 'fake dump %s\n' "$backup_name" > "$backup_dir/$backup_name.dump"
+                printf 'fake dump %s\n' "$backup_name" > "$backup_dir/$backup_name"
                 if [[ "${KUBECTL_BACKUP_BAD_HASH:-0}" == "1" ]]; then
-                    printf '%064d\n' 0 > "$backup_dir/$backup_name.dump.sha256"
+                    printf '%064d\n' 0 > "$backup_dir/$backup_name.sha256"
                 else
-                    sha256sum "$backup_dir/$backup_name.dump" | cut -d' ' -f1 > "$backup_dir/$backup_name.dump.sha256"
+                    sha256sum "$backup_dir/$backup_name" | cut -d' ' -f1 > "$backup_dir/$backup_name.sha256"
                 fi
             fi
         fi
@@ -796,11 +796,11 @@ echo "== apply: successful rollout =="
 CASE="$(new_case apply-success)"
 make_current_old "$CASE"
 prepare_landing "$CASE" 5
-for i in $(seq 1 8); do
-    printf 'old backup\n' > "$CASE/backup/pre-old$i.dump"
-    printf '0000000000000000000000000000000000000000000000000000000000000000\n' \
-        > "$CASE/backup/pre-old$i.dump.sha256"
-    touch -d "2026-10-0$((i % 9 + 1))" "$CASE/backup/pre-old$i.dump"
+# Dumps of before the encryption leave in the same order as encrypted ones.
+for old in 1.dump 2.dump.gpg 3.dump.gpg 4.dump 5.dump 6.dump.gpg 7.dump 8.dump.gpg; do
+    printf 'old backup\n' > "$CASE/backup/pre-old$old"
+    printf '%064d\n' 0 > "$CASE/backup/pre-old$old.sha256"
+    touch -d "2026-10-0${old%%.*}" "$CASE/backup/pre-old$old"
 done
 ABASTEVO_ALLOW_SURGE=1 expect_success "apply success" run_agent_apply "$CASE"
 CURRENT="$CASE/state/current.json"
@@ -845,7 +845,9 @@ fi
 if [[ -n "$BACKUP_YAML" ]]; then
     assert_eq "apply backup hostPath" "$(grep -c 'hostPath:' "$BACKUP_YAML")" "1"
 fi
-assert_eq "apply backup retention" "$(find "$CASE/backup" -maxdepth 1 -name 'pre-*.dump' | wc -l)" "7"
+assert_eq "apply keeps an encrypted dump" "$(find "$CASE/backup" -name "pre-${FIXTURE_SHA:0:12}-*.dump.gpg" | wc -l)" "1"
+assert_eq "apply backup retention" "$(find "$CASE/backup" -name 'pre-old*' -printf '%f\n' | sort | paste -sd' ')" \
+    "$(printf 'pre-old%s\npre-old%s.sha256\n' {3.dump.gpg,4.dump,5.dump,6.dump.gpg,7.dump,8.dump.gpg}{,} | sort | paste -sd' ')"
 assert_absent "apply does not call other tools" "$CASE/mutation"
 
 echo "== apply: contract floor refusal =="

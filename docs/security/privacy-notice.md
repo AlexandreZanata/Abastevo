@@ -15,8 +15,8 @@ policy](privacy-policy.md) for the wider Android inventory.
   payload purge scope by scope, and you keep an auditable receipt.
   A scope that fails is retried without holding the independent ones.
   Price facts stay for history with anonymized references (never as
-  your data). Backed-up copies age out with the backup horizon
-  (35 days max); notices explain this delay accurately.
+  your data). Backed-up copies age out with the encrypted backup
+  horizon (35 days max); notices explain this delay accurately.
 - After your photo expires: the bytes are gone from storage (backups
   never held them — database backups carry keys and hashes only),
   while the price fact you supported stays as history with an
@@ -77,7 +77,7 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Alert inbox items | Show the alerts that matched | 30 days; a community item whose amount still stands is kept unlisted until it no longer does | Account session only | Daily retention, erasure of alerts, or with the account |
 | Deletion ledger | Restore-safe replay | Backup horizon (35 days) | Restricted operators | Aged out by retention; never payload |
 | Operational logs | Diagnosis | 14 days trace data; 12-month aggregates without individual labels | Operators | Rotation (no sensitive bodies/tokens/URLs ever logged) |
-| Backups | Disaster recovery | 7 daily + 4 weekly (35 days max) | Server administrators only: a restricted folder of the servers and an encrypted disk of one operator machine ([backup.md](../operations/backup.md)) | Expiry; [short-lived files and rows](../operations/backup.md#short-lived-data) are left out so short retention survives backup |
+| Encrypted backups | Disaster recovery | 7 daily + 4 weekly (35 days max); database copies made before a release: the newest 20 | The owner only, who alone has the private half of the key and its password. The servers and one operator machine keep the files and cannot open them ([backup.md](../operations/backup.md#encryption)) | Expiry; [short-lived files and rows](../operations/backup.md#short-lived-data) are left out so short retention survives backup |
 
 ## Enforcement
 

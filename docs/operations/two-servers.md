@@ -67,6 +67,10 @@ two servers for many minutes after a copy of about 800 MB. TCP kept working.
   same day.** `abastevo-replica settings` prints a digest of each; a planned
   change refuses to start while one differs. They are in no backup: when both
   servers are lost they are lost.
+- One of them is `abastevo-backup-key`, the public half of the
+  [backup key](backup.md#install-the-key). The follower makes no copies, but it
+  needs the key and the new backup files before it is promoted: without the key
+  it would make no copy and refuse every release.
 - So is every `ANPFUEL_` variable that the Deployment gives to the API and to the
   worker. A release changes only the images, so a switch is set by hand on both
   servers, and `settings` compares it too. `ANPFUEL_COINS_ENABLED`
@@ -119,7 +123,8 @@ copies the present one.
 Reads go on. Writes wait about 25 seconds: the edge answers 503 with
 `Retry-After`, and the app sends its contributions again.
 
-1. The day before: a verified daily backup outside both servers.
+1. The day before: a verified daily backup outside both servers, and the owner
+   within reach, who alone can [open it](backup.md#restore-a-copy).
 2. New primary: `abastevo-sync --all`, twice; the second run is short.
 3. Operator's computer: `switchover.sh OLD NEW --check`, then without `--check`.
    It stops the writers, copies the last photos, waits until the new database
@@ -152,13 +157,14 @@ release agent refuses a new release, because its smoke asks for them.
 `abastevo-replica copy` there.
 
 Lost: writes that had not reached the copy, normally milliseconds, photos of the
-last two minutes and the attachments of help reports. If both servers are gone, use [recovery](recovery.md).
+last two minutes and the attachments of help reports. If both servers are gone,
+the owner opens the newest copy and you use [recovery](recovery.md).
 
 ## Leave a server
 
 1. Change the primary, move the DNS records, keep the old server as the follower
    for two weeks.
-2. Restore one backup of the new server in a test.
+2. Restore one backup of the new server in a test. The owner opens it.
 3. New server: `abastevo-replica edge alone`; drop the slot with
    `abastevo-replica close`.
 4. Old server: stop `abastevo-link`, delete the keys, Secrets and data of

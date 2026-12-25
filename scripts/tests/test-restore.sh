@@ -2,8 +2,10 @@
 # P08-T04 harness: isolated restore drill on the disposable dev database.
 # Backs up the live dev content, restores into a fresh drill database,
 # verifies counts/integrity, replays the deletion ledger with the real
-# ops binary, and proves wrong artifacts are refused. Nothing
-# provisioned; drill databases always drop at the end.
+# ops binary, and proves wrong artifacts are refused. Then runs the
+# backup jobs of the servers, with a throwaway key pair, and restores
+# what they wrote. Nothing provisioned; drill databases always drop at
+# the end.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -26,7 +28,7 @@ capture() {
 OUTBOX="$(mktemp -d)"
 WORK="$(mktemp -d)"
 # shellcheck disable=SC2064
-trap "rm -rf '$OUTBOX' '$WORK'" EXIT
+trap "gpgconf --homedir '$WORK/owner' --kill all 2>/dev/null || true; rm -rf '$OUTBOX' '$WORK'" EXIT
 
 COMPOSE="${ANPFUEL_TEST_COMPOSE_FILE:-infra/compose.dev.yml}"
 DRILL="anpfuel_drill_$(date -u +%Y%m%dT%H%M%SZ)"
@@ -215,7 +217,70 @@ else
     fail "non-drill drop refused (code=$CAP_CODE)"
 fi
 
-# 7. Scrub drill fixtures from the disposable source.
+# 7. The encrypted copies of the servers: the real script of each job, in its
+# image and with its restrictions, holds the public half of the key only.
+mkdir -m 700 "$WORK/owner" && mkdir -p "$WORK/backup" "$WORK/key" "$WORK/media/bucket/driver-photos"
+owner_gpg() {
+    gpg --batch --quiet --homedir "$WORK/owner" --pinentry-mode loopback --passphrase "$PASSPHRASE" "$@"
+}
+owner_gpg --quick-gen-key backup-drill default default never 2>/dev/null
+owner_gpg --armor --export >"$WORK/key/backup-public.asc"
+head -c 200000 /dev/urandom >"$WORK/media/bucket/driver-photos/photo.jpg"
+run_job() {
+    docker run --rm --network "container:$(docker compose -f "$COMPOSE" ps -q db)" --user "$(id -u):$(id -g)" \
+        --read-only --tmpfs /tmp:mode=1777,size=64m --cap-drop ALL --security-opt no-new-privileges \
+        -v "$WORK/backup:/backup" -v "$WORK/media:/media:ro" -v "$WORK/key:/backup-key:ro" \
+        -e ANPFUEL_DATABASE_URL=postgres://anpfuel:anpfuel@127.0.0.1:5432/anpfuel \
+        -e BACKUP_DIR=/backup -e MEDIA_DIR=/media -e BACKUP_KEY=/backup-key/backup-public.asc -e KEEP_DAILY=7 -e KEEP_WEEKLY=4 \
+        --entrypoint bash "$JOB_IMAGE" -c "$1" >/dev/null
+}
+JOB_IMAGE="$(sed -n 's/^ *"image": "\(.*\)",$/\1/p' infra/k8s/staging/daily-backup-cronjob.yaml)"
+DAILY_SCRIPT="$(python3 -c "import json; print(json.load(open('infra/k8s/staging/daily-backup-cronjob.yaml'))['spec']['jobTemplate']['spec']['template']['spec']['containers'][0]['command'][2])")"
+# shellcheck disable=SC2016
+RELEASE_SCRIPT="$(bash -c '. infra/deploy/agent/runtime/k8s.sh; runtime_kubectl() { cat >&3; }; runtime_wait_job() { :; }
+    runtime_backup ns job image secret /backup pre-drill sha 60 3>&1' | sed -n '/^            - |$/,/^          volumeMounts:$/{//!s/^ \{14\}//p}')"
+if run_job "$DAILY_SCRIPT" && run_job "$RELEASE_SCRIPT" \
+    && [[ "$(sha256sum "$WORK/backup/pre-drill.dump.gpg" | cut -d' ' -f1)" == "$(cat "$WORK/backup/pre-drill.dump.gpg.sha256")" ]] \
+    && (cd "$WORK"/backup/daily-* && sha256sum --check --quiet SHA256SUMS); then
+    pass "both jobs write verified encrypted copies"
+else
+    fail "both jobs write verified encrypted copies"
+fi
+if [[ -z "$(find "$WORK/backup" -type f ! -name '*.gpg' ! -name '*.sha256' ! -name SHA256SUMS)" ]] \
+    && ! grep -rqa PGDMP "$WORK/backup"; then
+    pass "no readable copy on the disk"
+else
+    fail "no readable copy on the disk"
+fi
+owner_gpg --decrypt "$WORK"/backup/daily-*/media.tar.gpg | tar -C "$WORK" --one-top-level=restored -xf -
+if cmp -s "$WORK/media/bucket/driver-photos/photo.jpg" "$WORK/restored/bucket/driver-photos/photo.jpg"; then
+    pass "media archive decrypts to the stored files"
+else
+    fail "media archive decrypts to the stored files"
+fi
+n=0
+for copy in "$WORK"/backup/daily-*/db.dump.gpg "$WORK/backup/pre-drill.dump.gpg"; do
+    n=$((n + 1))
+    WRONG=""
+    psql_dev postgres "CREATE DATABASE \"$DRILL$n\"" >/dev/null
+    owner_gpg --decrypt "$copy" >"$WORK/db.dump"
+    docker compose -f "$COMPOSE" exec -T -e PGPASSWORD=anpfuel db \
+        pg_restore -h 127.0.0.1 -U anpfuel -d "$DRILL$n" --no-owner --exit-on-error <"$WORK/db.dump" || WRONG=" pg_restore"
+    for t in $TABLES; do
+        [[ "$(psql_dev anpfuel "SELECT COUNT(*) FROM $t;")" == "$(psql_dev "$DRILL$n" "SELECT COUNT(*) FROM $t;")" ]] || WRONG="$WRONG $t"
+    done
+    for t in $TRANSIENT; do
+        [[ "$(psql_dev "$DRILL$n" "SELECT COUNT(*) FROM $t;")" == "0" ]] || WRONG="$WRONG $t"
+    done
+    drill_env bash infra/scripts/restore.sh drop --target-db "$DRILL$n" 2>/dev/null
+    if [[ -z "$WRONG" ]]; then
+        pass "$(basename "$copy" .gpg) restores after the owner decrypts it"
+    else
+        fail "$(basename "$copy" .gpg) restores after the owner decrypts it (wrong:$WRONG)"
+    fi
+done
+
+# 8. Scrub drill fixtures from the disposable source.
 scrub_fixtures
 
 echo "restore-drill: $PASS passed, $FAIL failed"

@@ -27,8 +27,10 @@ Apply (`ABASTEVO_APPLY=1`), in fixed order:
 1. Schema floor gate: refuse without a baseline, when the running floor is
    above the database, or when the target `schema_min_supported` is above the
    current floor (a contract change is never automatic).
-2. Verified backup Job (`pg_dump -Fc`, `pg_restore --list`, SHA-256 re-checked
-   on the host; last `ABASTEVO_BACKUP_KEEP` (20) kept).
+2. Verified backup Job (`pg_dump -Fc`, `pg_restore --list`, encrypted to the
+   [public key](../../../docs/operations/backup.md#encryption) of the ConfigMap
+   `abastevo-backup-key`, SHA-256 re-checked on the host; last
+   `ABASTEVO_BACKUP_KEEP` (20) kept). Without the key the release stops here.
 3. Migration Job with the signed `migrate` image (`backoffLimit: 0`). The
    cluster ends every agent Job 15 s before `ABASTEVO_JOB_TIMEOUT`, so none goes
    on after its release was refused; a Job that fails is noticed at once.
@@ -215,7 +217,7 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `disk_low` | warning | root has under 60 GiB free (the registry sync needs 50 GiB) |
 | `registry_sync_stale` | warning | CronJob `abastevo-registry-sync` missing, suspended or no success for 30 h |
 | `monitoring_stale` | critical | CronJob `abastevo-monitoring` missing, suspended or no completed evaluation for 20 min (age of its ledger: the evaluator exits 1 while an alert fires, so job success is no signal) |
-| `backup_job_stale` | critical | CronJob `abastevo-daily-backup` missing, suspended or no success for 26 h |
+| `backup_job_stale` | critical | CronJob `abastevo-daily-backup` missing, suspended or no success for 26 h; a missing [backup key](../../../docs/operations/backup.md#encryption) ends the job in error |
 | `backup_stale` | critical | no verified `daily-*` copy younger than 26 h in `/opt/abastevo-temp/backups/daily` |
 | `offsite_stale` | warning | `.offsite-pulled` in that directory exists and is older than 72 h (the [off-host pull](../../../docs/operations/backup.md#off-host-copy) stopped) |
 | `release_rejected` | critical | the newest release was refused and the older one keeps running (`checked.json` against `current.json`); names the stage |
