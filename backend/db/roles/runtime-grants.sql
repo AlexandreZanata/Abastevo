@@ -255,7 +255,7 @@ GRANT SELECT ON TABLE public.org_company_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_compliance_items TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_connections TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_connector_approvals TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.org_consolidation_grants TO :"runtime_role";
+GRANT SELECT, UPDATE ON TABLE public.org_consolidation_grants TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_cost_centre_codes TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_cost_centre_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_cost_centres TO :"runtime_role";

@@ -506,8 +506,15 @@ func TestConsolidationGrantStaysClosedWithoutSecondConsent(t *testing.T) {
 	store := func(state string) string {
 		t.Helper()
 		id := onboardingID(t)
-		if err := unitSchemaExec(t, x.legalFixtureState, `INSERT INTO org_consolidation_grants(org_id,id,operation_id,counterpart_org_id,allowed_datasets_json,proposal_code_hash,state,proposed_by_org_id,valid_until)
- VALUES($1,$2,$3,$4,'["kpi"]',$5,$6,$1,clock_timestamp()+interval '7 days')`, x.org, id, onboardingID(t), other.org, hex.EncodeToString(digest[:]), state); err != nil {
+		// The server role has no right to store one.
+		if err := pgx.BeginFunc(t.Context(), x.f.Admin, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), `SELECT set_config('anpfuel.org_id',$1,true)`, x.org); err != nil {
+				return err
+			}
+			_, err := tx.Exec(t.Context(), `INSERT INTO org_consolidation_grants(org_id,id,operation_id,counterpart_org_id,allowed_datasets_json,proposal_code_hash,state,proposed_by_org_id,valid_until)
+ VALUES($1,$2,$3,$4,'["kpi"]',$5,$6,$1,clock_timestamp()+interval '7 days')`, x.org, id, onboardingID(t), other.org, hex.EncodeToString(digest[:]), state)
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
 		return id
