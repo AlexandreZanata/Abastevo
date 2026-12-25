@@ -80,7 +80,7 @@ fun MasterExploreScreen(
         onOpenCharging = onOpenCharging,
         onOpenVehicles = onOpenVehicles,
         onDismissExecution = viewModel::clearExecutionNotice,
-        onDismissError = viewModel::dismissError,
+        onRetry = viewModel::retry,
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     )
@@ -99,7 +99,7 @@ internal fun MasterExploreContent(
     onOpenCharging: (String) -> Unit = {},
     onOpenVehicles: () -> Unit = {},
     onDismissExecution: () -> Unit = {},
-    onDismissError: () -> Unit,
+    onRetry: () -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -272,7 +272,9 @@ internal fun MasterExploreContent(
                         }
                     }
                 }
-                if (uiState.hasMore) {
+                if (uiState.isLoadingMore) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                } else if (uiState.hasMore) {
                     Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
                         Text(text = stringResource(R.string.master_explore_more))
                     }
@@ -284,7 +286,7 @@ internal fun MasterExploreContent(
                 )
             }
             uiState.error?.let { message ->
-                ErrorState(message = stringResource(message), modifier = Modifier.fillMaxWidth(), onRetry = onDismissError)
+                ErrorState(message = stringResource(message), modifier = Modifier.fillMaxWidth(), onRetry = onRetry)
             }
         }
     }
@@ -329,7 +331,7 @@ private fun MasterExplorePreview() {
             onChooseAlternative = {},
             onLoadMore = {},
             onOpenOccurrences = {},
-            onDismissError = {},
+            onRetry = {},
             onNavigateBack = {},
         )
     }

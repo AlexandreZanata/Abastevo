@@ -58,6 +58,15 @@ charging open their own screens and never claim an empty result. Suggestions hav
 translated names; the questions behind them stay in Portuguese, the only language
 the interpreter reads.
 
+Prices always belong to the question above them: a new question or choice drops
+the prices of the last one and an answer that is still on its way. On Android a
+question that cannot be answered changes nothing else: the last answer stays and
+its choices still work. "Try again" repeats the question or the choice that
+failed; after a failed next page it brings the list again from the first page,
+because the server refuses the next page of a list that changed or is 15 minutes
+old. The offline notice follows the connection of the phone, never a refusal or
+failure of the server.
+
 The shape/oracle tests here do not implement aggregation, parser, ranking SQL or
 prove national coverage; those are MEX-28–31 acceptance.
 
