@@ -78,6 +78,10 @@ let report: Report | undefined;
 let cursor: string | null = null;
 let draftOwner = '';
 let replyFor = '';
+/** The unsent answers of the reports that are not on screen. */
+const drafts = new Map<string, { body: string; files: Chosen[] }>();
+/** The report on screen is no longer on the server. */
+let gone = false;
 let warning = 0;
 let expiry = 0;
 const files: Record<Form, Chosen[]> = { create: [], reply: [] };
@@ -125,6 +129,15 @@ function setBusy(controller?: AbortController): void {
   // Signing out, changing the view and opening a file stay possible meanwhile.
   const controls = '.ch input, .ch textarea, .ch button:not(#logout, #viewer-close, .ch-tile, [data-visual])';
   for (const control of document.querySelectorAll<HTMLButtonElement>(controls)) control.disabled = !!controller;
+  FORMS.forEach(lockPicker);
+}
+
+/** A picker also stops at the limit of one message. */
+function lockPicker(form: Form): void {
+  const picker = input(form + '-files');
+  const full = files[form].length >= FILES_PER_MESSAGE;
+  picker.disabled = !!busy || full;
+  picker.parentElement!.classList.toggle('is-full', full);
 }
 
 async function run(line: HTMLElement, waiting: string, perform: () => Promise<void>): Promise<void> {
@@ -262,6 +275,7 @@ function renderFiles(form: Form): void {
       make('small', (picture ? 'Foto · ' : 'Gravação · ') + sizeText(item.blob.size)), make('small', note, 'ch-note'), remove);
     return row;
   }));
+  lockPicker(form);
 }
 
 /** Scrolls to what a choice or a refused send left: the files, then the reason,
@@ -270,7 +284,8 @@ function renderFiles(form: Form): void {
 function reveal(form: Form): void {
   const list = element(form + '-file-list');
   const refused = list.children[files[form].findIndex((item) => item.state === 'refused')];
-  for (const node of [refused ?? list.lastElementChild, element(form + '-files-error'), element(form + '-status')]) {
+  // The first file, so that they all show when there is room, then what matters most.
+  for (const node of [list.firstElementChild, refused ?? list.lastElementChild, element(form + '-files-error'), element(form + '-status')]) {
     if (node?.textContent) node.scrollIntoView({ block: 'nearest' });
   }
 }
@@ -361,19 +376,37 @@ function resetCreate(): void {
   sends.delete('create');
 }
 
-function resetReply(): void {
-  input('reply').value = '';
-  files.reply = [];
+function showDraft(body = '', chosen: Chosen[] = []): void {
+  input('reply').value = body;
+  files.reply = chosen;
   renderFiles('reply');
   replyForm.clear();
   fieldError('reply-files', '');
   say(element('reply-status'), '');
-  sends.delete('reply');
+}
+
+/** The answer on screen was sent or given up. */
+function resetReply(): void {
+  showDraft();
+  sends.delete('reply:' + replyFor);
+}
+
+/** The reply form belongs to one report: what another one had waits for it. */
+function holdReply(id: string): void {
+  if (replyFor === id) return;
+  const body = input('reply').value;
+  if (body || files.reply.length) drafts.set(replyFor, { body, files: files.reply });
+  const kept = drafts.get(id);
+  drafts.delete(id);
+  replyFor = id;
+  showDraft(kept?.body, kept?.files);
 }
 
 function clearDrafts(): void {
   resetCreate();
   resetReply();
+  drafts.clear();
+  sends.clear();
   replyFor = '';
 }
 
@@ -571,18 +604,16 @@ function drawSteps(data: Report): void {
   });
 }
 
-/** Draws the report; `quiet` is a read in the background, which never takes
- *  away what the person typed or chose, nor moves them from where they are. */
+/** Draws the report; `quiet` is a read in the background, which never moves the
+ *  person from where they are. No read takes away what they typed or chose. */
 function showReport(data: Report, quiet = false): void {
   const { id, number, subject, category: kind, status, created_at } = data.report;
   const opening = report?.report.id !== id;
   const news = quiet && !opening && data.messages.at(-1)?.id !== report!.messages.at(-1)?.id;
   // What was said about the last send is old once something new arrives.
   if (news && !element('reply-status').hasAttribute('data-error')) say(element('reply-status'), '');
-  if (replyFor !== id) {
-    resetReply();
-    replyFor = id;
-  }
+  holdReply(id);
+  gone = false;
   report = data;
   if (!quiet) {
     view('report');
@@ -608,7 +639,8 @@ function showReport(data: Report, quiet = false): void {
   text('report-note', NOTES[status] ?? '');
 
   const closed = status === 'CLOSED';
-  const unsent = quiet && closed && (!!input('reply').value || files.reply.length > 0);
+  // What was not sent stays to be copied for as long as the page holds it.
+  const unsent = closed && (!!input('reply').value || files.reply.length > 0);
   if (closed && !unsent) resetReply();
   element('reply-form').classList.toggle('is-closed', closed);
   show('reply-form', !closed || unsent);
@@ -648,7 +680,7 @@ function stopRefresh(): void {
 /** Only an open report that is on screen is read again. */
 function schedule(): void {
   clearTimeout(refresh);
-  if (!session || busy || reading || screen !== 'report' || !report || report.report.status === 'CLOSED' || document.visibilityState === 'hidden') return;
+  if (!session || busy || reading || gone || screen !== 'report' || !report || report.report.status === 'CLOSED' || document.visibilityState === 'hidden') return;
   refresh = window.setTimeout(() => void readAgain(), Math.max(0, readAt + refreshDelay(failures) - Date.now()));
 }
 
@@ -663,6 +695,10 @@ async function readAgain(): Promise<void> {
   } catch (error) {
     if (controller.signal.aborted) return;
     if (error instanceof Failure && error.status === 401) return expire();
+    if (error instanceof Failure && error.code === 'helpdesk.not-found') {
+      gone = true;
+      say(element('reply-status'), helpMessage(error), true);
+    }
     failures++;
     readAt = Date.now();
   } finally {
@@ -717,6 +753,7 @@ function summaryRow(item: Summary): HTMLLIElement {
 function offerNew(full = false): void {
   show('new', listed && !full);
   show('new-here', listed && !full);
+  show('new-hint', listed && !full);
   show('retry', !listed);
 }
 
@@ -811,6 +848,7 @@ function exit(message: string, keepDrafts = false): void {
   listed = false;
   show('new', false);
   show('new-here', false);
+  show('new-hint', false);
   show('retry', false);
   show('more', false);
   show('empty', false);
@@ -840,6 +878,7 @@ function enter(next: Session): void {
   listed = false;
   show('new', false);
   show('new-here', false);
+  show('new-hint', false);
   show('retry', false);
   view('list');
   text('member-name', next.name || 'uma conta sem nome público');
@@ -942,7 +981,7 @@ onSubmit('reply-form', replyForm, () => void run(element('reply-status'), 'Envia
   let data: Report;
   try {
     data = parseReport(await request('helpdesk/reports/' + id + '/messages',
-      { client_token: clientToken('reply', { id, ...payload }), ...payload }));
+      { client_token: clientToken('reply:' + id, payload), ...payload }));
   } catch (error) {
     if (!restartFiles('reply', error)) throw error;
     // Show what the server has: an earlier try may have arrived after all.
@@ -998,7 +1037,10 @@ element('close-no').onclick = () => {
   show('close', true);
 };
 element('close-yes').onclick = () => void run(element('reply-status'), 'Encerrando…', async () => {
-  showReport(parseReport(await request('helpdesk/reports/' + report!.report.id + '/close')));
+  const data = parseReport(await request('helpdesk/reports/' + report!.report.id + '/close'));
+  // Closing on purpose gives up what was being written.
+  resetReply();
+  showReport(data);
   say(element('reply-status'), 'Chamado encerrado.');
   element('report-title').focus();
   void reloadList();
