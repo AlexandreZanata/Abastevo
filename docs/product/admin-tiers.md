@@ -140,8 +140,9 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   offers only this endpoint, whose list can be shorter. The last full list then
   stays, marked as stale, for up to 24 hours; GitHub is asked again every
   5 minutes. A question that fails follows the same pause, one minute when the
-  administrator asks or nothing is stored (`503` meanwhile). One question runs
-  at a time; other readers get the stored list.
+  administrator asks or nothing is stored (`503` meanwhile). A stored list
+  without anybody is asked for again after one minute. One question runs at a
+  time; other readers get the stored list.
 - **CTB-02** Two ways to make a contributor: (a) admin grants `CONTRIBUTOR`
   directly to any active account (arbitrary, audited); (b) the user opens a
   claim with a GitHub login and the admin approves it.

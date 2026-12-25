@@ -517,12 +517,12 @@ func (s *Service) readStored(ctx context.Context, refresh, requireStats bool) (s
 	if refresh || !usable {
 		pause = time.Minute
 	}
-	return storedList{snap: cached, found: found, stale: true, ask: now.Sub(time.Unix(0, s.keptAt.Load())) >= pause}, nil
+	return storedList{snap: cached, found: found, stale: true, ask: now.Sub(time.Unix(0, s.askedAt.Load())) >= pause}, nil
 }
 
 // fetchSnapshot answers the stored list, or asks GitHub when its time has
-// passed. One question runs at a time, and one that brings no new list starts
-// the pause; until then the readers get what is stored (CTB-01).
+// passed. One question runs at a time, and each one starts the pause, whatever
+// it brings; until the next one the readers get what is stored (CTB-01).
 func (s *Service) fetchSnapshot(ctx context.Context, refresh, requireStats bool) (domain.Snapshot, bool, error) {
 	if s == nil || s.Store == nil || s.GitHub == nil || s.Repo == "" {
 		return domain.Snapshot{}, false, domain.ErrUnavailable
@@ -546,15 +546,13 @@ func (s *Service) fetchSnapshot(ctx context.Context, refresh, requireStats bool)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), questionTimeout)
 	defer cancel()
 	snap, err := s.askGitHub(ctx)
+	s.askedAt.Store(s.now().UnixNano())
 	if err != nil || (stored.found && keepsFullList(stored.snap, snap.StatsSource, snap.FetchedAt)) {
-		s.keptAt.Store(s.now().UnixNano())
 		return stored.answer()
 	}
 	if err := s.Store.SaveSnapshot(ctx, snap); err != nil {
-		s.keptAt.Store(s.now().UnixNano())
 		return domain.Snapshot{}, false, err
 	}
-	s.keptAt.Store(0)
 	return snap, false, nil
 }
 

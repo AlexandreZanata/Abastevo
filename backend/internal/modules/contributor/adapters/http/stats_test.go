@@ -246,6 +246,30 @@ func TestContributorStatsPauseAfterGitHubFails(t *testing.T) {
 	}
 }
 
+// A list without anybody is an answer too: it is shown, and the next question
+// waits for the pause of one minute (CTB-01).
+func TestContributorStatsPauseAfterAnEmptyList(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	gh := &countingGitHub{stubGitHubStats: stubGitHubStats{source: domain.StatsSourceGitHubContributors}}
+	svc := &application.Service{Store: &stubStatsStore{}, GitHub: gh, Repo: "AlexandreZanata/Abastevo", Clock: func() time.Time { return now }}
+	read := func(people, questions int) {
+		t.Helper()
+		for range 10 {
+			if view, err := svc.PublicGitHubStats(context.Background()); err != nil || len(view.Contributors) != people {
+				t.Fatalf("view=%+v err=%v, want %d people", view, err, people)
+			}
+		}
+		if gh.calls != questions {
+			t.Fatalf("%d questions so far, want %d", gh.calls, questions)
+		}
+	}
+	read(0, 1)
+	now = now.Add(59 * time.Second)
+	read(0, 1)
+	now, gh.stats = now.Add(time.Second), []domain.GitHubContributorStat{{Login: "alexandrezanata", Commits: 3797}}
+	read(1, 2)
+}
+
 // waitingGitHub holds its first question until the test lets it go.
 type waitingGitHub struct {
 	stubGitHubStats

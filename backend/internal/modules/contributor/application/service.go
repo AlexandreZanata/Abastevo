@@ -84,9 +84,9 @@ type Service struct {
 	NewID             func() (string, error)
 	RequireCapability func(context.Context, pgx.Tx, string) error
 
-	// keptAt is when a question to GitHub last brought no new list, in Unix
-	// nanoseconds; zero means that the last one did.
-	keptAt atomic.Int64
+	// askedAt is when the last question to GitHub ended, in Unix nanoseconds;
+	// zero means that this process has not asked.
+	askedAt atomic.Int64
 	// asking is held while a question runs.
 	asking sync.Mutex
 }
