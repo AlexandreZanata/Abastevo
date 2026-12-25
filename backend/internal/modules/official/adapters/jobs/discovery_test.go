@@ -345,3 +345,54 @@ func TestDiscoveryToleratesMissingWeekInsideGrace(t *testing.T) {
 		t.Fatalf("missing week inside grace failed the job: %v", err)
 	}
 }
+
+// The week that crosses the year went into the folder of the new year in
+// 2024/2025 and 2025/2026 and into the one of the old year in 2023/2024.
+func TestDiscoveryFindsTheWeekThatCrossesTheYearInEitherFolder(t *testing.T) {
+	for _, folder := range []string{"2026", "2027"} {
+		for _, name := range []string{
+			"revendas_lpc_2026_12_27-2027_01_02.xlsx",
+			"revendas_lpc_2026-12-27_2027-01-02.xlsx",
+		} {
+			t.Run(folder+"/"+name, func(t *testing.T) {
+				path := "/arquivos-lpc/" + folder + "/" + name
+				_, srv := newDiscoveryServer(t, map[string]string{path: "detail"}, nil)
+				var enqueued []ImportPayload
+				now := time.Date(2027, 1, 6, 0, 0, 20, 0, time.UTC) // The grace has passed.
+				if err := driftDiscovery(t, srv, now, &enqueued).Handle(context.Background(), jobs.Job{}); err != nil {
+					t.Fatalf("handle: %v", err)
+				}
+				if len(enqueued) != 1 {
+					t.Fatalf("enqueued %+v, want the week once", enqueued)
+				}
+				if p := enqueued[0]; p.SourceURL != srv.URL+path || p.SurveyStart != "2026-12-27" || p.SurveyEnd != "2027-01-02" {
+					t.Errorf("payload = %+v", p)
+				}
+			})
+		}
+	}
+}
+
+// A file that ANP left in both folders is one week, not two.
+func TestDiscoveryQueuesTheWeekThatCrossesTheYearOnce(t *testing.T) {
+	name := "revendas_lpc_2026_12_27-2027_01_02.xlsx"
+	_, srv := newDiscoveryServer(t, map[string]string{
+		"/arquivos-lpc/2026/" + name: "detail", "/arquivos-lpc/2027/" + name: "detail",
+	}, nil)
+	payloads, _ := runDiscovery(t, time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC), srv)
+	if len(payloads) != 1 {
+		t.Fatalf("enqueued %+v, want the week once", payloads)
+	}
+}
+
+func TestDiscoveryNamesBothFoldersWhenTheWeekThatCrossesTheYearIsMissing(t *testing.T) {
+	server, srv := newDiscoveryServer(t, nil, nil)
+	var enqueued []ImportPayload
+	err := driftDiscovery(t, srv, time.Date(2027, 1, 6, 0, 0, 20, 0, time.UTC), &enqueued).Handle(context.Background(), jobs.Job{})
+	if !errors.Is(err, ErrSourceDrift) || !strings.Contains(err.Error(), "/arquivos-lpc/2027/") || !strings.Contains(err.Error(), "/arquivos-lpc/2026/") {
+		t.Fatalf("error = %v, want both folders", err)
+	}
+	if server.requested("/arquivos-lpc/2025/revendas_lpc_2026_12_27-2027_01_02.xlsx") {
+		t.Error("probed a year that the week does not touch")
+	}
+}

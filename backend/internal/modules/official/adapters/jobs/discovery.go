@@ -96,6 +96,16 @@ func weekFileNames(pattern, start, end string) []string {
 	return []string{current, legacy}
 }
 
+// weekFolders returns the year folders that may hold a week. ANP put the week
+// that crosses the year into the folder of the new year in 2024/2025 and
+// 2025/2026, and into the one of the old year in 2023/2024.
+func weekFolders(start, end string) []string {
+	if start[:4] == end[:4] {
+		return []string{end[:4]}
+	}
+	return []string{end[:4], start[:4]}
+}
+
 func replaceDateHyphens(date, replacement string) string {
 	if len(date) != len("2006-01-02") {
 		return date
@@ -141,8 +151,7 @@ func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 	for week := 0; week < weeks; week++ {
 		ref := now.AddDate(0, 0, -7*week)
 		start, end := weekStrings(ref)
-		year := start[:4]
-		found, err := d.probeWeekFile(ctx, detailPattern, year, start, end)
+		found, err := d.probeWeekFile(ctx, detailPattern, start, end)
 		if err != nil {
 			return err
 		}
@@ -153,9 +162,13 @@ func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 		// corrections, and their absence was already reported.
 		checkedOverdue = true
 		if !found {
-			drift = fmt.Errorf("%w: %s..%s, probed %s under %s%s/",
+			folders := weekFolders(start, end)
+			for i, folder := range folders {
+				folders[i] = d.ListingBase + folder + "/"
+			}
+			drift = fmt.Errorf("%w: %s..%s, probed %s under %s",
 				ErrSourceDrift, start, end,
-				strings.Join(weekFileNames(detailPattern, start, end), ", "), d.ListingBase, year)
+				strings.Join(weekFileNames(detailPattern, start, end), ", "), strings.Join(folders, " and "))
 		}
 	}
 	return drift
@@ -171,29 +184,37 @@ func (d Discovery) overdue(now, ref time.Time) bool {
 	return now.After(weekEnd.Add(d.MissingWeekGrace))
 }
 
-// probeWeekFile probes the admitted names of one file in order and enqueues
-// the first one that exists with changed content. found reports whether any
-// admitted name exists, changed or not.
-func (d Discovery) probeWeekFile(ctx context.Context, pattern, year, start, end string) (found bool, err error) {
-	for _, name := range weekFileNames(pattern, start, end) {
-		rawURL := d.ListingBase + year + "/" + name
-		changed, _, _, sha, err := d.Fetch.ProbeContent(ctx, rawURL, "")
-		if err != nil {
-			if errors.Is(err, source.ErrNotFound) {
-				continue
+// probeWeekFile probes the admitted names of one file, in each folder of the
+// week, and enqueues the first one that exists with changed content. found
+// reports whether any admitted name exists, changed or not.
+func (d Discovery) probeWeekFile(ctx context.Context, pattern, start, end string) (found bool, err error) {
+	for _, folder := range weekFolders(start, end) {
+		for _, name := range weekFileNames(pattern, start, end) {
+			found, err := d.probeFile(ctx, d.ListingBase+folder+"/"+name, start, end)
+			if found || err != nil {
+				return found, err
 			}
-			return false, err
 		}
-		if !changed || sha == "" {
-			return true, nil
-		}
-		// The import fetches the bytes again and BeginRun treats an identical
-		// checksum as a no-op. Leaving ETag empty avoids a conditional 304
-		// hiding content that changed after this probe.
-		return true, d.Enqueue(ctx, ImportPayload{
-			Version: 1, SourceURL: rawURL,
-			SurveyStart: start, SurveyEnd: end,
-		}, "anp-import:"+rawURL+":"+sha)
 	}
 	return false, nil
+}
+
+func (d Discovery) probeFile(ctx context.Context, rawURL, start, end string) (found bool, err error) {
+	changed, _, _, sha, err := d.Fetch.ProbeContent(ctx, rawURL, "")
+	if errors.Is(err, source.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !changed || sha == "" {
+		return true, nil
+	}
+	// The import fetches the bytes again and BeginRun treats an identical
+	// checksum as a no-op. Leaving ETag empty avoids a conditional 304
+	// hiding content that changed after this probe.
+	return true, d.Enqueue(ctx, ImportPayload{
+		Version: 1, SourceURL: rawURL,
+		SurveyStart: start, SurveyEnd: end,
+	}, "anp-import:"+rawURL+":"+sha)
 }

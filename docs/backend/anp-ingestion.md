@@ -13,6 +13,10 @@ Source of official observations: ANP. Source of canonical platform station IDs: 
 7. Publish complete validated revision and directory updates through owned interfaces/short transactions. Large imports stage rows in batches, then atomically switch publication pointer. Partial batches are never visible as the current official revision.
 8. Changed source bytes create a new revision with supersedes reference, keeping previous prices. Reprocess errors safely; no truncating current tables. Cleanup staging/temp data separately.
 
+## Weekly survey: finding the week
+
+- **B-BR-SOURCE-01.** The week that crosses the year may be in the folder of either year: ANP used the new one in 2024/2025 and 2025/2026, and the old one in 2023/2024. Discovery looks in the folder of the last day first, then in the one of the first day, and queues the week once.
+
 ## Geolocation plan
 
 ANP sample station files do not contain station coordinates. Keep missing positions explicit. Use a provider/dataset that permits the required geocoding volume and attribution, with global quota, cache, timeout and retry. The public [Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) imposes shared-service limits and restricts systematic queries; it is not assumed suitable for national background geocoding.
