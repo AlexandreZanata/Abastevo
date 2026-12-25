@@ -50,8 +50,8 @@ ASCII lines joined by single `\n`, no trailing newline:
 - `@method` upper-case token; `@authority` the configured canonical host
   (test vectors use `api.example.invalid`, never a real host).
 - `@query` is the raw query string without `?`, empty when absent.
-- `content-type` is the exact header value, and a request with a body carries
-  one: a second value is refused before the challenge is spent.
+- `content-type` is the exact header value, and a request that signs its body
+  carries one: a second value is refused before a challenge is spent.
   `content-digest` is `sha-512=:base64:` over the exact transmitted bytes.
 - `created`/`expires` are Unix seconds; `expires - created` is at most
   300 and `expires` must be in the future at verification. `created` may be
