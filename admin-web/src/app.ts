@@ -24,6 +24,7 @@ import { CompaniesView, PILOTS_PATH } from './companies.js';
 import { MODERATION_PATH, ModerationView } from './moderation.js';
 import { ClaimsView } from './claims.js';
 import { COINS_PATH, CoinsView } from './coins.js';
+import { HELPDESK_PATH, HelpdeskView } from './helpdesk.js';
 import { TEAM_PATH, TeamView } from './team.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
@@ -71,6 +72,7 @@ const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
 const affiliateView = new AffiliateView(api);
 const agendaView = new AgendaView(api, allows);
+const helpdeskView = new HelpdeskView(api);
 const clearAccounts = bindAccounts(api, () => access.owner);
 
 // What the session may open. The server decides; the panel only hides what
@@ -82,6 +84,7 @@ const ROUTE_NEEDS: Record<string, string | string[]> = {
   [FORUM_PATH]: 'forum.read',
   [AGENDA_PATH]: 'forum.read',
   [MODERATION_PATH]: 'moderation.read',
+  [HELPDESK_PATH]: 'helpdesk.read',
   [COINS_PATH]: ['coins.review', 'coins.manage'],
   [PILOTS_PATH]: 'companies.read',
   [SUPPORT_PATH]: 'companies.support',
@@ -120,6 +123,7 @@ function opens(path: string): boolean {
 const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [OVERVIEW_PATH]: ['view-overview', () => void overviewView.load()],
   [MODERATION_PATH]: ['view-moderation', () => moderationView.load()],
+  [HELPDESK_PATH]: ['view-helpdesk', () => helpdeskView.load()],
   [COINS_PATH]: ['view-coins', () => coinsView.load()],
   [TEAM_PATH]: ['view-team', () => void teamView.load()],
   [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
@@ -170,7 +174,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -208,7 +212,7 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, teamView, overviewView, indicatorsView, affiliateView, agendaView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, teamView, overviewView, indicatorsView, affiliateView, agendaView, helpdeskView]) view.leave();
   clearAccounts();
   if (api.hasSession() && !opens(window.location.pathname)) {
     window.history.replaceState({}, '', OVERVIEW_PATH);

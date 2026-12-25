@@ -45,6 +45,13 @@ object Routes {
     const val SETTINGS = "settings"
     const val NOTIFICATIONS = "notifications"
     const val HELP = "help"
+    const val HELPDESK = "helpdesk"
+    const val HELPDESK_NEW = "helpdesk/new"
+    const val HELPDESK_REPORT_ARG = "reportId"
+    const val HELPDESK_REPORT = "helpdesk/report/{reportId}"
+
+    /** Route for a server-supplied report id, or null when it is malformed. */
+    fun helpdeskReportOrNull(reportId: String): String? = canonicalForumId(reportId)?.let { "helpdesk/report/$it" }
     const val PRIVACY = "privacy"
     const val VEHICLES = "vehicles"
     const val VEHICLE_ENTRIES = "vehicle-entries/{vehicleId}"

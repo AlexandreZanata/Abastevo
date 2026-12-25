@@ -118,6 +118,17 @@ fun AnpAppNavHost(
             navController.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true }
         }
     }
+    // B-BR-HELP-07: a tap on a support reply, or on a finished recording, opens its screen.
+    val openHelpdesk by com.anpfuel.app.notification.HelpdeskOpenRequest.requested.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(openHelpdesk, startDestination) {
+        val route = openHelpdesk ?: return@LaunchedEffect
+        if (startDestination == Routes.ONBOARDING) return@LaunchedEffect
+        com.anpfuel.app.notification.HelpdeskOpenRequest.consume()
+        val shown = navController.currentBackStackEntry
+        val shownRoute = shown?.arguments?.getString(Routes.HELPDESK_REPORT_ARG)
+            ?.let(Routes::helpdeskReportOrNull) ?: shown?.destination?.route
+        if (shownRoute != route) navController.navigate(route)
+    }
 }
 
 @Composable
@@ -784,6 +795,8 @@ fun AnpNavGraph(
                     when (target) {
                         is com.anpfuel.app.ui.notifications.NotificationTarget.ForumTopic ->
                             Routes.forumPostOrNull(target.topicId)?.let { navController.navigate(it) }
+                        is com.anpfuel.app.ui.notifications.NotificationTarget.HelpdeskReport ->
+                            Routes.helpdeskReportOrNull(target.reportId)?.let { navController.navigate(it) }
                         com.anpfuel.app.ui.notifications.NotificationTarget.Contributions -> navController.navigate(Routes.CONTRIBUTIONS)
                         com.anpfuel.app.ui.notifications.NotificationTarget.Explore -> navController.navigate(Routes.HOME) {
                             popUpTo(navController.graph.findStartDestination().id)
@@ -866,6 +879,34 @@ fun AnpNavGraph(
         }
         composable(Routes.HELP) {
             HelpScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        composable(Routes.HELPDESK) {
+            com.anpfuel.app.ui.helpdesk.HelpdeskScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNewReport = { navController.navigate(Routes.HELPDESK_NEW) { launchSingleTop = true } },
+                onOpenReport = { id -> Routes.helpdeskReportOrNull(id)?.let { navController.navigate(it) } },
+                onSignIn = { navController.navigate(Routes.AUTH) },
+            )
+        }
+        composable(Routes.HELPDESK_NEW) {
+            com.anpfuel.app.ui.helpdesk.HelpdeskNewReportScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpened = { id ->
+                    Routes.helpdeskReportOrNull(id)?.let { route ->
+                        navController.navigate(route) { popUpTo(Routes.HELPDESK_NEW) { inclusive = true } }
+                    }
+                },
+                onSignIn = { navController.navigate(Routes.AUTH) },
+            )
+        }
+        composable(
+            route = Routes.HELPDESK_REPORT,
+            arguments = listOf(navArgument(Routes.HELPDESK_REPORT_ARG) { type = NavType.StringType }),
+        ) {
+            com.anpfuel.app.ui.helpdesk.HelpdeskThreadScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onSignIn = { navController.navigate(Routes.AUTH) },
+            )
         }
         composable(Routes.PRIVACY) {
             PrivacyScreen(

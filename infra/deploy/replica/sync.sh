@@ -50,9 +50,12 @@ release_state() {
   mv "$SYNC_STATE/.primary-current.json" "$SYNC_STATE/primary-current.json"
 }
 
+# Attachments of help reports are short-lived and never copied (B-BR-HELP-10).
+# "hide" leaves them out of the copy without protecting them from --delete, so
+# copies that an older script left here go away.
 photos() {
   mkdir -p "$FILES_ROOT/$MEDIA"
-  pull "$MEDIA/" "$MEDIA/" --delete
+  pull "$MEDIA/" "$MEDIA/" --delete --filter='hide /*/helpdesk/' --filter='hide /*/helpdesk-q/'
 }
 
 portal() {

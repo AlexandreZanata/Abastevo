@@ -3,6 +3,7 @@ package com.anpfuel.data.repository
 import com.anpfuel.application.port.ContributionScopeProvider
 import com.anpfuel.application.portable.PhotoCache
 import com.anpfuel.data.local.dao.PhotoUploadSessionDao
+import com.anpfuel.data.local.helpdesk.HelpdeskLocalErasure
 import com.anpfuel.data.local.media.DriverPhotoLocalErasure
 import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsSnapshotStore
@@ -31,6 +32,7 @@ class OwnerLocalErasure @Inject constructor(
     private val driverPhotoErasure: DriverPhotoLocalErasure = DriverPhotoLocalErasure {},
     private val coinsSnapshots: CoinsSnapshotStore? = null,
     private val coinsExchanges: CoinsExchangeStore? = null,
+    private val helpdeskErasure: HelpdeskLocalErasure = HelpdeskLocalErasure {},
 ) {
     data class Report(val outboxPurged: Int, val sessionsPurged: Int, val cacheDeleted: Int,val qualityErased:Boolean=true)
 
@@ -51,6 +53,7 @@ class OwnerLocalErasure @Inject constructor(
         runCatching { driverPhotoErasure.clear() }
         runCatching { coinsSnapshots?.clear() }
         runCatching { coinsExchanges?.clear() }
+        runCatching { helpdeskErasure.clear() }
         val outboxPurged = try {
             outbox.purgeOwned(ownerScope)
         } catch (_: Exception) {

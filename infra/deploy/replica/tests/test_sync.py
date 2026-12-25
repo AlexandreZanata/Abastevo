@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "sync.sh"
+REPLICA = SCRIPT.with_name("replica.sh")
 SHA = "a" * 40
 OLD, NEW = "1" * 64, "2" * 64
 FAKE_SSH = """#!/bin/bash
@@ -45,6 +46,8 @@ class Pair:
         self.settings()
         self.path = f"{root / 'bin'}:{os.environ['PATH']}"
         write(self.primary / "media/bucket/photo", "photo")
+        for name in ("helpdesk/one.jpg", "helpdesk-q/file/0"):
+            write(self.primary / "media/bucket" / name, "attachment")
         for part in ("map-dist/region", "enterprise/portal/map/v1", "enterprise/portal/map-dist/v1", "enterprise/export/state",
                      "registry-sync/state/one", "opencnpj/snapshots/s1/base", "backups/daily/d1/dump",
                      "web/landing/retained-assets/a.css"):
@@ -88,6 +91,20 @@ PORTAL_OWNER={os.getuid()}
         assert not list(self.here.glob(".sync.*")), "a working folder stayed behind"
         return done.stdout
 
+    def seed_attachments(self):
+        """Copies that a script without the exclusion left on this server."""
+        for name in ("helpdesk/old.jpg", "helpdesk-q/old/0"):
+            write(self.here / "media/bucket" / name, "attachment")
+
+    def attachments(self):
+        return [str(f.relative_to(self.here / "media/bucket")) for f in (self.here / "media/bucket").rglob("*")
+                if f.relative_to(self.here / "media/bucket").parts[0] in ("helpdesk", "helpdesk-q")]
+
+    def media(self):
+        done = subprocess.run(["bash", str(REPLICA), "media"], text=True, capture_output=True,
+                              env={**os.environ, "PATH": self.path, "PRIMARY": str(self.primary), "ABASTEVO_REPLICA_ENV": str(self.env)})
+        assert done.returncode == 0, (done.stdout, done.stderr)
+
     def report(self):
         return json.loads((self.state / "state.json").read_text())
 
@@ -97,14 +114,21 @@ def main():
         pair = Pair(Path(folder))
         portal = pair.here / "enterprise/portal"
 
+        pair.seed_attachments()
         pair.run()
         assert pair.report()["ok"] is True and pair.report()["primary_sha"] == SHA, pair.report()
         assert json.loads((pair.state / "primary-current.json").read_text())["sha"] == SHA
         assert (pair.here / "media/bucket/photo").read_text() == "photo"
+        assert not pair.attachments(), ("a help report attachment was copied or stayed", pair.attachments())
         assert (pair.here / "opencnpj/current/base").is_file() and (pair.here / "backups/daily/d1/dump").is_file()
         assert "releases/" not in pair.asked.replace("registry-sync/releases", ""), "a timer run read the portal"
         assert not (portal / "current").exists()
         print("PASS: a timer run brings the release state, the photos and the daily files, never the portal")
+
+        pair.seed_attachments()
+        pair.media()
+        assert not pair.attachments() and (pair.here / "media/bucket/photo").read_text() == "photo", pair.attachments()
+        print("PASS: the last copy of a planned change takes no attachment and leaves none")
 
         write(pair.primary / "media/bucket/second", "second")
         (pair.primary / "media/bucket/photo").unlink()

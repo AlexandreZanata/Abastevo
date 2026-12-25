@@ -60,10 +60,15 @@ class AnpFuelApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var priceRadars: dagger.Lazy<com.anpfuel.application.usecase.notification.PriceRadars>
 
+    @Inject
+    lateinit var helpdeskFiles: com.anpfuel.data.local.helpdesk.HelpdeskFileStore
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
+        // B-BR-HELP-10: screenshots and recordings of a report that an earlier run never sent.
+        helpdeskFiles.removeLeftovers()
         runBlocking(Dispatchers.IO) {
             val preferences = userPreferencesRepository.getPreferences()
             val resolvedTag = if (!preferences.localeUserSelected) {

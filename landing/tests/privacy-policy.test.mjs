@@ -127,3 +127,43 @@ test('Abastevo Coins is described with what the code keeps, for how long and who
   for (const topic of ['Abastevo Coins', near, `${days} d`, 'href="/regulamento-abastevo-coins/"']) assert.ok(text.includes(topic), route+' '+topic);
  }
 });
+
+test('help reports are described with what the code keeps, for how long and who sees it', () => {
+ const repo = new URL('../../', import.meta.url);
+ const code = name => fs.readFileSync(new URL(name, repo), 'utf8');
+ const domain = code('backend/internal/modules/helpdesk/domain/helpdesk.go') + code('backend/internal/modules/helpdesk/domain/limits.go');
+ const days = name => Number(domain.match(new RegExp(`\\b${name}\\s+= (\\d+) \\* 24 \\* time\\.Hour`))[1]);
+ const [unused, closed, atMost, text, resolved, unanswered] = ['UnfinishedExpires', 'FilesKeptAfter', 'FilesKeptAtMost', 'TextKeptAfter', 'ResolvedCloses', 'UnansweredCloses']
+  .map(name => name === 'UnfinishedExpires' ? Number(domain.match(/UnfinishedExpires\s+= (\d+) \* time\.Hour/)[1]) : days(name));
+ assert.equal(text, 365, 'the pages say 12 months');
+ assert.match(domain, /CodeLifetime\s+= 10 \* time\.Minute/);
+ assert.match(domain, /SessionLifetime\s+= time\.Hour/);
+ const notice = Number(code('backend/internal/modules/notifications/domain/notification.go').match(/TTL\s+= (\d+) \* 24 \* time\.Hour/)[1]);
+ const tables = code('backend/db/migrations/000450_helpdesk.sql').replace(/--.*$/gm, '');
+ assert.doesNotMatch(tables, /latitude|longitude|accuracy|installation|ip_address|email/i, 'a report keeps no position, identifier or address');
+ for (const column of ['app_version', 'os_version', 'device_model', 'code_sha256', 'token_sha256']) assert.ok(tables.includes(column), column);
+ const body = main(read('privacidade'));
+ const entry = id => body.match(new RegExp(`<div id="${id}">[\\s\\S]*?</div>`))[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+ const data = entry('ajuda-e-chamados'), kept = entry('retencao-ajuda-e-chamados');
+ for (const fact of ['assunto', 'título', 'mensagens', 'versão do app', 'versão do sistema', 'modelo do aparelho', 'capturas de tela', 'gravações de tela',
+  'pode mostrar qualquer coisa que estava na tela', 'notificações', 'também pode ter som', 'não anexa localização', 'código de uso único', 'resumo criptográfico',
+  'pessoas autorizadas da equipe', 'nome público', 'não o e-mail nem a chave', 'fica registrada']) assert.ok(data.includes(fact), fact);
+ for (const fact of [`${closed} dias depois do encerramento`, `${atMost} dias depois do envio`, `depois de ${unused} horas`, '12 meses depois do encerramento',
+  `após ${resolved} dias`, `após ${unanswered} dias`, `expira em ${notice} dias`, '10 minutos', '1 hora', 'Excluir a conta apaga', 'cópias de segurança', 'sem os anexos']) assert.ok(kept.includes(fact), fact);
+ assert.match(body, /gravação de tela dentro do chamado[^<]*não usa o microfone/);
+ assert.match(main(read('excluir-conta')), /Ajuda e chamados:<\/strong> os chamados, as mensagens e os anexos são apagados junto com a conta/);
+ const terms = main(read('termos'));
+ assert.match(terms, /<h2 id="ajuda-e-chamados">9\. Ajuda e chamados<\/h2>/);
+ assert.match(terms, /href="\/privacidade\/#ajuda-e-chamados"/);
+ assert.match(terms, /qualquer coisa que estava na tela/);
+ assert.ok(terms.includes(`menos de ${Number(domain.match(/MaxOpenReports\s+= (\d+)/)[1])} sem solução`), 'the limit of open reports');
+ for (const [route, facts] of [
+  ['en/privacy', ['Help reports', 'device model', 'screen recordings', 'anything that was on the screen', 'may also carry sound', `${closed} days after`, `${atMost} days after`, '12 months after', 'without the attachments']],
+  ['es/privacidad', ['Ayuda y reportes', 'modelo del dispositivo', 'grabaciones de pantalla', 'cualquier cosa que estuviera en la pantalla', 'también puede tener sonido', `${closed} días después`, `${atMost} días después`, '12 meses después', 'sin los adjuntos']],
+  ['en/delete-account', ['Help reports']], ['es/eliminar-cuenta', ['Ayuda y reportes']],
+  ['en/terms', ['9. Help reports', 'anything that was on the screen']], ['es/terminos', ['9. Ayuda y reportes', 'cualquier cosa que estuviera en la pantalla']],
+ ]) {
+  const page = main(read(route));
+  for (const fact of facts) assert.ok(page.includes(fact), `${route}: ${fact}`);
+ }
+});

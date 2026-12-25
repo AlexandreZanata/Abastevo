@@ -159,6 +159,11 @@ backend/internal/modules/pautaaffiliate/adapters
 backend/internal/modules/pautaaffiliate/adapters/http
 backend/internal/modules/pautabilling/domain
 backend/internal/modules/pautabilling/adapters
+backend/internal/modules/helpdesk/domain
+backend/internal/modules/helpdesk/application
+backend/internal/modules/helpdesk/adapters/http
+backend/internal/modules/helpdesk/adapters/jobs
+backend/internal/modules/helpdesk/adapters/media
 
 [required-checks]
 gofmt

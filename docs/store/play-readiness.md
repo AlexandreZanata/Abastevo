@@ -127,6 +127,13 @@ Applies before the program is turned on: one new type, one new purpose and
 three checks, screen by screen in the
 [store answers for Abastevo Coins](coins-store-answers.md).
 
+### Help reports
+
+Applies before the first Play build with [help reports](../product/helpdesk.md):
+two new types (other in-app messages and videos), one new purpose for
+diagnostics and two checks, screen by screen in the
+[store answers for help reports](helpdesk-store-answers.md).
+
 ### Push notices (FCM)
 
 Applies from the first Play build with the `ANPFUEL_FIREBASE_*` values

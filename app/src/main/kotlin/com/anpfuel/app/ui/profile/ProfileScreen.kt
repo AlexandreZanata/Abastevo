@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -145,12 +146,15 @@ fun ProfileScreen(
     } else {
         val headerViewModel: ProfileHeaderViewModel = hiltViewModel()
         val liveHeader by headerViewModel.uiState.collectAsStateWithLifecycle()
+        val helpdeskEntry: HelpdeskEntryViewModel = hiltViewModel()
+        val helpdeskOpen by helpdeskEntry.open.collectAsStateWithLifecycle()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             authViewModel.refreshAccount()
             companyModeEntry.refresh()
             headerViewModel.refresh()
+            helpdeskEntry.refresh()
         }
-        liveHeader
+        liveHeader.copy(helpdeskOpen = helpdeskOpen)
     }
     val signedIn = authState.step in listOf(AuthStep.AUTHENTICATED, AuthStep.OFFLINE_ACCOUNT)
     var showDriverPhoto by rememberSaveable { mutableStateOf(false) }
@@ -274,6 +278,16 @@ fun ProfileScreen(
                             isDark = isDark,
                             onClick = { onNavigate(Routes.qualityReportHistory()) },
                         )
+                        if (resolvedHeaderState.helpdeskOpen) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            ProfileMenuRow(
+                                icon = Icons.Outlined.SupportAgent,
+                                title = stringResource(R.string.helpdesk_title),
+                                isDark = isDark,
+                                onClick = { onNavigate(Routes.HELPDESK) },
+                                modifier = Modifier.testTag(PROFILE_HELPDESK_TEST_TAG),
+                            )
+                        }
                     }
                 }
             }
@@ -416,6 +430,7 @@ fun ProfileScreen(
 }
 
 const val PROFILE_TOOL_PRIVACY_TEST_TAG = "profile_tool_privacy"
+const val PROFILE_HELPDESK_TEST_TAG = "profile-helpdesk"
 const val PROFILE_DRIVER_PHOTO_TAG = "profile-driver-photo"
 const val PROFILE_PREMIUM_ENTRY_TEST_TAG = "profile_premium_entry"
 
@@ -700,11 +715,12 @@ private fun ProfileMenuRow(
     title: String,
     isDark: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tileBg = if (isDark) Color(0xFF2B2E30) else Color(0xFFF0F0EE)
     val iconTint = if (isDark) Color(0xFFE0E3E1) else Color(0xFF1F2120)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)

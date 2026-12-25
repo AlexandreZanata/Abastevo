@@ -72,6 +72,16 @@ class StagingManifests(unittest.TestCase):
         env = {e["name"]:e.get("value") for e in api["containers"][0]["env"]}
         self.assertEqual(env["ANPFUEL_DEV_STORAGE_SERVICE"], "true")
 
+    def test_private_bytes_reach_the_storage_without_the_edge(self):
+        # The host edge takes 2 MB on the storage path, while a processed help
+        # report recording has up to 20 MB (B-BR-HELP-03): API and worker
+        # store and read it at the storage Service.
+        service = obj("storage-service.yaml")
+        direct = "http://%s:%d" % (service["metadata"]["name"], service["spec"]["ports"][0]["port"])
+        for container in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"]:
+            env = {e["name"]: e.get("value") for e in container["env"]}
+            self.assertEqual(env.get("ANPFUEL_R2_INTERNAL_ENDPOINT"), direct, container["name"])
+
     def test_storage_answers_only_the_api_pod(self):
         # The storage left the API pod's loopback for the cluster network that
         # neighbour projects share: only the API pod may open the S3 port.
@@ -303,7 +313,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)"])
+        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)"])
         self.assertIn("default_transaction_read_only = on",role)
 
     def test_daily_backup_cronjob_is_bounded_and_isolated(self):
@@ -399,6 +409,17 @@ class StagingManifests(unittest.TestCase):
             self.assertEqual(kept,expected|{"operator-notes"})
             self.assertEqual((daily,weekly),(7,4))  # 40 days hold at least four Sundays past the newest week
 
+    def test_daily_backup_leaves_out_help_report_attachments(self):
+        # B-BR-HELP-10: deleted after 30 days, so never kept in a 35-day copy.
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_daily_backup(directory,media_files=(
+                "bucket/driver-photos/photo.jpg","bucket/helpdesk/one.jpg/xl.meta","bucket/helpdesk-q/file/0/xl.meta"))
+            self.assertEqual(result.returncode,0,result.stderr)
+            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-")]
+            listing=subprocess.check_output(["tar","-tf",str(new/"media.tar")],text=True)
+            self.assertIn("./bucket/driver-photos/photo.jpg",listing)
+            self.assertNotIn("helpdesk",listing)
+
     def test_daily_backup_drops_copies_past_the_35_day_horizon(self):
         # After a long outage the daily count is short, yet nothing older than
         # 35 days survives a successful run.
@@ -420,13 +441,14 @@ class StagingManifests(unittest.TestCase):
             self.assertEqual(daily,seeded)
 
     def test_bucket_lifecycle_never_expires_driver_photos(self):
-        # B-BR-DRIVER-PHOTO-06: one-day expiry only for evidence, org and training.
+        # B-BR-DRIVER-PHOTO-06: one-day expiry only for short-lived uploads.
         script=json.loads((ROOT/"storage-configmap.yaml").read_text())["data"]["start.sh"]
         self.assertNotRegex(script,r"mc ilm rule add (?!.*--prefix)")
         self.assertIn("mc ilm import owned/abastevo-dev-photos",script)
         lifecycle=json.loads(script.split("<<'LIFECYCLE'\n",1)[1].split("\nLIFECYCLE",1)[0])
         prefixes={rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
-        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1})
+        # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
+        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
         self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
 
     def test_render_keeps_shell_variables(self):

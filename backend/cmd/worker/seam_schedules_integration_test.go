@@ -50,7 +50,7 @@ func TestJoinedWorkerRunsTheSchedulesOfBothBranches(t *testing.T) {
 		"suggestion-verify-hourly", "evidence-sweep-every-minute", "account-erasure-survivors-daily", "coins-sweep-every-minute",
 		"account-erasure-every-minute", "account-provider-revoke-every-minute", "privacy-retention-daily",
 		"privacy-training-reconcile-every-minute", "privacy-training-sweep-every-minute", "forum-bulletin-reconcile-daily",
-		"driver-report-snapshot-cleanup-daily",
+		"driver-report-snapshot-cleanup-daily", "helpdesk-sweep-every-five-minutes",
 	}
 	state := func() (missing []string, others []string) {
 		for _, name := range schedules {

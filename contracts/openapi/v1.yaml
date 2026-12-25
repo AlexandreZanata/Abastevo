@@ -82,6 +82,8 @@ tags:
     description: Signed report and block of the author of public forum and station content (B-BR-SAFE-01..09); account identifiers never leave the server.
   - name: notifications
     description: Private account notification inbox (B-BR-NOTIF-02/03); session reads and signed mark-read writes.
+  - name: helpdesk
+    description: Problem reports of a signed account with screenshots or a short recording, and computer access to them (B-BR-HELP).
 paths:
   /v1/orgs/{org_id}/employees/{employee_id}/merge/preview:
     post:
@@ -38290,6 +38292,947 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /v1/helpdesk/reports/list:
+    post:
+      tags: [helpdesk]
+      summary: List the account's problem reports
+      operationId: helpdeskReportsList
+      security: []
+      description: >-
+        B-BR-HELP-01. Only the proven account's reports, newest activity first. open_count counts the reports not yet
+        resolved and open_limit is the most an account may have. next_cursor is null on the last page. Send exactly one
+        proof form, the account session or helpdesk_token. Answers are no-store.
+      requestBody:
+        required: true
+        description: Proof and the requested page.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskReportListRequest'
+      responses:
+        '200':
+          description: Page of owned reports.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskReportPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/reports:
+    post:
+      tags: [helpdesk]
+      summary: Open a problem report
+      operationId: helpdeskReportCreate
+      security: []
+      description: >-
+        B-BR-HELP-01..03. The server removes control and direction characters from subject and body and checks the
+        bounds afterwards. The same client_token with the same body answers 201 with the same report; with another
+        body it answers 409 helpdesk.conflict. 409 helpdesk.open-limit means three reports are not yet resolved;
+        429 helpdesk.rate-limited covers ten new reports in 30 days. Every file_ids entry must be a READY file of this
+        account that no message has used (409 helpdesk.conflict); another account's file answers 404. Answers are
+        no-store.
+      requestBody:
+        required: true
+        description: Proof, the report text, its diagnostics and the reserved files.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskReportCreateRequest'
+      responses:
+        '201':
+          description: The report with its first message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/reports/{report_id}/read:
+    post:
+      tags: [helpdesk]
+      summary: Read one report and clear its unread mark
+      operationId: helpdeskReportRead
+      security: []
+      description: >-
+        Returns the report with at most 200 messages, oldest first, and clears unread. Another account's report answers
+        404. Answers are no-store.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskReportID'
+      requestBody:
+        required: true
+        description: Proof of the account whose report is read.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskProofRequest'
+      responses:
+        '200':
+          description: The owned report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/reports/{report_id}/messages:
+    post:
+      tags: [helpdesk]
+      summary: Reply on a report
+      operationId: helpdeskReportReply
+      security: []
+      description: >-
+        B-BR-HELP-01, -03 and -06. A reply moves the report to WAITING_SUPPORT and reopens a RESOLVED one. The same
+        client_token with the same body answers 201 again without a second message. 409 helpdesk.conflict covers a
+        token reused with another body, a CLOSED report, a file that is not usable and the report's message or file
+        limit. 429 helpdesk.rate-limited covers 30 messages in one hour. Another account's report or file answers 404.
+        Answers are no-store.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskReportID'
+      requestBody:
+        required: true
+        description: Proof, the reply text and its reserved files.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskMessageCreateRequest'
+      responses:
+        '201':
+          description: The report including the new message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/reports/{report_id}/close:
+    post:
+      tags: [helpdesk]
+      summary: Close a report
+      operationId: helpdeskReportClose
+      security: []
+      description: >-
+        B-BR-HELP-06. CLOSED is final. Closing a closed report answers 200 with the unchanged report. Another account's
+        report answers 404. Answers are no-store.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskReportID'
+      requestBody:
+        required: true
+        description: Proof of the account that closes its report.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskProofRequest'
+      responses:
+        '200':
+          description: The closed report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/files:
+    post:
+      tags: [helpdesk]
+      summary: Reserve an attachment and get its part addresses
+      operationId: helpdeskFileReserve
+      security: []
+      description: >-
+        B-BR-HELP-03 and -05, ADR-035. Declares kind, size and SHA-256 before any byte is sent; the client never names
+        the file. A picture is JPEG of at most 3 MiB and a recording is MP4 of at most 20 MiB. Repeating the
+        reservation with the same client_token and body answers the same file with fresh part addresses, so an
+        interrupted upload resumes. A reservation lapses 30 minutes after it is made, or 2 hours after its last part;
+        repeating it then answers a new file_id with every part to be sent, under the same limits as a first one. 429
+        helpdesk.rate-limited covers 20 reservations in one hour; 429 helpdesk.storage-full covers the account's daily,
+        stored and unfinished bytes (40 MiB wait for parts at once, a picture counting 3 MiB) and the budget of all
+        reports. Answers are no-store.
+      requestBody:
+        required: true
+        description: Proof and the declaration of the file.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskFileReserveRequest'
+      responses:
+        '201':
+          description: The reservation and the state of each part.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Declared size over the bound of its kind, or request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/files/{file_id}/complete:
+    post:
+      tags: [helpdesk]
+      summary: Ask for processing once every part arrived
+      operationId: helpdeskFileComplete
+      security: []
+      description: >-
+        Queues one processing job that ends the file READY or REFUSED and removes the parts. Idempotent; a repeated
+        call answers 202 with the current state. 409 helpdesk.conflict while parts are missing. Another account's file
+        answers 404. Answers are no-store.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskFileID'
+      requestBody:
+        required: true
+        description: Proof of the account that sent every part.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskProofRequest'
+      responses:
+        '202':
+          description: The file and its current state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskFile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/files/{file_id}/status:
+    post:
+      tags: [helpdesk]
+      summary: Read the processing state of a file
+      operationId: helpdeskFileStatus
+      security: []
+      description: >-
+        Owner read of one file, used while processing runs. Another account's file answers 404. Answers are no-store.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskFileID'
+      requestBody:
+        required: true
+        description: Proof of the account that owns the file.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskProofRequest'
+      responses:
+        '200':
+          description: The owned file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskFile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/files/{file_id}/link:
+    post:
+      tags: [helpdesk]
+      summary: Get a short link to a processed file
+      operationId: helpdeskFileLink
+      security: []
+      description: >-
+        B-BR-HELP-04. The link serves this one file and expires in 5 minutes. A file that is not READY, is removed or
+        belongs to another account answers 404. Answers are no-store.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskFileID'
+      requestBody:
+        required: true
+        description: Proof of the account that opens its file.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskProofRequest'
+      responses:
+        '200':
+          description: Capability address of the processed file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskFileLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/files/{file_id}/parts/{index}:
+    put:
+      tags: [helpdesk]
+      summary: Send one part of a reserved file
+      operationId: helpdeskFilePart
+      security: []
+      description: >-
+        Capability transfer without a session, using an address from the reservation answer. The body has exactly the
+        length of the part. Repeating a received part answers 204 and changes nothing. A lapsed reservation answers
+        409: ask for the reservation again. At most 2 parts of one account and 8 of one client address arrive at a
+        time. Unprocessed bytes are never served to anyone.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskFileID'
+      - $ref: '#/components/parameters/HelpdeskPartIndex'
+      - $ref: '#/components/parameters/HelpdeskCapabilityExpires'
+      - $ref: '#/components/parameters/HelpdeskCapabilityToken'
+      requestBody:
+        required: true
+        description: Exactly the bytes of this part.
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary, maxLength: 1048576}
+      responses:
+        '204':
+          description: Part stored, or already received.
+        '400':
+          description: The body does not have the exact length of the part.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: >-
+            Bad or expired address (helpdesk.auth-required). Ask for a new address; the person stays signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over 1 MiB (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: >-
+            No upload place is free for this account, this address or at all (honor Retry-After), or the helpdesk or
+            its storage is unavailable.
+          headers:
+            Retry-After:
+              description: Seconds to wait before the same part is sent again.
+              schema: {type: integer, minimum: 1}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /v1/helpdesk/content/{file_id}:
+    get:
+      tags: [helpdesk]
+      summary: Download a processed file through its short link
+      operationId: helpdeskFileContent
+      security: []
+      description: >-
+        B-BR-HELP-04. Capability read without a session, using the address answered by the link route. Serves only the
+        processed bytes, from the API origin, never cached, with a fixed name. Supports one Range; several ranges, a
+        malformed one or an If-Range answer the whole file. At most 6 downloads of one account and 12 of one client
+        address run at a time (503 with Retry-After). A removed file answers 404.
+      parameters:
+      - $ref: '#/components/parameters/HelpdeskFileID'
+      - $ref: '#/components/parameters/HelpdeskCapabilityExpires'
+      - $ref: '#/components/parameters/HelpdeskCapabilityToken'
+      - name: variant
+        in: query
+        required: false
+        description: Present only in addresses answered as thumbnail_url.
+        schema: {type: string, enum: [thumbnail]}
+      - $ref: '#/components/parameters/HelpdeskRange'
+      responses:
+        '200':
+          $ref: '#/components/responses/HelpdeskContent'
+        '206':
+          $ref: '#/components/responses/HelpdeskPartialContent'
+        '403':
+          description: >-
+            Bad or expired address (helpdesk.auth-required). Ask for a new address; the person stays signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          $ref: '#/components/responses/HelpdeskUnsatisfiableRange'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/web-codes:
+    post:
+      tags: [helpdesk]
+      summary: Create a code that opens the reports on a computer
+      operationId: helpdeskWebCodeCreate
+      security: []
+      description: >-
+        B-BR-HELP-08. Accepts only the account session; a helpdesk_token is refused with 400, so computer access cannot
+        create another code. The code has 40 bits, is stored hashed, works once and lasts 10 minutes. A new code
+        replaces the previous one. Answers are no-store.
+      requestBody:
+        required: true
+        description: The account session of the app.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskWebCodeRequest'
+      responses:
+        '201':
+          description: The code, shown only in this answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskWebCode'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/web-sessions:
+    post:
+      tags: [helpdesk]
+      summary: Exchange a code for a computer session
+      operationId: helpdeskWebSessionCreate
+      security: []
+      description: >-
+        B-BR-HELP-08. Anonymous until the code proves the account. The helpdesk_token is accepted only by helpdesk
+        routes and lasts 1 hour. A wrong, used or expired code answers the same 401. Attempts count in the per-client
+        account budget. public_name lets the page show whose reports were opened. Answers are no-store.
+      requestBody:
+        required: true
+        description: The code typed on the computer.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskWebSessionCreateRequest'
+      responses:
+        '201':
+          description: The computer session, its token shown only in this answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskWebSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/helpdesk/web-sessions/end:
+    post:
+      tags: [helpdesk]
+      summary: End a computer session
+      operationId: helpdeskWebSessionEnd
+      security: []
+      description: >-
+        Ends the helpdesk_token. An unknown or expired token also answers 204. Answers are no-store.
+      requestBody:
+        required: true
+        description: The computer session token.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpdeskWebSessionEndRequest'
+      responses:
+        '204':
+          description: The token is no longer accepted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          description: Request body over the limit (helpdesk.too-large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/helpdesk/reports:
+    get:
+      tags: [admin]
+      summary: Reports by state
+      operationId: adminHelpdeskReports
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Permission helpdesk.read. The report that waits longest comes first. Shows the account's public name, never
+        the e-mail or a key (B-BR-HELP-07).
+      parameters:
+      - name: status
+        in: query
+        description: State of the listed reports.
+        schema: {type: string, enum: [WAITING_SUPPORT, WAITING_USER, RESOLVED, CLOSED], default: WAITING_SUPPORT}
+      - name: cursor
+        in: query
+        description: Opaque next_cursor of the previous page with the same status.
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        description: Page size.
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Bounded queue page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHelpdeskQueue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/helpdesk/reports/{id}:
+    get:
+      tags: [admin]
+      summary: One report with its messages
+      operationId: adminHelpdeskReport
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Permission helpdesk.read. allowed lists the actions that this person can take now. Reading does not change the
+        owner's unread mark.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Report identifier.
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The report, its messages and the allowed actions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHelpdeskReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/helpdesk/reports/{id}/reply:
+    post:
+      tags: [admin]
+      summary: Answer a report
+      operationId: adminHelpdeskReply
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Permission helpdesk.reply. Audited. Moves the report to WAITING_USER, or to RESOLVED when resolve is true, and
+        creates the helpdesk.reply notification in the same transaction (B-BR-HELP-07). 409 when the report is closed.
+        The same Idempotency-Key replays the answer; with another body it answers 409. The answer and the audit record
+        carry identifiers and states only.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Report identifier.
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: Audit reason, answer text and whether it resolves the report.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminHelpdeskReplyRequest'
+      responses:
+        '200':
+          description: The report and its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHelpdeskDecided'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/helpdesk/reports/{id}/resolve:
+    post:
+      tags: [admin]
+      summary: Mark a report resolved
+      operationId: adminHelpdeskResolve
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Permission helpdesk.reply. Audited. A reply from the owner reopens the report; otherwise it closes after 7
+        days. 409 when the report is already resolved or closed.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Report identifier.
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: Audit reason of the resolution.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+            example: {reason: Attachment or state change reviewed by support.}
+      responses:
+        '200':
+          description: The report and its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHelpdeskDecided'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/helpdesk/reports/{id}/close:
+    post:
+      tags: [admin]
+      summary: Close a report for good
+      operationId: adminHelpdeskClose
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Permission helpdesk.reply. Audited. CLOSED is final. 409 when the report is already closed.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Report identifier.
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: Audit reason of the closing.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+            example: {reason: Attachment or state change reviewed by support.}
+      responses:
+        '200':
+          description: The report and its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHelpdeskDecided'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/helpdesk/files/{id}/open:
+    post:
+      tags: [admin]
+      summary: Open an attachment of a report
+      operationId: adminHelpdeskFileOpen
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Permission helpdesk.read. Audited before the link exists (B-BR-HELP-04). The link expires in 5 minutes and works
+        only for the administrator who opened it. A repeated Idempotency-Key answers 409 and gives no link. A file that
+        is not READY or was removed answers 404.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: File identifier.
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: Audit reason for opening the attachment.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+            example: {reason: Attachment or state change reviewed by support.}
+      responses:
+        '200':
+          description: Capability address bound to this administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpdeskFileLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/helpdesk/files/{id}/content:
+    get:
+      tags: [admin]
+      summary: Download an opened attachment
+      operationId: adminHelpdeskFileContent
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Permission helpdesk.read, with the administrator session and the capability of the open route. Same headers and
+        Range support as the owner's content route. 403 covers a missing permission, a bad or expired capability and a
+        link opened by another administrator.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: File identifier.
+        schema: {type: string, format: uuid}
+      - $ref: '#/components/parameters/HelpdeskCapabilityExpires'
+      - $ref: '#/components/parameters/HelpdeskCapabilityToken'
+      - $ref: '#/components/parameters/HelpdeskRange'
+      responses:
+        '200':
+          $ref: '#/components/responses/HelpdeskContent'
+        '206':
+          $ref: '#/components/responses/HelpdeskPartialContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          $ref: '#/components/responses/HelpdeskUnsatisfiableRange'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 x-abastevo-organization-api:
   version: 1
   namespaces: ['/v1/orgs/{org_id}/', /v1/org-access/]
@@ -38334,6 +39277,42 @@ components:
       description: Private organization responses are never cacheable.
       schema: {type: string, enum: [no-store]}
   parameters:
+    HelpdeskReportID:
+      name: report_id
+      in: path
+      required: true
+      description: Report of the proven account; an identifier is never proof.
+      schema: {type: string, format: uuid}
+    HelpdeskFileID:
+      name: file_id
+      in: path
+      required: true
+      description: Server-issued attachment identifier.
+      schema: {type: string, format: uuid}
+    HelpdeskPartIndex:
+      name: index
+      in: path
+      required: true
+      description: Zero-based part number from the reservation answer.
+      schema: {type: integer, minimum: 0, maximum: 19}
+    HelpdeskCapabilityExpires:
+      name: expires
+      in: query
+      required: true
+      description: Expiry of the helpdesk capability in Unix seconds.
+      schema: {type: integer, format: int64}
+    HelpdeskCapabilityToken:
+      name: token
+      in: query
+      required: true
+      description: Server-issued helpdesk capability; never logged.
+      schema: {type: string, minLength: 1, maxLength: 256}
+    HelpdeskRange:
+      name: Range
+      in: header
+      required: false
+      description: Byte range, sent by media players to seek in a recording.
+      schema: {type: string}
     RoadCostFrom:
       name: from
       in: query
@@ -56774,7 +57753,7 @@ components:
         kind:
           type: string
           maxLength: 64
-          description: v1 kinds are forum.reply, contribution.validated and contribution.rejected.
+          description: v1 kinds are forum.reply, contribution.validated, contribution.rejected and helpdesk.reply.
         created_at:
           type: string
           format: date-time
@@ -56782,8 +57761,9 @@ components:
           type: boolean
         payload:
           type: object
-          description: Kind-specific public fields, at most 2048 bytes; see NotificationForumReplyPayload and
-            NotificationContributionPayload. Never an email, GPS position or token.
+          description: Kind-specific public fields, at most 2048 bytes; see NotificationForumReplyPayload,
+            NotificationContributionPayload and NotificationHelpdeskReplyPayload. Never an email, GPS position or
+            token.
       required:
       - notification_id
       - kind
@@ -56840,6 +57820,27 @@ components:
       - station_id
       - station_name
       - fuel
+    NotificationHelpdeskReplyPayload:
+      type: object
+      additionalProperties: false
+      description: helpdesk.reply - support answered one of the account's problem reports (B-BR-HELP-07). Carries the
+        report's subject, never the answer text.
+      properties:
+        report_id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+          minimum: 1
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 120
+      required:
+      - report_id
+      - number
+      - subject
     NotificationsReadRequest:
       type: object
       additionalProperties: false
@@ -58114,7 +59115,7 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, usage.read, audit.read]}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false
@@ -58127,7 +59128,7 @@ components:
             additionalProperties: false
             required: [area, count]
             properties:
-              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-agenda, pilots, coin-reviews]}
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-agenda, pilots, coin-reviews, helpdesk]}
               count: {type: integer, minimum: 0}
               due: {type: integer, minimum: 0, description: 'How many of them can no longer be decided six hours from now. Only for an area with a time limit.'}
     AdminTeamRole:
@@ -60208,7 +61209,7 @@ components:
         sections:
           type: object
           additionalProperties: false
-          required: [profile, sign_in_methods, contributor_links, forum, ledger, cloud, subscription, alerts, coins]
+          required: [profile, sign_in_methods, contributor_links, forum, ledger, cloud, subscription, alerts, coins, helpdesk]
           properties:
             profile: {$ref: '#/components/schemas/AccountExportSection'}
             sign_in_methods: {$ref: '#/components/schemas/AccountExportSection'}
@@ -60219,6 +61220,7 @@ components:
             subscription: {$ref: '#/components/schemas/AccountExportSection'}
             alerts: {$ref: '#/components/schemas/AccountExportSection'}
             coins: {$ref: '#/components/schemas/AccountExportSection'}
+            helpdesk: {$ref: '#/components/schemas/AccountExportSection'}
         capped: {type: array, items: {type: string}}
         not_included: {type: array, items: {type: string}}
     AccountExportSection:
@@ -70222,6 +71224,431 @@ components:
         unit_price_milli: {type: integer}
         price_condition: {type: string}
         reason: {type: string}
+    HelpdeskSessionProof:
+      type: object
+      description: Proof by the account session. A helpdesk_token beside it answers 400.
+      required: [family_id, access_token]
+      not:
+        type: object
+        required: [helpdesk_token]
+    HelpdeskTokenProof:
+      type: object
+      description: Proof by the computer-access token. A session field beside it answers 400.
+      required: [helpdesk_token]
+      not:
+        type: object
+        anyOf:
+        - type: object
+          required: [family_id]
+        - type: object
+          required: [access_token]
+    HelpdeskProofRequest:
+      type: object
+      example: {"family_id": "aac027be-d331-40e4-8d63-52ec3b8d2f41", "access_token": "tok-access"}
+      description: A helpdesk request that carries only its proof.
+      additionalProperties: false
+      oneOf:
+      - $ref: '#/components/schemas/HelpdeskSessionProof'
+      - $ref: '#/components/schemas/HelpdeskTokenProof'
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        helpdesk_token: {type: string, minLength: 1, maxLength: 512}
+    HelpdeskReportListRequest:
+      type: object
+      example: {"family_id": "aac027be-d331-40e4-8d63-52ec3b8d2f41", "access_token": "tok-access", "limit": 20}
+      description: Proof and page of the report list.
+      additionalProperties: false
+      oneOf:
+      - $ref: '#/components/schemas/HelpdeskSessionProof'
+      - $ref: '#/components/schemas/HelpdeskTokenProof'
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        helpdesk_token: {type: string, minLength: 1, maxLength: 512}
+        cursor: {type: string, minLength: 1, maxLength: 512}
+        limit: {type: integer, minimum: 1, maximum: 50, default: 20}
+    HelpdeskReportCreateRequest:
+      type: object
+      example: {"family_id": "aac027be-d331-40e4-8d63-52ec3b8d2f41", "access_token": "tok-access", "client_token": "f0000000-0000-4000-8000-000000000003", "category": "MAP", "subject": "The map stays blank", "body": "It stays blank after I open it.", "app_version": "3.1.99", "os_version": "Android 16", "device_model": "Example Phone", "file_ids": ["f0000000-0000-4000-8000-000000000002"]}
+      description: >-
+        A new report. The diagnostics are shown to the person before sending and may be empty; no location, log
+        or identifier is attached (B-BR-HELP-02).
+      additionalProperties: false
+      required: [client_token, category, subject, body, app_version, os_version, device_model, file_ids]
+      oneOf:
+      - $ref: '#/components/schemas/HelpdeskSessionProof'
+      - $ref: '#/components/schemas/HelpdeskTokenProof'
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        helpdesk_token: {type: string, minLength: 1, maxLength: 512}
+        client_token: {type: string, format: uuid, description: Kept across retries of the same send.}
+        category:
+          $ref: '#/components/schemas/HelpdeskCategory'
+        subject: {type: string, minLength: 4, maxLength: 120, description: Plain text on one line.}
+        body: {type: string, minLength: 1, maxLength: 4000, description: Plain text; never rendered as markup.}
+        app_version: {type: string, maxLength: 40}
+        os_version: {type: string, maxLength: 40}
+        device_model: {type: string, maxLength: 80}
+        file_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items: {type: string, format: uuid}
+    HelpdeskMessageCreateRequest:
+      type: object
+      example: {"helpdesk_token": "tok-helpdesk", "client_token": "f0000000-0000-4000-8000-000000000003", "body": "It works now.", "file_ids": []}
+      description: A reply of the report's owner.
+      additionalProperties: false
+      required: [client_token, body, file_ids]
+      oneOf:
+      - $ref: '#/components/schemas/HelpdeskSessionProof'
+      - $ref: '#/components/schemas/HelpdeskTokenProof'
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        helpdesk_token: {type: string, minLength: 1, maxLength: 512}
+        client_token: {type: string, format: uuid, description: Kept across retries of the same send.}
+        body: {type: string, minLength: 1, maxLength: 4000, description: Plain text; never rendered as markup.}
+        file_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items: {type: string, format: uuid}
+    HelpdeskFileReserveRequest:
+      type: object
+      example: {"family_id": "aac027be-d331-40e4-8d63-52ec3b8d2f41", "access_token": "tok-access", "client_token": "f0000000-0000-4000-8000-000000000003", "kind": "PICTURE", "bytes": 524288, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      description: Declaration of one attachment before any byte is sent (B-BR-HELP-03).
+      additionalProperties: false
+      required: [client_token, kind, bytes, sha256]
+      oneOf:
+      - $ref: '#/components/schemas/HelpdeskSessionProof'
+      - $ref: '#/components/schemas/HelpdeskTokenProof'
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        helpdesk_token: {type: string, minLength: 1, maxLength: 512}
+        client_token: {type: string, format: uuid, description: Kept across retries of the same file.}
+        kind:
+          $ref: '#/components/schemas/HelpdeskFileKind'
+        bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 20971520
+          description: Exact size. At most 3145728 for PICTURE and 20971520 for RECORDING.
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$', description: Lowercase SHA-256 of the whole file.}
+    HelpdeskWebCodeRequest:
+      type: object
+      example: {"family_id": "aac027be-d331-40e4-8d63-52ec3b8d2f41", "access_token": "tok-access"}
+      description: The account session only; computer access cannot create a code.
+      additionalProperties: false
+      required: [family_id, access_token]
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+    HelpdeskWebSessionCreateRequest:
+      type: object
+      example: {"code": "ABCD2345"}
+      description: The code shown by the app. A malformed code is refused like a wrong one.
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 32}
+    HelpdeskWebSessionEndRequest:
+      type: object
+      example: {"helpdesk_token": "tok-helpdesk"}
+      description: The computer session to end.
+      additionalProperties: false
+      required: [helpdesk_token]
+      properties:
+        helpdesk_token: {type: string, minLength: 1, maxLength: 512}
+    HelpdeskCategory:
+      type: string
+      description: Subject area chosen by the person.
+      enum: [APP_ERROR, MAP, PRICES, ACCOUNT, PAYMENT, OTHER]
+    HelpdeskStatus:
+      type: string
+      description: State of a report (B-BR-HELP-06).
+      enum: [WAITING_SUPPORT, WAITING_USER, RESOLVED, CLOSED]
+    HelpdeskFileKind:
+      type: string
+      description: PICTURE is JPEG; RECORDING is MP4.
+      enum: [PICTURE, RECORDING]
+    HelpdeskFileState:
+      type: string
+      description: Only READY can be opened. REMOVED means retention deleted the bytes.
+      enum: [RESERVED, UPLOADED, READY, REFUSED, REMOVED]
+    HelpdeskReportSummary:
+      type: object
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}
+      description: One report as listed to its owner.
+      additionalProperties: false
+      required: [id, number, category, subject, status, unread, created_at, last_message_at,
+        last_message_author, last_message_preview]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer, format: int64, minimum: 1, description: Number that people and support quote.}
+        category:
+          $ref: '#/components/schemas/HelpdeskCategory'
+        subject: {type: string, minLength: 4, maxLength: 120}
+        status:
+          $ref: '#/components/schemas/HelpdeskStatus'
+        unread: {type: boolean, description: Support answered since the owner last read the report.}
+        created_at: {type: string, format: date-time}
+        last_message_at: {type: string, format: date-time}
+        last_message_author:
+          type: string
+          enum: [OWNER, SUPPORT]
+          description: Who wrote the last message.
+        last_message_preview:
+          type: string
+          maxLength: 120
+          description: >-
+            Start of the last message as one line of plain text, at most 120 code points, with line breaks and runs
+            of spaces collapsed. Empty when that message has no text to show.
+    HelpdeskReportPage:
+      type: object
+      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}], "next_cursor": null, "open_count": 1, "open_limit": 3}
+      description: Page of the owner's reports.
+      additionalProperties: false
+      required: [items, next_cursor, open_count, open_limit]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/HelpdeskReportSummary'
+        next_cursor: {type: [string, 'null'], maxLength: 512}
+        open_count: {type: integer, minimum: 0}
+        open_limit: {type: integer, minimum: 1}
+    HelpdeskFile:
+      type: object
+      example: {"id": "f0000000-0000-4000-8000-000000000002", "kind": "PICTURE", "state": "READY", "bytes": 524288, "width": 1080, "height": 2400, "duration_ms": 0}
+      description: One attachment. The numbers are zero while unknown. Storage addresses never appear.
+      additionalProperties: false
+      required: [id, kind, state, bytes, width, height, duration_ms]
+      properties:
+        id: {type: string, format: uuid}
+        kind:
+          $ref: '#/components/schemas/HelpdeskFileKind'
+        state:
+          $ref: '#/components/schemas/HelpdeskFileState'
+        bytes: {type: integer, format: int64, minimum: 0}
+        width: {type: integer, minimum: 0}
+        height: {type: integer, minimum: 0}
+        duration_ms: {type: integer, format: int64, minimum: 0}
+        thumbnail_url:
+          type: string
+          format: uri-reference
+          description: >-
+            Short link to a small copy of a READY picture (JPEG, longest side at most 320 px, at most 64 KiB), only in
+            the owner's answers and absent when there is none. It expires like the file link. Clients keep the picture
+            by file identifier, not by this address.
+    HelpdeskMessage:
+      type: object
+      description: One plain-text message of a report.
+      additionalProperties: false
+      required: [id, author, body, created_at, files]
+      properties:
+        id: {type: string, format: uuid}
+        author: {type: string, enum: [OWNER, SUPPORT]}
+        body: {type: string, minLength: 1, maxLength: 4000}
+        created_at: {type: string, format: date-time}
+        files:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/HelpdeskFile'
+    HelpdeskReport:
+      type: object
+      example: {"report": {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "unread": false, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}, "app_version": "3.1.99", "os_version": "Android 16", "device_model": "Example Phone", "closed_at": null, "messages": [{"id": "f0000000-0000-4000-8000-000000000002", "author": "OWNER", "body": "It stays blank after I open it.", "created_at": "2026-12-24T12:00:00Z", "files": [{"id": "f0000000-0000-4000-8000-000000000002", "kind": "PICTURE", "state": "READY", "bytes": 524288, "width": 1080, "height": 2400, "duration_ms": 0}]}]}
+      description: A report as its owner sees it, messages oldest first.
+      additionalProperties: false
+      required: [report, app_version, os_version, device_model, closed_at, messages]
+      properties:
+        report:
+          $ref: '#/components/schemas/HelpdeskReportSummary'
+        app_version: {type: string, maxLength: 40}
+        os_version: {type: string, maxLength: 40}
+        device_model: {type: string, maxLength: 80}
+        closed_at: {type: [string, 'null'], format: date-time}
+        messages:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/HelpdeskMessage'
+    HelpdeskUpload:
+      type: object
+      example: {"file_id": "f0000000-0000-4000-8000-000000000002", "state": "RESERVED", "part_bytes": 1048576, "expires_at": "2026-12-24T12:05:00Z", "parts": [{"index": 0, "length": 524288, "received": false, "url": "/v1/helpdesk/files/f0000000-0000-4000-8000-000000000002/parts/0?expires=1798113900&token=example"}]}
+      description: A reservation and the state of each of its parts (B-BR-HELP-05).
+      additionalProperties: false
+      required: [file_id, state, part_bytes, expires_at, parts]
+      properties:
+        file_id: {type: string, format: uuid}
+        state:
+          $ref: '#/components/schemas/HelpdeskFileState'
+        part_bytes: {type: integer, enum: [1048576]}
+        expires_at: {type: string, format: date-time, description: When the part addresses of this answer stop working.}
+        parts:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [index, length, received, url]
+            properties:
+              index: {type: integer, minimum: 0, maximum: 19}
+              length: {type: integer, minimum: 1, maximum: 1048576}
+              received: {type: boolean}
+              url:
+                type: [string, 'null']
+                format: uri-reference
+                maxLength: 2048
+                description: >-
+                  Capability address of the PUT on the API origin; a relative one resolves against the origin
+                  called. Null once the part is received or the file left RESERVED.
+    HelpdeskFileLink:
+      type: object
+      example: {"url": "/v1/helpdesk/content/f0000000-0000-4000-8000-000000000002?expires=1798113900&token=example", "expires_at": "2026-12-24T12:05:00Z"}
+      description: Short capability address of one processed file.
+      additionalProperties: false
+      required: [url, expires_at]
+      properties:
+        url:
+          type: string
+          format: uri-reference
+          maxLength: 2048
+          description: On the API origin, never a storage address; a relative one resolves against the origin called.
+        expires_at: {type: string, format: date-time}
+    HelpdeskWebCode:
+      type: object
+      example: {"code": "ABCD2345", "expires_at": "2026-12-24T12:10:00Z"}
+      description: Single-use code for computer access.
+      additionalProperties: false
+      required: [code, expires_at]
+      properties:
+        code: {type: string, pattern: '^[A-HJ-NP-Z2-9]{8}$'}
+        expires_at: {type: string, format: date-time}
+    HelpdeskWebSession:
+      type: object
+      example: {"helpdesk_token": "tok-helpdesk", "expires_at": "2026-12-24T13:00:00Z", "public_name": "Ana Example"}
+      description: Computer session limited to the helpdesk routes.
+      additionalProperties: false
+      required: [helpdesk_token, expires_at, public_name]
+      properties:
+        helpdesk_token: {type: string, minLength: 1, maxLength: 512}
+        expires_at: {type: string, format: date-time}
+        public_name: {type: [string, 'null'], description: 'Public name of the account, when it has one.'}
+    AdminHelpdeskSummary:
+      type: object
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}
+      description: One report in the support queue. No e-mail, key or account identifier.
+      additionalProperties: false
+      required: [id, number, category, subject, status, public_name, message_count, created_at, last_message_at,
+        last_message_author, last_message_preview]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer, format: int64, minimum: 1}
+        category:
+          $ref: '#/components/schemas/HelpdeskCategory'
+        subject: {type: string, minLength: 4, maxLength: 120}
+        status:
+          $ref: '#/components/schemas/HelpdeskStatus'
+        public_name: {type: [string, 'null'], description: 'Public name of the account, when it has one.'}
+        message_count: {type: integer, minimum: 0, maximum: 200}
+        created_at: {type: string, format: date-time}
+        last_message_at: {type: string, format: date-time}
+        last_message_author:
+          type: string
+          enum: [OWNER, SUPPORT]
+          description: Who wrote the last message.
+        last_message_preview:
+          type: string
+          maxLength: 120
+          description: >-
+            Start of the last message as one line of plain text, at most 120 code points, with line breaks and runs
+            of spaces collapsed. Empty when that message has no text to show.
+    AdminHelpdeskQueue:
+      type: object
+      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}], "next_cursor": ""}
+      description: Page of the support queue. next_cursor is empty on the last page.
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminHelpdeskSummary'
+        next_cursor: {type: string}
+    AdminHelpdeskReport:
+      type: object
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "app_version": "3.1.99", "os_version": "Android 16", "device_model": "Example Phone", "closed_at": null, "messages": [{"id": "f0000000-0000-4000-8000-000000000002", "author": "OWNER", "body": "It stays blank after I open it.", "created_at": "2026-12-24T12:00:00Z", "files": [{"id": "f0000000-0000-4000-8000-000000000002", "kind": "PICTURE", "state": "READY", "bytes": 524288, "width": 1080, "height": 2400, "duration_ms": 0}], "actor": ""}], "allowed": ["reply", "resolve", "close"]}
+      description: A report as support sees it, messages oldest first.
+      additionalProperties: false
+      required: [id, number, category, subject, status, public_name, message_count, created_at, last_message_at,
+        app_version, os_version, device_model, closed_at, messages, allowed]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer, format: int64, minimum: 1}
+        category:
+          $ref: '#/components/schemas/HelpdeskCategory'
+        subject: {type: string, minLength: 4, maxLength: 120}
+        status:
+          $ref: '#/components/schemas/HelpdeskStatus'
+        public_name: {type: [string, 'null'], description: 'Public name of the account, when it has one.'}
+        message_count: {type: integer, minimum: 0, maximum: 200}
+        created_at: {type: string, format: date-time}
+        last_message_at: {type: string, format: date-time}
+        app_version: {type: string, maxLength: 40}
+        os_version: {type: string, maxLength: 40}
+        device_model: {type: string, maxLength: 80}
+        closed_at: {type: [string, 'null'], format: date-time}
+        messages:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, author, body, created_at, files, actor]
+            properties:
+              id: {type: string, format: uuid}
+              author: {type: string, enum: [OWNER, SUPPORT]}
+              body: {type: string, minLength: 1, maxLength: 4000}
+              created_at: {type: string, format: date-time}
+              files:
+                type: array
+                maxItems: 5
+                items:
+                  $ref: '#/components/schemas/HelpdeskFile'
+              actor: {type: string, description: Administrator who wrote a support message; empty for the owner.}
+        allowed:
+          type: array
+          uniqueItems: true
+          description: Empty when the report is closed or the person only reads.
+          items: {type: string, enum: [reply, resolve, close]}
+    AdminHelpdeskReplyRequest:
+      type: object
+      example: {"reason": "Answering the report of a blank map.", "body": "Please update the app.", "resolve": false}
+      description: A support answer with its audit reason.
+      additionalProperties: false
+      required: [reason, body, resolve]
+      properties:
+        reason: {type: string, minLength: 10, maxLength: 500}
+        body: {type: string, minLength: 1, maxLength: 4000, description: Plain text shown to the owner.}
+        resolve: {type: boolean, description: Also mark the report resolved.}
+    AdminHelpdeskDecided:
+      type: object
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "status": "WAITING_USER"}
+      description: Outcome of a support command; identifiers and states only, so the replay stores no text.
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: {type: string, format: uuid}
+        status:
+          $ref: '#/components/schemas/HelpdeskStatus'
   responses:
     EnterprisePrivateError:
       description: Safe registered organization error, with no existence hint for foreign resources. Rate-limited write admission includes a positive Retry-After.
@@ -70295,3 +71722,53 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+    HelpdeskContent:
+      description: The whole processed helpdesk file.
+      headers:
+        Accept-Ranges:
+          schema: {type: string, enum: [bytes]}
+        Cache-Control:
+          schema: {type: string, enum: [no-store]}
+        Content-Disposition:
+          schema: {type: string, enum: ['inline; filename="arquivo.jpg"', 'inline; filename="gravacao.mp4"']}
+        Content-Security-Policy:
+          schema: {type: string, enum: ["default-src 'none'; sandbox"]}
+        Cross-Origin-Resource-Policy:
+          schema: {type: string, enum: [same-origin]}
+        X-Content-Type-Options:
+          schema: {type: string, enum: [nosniff]}
+      content:
+        image/jpeg:
+          schema: {type: string, format: binary}
+        video/mp4:
+          schema: {type: string, format: binary}
+    HelpdeskPartialContent:
+      description: The requested part of a processed helpdesk file.
+      headers:
+        Accept-Ranges:
+          schema: {type: string, enum: [bytes]}
+        Cache-Control:
+          schema: {type: string, enum: [no-store]}
+        Content-Disposition:
+          schema: {type: string, enum: ['inline; filename="arquivo.jpg"', 'inline; filename="gravacao.mp4"']}
+        Content-Range:
+          schema: {type: string}
+        Content-Security-Policy:
+          schema: {type: string, enum: ["default-src 'none'; sandbox"]}
+        Cross-Origin-Resource-Policy:
+          schema: {type: string, enum: [same-origin]}
+        X-Content-Type-Options:
+          schema: {type: string, enum: [nosniff]}
+      content:
+        image/jpeg:
+          schema: {type: string, format: binary}
+        video/mp4:
+          schema: {type: string, format: binary}
+    HelpdeskUnsatisfiableRange:
+      description: The requested range lies outside the helpdesk file.
+      headers:
+        Content-Range:
+          schema: {type: string}
+      content:
+        text/plain:
+          schema: {type: string}

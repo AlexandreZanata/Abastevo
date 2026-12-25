@@ -45,6 +45,7 @@ Ejercer los derechos ante el responsable es gratuito. Recibirás orientación so
 - **Datos personales asociados.** Se eliminan o anonimizan cuando corresponde, incluidos los vínculos con los aportes y los datos personales de su contenido. Es más que un bloqueo temporal de la cuenta.
 - **Fotos de comprobación.** Son evidencias temporales con acceso operativo de hasta 24 horas desde la primera recepción. Las 24 horas no son un plazo aplicable a todos los archivos de la aplicación.
 - **Abastevo Coins.** El saldo, los movimientos, las visitas, la participación y el tiempo de Premium canjeado por monedas se borran junto con la cuenta. No se pueden recuperar.
+- **Ayuda y reportes.** Los reportes, los mensajes y los adjuntos se borran junto con la cuenta. No se pueden recuperar.
 - **Historial público.** Los precios y estadísticas efectivamente anónimos pueden conservarse. Los datos de fuentes públicas o sujetos a retención legal se tratan por separado.
 - **Seguridad, documentación y obligaciones.** Se pueden conservar los registros estrictamente necesarios para prevenir fraudes, defender derechos o cumplir la ley. Se informa de su categoría, finalidad y plazo o criterio.
 - **Copias de respaldo y otros dispositivos.** La eliminación de copias restringidas sigue el ciclo de retención y recuperación, sin volver a utilizar los datos eliminados. Los archivos que exportaste y los dispositivos apagados dependen de los controles locales o del destino de la copia.

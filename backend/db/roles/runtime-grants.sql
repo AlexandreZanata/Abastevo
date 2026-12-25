@@ -162,6 +162,12 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.forum_source_checkpoints TO :"runti
 GRANT SELECT, INSERT ON TABLE public.forum_source_runs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.forum_sources TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.github_contributor_snapshots TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_files TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.helpdesk_messages TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_purge TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_reports TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.helpdesk_web_codes TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE ON TABLE public.helpdesk_web_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_challenges TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_contributors TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_idempotency TO :"runtime_role";
@@ -549,6 +555,7 @@ GRANT USAGE ON SEQUENCE public.account_key_admission_events_id_seq TO :"runtime_
 GRANT USAGE ON SEQUENCE public.admin_audit_events_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_activations_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_control_events_id_seq TO :"runtime_role";
+GRANT USAGE ON SEQUENCE public.helpdesk_report_number TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_work_orders_number_seq TO :"runtime_role";

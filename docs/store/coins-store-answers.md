@@ -7,7 +7,7 @@ the answers. The Console labels are given as the
 (read 2026-12-23). Every line comes from the code named beside it.
 
 Order: the public [terms](https://abastevo.com.br/regulamento-abastevo-coins/)
-and the [privacy policy](https://abastevo.com.br/privacidade/) 1.4 are on the
+and the [privacy policy](https://abastevo.com.br/privacidade/) 1.4 or later are on the
 site → the app version with the program is in production → these answers are
 sent → the program is turned on.
 

@@ -1400,3 +1400,16 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/helpdesk
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000302_account_recovery_profile.sql
+      - db/migrations/000450_helpdesk.sql
+    gen:
+      go:
+        package: helpdesk
+        out: db/queries/helpdesk
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

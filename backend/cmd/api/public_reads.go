@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	helpdeskhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/http"
+	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
@@ -26,10 +28,12 @@ const boardLifetime = 5 * time.Second
 
 // unseenWrite names the frequent requests that change no shared answer: a
 // counted page view, the challenge before a signed request, the renewal of a
-// session and the reads of an account export, which are POSTs.
+// session, the reads of an account export, which are POSTs, and everything
+// about help reports, which only their owner and support see.
 func unseenWrite(path string) bool {
 	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
-		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath
+		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
+		strings.HasPrefix(path, "/v1/helpdesk/")
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
@@ -91,6 +95,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		// Carriers put many people behind one address: generous on purpose.
 		"boards":   readlimit.NewBurst(20, 200, client, sharedBoardRead, now),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
+		// Five recordings of one message are a hundred parts.
+		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
 	} {
 		if refused != nil {
 			limiter.Refused = func() { refused(kind) }
@@ -115,10 +121,18 @@ func unprovenAccountRequest(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes":
+	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes",
+		"/v1/helpdesk/web-sessions":
 		return true
 	}
 	return false
+}
+
+// helpdeskTransfer selects the requests that carry or read the bytes of an
+// attachment, which prove themselves only by their address.
+func helpdeskTransfer(r *http.Request) bool {
+	return r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/v1/helpdesk/files/") ||
+		r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/helpdesk/content/")
 }
 
 // Anonymous reads share the request connections by room, so a slow or abused
@@ -189,6 +203,14 @@ func readRoom(r *http.Request) string {
 func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 	return func(r *http.Request) time.Duration {
 		path := r.URL.Path
+		switch {
+		case r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/helpdesk/files/"):
+			return helpdeskhttp.PartTimeout
+		// An attachment is streamed for as long as its reader takes.
+		case r.Method == http.MethodGet && (strings.HasPrefix(path, "/v1/helpdesk/content/") ||
+			strings.HasPrefix(path, "/v1/admin/helpdesk/files/")):
+			return helpdeskhttp.ContentDeadline(helpdeskdomain.MaxRecordingBytes)
+		}
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
 			r.Method == http.MethodPost && (path == "/v1/community/drivers/me/photo" ||

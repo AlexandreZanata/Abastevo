@@ -35,6 +35,7 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 		{"routes", 20, [][2]string{{"GET", "/v1/road-costs/trip"}, {"GET", "/v1/road-costs/freight"}}},
 		{"boards", 200, [][2]string{{"GET", "/v1/community/summary"}, {"GET", "/v1/map/assertions"}, {"GET", "/v1/community/drivers/x"}, {"GET", "/v1/forum/posts"}, {"GET", "/v1/forum/posts/x/comments"}, {"GET", "/v1/feedback/comments"}, {"GET", "/v1/contributors"}, {"GET", "/v1/observations/x/helpfulness"}}},
 		{"accounts", 100, [][2]string{{"POST", "/v1/accounts/recovery"}, {"POST", "/v1/accounts/keys/login"}, {"POST", "/v1/accounts/sessions/refresh"}, {"POST", "/v1/accounts/providers/login"}, {"POST", "/v1/accounts/email/codes"}}},
+		{"transfers", 200, [][2]string{{"PUT", "/v1/helpdesk/files/x/parts/0"}, {"GET", "/v1/helpdesk/content/x"}}},
 		{"screens", 120, [][2]string{{"GET", "/v1/stations"}, {"GET", "/v1/stations/nearby"}, {"GET", "/v1/prices/ranking"}, {"GET", "/v1/community/feed"},
 			{"GET", "/v1/community/goal"}, {"GET", "/v1/community/missions"}, {"GET", "/v1/community/drivers/monthly"}}},
 	} {

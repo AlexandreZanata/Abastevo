@@ -161,18 +161,24 @@ export function createDocument(shellHtml) {
 
 export function createWindow(initialPath) {
   const popstate = [];
-  const location = { pathname: initialPath };
+  const location = { pathname: '', search: '' };
+  const go = (url) => {
+    const [pathname, query] = url.split('?');
+    location.pathname = pathname;
+    location.search = query === undefined ? '' : `?${query}`;
+  };
+  go(initialPath);
   return {
     location,
     history: {
-      pushState: (_state, _title, url) => { location.pathname = url; },
-      replaceState: (_state, _title, url) => { location.pathname = url; },
+      pushState: (_state, _title, url) => go(url),
+      replaceState: (_state, _title, url) => go(url),
     },
     addEventListener: (type, listener) => { if (type === 'popstate') popstate.push(listener); },
     confirm: () => true,
     // Browser back/forward to an in-app path.
     popTo: (url) => {
-      location.pathname = url;
+      go(url);
       for (const listener of popstate) listener({ type: 'popstate' });
     },
   };

@@ -68,6 +68,8 @@ internal object NotificationJsonCodec {
         is AppNotificationContent.ContributionDecided -> JSONObject().put("k", "contribution")
             .put("station_name", content.stationName).put("fuel", content.fuel?.name ?: JSONObject.NULL)
             .put("validated", content.validated)
+        is AppNotificationContent.HelpdeskReply -> JSONObject().put("k", "helpdesk_reply")
+            .put("report_id", content.reportId).put("number", content.number).put("subject", content.subject)
         is AppNotificationContent.CityAverageDrop -> JSONObject().put("k", "city_drop")
             .put("municipality", content.municipality).put("state", content.stateAbbreviation)
             .put("previous_week", content.previousWeek?.toJson())
@@ -138,6 +140,9 @@ internal object NotificationJsonCodec {
             json.optString("fuel").takeIf { it.isNotBlank() && it != "null" }?.let { runCatching { FuelProduct.valueOf(it) }.getOrNull() },
             json.getBoolean("validated"),
         )
+        "helpdesk_reply" -> AppNotificationContent.HelpdeskReply(
+            json.getString("report_id"), json.getLong("number"), json.getString("subject").take(MAX_TEXT),
+        )
         "city_drop" -> {
             val drops = json.getJSONArray("drops")
             val alert = AppNotificationContent.CityAverageDrop(
@@ -201,6 +206,11 @@ internal object NotificationJsonCodec {
                 stationName = payload.getString("station_name").take(MAX_TEXT),
                 fuel = WireFuelMapper.fromWire(payload.optString("fuel")).getOrNull(),
                 validated = kind == "contribution.validated",
+            )
+            "helpdesk.reply" -> AppNotificationContent.HelpdeskReply(
+                reportId = payload.getString("report_id").also { require(UUID.matches(it)) },
+                number = payload.getLong("number").also { require(it > 0) },
+                subject = payload.getString("subject").take(MAX_TEXT),
             )
             else -> null
         }
