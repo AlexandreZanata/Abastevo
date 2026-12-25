@@ -68,24 +68,41 @@ WHERE id = @id AND status IN ('OPEN', 'IN_REVIEW')
 RETURNING id;
 
 -- Retention (P07-T05): purge long-closed cases with their audit rows.
--- Accountability retention is 12 months initially (SECURITY_PRIVACY):
--- only RESOLVED/REJECTED cases older than the cutoff go, oldest first
--- in bounded batches, audit rows before their cases.
+-- Accountability retention is 12 months initially (SECURITY_PRIVACY), counted
+-- from the closing: a closed case takes no further action, so its last action
+-- is the one that closed it. A closed case without any action counts from its
+-- opening. No case closes before it opens, so the opening date bounds both
+-- reads to moderation_cases_closed_idx.
 
 -- name: OldestClosedCase :one
-SELECT opened_at
-FROM moderation_cases
-WHERE status IN ('RESOLVED', 'REJECTED') AND opened_at < @cutoff
-ORDER BY opened_at ASC
+SELECT COALESCE(last_action.occurred_at, c.opened_at)::timestamptz AS closed_at
+FROM moderation_cases c
+CROSS JOIN LATERAL (SELECT max(a.occurred_at) AS occurred_at
+    FROM moderation_actions a WHERE a.case_id = c.id) last_action
+WHERE c.status IN ('RESOLVED', 'REJECTED') AND c.opened_at < @cutoff
+    AND COALESCE(last_action.occurred_at, c.opened_at) < @cutoff
+ORDER BY closed_at
 LIMIT 1;
 
 -- One batch: these cases, their audit rows and the cases themselves leave in
--- one transaction. A case in use by another session waits for the next run.
--- name: LockDueClosedCases :many
-SELECT id FROM moderation_cases
-WHERE status IN ('RESOLVED', 'REJECTED') AND opened_at < @cutoff
-ORDER BY opened_at, id
-LIMIT @batch
+-- one transaction. The caller continues after the last row, also when another
+-- session holds a case of the batch.
+-- name: DueClosedCases :many
+SELECT c.id, c.opened_at
+FROM moderation_cases c
+CROSS JOIN LATERAL (SELECT max(a.occurred_at) AS occurred_at
+    FROM moderation_actions a WHERE a.case_id = c.id) last_action
+WHERE c.status IN ('RESOLVED', 'REJECTED') AND c.opened_at < @cutoff
+    AND (c.opened_at, c.id) > (@after_opened_at::timestamptz, @after_id::uuid)
+    AND COALESCE(last_action.occurred_at, c.opened_at) < @cutoff
+ORDER BY c.opened_at, c.id
+LIMIT @batch;
+
+-- A case in use waits for the next run. The lock is a statement of its own
+-- because a locking read needs the right to update every table that it names,
+-- and nothing may update an audit row.
+-- name: LockCases :many
+SELECT id FROM moderation_cases WHERE id = ANY(@case_ids::uuid[])
 FOR UPDATE SKIP LOCKED;
 
 -- name: PurgeCaseActions :execrows

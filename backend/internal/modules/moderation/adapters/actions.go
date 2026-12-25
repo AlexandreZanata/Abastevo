@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	dbmoderation "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/moderation"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
@@ -133,8 +134,10 @@ func (s *Store) ListActions(ctx context.Context, caseID string) ([]domain.Action
 // audit rows go in one transaction, so neither is ever left without the
 // other; a case locked by another session waits for the next run. The
 // run reports the total plus the oldest closure observed before purging
-// (zero time when nothing was due). Only RESOLVED/REJECTED cases older
-// than the cutoff go; open and triaged cases are never touched.
+// (zero time when nothing was due). Only RESOLVED/REJECTED cases whose
+// last action, the one that closed them, is older than the cutoff go; a
+// closed case without any action counts from its opening. Open and
+// triaged cases are never touched.
 func (s *Store) PurgeClosedCases(ctx context.Context, cutoff time.Time, batch int32) (cases, actions int64, oldest time.Time, err error) {
 	q := dbmoderation.New(s.pool)
 	ts, oerr := q.OldestClosedCase(ctx, pgTime(cutoff))
@@ -142,12 +145,24 @@ func (s *Store) PurgeClosedCases(ctx context.Context, cutoff time.Time, batch in
 		return 0, 0, time.Time{}, oerr
 	}
 	oldest = ts.Time
+	// The zero cursor is before every case.
+	page := dbmoderation.DueClosedCasesParams{
+		Cutoff: pgTime(cutoff), Batch: batch,
+		AfterOpenedAt: pgtype.Timestamptz{Valid: true}, AfterID: pgtype.UUID{Valid: true},
+	}
 	for {
 		var na, nc int64
-		if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var due []dbmoderation.DueClosedCasesRow
+		if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
 			q := dbmoderation.New(tx)
-			ids, err := q.LockDueClosedCases(ctx, dbmoderation.LockDueClosedCasesParams{Cutoff: pgTime(cutoff), Batch: batch})
-			if err != nil || len(ids) == 0 {
+			if due, err = q.DueClosedCases(ctx, page); err != nil || len(due) == 0 {
+				return err
+			}
+			ids := make([]pgtype.UUID, 0, len(due))
+			for _, c := range due {
+				ids = append(ids, c.ID)
+			}
+			if ids, err = q.LockCases(ctx, ids); err != nil {
 				return err
 			}
 			if na, err = q.PurgeCaseActions(ctx, ids); err != nil {
@@ -159,8 +174,10 @@ func (s *Store) PurgeClosedCases(ctx context.Context, cutoff time.Time, batch in
 			return cases, actions, oldest, err
 		}
 		cases, actions = cases+nc, actions+na
-		if nc < int64(batch) {
+		if len(due) < int(batch) {
 			return cases, actions, oldest, nil
 		}
+		last := due[len(due)-1]
+		page.AfterOpenedAt, page.AfterID = last.OpenedAt, last.ID
 	}
 }

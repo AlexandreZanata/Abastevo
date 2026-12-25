@@ -54,7 +54,7 @@ the SHA-256 of the sanitized bytes and answers
 copy has another digest, so a new report is needed for it.
 
 B-BR-DRIVER-PHOTO-04. Reports live as long as their case: closed cases and
-their reports go after 12 months. Account deletion erases the reports the
+their reports go 12 months after the closing. Account deletion erases the reports the
 account filed and the digests of photos removed from it. Reports about its
 photos stay with the case, which holds only the photo id.
 

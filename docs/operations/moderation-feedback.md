@@ -111,6 +111,13 @@ answers are cached for 60 seconds.
   write path); past ratings and comments stay counted and
   readable until moderated or erased.
 
+## Retention of closed cases
+
+A closed case stays 12 months after the decision that closed it, also when it
+was opened long before. The daily `moderation-closed` purge then removes it with
+its audit rows. Open and triaged cases have no limit. The rule and its fallback
+are in [retention](../security/retention.md#per-category-behavior).
+
 ## Abuse limits
 
 - Report quota per reporter: 200 comment reports an hour, the write

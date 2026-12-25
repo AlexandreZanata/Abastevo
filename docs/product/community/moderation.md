@@ -56,8 +56,8 @@ implemented by this document.
   target recorded in its pilot plan (P23). Coverage, backlog and
   response time are measured aggregates (P23-T03), not promises in
   this document.
-- Closed cases purge after 12 months per SECURITY_PRIVACY; audit
-  rows go first.
+- Closed cases purge 12 months after their closing per
+  SECURITY_PRIVACY, together with their audit rows.
 
 ## Block/mute contract (defined before code, P22-T03)
 
