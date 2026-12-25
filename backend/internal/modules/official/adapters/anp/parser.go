@@ -122,7 +122,7 @@ func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error)
 	if len(sheets) == 0 {
 		return Sheet{}, fmt.Errorf("%w: %q", ErrMissingSheet, sheetHint)
 	}
-	shared := []string{}
+	shared := &stringTable{left: p.Limits.MaxUncompressedBytes}
 	for _, f := range zr.File {
 		if f.Name != "xl/sharedStrings.xml" {
 			continue
@@ -131,7 +131,7 @@ func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error)
 		if err != nil {
 			return Sheet{}, err
 		}
-		shared, err = sharedStrings(raw, p.Limits)
+		shared.texts, err = sharedStrings(raw, p.Limits)
 		if err != nil {
 			return Sheet{}, err
 		}
@@ -207,7 +207,7 @@ const minHeaderNames = 3
 // findHeader looks for the header in the first rows of a sheet. Columns are found
 // by their exact names and keep their own place, so a blank or an unknown header
 // cell moves nothing. A sheet without a header gives no columns.
-func findHeader(raw []byte, shared []string, lim Limits) (sheet stationSheet, refusal *FormError, err error) {
+func findHeader(raw []byte, shared *stringTable, lim Limits) (sheet stationSheet, refusal *FormError, err error) {
 	scanned := 0
 	err = sheetCells(raw, shared, lim.MaxHeaderScanRows+1, func(num int, cells []cell) error {
 		if scanned++; scanned > lim.MaxHeaderScanRows {
@@ -320,7 +320,7 @@ const days1904 = 1462
 // Sparse cells stay empty strings; error cells keep a marker prefix so the import
 // quarantines with cause instead of parsing "#N/A" as a value. rows counts the
 // data rows of the whole file.
-func (s stationSheet) stream(shared []string, date1904 bool, lim Limits, rows *int, yield func(Row) error) error {
+func (s stationSheet) stream(shared *stringTable, date1904 bool, lim Limits, rows *int, yield func(Row) error) error {
 	return sheetCells(s.raw, shared, lim.MaxRows+s.HeaderRow+5, func(num int, cells []cell) error {
 		if num <= s.HeaderRow {
 			return nil

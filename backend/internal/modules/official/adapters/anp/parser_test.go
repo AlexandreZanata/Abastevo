@@ -334,6 +334,40 @@ func TestSizeLimitsEnforced(t *testing.T) {
 	}
 }
 
+// A small file must not cost many times its own size: many sheets that name one
+// part, a row with more cells than a sheet can have, or one long text in every cell.
+func TestASmallFileCostsLittle(t *testing.T) {
+	data := buildXLSX(t, "DPC", nil, stationRows())
+	_, _, want := collect(t, testParser(), data, "")
+	many := editPart(t, data, "xl/workbook.xml", func(raw string) string {
+		entry := regexp.MustCompile(`<sheet [^>]*/>`).FindString(raw)
+		return strings.Replace(raw, entry, strings.Repeat(entry, 50), 1)
+	})
+	if _, _, got := collect(t, testParser(), many, ""); !reflect.DeepEqual(got, want) {
+		t.Errorf("%d rows of 50 sheets that are one part, want the %d of the part", len(got), len(want))
+	}
+	for cells, refused := range map[int]bool{16384: false, 16385: true} {
+		wide := editPart(t, data, "xl/worksheets/sheet1.xml", func(raw string) string {
+			return strings.Replace(raw, "</sheetData>", `<row r="900">`+strings.Repeat("<c/>", cells)+"</row></sheetData>", 1)
+		})
+		if _, _, err := testParser().Parse(wide, "", func(Row) error { return nil }); errors.Is(err, ErrTooLarge) != refused {
+			t.Errorf("a row with %d cells: %v", cells, err)
+		}
+	}
+	rows := map[int][]cellSpec{1: header()}
+	for r := 2; r <= 200; r++ {
+		rows[r] = line(sharedCell(0), sharedCell(0), numCell("5.1"), numCell("45658"))
+	}
+	p := testParser()
+	p.Limits.MaxUncompressedBytes = 1 << 20
+	for size, refused := range map[int]bool{100: false, 10_000: true} {
+		heavy := buildXLSX(t, "DPC", []string{strings.Repeat("x", size)}, rows)
+		if _, _, err := p.Parse(heavy, "", func(Row) error { return nil }); errors.Is(err, ErrTooLarge) != refused {
+			t.Errorf("one text of %d bytes in every row: %v", size, err)
+		}
+	}
+}
+
 func TestExcelSerialDates(t *testing.T) {
 	cases := []struct {
 		serial int

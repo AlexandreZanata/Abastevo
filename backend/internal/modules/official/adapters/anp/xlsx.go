@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -247,7 +248,10 @@ func workbookSheets(read func(string) ([]byte, error)) (sheets []sheetRef, date1
 			if !ok || name == "" {
 				return nil, false, fmt.Errorf("%w: dangling sheet reference", ErrMalformed)
 			}
-			if target != "" {
+			// Two sheets are never one part: reading it for each name would let a
+			// small file cost many times its size.
+			known := slices.ContainsFunc(sheets, func(s sheetRef) bool { return s.Target == target })
+			if target != "" && !known {
 				sheets = append(sheets, sheetRef{Name: name, Target: target})
 			}
 		}
@@ -286,6 +290,25 @@ func richText(dec *xml.Decoder, element string) (string, error) {
 	}
 }
 
+// stringTable is the shared texts of a workbook. A cell only names its text, so
+// the texts that the cells use are counted too: a long one named by many cells
+// would cost hours of reading in a file of some kilobytes.
+type stringTable struct {
+	texts []string
+	left  int64 // bytes that the cells of the file may still use
+}
+
+func (s *stringTable) at(index string) (string, error) {
+	i, err := strconv.Atoi(index)
+	if err != nil || i < 0 || i >= len(s.texts) {
+		return "", fmt.Errorf("%w: shared string %q out of range", ErrMalformed, index)
+	}
+	if s.left -= int64(len(s.texts[i])); s.left < 0 {
+		return "", fmt.Errorf("%w: text of the cells", ErrTooLarge)
+	}
+	return s.texts[i], nil
+}
+
 // sharedStrings loads the string table with count and byte caps: one text for
 // each entry, because the cells count the entries.
 func sharedStrings(raw []byte, lim Limits) ([]string, error) {
@@ -314,6 +337,9 @@ func sharedStrings(raw []byte, lim Limits) ([]string, error) {
 		}
 	}
 }
+
+// sheetColumns is how many columns a sheet can have.
+const sheetColumns = 1 << 14
 
 type cell struct {
 	col    int
@@ -344,7 +370,7 @@ func colIndex(ref string) (int, error) {
 // sheetCells streams rows of raw cells: column index to text. Formula cells
 // contribute only their cached value; cells without one stay empty. Error
 // cells are flagged so the import can quarantine with cause.
-func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, cells []cell) error) error {
+func sheetCells(raw []byte, shared *stringTable, maxRows int, yield func(num int, cells []cell) error) error {
 	if err := refuseDoctype(raw); err != nil {
 		return err
 	}
@@ -438,11 +464,12 @@ func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, ce
 								text = cached
 							}
 							if typ == "s" {
-								idx, cerr := strconv.Atoi(cached)
-								if cerr != nil || idx < 0 || idx >= len(shared) {
-									return fmt.Errorf("%w: shared string %q out of range", ErrMalformed, cached)
+								if text, err = shared.at(cached); err != nil {
+									return err
 								}
-								text = shared[idx]
+							}
+							if len(cells) == sheetColumns {
+								return fmt.Errorf("%w: cells of row %d", ErrTooLarge, num)
 							}
 							cells = append(cells, cell{col: col, text: text, isErr: isErr, number: typ == "" || typ == "n"})
 							break Cell
