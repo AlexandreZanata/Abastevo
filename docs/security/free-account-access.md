@@ -185,8 +185,9 @@ mail for the whole country every hour, and send that mail to third parties.
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
   appended. Storage keeps an HMAC digest under the cursor secret in the
-  identity rate windows, in a separate namespace per allowance, never the
-  address.
+  identity rate windows, never the address. The digest covers the allowance
+  and the UTC day, so digests of two allowances or of two days cannot be
+  matched.
 
 The iOS client opens a session only with credentials issued by the account API.
 The provider-link endpoint requires an existing account session with a recent
