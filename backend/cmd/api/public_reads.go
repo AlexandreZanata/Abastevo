@@ -97,6 +97,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
 		// Five recordings of one message are a hundred parts.
 		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
+		// A map package is downloaded in parts.
+		"maps": readlimit.NewBurst(10, 200, client, func(r *http.Request) bool { return readRoom(r) == roomMaps }, now),
 	} {
 		if refused != nil {
 			limiter.Refused = func() { refused(kind) }
@@ -144,6 +146,7 @@ const (
 	roomReference = "reference"
 	roomRoutes    = "routes"
 	roomPhotos    = "photos"
+	roomMaps      = "maps"
 )
 
 // readRooms leaves two connections that no anonymous read can hold: signed,
@@ -153,9 +156,10 @@ const (
 // is mostly spent waiting for the processor between two queries, not in the
 // database: four places for the station screens refused readers while the
 // database was half idle. Routes
-// are calculated in memory, and a driver photo waits for the storage with no
-// connection in hand, so these two are not counted.
-var readRooms = map[string]int{roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3, roomRoutes: 2, roomPhotos: 16}
+// are calculated in memory, a driver photo waits for the storage and a map
+// package for its reader, all with no connection in hand, so these three are
+// not counted.
+var readRooms = map[string]int{roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3, roomRoutes: 2, roomPhotos: 16, roomMaps: 16}
 
 // readRoomWait is how long a read queues before it is refused: longer than the
 // pause after a release or while the host is short of processor time, shorter
@@ -194,6 +198,8 @@ func readRoom(r *http.Request) string {
 		return roomCommunity
 	case strings.HasPrefix(path, "/v1/quality/"), strings.HasPrefix(path, "/v1/charging/"), strings.HasPrefix(path, "/v1/revendas/proposals/"):
 		return roomReference
+	case strings.HasPrefix(path, "/v1/map/packages/"), strings.HasPrefix(path, "/v1/map/regions/"):
+		return roomMaps
 	}
 	return ""
 }

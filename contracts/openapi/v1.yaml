@@ -6845,8 +6845,10 @@ paths:
           description: The client already holds the current manifest.
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
-          description: Map distribution is not configured.
+          description: Map distribution is not configured, or too many readers at once (request.overloaded).
   /v1/map/packages/{package_id}:
     get:
       summary: Immutable native map package with Range/ETag support.
@@ -6880,8 +6882,14 @@ paths:
               schema: {type: string, format: binary}
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The stored file is no longer the one of the signed manifest (map.package-changed).
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          description: The stored file is missing, unreadable, a link or of another size (map.package-unavailable).
         '503':
-          description: Map distribution is not configured.
+          description: Map distribution is not configured, or too many readers at once (request.overloaded).
   /v1/stations/nearby:
     get:
       summary: Nearby stations (anonymous, never stored).

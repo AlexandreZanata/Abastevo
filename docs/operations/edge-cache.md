@@ -206,6 +206,7 @@ allowance, so none of them refuses the station screens:
 | Trip and freight calculation | 2 | 20 |
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
+| Native map manifest and packages, in whole or in parts | 10 | 200 |
 
 Station detail, prices and profile have none: carriers put many people behind
 one address. Refusals are `429` with `Retry-After`. `0` disables all of them.
@@ -226,6 +227,7 @@ vote tally of a price report is one anonymous read with or without a signature.
 | reference | 3 | ranking, map assertions, quality, charging, public catalogs, shared vehicle proposals |
 | routes | 2 | trip and freight; processor only, no connection |
 | photos | 16 | driver photos; they wait for the storage without a connection |
+| maps | 16 | native map manifest and packages; they wait for their reader without a connection |
 
 A read waits up to three seconds for its place, with at most 1,024 in the queue
 of a room. Then it gets `503`
