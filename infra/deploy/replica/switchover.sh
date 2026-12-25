@@ -15,6 +15,8 @@ OLD=$1 NEW=$2
 REPLICA=${REPLICA:-/usr/local/sbin/abastevo-replica}
 # Another settings file of both servers, for a rehearsal on test copies.
 SETTINGS=${SETTINGS:-/etc/abastevo-replica.env}
+# It goes into the commands of both servers.
+[[ "$SETTINGS" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "SETTINGS must be a plain absolute path" >&2; exit 2; }
 promoted=false changed=false held_at=0
 say() { printf '%s %s\n' "$(date -u +%T)" "$*"; }
 on() { local host=$1; shift; ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=4 "$host" "set -euo pipefail; . $SETTINGS; k() { k3s kubectl -n \"\$NAMESPACE\" \"\$@\"; }; $*"; }

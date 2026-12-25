@@ -49,7 +49,9 @@ two servers for many minutes after a copy of about 800 MB. TCP kept working.
 ## Settings of each server
 
 - `/etc/abastevo-replica.env` from `replica.env.example`, and
-  `/etc/abastevo-replica.key`, the replication password, equal on both.
+  `/etc/abastevo-replica.key`, the replication password, equal on both. It has no
+  quote (`'`), backslash, space or line break, and the names of the servers have
+  only a-z, 0-9 and `_`: the tools refuse anything else before they start.
 - `/etc/abastevo-sync/`: two keys that the follower uses on the primary. In
   `authorized_keys` each line has `restrict`, `from=` the other server and one
   forced command: `ionice -c3 nice -n19 rrsync -ro <files root>`, and
