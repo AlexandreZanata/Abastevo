@@ -878,7 +878,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
-	cfg.RewardedAds = loadRewardedAds(getenv)
+	cfg.RewardedAds = loadRewardedAds(getenv, cfg.Env)
 	if cfg.ConsensusShadow, err = loadConsensusShadow(getenv); err != nil {
 		return Config{}, err
 	}
