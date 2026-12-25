@@ -49,8 +49,8 @@ export const PROBLEM = {
 };
 type Code = keyof typeof PROBLEM;
 const FULL: Record<string, string> = { '': 'UNKNOWN', sim: 'FULL', s: 'FULL', x: 'FULL', cheio: 'FULL', completo: 'FULL', nao: 'PARTIAL', n: 'PARTIAL', parcial: 'PARTIAL' };
-// The shape the server refuses (B-BR-EMP-831). Here it does not even leave.
-const CPF = /(?:^|[^0-9A-Za-z])(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})(?![0-9A-Za-z])/;
+// The shape the server refuses (B-BR-017, B-BR-EMP-831). Here it does not even leave.
+const CPF = /(?:^|[^0-9A-Za-z])(?:\d{9}-?\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})(?![0-9A-Za-z])/;
 const LIQUIDS: Record<string, string> = { ...PRODUCTS, 'arla 32': 'ARLA_32', arla32: 'ARLA_32', arla: 'ARLA_32' };
 
 export interface Entry { line: number; title: string; facts: string[]; problems: string[]; doubt: boolean; body: Record<string, unknown> | null }

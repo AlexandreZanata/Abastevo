@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { compile, uuid } from './support.mjs';
 const { load, cleanup } = compile(); process.on('exit', cleanup);
@@ -27,6 +28,14 @@ test('what the sheet does not say clearly is a problem of its line, never a gues
   const [note, supplier, company] = read(HEAD + 'A;03/11/2025;;Diesel S10;1;1;;;;motorista 000.000.001-91\nA;04/11/2025;;Diesel S10;1;1;;;Posto 00000000191;\nA;05/11/2025;;Diesel S10;1;1;;;Posto 00.000.000/0001-91;');
   assert.match(note.problems.join(), /observação tem um número com o formato de CPF/); assert.match(supplier.problems.join(), /fornecedor tem um número com o formato de CPF/);
   assert.deepEqual([note.body, supplier.body, company.problems], [null, null, []]);
+});
+test('B-BR-017: the note and the supplier are refused for the CPF shapes that the server refuses, and for no other number', () => {
+  const examples = fs.readFileSync(new URL('../../contracts/testdata/privacy/cpf-shape-v1.psv', import.meta.url), 'utf8').trim().split('\n').slice(1).map(row => row.split('|'));
+  assert.ok(examples.length >= 25);
+  for (const [text, without, why] of examples) {
+    const rows = read(HEAD + `A;03/11/2025;;Diesel S10;1;1;;;;${text}\nA;04/11/2025;;Diesel S10;1;1;;;${text};`);
+    assert.deepEqual(rows.map(r => /formato de CPF/.test(r.problems.join())), [text !== without, text !== without], why);
+  }
 });
 test('the model reads back clean, a pilot has no plate, and an unknown column never travels', () => {
   for (const pilot of [false, true]) { const [row] = read(model(pilot), pilot); assert.deepEqual(row.problems, []); assert.equal(model(pilot).includes('ABC1D23'), !pilot); }
