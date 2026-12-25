@@ -95,6 +95,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		// Carriers put many people behind one address: generous on purpose.
 		"boards":   readlimit.NewBurst(20, 200, client, sharedBoardRead, now),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
+		// A page view sends one and does not wait for the answer.
+		"counts": readlimit.NewBurst(10, 100, client, websiteCount, now),
 		// Five recordings of one message are a hundred parts.
 		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
 	} {
@@ -126,6 +128,11 @@ func unprovenAccountRequest(r *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// websiteCount selects the anonymous event of a page of the site.
+func websiteCount(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == "/v1/usage/web"
 }
 
 // helpdeskTransfer selects the requests that carry or read the bytes of an

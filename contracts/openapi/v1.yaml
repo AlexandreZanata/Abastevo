@@ -14238,6 +14238,8 @@ paths:
         '204': {description: Accepted or opted out.}
         '400': {description: Invalid category or payload.}
         '403': {description: Invalid origin.}
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/admin/owner-overview:
     get:
       tags: [admin]
