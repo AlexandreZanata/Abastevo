@@ -20,7 +20,8 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
 - **ADM-01** Configuration: `ANPFUEL_ADMIN_KEY_SHA256` = lowercase hex SHA-256
   of the full key string (64 chars). Optional `ANPFUEL_ADMIN_KEY_SHA256_NEXT`
   for rotation. A malformed value fails API startup. When neither is set, no
-  `/v1/admin/*` route is registered (404 for every admin path).
+  `/v1/admin/*` route is registered (404 for every admin path). The same holds
+  outside development without the networks of ADM-08.
 - **ADM-02** The raw key never exists on the server: not in env, files, DB,
   logs, metrics, errors or audit. `ops admin keygen` prints the key and its hash
   once to stdout and writes nothing to disk.
@@ -56,8 +57,11 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
 - **ADM-07** Rotation: a session is valid only while its `key_fingerprint`
   matches a currently configured hash. Removing a hash invalidates its sessions
   on the next request. `POST /v1/admin/sessions/revoke-all` revokes every session.
-- **ADM-08** Optional network fence `ANPFUEL_ADMIN_ALLOWED_CIDRS`: when set,
-  admin requests from other client IPs get `404`.
+- **ADM-08** Network fence `ANPFUEL_ADMIN_ALLOWED_CIDRS`: admin requests from
+  other client IPs get `404`. Outside development an empty list closes the
+  panel: every admin path answers `404`, the rest of the API keeps running and
+  one error line at start (`admin.networks-missing`) names the variable. A panel
+  open to every network states it: `0.0.0.0/0,::/0`.
 - **ADM-09** Every admin response: `Cache-Control: no-store`,
   `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`. Admin
   request bodies are limited to 16 KiB and decoded with unknown fields rejected.

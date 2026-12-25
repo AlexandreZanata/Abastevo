@@ -312,8 +312,9 @@ type Config struct {
 	// AdminKeyHashes are the accepted lowercase SHA-256 digests (current
 	// plus optional rotation value). Empty keeps the admin routes unmounted.
 	// AdminOrigin must exactly match the browser Origin for non-GET admin
-	// requests. AdminAllowedCIDRs is the optional network fence. None of
-	// these values is a raw key and none is logged.
+	// requests. AdminAllowedCIDRs is the network fence; empty keeps the admin
+	// routes unmounted outside development. None of these values is a raw key
+	// and none is logged.
 	AdminKeyHashes    []string
 	AdminOrigin       string
 	AdminAllowedCIDRs []netip.Prefix

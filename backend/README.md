@@ -231,7 +231,8 @@ unsafe combinations; staging and production require an explicit DSN.
   default 0 = intake closed, 1–2000 = 2000, at most 3840; same value on every
   replica; [intake limits](../docs/security/retention.md#photo-intake-limits)),
   `ANPFUEL_TRAINING_TERMS_DIGEST`.
-- Admin API (`/v1/admin/*` mounts only with key hash and origin):
+- Admin API (`/v1/admin/*` mounts only with key hash and origin and, outside
+  development, with the allowed networks):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),
   `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`. Optional second
   factor, off while unset: `ANPFUEL_ADMIN_TOTP_KEY`

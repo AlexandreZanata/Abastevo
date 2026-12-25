@@ -15,11 +15,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// registerAdminRoutes mounts the administrative surface only when at least
-// one key hash is configured. The trusted-proxy resolver is reused through a
-// narrow closure so the admin module never imports identity adapters.
+// adminNetworksMissing reports a panel that has a key and stays closed: outside
+// development the networks that may reach it have to be stated (B-BR-ADM-08).
+func adminNetworksMissing(cfg config.Config) bool {
+	return len(cfg.AdminKeyHashes) > 0 && cfg.Env != config.EnvDevelopment && len(cfg.AdminAllowedCIDRs) == 0
+}
+
+// newAdminHandler composes the administrative surface only when at least one
+// key hash is configured and its networks are known. The trusted-proxy resolver
+// is reused through a narrow closure so the admin module never imports identity
+// adapters.
 func newAdminHandler(cfg config.Config, pool *pgxpool.Pool, trusted []netip.Prefix) (*adminhttp.Handler, bool) {
-	if len(cfg.AdminKeyHashes) == 0 {
+	if len(cfg.AdminKeyHashes) == 0 || adminNetworksMissing(cfg) {
 		return nil, false
 	}
 	keys := make([]admindomain.ConfiguredKey, 0, len(cfg.AdminKeyHashes))

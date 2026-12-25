@@ -14,7 +14,7 @@ func TestAdminSecondFactorNeedsItsKey(t *testing.T) {
 		key []byte
 		on  bool
 	}{{nil, false}, {make([]byte, 32), true}} {
-		handler, ok := newAdminHandler(config.Config{AdminKeyHashes: []string{strings.Repeat("ab", 32)}, AdminTOTPKey: tc.key}, nil, nil)
+		handler, ok := newAdminHandler(config.Config{Env: config.EnvDevelopment, AdminKeyHashes: []string{strings.Repeat("ab", 32)}, AdminTOTPKey: tc.key}, nil, nil)
 		if !ok {
 			t.Fatal("admin surface not composed")
 		}

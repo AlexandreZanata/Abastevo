@@ -53,8 +53,9 @@ npm test
 `make quick-verify` runs these when `admin-web/` changes; `release-staging`
 copies `dist/` into the landing bundle's `admin/` directory. The API mounts the
 admin routes only when `ANPFUEL_ADMIN_KEY_SHA256` and `ANPFUEL_ADMIN_ORIGIN`
-are set (optional network fence: `ANPFUEL_ADMIN_ALLOWED_CIDRS`); the raw key
-comes from `ops admin keygen` and never enters Git.
+are set and, outside development, also the networks that may reach it
+(`ANPFUEL_ADMIN_ALLOWED_CIDRS`); the raw key comes from `ops admin keygen` and
+never enters Git.
 
 ## Rules
 
