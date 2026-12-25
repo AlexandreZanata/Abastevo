@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
  * address changes on every read. They leave with the other helpdesk data of the account
  * ([HelpdeskDrafts.forget]). Two are fetched at a time; a tile that waits and leaves the screen gives
  * up its turn, and a copy already on its way arrives and is kept. A failure only leaves the neutral
- * tile.
+ * tile; only an answer that the file has none is remembered.
  */
 @Singleton
 class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGateway) {
@@ -37,13 +37,17 @@ class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGatewa
 
     /** The copy of [file], fetched now if needed. Call it only for a tile on the screen or about to be. */
     suspend fun of(file: HelpdeskFile): ByteArray? {
+        // Taken before any waiting: a fetch still in line when everything is dropped must not run.
+        val since = current()
         find(file.id)?.let { return it.bytes }
         val address = file.thumbnailUrl ?: return null
         return lockOf(file.id).withLock {
             // A second tile of the same file takes what the first one brought, without waiting for a turn.
             val found = find(file.id)
             if (found != null) found.bytes
-            else turns.withPermit { withContext(NonCancellable) { fetch(file.id, address) } }
+            else turns.withPermit {
+                if (since != current()) null else withContext(NonCancellable) { fetch(file.id, address, since) }
+            }
         }
     }
 
@@ -54,12 +58,12 @@ class HelpdeskThumbnails @Inject constructor(private val gateway: HelpdeskGatewa
         running.clear()
     }
 
-    private suspend fun fetch(id: String, address: String): ByteArray? {
-        val since = current()
+    private suspend fun fetch(id: String, address: String, since: Int): ByteArray? {
         val bytes = try {
             gateway.thumbnail(address)
         } catch (error: HelpdeskException) {
-            // A link that ran out or a connection that dropped is asked again with the next address.
+            // Only an answer about the file is kept. A busy server, storage that is down, no
+            // connection or a link that ran out: the tile asks again when it returns or is read anew.
             if (error.error != HelpdeskError.NOT_FOUND && error.error != HelpdeskError.INVALID) return null
             null
         }

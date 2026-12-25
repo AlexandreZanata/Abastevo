@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">Rien n\'est envoyé avant que vous l\'ayez regardé et touché Envoyer.</string>
     <string name="helpdesk_record_start">Commencer à filmer</string>
     <string name="helpdesk_sent_along">Envoyé avec : %1$s.</string>
+    <string name="helpdesk_error_offline_read">Pas de connexion. Réessayez.</string>
+    <string name="helpdesk_step_progress">Étape %1$d sur %2$d : %3$s</string>
+    <string name="helpdesk_unsent">Ce signalement a été fermé avant l\'envoi. Copiez votre texte si vous en avez encore besoin.</string>
+    <string name="helpdesk_unsent_files">Fichiers non envoyés : %1$d</string>
 </resources>

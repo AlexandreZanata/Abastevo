@@ -50,6 +50,8 @@ class Server:
         self.small = b''
         self.thumbs, self.held, self.broken = [], [], set()
         self.hold = False
+        # Parts kept waiting, as on a connection that stopped.
+        self.hold_parts, self.stuck = False, []
         self.fail_reads = False
         # Files whose address no longer answers.
         self.refused = set()
@@ -165,6 +167,8 @@ class Server:
             assert request.headers['content-type'] == 'application/octet-stream'
             item, index = self.files[part[1]], int(part[2])
             assert parse_qs(url.query)['token'] == [item['cap']]
+            if self.hold_parts:
+                return self.stuck.append(route)
             self.puts.append((item['id'], index))
             if self.fail_part and self.fail_part[:2] == (item['kind'], index):
                 status = self.fail_part[2]
@@ -187,7 +191,7 @@ class Server:
             account = str(uuid.uuid5(uuid.NAMESPACE_URL, 'ana'))
             return route.fulfill(json=dict(
                 account=dict(account_id=account, public_alias='alias', status='active', public_name='Ana Exemplo'),
-                session=dict(SESSION, account_id=account, access_expires_at=LATER, refresh_token='unused',
+                session=dict(SESSION, account_id=account, access_expires_at=self.expires, refresh_token='unused',
                              absolute_expires_at=LATER)))
         if url.path == '/v1/pauta/logout':
             assert body == SESSION and request.headers['origin'] == ORIGIN
@@ -247,7 +251,9 @@ class Server:
             return route.fulfill(status=201, json=self.report(self.reports[self.creations[body['client_token']]]))
         match = re.fullmatch(r'/v1/helpdesk/reports/([^/]+)/(read|messages|close)', url.path)
         if match:
-            item = self.reports[match[1]]
+            item = self.reports.get(match[1])
+            if item is None:
+                return refuse(404, 'helpdesk.not-found')
             if match[2] == 'messages':
                 assert set(body) == {'client_token', 'body', 'file_ids'} and item['status'] != 'CLOSED'
                 fail, self.fail_message = self.fail_message, None
@@ -343,7 +349,7 @@ def fits(page, widths=(320, 360, 390, 768, 1440)):
                 && !e.matches('input, textarea, .ch-sr, .ch-subject strong, .ch-preview, .ch-name, .ch-flag span')
                 && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className)""")
         assert not wide, (width, wide)
-        small = page.evaluate("""() => [...document.querySelectorAll('.ch :is(button, input, textarea)')]
+        small = page.evaluate("""() => [...document.querySelectorAll('.ch :is(button, input, textarea, a)')]
             .filter(e => e.offsetParent).map(e => [e.id || e.textContent, e.getBoundingClientRect()])
             .filter(([, box]) => box.height < 44 || box.width < 44).map(([name, box]) => [name, box.width, box.height])""")
         assert not small, (width, small)
@@ -442,6 +448,11 @@ def run(browser, folder):
     at('#code').press('Enter')
     expect(at('#page-status')).to_contain_text('já usado ou vencido')
     assert server.calls[-1][1] == {'code': 'ZZZZ9999'}
+    # The reason stays inside the card, off its borders.
+    page.set_viewport_size(dict(width=390, height=900))
+    card, note = at('.ch-signin').bounding_box(), at('#page-status').bounding_box()
+    assert note['x'] - card['x'] >= 12 and card['x'] + card['width'] - note['x'] - note['width'] >= 12, (card, note)
+    page.set_viewport_size(dict(width=1100, height=900))
 
     code = server.code('Ana Exemplo')
     at('#code').fill(f' {code[:4].lower()} {code[4:].lower()} ')
@@ -729,13 +740,6 @@ def run(browser, folder):
     expect(at('.ch-attached li')).to_have_count(1)
     back('report')
 
-    def sign_in_with_key():
-        if at('#key-form').is_hidden():
-            at('#key-toggle').click()
-        at('#key').fill(' '.join(KEY[i:i + 4] for i in range(0, 32, 4)))
-        at('#key').press('Enter')
-        expect(at('#member-name')).to_have_text('Ana Exemplo')
-
     def sign_in_with_code(name):
         at('#code').fill(server.code(name))
         at('#code').press('Enter')
@@ -790,13 +794,13 @@ def run(browser, folder):
     at('#logout').click()
 
     # The key says who came back: the same account finds its text, a code does not.
-    sign_in_with_key()
+    sign_in_with_key(page)
     with page.expect_response('**/pauta/logout'):
         write_and_expire()
     # The refused sign-out changes nothing about what the person was told.
     page.wait_for_timeout(500)
     expect(at('#page-status')).to_contain_text('fica nesta página')
-    sign_in_with_key()
+    sign_in_with_key(page)
     at('#new').click()
     expect(at('#subject')).to_have_value('Rascunho guardado')
     expect(at('#category [data-category=MAP]')).to_have_attribute('aria-pressed', 'true')
@@ -818,7 +822,7 @@ def run(browser, folder):
     assert server.ended.count('code') == ended + 1
 
     # The account key, and leaving the page.
-    sign_in_with_key()
+    sign_in_with_key(page)
     expect(at('#key')).to_have_value('')
     expect(at('#reports li')).to_have_count(2)
     with page.expect_request('**/pauta/logout'):
@@ -840,6 +844,14 @@ def run(browser, folder):
     expect(page.locator('h1')).to_be_visible()
     expect(page.locator('#auth')).to_be_hidden()
     context.close()
+
+
+def sign_in_with_key(page):
+    if page.locator('#key-form').is_hidden():
+        page.locator('#key-toggle').click()
+    page.locator('#key').fill(' '.join(KEY[i:i + 4] for i in range(0, 32, 4)))
+    page.locator('#key').press('Enter')
+    expect(page.locator('#member-name')).to_have_text('Ana Exemplo')
 
 
 def signed_in(browser, server, query='', clock=False):
@@ -914,6 +926,9 @@ def attaching(browser):
                             shown(page, row.nth(index).locator('button'))
                     else:
                         shown(page, row.last.locator('button'))
+                    expect(at(f'#{form}-files')).to_be_disabled()
+                    row.first.locator('button').click()
+                    expect(at(f'#{form}-files')).to_be_enabled()
                 except AssertionError as error:
                     raise AssertionError(f'{where}: {error}') from error
                 assert not errors, (where, errors)
@@ -933,6 +948,84 @@ def attaching(browser):
     shown(page, at('#create-status'))
     assert not errors, errors
     context.close()
+
+
+def crowded(browser):
+    """A tall reply area never scrolls the card around the report: on a phone the page scrolls, side by side the pane does."""
+    clips = [dict(name=f'{i}.mp4', mimeType='video/mp4', buffer=mp4(3000)) for i in range(5)]
+    for width, height in ((360, 640), (360, 740), (961, 600), (1024, 768)):
+        server = Server()
+        server.add('O mapa fica em branco quando abro o aplicativo e procuro um posto perto de casa pela manhã',
+                   'WAITING_SUPPORT')
+        context, page, errors = signed_in(browser, server)
+        page.set_viewport_size(dict(width=width, height=height))
+        at = page.locator
+        at('#reports button').click()
+        at('#reply').fill('Com anexos.')
+        at('#reply-files').set_input_files(files=clips)
+        expect(at('#reply-file-list li')).to_have_count(5)
+        # The answer is lost, the text is corrected: the refusal is the longest message there is.
+        server.fail_message = 'lose'
+        at('#reply-form button[type=submit]').click()
+        expect(at('#reply-status')).to_have_attribute('data-error', '')
+        at('#reply').fill('Com anexos, corrigido.')
+        at('#reply-form button[type=submit]').click()
+        expect(at('#reply-status')).to_contain_text('os anexos vão outra vez')
+        shown(page, at('#reply-status'))
+        assert page.evaluate("document.querySelector('.ch-app').scrollTop") == 0, (width, height)
+        assert at('#thread').bounding_box()['height'] >= 150, (width, height)
+        # Scrolling the page, as a person can, brings the way out back. Side by side there is no way back.
+        ways = (at('#report-view [data-back]'), at('#logout')) if width < 960 else (at('#logout'),)
+        for target in ways:
+            target.evaluate("e => scrollBy({ top: e.getBoundingClientRect().top - innerHeight / 2, behavior: 'instant' })")
+            shown(page, target)
+        assert not errors, errors
+        context.close()
+
+
+def resumed(browser):
+    """A send cut by the end of the session does not read as still going when the same account is back."""
+    def ahead(seconds):
+        return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + seconds))
+
+    for form in ('create', 'reply'):
+        server = Server()
+        server.expires = ahead(3600)
+        server.add('Uma conversa', 'WAITING_SUPPORT')
+        context, page, errors = signed_in(browser, server, clock=True)
+        at = page.locator
+        at('#logout').click()
+        # The session ends before the 45 seconds that a part may take.
+        server.expires = ahead(40)
+        sign_in_with_key(page)
+        opener = '#new' if form == 'create' else '#reports button'
+        at(opener).click()
+        if form == 'create':
+            at('#category [data-category=MAP]').click()
+            at('#subject').fill('Envio interrompido')
+            at('#body').fill('Texto')
+        else:
+            at('#reply').fill('Texto')
+        at(f'#{form}-files').set_input_files(files=[dict(name='a.mp4', mimeType='video/mp4', buffer=mp4(3000))])
+        expect(at(f'#{form}-file-list li')).to_have_count(1)
+        server.hold_parts = True
+        at(f'#{form}-form button[type=submit]').click()
+        until(page, lambda: server.stuck)
+        expect(at(f'#{form}-status')).to_contain_text('Enviando')
+        page.clock.run_for(41_000)
+        expect(at('#auth')).to_be_visible()
+        for route in server.stuck:
+            route.abort()
+        server.hold_parts, server.expires = False, ahead(3600)
+        sign_in_with_key(page)
+        at(opener).click()
+        expect(at(f'#{form}-file-list li')).to_have_count(1)
+        expect(at(f'#{form}-status')).to_be_empty()
+        expect(at(f'#{form}-file-list .ch-note')).to_be_empty()
+        at(f'#{form}-form button[type=submit]').click()
+        expect(at('#reply-status')).to_have_text('Chamado aberto.' if form == 'create' else 'Mensagem enviada.')
+        assert not errors, errors
+        context.close()
 
 
 def playing(browser):
@@ -1191,6 +1284,19 @@ def refreshing(browser):
     reads = server.reads()
     tick(200)
     assert server.reads() == reads
+    at('#report-refresh').click()
+    until(page, lambda: server.reads() == reads + 1)
+    expect(at('#reply-status')).to_contain_text('Copie o seu texto')
+    expect(at('#reply')).to_have_value('Ainda escrevendo')
+    expect(at('#reply-file-list li')).to_have_count(1)
+    page.locator('#report-view [data-back]').click()
+    at('#reports button', has_text='Outro assunto').click()
+    expect(at('.ch-message')).to_have_count(1)
+    expect(at('#reply')).to_have_value('')
+    page.locator('#report-view [data-back]').click()
+    at('#reports button', has_text='Mapa em branco').click()
+    expect(at('#reply')).to_have_value('Ainda escrevendo')
+    expect(at('#reply-status')).to_contain_text('Copie o seu texto')
 
     # A session the server refuses ends as anywhere else.
     page.locator('#report-view [data-back]').click()
@@ -1205,13 +1311,151 @@ def refreshing(browser):
     context.close()
 
 
+def drafting(browser):
+    """Each report keeps its own unsent answer while the page is open."""
+    server = Server()
+    first = server.add('Primeiro assunto', 'WAITING_USER')
+    server.add('Segundo assunto', 'WAITING_USER')
+    context, page, errors = signed_in(browser, server)
+    at = page.locator
+
+    def go(subject):
+        at('#reports button', has_text=subject).click()
+        expect(at('#report-title')).to_have_text(subject)
+
+    def send():
+        at('#reply-form button[type=submit]').click()
+
+    go('Primeiro assunto')
+    at('#reply').fill('Resposta do primeiro')
+    at('#reply-files').set_input_files(files=[dict(name='um.mp4', mimeType='video/mp4', buffer=mp4(3000))])
+    expect(at('#reply-file-list li')).to_have_count(1)
+    go('Segundo assunto')
+    expect(at('#reply')).to_have_value('')
+    expect(at('#reply-file-list li')).to_have_count(0)
+    at('#reply').fill('Resposta do segundo')
+    go('Primeiro assunto')
+    expect(at('#reply')).to_have_value('Resposta do primeiro')
+    expect(at('#reply-file-list li')).to_have_count(1)
+
+    # An answer lost on one report, another sent meanwhile: the retry is still the same send.
+    server.fail_message = 'lose'
+    send()
+    expect(at('#reply-status')).to_have_attribute('data-error', '')
+    go('Segundo assunto')
+    expect(at('#reply')).to_have_value('Resposta do segundo')
+    send()
+    expect(at('#reply-status')).to_have_text('Mensagem enviada.')
+    go('Primeiro assunto')
+    expect(at('#reply')).to_have_value('Resposta do primeiro')
+    expect(at('#reply-file-list li')).to_have_count(1)
+    send()
+    expect(at('#reply-status')).to_have_text('Mensagem enviada.')
+    tokens = [body['client_token'] for path, body in server.calls if path.endswith(first + '/messages')]
+    assert len(tokens) == 2 and tokens[0] == tokens[1], tokens
+    assert [m['body'] for m in server.reports[first]['messages']].count('Resposta do primeiro') == 1
+    go('Segundo assunto')
+    go('Primeiro assunto')
+    expect(at('#reply')).to_have_value('')
+
+    # Signing out gives the drafts up.
+    at('#reply').fill('Não deve ficar')
+    go('Segundo assunto')
+    at('#logout').click()
+    at('#code').fill(server.code('Ana Exemplo'))
+    at('#code').press('Enter')
+    go('Primeiro assunto')
+    expect(at('#reply')).to_have_value('')
+    assert not errors, errors
+    context.close()
+
+
+def vanished(browser):
+    """A report the server no longer has is said so once and not asked for again."""
+    server = Server()
+    server.expires = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3600))
+    report = server.add('Vai sumir', 'WAITING_SUPPORT')
+    context, page, errors = signed_in(browser, server, clock=True)
+    at = page.locator
+    at('#reports button').click()
+    at('#reply').fill('Texto guardado')
+    del server.reports[report]
+    reads = server.reads()
+    page.clock.run_for(31_000)
+    until(page, lambda: server.reads() > reads)
+    expect(at('#reply-status')).to_contain_text('Não encontramos')
+    expect(at('#reply')).to_have_value('Texto guardado')
+    reads = server.reads()
+    for _ in range(4):
+        page.clock.run_for(130_000)
+        page.wait_for_timeout(250)
+    assert server.reads() == reads, server.reads() - reads
+    assert not errors, errors
+    context.close()
+
+
+def narrow(browser):
+    """One thing at a time: the confirmation has its own room, and a short conversation starts under its header."""
+    server = Server()
+    server.add('Já encerrado', 'CLOSED')
+    report = server.add('Conversa longa', 'WAITING_USER')
+    for index in range(12):
+        server.say(report, f'Detalhe {index}: ' + 'o mapa continua em branco. ' * 4)
+    context, page, errors = signed_in(browser, server)
+    at = page.locator
+    for width, height in ((390, 844), (360, 740), (900, 800)):
+        page.set_viewport_size(dict(width=width, height=height))
+        at('#reports button', has_text='Conversa longa').click()
+        at('#close').click()
+        for button in ('#close-yes', '#close-no'):
+            at(button).evaluate("e => e.scrollIntoView({ block: 'center', behavior: 'instant' })")
+            shown(page, at(button))
+        at('#close-no').click()
+        expect(at('#close-confirm')).to_be_hidden()
+        at('#report-view [data-back]').click()
+        at('#reports button', has_text='Já encerrado').click()
+        expect(at('#report-title')).to_have_text('Já encerrado')
+        gap = page.evaluate("""() => { const box = s => document.querySelector(s).getBoundingClientRect();
+            return box('#thread').top - Math.max(box('#report-view .ch-title').bottom, box('#report-refresh').bottom); }""")
+        assert gap < 16, (width, gap)
+        at('#report-view [data-back]').click()
+    assert not errors, errors
+    context.close()
+
+
+def offering(browser):
+    """The empty pane and the list offer only what the server allows."""
+    server = Server()
+    server.off = True
+    context, page, errors = signed_in(browser, server)
+    at = page.locator
+    expect(at('#retry')).to_be_visible()
+    expect(at('.ch-empty')).to_be_visible()
+    expect(at('#new-hint')).to_be_hidden()
+    # The button stands off the lines around it.
+    retry, reason, pane = (at(s).bounding_box() for s in ('#retry', '#list-status', '#list-view'))
+    assert retry['y'] - reason['y'] - reason['height'] >= 8, (retry, reason)
+    assert retry['x'] - pane['x'] >= 12 and pane['y'] + pane['height'] - retry['y'] - retry['height'] >= 8, (retry, pane)
+    server.off = False
+    at('#retry').click()
+    expect(at('#new-hint')).to_be_visible()
+    for subject in ('Um', 'Dois', 'Três'):
+        server.add(subject, 'WAITING_USER')
+    at('#refresh').click()
+    expect(at('#open-count')).to_contain_text('3 de 3')
+    expect(at('.ch-empty')).to_be_visible()
+    expect(at('#new-hint')).to_be_hidden()
+    assert not errors, errors
+    context.close()
+
+
 if __name__ == '__main__':
     with sync_playwright() as engine, tempfile.TemporaryDirectory() as temporary:
         browser = engine.chromium.launch(executable_path=os.environ.get('CHROME_BIN'), headless=True)
         run(browser, pathlib.Path(temporary))
         pictures(browser)
         refreshing(browser)
-        for check in (attaching, playing, limit, answered):
+        for check in (attaching, crowded, resumed, playing, limit, answered, drafting, vanished, narrow, offering):
             check(browser)
         browser.close()
     print('Problem report browser checks passed (simulated API, all requests intercepted).')

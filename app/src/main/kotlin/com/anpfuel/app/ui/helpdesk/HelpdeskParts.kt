@@ -40,12 +40,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.theme.AbastevoSpacing
@@ -71,6 +76,13 @@ object HelpdeskTargets {
     /** The draft of a report that does not exist yet; replies use the report identifier. */
     const val NEW = "new"
 }
+
+/** From this text size on, what shares a line at the normal size gets a line of its own. */
+private const val LARGE_TEXT = 1.3f
+
+@Composable
+@ReadOnlyComposable
+internal fun largeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT
 
 /** The title of a top bar, on one line also with large text. */
 @Composable
@@ -165,16 +177,18 @@ internal fun HelpdeskNumberedStep(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = MaterialTheme.colorScheme.primary
+    val mark = markSize(28)
     Row(
         Modifier.fillMaxWidth().drawBehind {
             if (!last) {
-                val x = if (layoutDirection == LayoutDirection.Ltr) 14.dp.toPx() else size.width - 14.dp.toPx()
-                drawLine(ink, Offset(x, 28.dp.toPx()), Offset(x, size.height), 2.dp.toPx())
+                val middle = mark.toPx() / 2
+                val x = if (layoutDirection == LayoutDirection.Ltr) middle else size.width - middle
+                drawLine(ink, Offset(x, mark.toPx()), Offset(x, size.height), 2.dp.toPx())
             }
         },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(ink), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(mark).clip(CircleShape).background(ink), contentAlignment = Alignment.Center) {
             Text("$number", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimary)
         }
         Column(
@@ -186,6 +200,11 @@ internal fun HelpdeskNumberedStep(
         }
     }
 }
+
+/** A circle that holds a digit: [normal] dp, and as much larger as the text is. */
+@Composable
+@ReadOnlyComposable
+private fun markSize(normal: Int): Dp = with(LocalDensity.current) { maxOf(normal.dp, normal.sp.toDp()) }
 
 /** Under review, answered, and the end of a report (B-BR-HELP-06). */
 internal fun protocolStep(status: HelpdeskStatus): Int = when (status) {
@@ -201,20 +220,39 @@ internal fun protocolStepTexts(status: HelpdeskStatus): List<Int> = listOf(
     if (status == HelpdeskStatus.CLOSED) R.string.helpdesk_status_closed else R.string.helpdesk_status_resolved,
 )
 
-/** The step bar of a protocol; with [dots] each step also has its mark. */
+/**
+ * The step bar of a protocol; with [dots] each step also has its mark. A screen reader hears only the
+ * step reached, and nothing when [spoken] is false because the status is already written beside it.
+ */
 @Composable
-internal fun HelpdeskStepBar(status: HelpdeskStatus, modifier: Modifier = Modifier, dots: Boolean = false) {
+internal fun HelpdeskStepBar(
+    status: HelpdeskStatus,
+    modifier: Modifier = Modifier,
+    dots: Boolean = false,
+    spoken: Boolean = true,
+) {
     val ink = MaterialTheme.colorScheme.primary
     val paper = MaterialTheme.colorScheme.surface
     val outline = MaterialTheme.colorScheme.outline
     val current = protocolStep(status)
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs)) {
-        protocolStepTexts(status).forEachIndexed { index, name ->
+    val names = protocolStepTexts(status)
+    val reachedStep = stringResource(
+        R.string.helpdesk_step_progress,
+        current + 1,
+        names.size,
+        stringResource(names[current]),
+    )
+    val mark = markSize(24)
+    Row(
+        modifier.fillMaxWidth().clearAndSetSemantics { if (spoken) contentDescription = reachedStep },
+        horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs),
+    ) {
+        names.forEachIndexed { index, name ->
             val reached = index <= current
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (dots) {
                     Box(
-                        Modifier.padding(bottom = 4.dp).size(24.dp).clip(CircleShape)
+                        Modifier.padding(bottom = 4.dp).size(mark).clip(CircleShape)
                             .background(if (reached) ink else paper)
                             .border(1.5.dp, ink, CircleShape),
                         contentAlignment = Alignment.Center,
@@ -306,12 +344,16 @@ private fun patterned(millis: Long, skeleton: String, locale: Locale): String =
 internal fun clockText(millis: Long, locale: Locale): String =
     java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).format(Date(millis))
 
-/** The hour for today, the day before that. */
-internal fun inboxTimeText(millis: Long, locale: Locale, now: Long = System.currentTimeMillis()): String = when {
-    sameDay(millis, now) -> clockText(millis, locale)
-    sameYear(millis, now) -> patterned(millis, "dMMM", locale)
-    else -> patterned(millis, "dMMMy", locale)
+/** The date an inbox row writes, in figures so that it leaves the line to the subject; null for today. */
+internal fun inboxDateSkeleton(millis: Long, now: Long): String? = when {
+    sameDay(millis, now) -> null
+    sameYear(millis, now) -> "ddMM"
+    else -> "ddMMyy"
 }
+
+/** The hour for today, the day before that. */
+internal fun inboxTimeText(millis: Long, locale: Locale, now: Long = System.currentTimeMillis()): String =
+    inboxDateSkeleton(millis, now)?.let { patterned(millis, it, locale) } ?: clockText(millis, locale)
 
 /** Day and hour of a protocol entry. */
 internal fun stampText(millis: Long, locale: Locale, now: Long = System.currentTimeMillis()): String =
@@ -384,23 +426,26 @@ internal fun errorText(error: HelpdeskError): Int = when (error) {
     HelpdeskError.TOO_LARGE -> R.string.helpdesk_error_too_large
     HelpdeskError.RATE_LIMITED -> R.string.helpdesk_error_rate_limited
     HelpdeskError.STORAGE_FULL -> R.string.helpdesk_error_storage_full
-    HelpdeskError.OFFLINE -> R.string.helpdesk_error_offline
+    HelpdeskError.OFFLINE -> R.string.helpdesk_error_offline_read
     HelpdeskError.LINK_EXPIRED, HelpdeskError.UNAVAILABLE, HelpdeskError.INVALID -> R.string.helpdesk_error_unavailable
 }
 
 @Composable
-internal fun problemText(problem: DraftProblem): String = stringResource(
-    when (problem) {
-        is DraftProblem.Rejected -> when (problem.reason) {
-            HelpdeskRefusal.UNREADABLE -> R.string.helpdesk_refused_unreadable
-            HelpdeskRefusal.NOT_SUPPORTED -> R.string.helpdesk_refused_not_supported
-            HelpdeskRefusal.TOO_LARGE -> R.string.helpdesk_refused_too_large
-            HelpdeskRefusal.TOO_LONG -> R.string.helpdesk_refused_too_long
-        }
-        DraftProblem.FileRefused -> R.string.helpdesk_server_refused
-        DraftProblem.StillProcessing -> R.string.helpdesk_still_processing
-        DraftProblem.TooManyFiles -> R.string.helpdesk_too_many_files
-        DraftProblem.FilesExpired -> R.string.helpdesk_files_expired
-        is DraftProblem.Server -> errorText(problem.error)
-    },
-)
+internal fun problemText(problem: DraftProblem): String = stringResource(problemTextId(problem))
+
+@StringRes
+internal fun problemTextId(problem: DraftProblem): Int = when (problem) {
+    is DraftProblem.Rejected -> when (problem.reason) {
+        HelpdeskRefusal.UNREADABLE -> R.string.helpdesk_refused_unreadable
+        HelpdeskRefusal.NOT_SUPPORTED -> R.string.helpdesk_refused_not_supported
+        HelpdeskRefusal.TOO_LARGE -> R.string.helpdesk_refused_too_large
+        HelpdeskRefusal.TOO_LONG -> R.string.helpdesk_refused_too_long
+    }
+    DraftProblem.FileRefused -> R.string.helpdesk_server_refused
+    DraftProblem.StillProcessing -> R.string.helpdesk_still_processing
+    DraftProblem.TooManyFiles -> R.string.helpdesk_too_many_files
+    DraftProblem.FilesExpired -> R.string.helpdesk_files_expired
+    // Only a send has something written to reassure about.
+    is DraftProblem.Server ->
+        if (problem.error == HelpdeskError.OFFLINE) R.string.helpdesk_error_offline else errorText(problem.error)
+}

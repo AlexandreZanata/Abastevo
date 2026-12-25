@@ -1,12 +1,16 @@
 package com.anpfuel.app.ui.helpdesk
 
+import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.domain.helpdesk.HelpdeskAuthor
+import com.anpfuel.domain.helpdesk.HelpdeskError
 import com.anpfuel.domain.helpdesk.HelpdeskMessage
 import com.anpfuel.domain.helpdesk.HelpdeskStatus
 import java.util.Calendar
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** What the two views derive from the same report. */
@@ -67,6 +71,52 @@ class HelpdeskPresentationTest {
         assertEquals(R.string.helpdesk_timeline_opened, timelineText(0, HelpdeskAuthor.OWNER))
         assertEquals(R.string.helpdesk_timeline_you, timelineText(2, HelpdeskAuthor.OWNER))
         assertEquals(R.string.helpdesk_timeline_support, timelineText(1, HelpdeskAuthor.SUPPORT))
+    }
+
+    @Test
+    fun `the inbox writes the hour of today and otherwise a date in figures`() {
+        val now = at(24, 12)
+        assertNull(inboxDateSkeleton(at(24, 1), now))
+        assertEquals("ddMM", inboxDateSkeleton(at(22, 9), now))
+        val lastYear = Calendar.getInstance().apply {
+            clear()
+            set(2025, Calendar.NOVEMBER, 4, 9, 0)
+        }.timeInMillis
+        assertEquals("ddMMyy", inboxDateSkeleton(lastYear, now))
+    }
+
+    @Test
+    fun `only a send says that what was written is kept when there is no connection`() {
+        assertEquals(R.string.helpdesk_error_offline_read, errorText(HelpdeskError.OFFLINE))
+        assertEquals(R.string.helpdesk_error_offline, problemTextId(DraftProblem.Server(HelpdeskError.OFFLINE)))
+        assertEquals(
+            errorText(HelpdeskError.RATE_LIMITED),
+            problemTextId(DraftProblem.Server(HelpdeskError.RATE_LIMITED)),
+        )
+    }
+
+    @Test
+    fun `a reply that the end of its report caught is offered to be copied`() {
+        val written = HelpdeskDraftState(body = "Still there")
+        assertTrue(written.unsentOn(closed = true))
+        assertFalse(written.unsentOn(closed = false))
+        assertFalse(written.copy(sending = true).unsentOn(closed = true))
+        assertFalse(HelpdeskDraftState(body = "  ").unsentOn(closed = true))
+    }
+
+    @Test
+    fun `a composer at the bottom takes under half, and leaves some of the form with the keyboard open`() {
+        assertEquals(270f, composerCap(600.dp).value, 0.01f)
+        assertEquals(248.dp, composerCap(400.dp))
+        assertEquals(154.dp, composerCap(250.dp))
+        assertEquals(304.dp, composerCap(400.dp, largeText = true))
+    }
+
+    @Test
+    fun `in a small room the composer takes what the field needs before what is above it`() {
+        assertEquals(152.dp, composerCap(200.dp))
+        assertEquals(100.dp, composerCap(100.dp))
+        assertEquals(63.dp, composerCap(63.dp, largeText = true))
     }
 
     @Test

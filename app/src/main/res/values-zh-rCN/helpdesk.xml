@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">在你观看并点按“发送”之前不会发送任何内容。</string>
     <string name="helpdesk_record_start">开始录制</string>
     <string name="helpdesk_sent_along">一并发送：%1$s。</string>
+    <string name="helpdesk_error_offline_read">无网络连接，请重试。</string>
+    <string name="helpdesk_step_progress">第 %1$d 步，共 %2$d 步：%3$s</string>
+    <string name="helpdesk_unsent">此工单在发送前已关闭。如仍需要，请复制你的文字。</string>
+    <string name="helpdesk_unsent_files">未发送的文件：%1$d</string>
 </resources>

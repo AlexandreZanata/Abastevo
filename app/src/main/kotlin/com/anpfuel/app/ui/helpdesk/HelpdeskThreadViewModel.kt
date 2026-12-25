@@ -38,6 +38,11 @@ data class HelpdeskThreadState(
     val viewing: HelpdeskViewing? = null,
     /** Counts the replies sent from here, so that the screen can go to the newest one. */
     val sent: Int = 0,
+    /**
+     * The person is answering: they asked to, or the reply held something. It stays so while the text is
+     * cleared to be written again, until a reply is sent.
+     */
+    val answering: Boolean = false,
 ) {
     val closed: Boolean get() = report?.summary?.status == HelpdeskStatus.CLOSED
 
@@ -75,7 +80,10 @@ class HelpdeskThreadViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { drafts.keepForCurrentAccount() }
+        viewModelScope.launch { composer.draft.collect { if (it.hasContent) answer() } }
     }
+
+    fun answer() = _state.update { it.copy(answering = true) }
 
     fun refresh() {
         loading?.cancel()
@@ -160,7 +168,7 @@ class HelpdeskThreadViewModel @Inject constructor(
                 composer.sent()
                 loading?.cancel()
                 show(report)
-                _state.update { it.copy(sent = it.sent + 1) }
+                _state.update { it.copy(sent = it.sent + 1, answering = false) }
             } catch (error: HelpdeskException) {
                 // A draft dropped meanwhile has no file and no message to report about.
                 if (drafts.round == round) composer.failed(error)

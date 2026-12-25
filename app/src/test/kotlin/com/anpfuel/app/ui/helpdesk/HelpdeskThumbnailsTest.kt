@@ -95,6 +95,44 @@ class HelpdeskThumbnailsTest {
     }
 
     @Test
+    fun `only an answer about the file is kept, any other failure is asked again`() = runTest {
+        val passing = listOf(
+            HelpdeskError.LINK_EXPIRED, HelpdeskError.OFFLINE, HelpdeskError.UNAVAILABLE, HelpdeskError.RATE_LIMITED,
+        )
+        for (error in passing) {
+            val id = error.name
+            refusal = error
+            (1..3).forEach { assertNull(thumbnails.of(file(id))) }
+            refusal = null
+
+            assertArrayEquals("/content/$id?t=2".toByteArray(), thumbnails.of(file(id, "/content/$id?t=2")))
+        }
+
+        refusal = HelpdeskError.INVALID
+        assertNull(thumbnails.of(file("odd")))
+        refusal = null
+        assertNull(thumbnails.of(file("odd", "/content/odd?t=2")))
+    }
+
+    @Test
+    fun `a fetch still waiting for its turn when everything is dropped is not made`() = runTest(StandardTestDispatcher()) {
+        held = true
+        val a = async { thumbnails.of(file("a")) }
+        val b = async { thumbnails.of(file("b")) }
+        val waiting = async { thumbnails.of(file("c")) }
+        runCurrent()
+
+        thumbnails.clear()
+        answers.getValue("/content/a?t=1").complete(byteArrayOf(1))
+        answers.getValue("/content/b?t=1").complete(byteArrayOf(2))
+
+        assertNull(a.await())
+        assertNull(b.await())
+        assertNull(waiting.await())
+        assertEquals(listOf("/content/a?t=1", "/content/b?t=1"), asked)
+    }
+
+    @Test
     fun `clearing drops the copies, also one still on its way`() = runTest(StandardTestDispatcher()) {
         thumbnails.of(file("a"))
         held = true

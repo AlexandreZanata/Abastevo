@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -64,6 +67,11 @@ import kotlinx.coroutines.withContext
 
 private val TileShape = RoundedCornerShape(12.dp)
 
+/** Tiles grow with large text, up to half as much again, so that the words in them are not broken. */
+@Composable
+@ReadOnlyComposable
+private fun tileScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
 /**
  * A file of a sent message. A ready picture shows its small copy; a recording a black tile with its
  * length; anything else, or a copy that did not come, a plain tile with the kind and the size. A tap on
@@ -79,6 +87,7 @@ internal fun HelpdeskFileTile(
     caption: Boolean,
 ) {
     val ready = file.state == HelpdeskFileState.READY
+    val scale = tileScale()
     val kind = stringResource(kindText(file.kind))
     val size = if (file.bytes > 0) sizeText(file.bytes) else null
     val duration = if (file.durationMillis > 0) durationText(file.durationMillis) else null
@@ -96,7 +105,7 @@ internal fun HelpdeskFileTile(
     val open = stringResource(R.string.helpdesk_view)
     Box(
         modifier = Modifier
-            .size(width, height)
+            .size(width * scale, height * scale)
             .clip(TileShape)
             .then(if (ready) Modifier.clickable(onClickLabel = open, role = Role.Button) { onOpen(file) } else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = description }
@@ -119,10 +128,11 @@ internal fun HelpdeskFileTile(
 }
 
 /**
- * Room above a chosen file for the touch area of its cross, so that a tap in the middle of the file
- * still opens it. The tiles beside it keep the same room.
+ * Room above and after a chosen file for the touch area of its cross, which so covers little more of
+ * the file than the cross itself. The tiles beside it keep the same room above.
  */
-internal val DRAFT_TILE_LIFT = 16.dp
+internal val DRAFT_TILE_LIFT = 22.dp
+private val DRAFT_TILE_END = 18.dp
 
 /** A file chosen for the next message: its own copy, a way to take it out, and how far it got. */
 @Composable
@@ -135,6 +145,8 @@ internal fun HelpdeskDraftTile(
     height: Dp,
     caption: Boolean,
 ) {
+    val tileWidth = width * tileScale()
+    val tileHeight = height * tileScale()
     val attachment = file.attachment
     val kind = stringResource(kindText(attachment.kind))
     val size = sizeText(attachment.bytes)
@@ -149,16 +161,13 @@ internal fun HelpdeskDraftTile(
     val picture by produceState<ImageBitmap?>(null, attachment.path) {
         if (attachment.kind == HelpdeskFileKind.PICTURE) value = withContext(Dispatchers.IO) { smallBitmap(attachment.path) }
     }
-    Column(
-        modifier = Modifier.width(width),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Box(Modifier.size(width, height + DRAFT_TILE_LIFT)) {
+    // As wide as the tile, or as a word under it that is longer.
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(Modifier.size(tileWidth + DRAFT_TILE_END, tileHeight + DRAFT_TILE_LIFT)) {
             val description = listOf(kind, size, state).joinToString(" · ")
             val open = stringResource(R.string.helpdesk_view)
             Box(
-                Modifier.align(Alignment.BottomStart).size(width, height).clip(TileShape)
+                Modifier.align(Alignment.BottomStart).size(tileWidth, tileHeight).clip(TileShape)
                     .clickable(onClickLabel = open, role = Role.Button, onClick = onView)
                     .semantics(mergeDescendants = true) { contentDescription = description },
             ) {
@@ -183,12 +192,13 @@ internal fun HelpdeskDraftTile(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(min = tileWidth),
             )
         }
         if (file.state == DraftFileState.SENDING) {
             LinearProgressIndicator(
                 progress = { file.percent / 100f },
-                modifier = Modifier.width(width),
+                modifier = Modifier.width(tileWidth),
                 trackColor = Color.Transparent,
                 gapSize = 0.dp,
                 drawStopIndicator = {},
@@ -210,11 +220,12 @@ internal fun HelpdeskActionTile(
     modifier: Modifier = Modifier,
 ) {
     val ink = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+    val scale = tileScale()
     Box(
-        // Large text makes the tile taller, so that its name is not cut.
+        // Large text makes the tile taller and wider, so that its name is not cut.
         modifier = modifier
-            .width(width)
-            .heightIn(min = height)
+            .widthIn(min = width * scale)
+            .heightIn(min = height * scale)
             .clip(TileShape)
             .background(MaterialTheme.colorScheme.surface)
             .then(
@@ -327,7 +338,7 @@ private fun BoxScope.RemoveMark(enabled: Boolean, onRemove: () -> Unit) {
     ) {
         if (enabled) {
             Box(
-                Modifier.padding(top = DRAFT_TILE_LIFT + 4.dp, end = 4.dp).size(22.dp).clip(CircleShape)
+                Modifier.padding(top = DRAFT_TILE_LIFT + 4.dp, end = DRAFT_TILE_END + 4.dp).size(22.dp).clip(CircleShape)
                     .background(Color.Black)
                     .border(1.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,

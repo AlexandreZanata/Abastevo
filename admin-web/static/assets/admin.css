@@ -1464,6 +1464,22 @@
   text-align: center;
 }
 
+.hd-big {
+  display: grid;
+  justify-self: center;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: 0.4rem;
+  border: 2px solid #000;
+  border-radius: 50%;
+}
+
+.hd-big svg {
+  width: 2rem;
+  height: 2rem;
+}
+
 .hd-board:has(> .hd-detail:not([hidden])) > .hd-empty,
 [data-look="protocolo"] .hd-empty {
   display: none;
@@ -1473,9 +1489,15 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto auto minmax(14rem, 1fr) auto;
+  grid-template-rows: auto auto auto auto minmax(9rem, 1fr) auto;
   grid-template-areas: "back" "head" "state" "device" "thread" "reply";
-  min-height: 0;
+}
+
+/* While the report loads there is only the way back, and the status under it. */
+[data-look="conversa"] #helpdesk-case:not(:has(> .hd-thread)) {
+  display: block;
+  flex: none;
+  margin-bottom: 0.75rem;
 }
 
 #view-helpdesk[data-look="conversa"] .hd-back {
@@ -1936,7 +1958,7 @@
 @container helpdesk (min-width: 64rem) {
   [data-look="conversa"] #helpdesk-case {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto minmax(14rem, 1fr) auto;
+    grid-template-rows: auto auto minmax(9rem, 1fr) auto;
     grid-template-areas: "head state" "device state" "thread thread" "reply reply";
   }
 
@@ -2003,6 +2025,29 @@
   [data-look="protocolo"] .hd-since {
     grid-area: since;
     text-align: end;
+  }
+}
+
+/* Beside the queue the thread takes what is left, whatever it holds, and an
+   opened picture or recording is never taller than what shows of it: the board
+   grows to keep it readable. Where even the least does not fit, the pane
+   scrolls instead of one part covering another. A recording is wider than its
+   picture, so that the player has room for its controls. */
+@container helpdesk (min-width: 50rem) {
+  #view-helpdesk[data-look="conversa"] .hd-board:has(.hd-shot :is(img, video)) {
+    height: max(56rem, calc(100vh - 16rem));
+  }
+
+  [data-look="conversa"] .hd-thread {
+    container-type: size;
+  }
+
+  [data-look="conversa"] .hd-shot :is(img, video) {
+    max-height: max(6rem, calc(100cqb - 3rem));
+  }
+
+  [data-look="conversa"] .hd-shot video {
+    width: min(22rem, 100cqi - 6rem);
   }
 }
 

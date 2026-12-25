@@ -93,6 +93,7 @@ import com.anpfuel.domain.helpdesk.HelpdeskView
 
 /** What both forms of a report can do with it. */
 internal class ThreadActions(
+    val answer: () -> Unit,
     val editReply: (String) -> Unit,
     val send: () -> Unit,
     val close: () -> Unit,
@@ -123,6 +124,7 @@ fun HelpdeskThreadScreen(
     // Held above the two forms, so that changing the view keeps a recording to review.
     val attachments = rememberHelpdeskAttachments(viewModel.reportId, draft, viewModel.composer)
     val actions = ThreadActions(
+        answer = viewModel::answer,
         editReply = viewModel::editReply,
         send = viewModel::send,
         close = { closing = true },
@@ -229,6 +231,8 @@ private fun ConversationTopBar(
 ) {
     val report = state.report
     var menu by rememberSaveable { mutableStateOf(false) }
+    // The bar has one height: with large text only the subject fits in it, and the rest goes under it.
+    val large = largeText()
     AnpTopAppBar(
         title = {
             if (report == null) {
@@ -241,15 +245,15 @@ private fun ConversationTopBar(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val number = stringResource(R.string.helpdesk_number, report.summary.number)
-                    val status = stringResource(statusText(report.summary.status))
-                    Text(
-                        "$number · $status",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LocalAbastevoChromeColors.current.contentMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (!large) {
+                        Text(
+                            numberAndStatus(report),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = LocalAbastevoChromeColors.current.contentMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         },
@@ -279,6 +283,23 @@ private fun ConversationTopBar(
             }
         },
     )
+    if (large && report != null) {
+        val chrome = LocalAbastevoChromeColors.current
+        Surface(color = chrome.container, contentColor = chrome.contentMuted, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                numberAndStatus(report),
+                modifier = Modifier.padding(horizontal = AbastevoSpacing.screenGutter, vertical = AbastevoSpacing.xs),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun numberAndStatus(report: HelpdeskReport): String {
+    val number = stringResource(R.string.helpdesk_number, report.summary.number)
+    val status = stringResource(statusText(report.summary.status))
+    return "$number · $status"
 }
 
 /** Conversa: the messages anchored at the newest one, with the composer under them. */
@@ -306,8 +327,9 @@ internal fun Conversation(
         }
     }
 
+    val large = largeText()
     BoxWithConstraints(modifier) {
-        val composerHeight = maxOf(maxHeight - 96.dp, maxHeight * 0.5f)
+        val cap = composerCap(maxHeight, large)
         Column(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = list,
@@ -338,40 +360,57 @@ internal fun Conversation(
                 item(key = "about") { CenteredNote(aboutText(report)) }
             }
             if (!state.closed) {
+                PinnedComposer(
+                    cap = cap,
+                    above = {
+                        HelpdeskRecordingNotice(attachments)
+                        if (draft.preparing) HelpdeskPreparing()
+                        if (draft.files.isNotEmpty()) {
+                            HelpdeskDraftStrip(attachments, width = 68.dp, height = 68.dp, protocol = false)
+                        }
+                    },
+                ) {
+                    DraftProblemText(draft, actions.signIn, Modifier.padding(horizontal = AbastevoSpacing.sm))
+                    HelpdeskComposerRow(
+                        text = draft.body,
+                        placeholder = stringResource(R.string.helpdesk_reply_hint),
+                        draft = draft,
+                        attachments = attachments,
+                        sendEnabled = !draft.busy && HelpdeskRules.isBody(draft.body),
+                        onChange = actions.editReply,
+                        onSend = actions.send,
+                    )
+                }
+            } else if (draft.unsentOn(state.closed)) {
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Column(
-                            modifier = Modifier
-                                .heightIn(max = composerHeight)
-                                .verticalScroll(rememberScrollState())
-                                .padding(AbastevoSpacing.sm),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = AbastevoSpacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                if (draft.files.isNotEmpty()) {
-                                    HelpdeskDraftStrip(attachments, width = 68.dp, height = 68.dp, protocol = false)
-                                }
-                                if (draft.preparing) HelpdeskPreparing()
-                                HelpdeskRecordingNotice(attachments)
-                                DraftProblemText(draft, actions.signIn)
-                            }
-                            HelpdeskComposerRow(
-                                text = draft.body,
-                                placeholder = stringResource(R.string.helpdesk_reply_hint),
-                                draft = draft,
-                                attachments = attachments,
-                                sendEnabled = !draft.busy && HelpdeskRules.isBody(draft.body),
-                                onChange = actions.editReply,
-                                onSend = actions.send,
-                            )
-                        }
+                            Modifier.heightIn(max = cap).verticalScroll(rememberScrollState())
+                                .padding(AbastevoSpacing.md),
+                        ) { UnsentReply(draft) }
                     }
                 }
             }
+        }
+    }
+}
+
+/** What was written or chosen for a report that ended meanwhile, to be read and copied. */
+@Composable
+private fun UnsentReply(draft: HelpdeskDraftState) {
+    Column(
+        modifier = Modifier.testTag("helpdesk-unsent"),
+        verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+    ) {
+        HelpdeskErrorText(stringResource(R.string.helpdesk_unsent))
+        if (draft.body.isNotBlank()) HelpdeskCard { MessageBody(draft.body) }
+        if (draft.files.isNotEmpty()) {
+            Text(
+                stringResource(R.string.helpdesk_unsent_files, draft.files.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -469,14 +508,10 @@ internal fun Timeline(
     list: LazyListState,
     modifier: Modifier = Modifier,
 ) {
-    var tapped by rememberSaveable { mutableStateOf(false) }
     var focus by remember { mutableIntStateOf(0) }
     val field = remember { FocusRequester() }
-    // The answer is open while there is something in it or about it.
-    val replying = !state.closed && (
-        tapped || draft.body.isNotEmpty() || draft.files.isNotEmpty() || draft.busy ||
-            draft.problem != null || attachments.recordingToShow
-        )
+    // Once open the answer stays open, so that a field being rewritten does not leave under the finger.
+    val replying = !state.closed && (state.answering || draft.hasContent || attachments.recordingToShow)
     val newest = report.messages.lastOrNull()?.id
     var seen by rememberSaveable { mutableStateOf<String?>(null) }
     val wasAtEnd = rememberWasAtEnd(newest) { !list.canScrollForward }
@@ -489,7 +524,6 @@ internal fun Timeline(
     LaunchedEffect(state.sent) {
         if (state.sent != sent) {
             sent = state.sent
-            tapped = false
             list.scrollToEnd()
         }
     }
@@ -526,6 +560,9 @@ internal fun Timeline(
             if (replying) {
                 item(key = "reply") { ReplyForm(draft, attachments, actions, field) }
             }
+            if (draft.unsentOn(state.closed)) {
+                item(key = "unsent") { UnsentReply(draft) }
+            }
         }
         if (!state.closed) {
             Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
@@ -537,7 +574,7 @@ internal fun Timeline(
                         draft = draft,
                         actions = actions,
                         onAnswer = {
-                            tapped = true
+                            actions.answer()
                             focus++
                         },
                     )

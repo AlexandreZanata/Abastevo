@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderShell } from '../scripts/portal.mjs';
-import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
+import { compileApp, FakeElement, jsonResponse, settle } from './support/fake-dom.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let app;
@@ -306,6 +306,16 @@ test('an attachment is pointed at only after the audited opening, and a recordin
   assert.equal(video.getAttribute('autoplay'), null);
 });
 
+test('a picture is brought on screen again once it has a size', async () => {
+  const page = await openReport(await open({ [openPath(picture)]: link(picture) }));
+  await press(page.detail, 'Abrir imagem');
+  const image = page.detail.querySelector('img');
+  const asked = [];
+  image.scrollIntoView = (how) => asked.push(how);
+  image.dispatch('load');
+  assert.deepEqual(asked, [{ block: 'nearest' }]);
+});
+
 test('a refused opening says why, and trying again is a new operation', async () => {
   let refused = true;
   const page = await openReport(await open({ [openPath(picture)]: () => (refused ? refusal(404, 'helpdesk.not-found') : link(picture)) }));
@@ -579,9 +589,196 @@ test('without the permission the page does not open and nothing is asked for', a
   assert.deepEqual(page.reads.filter((url) => url.startsWith('/v1/admin/helpdesk/')), []);
 });
 
+test('opening a report says it is loading, and can be left before the answer', async () => {
+  let answer;
+  const page = await openReport(await open({ [DETAIL]: () => new Promise((resolve) => { answer = resolve; }) }));
+  assert.equal(page.byId('helpdesk-detail').hidden, false);
+  assert.equal(page.status(), 'Carregando…');
+  await press(page.detail, 'Voltar à fila');
+  assert.equal(page.byId('helpdesk-detail').hidden, true);
+  answer(jsonResponse(200, report));
+  await settle();
+  assert.equal(page.detail.textContent, '');
+
+  await openReport(page);
+  answer(jsonResponse(200, report));
+  await settle();
+  assert.equal(page.status(), '');
+  assert.match(page.detail.textContent, /Qual cidade/);
+  assert.equal(names(page.detail).filter((name) => name === 'Voltar à fila').length, 1);
+});
+
+test('a report that cannot be read gives the queue back with the reason', async () => {
+  const page = await openReport(await open({ [DETAIL]: () => refusal(404, 'helpdesk.not-found') }));
+  assert.equal(page.byId('helpdesk-detail').hidden, true);
+  assert.equal(page.detail.textContent, '');
+  assert.equal(page.status(), '');
+  assert.match(page.byId('helpdesk-error').textContent, /indisponível/);
+  assert.equal(FakeElement.focused, page.list.querySelector('button'));
+});
+
+test('what happens to an action of the open report is brought on screen', async () => {
+  let conflicted = false;
+  const page = await openReport(await open({
+    [openPath(picture)]: () => refusal(404, 'helpdesk.not-found'),
+    [openPath(recording)]: link(recording),
+    [REPLY]: () => (conflicted ? refusal(409, 'helpdesk.conflict') : { id: summary.id, status: 'WAITING_USER' }),
+  }));
+  const shown = [];
+  for (const name of ['helpdesk-detail-status', 'helpdesk-detail-error']) {
+    const line = page.byId(name);
+    line.scrollIntoView = (how) => {
+      assert.deepEqual(how, { block: 'nearest' });
+      shown.push(line.textContent);
+    };
+  }
+  await press(page.detail, 'Abrir imagem');
+  assert.match(shown.at(-1), /indisponível/);
+  await press(page.detail, 'Abrir gravação');
+  page.detail.querySelector('video').dispatch('error');
+  assert.match(shown.at(-1), /abra de novo/);
+  await press(page.detail, 'Enviar resposta');
+  assert.equal(shown.at(-1), 'Escreva a resposta.');
+  input(page, 'helpdesk-reason').value = 'curto';
+  await press(page.detail, 'Marcar como resolvido');
+  assert.match(shown.at(-1), /Motivo/);
+  input(page, 'helpdesk-reason').value = '';
+  await answerIt(page);
+  assert.equal(shown.at(-1), 'Resposta enviada.');
+  conflicted = true;
+  await answerIt(page);
+  assert.match(shown.at(-1), /não aceita mais esta ação/);
+});
+
+test('what was written stays when the server answers conflict', async () => {
+  let conflicted = false;
+  const page = await openReport(await open({
+    [DETAIL]: () => (conflicted ? { ...report, status: 'WAITING_USER' } : report),
+    [REPLY]: () => { conflicted = true; return refusal(409, 'helpdesk.conflict'); },
+  }));
+  input(page, 'helpdesk-reply').value = 'Uma resposta longa.';
+  input(page, 'helpdesk-reason').value = 'Atendimento por telefone';
+  await press(page.detail, 'Enviar resposta');
+  assert.equal(reportReads(page), 2);
+  assert.equal(input(page, 'helpdesk-reply').value, 'Uma resposta longa.');
+  assert.equal(input(page, 'helpdesk-reason').value, 'Atendimento por telefone');
+  assert.equal(byClass(page.detail, 'hd-state')[0].getAttribute('data-open'), 'true');
+  assert.match(page.error(), /não aceita mais esta ação/);
+});
+
+test('a conflict that arrives after another report was opened writes nothing there', async () => {
+  const other = { ...summary, id: id(8), number: 13 };
+  let answer;
+  const page = await openReport(await open({
+    'GET reports': { items: [summary, other], next_cursor: '' },
+    [`GET reports/${other.id}`]: { ...report, ...other },
+    [REPLY]: () => new Promise((resolve) => { answer = resolve; }),
+  }));
+  input(page, 'helpdesk-reply').value = 'Para o primeiro.';
+  await press(page.detail, 'Enviar resposta');
+  page.list.querySelectorAll('button')[1].click();
+  await settle();
+  answer(refusal(409, 'helpdesk.conflict'));
+  await settle();
+  assert.equal(input(page, 'helpdesk-reply').value, '');
+});
+
+// A reply held back until the test settles it, so the person can move meanwhile.
+const second = { ...summary, id: id(8), number: 13 };
+async function sending() {
+  const held = [];
+  let sent;
+  const page = await openReport(await open({
+    'GET reports': { items: [summary, second], next_cursor: '' },
+    [`GET reports/${second.id}`]: { ...report, ...second },
+    [openPath(picture)]: link(picture),
+    [DETAIL]: () => (sent === undefined ? report : { ...report, status: 'WAITING_USER', messages: [...report.messages, sent] }),
+    [REPLY]: () => new Promise((resolve, reject) => held.push({ resolve, reject })),
+  }));
+  input(page, 'helpdesk-reply').value = 'Atualize o aplicativo.';
+  page.detail.querySelector('input[type="checkbox"]').checked = true;
+  await press(page.detail, 'Enviar resposta');
+  const row = async (index) => {
+    page.list.querySelectorAll('button')[index].click();
+    await settle();
+  };
+  const answer = async (response) => {
+    if (response instanceof Response) held.shift().resolve(response);
+    else held.shift().reject(response);
+    await settle();
+  };
+  const accept = () => {
+    sent = { id: id(9), author: 'SUPPORT', actor: 'owner', body: 'Atualize o aplicativo.', created_at: at, files: [] };
+    return answer(jsonResponse(200, { id: summary.id, status: 'WAITING_USER' }));
+  };
+  const form = () => [input(page, 'helpdesk-reply').value, page.detail.querySelector('input[type="checkbox"]').checked];
+  return { page, row, answer, accept, form };
+}
+
+test('the report being answered is read again also when its row was clicked meanwhile', async () => {
+  const { page, row, accept, form } = await sending();
+  await row(0);
+  assert.deepEqual(form(), ['', false]);
+  await accept();
+  assert.equal(reportReads(page), 3);
+  assert.match(byClass(page.detail, 'hd-thread')[0].textContent, /Atualize o aplicativo\./);
+  assert.match(page.status(), /Resposta enviada/);
+  assert.equal(page.sent.length, 1);
+});
+
+test('a form written in after its row was clicked again stays, with the confirmation above it', async () => {
+  const { page, row, accept, form } = await sending();
+  await row(0);
+  input(page, 'helpdesk-reply').value = 'Outra linha.';
+  const box = input(page, 'helpdesk-reply');
+  await accept();
+  assert.equal(input(page, 'helpdesk-reply'), box, 'the field being typed in is not rebuilt');
+  assert.deepEqual(form(), ['Outra linha.', false]);
+  assert.match(page.status(), /Resposta enviada/);
+  assert.equal(page.sent.length, 1);
+});
+
+test('a box ticked or a file opened after the row was clicked again is not read away', async () => {
+  for (const use of [
+    (page) => { page.detail.querySelector('input[type="checkbox"]').checked = true; },
+    (page) => press(page.detail, 'Abrir imagem'),
+  ]) {
+    const { page, row, accept } = await sending();
+    await row(0);
+    await use(page);
+    const reads = reportReads(page);
+    await accept();
+    assert.equal(reportReads(page), reads);
+    assert.match(page.status(), /Resposta enviada/);
+  }
+});
+
+test('a failure that arrives under another report names its own', async () => {
+  for (const failure of [refusal(503, 'helpdesk.unavailable'), refusal(409, 'helpdesk.conflict'), new Error('offline')]) {
+    const { page, row, answer, form } = await sending();
+    await row(1);
+    await answer(failure);
+    assert.match(page.error(), /^Chamado #12, envio não confirmado: \S/);
+    assert.deepEqual(form(), ['', false], 'nothing of #12 is written under #13');
+    await row(0);
+    assert.deepEqual(form(), ['', false]);
+    assert.equal(page.error(), '');
+  }
+});
+
+test('a failure that arrives after going back is said on the queue', async () => {
+  const { page, answer } = await sending();
+  await press(page.detail, 'Voltar à fila');
+  await answer(refusal(503, 'helpdesk.unavailable'));
+  assert.match(page.byId('helpdesk-error').textContent, /^Chamado #12, envio não confirmado: Serviço indisponível/);
+  assert.equal(page.error(), '');
+});
+
 test('the menu has the page and the audit names what was done there', async () => {
   const html = renderShell(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8'));
   assert.match(html, /href="\/admin\/helpdesk\/"[^>]*>.*?Chamados.*?id="count-helpdesk"/s);
+  // The empty side of Conversa carries the drawn chat mark.
+  assert.match(html, /class="hd-empty"[^>]*>\s*<span class="hd-big" aria-hidden="true">\s*<svg/);
   const { auditName } = await import(pathToFileURL(path.join(app.outDir, 'audit.js')).href);
   for (const action of ['reply', 'resolve', 'close', 'file']) {
     assert.notEqual(auditName(`admin.helpdesk.${action}`), `admin.helpdesk.${action}`);
