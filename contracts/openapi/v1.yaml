@@ -7124,7 +7124,8 @@ paths:
       description: |
         Exact typed ranking over one current published ANP survey revision.
         ANP weekly observations remain separate from community prices. Coverage
-        is sampled and never a national-completeness claim. ETag and cursor
+        is sampled and never a national-completeness claim. A suspended or
+        revoked station is in neither the list nor its counts. ETag and cursor
         bind every filter and the source revision, so a revision switch
         invalidates both.
       parameters:
