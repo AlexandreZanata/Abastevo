@@ -452,13 +452,13 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	if err != nil || health.WorkspacesActive != 2 || health.MonthlyCalls != 45 {
 		t.Fatalf("unexpected ops health: %+v err=%v", health, err)
 	}
-	alerts, err := EvaluateAlerts(ctx, pool, now)
+	alerts, err := store.EvaluateAlerts(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = alerts
 	// Re-run alert evaluation -> idempotent (zero duplicates).
-	alerts2, err := EvaluateAlerts(ctx, pool, now)
+	alerts2, err := store.EvaluateAlerts(ctx)
 	if err != nil || len(alerts2) != 0 {
 		t.Fatalf("expected idempotent empty alert rerun, got %+v err=%v", alerts2, err)
 	}
@@ -662,6 +662,90 @@ func TestSuspendedWorkspaceKeepsItsAllowlist(t *testing.T) {
 	if err := store.UpdateKeyAllowlist(ctx, missing, key.ID, nil); !errors.Is(err, ErrWorkspaceNotFound) {
 		t.Fatalf("missing workspace: %v", err)
 	}
+}
+
+// UC-API-07: the 80% and 100% notices follow the plan and the period that the
+// quota uses, and each one is given once.
+func TestQuotaAlertsFollowThePlanAndPeriodInForce(t *testing.T) {
+	store, clock := keyStore(t)
+	ctx := t.Context()
+	now := *clock
+	store.Billing = testBilling(t, store.Pool, store.AuthCache, now)
+	names := map[string]string{}
+	use := func(ws string, calls int64) {
+		t.Helper()
+		keys, err := store.ListKeys(ctx, ws)
+		if err != nil || len(keys) != 1 {
+			t.Fatalf("keys=%v err=%v", keys, err)
+		}
+		entry, err := store.loadAuthEntry(ctx, keys[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store.RecordCall(ctx, entry, "stations", "2xx", calls)
+	}
+	expect := func(when string, want ...string) {
+		t.Helper()
+		events, err := store.EvaluateAlerts(ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		var got []string
+		for _, e := range events {
+			got = append(got, names[e.WorkspaceID]+" "+e.Kind)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s: got %v; want %v", when, got, want)
+		}
+	}
+	open := func(name, plan string) string {
+		t.Helper()
+		ws := keyWorkspace(t, store, plan)
+		names[ws] = name
+		if _, _, err := store.IssueKey(ctx, ws, "Uso", []string{domain.ScopeStations}, nil, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		return ws
+	}
+
+	// Opened in an earlier month, and used there too.
+	*clock = now.AddDate(0, 0, -32)
+	free := open("free", domain.PlanDeveloper)
+	pilot := open("pilot", domain.PlanDeveloper)
+	use(free, 700)
+	*clock = now
+	if err := OpsGrantPilot(ctx, store.Pool, pilot, domain.PlanBusiness, now.AddDate(0, 1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	expect("the use of a past month")
+	use(free, 799)
+	use(pilot, 119_999)
+	expect("below 80%")
+	use(free, 1)
+	use(pilot, 1)
+	expect("at 80%", "free quota_80", "pilot quota_80")
+	expect("a second run")
+	use(free, 200)
+	expect("at 100%", "free quota_100")
+
+	// A paid period counts from its own start, not from the calendar month.
+	p := newPurchase(t, store, store.Billing, now, "alerts")
+	names[p.workspace] = "paid"
+	if _, _, err := store.IssueKey(ctx, p.workspace, "Uso", []string{domain.ScopeStations}, nil, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	use(p.workspace, 900)
+	for _, fact := range []func() int{p.session, p.contract, func() int { return p.invoice(9990, billingScope) }, p.payment} {
+		if code := fact(); code != http.StatusOK {
+			t.Fatalf("status %d", code)
+		}
+	}
+	use(p.workspace, 1000)
+	expect("a paid plan with the use of a free one")
+	use(p.workspace, 19_000)
+	expect("a paid plan at 80%", "paid quota_80")
+	expect("the last run")
 }
 
 // keyStore is a store with a verifier and a clock that the test moves.

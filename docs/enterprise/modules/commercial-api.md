@@ -87,7 +87,7 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 
 ## 9. Events, notifications and integrations
 
-- **Produced:** idempotent usage threshold alerts (`quota_80`, `quota_100`), `key_expiring_14d/3d/1d`, `anp_week_published`; Prometheus bounded metrics (`commercial_api_requests_total{group,plan,class}`, `commercial_api_request_seconds_total{group,plan,class}`, `commercial_api_cache_hits_total{result}`).
+- **Produced:** idempotent usage threshold alerts (`quota_80`, `quota_100`) counted with the plan and the period that the quota uses, `key_expiring_14d/3d/1d`, `anp_week_published` (no job evaluates or sends them yet); Prometheus bounded metrics (`commercial_api_requests_total{group,plan,class}`, `commercial_api_request_seconds_total{group,plan,class}`, `commercial_api_cache_hits_total{result}`).
 - **Consumed:** Stripe signed webhook (`POST /v1/developer/billing/webhook`); ANP weekly revision publication; `enterprise_data_source_reviews` (`WITHDRAWN` stops serving).
 
 ## 10. Data, formulas and examples
