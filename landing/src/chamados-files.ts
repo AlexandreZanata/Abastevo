@@ -126,6 +126,19 @@ export async function deliver(item: Attachment, ports: Ports, progress: (text: s
   throw new Notice(PARTIAL);
 }
 
+/** True when a message was refused in a way its files can cause: an earlier
+ *  try whose answer was lost already used them, or the server deleted them
+ *  unused after a day. They then go again under new tokens. */
+export function sendAgain(error: unknown, items: Attachment[], token: () => string): boolean {
+  const code = error instanceof Failure ? error.code : '';
+  if (!items.length || (code !== 'helpdesk.conflict' && code !== 'helpdesk.not-found')) return false;
+  for (const item of items) {
+    if (item.state === 'refused') continue;
+    Object.assign(item, { state: 'waiting', token: token(), fileId: '' });
+  }
+  return true;
+}
+
 function draw(source: ImageBitmap, width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width;

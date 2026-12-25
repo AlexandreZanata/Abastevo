@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">ファイルが拒否されました。削除してもう一度送信してください。</string>
     <string name="helpdesk_still_processing">ファイルを処理中です。少し待ってからもう一度「送信」をタップしてください。</string>
     <string name="helpdesk_too_many_files">ファイル数の上限に達しました。</string>
+    <string name="helpdesk_files_expired">添付ファイルはサーバーに残っていません。「送信」をタップすると、もう一度アップロードします。</string>
     <string name="helpdesk_error_offline">接続できません。入力内容は保持されています。もう一度お試しください。</string>
     <string name="helpdesk_error_signed_out">セッションが終了しました。もう一度ログインしてください。</string>
     <string name="helpdesk_error_not_found">この問い合わせは存在しません。</string>

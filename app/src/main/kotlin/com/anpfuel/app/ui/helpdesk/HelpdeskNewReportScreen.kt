@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.components.AnpScaffold
@@ -45,6 +47,7 @@ fun HelpdeskNewReportScreen(
 ) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val opened by viewModel.opened.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resume() }
     LaunchedEffect(opened) {
         opened?.let {
             viewModel.openedHandled()

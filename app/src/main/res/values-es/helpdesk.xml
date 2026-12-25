@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">Se rechazó un archivo. Quítalo y vuelve a enviar.</string>
     <string name="helpdesk_still_processing">Los archivos aún se están procesando. Vuelve a tocar Enviar en un momento.</string>
     <string name="helpdesk_too_many_files">Has llegado al límite de archivos.</string>
+    <string name="helpdesk_files_expired">Un archivo adjunto ya no está en el servidor. Toca Enviar para subirlo de nuevo.</string>
     <string name="helpdesk_error_offline">Sin conexión. Lo que escribiste se conserva; inténtalo de nuevo.</string>
     <string name="helpdesk_error_signed_out">Tu sesión ha terminado. Inicia sesión de nuevo.</string>
     <string name="helpdesk_error_not_found">Esta incidencia ya no existe.</string>

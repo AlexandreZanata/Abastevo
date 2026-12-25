@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">Eine Datei wurde abgelehnt. Entferne sie und sende erneut.</string>
     <string name="helpdesk_still_processing">Die Dateien werden noch verarbeitet. Tippe gleich noch einmal auf Senden.</string>
     <string name="helpdesk_too_many_files">Dateilimit erreicht.</string>
+    <string name="helpdesk_files_expired">Ein Anhang liegt nicht mehr auf dem Server. Tippe auf Senden, um ihn erneut hochzuladen.</string>
     <string name="helpdesk_error_offline">Keine Verbindung. Dein Text bleibt erhalten; versuche es erneut.</string>
     <string name="helpdesk_error_signed_out">Deine Sitzung ist beendet. Melde dich erneut an.</string>
     <string name="helpdesk_error_not_found">Diese Meldung gibt es nicht mehr.</string>

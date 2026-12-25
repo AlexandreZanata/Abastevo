@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">Um arquivo foi recusado. Remova-o e envie de novo.</string>
     <string name="helpdesk_still_processing">Os arquivos ainda estão sendo processados. Toque em Enviar de novo daqui a pouco.</string>
     <string name="helpdesk_too_many_files">Limite de arquivos atingido.</string>
+    <string name="helpdesk_files_expired">Um anexo não está mais no servidor. Toque em Enviar para mandá-lo de novo.</string>
     <string name="helpdesk_error_offline">Sem conexão. O que você escreveu foi mantido; tente de novo.</string>
     <string name="helpdesk_error_signed_out">Sua sessão terminou. Entre de novo.</string>
     <string name="helpdesk_error_not_found">Este chamado não existe mais.</string>

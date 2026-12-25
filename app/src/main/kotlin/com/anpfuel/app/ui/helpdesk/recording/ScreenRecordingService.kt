@@ -2,8 +2,6 @@ package com.anpfuel.app.ui.helpdesk.recording
 
 import android.app.Activity
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -31,7 +29,8 @@ import java.io.File
 /**
  * Records the screen, without sound, into a private file for a report (B-BR-HELP-09). The system's
  * permission comes first, a notification with a stop button stays while it records, and it stops by
- * itself at the duration or size limit. Nothing leaves the device from here.
+ * itself at the duration or size limit. Nothing leaves the device from here. A recording forgotten
+ * meanwhile (sign-out, another account) is deleted instead of reported.
  */
 class ScreenRecordingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -41,6 +40,7 @@ class ScreenRecordingService : Service() {
     private var display: VirtualDisplay? = null
     private var target = ""
     private var path = ""
+    private var round = 0
     private var recording = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -58,6 +58,7 @@ class ScreenRecordingService : Service() {
     private fun start(intent: Intent) {
         target = intent.getStringExtra(EXTRA_TARGET).orEmpty()
         path = intent.getStringExtra(EXTRA_PATH).orEmpty()
+        round = ScreenRecordingState.round
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
         @Suppress("DEPRECATION")
         val grant = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
@@ -69,6 +70,8 @@ class ScreenRecordingService : Service() {
                 recordingNotification(),
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0,
             )
+            // Without a visible stop button nothing is captured.
+            check(recordingNoticeShown(this))
             val manager = getSystemService(MediaProjectionManager::class.java)
             val granted = checkNotNull(manager.getMediaProjection(resultCode, checkNotNull(grant)))
             projection = granted
@@ -77,12 +80,12 @@ class ScreenRecordingService : Service() {
             }, handler)
             record(granted)
             recording = true
-            ScreenRecordingState.set(ScreenRecordingStatus.Recording(target))
             handler.postDelayed(timeLimit, HelpdeskRules.MAX_RECORDING_MILLIS)
+            if (!ScreenRecordingState.report(round, ScreenRecordingStatus.Recording(target))) finish()
         } catch (_: Exception) {
             release()
             File(path).delete()
-            ScreenRecordingState.set(ScreenRecordingStatus.Failed(target))
+            ScreenRecordingState.report(round, ScreenRecordingStatus.Failed(target))
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         }
     }
@@ -137,14 +140,13 @@ class ScreenRecordingService : Service() {
         // Stopping before the first frame throws and leaves an unplayable file.
         val playable = runCatching { checkNotNull(recorder).stop() }.isSuccess && File(path).length() > 0
         release()
-        if (playable) {
-            ScreenRecordingState.set(ScreenRecordingStatus.Finished(target, path))
-        } else {
-            File(path).delete()
-            ScreenRecordingState.set(ScreenRecordingStatus.Failed(target))
-        }
+        val kept = ScreenRecordingState.report(
+            round,
+            if (playable) ScreenRecordingStatus.Finished(target, path) else ScreenRecordingStatus.Failed(target),
+        )
+        if (!playable || !kept) File(path).delete()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        if (playable) announce()
+        if (playable && kept) announce()
         stopSelf()
     }
 
@@ -190,12 +192,8 @@ class ScreenRecordingService : Service() {
     }
 
     private fun builder(): NotificationCompat.Builder {
-        if (Build.VERSION.SDK_INT >= 26) {
-            getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.helpdesk_record_channel), NotificationManager.IMPORTANCE_LOW),
-            )
-        }
-        return NotificationCompat.Builder(this, CHANNEL_ID).setSmallIcon(android.R.drawable.presence_video_online)
+        createRecordingChannel(this)
+        return NotificationCompat.Builder(this, RECORDING_CHANNEL_ID).setSmallIcon(android.R.drawable.presence_video_online)
     }
 
     private fun open(): PendingIntent = PendingIntent.getActivity(
@@ -210,9 +208,8 @@ class ScreenRecordingService : Service() {
         private const val EXTRA_PATH = "path"
         private const val EXTRA_RESULT_CODE = "result_code"
         private const val EXTRA_RESULT_DATA = "result_data"
-        private const val CHANNEL_ID = "helpdesk-recording"
         private const val NOTIFICATION_ID = 4203
-        private const val READY_NOTIFICATION_ID = 4204
+        const val READY_NOTIFICATION_ID = 4204
         private const val OPEN_REQUEST_CODE = 0x4844
         private const val FRAME_RATE = 30
 

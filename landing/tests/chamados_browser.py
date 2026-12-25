@@ -38,6 +38,9 @@ class Server:
         self.number = 0
         self.expired = False
         self.fail_part = None
+        self.replies = {}
+        # The next message: 'drop' never arrives, 'lose' is stored but its answer does not come back.
+        self.fail_message = None
 
     def code(self, name):
         code = ''.join(secrets.choice(ALPHABET) for _ in range(8))
@@ -83,6 +86,14 @@ class Server:
             dict(index=i, length=min(MIB, item['bytes'] - i * MIB), received=i in item['parts'],
                  url=f'/v1/helpdesk/files/{item["id"]}/parts/{i}?expires=4102444800&token={item["cap"]}'
                  if open_ and i not in item['parts'] else None) for i in range(count)])
+
+    def used(self):
+        return {f for report in self.reports.values() for message in report['messages'] for f in message['files']}
+
+    def expire_unused(self):
+        """What the server does to a file nothing used after a day."""
+        used = self.used()
+        self.files = {key: item for key, item in self.files.items() if key in used}
 
     def content(self, item):
         return b''.join(item['parts'][i] for i in sorted(item['parts']))
@@ -136,6 +147,9 @@ class Server:
                              absolute_expires_at=LATER)))
         if url.path == '/v1/pauta/logout':
             assert body == SESSION and request.headers['origin'] == ORIGIN
+            # A session the server refuses cannot end itself either.
+            if self.expired:
+                return refuse(401, 'pauta.auth-required')
             self.ended.append('key')
             return route.fulfill(status=204)
         assert 'cookie' not in request.all_headers(), url.path
@@ -168,21 +182,41 @@ class Server:
                                  'device_model', 'file_ids'}, set(body)
             uuid.UUID(body['client_token'])
             assert (body['app_version'], body['os_version'], body['device_model']) == ('', '', '')
+            fail, self.fail_message = self.fail_message, None
+            if fail == 'drop':
+                return route.abort()
             if body['client_token'] not in self.creations:
+                if any(f not in self.files for f in body['file_ids']):
+                    return refuse(404, 'helpdesk.not-found')
+                if self.used() & set(body['file_ids']):
+                    return refuse(409, 'helpdesk.conflict')
                 assert all(self.files[f]['state'] == 'READY' for f in body['file_ids'])
                 report = self.add(body['subject'], 'WAITING_SUPPORT', body['category'], body['file_ids'],
                                   body['body'], 'OWNER')
                 self.creations[body['client_token']] = report
+            if fail == 'lose':
+                return route.abort()
             return route.fulfill(status=201, json=self.report(self.reports[self.creations[body['client_token']]]))
         match = re.fullmatch(r'/v1/helpdesk/reports/([^/]+)/(read|messages|close)', url.path)
         if match:
             item = self.reports[match[1]]
             if match[2] == 'messages':
                 assert set(body) == {'client_token', 'body', 'file_ids'} and item['status'] != 'CLOSED'
-                assert all(self.files[f]['state'] == 'READY' for f in body['file_ids'])
-                item['messages'].append(dict(id=str(uuid.uuid4()), author='OWNER', body=body['body'], created_at=AT,
-                                             files=body['file_ids']))
-                item['status'] = 'WAITING_SUPPORT'
+                fail, self.fail_message = self.fail_message, None
+                if fail == 'drop':
+                    return route.abort()
+                if body['client_token'] not in self.replies:
+                    if any(f not in self.files for f in body['file_ids']):
+                        return refuse(404, 'helpdesk.not-found')
+                    if self.used() & set(body['file_ids']):
+                        return refuse(409, 'helpdesk.conflict')
+                    assert all(self.files[f]['state'] == 'READY' for f in body['file_ids'])
+                    item['messages'].append(dict(id=str(uuid.uuid4()), author='OWNER', body=body['body'],
+                                                 created_at=AT, files=body['file_ids']))
+                    item['status'] = 'WAITING_SUPPORT'
+                    self.replies[body['client_token']] = item['id']
+                if fail == 'lose':
+                    return route.abort()
                 return route.fulfill(status=201, json=self.report(item))
             assert not body
             if match[2] == 'close':
@@ -416,6 +450,44 @@ def run(browser, folder):
     expect(at('.ch-message')).to_have_count(2)
     expect(at('#reply')).to_have_value('')
 
+    def reply_with_file(text, name, size):
+        at('#reply').fill(text)
+        at('#reply-files').set_input_files(files=[dict(name=name, mimeType='video/mp4', buffer=mp4(size))])
+        expect(at('#reply-file-list li')).to_have_count(1)
+
+    def send_reply():
+        at('#reply-form button[type=submit]').click()
+
+    # A reply is stored but its answer never arrives. The corrected text cannot
+    # reuse the files: the page shows what arrived, and sends them again.
+    reply_with_file('Com anexo.', 'b.mp4', 6000)
+    server.fail_message = 'lose'
+    send_reply()
+    expect(at('#reply-status')).to_have_attribute('data-error', '')
+    at('#reply').fill('Com anexo, corrigido.')
+    send_reply()
+    expect(at('#reply-status')).to_contain_text('os anexos vão outra vez')
+    expect(at('.ch-message')).to_have_count(3)
+    expect(at('#reply')).to_have_value('Com anexo, corrigido.')
+    expect(at('#reply-file-list li')).to_have_count(1)
+    send_reply()
+    expect(at('#reply-status')).to_have_text('Mensagem enviada.')
+    expect(at('.ch-message')).to_have_count(4)
+
+    # A day later the server no longer has an unsent file.
+    reply_with_file('No dia seguinte.', 'c.mp4', 7000)
+    server.fail_message = 'drop'
+    send_reply()
+    expect(at('#reply-status')).to_have_attribute('data-error', '')
+    server.expire_unused()
+    send_reply()
+    expect(at('#reply-status')).to_contain_text('os anexos vão outra vez')
+    send_reply()
+    expect(at('#reply-status')).to_have_text('Mensagem enviada.')
+    expect(at('.ch-message')).to_have_count(5)
+    # Two of the report, and one for each of the three replies with a file.
+    expect(at('.ch-attached li')).to_have_count(5)
+
     # Closing asks first.
     at('#close').click()
     at('#close-no').click()
@@ -437,6 +509,25 @@ def run(browser, folder):
         item['status'] = 'CLOSED'
     at('#refresh').click()
     expect(at('#new')).to_be_visible()
+
+    # The same for a new report.
+    at('#new').click()
+    at('#category').select_option('MAP')
+    at('#subject').fill('Anexo vencido')
+    at('#body').fill('Texto')
+    at('#create-files').set_input_files(files=[dict(name='d.mp4', mimeType='video/mp4', buffer=mp4(8000))])
+    expect(at('#create-file-list li')).to_have_count(1)
+    server.fail_message = 'drop'
+    at('#create-form button[type=submit]').click()
+    expect(at('#create-status')).to_have_attribute('data-error', '')
+    server.expire_unused()
+    at('#create-form button[type=submit]').click()
+    expect(at('#create-status')).to_contain_text('os anexos vão outra vez')
+    expect(at('#subject')).to_have_value('Anexo vencido')
+    at('#create-form button[type=submit]').click()
+    expect(at('#report-title')).to_contain_text('Anexo vencido')
+    expect(at('.ch-attached li')).to_have_count(1)
+    at('#report-view [data-back]').click()
 
     def sign_in_with_key():
         at('#key').fill(' '.join(KEY[i:i + 4] for i in range(0, 32, 4)))
@@ -498,7 +589,10 @@ def run(browser, folder):
 
     # The key says who came back: the same account finds its text, a code does not.
     sign_in_with_key()
-    write_and_expire()
+    with page.expect_response('**/pauta/logout'):
+        write_and_expire()
+    # The refused sign-out changes nothing about what the person was told.
+    page.wait_for_timeout(500)
     expect(at('#page-status')).to_contain_text('fica nesta página')
     sign_in_with_key()
     at('#new').click()

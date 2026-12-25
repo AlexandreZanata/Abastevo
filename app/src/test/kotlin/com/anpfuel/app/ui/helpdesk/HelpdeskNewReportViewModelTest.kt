@@ -43,7 +43,7 @@ class HelpdeskNewReportViewModelTest {
             report()
         }
     }
-    private val drafts = HelpdeskDrafts(sessions, dispatcher)
+    private val drafts = HelpdeskDrafts(sessions, files, FakeRecorder(), dispatcher)
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -195,6 +195,86 @@ class HelpdeskNewReportViewModelTest {
         assertEquals(4, viewModel.draft.value.files.size)
         assertEquals(DraftProblem.Rejected(HelpdeskRefusal.TOO_LONG), viewModel.draft.value.problem)
         assertFalse(viewModel.draft.value.preparing)
+    }
+
+    @Test
+    fun `B-BR-HELP-01 what one account wrote is never sent by the account that signs in next`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.fill()
+        viewModel.composer.add(listOf("content://media/1"))
+        advanceUntilIdle()
+
+        // The person signed in as somebody else and came back to the same screen.
+        sessions.account = "account-2"
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertTrue(opened.isEmpty())
+        assertTrue(uploads.declarations.isEmpty())
+        assertEquals(HelpdeskDraftState(), viewModel.draft.value)
+        assertEquals(listOf("/private/1.jpg"), files.discarded)
+    }
+
+    @Test
+    fun `B-BR-HELP-01 an account that signs in during an upload receives neither the files nor the report`() =
+        runTest(dispatcher) {
+            coEvery { gateway.status(any()) } answers {
+                sessions.account = "account-2"
+                uploads.status(firstArg())
+            }
+            val viewModel = viewModel()
+            viewModel.fill()
+            viewModel.composer.add(listOf("content://media/1", "content://media/2"))
+            advanceUntilIdle()
+
+            viewModel.send()
+            advanceUntilIdle()
+
+            assertTrue(opened.isEmpty())
+            assertEquals(1, uploads.declarations.size)
+            assertEquals(HelpdeskDraftState(), viewModel.draft.value)
+        }
+
+    @Test
+    fun `a session that only ended keeps the draft for the same account`() = runTest(dispatcher) {
+        viewModel().fill()
+        advanceUntilIdle()
+
+        sessions.account = null
+        viewModel()
+        advanceUntilIdle()
+        sessions.account = "account-1"
+        val returned = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(HelpdeskCategory.MAP, returned.draft.value.category)
+    }
+
+    @Test
+    fun `B-BR-HELP-05 a file the server no longer keeps is uploaded again on the next send`() = runTest(dispatcher) {
+        var expired = true
+        coEvery { gateway.open(any()) } answers {
+            opened += firstArg<HelpdeskNewReport>()
+            if (expired) {
+                expired = false
+                throw HelpdeskException(HelpdeskError.NOT_FOUND)
+            }
+            report()
+        }
+        val viewModel = viewModel()
+        viewModel.fill()
+        viewModel.composer.add(listOf("content://media/1"))
+        advanceUntilIdle()
+
+        viewModel.send()
+        advanceUntilIdle()
+        assertEquals(DraftProblem.FilesExpired, viewModel.draft.value.problem)
+        assertEquals(DraftFileState.WAITING, viewModel.draft.value.files.single().state)
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertEquals(2, uploads.declarations.map { it.clientToken }.distinct().size)
+        assertEquals(report().summary.id, viewModel.opened.value)
     }
 
     @Test

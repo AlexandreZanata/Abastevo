@@ -1,6 +1,9 @@
 package com.anpfuel.app.ui.helpdesk
 
 import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.app.ui.helpdesk.recording.ScreenRecorderControl
+import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingState
+import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingStatus
 import com.anpfuel.application.port.HelpdeskAttachmentFiles
 import com.anpfuel.application.usecase.helpdesk.UploadHelpdeskAttachment
 import com.anpfuel.domain.helpdesk.HelpdeskAttachment
@@ -42,6 +45,8 @@ sealed interface DraftProblem {
     data object FileRefused : DraftProblem
     data object StillProcessing : DraftProblem
     data object TooManyFiles : DraftProblem
+    /** A file of the message is no longer on the server; the next send uploads it again. */
+    data object FilesExpired : DraftProblem
     data class Server(val error: HelpdeskError) : DraftProblem
 }
 
@@ -67,30 +72,62 @@ data class HelpdeskDraftState(
 
 /**
  * Drafts outlive their screens: a person leaves to reproduce a problem or to record it. They stay in
- * memory and are dropped when another account signs in.
+ * memory for the account that wrote them. When another account signs in on this device they are
+ * dropped, with their file copies and any screen recording; a session that only ended keeps them for
+ * the same account.
  */
 @Singleton
 class HelpdeskDrafts internal constructor(
     private val sessions: AuthSessionStore,
+    private val files: HelpdeskAttachmentFiles,
+    private val recorder: ScreenRecorderControl,
     private val io: CoroutineDispatcher,
 ) {
-    @Inject constructor(sessions: AuthSessionStore) : this(sessions, Dispatchers.IO)
+    @Inject constructor(sessions: AuthSessionStore, files: HelpdeskAttachmentFiles, recorder: ScreenRecorderControl) :
+        this(sessions, files, recorder, Dispatchers.IO)
 
     private var account: String? = null
     private val drafts = HashMap<String, MutableStateFlow<HelpdeskDraftState>>()
+
+    /** Changes each time the drafts are dropped, so that work started before can tell. */
+    @Volatile
+    var round = 0
+        private set
 
     @Synchronized
     fun of(key: String): MutableStateFlow<HelpdeskDraftState> =
         drafts.getOrPut(key) { MutableStateFlow(HelpdeskDraftState()) }
 
-    suspend fun keepForCurrentAccount() {
+    /** Drops what another account left here and returns the account signed in now, if any. */
+    suspend fun keepForCurrentAccount(): String? {
         val current = withContext(io) { sessions.load()?.accountId }
-        synchronized(this) {
-            if (current != account) {
-                if (account != null) drafts.values.forEach { it.value = HelpdeskDraftState() }
-                account = current
-            }
+        val left = synchronized(this) {
+            if (current == null || current == account) emptyList()
+            else (if (account == null) emptyList() else forget()).also { account = current }
         }
+        left.forEach { files.discard(it) }
+        return current
+    }
+
+    /** False when the drafts of [since] were dropped: nothing of them may be sent now. */
+    suspend fun unchangedSince(since: Int): Boolean {
+        keepForCurrentAccount()
+        return round == since
+    }
+
+    /**
+     * Drops every draft and screen recording, and stops a running one. Returns the file copies they
+     * held, for the caller to remove.
+     */
+    @Synchronized
+    fun forget(): List<String> {
+        round++
+        account = null
+        val held = drafts.values.flatMap { draft -> draft.value.files.map { it.attachment.path } }
+        drafts.values.forEach { it.value = HelpdeskDraftState() }
+        val recorded = ScreenRecordingState.forget()
+        recorder.end(running = recorded is ScreenRecordingStatus.Recording)
+        return if (recorded is ScreenRecordingStatus.Finished) held + recorded.path else held
     }
 }
 
@@ -156,10 +193,12 @@ class HelpdeskComposer(
 
     /**
      * Sends what the server does not have yet. Null when a refused or unfinished file stops the
-     * message, with the reason in the draft; server failures are thrown.
+     * message, with the reason in the draft, or when [owned] says that the draft is no longer this
+     * account's; server failures are thrown. [owned] is asked before each file and before the end.
      */
-    suspend fun upload(): List<String>? {
+    suspend fun upload(owned: suspend () -> Boolean): List<String>? {
         for (file in draft.value.files) {
+            if (!owned()) return null
             if (file.state == DraftFileState.SENT) continue
             if (file.state == DraftFileState.REFUSED) return stopped(DraftProblem.FileRefused)
             change(file.token) { it.copy(state = DraftFileState.SENDING) }
@@ -179,7 +218,8 @@ class HelpdeskComposer(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                return stopped(DraftProblem.Rejected(HelpdeskRefusal.UNREADABLE))
+                // Copies dropped with their draft cannot be read either; that is nobody's problem.
+                return if (owned()) stopped(DraftProblem.Rejected(HelpdeskRefusal.UNREADABLE)) else null
             }
             when (result.state) {
                 HelpdeskFileState.READY -> change(file.token) {
@@ -199,16 +239,24 @@ class HelpdeskComposer(
                 }
             }
         }
-        return draft.value.files.mapNotNull { it.fileId }
+        return if (owned()) draft.value.files.mapNotNull { it.fileId } else null
     }
 
+    /** A file the message could not use is sent again under a new name. */
     fun failed(error: HelpdeskException) {
         draft.update { state ->
-            state.copy(
-                problem = DraftProblem.Server(error.error),
-                // A file the message could not use is sent again under a new name.
-                files = if (error.error == HelpdeskError.CONFLICT) state.files.map { it.restarted() } else state.files,
-            )
+            when {
+                // The server deletes a file nothing used after a day, and then does not find it.
+                error.error == HelpdeskError.NOT_FOUND && state.files.isNotEmpty() -> state.copy(
+                    problem = DraftProblem.FilesExpired,
+                    files = state.files.map { if (it.state == DraftFileState.SENT) it.restarted() else it },
+                )
+                error.error == HelpdeskError.CONFLICT -> state.copy(
+                    problem = DraftProblem.Server(error.error),
+                    files = state.files.map { it.restarted() },
+                )
+                else -> state.copy(problem = DraftProblem.Server(error.error))
+            }
         }
     }
 

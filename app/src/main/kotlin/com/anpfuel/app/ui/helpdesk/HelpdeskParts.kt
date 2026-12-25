@@ -104,6 +104,7 @@ internal fun problemText(problem: DraftProblem): String = stringResource(
         DraftProblem.FileRefused -> R.string.helpdesk_server_refused
         DraftProblem.StillProcessing -> R.string.helpdesk_still_processing
         DraftProblem.TooManyFiles -> R.string.helpdesk_too_many_files
+        DraftProblem.FilesExpired -> R.string.helpdesk_files_expired
         is DraftProblem.Server -> errorText(problem.error)
     },
 )

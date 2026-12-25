@@ -41,16 +41,25 @@ data class HelpdeskListState(
 @HiltViewModel
 class HelpdeskViewModel @Inject constructor(
     private val gateway: HelpdeskGateway,
+    private val drafts: HelpdeskDrafts,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HelpdeskListState())
     val state: StateFlow<HelpdeskListState> = _state.asStateFlow()
     private var loading: Job? = null
     private var code: Job? = null
+    private var listedFor: String? = null
 
     fun refresh() {
         loading?.cancel()
         loading = viewModelScope.launch {
+            val account = drafts.keepForCurrentAccount()
+            if (account != listedFor) {
+                // Another account never sees this one's reports or its code for the computer.
+                code?.cancel()
+                _state.value = HelpdeskListState()
+                listedFor = account
+            }
             _state.update { it.copy(loading = it.items.isEmpty(), loadingMore = false, error = null) }
             try {
                 val page = gateway.reports(null)

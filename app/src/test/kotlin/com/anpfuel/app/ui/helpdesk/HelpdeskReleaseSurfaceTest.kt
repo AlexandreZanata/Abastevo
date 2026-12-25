@@ -43,6 +43,20 @@ class HelpdeskReleaseSurfaceTest {
     }
 
     @Test
+    fun `B-BR-HELP-10 the app removes what an earlier run left as soon as it starts`() {
+        val application = File("src/main/kotlin/com/anpfuel/app/AnpFuelApplication.kt").readText()
+        assertTrue("helpdeskFiles.removeLeftovers()" in application.substringAfter("override fun onCreate()"))
+    }
+
+    @Test
+    fun `the screen and the service both refuse to record without a visible stop button`() {
+        for (file in listOf("HelpdeskAttachmentsSection.kt", "recording/ScreenRecordingService.kt")) {
+            val source = File("src/main/kotlin/com/anpfuel/app/ui/helpdesk/$file").readText()
+            assertTrue("recordingNoticeShown(" in source, file)
+        }
+    }
+
+    @Test
     fun `attachments need no storage or media permission`() {
         val permissions = elements("src/main/AndroidManifest.xml", "uses-permission").map { it.getAttribute("android:name") }
         assertTrue(permissions.none { "STORAGE" in it || "READ_MEDIA" in it })

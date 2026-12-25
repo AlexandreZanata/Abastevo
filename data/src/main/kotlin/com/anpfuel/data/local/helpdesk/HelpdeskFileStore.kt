@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Helpdesk files of this device, all under the cache directory, which the system never backs up.
- * Copies left behind by an unfinished report are removed after a day.
+ * Copies left behind by an unfinished report are removed when the app starts again, and after a day
+ * at the latest while it keeps running.
  */
 @Singleton
 class HelpdeskFileStore @Inject constructor(
@@ -39,6 +40,14 @@ class HelpdeskFileStore @Inject constructor(
 ) : HelpdeskAttachmentFiles {
 
     private val root: File get() = File(context.cacheDir, DIRECTORY)
+
+    /**
+     * Removes what an earlier run of the app left. Drafts, recordings and viewed files are only
+     * remembered in memory, so at start nothing points at them. Only for the start of the app.
+     */
+    fun removeLeftovers() {
+        root.deleteRecursively()
+    }
 
     /** [prepareRecording] accepts only files made here. */
     override fun newRecording(): String = File(directory(), "screen-${UUID.randomUUID()}.mp4").path

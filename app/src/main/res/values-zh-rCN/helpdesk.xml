@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">有文件被拒绝。请移除后重新发送。</string>
     <string name="helpdesk_still_processing">文件仍在处理中。请稍后再次点按“发送”。</string>
     <string name="helpdesk_too_many_files">已达到文件数量上限。</string>
+    <string name="helpdesk_files_expired">有附件已不在服务器上。点按“发送”重新上传。</string>
     <string name="helpdesk_error_offline">无法连接。已保留你输入的内容，请重试。</string>
     <string name="helpdesk_error_signed_out">会话已结束，请重新登录。</string>
     <string name="helpdesk_error_not_found">此工单已不存在。</string>

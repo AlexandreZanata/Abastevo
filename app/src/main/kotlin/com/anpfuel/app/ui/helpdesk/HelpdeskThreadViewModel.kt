@@ -48,7 +48,7 @@ class HelpdeskThreadViewModel @Inject constructor(
     private val gateway: HelpdeskGateway,
     private val files: HelpdeskAttachmentFiles,
     uploader: UploadHelpdeskAttachment,
-    drafts: HelpdeskDrafts,
+    private val drafts: HelpdeskDrafts,
 ) : ViewModel() {
 
     val reportId: String = checkNotNull(savedState[Routes.HELPDESK_REPORT_ARG])
@@ -62,6 +62,9 @@ class HelpdeskThreadViewModel @Inject constructor(
     private var loading: Job? = null
     private var viewer: Job? = null
 
+    /** The account the report on screen was read for; no other one sees it. */
+    private var shownTo: String? = null
+
     init {
         viewModelScope.launch { drafts.keepForCurrentAccount() }
     }
@@ -69,11 +72,14 @@ class HelpdeskThreadViewModel @Inject constructor(
     fun refresh() {
         loading?.cancel()
         loading = viewModelScope.launch {
+            val account = drafts.keepForCurrentAccount()
+            if (account != shownTo) takeDown()
+            shownTo = account
             _state.update { it.copy(loading = it.report == null, error = null) }
             try {
                 show(gateway.read(reportId))
             } catch (failure: HelpdeskException) {
-                _state.update { it.copy(loading = false, error = failure.error) }
+                refused(failure.error)
             }
         }
     }
@@ -85,10 +91,15 @@ class HelpdeskThreadViewModel @Inject constructor(
     fun send() {
         val current = composer.draft.value
         if (_state.value.report == null || _state.value.closed || current.busy || !HelpdeskRules.isBody(current.body)) return
+        val round = drafts.round
         composer.draft.update { it.copy(sending = true, problem = null) }
         viewModelScope.launch {
             try {
-                val fileIds = composer.upload() ?: return@launch
+                val fileIds = composer.upload { drafts.unchangedSince(round) }
+                if (fileIds == null) {
+                    if (drafts.round != round) refresh()
+                    return@launch
+                }
                 val state = composer.draft.value
                 val body = HelpdeskRules.cleanBody(state.body)
                 val prepared = state.tokenFor(listOf(body) + fileIds)
@@ -98,9 +109,10 @@ class HelpdeskThreadViewModel @Inject constructor(
                 loading?.cancel()
                 show(report)
             } catch (error: HelpdeskException) {
-                composer.failed(error)
-                // A report closed meanwhile has to show as closed.
-                if (error.error == HelpdeskError.CONFLICT) refresh()
+                // A draft dropped meanwhile has no file and no message to report about.
+                if (drafts.round == round) composer.failed(error)
+                // A report closed or gone meanwhile, or a session that ended, has to show as such.
+                if (error.error in RELOADS) refresh()
             } finally {
                 composer.settle()
             }
@@ -116,7 +128,7 @@ class HelpdeskThreadViewModel @Inject constructor(
                 loading?.cancel()
                 show(report)
             } catch (failure: HelpdeskException) {
-                _state.update { it.copy(error = failure.error) }
+                refused(failure.error)
             } finally {
                 _state.update { it.copy(closing = false) }
             }
@@ -148,5 +160,19 @@ class HelpdeskThreadViewModel @Inject constructor(
 
     private fun show(report: HelpdeskReport) {
         _state.update { it.copy(loading = false, report = report, error = null) }
+    }
+
+    private fun refused(error: HelpdeskError) {
+        if (error == HelpdeskError.SIGNED_OUT || error == HelpdeskError.NOT_FOUND) takeDown()
+        _state.update { it.copy(loading = false, error = error) }
+    }
+
+    private fun takeDown() {
+        dismissViewer()
+        _state.update { it.copy(report = null) }
+    }
+
+    private companion object {
+        val RELOADS = setOf(HelpdeskError.CONFLICT, HelpdeskError.NOT_FOUND, HelpdeskError.SIGNED_OUT)
     }
 }

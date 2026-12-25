@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">Файл отклонён. Уберите его и отправьте снова.</string>
     <string name="helpdesk_still_processing">Файлы ещё обрабатываются. Нажмите «Отправить» чуть позже.</string>
     <string name="helpdesk_too_many_files">Достигнут лимит файлов.</string>
+    <string name="helpdesk_files_expired">Вложения больше нет на сервере. Нажмите «Отправить», чтобы загрузить его снова.</string>
     <string name="helpdesk_error_offline">Нет соединения. Ваш текст сохранён, попробуйте ещё раз.</string>
     <string name="helpdesk_error_signed_out">Сеанс завершён. Войдите снова.</string>
     <string name="helpdesk_error_not_found">Этого обращения больше нет.</string>

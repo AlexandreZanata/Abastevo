@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">Un fichier a été refusé. Retirez-le et renvoyez.</string>
     <string name="helpdesk_still_processing">Les fichiers sont encore en cours de traitement. Touchez à nouveau Envoyer dans un instant.</string>
     <string name="helpdesk_too_many_files">Limite de fichiers atteinte.</string>
+    <string name="helpdesk_files_expired">Une pièce jointe n\'est plus sur le serveur. Touchez Envoyer pour la renvoyer.</string>
     <string name="helpdesk_error_offline">Pas de connexion. Votre texte est conservé ; réessayez.</string>
     <string name="helpdesk_error_signed_out">Votre session a pris fin. Reconnectez-vous.</string>
     <string name="helpdesk_error_not_found">Ce signalement n\'existe plus.</string>

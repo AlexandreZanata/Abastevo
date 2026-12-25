@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.helpdesk
 
+import com.anpfuel.app.ui.helpdesk.recording.ScreenRecorderControl
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.port.HelpdeskAttachmentFiles
 import com.anpfuel.domain.helpdesk.HelpdeskAttachment
@@ -42,6 +43,7 @@ internal fun serverFile(id: String, state: HelpdeskFileState = HelpdeskFileState
 internal class FakeFiles : HelpdeskAttachmentFiles {
     val discarded = mutableListOf<String>()
     var refusal: HelpdeskRefusal? = null
+    var cleared = 0
 
     private fun attachment(path: String, kind: HelpdeskFileKind) =
         HelpdeskAttachment(path, kind, bytes = 100, sha256 = path.hashCode().toString(), width = 10, height = 10, durationMillis = 0)
@@ -66,7 +68,18 @@ internal class FakeFiles : HelpdeskAttachmentFiles {
         discarded += path
     }
 
-    override suspend fun clear() = Unit
+    override suspend fun clear() {
+        cleared++
+    }
+}
+
+/** The recording service, as far as ending it goes: each entry says whether it was recording. */
+internal class FakeRecorder : ScreenRecorderControl {
+    val ended = mutableListOf<Boolean>()
+
+    override fun end(running: Boolean) {
+        ended += running
+    }
 }
 
 /** A server that finds every declared file complete, in the state [fileState]. */

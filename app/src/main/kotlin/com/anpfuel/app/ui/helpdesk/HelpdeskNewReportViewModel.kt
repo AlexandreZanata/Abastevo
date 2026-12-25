@@ -31,7 +31,7 @@ class HelpdeskNewReportViewModel @Inject constructor(
     private val gateway: HelpdeskGateway,
     files: HelpdeskAttachmentFiles,
     uploader: UploadHelpdeskAttachment,
-    drafts: HelpdeskDrafts,
+    private val drafts: HelpdeskDrafts,
     device: HelpdeskDeviceInfo,
 ) : ViewModel() {
 
@@ -47,6 +47,11 @@ class HelpdeskNewReportViewModel @Inject constructor(
     val opened: StateFlow<String?> = _opened.asStateFlow()
 
     init {
+        resume()
+    }
+
+    /** The screen is shown again, maybe after signing in as somebody else. */
+    fun resume() {
         viewModelScope.launch { drafts.keepForCurrentAccount() }
     }
 
@@ -62,10 +67,11 @@ class HelpdeskNewReportViewModel @Inject constructor(
 
     fun send() {
         if (!composer.draft.value.readyToOpen()) return
+        val round = drafts.round
         composer.draft.update { it.copy(sending = true, problem = null) }
         viewModelScope.launch {
             try {
-                val fileIds = composer.upload() ?: return@launch
+                val fileIds = composer.upload { drafts.unchangedSince(round) } ?: return@launch
                 val state = composer.draft.value
                 val category = checkNotNull(state.category)
                 val subject = HelpdeskRules.cleanSubject(state.subject)
@@ -78,7 +84,8 @@ class HelpdeskNewReportViewModel @Inject constructor(
                 composer.sent()
                 _opened.value = report.summary.id
             } catch (error: HelpdeskException) {
-                composer.failed(error)
+                // A draft dropped meanwhile has no file and no message to report about.
+                if (drafts.round == round) composer.failed(error)
             } finally {
                 composer.settle()
             }

@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
@@ -39,6 +38,7 @@ import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingService
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingState
 import com.anpfuel.app.ui.helpdesk.recording.ScreenRecordingStatus
+import com.anpfuel.app.ui.helpdesk.recording.recordingNoticeShown
 import com.anpfuel.app.ui.helpdesk.recording.screenRecorderDeclared
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.domain.helpdesk.HelpdeskFileKind
@@ -159,13 +159,9 @@ private fun ScreenRecorderControls(
         }
     }
     fun askSystem() {
-        // The stop button lives in a notification, so recording needs notifications.
-        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            blocked = false
-            capture.launch(context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
-        } else {
-            blocked = true
-        }
+        // The stop button lives in a notification, so recording needs it shown.
+        blocked = !recordingNoticeShown(context)
+        if (!blocked) capture.launch(context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { askSystem() }
 

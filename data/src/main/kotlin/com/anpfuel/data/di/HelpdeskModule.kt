@@ -4,7 +4,6 @@ import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.port.HelpdeskAttachmentFiles
 import com.anpfuel.application.usecase.helpdesk.UploadHelpdeskAttachment
 import com.anpfuel.data.local.helpdesk.HelpdeskFileStore
-import com.anpfuel.data.local.helpdesk.HelpdeskLocalErasure
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.data.remote.helpdesk.HelpdeskHttpClient
@@ -31,9 +30,6 @@ object HelpdeskModule {
 
     @Provides
     fun helpdeskFiles(store: HelpdeskFileStore): HelpdeskAttachmentFiles = store
-
-    @Provides
-    fun helpdeskErasure(store: HelpdeskFileStore): HelpdeskLocalErasure = HelpdeskLocalErasure { store.clear() }
 
     @Provides
     fun uploadHelpdeskAttachment(

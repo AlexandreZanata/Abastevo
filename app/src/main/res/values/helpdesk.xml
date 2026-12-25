@@ -58,6 +58,7 @@
     <string name="helpdesk_server_refused">A file was refused. Remove it and send again.</string>
     <string name="helpdesk_still_processing">The files are still being processed. Tap Send again in a moment.</string>
     <string name="helpdesk_too_many_files">File limit reached.</string>
+    <string name="helpdesk_files_expired">An attached file is no longer on the server. Tap Send to upload it again.</string>
     <string name="helpdesk_error_offline">No connection. What you wrote is kept; try again.</string>
     <string name="helpdesk_error_signed_out">Your session ended. Sign in again.</string>
     <string name="helpdesk_error_not_found">This report no longer exists.</string>

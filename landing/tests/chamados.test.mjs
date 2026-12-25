@@ -244,6 +244,33 @@ test('a refused file says so, stays refused and is never sent again', async () =
   assert.equal(server.posts.length + server.puts.length, requests);
 });
 
+test('a message refused for its files sends them again under new tokens', async () => {
+  const { sendAgain } = sending;
+  const { Failure } = forms;
+  const bytes = randomBytes(64);
+  const server = fakeServer({ size: bytes.length });
+  const item = attachment(bytes);
+  await send(item, server);
+  const first = item.token;
+  for (const other of [new Failure(0, 'offline'), new Failure(409, 'helpdesk.open-limit'), new Failure(429, 'helpdesk.rate-limited'), new Error('x')]) {
+    assert.equal(sendAgain(other, [item], server.ports.token), false);
+    assert.deepEqual([item.state, item.token], ['ready', first]);
+  }
+  for (const [status, code] of [[409, 'helpdesk.conflict'], [404, 'helpdesk.not-found']]) {
+    item.state = 'ready';
+    const before = item.token;
+    assert.equal(sendAgain(new Failure(status, code), [item], server.ports.token), true);
+    assert.deepEqual([item.state, item.fileId], ['waiting', '']);
+    assert.notEqual(item.token, before);
+  }
+  await send(item, server);
+  assert.equal(server.declared.client_token, item.token);
+  const refused = { ...attachment(bytes), state: 'refused' };
+  assert.equal(sendAgain(new Failure(409, 'helpdesk.conflict'), [refused], server.ports.token), true);
+  assert.equal(refused.state, 'refused');
+  assert.equal(sendAgain(new Failure(409, 'helpdesk.conflict'), [], server.ports.token), false);
+});
+
 test('slow processing stops waiting, and the next try only asks for the state', async () => {
   const bytes = randomBytes(64);
   const answers = ['UPLOADED'];

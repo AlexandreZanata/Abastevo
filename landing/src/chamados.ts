@@ -3,7 +3,7 @@
  * as text.
  */
 import { accountKey, accountKeyError, call, CLOCK, Failure, fieldError, guard, Notice, statusLine } from './account-forms.js';
-import { deliver, prepare, sha256, type Attachment, type Ports } from './chamados-files.js';
+import { deliver, prepare, sendAgain, sha256, type Attachment, type Ports } from './chamados-files.js';
 import {
   capabilityPath, CATEGORIES, check, codeError, bodyError, FILES_PER_MESSAGE, helpMessage, instant, parsePage, parseReport,
   record, sizeText, STATUSES, subjectError, textValue, tidySubject, webCode, type FileItem, type Message, type Report, type Summary,
@@ -61,7 +61,11 @@ const notice = statusLine('page-status');
 const open = { credentials: 'omit' as const };
 const request = (path: string, body: object = {}) => call(path, { ...session?.proof, ...body }, { ...open, signal: busy?.signal });
 const end = (old: Session) =>
-  call(old.kind === 'code' ? 'helpdesk/web-sessions/end' : 'pauta/logout', old.proof, { ...open, keepalive: true });
+  call(old.kind === 'code' ? 'helpdesk/web-sessions/end' : 'pauta/logout', old.proof, { ...open, keepalive: true })
+    .catch((error: unknown) => {
+      // A token the server already refuses has nothing left to end.
+      if (!(error instanceof Failure && error.status === 401)) throw error;
+    });
 
 /** One client token per content: a retry repeats it, an edit does not. */
 function clientToken(key: string, payload: object): string {
@@ -212,6 +216,16 @@ async function upload(form: Form): Promise<string[]> {
     }
   }
   return chosen.map((item) => item.fileId);
+}
+
+const newToken = () => crypto.randomUUID();
+
+/** After a refusal that the files can cause, they are uploaded again on the next send. */
+function restartFiles(form: Form, error: unknown): boolean {
+  if (!sendAgain(error, files[form], newToken)) return false;
+  for (const item of files[form]) if (item.state === 'waiting') item.note = '';
+  renderFiles(form);
+  return true;
 }
 
 function resetCreate(): void {
@@ -481,7 +495,13 @@ onSubmit('create-form', createForm, () => void run(element('create-status'), 'En
     category: input('category').value, subject: tidySubject(input('subject').value), body: input('body').value.trim(),
     app_version: '', os_version: '', device_model: '', file_ids,
   };
-  const data = parseReport(await request('helpdesk/reports', { client_token: clientToken('create', payload), ...payload }));
+  let data: Report;
+  try {
+    data = parseReport(await request('helpdesk/reports', { client_token: clientToken('create', payload), ...payload }));
+  } catch (error) {
+    if (!restartFiles('create', error)) throw error;
+    throw new Notice('Um anexo já não podia ser usado. Confira na lista se o chamado já não foi aberto; se não, envie de novo, que os anexos vão outra vez.');
+  }
   resetCreate();
   showReport(data);
   say(element('reply-status'), 'Chamado aberto.');
@@ -491,8 +511,21 @@ onSubmit('reply-form', replyForm, () => void run(element('reply-status'), 'Envia
   const { id } = report!.report;
   const file_ids = await upload('reply');
   const payload = { body: input('reply').value.trim(), file_ids };
-  const data = parseReport(await request('helpdesk/reports/' + id + '/messages',
-    { client_token: clientToken('reply', { id, ...payload }), ...payload }));
+  let data: Report;
+  try {
+    data = parseReport(await request('helpdesk/reports/' + id + '/messages',
+      { client_token: clientToken('reply', { id, ...payload }), ...payload }));
+  } catch (error) {
+    if (!restartFiles('reply', error)) throw error;
+    // Show what the server has: an earlier try may have arrived after all.
+    const now = parseReport(await request('helpdesk/reports/' + id + '/read'));
+    // A closed report hides the form, so the text stays where it can be copied.
+    if (now.report.status === 'CLOSED') {
+      throw new Notice('Este chamado foi encerrado e não aceita respostas. Copie o seu texto antes de atualizar.');
+    }
+    showReport(now);
+    throw new Notice('O envio não foi aceito: o chamado mudou, chegou ao limite ou um anexo já não podia ser usado. Confira acima se a mensagem já não chegou; se não, envie de novo, que os anexos vão outra vez.');
+  }
   resetReply();
   showReport(data);
   say(element('reply-status'), 'Mensagem enviada.');
