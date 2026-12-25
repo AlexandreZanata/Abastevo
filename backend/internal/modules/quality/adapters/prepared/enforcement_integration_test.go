@@ -23,6 +23,14 @@ import (
 // row. The archive is produced by the standard library, independently
 // of the Rust reader.
 func syntheticEnforcementWorkbook() []byte {
+	return enforcementWorkbook([][]string{
+		{"UF", "Município", "Bairro", "ENDEREÇO", "CNPJ/CPF", "Agente Econômico", "Segmento Fiscalizado", "DATA DO DF", "Número do Documento", "Procedimento de Fiscalização", "Resultado"},
+		{"DF", "BRASILIA", "Centro Sintético", "Rua Sintética 1", "36754752000195", "Empresa Sintética Ltda", "Revenda de Combustíveis", "43467", "712508", "Procedimento sintético", "Resultado sintético"},
+		{"SP", "CAMPINAS", "Centro Sintético", "Rua Sintética 2", "12345678901", "Pessoa Sintética", "Revenda de Combustíveis", "43468", "712509", "Procedimento sintético", "Resultado curto"},
+	})
+}
+
+func enforcementWorkbook(rows [][]string) []byte {
 	index := map[string]int{}
 	var shared strings.Builder
 	shared.WriteString(`<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`)
@@ -44,11 +52,6 @@ func syntheticEnforcementWorkbook() []byte {
 	letters := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"}
 	var sheet strings.Builder
 	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
-	rows := [][]string{
-		{"UF", "Município", "Bairro", "ENDEREÇO", "CNPJ/CPF", "Agente Econômico", "Segmento Fiscalizado", "DATA DO DF", "Número do Documento", "Procedimento de Fiscalização", "Resultado"},
-		{"DF", "BRASILIA", "Centro Sintético", "Rua Sintética 1", "36754752000195", "Empresa Sintética Ltda", "Revenda de Combustíveis", "43467", "712508", "Procedimento sintético", "Resultado sintético"},
-		{"SP", "CAMPINAS", "Centro Sintético", "Rua Sintética 2", "12345678901", "Pessoa Sintética", "Revenda de Combustíveis", "43468", "712509", "Procedimento sintético", "Resultado curto"},
-	}
 	for i, row := range rows {
 		number := i + 1
 		sheet.WriteString(fmt.Sprintf(`<row r="%d">`, number))
@@ -124,6 +127,39 @@ func TestRustEnforcementPreparerRoundTrip(t *testing.T) {
 		if strings.Contains(r.Result, "Sintética") && strings.Contains(r.Result, "Rua") {
 			t.Fatal("address column leaked into result", r)
 		}
+	}
+}
+
+// B-BR-ENF-01: the preparer ends with an error and leaves nothing behind.
+func TestRustEnforcementPreparerRefusesAnotherHeaderAndNoRows(t *testing.T) {
+	binary := os.Getenv("ANPFUEL_TEST_ENFORCEMENT_PREPARER_PATH")
+	if binary == "" {
+		t.Fatal("ANPFUEL_TEST_ENFORCEMENT_PREPARER_PATH must name the built trusted Rust enforcement CLI")
+	}
+	header := []string{"UF", "Município", "Bairro", "ENDEREÇO", "CNPJ/CPF", "Agente Econômico", "Segmento Fiscalizado", "DATA DO DF", "Número do Documento", "Procedimento de Fiscalização", "Resultado"}
+	row := []string{"DF", "BRASILIA", "Centro Sintético", "Rua Sintética 1", "36754752000195", "Empresa Sintética Ltda", "Revenda de Combustíveis", "43467", "712508", "Procedimento sintético", "Resultado sintético"}
+	renamed := append([]string(nil), header...)
+	renamed[7] = "DATA DO DOCUMENTO"
+	for name, rows := range map[string][][]string{
+		"renamed column": {renamed, row},
+		"only a header":  {header},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			source, out := filepath.Join(dir, "synthetic.xlsx"), filepath.Join(dir, "prepared")
+			if err := os.WriteFile(source, enforcementWorkbook(rows), 0600); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+			defer cancel()
+			output, err := exec.CommandContext(ctx, binary, source, out).CombinedOutput()
+			if err == nil {
+				t.Fatalf("the preparer accepted the workbook: %s", output)
+			}
+			if _, err := os.Stat(out); !os.IsNotExist(err) {
+				t.Fatal("a refused workbook left artifacts", err)
+			}
+		})
 	}
 }
 

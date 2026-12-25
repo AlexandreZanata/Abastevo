@@ -24,6 +24,13 @@ The [ANP page](../architecture/data-sources.md) says where the file of each week
 - **B-BR-SOURCE-05.** What is not certain is held: the last good week stays, and the job fails with one fixed code and one sentence per problem ([what to do](../operations/anp-source-drift.md#codes)). A published week waits for nothing: when the page links a second, different file for it, the published one stays and the log says so (`official.second-station-file`), while the last `-N` correction of a dated name enters. The survey is late when its newest week ended more than 11 days ago. A week that ANP skipped is one line in the log (`official.survey-gap`), not a failure.
 - **B-BR-SOURCE-06.** A sheet that the review holds publishes nothing, and its `anp-import` job ends dead with the same reason at every attempt: `empty`, `quarantine-share` (over 1% of the rows cannot be used) or `row-drop` (over 20% fewer rows than the published sheet it is compared with: the same week, or else the one before). The refusal belongs to the content. A content that was already refused is not downloaded again, and a corrected file enters by itself. A sheet that arrives after a newer one of its week ends without an error.
 
+## Enforcement workbook
+
+The enforcement edition is one cumulative workbook, so each version replaces the whole published one.
+
+- **B-BR-ENF-01.** A workbook without rows, or whose columns are not the known ones, is refused. The preparer writes nothing, a manifest with zero rows is not accepted, and the published edition stays. The job fails with `native preparation unavailable`, which does not say which of the two it was: open the workbook and compare its first row.
+- **B-BR-ENF-02.** A workbook with over a fifth fewer rows than the published edition is held with `row-drop` and both counts, because a cumulative file only grows. A real fall of that size waits for a release: nobody can accept it by hand.
+
 ## Geolocation plan
 
 ANP sample station files do not contain station coordinates. Keep missing positions explicit. Use a provider/dataset that permits the required geocoding volume and attribution, with global quota, cache, timeout and retry. The public [Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) imposes shared-service limits and restricts systematic queries; it is not assumed suitable for national background geocoding.
