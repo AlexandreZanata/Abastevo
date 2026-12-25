@@ -15,8 +15,10 @@ import com.anpfuel.domain.repository.RankingArea
 import com.anpfuel.domain.repository.RankingPage
 import com.anpfuel.domain.repository.RankingStation
 import com.anpfuel.domain.valueobject.BrazilianState
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import io.mockk.coEvery
@@ -216,4 +219,141 @@ class MasterExploreViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isLoading)
     }
+
+    @Test fun `the choices of the last question still answer after a refusal`() = runTest(dispatcher) {
+        ask("Qual o menor preço?")
+        advanceUntilIdle()
+        val choices = viewModel.uiState.value.alternatives
+        ask("Qual a previsão do tempo?")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.refusal != null)
+        assertEquals(choices, viewModel.uiState.value.alternatives)
+        viewModel.chooseAlternative(0)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { ranking.invoke(any(), null) }
+        assertEquals(null, viewModel.uiState.value.refusal)
+        assertEquals(emptyList<AlternativeView>(), viewModel.uiState.value.alternatives)
+    }
+
+    @Test fun `trying again repeats the question or the choice, and brings a list again from its first page`() = runTest(dispatcher) {
+        val asked = mutableListOf<Pair<PriceQuery, String?>>()
+        var fails = true
+        coEvery { ranking.invoke(any(), any()) } answers {
+            asked += firstArg<PriceQuery>() to secondArg<String?>()
+            if (fails) throw IOException("status 503")
+            RankingPage(listOf(station), emptyList(), "next", "rev-1", "2026-12-24T00:00:00Z")
+        }
+        fun failThenTryAgain(held: Int = 0) {
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.error != null)
+            fails = false
+            viewModel.retry()
+            assertEquals(null, viewModel.uiState.value.error)
+            assertEquals(held, viewModel.uiState.value.rows.size)
+            advanceUntilIdle()
+            assertEquals(1, viewModel.uiState.value.rows.size)
+            assertTrue(viewModel.uiState.value.hasMore)
+            assertEquals(asked[asked.size - 2].first to null, asked.last())
+            fails = true
+        }
+        ask("Qual o menor preço observado do diesel S10 no Brasil?")
+        failThenTryAgain()
+        fails = false
+        viewModel.loadMore()
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.rows.size)
+        // The server refuses the next page of a list that is 15 minutes old: only the first page always answers.
+        fails = true
+        viewModel.loadMore()
+        failThenTryAgain(held = 2)
+        assertEquals(listOf(null, null, "next", "next", null), asked.map { it.second })
+        ask("Qual o menor preço?")
+        advanceUntilIdle()
+        viewModel.chooseAlternative(1)
+        failThenTryAgain()
+        assertEquals(7, asked.size)
+    }
+
+    @Test fun `a list that is empty when it comes again says so`() = runTest(dispatcher) {
+        coEvery { ranking.invoke(any(), null) } returns RankingPage(listOf(station), emptyList(), "next", "rev-1", "2026-12-24T00:00:00Z")
+        coEvery { ranking.invoke(any(), "next") } throws IOException("status 400")
+        ask("Qual o menor preço observado do diesel S10 no Brasil?")
+        advanceUntilIdle()
+        viewModel.loadMore()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.empty)
+        coEvery { ranking.invoke(any(), null) } returns RankingPage(emptyList(), emptyList(), null, "rev-2", "2026-12-25T00:00:00Z")
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(emptyList<RankingRowView>(), viewModel.uiState.value.rows)
+        assertTrue(viewModel.uiState.value.empty)
+    }
+
+    @Test fun `trying again repeats the question that was asked, not the one being typed`() = runTest(dispatcher) {
+        coEvery { ranking.invoke(any(), any()) } throws IOException("status 503")
+        ask("Qual o menor preço observado do diesel S10 no Brasil?")
+        viewModel.onQuestionChanged("Qual o menor pre")
+        advanceUntilIdle()
+        viewModel.retry()
+        advanceUntilIdle()
+        coVerify(exactly = 2) { ranking.invoke(match { it.product.fuel == "DIESEL_S10" }, null) }
+    }
+
+    @Test fun `only the connection of the phone says that it is offline`() = runTest(dispatcher) {
+        val connected = MutableStateFlow(true)
+        every { connectivity.invoke() } returns connected
+        viewModel = MasterExploreViewModel(ranking, connectivity, vehicles, catalog)
+        val price = "Qual o menor preço observado do diesel S10 no Brasil?"
+        coEvery { ranking.invoke(any(), any()) } throws IOException("status 503")
+        ask(price)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.error != null)
+        assertFalse(viewModel.uiState.value.isOffline)
+        connected.value = false
+        ask(price)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isOffline)
+        connected.value = true
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isOffline)
+    }
+
+    @Test fun `a late answer never lands under another question`() = runTest(dispatcher) {
+        val price = "Qual o menor preço observado do diesel S10 no Brasil?"
+        val page = RankingPage(listOf(station), emptyList(), "next", "rev-1", "2026-12-24T00:00:00Z")
+        for (failure in listOf(null, IOException("status 503"))) {
+            val late = CompletableDeferred<Unit>()
+            coEvery { ranking.invoke(any(), any()) } coAnswers { late.await(); failure?.let { throw it }; page }
+            ask(price)
+            runCurrent()
+            ask("Quais ações de fiscalização da ANP no Distrito Federal?")
+            runCurrent()
+            late.complete(Unit)
+            advanceUntilIdle()
+            nothingLate()
+
+            coEvery { ranking.invoke(any(), any()) } returns page
+            ask(price)
+            advanceUntilIdle()
+            val lateMore = CompletableDeferred<Unit>()
+            coEvery { ranking.invoke(any(), "next") } coAnswers { lateMore.await(); failure?.let { throw it }; page }
+            viewModel.loadMore()
+            runCurrent()
+            ask("Quais ações de fiscalização da ANP no Distrito Federal?")
+            runCurrent()
+            lateMore.complete(Unit)
+            advanceUntilIdle()
+            nothingLate()
+        }
+    }
+
+    private fun nothingLate() {
+        val state = viewModel.uiState.value
+        assertEquals("OFFICIAL", state.route)
+        assertEquals(emptyList<RankingRowView>(), state.rows)
+        assertEquals(null, state.error)
+        assertFalse(state.isLoading || state.isLoadingMore)
+    }
+
+    private val station = RankingStation("a", 5_490, "2026-12-15", "SP", "3550308", "Posto Alfa")
 }
