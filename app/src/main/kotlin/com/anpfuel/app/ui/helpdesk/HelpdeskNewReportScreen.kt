@@ -263,10 +263,14 @@ internal fun ProtocolForm(
     BoxWithConstraints(modifier) {
         // The button stays in view while there is room; with the keyboard open it scrolls with the form.
         val pinned = protocolSubmitPinned(maxHeight, large, fontScale)
+        // With the button scrolled along, a reason about a picked file stays by the files and any
+        // other by the button, and either is brought into view.
+        val byFiles = !pinned && draft.problem.isAboutFiles()
+        val reason = broughtIntoView(draft.problem)
         val submit: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiagnosticsText(diagnostics)
-                if (pinned) DraftProblemText(draft, actions.signIn)
+                if (!byFiles) DraftProblemText(draft, actions.signIn, reason)
                 HelpdeskPrimaryButton(
                     onClick = actions.send,
                     enabled = draft.readyToOpen(),
@@ -336,8 +340,7 @@ internal fun ProtocolForm(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        // With the button scrolled along, the reason stays by the files that were picked.
-                        if (!pinned) DraftProblemText(draft, actions.signIn)
+                        if (byFiles) DraftProblemText(draft, actions.signIn, reason)
                     }
                 }
                 if (!pinned) item { Column(Modifier.padding(top = AbastevoSpacing.md)) { submit() } }
@@ -483,6 +486,9 @@ private fun CategoryGrid(selected: HelpdeskCategory?, enabled: Boolean, onChoose
         }
     }
 }
+
+private fun DraftProblem?.isAboutFiles(): Boolean =
+    this is DraftProblem.Rejected || this == DraftProblem.TooManyFiles || this == DraftProblem.FileRefused
 
 /** Why the draft was not sent; an ended session leads to signing in again. */
 @Composable

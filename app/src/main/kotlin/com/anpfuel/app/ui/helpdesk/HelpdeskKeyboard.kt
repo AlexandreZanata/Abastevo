@@ -103,3 +103,16 @@ internal fun keptInView(text: String): Modifier {
         .onFocusChanged { focused = it.hasFocus }
         .onSizeChanged { height = it.height }
 }
+
+/** Brings what it marks on screen each time [shown] becomes something new. */
+@Composable
+internal fun broughtIntoView(shown: Any?): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(shown) {
+        if (shown == null) return@LaunchedEffect
+        // One frame, so that what appeared is measured.
+        withFrameNanos {}
+        requester.bringIntoView()
+    }
+    return Modifier.bringIntoViewRequester(requester)
+}
