@@ -153,6 +153,11 @@ counts, timestamps and failure flags without account or address identifiers.
   after they arrive or as soon as the account is deleted (B-BR-BO-38). The
   record keeps the digest and the decision, never the bytes. A document that
   cannot be deleted fails the storage sweep.
+- Incidents of the [active defence](active-defense.md): the worker removes them
+  every hour, 180 days after they closed. Orders leave after 7 days, the state
+  of a stopped process after 1 day (30 days for the last one of a server, so that
+  its silence is seen), and the daily spending per AI provider after
+  400 days. None of these rows holds an address, an account or a text.
 - Moderation closed cases: only `RESOLVED`/`REJECTED` older than 12
   months; audit rows delete before their cases each batch; open and
   triaged cases are never touched.

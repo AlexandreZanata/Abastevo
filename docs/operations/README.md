@@ -50,6 +50,8 @@
 | Edge cache | [edge-cache.md](edge-cache.md) |
 | Capacity, database settings and scaling order | [capacity.md](capacity.md) |
 | Many people at once: signs, steps and what never to do | [overload.md](overload.md) |
+| Active defence: install, switch, stop, AI provider | [active-defense.md](active-defense.md) |
+| Attack, leak or intrusion: what a person does | [incident response](../security/incident-response.md) |
 | Second server, change of the primary, loss of a server | [two-servers.md](two-servers.md) |
 | Operator access | [operator-access.md](operator-access.md) |
 | ANP weekly survey source drift | [anp-source-drift.md](anp-source-drift.md) |
