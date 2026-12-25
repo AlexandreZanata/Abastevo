@@ -1146,6 +1146,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Sessions: func(ctx context.Context, family, access string) (string, error) {
 			return accountService.ValidateAccess(ctx, family, access)
 		},
+		Proofs: contributorhttp.NewProofAllowance(nil),
 	}.RegisterRoutes(router)
 	contributorhttp.PublicHandler{
 		Service: contributorService, CursorSecret: cfg.CursorSecret, AllowedOrigins: cfg.PublicWebOrigins,
@@ -1273,8 +1274,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 	helpdesk := helpdeskService(cfg, pool.Underlying())
 
-	// Optional administrative surface (ADR-023). No configured key hash means
-	// no route is mounted and every /v1/admin/* path stays 404.
+	// Optional administrative surface (ADR-023). No configured key hash, or no
+	// network outside development, means no route is mounted and every
+	// /v1/admin/* path stays 404.
+	if adminNetworksMissing(cfg) {
+		logger.Error(context.Background(), "admin.networks-missing", "the panel stays closed until its networks are set", "variable", "ANPFUEL_ADMIN_ALLOWED_CIDRS")
+	}
 	if adminSurface, ok := newAdminHandler(cfg, pool.Underlying(), trustedProxies); ok {
 		screens := backoffice.Suite{Pool: pool.Underlying(), Admin: adminSurface, CursorSecret: cfg.CursorSecret, Companies: cfg.EnterpriseEnabled}
 		if cfg.R2 != nil {

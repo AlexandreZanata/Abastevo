@@ -4,28 +4,33 @@ who moderates a report and decides a station request with its document. A
 reviewer of Abastevo Coins compares the photos of visits with their prices. In
 a second run, with Abastevo Empresas on, the owner suspends a company and
 reactivates it. In a third one, with the forum on, the owner writes posts and
-schedules them.
+schedules them. In a fourth one, with a sealing key made here, the owner turns
+the second factor on, uses it and loses it, and the key leaves the server.
 
 Uses the real API, a disposable PostGIS and a disposable loopback S3 (the
 ANPFUEL_TEST_STORAGE_* values). Build business-web and admin-web first.
 """
 import argparse
+import base64
 from datetime import datetime, timedelta, timezone
 import hashlib
+import hmac
 import os
 import re
 from pathlib import Path
 import secrets
 import subprocess
 import tempfile
+import time
 
 import psycopg
 from playwright.sync_api import expect, sync_playwright
 
-from browser import disposable_database, run
+from browser import ROOT, disposable_database, ordinary_runtime, run
 
 SCREENSHOTS = None
 PDF = b"%PDF-1.4\n" + b"documento sintetico\n" * 2000 + b"%%EOF\n"
+NO_COMPANIES = {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"}
 STORAGE = {name: os.environ["ANPFUEL_TEST_STORAGE_" + name] for name in ("ENDPOINT", "BUCKET", "REGION", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY")}
 
 
@@ -679,10 +684,173 @@ def agenda(origin, dsn, key):
         browser.close()
 
 
+class Authenticator:
+    """The application on the phone (RFC 6238). The server takes each time step
+    once and one ahead of its clock, so a second code may take some seconds."""
+
+    def __init__(self, shown):
+        self.secret, self.step = base64.b32decode(shown.replace(" ", "")), 0
+
+    def code(self):
+        self.step = max(self.step + 1, int(time.time() // 30))
+        while self.step > time.time() // 30 + 1:
+            time.sleep(1)
+        digest = hmac.digest(self.secret, self.step.to_bytes(8, "big"), "sha1")
+        start = digest[-1] & 15
+        return "%06d" % ((int.from_bytes(digest[start:start + 4], "big") & 0x7FFFFFFF) % 1_000_000)
+
+
+def send_key(page, admin, key):
+    page.goto(admin + "/admin/login/")
+    expect(page.locator("#login-code")).to_be_hidden()
+    page.locator("#admin-key").fill(key)
+    page.locator("#login-form button[type=submit]").click()
+
+
+def send_code(page, code):
+    page.locator("#login-code").fill(code)
+    page.locator("#login-form button[type=submit]").click()
+
+
+def start_factor(page, key):
+    """The page after the start: nothing is active yet, everything is shown."""
+    menu(page, "Segurança")
+    expect(page.locator("#security-status")).to_contain_text("Desativada")
+    page.get_by_label("Sua chave de administração, de novo").fill(key)
+    page.get_by_role("button", name="Começar").click()
+    expect(page.locator("#security-codes")).to_be_visible()
+    codes = page.locator("#security-recovery").inner_text().split()
+    assert len(set(codes)) == 10, "ten recovery codes before the activation"
+    return Authenticator(page.locator("#security-secret").input_value()), codes
+
+
+def confirm_factor(page, phone):
+    page.locator("#security-code").fill(phone.code())
+    page.get_by_role("button", name="Confirmar", exact=True).click()
+    expect(page.locator("#security-status")).to_contain_text("Ativada")
+
+
+def reset_factor(dsn):
+    """The command of the operator, with the database role of the server."""
+    with ordinary_runtime(dsn) as runtime_dsn:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ANPFUEL_")}
+        env.update(ANPFUEL_ENV="development", ANPFUEL_DATABASE_URL=runtime_dsn)
+        return subprocess.run(["go", "run", "./cmd/ops", "second-factor", "reset", "--owner", "--operator", "panel-test", "--reason", "lost the authenticator"],
+                              cwd=ROOT / "backend", env=env, check=True, stdout=subprocess.PIPE, text=True).stdout
+
+
+def factor(origin, dsn, key):
+    admin = origin.replace("//localhost", "//admin.localhost")
+    errors = []
+
+    def state():
+        with psycopg.connect(dsn) as db:
+            return db.execute("SELECT confirmed_at IS NOT NULL FROM admin_second_factors").fetchall()
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        owner, other = [browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+                                            timezone_id="America/Cuiaba").new_page() for _ in range(2)]
+        for page in (owner, other):
+            page.on("pageerror", lambda error: errors.append(str(error)))
+
+        login(other, admin, key)
+        login(owner, admin, key)
+        menu(owner, "Segurança")
+        viewports(owner, "security-off")
+        owner.locator("#security-key").fill("abv_admin_" + secrets.token_urlsafe(32))
+        owner.get_by_role("button", name="Começar").click()
+        expect(owner.locator("#security-error")).to_contain_text("Chave recusada")
+        assert state() == [], "a wrong key starts nothing"
+        phone, recovery = start_factor(owner, key)
+        assert state() == [(False,)], "the recovery codes come before the activation"
+        viewports(owner, "security-start")
+        confirm_factor(owner, phone)
+        assert state() == [(True,)]
+        expect(owner.locator("#security-codes")).to_be_visible()
+        expect(owner.locator("#security-secret")).to_be_hidden()
+        viewports(owner, "security-on")
+        menu(owner, "Início")
+        assert recovery[0] not in owner.content() and owner.locator("#security-secret").input_value() == ""
+        menu(owner, "Segurança")
+        expect(owner.locator("#security-status")).to_contain_text("Restam 10 códigos")
+        menu(other, "Auditoria")
+        expect(other.locator("#view-login")).to_be_visible()
+        print("PASS: the owner keeps the recovery codes, activates the factor, and the other session ends")
+
+        owner.locator("#logout-button").click()
+        expect(owner.locator("#view-login")).to_be_visible()
+        send_key(owner, admin, key)
+        expect(owner.locator("#login-error")).to_contain_text("Informe o código")
+        viewports(owner, "login-code")
+        right = phone.code()
+        send_code(owner, "%06d" % ((int(right) + 1) % 1_000_000))
+        expect(owner.locator("#login-error")).to_contain_text("Código recusado")
+        expect(owner.locator("#login-code")).to_have_value("")
+        send_code(owner, right[:3] + " " + right[3:])
+        expect(owner.locator("#view-overview")).to_be_visible()
+        assert owner.locator("#admin-key").input_value() == ""
+        owner.locator("#logout-button").click()
+        send_key(owner, admin, key)
+        send_code(owner, right)
+        expect(owner.locator("#login-error")).to_contain_text("Código recusado")
+        print("PASS: the login asks for the code, refuses a wrong one, and takes the right one once")
+
+        send_code(owner, recovery[0])
+        expect(owner.locator("#view-overview")).to_be_visible()
+        send_key(other, admin, key)
+        send_code(other, recovery[0])
+        expect(other.locator("#login-error")).to_contain_text("Código recusado")
+        menu(owner, "Segurança")
+        expect(owner.locator("#security-status")).to_contain_text("Restam 9 códigos")
+        print("PASS: a recovery code opens the panel once")
+
+        owner.locator("#security-code").fill(recovery[1])
+        owner.get_by_role("button", name="Desativar").click()
+        expect(owner.locator("#security-status")).to_contain_text("Desativada")
+        assert state() == []
+        login(other, admin, key)
+        print("PASS: the owner turns the factor off and the key alone opens the panel")
+
+        phone, _ = start_factor(owner, key)
+        confirm_factor(owner, phone)
+        assert "second factor removed" in reset_factor(dsn) and state() == []
+        menu(owner, "Auditoria")
+        expect(owner.locator("#view-login")).to_be_visible()
+        login(owner, admin, key)
+        menu(owner, "Auditoria")
+        for name in ("iniciada", "ativada", "desativada", "removida no servidor"):
+            expect(owner.locator("#audit-list")).to_contain_text("Verificação em duas etapas " + name)
+        for name in ("Código recusado", "Código já usado, recusado", "Código de recuperação usado", "Chave certa sem código"):
+            expect(owner.locator("#audit-list")).to_contain_text(name)
+        expect(owner.locator("#audit-list")).to_contain_text("operator panel-test: lost the authenticator")
+        assert "undefined" not in owner.locator("#audit-list").inner_text()
+        print("PASS: the operator resets the factor, the session ends and the audit tells the story")
+
+        phone, _ = start_factor(owner, key)
+        confirm_factor(owner, phone)
+
+        def without_key(plain_origin, _dsn):
+            plain = plain_origin.replace("//localhost", "//admin.localhost")
+            assert state() == [(True,)], "the person is still enrolled"
+            login(owner, plain, key)
+            assert "Segurança" not in owner.locator("#main-nav").inner_text()
+            assert owner.evaluate("fetch('/v1/admin/second-factor').then(r => r.status)") == 404
+            owner.evaluate("history.pushState({}, '', '/admin/security/'); dispatchEvent(new PopStateEvent('popstate'))")
+            expect(owner.locator("#view-overview")).to_be_visible()
+            expect(owner.locator("#view-security")).to_be_hidden()
+            viewports(owner, "security-absent")
+
+        run(dsn, without_key, hashlib.sha256(key.encode()).hexdigest(), NO_COMPANIES)
+        print("PASS: without the sealing key the login is the old one, also for an enrolled person")
+        assert not errors, errors
+        browser.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--screenshots", type=Path)
-    parser.add_argument("--only", choices=("team", "reviewers", "companies", "agenda"))
+    parser.add_argument("--only", choices=("team", "reviewers", "companies", "agenda", "factor"))
     options = parser.parse_args()
     SCREENSHOTS = options.screenshots
     if SCREENSHOTS:
@@ -697,6 +865,7 @@ if __name__ == "__main__":
         # Export storage is HTTPS only, so this run has no storage.
         "companies": (companies, {"ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"}),
         "agenda": (agenda, {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_FORUM_ENABLED": "true"}),
+        "factor": (factor, {**NO_COMPANIES, "ANPFUEL_ADMIN_TOTP_KEY": base64.b64encode(secrets.token_bytes(32)).decode()}),
     }
     for name, (checks, settings) in runs.items():
         if options.only in (None, name):

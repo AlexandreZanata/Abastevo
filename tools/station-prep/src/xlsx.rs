@@ -66,23 +66,24 @@ fn attribute<'a>(attributes: &'a [(String, String)], wanted: &str) -> Option<&'a
         .map(|(_, value)| value.as_str())
 }
 
-/// Column index of a cell reference such as `AB12`.
+/// The last column of the format is `XFD`.
+const MAX_COLUMN_LETTERS: usize = 3;
+
+/// Column index of a cell reference such as `AB12`. A reference without
+/// letters, with lowercase ones or with more than the format allows has none.
 pub fn column_index(reference: &str) -> Option<usize> {
-    let letters: String = reference
-        .chars()
-        .take_while(|character| character.is_ascii_alphabetic())
-        .collect();
-    if letters.is_empty() {
-        return None;
-    }
     let mut index = 0usize;
-    for character in letters.chars() {
-        if !character.is_ascii_uppercase() {
+    let mut letters = 0usize;
+    for byte in reference.bytes().take_while(u8::is_ascii_alphabetic) {
+        letters += 1;
+        if !byte.is_ascii_uppercase() || letters > MAX_COLUMN_LETTERS {
             return None;
         }
-        index = index * 26 + usize::from(character as u8 - b'A' + 1);
+        index = index
+            .checked_mul(26)?
+            .checked_add(usize::from(byte - b'A') + 1)?;
     }
-    Some(index - 1)
+    index.checked_sub(1)
 }
 
 /// Read the workbook profile: date system and first worksheet.
@@ -417,5 +418,15 @@ mod tests {
         assert_eq!(column_index("K2"), Some(10));
         assert_eq!(column_index("AB12"), Some(27));
         assert_eq!(column_index("12"), None);
+    }
+
+    #[test]
+    fn a_column_reference_has_at_most_three_letters() {
+        assert_eq!(column_index("Z1"), Some(25));
+        assert_eq!(column_index("AA1"), Some(26));
+        assert_eq!(column_index("XFD1048576"), Some(16_383));
+        assert_eq!(column_index("AAAA1"), None);
+        assert_eq!(column_index(&"Z".repeat(14)), None);
+        assert_eq!(column_index(&format!("{}1", "A".repeat(4_096))), None);
     }
 }

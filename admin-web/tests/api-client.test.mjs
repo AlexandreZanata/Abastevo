@@ -289,9 +289,8 @@ test('login 401: wrong key is an error for the form, not a session expiry redire
   assert.equal(api.hasSession(), false);
 });
 
-// The Go handlers marshal domain.Claim and domain.Profile without JSON tags,
-// so their keys arrive capitalized; the documented views are lowercase. Both
-// shapes must normalize to the same view.
+// The documented views are lowercase; an API of an earlier release answers
+// capitalized keys. Both shapes must normalize to the same view.
 const CLAIM_SHAPES = {
   capitalized: {
     ID: 'c1', AccountID: 'account-1', GitHubLogin: 'OctoCat', State: 'APPROVED',

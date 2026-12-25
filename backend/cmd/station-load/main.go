@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registry"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
 
 func main() {
@@ -37,7 +38,7 @@ func main() {
 
 func run() error {
 	emitDir := flag.String("emit-dir", "", "prepare_registry output with manifest.json and three JSONL streams")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	verify := flag.Bool("verify", false, "verify complete bound registry publication without writes")
 	publish := flag.Bool("publish", false, "publish complete registry input to Directory and unclaimed profiles; never PMQC candidates")
 	attempts := flag.Int("attempts", 3, "bounded retries for transient connection/transaction failures")

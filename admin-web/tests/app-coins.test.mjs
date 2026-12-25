@@ -64,7 +64,7 @@ async function open(answers = {}, who = REVIEWER) {
   const sent = [];
   const reads = [];
   const page = await app.mount({
-    background: ['/v1/admin/overview'],
+    background: ['/v1/admin/overview', '/v1/admin/second-factor'],
     fetchHandler(input, init) {
       const method = init.method ?? 'GET';
       if (input === '/v1/admin/session') {

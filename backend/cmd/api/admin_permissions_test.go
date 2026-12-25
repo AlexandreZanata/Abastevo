@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"path/filepath"
@@ -21,6 +22,7 @@ func TestEveryAdminRouteNamesItsPermission(t *testing.T) {
 	t.Setenv("ANPFUEL_ADMIN_KEY_SHA256", strings.Repeat("ab", 32))
 	t.Setenv("ANPFUEL_ADMIN_ORIGIN", "https://admin.example.invalid")
 	t.Setenv("ANPFUEL_FORUM_ENABLED", "true")
+	t.Setenv("ANPFUEL_ADMIN_TOTP_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	open := map[string]bool{"POST /v1/admin/session": true, "POST /v1/admin/team/accept": true}
 	document, err := openapi3.NewLoader().LoadFromFile(filepath.Join("..", "..", "..", "contracts", "openapi", "v1.yaml"))
 	if err != nil {

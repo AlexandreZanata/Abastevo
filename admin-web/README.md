@@ -16,6 +16,7 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
+| `src/security.ts` | The optional second factor of the person signed in; in the menu only while the server has it. |
 | `src/agenda.ts` | Forum agenda: waiting posts by day, drafts, and the desk that writes, previews and schedules a post in Brasília time. |
 | `src/companies.ts` | Every company: state filter, name search, suspension and reactivation. |
 | `src/pilots.ts` | Companies waiting for the pilot and their approval, cleared when the view closes. |
@@ -52,8 +53,9 @@ npm test
 `make quick-verify` runs these when `admin-web/` changes; `release-staging`
 copies `dist/` into the landing bundle's `admin/` directory. The API mounts the
 admin routes only when `ANPFUEL_ADMIN_KEY_SHA256` and `ANPFUEL_ADMIN_ORIGIN`
-are set (optional network fence: `ANPFUEL_ADMIN_ALLOWED_CIDRS`); the raw key
-comes from `ops admin keygen` and never enters Git.
+are set and, outside development, also the networks that may reach it
+(`ANPFUEL_ADMIN_ALLOWED_CIDRS`); the raw key comes from `ops admin keygen` and
+never enters Git.
 
 ## Rules
 

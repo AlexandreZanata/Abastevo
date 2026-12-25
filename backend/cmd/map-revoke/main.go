@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/mapdata"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
 
 func main() {
@@ -26,7 +27,7 @@ func run() error {
 	generation := flag.String("generation", "", "generation UUID to revoke")
 	reason := flag.String("reason", "", "bounded operator reason")
 	sourceRef := flag.String("source-ref", "", "source/decision reference")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	timeout := flag.Duration("timeout", 30*time.Second, "overall deadline")
 	flag.Parse()
 	if *dsn == "" || *reason == "" || *sourceRef == "" || (*assertion == "") == (*generation == "") {

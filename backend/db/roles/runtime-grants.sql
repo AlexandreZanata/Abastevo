@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000482.
+-- Schema version: 000490.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -23,6 +23,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.accounts TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.admin_audit_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_idempotency TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_login_attempts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_recovery_codes TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_second_factors TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.alert_inbox TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.alert_operations TO :"runtime_role";
@@ -73,7 +75,6 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_key_activity TO :"ru
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_keys TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_link_exceptions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_paid_terms TO :"runtime_role";
-GRANT SELECT ON TABLE public.commercial_api_plans TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_reversals TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_stripe_events TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_terms_acceptances TO :"runtime_role";

@@ -3,15 +3,26 @@ package http
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/contributor/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/contributor/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/go-chi/chi/v5"
 )
 
 type UserHandler struct {
 	Service  *application.Service
 	Sessions func(context.Context, string, string) (string, error)
+	// Proofs bounds the gist proofs of one account.
+	Proofs *readlimit.Allowance[string]
+}
+
+// NewProofAllowance gives each account five gist proofs at once and then one
+// every ten minutes: each one is a question to GitHub, whose hourly quota
+// serves everybody (CTB-04). now may be nil.
+func NewProofAllowance(now func() time.Time) *readlimit.Allowance[string] {
+	return readlimit.NewAllowance[string](5, 10*time.Minute, now)
 }
 
 func (h UserHandler) RegisterRoutes(r chi.Router) {
@@ -95,6 +106,14 @@ func (h UserHandler) claimProof(w http.ResponseWriter, r *http.Request) {
 	accountID, ok := h.session(w, r, sessionDTO{FamilyID: dto.FamilyID, AccessToken: dto.AccessToken})
 	if !ok {
 		return
+	}
+	// A value that is no gist ID asks nothing, so it spends nothing.
+	if h.Proofs != nil && domain.ValidGistID(dto.GistID) {
+		if wait := h.Proofs.Spend(accountID); wait > 0 {
+			w.Header().Set("Retry-After", readlimit.RetryAfter(wait))
+			writeServiceError(w, r, domain.ErrQuota)
+			return
+		}
 	}
 	claim, err := h.Service.SetClaimProof(r.Context(), accountID, chi.URLParam(r, "id"), dto.GistID)
 	if err != nil {

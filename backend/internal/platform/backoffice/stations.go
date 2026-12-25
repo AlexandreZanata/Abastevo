@@ -278,7 +278,8 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	// The key of one opening never opens another document.
 	m.RequestHash = fmt.Sprintf("%x", sha256.Sum256([]byte(m.RequestHash+"\x00"+proof)))
-	file, err := views.New(s.Pool).StationDocument(r.Context(), views.StationDocumentParams{ID: uid(proof), ClaimID: uid(m.TargetID)})
+	document := views.StationDocumentParams{ID: uid(proof), ClaimID: uid(m.TargetID)}
+	file, err := views.New(s.Pool).StationDocument(r.Context(), document)
 	if errors.Is(err, pgx.ErrNoRows) {
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 		return
@@ -293,12 +294,20 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 		adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "station-claim.document-unavailable")
 		return
 	}
-	result, err := s.Admin.Service.Store.Mutate(r.Context(), m, func(context.Context, pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
+	result, err := s.Admin.Service.Store.Mutate(r.Context(), m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
+		// The storage took time: the document may have ended meanwhile.
+		if _, err := views.New(tx).StationDocument(ctx, document); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		opened, err := json.Marshal(map[string]any{"document_id": proof})
 		return adminapp.MutationResult{Status: http.StatusOK, Body: opened}, []adminapp.AuditEvent{{
 			Action: m.Action, TargetType: m.TargetType, TargetID: m.TargetID, Reason: m.Reason, After: opened,
 		}}, err
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
+		return
+	}
 	if err != nil || result.Status != http.StatusOK {
 		s.Admin.FinishMutation(w, r, result, err, false)
 		return

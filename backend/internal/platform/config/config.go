@@ -314,11 +314,14 @@ type Config struct {
 	// AdminKeyHashes are the accepted lowercase SHA-256 digests (current
 	// plus optional rotation value). Empty keeps the admin routes unmounted.
 	// AdminOrigin must exactly match the browser Origin for non-GET admin
-	// requests. AdminAllowedCIDRs is the optional network fence. None of
-	// these values is a raw key and none is logged.
+	// requests. AdminAllowedCIDRs is the network fence; empty keeps the admin
+	// routes unmounted outside development. None of these values is a raw key
+	// and none is logged.
 	AdminKeyHashes    []string
 	AdminOrigin       string
 	AdminAllowedCIDRs []netip.Prefix
+	// AdminTOTPKey seals the backoffice second factor; nil keeps it off.
+	AdminTOTPKey []byte
 	// GitHubRepo is owner/repo for contributor snapshots. GitHubToken is
 	// optional and never logged. PublicWebOrigins is the CORS allowlist for
 	// GET /v1/contributors only.
@@ -911,6 +914,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.AdminKeyHashes = adminHashes
 	cfg.AdminOrigin = adminOrigin
 	cfg.AdminAllowedCIDRs = adminCIDRs
+	if cfg.AdminTOTPKey, err = loadAdminTOTPKey(getenv); err != nil {
+		return Config{}, err
+	}
 	githubRepo, githubToken, publicOrigins, err := loadContributor(getenv)
 	if err != nil {
 		return Config{}, err

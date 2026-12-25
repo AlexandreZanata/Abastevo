@@ -200,6 +200,7 @@ allowance, so none of them refuses the station screens:
 | Trip and freight calculation | 2 | 20 |
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
+| Website counts: page views and Play link activations | 10 | 100 |
 
 Station detail, prices and profile have none: carriers put many people behind
 one address. Refusals are `429` with `Retry-After`. `0` disables all of them.

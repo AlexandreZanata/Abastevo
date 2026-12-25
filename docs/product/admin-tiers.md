@@ -20,7 +20,8 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
 - **ADM-01** Configuration: `ANPFUEL_ADMIN_KEY_SHA256` = lowercase hex SHA-256
   of the full key string (64 chars). Optional `ANPFUEL_ADMIN_KEY_SHA256_NEXT`
   for rotation. A malformed value fails API startup. When neither is set, no
-  `/v1/admin/*` route is registered (404 for every admin path).
+  `/v1/admin/*` route is registered (404 for every admin path). The same holds
+  outside development without the networks of ADM-08.
 - **ADM-02** The raw key never exists on the server: not in env, files, DB,
   logs, metrics, errors or audit. `ops admin keygen` prints the key and its hash
   once to stdout and writes nothing to disk.
@@ -29,17 +30,27 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   `400`. Comparison: SHA-256 of the presented key against each configured hash
   with `crypto/subtle.ConstantTimeCompare`. Any failure is `401 admin.denied`
   with an identical body and no hint (wrong format, wrong key, disabled key).
+  While the server has the [second factor](backoffice.md) (BO-60 to BO-68), the
+  body may also carry `code`, and the right key of an enrolled person without
+  one is `403 admin.code-required`.
 - **ADM-04** Brute-force limits: per client IP (resolved with the existing
   trusted-proxy logic) at most 5 failed logins per 15 minutes → `429` with
-  `Retry-After`; globally at most 50 failed logins per hour → all logins `429`
-  for 15 minutes. Successful login does not reset the global counter. Limits are
-  stored in PostgreSQL (survive restart) and are concurrency-safe.
+  `Retry-After`; globally, 50 failed logins within one hour → logins `429` for
+  15 minutes. When the block ends, one more failure while the last hour still
+  holds 49 or more others starts it again. The block does not hold a client
+  that completed a login in the last 30 days, whose own limit stays; its
+  failure inside the block counts and does not move the end. Every other client
+  waits for the end. Successful login does not reset the global counter. A
+  client is one IPv4 address or one IPv6 /64, in the limits and in
+  `client_ip_hash` (ADM-10). Limits are stored in PostgreSQL (survive restart)
+  and are concurrency-safe.
 - **ADM-05** Session: 32 random bytes, base64url, returned only as cookie
   `__Host-abv_admin` (`HttpOnly; Secure; SameSite=Strict; Path=/`). Stored as a
   salted hash in `admin_sessions` with `key_fingerprint` (first 12 hex of the
   configured hash that matched), `created_at`, `last_seen_at`, `expires_at`,
-  `revoked_at`. Idle timeout 30 min, absolute lifetime 8 h. Login always issues
-  a new session (no fixation).
+  `revoked_at`. Idle timeout 30 min, absolute lifetime 8 h. A request refused
+  because the person's end date has passed (`401`) does not count as activity.
+  Login always issues a new session (no fixation).
 - **ADM-06** CSRF: login also returns `{"csrf_token": "..."}` (random, stored
   hashed per session). Every non-GET admin request must carry header
   `X-Admin-CSRF` matching it **and** an `Origin` header exactly equal to
@@ -48,8 +59,11 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
 - **ADM-07** Rotation: a session is valid only while its `key_fingerprint`
   matches a currently configured hash. Removing a hash invalidates its sessions
   on the next request. `POST /v1/admin/sessions/revoke-all` revokes every session.
-- **ADM-08** Optional network fence `ANPFUEL_ADMIN_ALLOWED_CIDRS`: when set,
-  admin requests from other client IPs get `404`.
+- **ADM-08** Network fence `ANPFUEL_ADMIN_ALLOWED_CIDRS`: admin requests from
+  other client IPs get `404`. Outside development an empty list closes the
+  panel: every admin path answers `404`, the rest of the API keeps running and
+  one error line at start (`admin.networks-missing`) names the variable. A panel
+  open to every network states it: `0.0.0.0/0,::/0`.
 - **ADM-09** Every admin response: `Cache-Control: no-store`,
   `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`. Admin
   request bodies are limited to 16 KiB and decoded with unknown fields rejected.
@@ -62,7 +76,9 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   request, and an admin session never authenticates a user request.
 - **ADM-12** Every mutation needs `reason` (10–500 Unicode chars after trim) and
   header `Idempotency-Key` (UUID). Same key + same body replays the stored
-  result; same key + different body → `409`.
+  result; same key + different body → `409`. The second factor commands of the
+  person logged in (start, confirm, disable) are the exception: they take no
+  reason and never replay an answer, because it can hold a secret.
 
 See [the account directory, timed Premium and VPS CLI](admin-accounts.md) for ADM-13 through ADM-15.
 
@@ -123,7 +139,10 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   GitHub recalculates its commit statistics after every push and meanwhile
   offers only this endpoint, whose list can be shorter. The last full list then
   stays, marked as stale, for up to 24 hours; GitHub is asked again every
-  5 minutes.
+  5 minutes. A question that fails follows the same pause, one minute when the
+  administrator asks or nothing is stored (`503` meanwhile). A stored list
+  without anybody is asked for again after one minute. One question runs at a
+  time; other readers get the stored list.
 - **CTB-02** Two ways to make a contributor: (a) admin grants `CONTRIBUTOR`
   directly to any active account (arbitrary, audited); (b) the user opens a
   claim with a GitHub login and the admin approves it.
@@ -135,7 +154,10 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   that GitHub account containing the code and submits the gist ID. The server
   fetches `GET https://api.github.com/gists/{id}` and marks the proof `VERIFIED`
   only if `owner.login` equals the claimed login (case-insensitive) and any file
-  content contains the exact code. Otherwise `UNVERIFIED`.
+  content contains the exact code. Otherwise `UNVERIFIED`. A gist ID is 1 to 64
+  hexadecimal characters; any other value is refused (`400`) without asking
+  GitHub. One account may send five proofs at once and then one every ten
+  minutes (`429 contributor.quota`).
 - **CTB-05** Admin approval of a claim creates, in one transaction, the
   `CONTRIBUTOR` grant (no end date by default) and the GitHub link. Approving an
   `UNVERIFIED` claim or a login absent from the snapshot requires
@@ -235,7 +257,7 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 
 | Method & path | Purpose |
 |---|---|
-| `POST /v1/admin/session` | Login `{key}` → cookie + `{csrf_token, expires_at}` |
+| `POST /v1/admin/session` | Login `{key}`, plus `code` for a person with a second factor → cookie + `{csrf_token, expires_at}` |
 | `GET /v1/admin/session` | Who-am-I: `{key_fingerprint, expires_at}` |
 | `DELETE /v1/admin/session` | Logout |
 | `POST /v1/admin/sessions/revoke-all` | Revoke all admin sessions |

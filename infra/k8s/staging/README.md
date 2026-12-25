@@ -77,16 +77,20 @@ the files, so they appear as live only.
   one off. The bound needs `ANPFUEL_TRUSTED_PROXIES`.
 - `ANPFUEL_GITHUB_REPO` names the public repository of the contributor lists.
   Without it the admin page and `GET /v1/contributors/stats` answer 503. No
-  token is needed: one request an hour, or one every 5 minutes while GitHub
-  computes its statistics.
+  token is needed: one question an hour, or one every 5 minutes while GitHub
+  computes its statistics or fails (every minute while no list is stored).
 - Admin API: patch `ANPFUEL_ADMIN_KEY_SHA256` and
   `ANPFUEL_ADMIN_ORIGIN=https://admin.abastevo.com.br` into the Secret (key
   from `go run ./cmd/ops admin keygen`; rotate via
   `ANPFUEL_ADMIN_KEY_SHA256_NEXT`) and restart the API. The panel is
   `https://admin.abastevo.com.br/admin/login/`; the apex `/admin/` redirects
-  there and the edge answers `/v1/admin/*` only on that host. The optional
+  there and the edge answers `/v1/admin/*` only on that host. The
   `ANPFUEL_ADMIN_ALLOWED_CIDRS` fence holds the operator's own network (kept
-  out of Git); when that address changes, patch it and restart the API.
+  out of Git); when that address changes, patch it and restart the API. Without
+  it the panel answers `404` and the API logs `admin.networks-missing` at start;
+  the public routes keep running. `0.0.0.0/0,::/0` opens it to every network.
+  The optional second factor has its own key and
+  [steps](../../../docs/operations/backoffice-second-factor.md).
 - Client IPs: Caddy reaches the API through the loopback NodePort, which k3s
   source-NATs to the CNI gateway, so the API sees every request from that one
   address (default `10.42.0.1`). Set `ANPFUEL_TRUSTED_PROXIES` to exactly that

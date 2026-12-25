@@ -186,6 +186,7 @@ export function build(options = {}) {
       { srcRel: 'app/index.html', destRel: 'affiliates/index.html' },
       { srcRel: 'app/index.html', destRel: 'agenda/index.html' },
       { srcRel: 'app/index.html', destRel: 'helpdesk/index.html' },
+      { srcRel: 'app/index.html', destRel: 'security/index.html' },
       { srcRel: '404.html', destRel: '404.html' },
     ];
     for (const { srcRel, destRel } of htmlFiles) {
