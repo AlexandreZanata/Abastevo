@@ -85,7 +85,7 @@ func (f *fakeClaimStore) SetClaimState(_ context.Context, id, expected, state st
 	if !ok || row.State != expected {
 		return 0, nil
 	}
-	row.State = state
+	row.State, row.UpdatedAt = state, row.UpdatedAt.Add(time.Second)
 	f.claims[id] = row
 	return 1, nil
 }
@@ -153,10 +153,28 @@ func (f *fakeClaimStore) GetDeclaration(_ context.Context, id string) (applicati
 	return row, nil
 }
 
+// fakeTransactions lets one transaction run at a time. It undoes nothing.
+type fakeTransactions struct {
+	mu     sync.Mutex
+	claims application.ClaimStore
+	proofs application.ProofStore
+}
+
+func (f *fakeTransactions) LockedClaim(ctx context.Context, claimID string, work func(application.ClaimStore, application.ProofStore, application.ClaimRow) error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	claim, err := f.claims.Claim(ctx, claimID)
+	if err != nil {
+		return err
+	}
+	return work(f.claims, f.proofs, claim)
+}
+
 func claimTestPorts(store *fakeClaimStore) application.ClaimPorts {
 	n := 0
 	return application.ClaimPorts{
 		Store: store,
+		Tx:    &fakeTransactions{claims: store},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			n++

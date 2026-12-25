@@ -61,6 +61,8 @@ type ClaimRow struct {
 	PolicyVersion  string
 	State          string
 	ClientKey      string
+	// UpdatedAt moves with every change of the state.
+	UpdatedAt time.Time
 }
 
 // DeclarationRow is the stored declaration version.
@@ -88,6 +90,7 @@ var (
 // ClaimPorts isolates claim orchestration.
 type ClaimPorts struct {
 	Store      ClaimStore
+	Tx         Transactions
 	Clock      func() time.Time
 	NewID      func() (string, error)
 	OperatorOf func(ctx context.Context, stationID string) (cnpj, source string, found bool, err error)
@@ -154,8 +157,9 @@ func OpenClaim(ctx context.Context, ports ClaimPorts, accountID, stationID, role
 }
 
 // ReissueDeclaration versions the challenge and supersedes prior
-// active versions in one guarded step: exactly one active declaration
-// ever binds proof.
+// active versions in one transaction that holds the claim: exactly one
+// active declaration ever binds proof. A claim left without an active
+// one goes on with the next version.
 func ReissueDeclaration(ctx context.Context, ports ClaimPorts, accountID, claimID string) (Claim, error) {
 	row, err := ownedClaim(ctx, ports.Store, accountID, claimID)
 	if err != nil {
@@ -164,31 +168,33 @@ func ReissueDeclaration(ctx context.Context, ports ClaimPorts, accountID, claimI
 	if !profiledomain.ClaimOpen(row.State) {
 		return Claim{}, ErrClaimClosed
 	}
-	current, err := ports.Store.ActiveDeclaration(ctx, row.ID)
-	if err != nil {
-		return Claim{}, err
-	}
-	if err := ports.Store.SupersedeDeclarations(ctx, row.ID); err != nil {
-		return Claim{}, err
-	}
+	// The station never changes, and this read uses a connection of its own.
 	cnpj, _, _, err := ports.OperatorOf(ctx, row.StationID)
 	if err != nil {
 		return Claim{}, err
 	}
-	declaration, err := issueDeclaration(ctx, ports, row.ID, accountID, row.StationID, cnpj, row.Role, row.Scopes, current.Version+1)
+	var claim Claim
+	err = ports.Tx.LockedClaim(ctx, row.ID, func(claims ClaimStore, _ ProofStore, row ClaimRow) error {
+		if !profiledomain.ClaimOpen(row.State) {
+			return ErrClaimClosed
+		}
+		latest, err := claims.LatestDeclaration(ctx, row.ID)
+		if err != nil && !errors.Is(err, ErrClaimNotFound) {
+			return err
+		}
+		if err := claims.SupersedeDeclarations(ctx, row.ID); err != nil {
+			return err
+		}
+		ports := ports
+		ports.Store = claims
+		declaration, err := issueDeclaration(ctx, ports, row.ID, accountID, row.StationID, cnpj, row.Role, row.Scopes, latest.Version+1)
+		claim = mapClaim(row, declaration)
+		return err
+	})
 	if err != nil {
 		return Claim{}, err
 	}
-	_ = declaration
-	fresh, err := ports.Store.Claim(ctx, row.ID)
-	if err != nil {
-		return Claim{}, err
-	}
-	active, err := ports.Store.ActiveDeclaration(ctx, row.ID)
-	if err != nil {
-		return Claim{}, err
-	}
-	return mapClaim(fresh, active), nil
+	return claim, nil
 }
 
 // ClaimStatus returns the private request only to its owner.

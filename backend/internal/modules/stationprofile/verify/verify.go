@@ -97,22 +97,46 @@ func Verify(in Input) Result {
 	if at.IsZero() {
 		at = time.Now()
 	}
-	if _, err := leaf.Verify(x509.VerifyOptions{
+	// A person's certificate is for signing in or for messages, or has no
+	// limited purpose. The certificate of a server or a program signs nothing here.
+	chains, err := leaf.Verify(x509.VerifyOptions{
 		Roots:         in.Roots,
 		Intermediates: intermediates,
 		CurrentTime:   at,
-		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
-	}); err != nil {
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageEmailProtection},
+	})
+	if err != nil {
 		return Result{Outcome: OutcomeInvalid, Reason: "trust chain rejected: " + shortError(err)}
 	}
-	revoked, known := in.Revocation.Revoked(leaf.SerialNumber.String())
-	if !known {
+	// One path with every certificate known to be good is enough.
+	unknown := false
+	for _, chain := range chains {
+		good, open := goodChain(chain, in.Revocation)
+		if good {
+			return Result{Outcome: OutcomeValid, Signer: leaf.Subject.CommonName}
+		}
+		unknown = unknown || open
+	}
+	if unknown {
 		return Result{Outcome: OutcomeIndeterminate, Reason: "revocation unknown"}
 	}
-	if revoked {
-		return Result{Outcome: OutcomeInvalid, Reason: "certificate revoked"}
+	return Result{Outcome: OutcomeInvalid, Reason: "certificate revoked"}
+}
+
+// goodChain tells whether the signer and every certificate that issued it are
+// known to be good and, when they are not, whether the answer is still open:
+// nothing is known to be revoked, but something is unknown. The root is trusted
+// by its place in the pool.
+func goodChain(chain []*x509.Certificate, source RevocationSource) (good, open bool) {
+	good = true
+	for _, cert := range chain[:max(1, len(chain)-1)] {
+		revoked, known := source.Revoked(cert.SerialNumber.String())
+		if known && revoked {
+			return false, false
+		}
+		good = good && known
 	}
-	return Result{Outcome: OutcomeValid, Signer: leaf.Subject.CommonName}
+	return good, !good
 }
 
 func shortError(err error) string {

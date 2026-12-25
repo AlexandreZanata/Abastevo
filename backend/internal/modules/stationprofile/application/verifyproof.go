@@ -18,6 +18,7 @@ import (
 type VerifyPorts struct {
 	Proofs  ProofStore
 	Claims  ClaimStore
+	Tx      Transactions
 	Bytes   ProofBytesReader
 	Roots   func() (*x509.CertPool, error)
 	Revoker verify.RevocationSource
@@ -35,9 +36,10 @@ var ErrVerifyProofClosed = errors.New("stationprofile: proof is no longer verifi
 // VerifyProof evaluates one received proof against its active
 // declaration: exact content binding, chain building, validity and
 // revocation. Terminal results (valid/invalid) consume the declaration
-// and stamp the proof; indeterminate bumps attempts without
-// consuming, expiring the declaration only at the frozen attempt cap.
-// Attempts never reset: replays cannot manufacture fresh tries.
+// and stamp the proof together; indeterminate bumps attempts without
+// consuming, and the last attempt of the frozen cap expires the declaration.
+// Attempts never reset: replays cannot manufacture fresh tries. A request,
+// declaration or proof that closed meanwhile keeps its state.
 func VerifyProof(ctx context.Context, ports VerifyPorts, proofID string) (verify.Result, error) {
 	proof, err := ports.Proofs.GetProof(ctx, proofID)
 	if err != nil {
@@ -61,7 +63,7 @@ func VerifyProof(ctx context.Context, ports VerifyPorts, proofID string) (verify
 		return verify.Result{}, ErrVerifyProofClosed
 	}
 	if ports.Clock().After(declaration.ExpiresAt) {
-		return expireForExhaustion(ctx, ports, proof, declaration, "declaration expired")
+		return settle(ctx, ports, proof, verify.Result{Outcome: verify.OutcomeInvalid, Reason: "declaration expired"}, ProofStore.ExpireDeclaration, "rejected")
 	}
 	doc, err := ports.Bytes.Get(ctx, proof.ObjectKey)
 	if err != nil {
@@ -82,43 +84,64 @@ func VerifyProof(ctx context.Context, ports VerifyPorts, proofID string) (verify
 	})
 	switch result.Outcome {
 	case verify.OutcomeValid:
-		if err := ports.Proofs.ConsumeDeclaration(ctx, declaration.ID); err != nil {
-			return verify.Result{}, err
-		}
-		if err := ports.Proofs.SetProofStatus(ctx, proof.ID, "verified"); err != nil {
-			return verify.Result{}, err
-		}
-		return result, nil
+		return settle(ctx, ports, proof, result, ProofStore.ConsumeDeclaration, "verified")
 	case verify.OutcomeInvalid:
-		if err := ports.Proofs.ConsumeDeclaration(ctx, declaration.ID); err != nil {
-			return verify.Result{}, err
-		}
-		if err := ports.Proofs.SetProofStatus(ctx, proof.ID, "rejected"); err != nil {
-			return verify.Result{}, err
-		}
-		return result, nil
+		return settle(ctx, ports, proof, result, ProofStore.ConsumeDeclaration, "rejected")
 	default:
 		return bumpIndeterminate(ctx, ports, proof, declaration, result.Reason)
 	}
 }
 
-func bumpIndeterminate(ctx context.Context, ports VerifyPorts, proof ProofRow, declaration DeclarationRow, reason string) (verify.Result, error) {
-	attempts, err := ports.Proofs.BumpAttempts(ctx, declaration.ID)
+// whileOpen runs work in one transaction that holds the open request of a proof.
+func whileOpen(ctx context.Context, ports VerifyPorts, proof ProofRow, work func(ProofStore) error) error {
+	return ports.Tx.LockedClaim(ctx, proof.ClaimID, func(_ ClaimStore, proofs ProofStore, claim ClaimRow) error {
+		if !domain.ClaimOpen(claim.State) {
+			return ErrVerifyProofClosed
+		}
+		return work(proofs)
+	})
+}
+
+// endDeclaration is how a declaration stops being active.
+type endDeclaration func(ProofStore, context.Context, string) (int64, error)
+
+func settle(ctx context.Context, ports VerifyPorts, proof ProofRow, result verify.Result, end endDeclaration, status string) (verify.Result, error) {
+	err := whileOpen(ctx, ports, proof, func(proofs ProofStore) error { return stamp(ctx, proofs, proof, end, status) })
 	if err != nil {
 		return verify.Result{}, err
 	}
-	if attempts > int64(domain.MaxProofAttempts) {
-		return expireForExhaustion(ctx, ports, proof, declaration, "attempt budget exhausted")
-	}
-	return verify.Result{Outcome: verify.OutcomeIndeterminate, Reason: reason}, nil
+	return result, nil
 }
 
-func expireForExhaustion(ctx context.Context, ports VerifyPorts, proof ProofRow, declaration DeclarationRow, reason string) (verify.Result, error) {
-	if err := ports.Proofs.ExpireDeclaration(ctx, declaration.ID); err != nil {
+// stamp ends the declaration and marks its proof, or fails when either has
+// closed.
+func stamp(ctx context.Context, proofs ProofStore, proof ProofRow, end endDeclaration, status string) error {
+	ended, err := end(proofs, ctx, proof.DeclarationID)
+	if err != nil {
+		return err
+	}
+	marked, err := proofs.SetProofStatus(ctx, proof.ID, status)
+	if err != nil {
+		return err
+	}
+	if ended == 0 || marked == 0 {
+		return ErrVerifyProofClosed
+	}
+	return nil
+}
+
+func bumpIndeterminate(ctx context.Context, ports VerifyPorts, proof ProofRow, declaration DeclarationRow, reason string) (verify.Result, error) {
+	result := verify.Result{Outcome: verify.OutcomeIndeterminate, Reason: reason}
+	err := whileOpen(ctx, ports, proof, func(proofs ProofStore) error {
+		attempts, err := proofs.BumpAttempts(ctx, declaration.ID)
+		if err != nil || attempts < int64(domain.MaxProofAttempts) {
+			return err
+		}
+		result = verify.Result{Outcome: verify.OutcomeInvalid, Reason: "attempt budget exhausted"}
+		return stamp(ctx, proofs, proof, ProofStore.ExpireDeclaration, "rejected")
+	})
+	if err != nil {
 		return verify.Result{}, err
 	}
-	if err := ports.Proofs.SetProofStatus(ctx, proof.ID, "rejected"); err != nil {
-		return verify.Result{}, err
-	}
-	return verify.Result{Outcome: verify.OutcomeInvalid, Reason: reason}, nil
+	return result, nil
 }

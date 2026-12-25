@@ -72,11 +72,12 @@ func freshClaimDB(t *testing.T) (*pgxpool.Pool, ClaimStore, string) {
 	return pool, ClaimStore{Q: stationprofile.New(pool)}, stationID
 }
 
-func claimLifecyclePorts(store ClaimStore) application.ClaimPorts {
+func claimLifecyclePorts(pool *pgxpool.Pool, store ClaimStore) application.ClaimPorts {
 	n := 0
 	var idMu sync.Mutex
 	return application.ClaimPorts{
 		Store: store,
+		Tx:    Transactions{Pool: pool},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			idMu.Lock()
@@ -91,9 +92,9 @@ func claimLifecyclePorts(store ClaimStore) application.ClaimPorts {
 }
 
 func TestClaimIntegrationLifecycleAndPrivacy(t *testing.T) {
-	_, store, stationID := freshClaimDB(t)
+	pool, store, stationID := freshClaimDB(t)
 	ctx := context.Background()
-	ports := claimLifecyclePorts(store)
+	ports := claimLifecyclePorts(pool, store)
 
 	first, created, err := application.OpenClaim(ctx, ports, "11111111-1111-4111-8111-111111111111", stationID, "administrator", []string{"profile.edit"}, "key-1")
 	if err != nil || !created {
@@ -170,7 +171,7 @@ func TestOwnerStatusAfterDeclarationConsumedIntegration(t *testing.T) {
 	pool, store, stationID := freshClaimDB(t)
 	ctx := context.Background()
 	accountID := "11111111-1111-4111-8111-111111111111"
-	claim, _, err := application.OpenClaim(ctx, claimLifecyclePorts(store), accountID, stationID, "manager", []string{"profile.edit"}, "status-consumed-live")
+	claim, _, err := application.OpenClaim(ctx, claimLifecyclePorts(pool, store), accountID, stationID, "manager", []string{"profile.edit"}, "status-consumed-live")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,5 +190,50 @@ func TestOwnerStatusAfterDeclarationConsumedIntegration(t *testing.T) {
 	}
 	if _, err := application.ClaimStatus(ctx, store, "foreign", claim.ID); err == nil {
 		t.Fatal("foreign status leaked")
+	}
+}
+
+// However many calls run at once, one declaration of a claim is active, and a
+// claim that was left without one can go on.
+func TestReissueKeepsOneActiveDeclaration(t *testing.T) {
+	pool, store, stationID := freshClaimDB(t)
+	ctx := context.Background()
+	accountID := "11111111-1111-4111-8111-111111111111"
+	ports := claimLifecyclePorts(pool, store)
+	claim, _, err := application.OpenClaim(ctx, ports, accountID, stationID, "manager", []string{"profile.edit"}, "reissue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := func() (active, versions, highest int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE state = 'active'), count(DISTINCT version), max(version) FROM claim_declarations WHERE claim_id = $1::uuid`, claim.ID).Scan(&active, &versions, &highest); err != nil {
+			t.Fatal(err)
+		}
+		return active, versions, highest
+	}
+	const rounds, callers = 5, 6
+	for round := range rounds {
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range callers {
+			wg.Go(func() {
+				<-start
+				if _, err := application.ReissueDeclaration(ctx, ports, accountID, claim.ID); err != nil {
+					t.Errorf("round %d: %v", round, err)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		if active, versions, highest := states(); active != 1 || versions != highest || highest != 1+callers*(round+1) {
+			t.Fatalf("round %d: %d active declarations, %d versions up to %d", round, active, versions, highest)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE claim_declarations SET state = 'superseded' WHERE claim_id = $1::uuid`, claim.ID); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := application.ReissueDeclaration(ctx, ports, accountID, claim.ID)
+	if active, _, highest := states(); err != nil || active != 1 || fresh.Version != highest {
+		t.Fatalf("a claim without an active declaration: %v, %d active, version %d of %d", err, active, fresh.Version, highest)
 	}
 }

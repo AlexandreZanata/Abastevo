@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"net/url"
@@ -24,6 +25,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	stationprofile "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/stationprofile"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/verify"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
@@ -140,7 +142,7 @@ func syntheticPKI(t *testing.T) (leafPEM, caPEM []byte, roots *x509.CertPool, at
 	leafTemplate := &x509.Certificate{
 		SerialNumber: big.NewInt(22), Subject: pkix.Name{CommonName: "INT-TEST Signer"},
 		NotBefore: now.Add(-time.Hour), NotAfter: now.AddDate(0, 6, 0),
-		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning},
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageEmailProtection},
 	}
 	leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, ca, &leafKey.PublicKey, caKey)
 	if err != nil {
@@ -157,8 +159,11 @@ type knownGoodRevocation struct{}
 
 func (knownGoodRevocation) Revoked(string) (bool, bool) { return false, true }
 
-func TestVerifyIntegrationValidatesAndConsumes(t *testing.T) {
-	_, claimStore, proofStore, stationID := freshVerifyDB(t)
+// verifiableProof stores one document that the synthetic certificates accept.
+func verifiableProof(t *testing.T) (*pgxpool.Pool, application.VerifyPorts, application.Proof) {
+	t.Helper()
+	pool, claimStore, proofStore, stationID := freshVerifyDB(t)
+	transactions := Transactions{Pool: pool}
 	ctx := context.Background()
 	n := 0
 	newID := func() (string, error) {
@@ -187,7 +192,7 @@ func TestVerifyIntegrationValidatesAndConsumes(t *testing.T) {
 	leafPEM, caPEM, roots, at := syntheticPKI(t)
 	_ = at
 	proofPorts := application.ProofPorts{
-		Proofs: proofStore, Claims: claimStore,
+		Proofs: proofStore, Claims: claimStore, Tx: transactions,
 		Clock: clock, NewID: newID, Bytes: &memoryBytes{},
 	}
 	proof, created, err := application.SubmitProof(ctx, proofPorts, "11111111-1111-4111-8111-111111111111", claim.ID, declaration.ID, "autorizacao.pdf", "application/pdf", "authorization", doc)
@@ -195,7 +200,7 @@ func TestVerifyIntegrationValidatesAndConsumes(t *testing.T) {
 		t.Fatalf("submit = %+v, %v, %v", proof, created, err)
 	}
 	verifyPorts := application.VerifyPorts{
-		Proofs: proofStore, Claims: claimStore,
+		Proofs: proofStore, Claims: claimStore, Tx: transactions,
 		Bytes:   proofPorts.Bytes.(*memoryBytes),
 		Roots:   func() (*x509.CertPool, error) { return roots, nil },
 		Revoker: knownGoodRevocation{},
@@ -204,6 +209,12 @@ func TestVerifyIntegrationValidatesAndConsumes(t *testing.T) {
 			return [][]byte{leafPEM, caPEM}, nil
 		},
 	}
+	return pool, verifyPorts, proof
+}
+
+func TestVerifyIntegrationValidatesAndConsumes(t *testing.T) {
+	_, verifyPorts, proof := verifiableProof(t)
+	ctx, proofStore := context.Background(), verifyPorts.Proofs
 	result, err := application.VerifyProof(ctx, verifyPorts, proof.ID)
 	if err != nil {
 		t.Fatalf("verify: %v", err)
@@ -216,3 +227,60 @@ func TestVerifyIntegrationValidatesAndConsumes(t *testing.T) {
 		t.Fatalf("stored = %+v, err = %v", stored, err)
 	}
 }
+
+// A result ends the declaration and stamps the document together. When one of
+// them, or the request, closed during the verification, nothing changes.
+func TestVerifyIntegrationChangesBothOrNothing(t *testing.T) {
+	pool, ports, proof := verifiableProof(t)
+	ctx, certs := context.Background(), ports.Certs
+	state := func() (out string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT concat_ws(' ', c.state, d.state, d.attempts, p.status) FROM claim_proofs p JOIN claim_declarations d ON d.id = p.declaration_id JOIN profile_claims c ON c.id = p.claim_id WHERE p.id = $1::uuid`, proof.ID).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for change, check := range map[string]struct{ undo, meanwhile string }{
+		`UPDATE claim_proofs SET status = 'expired'`:         {`UPDATE claim_proofs SET status = 'received'`, "in_review active 0 expired"},
+		`UPDATE claim_declarations SET state = 'superseded'`: {`UPDATE claim_declarations SET state = 'active'`, "in_review superseded 0 received"},
+		`UPDATE profile_claims SET state = 'cancelled'`:      {`UPDATE profile_claims SET state = 'in_review'`, "cancelled active 0 received"},
+	} {
+		for _, known := range []bool{true, false} {
+			ports.Revoker = serialAnswers(known)
+			ports.Certs = func(ctx context.Context, id string) ([][]byte, error) {
+				if _, err := pool.Exec(ctx, change); err != nil {
+					t.Error(err)
+				}
+				return certs(ctx, id)
+			}
+			if !known && check.meanwhile == "in_review active 0 expired" {
+				continue // an open answer only counts the attempt of the declaration
+			}
+			if _, err := application.VerifyProof(ctx, ports, proof.ID); !errors.Is(err, application.ErrVerifyProofClosed) {
+				t.Errorf("%s, known %v: %v", change, known, err)
+			}
+			if got := state(); got != check.meanwhile {
+				t.Errorf("%s, known %v: left %q", change, known, got)
+			}
+			if _, err := pool.Exec(ctx, check.undo); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	ports.Certs, ports.Revoker = certs, serialAnswers(false)
+	for attempt := 1; attempt <= domain.MaxProofAttempts; attempt++ {
+		want, stored := verify.OutcomeIndeterminate, fmt.Sprintf("in_review active %d received", attempt)
+		if attempt == domain.MaxProofAttempts {
+			want, stored = verify.OutcomeInvalid, fmt.Sprintf("in_review expired %d rejected", attempt)
+		}
+		result, err := application.VerifyProof(ctx, ports, proof.ID)
+		if got := state(); err != nil || result.Outcome != want || got != stored {
+			t.Fatalf("attempt %d: %+v, %v, %q", attempt, result, err, got)
+		}
+	}
+}
+
+// serialAnswers says about every certificate that it is good, or nothing.
+type serialAnswers bool
+
+func (s serialAnswers) Revoked(string) (revoked, known bool) { return false, bool(s) }

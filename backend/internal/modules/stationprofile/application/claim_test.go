@@ -86,7 +86,7 @@ func (f *fakeClaimStore) SetClaimState(_ context.Context, id, expected, state st
 	if !ok || row.State != expected {
 		return 0, nil
 	}
-	row.State = state
+	row.State, row.UpdatedAt = state, row.UpdatedAt.Add(time.Second)
 	f.claims[id] = row
 	return 1, nil
 }
@@ -162,10 +162,28 @@ func splitScopes(scopes string) []string {
 	return strings.Split(scopes, ",")
 }
 
+// fakeTransactions lets one transaction run at a time. It undoes nothing.
+type fakeTransactions struct {
+	mu     sync.Mutex
+	claims ClaimStore
+	proofs ProofStore
+}
+
+func (f *fakeTransactions) LockedClaim(ctx context.Context, claimID string, work func(ClaimStore, ProofStore, ClaimRow) error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	claim, err := f.claims.Claim(ctx, claimID)
+	if err != nil {
+		return err
+	}
+	return work(f.claims, f.proofs, claim)
+}
+
 func claimPorts(store *fakeClaimStore) ClaimPorts {
 	var n atomic.Int64
 	return ClaimPorts{
 		Store: store,
+		Tx:    &fakeTransactions{claims: store},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			return "claim-id-" + string(rune('0'+n.Add(1))), nil

@@ -122,6 +122,28 @@ func TestEditBusinessFieldsEnforcesScopeAndPolicy(t *testing.T) {
 	}
 }
 
+func TestEditRefusesUnsafeWebsite(t *testing.T) {
+	for _, website := range []string{"http://posto.example", "javascript:alert(1)", "//posto.example", "posto.example", "https:///contato", "https://", "https:posto.example",
+		"https://user:word@posto.example", "https://posto.example/\nx", "https://posto.example/\u0085x", "https://posto.example/ x", "https://posto.example/\u202ex", "https://:443/", "data:text/html,x"} {
+		_, _, ports := grantedPorts()
+		if _, err := EditBusinessFields(context.Background(), ports, "acc-1", "station-1", 1, map[string]string{"website": website}); err != ErrManageFields {
+			t.Errorf("website %q: %v", website, err)
+		}
+	}
+	for _, field := range []string{"phone", "opening_hours"} {
+		_, _, ports := grantedPorts()
+		if _, err := EditBusinessFields(context.Background(), ports, "acc-1", "station-1", 1, map[string]string{field: "24\x00h"}); err != ErrManageFields {
+			t.Errorf("%s with a control character: %v", field, err)
+		}
+	}
+	for field, value := range map[string]string{"website": "https://www.posto.example:8443/unidade?id=1#mapa", "phone": "(65) 3333-0000", "opening_hours": "seg a sáb, 6h às 22h"} {
+		_, _, ports := grantedPorts()
+		if _, err := EditBusinessFields(context.Background(), ports, "acc-1", "station-1", 1, map[string]string{field: value}); err != nil {
+			t.Errorf("%s %q: %v", field, value, err)
+		}
+	}
+}
+
 func TestPostOfficialReplyVerifiesAttribution(t *testing.T) {
 	_, _, ports := grantedPorts()
 	id, err := PostOfficialReply(context.Background(), ports, "acc-1", "station-1", "ETHANOL", "Obrigado pela visita!")
