@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 	"testing"
@@ -42,5 +43,31 @@ func TestSourcesArguments(t *testing.T) {
 		if _, err := parseSourcesArgs(args, none); err == nil {
 			t.Errorf("%s was taken", name)
 		}
+	}
+}
+
+func TestSourcesCheckReadsLocalFiles(t *testing.T) {
+	const cases = "../../../contracts/testdata/anp-source/cases/"
+	none := func(string) string { return "" }
+	var out bytes.Buffer
+	if err := runSources([]string{"check", cases + "original.xlsx"}, none, &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "week 2026-06-07") || !strings.Contains(out.String(), "nothing against it") {
+		t.Errorf("answer = %s", out.String())
+	}
+	out.Reset()
+	err := runSources([]string{"check", cases + "original.xlsx", cases + "unit-kilogram.xlsx"}, none, &out)
+	if err == nil || err.Error() != "1 of 2 files would be held" || !strings.Contains(out.String(), "held         unit-mismatch: ") {
+		t.Errorf("a wrong unit = %v\n%s", err, out.String())
+	}
+	if strings.Contains(out.String(), "11222333000181") {
+		t.Error("the answer shows a CNPJ")
+	}
+	if err := runSources([]string{"check", cases + "absent.xlsx"}, none, &out); err == nil {
+		t.Error("a file that does not exist was read")
+	}
+	if err := runSources([]string{"check"}, none, &out); err == nil {
+		t.Error("no file was named")
 	}
 }

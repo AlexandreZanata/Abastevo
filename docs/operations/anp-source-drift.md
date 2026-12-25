@@ -132,6 +132,39 @@ in the meantime, the new content is reviewed from the start. Then:
 An acceptance cannot be withdrawn. If it was wrong, the published week stays until
 ANP corrects the file; tell the maintainer.
 
+### Check the limits
+
+Before a release that adds or changes a limit, two checks have to come back clean.
+Both only read.
+
+1. The stored weeks. [`anp-survey-calibration.sql`](../../infra/db/anp-survey-calibration.sql)
+   judges every published week against the one before it. It needs no new code, so
+   run it before the release, on the second server if it answers
+   (`NS`, `DBPOD`, `OWNER_USER` and `DB_NAME` as in [monitoring](monitoring.md)):
+
+   ```sh
+   kubectl -n "$NS" exec -i "$DBPOD" -- env \
+     PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=300000' \
+     psql -X -U "$OWNER_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 \
+     < infra/db/anp-survey-calibration.sql
+   ```
+
+   `would_be_held` must be empty for every ordinary week. If it is not, change the
+   limit in `domain/review.go` and in the file, never the week. 104 weeks of 21
+   thousand prices took 26 seconds and 0.4 GB of temporary files on a busy
+   computer.
+2. The names. The database does not keep the files, so download the newest station
+   workbooks from the page with a browser and read them as the import does. This
+   opens no database and no address, and shows no row:
+
+   ```sh
+   (cd backend && go run ./cmd/ops sources check ~/Downloads/revendas_lpc_*.xlsx)
+   ```
+
+   Every file must have "nothing against it". A `missing-column`, a new fuel or
+   many rows set aside in an ordinary file means that a table of the
+   [contract](../architecture/data-sources.md#shared-names) lacks a name.
+
 ### Queue one file
 
 After a look at the file, queue it for its week. The address must be inside

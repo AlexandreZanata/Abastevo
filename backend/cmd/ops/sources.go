@@ -6,20 +6,24 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
+	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
 )
 
 const (
 	sourcesUsage = "usage: ops sources [--weeks <1..52>] | ops sources accept --source " + domain.SourceSurvey +
-		" --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>]"
+		" --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>] | ops sources check <workbook.xlsx>..."
 	// The current prices of a station go twelve weeks back. An acceptance looks at
 	// all the weeks that the list can show.
 	defaultHeldWeeks = 12
@@ -79,6 +83,9 @@ func parseSourcesArgs(args []string, getenv func(string) string) (sourceArgs, er
 }
 
 func runSources(args []string, getenv func(string) string, out io.Writer) error {
+	if len(args) > 1 && args[0] == "check" {
+		return checkWorkbooks(args[1:], out)
+	}
 	parsed, err := parseSourcesArgs(args, getenv)
 	if err != nil {
 		return err
@@ -157,4 +164,62 @@ func acceptSource(ctx context.Context, importer *adapters.Importer, decision ada
 	_, err = fmt.Fprintf(out, "%s: week %s, by %s on %s\nimport: %s\n", verb, week.Start.Format(time.DateOnly),
 		accepted.OperatorID, accepted.At.UTC().Format("2006-01-02 15:04 UTC"), job)
 	return err
+}
+
+// checkWorkbooks says what the import would do with files that are on this
+// computer. It opens no database and no address. Without the week before, a new
+// fuel counts as rows that cannot be used.
+func checkWorkbooks(files []string, out io.Writer) error {
+	parser := anp.Parser{Limits: anp.DefaultLimits()}
+	held := 0
+	for _, file := range files {
+		raw, err := readWorkbook(file, parser.Limits.MaxCompressedBytes)
+		if err != nil {
+			return err
+		}
+		check := officialjobs.CheckWorkbook(parser, raw)
+		var b strings.Builder
+		week := "without a week in the title"
+		if !check.Start.IsZero() {
+			week = "week " + check.Start.Format(time.DateOnly)
+		}
+		fmt.Fprintf(&b, "%s: %s\n", file, week)
+		fmt.Fprintf(&b, "  can be used  %d rows%s\n", check.Rows, tally(check.Fuels))
+		fmt.Fprintf(&b, "  cannot       %d reasons%s\n", len(check.Aside), tally(check.Aside))
+		fmt.Fprintf(&b, "  admitted     %d rules%s\n", len(check.Admitted), tally(check.Admitted))
+		fmt.Fprintf(&b, "  new fuels    %d%s\n", len(check.NewFuels), tally(check.NewFuels))
+		fmt.Fprintf(&b, "  unknown      %d columns, %d rows with a city that is not known\n", check.UnknownColumns, check.UnknownCities)
+		if len(check.Findings) == 0 {
+			fmt.Fprint(&b, "  the file itself has nothing against it\n")
+		} else {
+			held++
+		}
+		for _, finding := range check.Findings {
+			fmt.Fprintf(&b, "  held         %s\n", finding)
+		}
+		if _, err := io.WriteString(out, b.String()); err != nil {
+			return err
+		}
+	}
+	if held > 0 {
+		return fmt.Errorf("%d of %d files would be held", held, len(files))
+	}
+	return nil
+}
+
+func readWorkbook(file string, limit int64) ([]byte, error) {
+	open, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = open.Close() }()
+	return io.ReadAll(io.LimitReader(open, limit+1))
+}
+
+func tally[N int | int64](counts map[string]N) string {
+	var b strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(counts)) {
+		fmt.Fprintf(&b, ", %s %d", name, counts[name])
+	}
+	return b.String()
 }

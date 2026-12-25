@@ -264,3 +264,37 @@ type sharedRow struct {
 	Price       int64  `json:"price_thousandths"`
 	CollectedOn string `json:"collected_on"`
 }
+
+// The workbook with the real titles, states and units of ANP has to be read in
+// full: a name that the contract lacks would hold every week.
+func TestTheRealLayoutHasNothingAgainstIt(t *testing.T) {
+	raw, err := os.ReadFile("../../../../../../contracts/testdata/map/anp-station-prices-real-layout-v1.xlsx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := CheckWorkbook(anp.Parser{Limits: anp.DefaultLimits()}, raw)
+	if check.Rows != 3 || len(check.Findings) != 0 || len(check.Aside) != 0 || len(check.NewFuels) != 0 || check.UnknownColumns != 0 ||
+		check.UnknownCities != 0 || check.Start.Format(time.DateOnly) != "2026-10-11" {
+		t.Errorf("check = %+v", check)
+	}
+}
+
+func TestCheckWorkbookTellsTheReasonsOfTheReview(t *testing.T) {
+	const dir = "../../../../../../contracts/testdata/anp-source/cases/"
+	for file, want := range map[string]string{
+		"original.xlsx": "", "price-twice.xlsx": odomain.HoldAmbiguousColumn, "unit-kilogram.xlsx": odomain.HoldUnitMismatch,
+		"summary.xlsx": odomain.HoldSummaryFile, "format-pdf.bin": odomain.HoldUnreadableFormat,
+	} {
+		raw, err := os.ReadFile(dir + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		if findings := CheckWorkbook(anp.Parser{Limits: anp.DefaultLimits()}, raw).Findings; len(findings) > 0 {
+			got = findings[0].Code
+		}
+		if got != want {
+			t.Errorf("%s = %q, want %q", file, got, want)
+		}
+	}
+}

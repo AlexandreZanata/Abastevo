@@ -99,6 +99,7 @@ const usage = `usage:
   ops prices compare [--operator <id>]
   ops sources [--weeks <n>]
   ops sources accept --source anp-survey --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>]
+  ops sources check <workbook.xlsx>...  (reads local files, no database)
   ops jobs dead [--limit <n>]
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
   ops jobs replay-dead --org <uuid> --reason cause_fixed|database_fixed|config_fixed [--operator <uuid>] <job-uuid>
