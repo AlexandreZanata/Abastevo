@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="helpdesk_title">Help and reports</string>
-    <string name="helpdesk_intro">Report a problem and follow the answers here.</string>
     <string name="helpdesk_new">New report</string>
     <string name="helpdesk_empty">No reports yet</string>
     <string name="helpdesk_empty_hint">When something goes wrong, tell us here. You can attach screenshots or a screen recording.</string>
@@ -16,7 +15,6 @@
     <string name="helpdesk_status_waiting_user">Waiting for you</string>
     <string name="helpdesk_status_resolved">Resolved</string>
     <string name="helpdesk_status_closed">Closed</string>
-    <string name="helpdesk_category">Subject area</string>
     <string name="helpdesk_category_app_error">App error</string>
     <string name="helpdesk_category_map">Map</string>
     <string name="helpdesk_category_prices">Prices</string>
@@ -28,10 +26,8 @@
     <string name="helpdesk_description">What happened?</string>
     <string name="helpdesk_reply">Your reply</string>
     <string name="helpdesk_counter">%1$d/%2$d</string>
-    <string name="helpdesk_diagnostics_title">Sent with your report</string>
     <string name="helpdesk_diagnostics">App %1$s, %2$s, %3$s</string>
     <string name="helpdesk_diagnostics_note">No location, logs or identifiers are sent. Check your pictures: they may show private information.</string>
-    <string name="helpdesk_attachments">Attachments</string>
     <string name="helpdesk_add_files">Photos and videos</string>
     <string name="helpdesk_record">Record screen</string>
     <string name="helpdesk_limits">Up to %1$d files per message. Videos in MP4, up to 90 seconds and 20 MB.</string>
@@ -73,19 +69,14 @@
     <string name="helpdesk_close">Close report</string>
     <string name="helpdesk_close_question">Close this report?</string>
     <string name="helpdesk_close_message">A closed report cannot be reopened.</string>
-    <string name="helpdesk_author_you">You</string>
     <string name="helpdesk_author_support">Support</string>
     <string name="helpdesk_computer">Reply on a computer</string>
-    <string name="helpdesk_computer_hint">Shows a single-use code to open your reports on a computer.</string>
-    <string name="helpdesk_computer_code_title">Code for the computer</string>
     <string name="helpdesk_computer_address">On the computer, open %1$s and type this code:</string>
     <string name="helpdesk_computer_expires">Works once and expires in %1$s.</string>
     <string name="helpdesk_computer_expired">The code expired.</string>
     <string name="helpdesk_computer_warning">Type only a code you created on your own phone, and never send it to anyone: it opens your reports.</string>
     <string name="helpdesk_computer_new_code">New code</string>
     <string name="helpdesk_record_title">Before recording</string>
-    <string name="helpdesk_record_explanation">Everything on your screen will be recorded, notifications included. Android will ask for permission. A notification with a stop button stays while recording, which ends at 90 seconds or 20 MB. Nothing is sent until you watch it and tap Send.</string>
-    <string name="helpdesk_record_continue">Continue</string>
     <string name="helpdesk_record_notifications_needed">Allow notifications so the stop button stays visible, or use your phone\'s screen recorder and choose the file.</string>
     <string name="helpdesk_record_active">Recording the screen</string>
     <string name="helpdesk_record_stop">Stop recording</string>
@@ -99,4 +90,35 @@
     <string name="helpdesk_record_ready_notification">Tap to review the recording.</string>
     <string name="helpdesk_notification_title">Support answered report #%1$d</string>
     <string name="helpdesk_entry_hint">Report a problem with screenshots or a recording</string>
+    <string name="helpdesk_view_conversation">Chat</string>
+    <string name="helpdesk_view_protocol">Protocol</string>
+    <string name="helpdesk_preview_you">You: %1$s</string>
+    <string name="helpdesk_preview_support">Support: %1$s</string>
+    <string name="helpdesk_today">Today</string>
+    <string name="helpdesk_ask_category">What is the problem about?</string>
+    <string name="helpdesk_ask_details">Give it a title and tell what happened. Pictures help.</string>
+    <string name="helpdesk_reply_hint">Write a reply</string>
+    <string name="helpdesk_more_options">More options</string>
+    <string name="helpdesk_attach">Attach photos and videos</string>
+    <string name="helpdesk_add_short">Add</string>
+    <string name="helpdesk_record_short">Record screen</string>
+    <string name="helpdesk_file_count">%1$d of %2$d</string>
+    <string name="helpdesk_files_summary">%1$d of %2$d files. Videos in MP4, up to 90 seconds and 20 MB.</string>
+    <string name="helpdesk_list_heading">Your protocols</string>
+    <string name="helpdesk_step_review">Under review</string>
+    <string name="helpdesk_step_answered">Answered</string>
+    <string name="helpdesk_step_subject">Subject</string>
+    <string name="helpdesk_step_description">Description</string>
+    <string name="helpdesk_step_evidence">Evidence</string>
+    <string name="helpdesk_open_protocol">Open protocol</string>
+    <string name="helpdesk_timeline_opened">You opened the report</string>
+    <string name="helpdesk_timeline_you">You replied</string>
+    <string name="helpdesk_timeline_support">Support replied</string>
+    <string name="helpdesk_answer">Reply</string>
+    <string name="helpdesk_record_fact_screen">Everything on your screen will be recorded, notifications included.</string>
+    <string name="helpdesk_record_fact_permission">Android will ask for permission.</string>
+    <string name="helpdesk_record_fact_stop">A notification with a Stop button stays visible. Recording ends at 90 seconds or 20 MB.</string>
+    <string name="helpdesk_record_fact_review">Nothing is sent until you watch it and tap Send.</string>
+    <string name="helpdesk_record_start">Start recording</string>
+    <string name="helpdesk_sent_along">Sent along: %1$s.</string>
 </resources>

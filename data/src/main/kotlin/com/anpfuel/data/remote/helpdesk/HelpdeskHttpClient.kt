@@ -93,6 +93,16 @@ class HelpdeskHttpClient(
         }
     }
 
+    override suspend fun thumbnail(url: String): ByteArray {
+        val address = capability(url)
+        if (!address.encodedPath.startsWith("$ROOT/content/")) throw HelpdeskException(HelpdeskError.INVALID)
+        val request = Request.Builder().url(address).header("Cache-Control", "no-store").build()
+        return exchange(client, request) { response ->
+            if (response.code != 200) throw failure(response)
+            boundedBytes(response, HelpdeskRules.MAX_THUMBNAIL_BYTES.toLong()) ?: throw HelpdeskException(HelpdeskError.INVALID)
+        }
+    }
+
     override suspend fun webCode(): HelpdeskWebCode =
         HelpdeskJson.webCode(post("$ROOT/web-codes", 201) { it })
 
@@ -173,6 +183,10 @@ class HelpdeskHttpClient(
 
     private fun bounded(response: Response, max: Long): String? = response.body?.source()?.let { source ->
         if (!source.request(max + 1)) source.readUtf8() else null
+    }
+
+    private fun boundedBytes(response: Response, max: Long): ByteArray? = response.body?.source()?.let { source ->
+        if (!source.request(max + 1)) source.readByteArray() else null
     }
 
     private companion object {

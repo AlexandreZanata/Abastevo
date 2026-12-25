@@ -25,6 +25,8 @@ data class ComputerCodeState(
 
 data class HelpdeskListState(
     val loading: Boolean = true,
+    /** The server has answered the list for this account. */
+    val answered: Boolean = false,
     val signedOut: Boolean = false,
     val items: List<HelpdeskReportSummary> = emptyList(),
     val nextCursor: String? = null,
@@ -35,6 +37,12 @@ data class HelpdeskListState(
     val computer: ComputerCodeState? = null,
 ) {
     val atOpenLimit: Boolean get() = openLimit > 0 && openCount >= openLimit
+
+    /**
+     * A new report is offered only while the server answers for the reports, so that nobody writes one
+     * that it would refuse: they may be switched off or out of reach.
+     */
+    val offersNewReport: Boolean get() = answered && !signedOut && error == null
 }
 
 /** The person's reports (B-BR-HELP-01) and the code to answer them on a computer (B-BR-HELP-08). */
@@ -66,6 +74,7 @@ class HelpdeskViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         loading = false,
+                        answered = true,
                         signedOut = false,
                         items = page.items,
                         nextCursor = page.nextCursor,

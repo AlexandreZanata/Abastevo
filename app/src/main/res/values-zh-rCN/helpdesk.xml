@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="helpdesk_title">帮助与工单</string>
-    <string name="helpdesk_intro">报告问题并在此查看回复。</string>
     <string name="helpdesk_new">新建工单</string>
     <string name="helpdesk_empty">还没有工单</string>
     <string name="helpdesk_empty_hint">出现问题时请在此告诉我们，可以附上截图或屏幕录像。</string>
@@ -16,7 +15,6 @@
     <string name="helpdesk_status_waiting_user">等待你回复</string>
     <string name="helpdesk_status_resolved">已解决</string>
     <string name="helpdesk_status_closed">已关闭</string>
-    <string name="helpdesk_category">类别</string>
     <string name="helpdesk_category_app_error">应用错误</string>
     <string name="helpdesk_category_map">地图</string>
     <string name="helpdesk_category_prices">价格</string>
@@ -28,10 +26,8 @@
     <string name="helpdesk_description">发生了什么？</string>
     <string name="helpdesk_reply">你的回复</string>
     <string name="helpdesk_counter">%1$d/%2$d</string>
-    <string name="helpdesk_diagnostics_title">随工单一起发送</string>
     <string name="helpdesk_diagnostics">应用 %1$s，%2$s，%3$s</string>
     <string name="helpdesk_diagnostics_note">不会发送位置、日志或标识符。请检查图片，其中可能包含隐私信息。</string>
-    <string name="helpdesk_attachments">附件</string>
     <string name="helpdesk_add_files">照片和视频</string>
     <string name="helpdesk_record">录制屏幕</string>
     <string name="helpdesk_limits">每条消息最多 %1$d 个文件。视频为 MP4，最长 90 秒，最大 20 MB。</string>
@@ -73,19 +69,14 @@
     <string name="helpdesk_close">关闭工单</string>
     <string name="helpdesk_close_question">要关闭此工单吗？</string>
     <string name="helpdesk_close_message">关闭后无法重新打开。</string>
-    <string name="helpdesk_author_you">你</string>
     <string name="helpdesk_author_support">客服</string>
     <string name="helpdesk_computer">在电脑上回复</string>
-    <string name="helpdesk_computer_hint">显示一次性代码，用于在电脑上打开你的工单。</string>
-    <string name="helpdesk_computer_code_title">电脑端代码</string>
     <string name="helpdesk_computer_address">在电脑上打开 %1$s 并输入此代码：</string>
     <string name="helpdesk_computer_expires">仅可使用一次，%1$s 后过期。</string>
     <string name="helpdesk_computer_expired">代码已过期。</string>
     <string name="helpdesk_computer_warning">只输入在你自己手机上生成的代码，切勿发给他人：它可以打开你的工单。</string>
     <string name="helpdesk_computer_new_code">新代码</string>
     <string name="helpdesk_record_title">录制前须知</string>
-    <string name="helpdesk_record_explanation">屏幕上显示的一切都会被录制，包括通知。Android 会请求授权。录制期间会显示带停止按钮的通知，最长 90 秒或 20 MB。在你观看并点按“发送”之前不会发送任何内容。</string>
-    <string name="helpdesk_record_continue">继续</string>
     <string name="helpdesk_record_notifications_needed">请允许通知以便显示停止按钮，或使用手机自带的屏幕录制后选择文件。</string>
     <string name="helpdesk_record_active">正在录制屏幕</string>
     <string name="helpdesk_record_stop">停止录制</string>
@@ -99,4 +90,35 @@
     <string name="helpdesk_record_ready_notification">点按查看录制内容。</string>
     <string name="helpdesk_notification_title">客服回复了工单 #%1$d</string>
     <string name="helpdesk_entry_hint">附上截图或录屏报告问题</string>
+    <string name="helpdesk_view_conversation">对话</string>
+    <string name="helpdesk_view_protocol">受理单</string>
+    <string name="helpdesk_preview_you">你：%1$s</string>
+    <string name="helpdesk_preview_support">客服：%1$s</string>
+    <string name="helpdesk_today">今天</string>
+    <string name="helpdesk_ask_category">问题与什么有关？</string>
+    <string name="helpdesk_ask_details">写个标题，说说发生了什么。配图会有帮助。</string>
+    <string name="helpdesk_reply_hint">写回复</string>
+    <string name="helpdesk_more_options">更多选项</string>
+    <string name="helpdesk_attach">添加照片和视频</string>
+    <string name="helpdesk_add_short">添加</string>
+    <string name="helpdesk_record_short">录屏</string>
+    <string name="helpdesk_file_count">%1$d/%2$d 个</string>
+    <string name="helpdesk_files_summary">已选 %1$d/%2$d 个文件。视频为 MP4，最长 90 秒，最大 20 MB。</string>
+    <string name="helpdesk_list_heading">你的受理单</string>
+    <string name="helpdesk_step_review">处理中</string>
+    <string name="helpdesk_step_answered">已回复</string>
+    <string name="helpdesk_step_subject">主题</string>
+    <string name="helpdesk_step_description">描述</string>
+    <string name="helpdesk_step_evidence">凭证</string>
+    <string name="helpdesk_open_protocol">提交受理单</string>
+    <string name="helpdesk_timeline_opened">你提交了工单</string>
+    <string name="helpdesk_timeline_you">你回复了</string>
+    <string name="helpdesk_timeline_support">客服回复了</string>
+    <string name="helpdesk_answer">回复</string>
+    <string name="helpdesk_record_fact_screen">屏幕上显示的一切都会被录制，包括通知。</string>
+    <string name="helpdesk_record_fact_permission">Android 会请求授权。</string>
+    <string name="helpdesk_record_fact_stop">会一直显示带停止按钮的通知。录制到 90 秒或 20 MB 时结束。</string>
+    <string name="helpdesk_record_fact_review">在你观看并点按“发送”之前不会发送任何内容。</string>
+    <string name="helpdesk_record_start">开始录制</string>
+    <string name="helpdesk_sent_along">一并发送：%1$s。</string>
 </resources>

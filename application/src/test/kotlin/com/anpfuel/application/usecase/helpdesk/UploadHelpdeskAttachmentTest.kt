@@ -166,6 +166,69 @@ class UploadHelpdeskAttachmentTest {
     }
 
     @Test
+    fun `an upload asked to slow down waits the time given, as for a busy server`() = runTest {
+        val server = Server()
+        server.failures = ArrayDeque(
+            listOf(
+                HelpdeskException(HelpdeskError.RATE_LIMITED, retryAfterSeconds = 9),
+                HelpdeskException(HelpdeskError.RATE_LIMITED, retryAfterSeconds = 40),
+            ),
+        )
+
+        val result = upload(server)(attachment, "token-1")
+
+        assertEquals(HelpdeskFileState.READY, result.state)
+        assertEquals(5, server.sends)
+        // Never shorter than what was asked.
+        assertEquals(9_000L + 40_000L + UploadHelpdeskAttachment.PROCESSING_CHECK_MILLIS, currentTime)
+    }
+
+    @Test
+    fun `B-BR-HELP-05 a part that stays busy is tried with longer pauses for about 90 seconds`() = runTest {
+        listOf(HelpdeskError.UNAVAILABLE, HelpdeskError.RATE_LIMITED).forEach { busy ->
+            val server = Server()
+            server.failures = ArrayDeque(List(20) { HelpdeskException(busy, retryAfterSeconds = 1) })
+            val before = currentTime
+
+            val error = runCatching { upload(server)(attachment, "token-1") }.exceptionOrNull() as HelpdeskException
+
+            assertEquals(busy, error.error)
+            // Pauses of 2, 4, 8, 16, 30 and the 30 that are left.
+            assertEquals(7, server.sends)
+            assertEquals(90_000L, currentTime - before)
+        }
+    }
+
+    @Test
+    fun `a wait longer than the patience is not waited out`() = runTest {
+        val server = Server()
+        server.failures = ArrayDeque(listOf(HelpdeskException(HelpdeskError.RATE_LIMITED, retryAfterSeconds = 600)))
+
+        val error = runCatching { upload(server)(attachment, "token-1") }.exceptionOrNull() as HelpdeskException
+
+        assertEquals(600L, error.retryAfterSeconds)
+        assertEquals(1, server.sends)
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun `a refusal without a time, or for full storage, is not waited out`() = runTest {
+        listOf(
+            HelpdeskException(HelpdeskError.RATE_LIMITED),
+            HelpdeskException(HelpdeskError.STORAGE_FULL, retryAfterSeconds = 5),
+        ).forEach { refusal ->
+            val server = Server()
+            server.failures = ArrayDeque(listOf(refusal))
+
+            val error = runCatching { upload(server)(attachment, "token-1") }.exceptionOrNull() as HelpdeskException
+
+            assertEquals(refusal.error, error.error)
+            assertEquals(1, server.sends)
+        }
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
     fun `a file that stays in processing is returned as such after a bounded wait`() = runTest {
         val server = Server()
         server.statuses.clear()

@@ -20,6 +20,10 @@ data class HelpdeskReportSummary(
     val unread: Boolean,
     val createdAtMillis: Long,
     val lastMessageAtMillis: Long,
+    /** Who wrote the last message, when the server says. */
+    val lastMessageAuthor: HelpdeskAuthor? = null,
+    /** The start of that message on one line: empty when it has no text, null when the server says nothing. */
+    val lastMessagePreview: String? = null,
 )
 
 data class HelpdeskReportPage(
@@ -29,7 +33,10 @@ data class HelpdeskReportPage(
     val openLimit: Int,
 )
 
-/** Numbers are zero while unknown; storage addresses never appear. */
+/**
+ * Numbers are zero while unknown; storage addresses never appear. [thumbnailUrl] is a short link to a small
+ * copy of a ready picture: it changes on every read, so the copy is kept by [id].
+ */
 data class HelpdeskFile(
     val id: String,
     val kind: HelpdeskFileKind,
@@ -38,6 +45,7 @@ data class HelpdeskFile(
     val width: Int,
     val height: Int,
     val durationMillis: Long,
+    val thumbnailUrl: String? = null,
 )
 
 data class HelpdeskMessage(

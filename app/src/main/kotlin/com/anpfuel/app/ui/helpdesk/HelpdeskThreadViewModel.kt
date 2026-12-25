@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,13 +36,15 @@ data class HelpdeskThreadState(
     val error: HelpdeskError? = null,
     val closing: Boolean = false,
     val viewing: HelpdeskViewing? = null,
+    /** Counts the replies sent from here, so that the screen can go to the newest one. */
+    val sent: Int = 0,
 ) {
     val closed: Boolean get() = report?.summary?.status == HelpdeskStatus.CLOSED
 
     val fileCount: Int get() = report?.messages?.sumOf { it.files.size } ?: 0
 }
 
-/** One report with its messages, the reply and the close (B-BR-HELP-06, -07). */
+/** One report with its messages, the reply and the close (B-BR-HELP-06, -07), kept current while shown. */
 @HiltViewModel
 class HelpdeskThreadViewModel @Inject constructor(
     savedState: SavedStateHandle,
@@ -49,6 +52,7 @@ class HelpdeskThreadViewModel @Inject constructor(
     private val files: HelpdeskAttachmentFiles,
     uploader: UploadHelpdeskAttachment,
     private val drafts: HelpdeskDrafts,
+    private val thumbnails: HelpdeskThumbnails,
 ) : ViewModel() {
 
     val reportId: String = checkNotNull(savedState[Routes.HELPDESK_REPORT_ARG])
@@ -61,6 +65,10 @@ class HelpdeskThreadViewModel @Inject constructor(
 
     private var loading: Job? = null
     private var viewer: Job? = null
+    private var watcher: Job? = null
+
+    /** Changes with what is on screen, so that a slower read does not undo a newer answer. */
+    private var version = 0
 
     /** The account the report on screen was read for; no other one sees it. */
     private var shownTo: String? = null
@@ -83,6 +91,50 @@ class HelpdeskThreadViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * The screen is shown: an open report is read again every 30 seconds, and after a failure 60 and
+     * then 120 seconds later. A closed report is final and is not read again.
+     */
+    fun watch() {
+        if (watcher?.isActive == true) return
+        watcher = viewModelScope.launch {
+            var failures = 0
+            while (!_state.value.closed) {
+                delay(HelpdeskRules.refreshWaitMillis(failures))
+                if (_state.value.report == null || _state.value.closed) continue
+                failures = if (readAgain()) 0 else failures + 1
+                // A session or a report that ended is not asked for again from here.
+                if (_state.value.error in GONE) break
+            }
+        }
+    }
+
+    /** The screen is hidden or left. */
+    fun unwatch() {
+        watcher?.cancel()
+        watcher = null
+    }
+
+    /** A read without a sign of it: what is typed and chosen stays, and only an ended report shows. */
+    private suspend fun readAgain(): Boolean {
+        if (drafts.keepForCurrentAccount() != shownTo) {
+            refresh()
+            return true
+        }
+        val since = version
+        return try {
+            val report = gateway.read(reportId)
+            if (version == since) show(report)
+            true
+        } catch (failure: HelpdeskException) {
+            if (failure.error in GONE) refused(failure.error)
+            false
+        }
+    }
+
+    /** The small copy of a picture of this report, for a tile on the screen. */
+    suspend fun thumbnail(file: HelpdeskFile): ByteArray? = thumbnails.of(file)
 
     fun editReply(text: String) = composer.draft.update {
         it.copy(body = HelpdeskRules.clip(text, HelpdeskRules.MAX_BODY), problem = null)
@@ -108,6 +160,7 @@ class HelpdeskThreadViewModel @Inject constructor(
                 composer.sent()
                 loading?.cancel()
                 show(report)
+                _state.update { it.copy(sent = it.sent + 1) }
             } catch (error: HelpdeskException) {
                 // A draft dropped meanwhile has no file and no message to report about.
                 if (drafts.round == round) composer.failed(error)
@@ -159,20 +212,26 @@ class HelpdeskThreadViewModel @Inject constructor(
     }
 
     private fun show(report: HelpdeskReport) {
+        version++
         _state.update { it.copy(loading = false, report = report, error = null) }
     }
 
     private fun refused(error: HelpdeskError) {
-        if (error == HelpdeskError.SIGNED_OUT || error == HelpdeskError.NOT_FOUND) takeDown()
+        if (error in GONE) takeDown()
+        if (error == HelpdeskError.SIGNED_OUT) thumbnails.clear()
         _state.update { it.copy(loading = false, error = error) }
     }
 
     private fun takeDown() {
+        version++
         dismissViewer()
         _state.update { it.copy(report = null) }
     }
 
     private companion object {
         val RELOADS = setOf(HelpdeskError.CONFLICT, HelpdeskError.NOT_FOUND, HelpdeskError.SIGNED_OUT)
+
+        /** Refusals after which the report may not stay on the screen. */
+        val GONE = setOf(HelpdeskError.SIGNED_OUT, HelpdeskError.NOT_FOUND)
     }
 }

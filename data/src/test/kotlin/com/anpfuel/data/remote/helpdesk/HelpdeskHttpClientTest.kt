@@ -4,6 +4,7 @@ import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.domain.helpdesk.HelpdeskError
 import com.anpfuel.domain.helpdesk.HelpdeskException
+import com.anpfuel.domain.helpdesk.HelpdeskRules
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.every
 import io.mockk.mockk
@@ -162,6 +163,38 @@ class HelpdeskHttpClientTest {
         assertEquals("/v1/helpdesk/files/$fileId/link", server.takeRequest().path)
         assertEquals("GET", server.takeRequest().method)
         assertArrayEquals(bytes, target.toByteArray())
+    }
+
+    @Test
+    fun `reads the small copy of a picture through the address it was given`() = runBlocking {
+        val bytes = ByteArray(2_000) { (it * 3).toByte() }
+        server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(bytes)))
+        val path = "/v1/helpdesk/content/$fileId?expires=1&token=t&variant=thumbnail"
+
+        assertArrayEquals(bytes, client.thumbnail(path))
+
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals(path, request.path)
+        assertEquals("no-store", request.getHeader("Cache-Control"))
+    }
+
+    @Test
+    fun `a small copy that is too large, elsewhere or gone is not taken`() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(ByteArray(HelpdeskRules.MAX_THUMBNAIL_BYTES + 1))))
+        server.enqueue(MockResponse().setResponseCode(404))
+        val path = "/v1/helpdesk/content/$fileId?expires=1&token=t&variant=thumbnail"
+
+        assertEquals(HelpdeskError.INVALID, failing { client.thumbnail(path) }.error)
+        assertEquals(HelpdeskError.NOT_FOUND, failing { client.thumbnail(path) }.error)
+        listOf(
+            "https://files.example.com$path",
+            "/v1/helpdesk/reports/list",
+            "/v1/helpdesk/content/../../account/erase",
+        ).forEach { address ->
+            assertEquals(HelpdeskError.INVALID, failing { client.thumbnail(address) }.error, address)
+        }
+        assertEquals(2, server.requestCount)
     }
 
     @Test

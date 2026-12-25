@@ -47,6 +47,19 @@ interface HelpdeskGateway {
     /** Writes a processed file into [target] through a fresh short link. */
     suspend fun download(fileId: String, target: OutputStream)
 
+    /** The small copy behind [HelpdeskFile.thumbnailUrl], at most [HelpdeskRules.MAX_THUMBNAIL_BYTES]. */
+    suspend fun thumbnail(url: String): ByteArray
+
     /** A single-use code that opens the reports on a computer (B-BR-HELP-08). */
     suspend fun webCode(): HelpdeskWebCode
+}
+
+/** The two ways to look at the same reports. It changes how they are drawn, never what they hold. */
+enum class HelpdeskView { CONVERSA, PROTOCOLO }
+
+/** The view last chosen on this device; [HelpdeskView.CONVERSA] until the person chooses. */
+interface HelpdeskViewStore {
+    fun load(): HelpdeskView
+
+    fun save(view: HelpdeskView)
 }

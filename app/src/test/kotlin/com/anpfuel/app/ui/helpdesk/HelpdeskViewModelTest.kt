@@ -121,6 +121,26 @@ class HelpdeskViewModelTest {
     }
 
     @Test
+    fun `a new report is offered only after the server has answered the list`() = runTest(dispatcher) {
+        coEvery { gateway.reports(null) } throws HelpdeskException(HelpdeskError.UNAVAILABLE) andThen
+            HelpdeskReportPage(emptyList(), null, 0, 3) andThenThrows HelpdeskException(HelpdeskError.OFFLINE)
+        val viewModel = viewModel()
+        assertFalse(viewModel.state.value.offersNewReport)
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.offersNewReport)
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.offersNewReport)
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.offersNewReport)
+    }
+
+    @Test
     fun `B-BR-HELP-08 shows a computer code only while it is open`() = runTest(dispatcher) {
         coEvery { gateway.webCode() } returns HelpdeskWebCode("ABCD2345", 600_000)
         val viewModel = viewModel()

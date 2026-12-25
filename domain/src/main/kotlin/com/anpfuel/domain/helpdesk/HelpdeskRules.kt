@@ -32,11 +32,28 @@ object HelpdeskRules {
     const val RECORDING_SLACK_MILLIS = 1_000L
     const val MAX_RECORDING_SIDE = 4096
 
+    /** The list line that the server cuts from the last message. */
+    const val MAX_PREVIEW = 120
+
+    /** The small copy of a picture: its weight and its longest side. */
+    const val MAX_THUMBNAIL_BYTES = 64 * 1024
+    const val MAX_THUMBNAIL_SIDE = 320
+
     /** The recorder stops a part short of the limit, leaving room for the index written at the end. */
     const val RECORDER_MAX_BYTES = MAX_RECORDING_BYTES - PART_BYTES
 
     val VIDEO_TYPES = setOf("video/avc", "video/hevc")
     const val AUDIO_TYPE = "audio/mp4a-latm"
+
+    /**
+     * How long an open report on screen waits before it is read again, after [failures] reads in a row
+     * that did not arrive.
+     */
+    fun refreshWaitMillis(failures: Int): Long = when (failures) {
+        0 -> 30_000L
+        1 -> 60_000L
+        else -> 120_000L
+    }
 
     /** Code points, as the server counts them. */
     fun characters(text: String): Int = text.codePointCount(0, text.length)

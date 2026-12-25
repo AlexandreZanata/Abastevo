@@ -77,21 +77,23 @@ class UploadHelpdeskAttachment(
     /** False when the address stopped working and a new reservation answer is needed. */
     private suspend fun send(attachment: HelpdeskAttachment, part: HelpdeskUploadPart): Boolean {
         val bytes = files.part(attachment, part.index.toLong() * HelpdeskRules.PART_BYTES, part.length)
-        var waits = 0
+        var waited = 0L
+        var backoff = FIRST_BUSY_PAUSE_SECONDS
         while (true) {
             try {
                 gateway.sendPart(checkNotNull(part.url), bytes)
                 return true
             } catch (error: HelpdeskException) {
-                when {
-                    error.error == HelpdeskError.LINK_EXPIRED || error.error == HelpdeskError.CONFLICT -> return false
-                    // All upload places are taken: the server says when to try again.
-                    error.error == HelpdeskError.UNAVAILABLE && error.retryAfterSeconds != null && waits < BUSY_WAITS -> {
-                        waits++
-                        delay(error.retryAfterSeconds!!.coerceIn(1, MAX_BUSY_WAIT_SECONDS) * 1_000)
-                    }
-                    else -> throw error
-                }
+                if (error.error == HelpdeskError.LINK_EXPIRED || error.error == HelpdeskError.CONFLICT) return false
+                // All upload places are taken (503) or this address sends too fast (429): the server says when
+                // to try again. The pauses grow and are never shorter than that.
+                val asked = error.retryAfterSeconds?.takeIf { error.error in BUSY }?.coerceAtLeast(1) ?: throw error
+                val left = BUSY_PATIENCE_SECONDS - waited
+                if (asked > left) throw error
+                val pause = maxOf(asked, minOf(backoff, left))
+                delay(pause * 1_000)
+                waited += pause
+                backoff = minOf(backoff * 2, LONGEST_BACKOFF_SECONDS)
             }
         }
     }
@@ -100,7 +102,10 @@ class UploadHelpdeskAttachment(
         const val PROCESSING_CHECKS = 40
         const val PROCESSING_CHECK_MILLIS = 3_000L
         private const val MAX_RENEWALS = 2
-        private const val BUSY_WAITS = 5
-        private const val MAX_BUSY_WAIT_SECONDS = 30L
+        /** How long one part waits on a busy server, in all, before the upload is given up. */
+        private const val BUSY_PATIENCE_SECONDS = 90L
+        private const val FIRST_BUSY_PAUSE_SECONDS = 2L
+        private const val LONGEST_BACKOFF_SECONDS = 30L
+        private val BUSY = setOf(HelpdeskError.UNAVAILABLE, HelpdeskError.RATE_LIMITED)
     }
 }

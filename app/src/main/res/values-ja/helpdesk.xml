@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="helpdesk_title">ヘルプと問い合わせ</string>
-    <string name="helpdesk_intro">不具合を報告して、ここで回答を確認できます。</string>
     <string name="helpdesk_new">新しい問い合わせ</string>
     <string name="helpdesk_empty">問い合わせはまだありません</string>
     <string name="helpdesk_empty_hint">うまく動かないときはここで知らせてください。スクリーンショットや画面録画を添付できます。</string>
@@ -16,7 +15,6 @@
     <string name="helpdesk_status_waiting_user">あなたの返信待ち</string>
     <string name="helpdesk_status_resolved">解決済み</string>
     <string name="helpdesk_status_closed">終了</string>
-    <string name="helpdesk_category">カテゴリ</string>
     <string name="helpdesk_category_app_error">アプリの不具合</string>
     <string name="helpdesk_category_map">地図</string>
     <string name="helpdesk_category_prices">価格</string>
@@ -28,10 +26,8 @@
     <string name="helpdesk_description">何が起きましたか？</string>
     <string name="helpdesk_reply">返信</string>
     <string name="helpdesk_counter">%1$d/%2$d</string>
-    <string name="helpdesk_diagnostics_title">問い合わせと一緒に送信する情報</string>
     <string name="helpdesk_diagnostics">アプリ %1$s、%2$s、%3$s</string>
     <string name="helpdesk_diagnostics_note">位置情報、ログ、識別子は送信されません。画像に個人情報が写っていないか確認してください。</string>
-    <string name="helpdesk_attachments">添付ファイル</string>
     <string name="helpdesk_add_files">写真と動画</string>
     <string name="helpdesk_record">画面を録画</string>
     <string name="helpdesk_limits">1件のメッセージにつきファイル%1$d個まで。動画はMP4で90秒・20MBまで。</string>
@@ -73,19 +69,14 @@
     <string name="helpdesk_close">問い合わせを終了</string>
     <string name="helpdesk_close_question">この問い合わせを終了しますか？</string>
     <string name="helpdesk_close_message">終了した問い合わせは再開できません。</string>
-    <string name="helpdesk_author_you">あなた</string>
     <string name="helpdesk_author_support">サポート</string>
     <string name="helpdesk_computer">パソコンで返信</string>
-    <string name="helpdesk_computer_hint">パソコンで問い合わせを開くための使い捨てコードを表示します。</string>
-    <string name="helpdesk_computer_code_title">パソコン用コード</string>
     <string name="helpdesk_computer_address">パソコンで %1$s を開き、次のコードを入力してください。</string>
     <string name="helpdesk_computer_expires">1回限り有効で、あと %1$s で期限切れになります。</string>
     <string name="helpdesk_computer_expired">コードの有効期限が切れました。</string>
     <string name="helpdesk_computer_warning">ご自身の端末で発行したコードだけを入力し、誰にも送らないでください。このコードで問い合わせが開けます。</string>
     <string name="helpdesk_computer_new_code">新しいコード</string>
     <string name="helpdesk_record_title">録画の前に</string>
-    <string name="helpdesk_record_explanation">通知を含め、画面に表示されるものはすべて録画されます。Androidが許可を求めます。録画中は停止ボタン付きの通知が表示され、90秒または20MBで終了します。確認して「送信」をタップするまで何も送信されません。</string>
-    <string name="helpdesk_record_continue">続ける</string>
     <string name="helpdesk_record_notifications_needed">停止ボタンを表示するため通知を許可するか、端末のスクリーン録画を使ってファイルを選んでください。</string>
     <string name="helpdesk_record_active">画面を録画中</string>
     <string name="helpdesk_record_stop">録画を停止</string>
@@ -99,4 +90,35 @@
     <string name="helpdesk_record_ready_notification">タップして録画を確認してください。</string>
     <string name="helpdesk_notification_title">サポートが問い合わせ #%1$d に回答しました</string>
     <string name="helpdesk_entry_hint">スクリーンショットや録画を付けて不具合を報告</string>
+    <string name="helpdesk_view_conversation">会話</string>
+    <string name="helpdesk_view_protocol">受付票</string>
+    <string name="helpdesk_preview_you">あなた: %1$s</string>
+    <string name="helpdesk_preview_support">サポート: %1$s</string>
+    <string name="helpdesk_today">今日</string>
+    <string name="helpdesk_ask_category">どのような問題ですか？</string>
+    <string name="helpdesk_ask_details">タイトルを付けて、何が起きたかを教えてください。画像があると助かります。</string>
+    <string name="helpdesk_reply_hint">返信を入力</string>
+    <string name="helpdesk_more_options">その他の操作</string>
+    <string name="helpdesk_attach">写真と動画を添付</string>
+    <string name="helpdesk_add_short">追加</string>
+    <string name="helpdesk_record_short">画面録画</string>
+    <string name="helpdesk_file_count">%1$d/%2$d件</string>
+    <string name="helpdesk_files_summary">ファイル%1$d/%2$d件。動画はMP4で90秒・20MBまで。</string>
+    <string name="helpdesk_list_heading">あなたの受付票</string>
+    <string name="helpdesk_step_review">確認中</string>
+    <string name="helpdesk_step_answered">回答済み</string>
+    <string name="helpdesk_step_subject">件名</string>
+    <string name="helpdesk_step_description">内容</string>
+    <string name="helpdesk_step_evidence">添付資料</string>
+    <string name="helpdesk_open_protocol">受付票を作成</string>
+    <string name="helpdesk_timeline_opened">問い合わせを作成しました</string>
+    <string name="helpdesk_timeline_you">あなたが返信</string>
+    <string name="helpdesk_timeline_support">サポートが回答</string>
+    <string name="helpdesk_answer">返信する</string>
+    <string name="helpdesk_record_fact_screen">通知を含め、画面に表示されるものはすべて録画されます。</string>
+    <string name="helpdesk_record_fact_permission">Androidが許可を求めます。</string>
+    <string name="helpdesk_record_fact_stop">停止ボタン付きの通知が表示されます。録画は90秒または20MBで終了します。</string>
+    <string name="helpdesk_record_fact_review">確認して「送信」をタップするまで何も送信されません。</string>
+    <string name="helpdesk_record_start">録画を開始</string>
+    <string name="helpdesk_sent_along">一緒に送信: %1$s。</string>
 </resources>

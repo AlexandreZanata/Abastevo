@@ -15,6 +15,7 @@ import com.anpfuel.domain.helpdesk.HelpdeskReply
 import com.anpfuel.domain.helpdesk.HelpdeskReport
 import com.anpfuel.domain.helpdesk.HelpdeskReportPage
 import com.anpfuel.domain.helpdesk.HelpdeskReportSummary
+import com.anpfuel.domain.helpdesk.HelpdeskRules
 import com.anpfuel.domain.helpdesk.HelpdeskStatus
 import com.anpfuel.domain.helpdesk.HelpdeskUpload
 import com.anpfuel.domain.helpdesk.HelpdeskUploadPart
@@ -126,6 +127,11 @@ internal object HelpdeskJson {
         unread = item.getBoolean("unread"),
         createdAtMillis = millis(item.getString("created_at")),
         lastMessageAtMillis = millis(item.getString("last_message_at")),
+        // Both may be absent; a value added later only loses the name in front of the line.
+        lastMessageAuthor = item.optionalString("last_message_author")
+            ?.let { author -> HelpdeskAuthor.entries.firstOrNull { it.name == author } },
+        lastMessagePreview = item.optionalString("last_message_preview")
+            ?.let { HelpdeskRules.clip(it, HelpdeskRules.MAX_PREVIEW) },
     )
 
     private fun message(item: JSONObject) = HelpdeskMessage(
@@ -144,6 +150,7 @@ internal object HelpdeskJson {
         width = item.getInt("width"),
         height = item.getInt("height"),
         durationMillis = item.getLong("duration_ms"),
+        thumbnailUrl = item.optionalString("thumbnail_url")?.takeIf { it.length <= MAX_ADDRESS },
     )
 
     private fun <T> parse(text: String, read: (JSONObject) -> T): T = try {
@@ -167,6 +174,7 @@ internal object HelpdeskJson {
     private fun invalid(): Nothing = throw HelpdeskException(HelpdeskError.INVALID)
 
     private const val PART_BYTES = 1 shl 20
+    private const val MAX_ADDRESS = 2048
     private val UUID = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
     private val WEB_CODE = Regex("[A-HJ-NP-Z2-9]{8}")
 }

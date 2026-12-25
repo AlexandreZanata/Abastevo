@@ -86,6 +86,8 @@ Attachment safety is decided in
   account holds at most 2 arriving parts and 6 downloads, one client address 8
   and 12; over it the answer is 503 with `Retry-After`. One address also has 10
   transfers a second, 200 at once (429).
+- A client waits about 90 seconds on a busy part before it gives up, with longer
+  pauses each time, never shorter than `Retry-After`.
 - A download streams from storage only the range it asks for, and has one
   minute plus a second for each 64 KiB to finish.
 
@@ -149,6 +151,9 @@ last message and shows its start as one line of at most 120 characters.
 
 ## Release conditions
 
+- A client offers a new report only after the server has answered the list. While
+  the reports are off or unreachable it says so and offers to try again, so
+  nobody writes a report the server will refuse.
 - The help reports are off until the operator switches them on, after the steps
   in [backup](../operations/backup.md#before-turning-help-reports-on), and are
   accepted by a smoke test with a recording over 5 MB.

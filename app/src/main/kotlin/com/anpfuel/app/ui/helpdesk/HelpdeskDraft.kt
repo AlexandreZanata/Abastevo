@@ -73,8 +73,8 @@ data class HelpdeskDraftState(
 /**
  * Drafts outlive their screens: a person leaves to reproduce a problem or to record it. They stay in
  * memory for the account that wrote them. When another account signs in on this device they are
- * dropped, with their file copies and any screen recording; a session that only ended keeps them for
- * the same account.
+ * dropped, with their file copies, any screen recording and the small copies of report pictures; a
+ * session that only ended keeps them for the same account.
  */
 @Singleton
 class HelpdeskDrafts internal constructor(
@@ -82,9 +82,14 @@ class HelpdeskDrafts internal constructor(
     private val files: HelpdeskAttachmentFiles,
     private val recorder: ScreenRecorderControl,
     private val io: CoroutineDispatcher,
+    private val thumbnails: HelpdeskThumbnails? = null,
 ) {
-    @Inject constructor(sessions: AuthSessionStore, files: HelpdeskAttachmentFiles, recorder: ScreenRecorderControl) :
-        this(sessions, files, recorder, Dispatchers.IO)
+    @Inject constructor(
+        sessions: AuthSessionStore,
+        files: HelpdeskAttachmentFiles,
+        recorder: ScreenRecorderControl,
+        thumbnails: HelpdeskThumbnails,
+    ) : this(sessions, files, recorder, Dispatchers.IO, thumbnails)
 
     private var account: String? = null
     private val drafts = HashMap<String, MutableStateFlow<HelpdeskDraftState>>()
@@ -116,13 +121,14 @@ class HelpdeskDrafts internal constructor(
     }
 
     /**
-     * Drops every draft and screen recording, and stops a running one. Returns the file copies they
-     * held, for the caller to remove.
+     * Drops every draft, screen recording and picture copy in memory, and stops a running recording.
+     * Returns the file copies they held, for the caller to remove.
      */
     @Synchronized
     fun forget(): List<String> {
         round++
         account = null
+        thumbnails?.clear()
         val held = drafts.values.flatMap { draft -> draft.value.files.map { it.attachment.path } }
         drafts.values.forEach { it.value = HelpdeskDraftState() }
         val recorded = ScreenRecordingState.forget()

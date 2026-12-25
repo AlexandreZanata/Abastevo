@@ -116,4 +116,9 @@ class HelpdeskRulesTest {
         assertEquals("helpdesk.rate-limited", HelpdeskException(HelpdeskError.RATE_LIMITED, 30).message)
         assertEquals("helpdesk.attachment-refused", HelpdeskAttachmentRefused(HelpdeskRefusal.TOO_LONG).message)
     }
+
+    @Test
+    fun `an open report is read again after 30 seconds, later after failures`() {
+        assertEquals(listOf(30_000L, 60_000L, 120_000L, 120_000L), (0..3).map(HelpdeskRules::refreshWaitMillis))
+    }
 }

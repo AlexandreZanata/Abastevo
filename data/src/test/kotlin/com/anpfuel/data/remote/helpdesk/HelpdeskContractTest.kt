@@ -1,6 +1,7 @@
 package com.anpfuel.data.remote.helpdesk
 
 import com.anpfuel.data.local.notifications.NotificationJsonCodec
+import com.anpfuel.domain.helpdesk.HelpdeskAuthor
 import com.anpfuel.domain.helpdesk.HelpdeskCategory
 import com.anpfuel.domain.helpdesk.HelpdeskDiagnostics
 import com.anpfuel.domain.helpdesk.HelpdeskError
@@ -10,6 +11,8 @@ import com.anpfuel.domain.helpdesk.HelpdeskFileKind
 import com.anpfuel.domain.helpdesk.HelpdeskFileState
 import com.anpfuel.domain.helpdesk.HelpdeskNewReport
 import com.anpfuel.domain.helpdesk.HelpdeskReply
+import com.anpfuel.domain.helpdesk.HelpdeskReportSummary
+import com.anpfuel.domain.helpdesk.HelpdeskRules
 import com.anpfuel.domain.helpdesk.HelpdeskStatus
 import com.anpfuel.domain.notification.AppNotificationContent
 import java.io.File
@@ -132,6 +135,49 @@ class HelpdeskContractTest {
             val error = assertThrows(HelpdeskException::class.java) { HelpdeskJson.page(answer) }
             assertEquals(HelpdeskError.INVALID, error.error)
         }
+    }
+
+    @Test
+    fun `the list line and the small copy are read when the server sends them`() {
+        assertTrue(properties("HelpdeskReportSummary").containsAll(setOf("last_message_author", "last_message_preview")))
+        assertTrue("thumbnail_url" in properties("HelpdeskFile"))
+        assertEquals("120", schema("HelpdeskReportSummary")
+            .dropWhile { it != "        last_message_preview:" }.first { it.trim().startsWith("maxLength:") }
+            .substringAfter(':').trim())
+
+        fun summary(extra: JSONObject.() -> Unit): HelpdeskReportSummary {
+            val page = JSONObject(example("HelpdeskReportPage"))
+            page.getJSONArray("items").getJSONObject(0).extra()
+            return HelpdeskJson.page(page.toString()).items.single()
+        }
+        val listed = JSONObject(example("HelpdeskReportPage")).getJSONArray("items").getJSONObject(0)
+        assertEquals(listed.optString("last_message_preview", "-"), summary {}.lastMessagePreview ?: "-")
+        assertEquals(listed.optString("last_message_author", "-"), summary {}.lastMessageAuthor?.name ?: "-")
+
+        // Both are optional: an older answer is understood as it is, and so is a file without a small copy.
+        val bare = summary {
+            remove("last_message_author")
+            remove("last_message_preview")
+        }
+        assertNull(bare.lastMessageAuthor)
+        assertNull(bare.lastMessagePreview)
+        assertNull(HelpdeskJson.file(example("HelpdeskFile")).thumbnailUrl)
+        HelpdeskAuthor.entries.forEach { author ->
+            val item = summary { put("last_message_author", author.name).put("last_message_preview", "See the map") }
+            assertEquals(author, item.lastMessageAuthor)
+            assertEquals("See the map", item.lastMessagePreview)
+        }
+        val later = summary { put("last_message_author", "ROBOT").put("last_message_preview", "x".repeat(500)) }
+        assertNull(later.lastMessageAuthor)
+        assertEquals(HelpdeskRules.MAX_PREVIEW, later.lastMessagePreview?.length)
+        assertEquals("", summary { put("last_message_preview", "") }.lastMessagePreview)
+        assertNull(summary { put("last_message_preview", JSONObject.NULL) }.lastMessagePreview)
+
+        val address = "/v1/helpdesk/content/f0000000-0000-4000-8000-000000000002?expires=1&token=t&variant=thumbnail"
+        val file = JSONObject(example("HelpdeskFile")).put("thumbnail_url", address)
+        assertEquals(address, HelpdeskJson.file(file.toString()).thumbnailUrl)
+        file.put("thumbnail_url", "/" + "a".repeat(5_000))
+        assertNull(HelpdeskJson.file(file.toString()).thumbnailUrl)
     }
 
     @Test

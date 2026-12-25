@@ -55,6 +55,7 @@ class HelpdeskThreadViewModelTest {
         files,
         UploadHelpdeskAttachment(gateway, files),
         HelpdeskDrafts(sessions, files, FakeRecorder(), dispatcher),
+        HelpdeskThumbnails(gateway),
     )
 
     @Test
