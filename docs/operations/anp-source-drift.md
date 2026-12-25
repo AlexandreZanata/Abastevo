@@ -83,9 +83,9 @@ week ([rules](../backend/anp-ingestion.md#weekly-survey-reading-the-file)). Disc
 | `states-missing`, `cities-drop` | States or cities of the older week are not in the file. | Open the end of the file. ANP usually corrects a file that is cut. |
 | `cities-unknown` | Over 2% of the rows name a city that the IBGE table does not have. | See whether ANP changed the way it writes the names, or two columns changed places. |
 
-`new-product` is not a hold. The worker log says "ANP survey week
-published with a notice" and the week has every known fuel; the run keeps the
-label. Showing the new fuel needs a release.
+`official.new-product` in the worker log is not a hold: the week was published
+with every known fuel, and the run keeps the label in `error_summary`. Showing
+the new fuel needs a release.
 
 ```sql
 SELECT r.survey_start, r.status, run.source_url, run.row_counts, run.error_summary -> 'findings' AS findings,

@@ -3,6 +3,7 @@
 package jobs
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -243,12 +244,12 @@ func TestAWeekWithANewFuelIsPublishedWithoutIt(t *testing.T) {
 	}
 	var told []string
 	err := weeklyWorkbook(t, pool, pastWeek, nationalWorkbook(t, pastWeek, newFuel(nationalWeek(t))), func(weekly *Import) {
-		weekly.Warn = func(msg string, args ...any) { told = append(told, msg+" "+fmt.Sprint(args...)) }
+		weekly.Warn = func(_ context.Context, code, message string, _ ...any) { told = append(told, code+" "+message) }
 	})
 	if err != nil {
 		t.Fatalf("held: %v", err)
 	}
-	if len(told) != 1 || !strings.Contains(told[0], odomain.NoticeNewProduct) || !strings.Contains(told[0], "30 rows left out") {
+	if len(told) != 1 || told[0] != "official.new-product the week of 2025-11-16 was published: 30 rows left out" {
 		t.Errorf("notices = %q", told)
 	}
 	if n := weekRows(t, pool, pastWeek); n != 600 {

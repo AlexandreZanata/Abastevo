@@ -50,7 +50,7 @@ type Import struct {
 	// so it must accept the same revision twice.
 	Compare func(ctx context.Context, revisionID string) error
 	// Warn tells the operator about a week that was published with a notice.
-	Warn func(msg string, args ...any)
+	Warn func(ctx context.Context, code, message string, args ...any)
 }
 
 // Kind implements jobs.Handler.
@@ -158,7 +158,7 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	}
 	if im.Warn != nil {
 		for _, notice := range fin.Verdict.Notices {
-			im.Warn("ANP survey week published with a notice", "week", payload.SurveyStart, "notice", notice.String())
+			im.Warn(ctx, "official."+notice.Code, "the week of "+payload.SurveyStart+" was published: "+notice.Detail)
 		}
 	}
 	if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
