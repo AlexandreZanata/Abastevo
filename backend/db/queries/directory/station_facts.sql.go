@@ -130,7 +130,7 @@ func (q *Queries) ListStationFactReprojectionPage(ctx context.Context, arg ListS
 
 const lockStationFacts = `-- name: LockStationFacts :one
 SELECT s.id,s.display_name,s.address,s.legal_name,s.trade_name,s.address_source,
- s.facts_source_clock,s.facts_source_checksum,
+ s.facts_source_clock,s.facts_source_checksum,(s.name_survey_start IS NOT NULL)::boolean AS survey_name,
  EXISTS(SELECT 1 FROM registry_assertions a WHERE a.station_id=s.id
   AND a.display_name=s.display_name AND a.source IN ('registry-csv','registry-api','station-prep')
   AND EXISTS(SELECT 1 FROM registry_source_runs r WHERE r.state='complete' AND r.source=a.source
@@ -153,6 +153,7 @@ type LockStationFactsRow struct {
 	AddressSource       pgtype.Text        `json:"address_source"`
 	FactsSourceClock    pgtype.Timestamptz `json:"facts_source_clock"`
 	FactsSourceChecksum pgtype.Text        `json:"facts_source_checksum"`
+	SurveyName          bool               `json:"survey_name"`
 	SourceNameOwned     bool               `json:"source_name_owned"`
 	SourceAddressOwned  bool               `json:"source_address_owned"`
 }
@@ -170,6 +171,7 @@ func (q *Queries) LockStationFacts(ctx context.Context, id pgtype.UUID) (LockSta
 		&i.AddressSource,
 		&i.FactsSourceClock,
 		&i.FactsSourceChecksum,
+		&i.SurveyName,
 		&i.SourceNameOwned,
 		&i.SourceAddressOwned,
 	)
@@ -225,7 +227,7 @@ func (q *Queries) SourceStationFacts(ctx context.Context, arg SourceStationFacts
 }
 
 const updateStationAcceptedName = `-- name: UpdateStationAcceptedName :exec
-UPDATE directory_stations SET display_name= $1 WHERE id= $2
+UPDATE directory_stations SET display_name= $1,name_survey_start=NULL WHERE id= $2
 `
 
 type UpdateStationAcceptedNameParams struct {
@@ -240,7 +242,7 @@ func (q *Queries) UpdateStationAcceptedName(ctx context.Context, arg UpdateStati
 
 const updateStationSourceFacts = `-- name: UpdateStationSourceFacts :exec
 UPDATE directory_stations SET legal_name= $1,trade_name= $2,
- display_name= $3,address= $4::jsonb,address_source= $5,
+ display_name= $3,name_survey_start=NULL,address= $4::jsonb,address_source= $5,
  facts_source_clock= $6,facts_source_checksum= $7
 WHERE id= $8
 `

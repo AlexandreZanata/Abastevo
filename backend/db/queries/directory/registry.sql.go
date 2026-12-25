@@ -1457,11 +1457,13 @@ func (q *Queries) SetAssertionSuperseded(ctx context.Context, arg SetAssertionSu
 const setInitialRegistryLocality = `-- name: SetInitialRegistryLocality :one
 UPDATE directory_stations s
 SET municipality_code = $1,
-    state = $2
+    state = $2,
+    locality_survey_start = NULL
 WHERE s.id = $3
   AND (
     ((s.municipality_code IS NULL OR s.municipality_code = $1)
       AND (s.state IS NULL OR s.state = $2))
+    OR s.locality_survey_start IS NOT NULL
     OR EXISTS(SELECT 1 FROM registry_assertions a WHERE a.station_id=s.id
       AND a.municipality_code=s.municipality_code AND a.state=s.state
       AND a.source IN ('registry-csv','registry-api','station-prep')
@@ -1480,8 +1482,9 @@ type SetInitialRegistryLocalityParams struct {
 
 // B-BR-SYNC05: source-backed locality fills a missing value, confirms an equal
 // one, or replaces a canonical locality that is itself previously published
-// source evidence (an official correction). A curated or otherwise unproven
-// locality matches no completed source assertion and still refuses (no row).
+// source evidence (an official correction) or came from the weekly survey. A
+// curated or otherwise unproven locality matches no completed source assertion
+// and still refuses (no row).
 func (q *Queries) SetInitialRegistryLocality(ctx context.Context, arg SetInitialRegistryLocalityParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, setInitialRegistryLocality, arg.MunicipalityCode, arg.State, arg.ID)
 	var id pgtype.UUID

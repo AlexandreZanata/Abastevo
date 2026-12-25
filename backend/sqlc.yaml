@@ -295,6 +295,7 @@ sql:
       - db/migrations/000148_station_fact_reprojection_campaigns.sql
       - db/migrations/000149_station_address_provenance.sql
       - db/migrations/000329_station_public_search.sql
+      - db/migrations/000440_station_survey_facts.sql
     gen:
       go:
         package: directory
