@@ -37,7 +37,14 @@
             </label>
             <label class="admin-control" for="login-code" id="login-code-control" hidden>
               Código do autenticador ou de recuperação
-              <input id="login-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64">
+              <span class="field">
+                <span class="field-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>
+                  </svg>
+                </span>
+                <input id="login-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64">
+              </span>
             </label>
             <p id="login-error" class="error" role="alert"></p>
             <button class="btn-dark" type="submit">Entrar</button>
@@ -850,6 +857,10 @@
           </label>
           <p><a id="security-link">Abrir no aplicativo autenticador deste aparelho</a></p>
         </div>
+        <div class="admin-form" id="security-codes" role="status" hidden>
+          <p>Guarde estes códigos de recuperação no seu gerenciador de senhas antes de confirmar. Cada um vale uma vez e eles aparecem só agora.</p>
+          <pre id="security-recovery"></pre>
+        </div>
         <form class="admin-form" id="security-code-form" method="post" action="#" hidden>
           <label class="admin-control" for="security-code">
             Código
@@ -857,10 +868,6 @@
           </label>
           <button class="btn-dark" id="security-submit" type="submit">Confirmar</button>
         </form>
-        <div class="admin-form" id="security-codes" role="status" hidden>
-          <p>Guarde estes códigos de recuperação no seu gerenciador de senhas antes de confirmar. Cada um vale uma vez e eles aparecem só agora.</p>
-          <pre id="security-recovery"></pre>
-        </div>
       </section>
     </div>
     <div class="admin-view admin-grid" id="view-stations" data-tabs hidden>

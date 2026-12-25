@@ -12,7 +12,10 @@
   align-items: center;
 }
 
+/* The column gives the width: stretched to a tall form, the ratio would make
+   the picture wider than the page. */
 .admin-login .lp-hero-art {
+  align-self: center;
   min-height: 0;
   aspect-ratio: 1 / 0.9;
 }
