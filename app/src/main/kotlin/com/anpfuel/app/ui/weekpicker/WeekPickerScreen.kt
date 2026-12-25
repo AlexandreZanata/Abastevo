@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.weekpicker
 
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.components.skeletonShimmer
 import com.anpfuel.app.ui.components.SkeletonButton
@@ -440,10 +441,10 @@ fun WeekDownloadingDialog(
     ) {
         Surface(
             modifier = modifier
+                .fitsDialogWindow()
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
             shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),

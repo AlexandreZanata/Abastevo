@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.maps.engine.FocusPinTracker
 import com.anpfuel.maps.engine.FocusedPriceLabel
 import com.anpfuel.maps.engine.MapCenter
@@ -791,6 +792,7 @@ fun MapScreen(
                     showFilterLocation = false
                 },
                 viewModel = locationPicker,
+                modifier = Modifier.fitsDialogWindow(),
             )
         }
     }

@@ -74,7 +74,12 @@
         "AnpFuelShell/DesignSystem",
         "AnpFuelShell/HeroLook",
         "AnpFuelShell/CoinsStyle"
-      ]
+      ],
+      "reviewed": {
+        "change": "ab9eb06d6a53",
+        "as": "different",
+        "why": "Choice lists open in Android's own white bottom sheet, and its sheets and dialogs are fitted around the Android system bars"
+      }
     },
     "shared-parts": {
       "android": [
@@ -91,7 +96,12 @@
         "AnpFuelShell/AppNotice",
         "AnpFuelShell/HomeStatusViews",
         "AnpFuelShell/StationListViews"
-      ]
+      ],
+      "reviewed": {
+        "change": "1200dc75f21f",
+        "as": "different",
+        "why": "The fuel selector opens Android's choice sheet"
+      }
     },
     "home": {
       "android": [
@@ -115,7 +125,12 @@
         "DriverEngagement",
         "PublicWebLinks"
       ],
-      "acceptance": "Tela pequena, texto grande, desvio, compartilhamento e link público."
+      "acceptance": "Tela pequena, texto grande, desvio, compartilhamento e link público.",
+      "reviewed": {
+        "change": "73a4ac40594f",
+        "as": "different",
+        "why": "The price sort opens Android's choice sheet"
+      }
     },
     "stations": {
       "android": [
@@ -225,7 +240,12 @@
         "AnpSurveyCatalog",
         "AnpXlsxImport"
       ],
-      "acceptance": "Importar, atualizar, cancelar e reabrir sem internet."
+      "acceptance": "Importar, atualizar, cancelar e reabrir sem internet.",
+      "reviewed": {
+        "change": "0626707f4234",
+        "as": "not for iOS",
+        "why": "Only the tint and the Android window size of the download dialog changed"
+      }
     },
     "price-history": {
       "android": [
@@ -258,7 +278,7 @@
       ],
       "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
       "reviewed": {
-        "change": "657a42d38727",
+        "change": "79b4be97da84",
         "as": "equivalent",
         "why": "ExploreQuestionsViews.swift already shows the offline notice only from ConnectionWatch, keeps one request at a time with its ticket, shows the loading circle in place of the button and, on trying again, asks from the first page while the held rows stay"
       }
@@ -335,7 +355,12 @@
         "DriverRankingActions",
         "ObservationActions"
       ],
-      "acceptance": "Ranking, voto repetido, publicação própria e denúncia."
+      "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
+      "reviewed": {
+        "change": "ded9089c2abb",
+        "as": "different",
+        "why": "The feed sort opens Android's choice sheet, with a title and a close button"
+      }
     },
     "contribution": {
       "android": [
@@ -2308,6 +2333,12 @@
       ]
     },
     {
+      "unit": "design",
+      "state": "different",
+      "what": "Choice lists open in Android's own white bottom sheet, and its sheets and dialogs are fitted around the Android system bars",
+      "why": "iOS uses native menus and system sheets, which handle their own insets"
+    },
+    {
       "unit": "shared-parts",
       "state": "different",
       "what": "Names of the states come from the list in the code; errors of a download come from the page of the week.",
@@ -2321,6 +2352,12 @@
         "anp_official_url",
         "auth_brand_tagline"
       ]
+    },
+    {
+      "unit": "shared-parts",
+      "state": "different",
+      "what": "The fuel selector opens Android's choice sheet",
+      "why": "iOS keeps its native menu"
     },
     {
       "unit": "home",
@@ -2337,6 +2374,12 @@
       "ios_texts": [
         "android.home_savings_action"
       ]
+    },
+    {
+      "unit": "home",
+      "state": "different",
+      "what": "The price sort opens Android's choice sheet",
+      "why": "iOS keeps its native picker"
     },
     {
       "unit": "stations",
@@ -2455,6 +2498,12 @@
       "ios_texts": [
         "android.feed_community_source"
       ]
+    },
+    {
+      "unit": "community",
+      "state": "different",
+      "what": "The feed sort opens Android's choice sheet, with a title and a close button",
+      "why": "iOS keeps its native menu"
     },
     {
       "unit": "contribution",

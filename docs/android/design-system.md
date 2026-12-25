@@ -318,6 +318,21 @@ Pair the map download dialog actions in one row. Split the available width
 evenly after horizontal margins and spacing. Use the taller label to size
 both buttons when text wraps.
 
+### Sheets and dialogs
+
+- Bottom sheets use `ModalBottomSheet` from `ui/designsystem`, never the
+  material3 one. Material sets the sheet window's clock icons from the system
+  theme, which makes them black over the app's black header, and lets a tall
+  sheet slide under the status bar; the wrapper fixes both.
+  `BottomSheetUsageTest` fails on a direct use.
+- A `Dialog` or `AlertDialog` that uses `usePlatformDefaultWidth = false`
+  takes `Modifier.fitsDialogWindow()`. Since Android 15 Compose sizes such a
+  dialog by a screen height that includes the system bars, which cuts its
+  bottom buttons.
+- A choice out of a short list (fuel, sort order) is a `ChoiceSheet`: white,
+  title with a close button, the current option on the accent container with a
+  check. Choosing applies at once. No radio buttons in a tinted dialog.
+
 ## Bundled fonts
 
 - Need: user-requested Android typography matching the landing page; no

@@ -53,7 +53,7 @@ import com.anpfuel.app.mapper.AppErrorMapper
 import com.anpfuel.app.ui.components.EmptyState
 import com.anpfuel.app.ui.components.ErrorState
 import com.anpfuel.app.ui.components.FuelProductSelectorButton
-import com.anpfuel.app.ui.components.FuelProductSelectorDialog
+import com.anpfuel.app.ui.components.FuelProductSelectorSheet
 import com.anpfuel.app.ui.components.StationsNavigateHintBanner
 import com.anpfuel.app.ui.components.OfflineBanner
 import com.anpfuel.app.ui.components.SkeletonCard
@@ -244,7 +244,7 @@ internal fun StationsContent(
                     enabled = !uiState.isDownloading,
                 )
                 if (fuelPickerOpen) {
-                    FuelProductSelectorDialog(
+                    FuelProductSelectorSheet(
                         selected = uiState.selectedFuelProduct,
                         onSelect = { product ->
                             fuelPickerOpen = false
