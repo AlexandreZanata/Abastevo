@@ -297,6 +297,38 @@ func TestRefundLostReplyReconcilesWithoutSecondWrite(t *testing.T) {
 	}
 }
 
+// A payment that the provider does not have closes the open refund and frees
+// the balance it reserved.
+func TestRefundReconcileOfMissingPaymentFreesBalance(t *testing.T) {
+	pool := freshCheckoutDB(t)
+	store := payadapters.NewStore(pool)
+	owner := seedCheckoutOwner(t, pool)
+	refundGrant(t, pool, store, owner, "pay_refund_gone")
+	provider := &fakeRefundProvider{createErr: app.ErrAmbiguous, findErr: paydomain.ErrNotFound}
+	service := refundService(store, provider, &fakeOperatorProof{})
+	amount := paydomain.BRL(1234)
+	request := app.RefundRequest{
+		Provider: paydomain.ProviderAsaas, Environment: paydomain.EnvironmentTest,
+		Merchant: refundMerchant, RemotePaymentID: "pay_refund_gone", Amount: &amount,
+		Reason: "lost reply", ActorID: "op_1", Proof: "proof-op_1", OperationKey: "op_refund_gone",
+	}
+	record, err := service.Request(context.Background(), request)
+	if !errors.Is(err, app.ErrAmbiguous) || record.State != paydomain.RefundPending {
+		t.Fatalf("record=%+v err=%v", record, err)
+	}
+	failed, err := service.Reconcile(context.Background(), "op_1", "proof-op_1", record.ID)
+	if !errors.Is(err, paydomain.ErrNotFound) || failed.State != paydomain.RefundFailed {
+		t.Fatalf("reconciled=%+v err=%v", failed, err)
+	}
+	target, err := store.RefundTarget(context.Background(), request.Provider, request.Environment, request.Merchant, request.RemotePaymentID)
+	if err != nil || target.Reserved.Centavos != 0 {
+		t.Fatalf("reserved=%+v err=%v", target.Reserved, err)
+	}
+	if provider.createCalls != 1 || countRows(t, pool, "SELECT count(*) FROM payment_grants WHERE state='ACTIVE'") != 1 {
+		t.Fatal("a failed refund wrote to the provider again or ended the grant")
+	}
+}
+
 func TestRefundInsufficientBalanceFailsWithoutRevoking(t *testing.T) {
 	pool := freshCheckoutDB(t)
 	store := payadapters.NewStore(pool)
