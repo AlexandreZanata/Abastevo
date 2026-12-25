@@ -53,7 +53,8 @@ func (h TrustAffected) Handle(ctx context.Context, job jobs.Job) error {
 	var after *domain.PriceKey
 	if payload.After != nil {
 		a := payload.After
-		if a.StationID == "" || a.Product == "" || a.Unit == "" || a.ConditionKind == "" || a.Qualifier == "" {
+		// A price sent without a qualifier is stored with an empty one.
+		if a.StationID == "" || a.Product == "" || a.Unit == "" || a.ConditionKind == "" {
 			return fmt.Errorf("trust recompute: invalid cursor")
 		}
 		after = &domain.PriceKey{StationID: a.StationID, Product: a.Product, Unit: a.Unit, ConditionKind: a.ConditionKind, Qualifier: a.Qualifier}

@@ -99,6 +99,33 @@ func TestTrustAffectedRecomputesThePricesAfterAFailure(t *testing.T) {
 	}
 }
 
+// A page may end at a price whose condition came without a qualifier, which is
+// stored empty. The next page starts after it like after any other price.
+func TestTrustAffectedContinuesAfterAPriceWithoutQualifier(t *testing.T) {
+	last := domain.PriceKey{StationID: "station", Product: "ETHANOL", Unit: "L", ConditionKind: "CASH"}
+	var next []byte
+	var after *domain.PriceKey
+	h := TrustAffected{Batch: 1,
+		Affected: func(_ context.Context, _ string, cursor *domain.PriceKey, _ int) ([]domain.PriceKey, error) {
+			if after = cursor; cursor != nil {
+				return nil, nil
+			}
+			return []domain.PriceKey{last}, nil
+		},
+		Recompute: func(context.Context, domain.PriceKey) (domain.Result, error) { return domain.Result{}, nil },
+		Enqueue:   func(_ context.Context, _ string, payload []byte, _ string) error { next = payload; return nil },
+	}
+	if err := h.Handle(context.Background(), jobs.Job{ID: "first", Payload: []byte(`{"version":1,"contributor_ref":"synthetic-owner"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Handle(context.Background(), jobs.Job{ID: "second", Payload: next}); err != nil {
+		t.Fatalf("next page: %v", err)
+	}
+	if after == nil || *after != last {
+		t.Fatalf("cursor = %+v, want %+v", after, last)
+	}
+}
+
 func TestTrustAffectedRejectsMalformedMissingAndFailingPorts(t *testing.T) {
 	valid := jobs.Job{ID: "job", Payload: []byte(`{"version":1,"contributor_ref":"synthetic-owner"}`)}
 	reads, writes := 0, 0
