@@ -46,7 +46,32 @@ const (
 	ANPPriceRoot  = "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/"
 	ANPListingURL = "https://" + ANPHost + ANPPriceRoot + "levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas"
 	ANPFilesBase  = "https://" + ANPHost + ANPPriceRoot + "arquivos-lpc/"
+	// ANPSecondRoot is where the survey was in those two days of December.
+	ANPSecondRoot = "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/"
 )
+
+// Root is one place where ANP publishes the survey: the page, the folder of the
+// files and the entries that open both.
+type Root struct {
+	ListingURL string
+	FilesBase  string
+	Allow      []Entry
+}
+
+// SecondRoot is the other known place of the survey. DefaultAllowlist does not
+// open it: discovery goes there only while the first page does not exist
+// (B-BR-SOURCE-13).
+func SecondRoot() Root {
+	moved := func(address string) string { return strings.Replace(address, ANPPriceRoot, ANPSecondRoot, 1) }
+	root := Root{ListingURL: moved(ANPListingURL), FilesBase: moved(ANPFilesBase)}
+	for _, entry := range DefaultAllowlist() {
+		if strings.HasPrefix(entry.PathPrefix, ANPPriceRoot) {
+			entry.ID, entry.PathPrefix = entry.ID+"-second", moved(entry.PathPrefix)
+			root.Allow = append(root.Allow, entry)
+		}
+	}
+	return root
+}
 
 // DefaultAllowlist mirrors docs/architecture/data-sources.md: the ANP price pages and
 // download patterns on www.gov.br. Nothing else is fetchable until an
@@ -71,6 +96,10 @@ func DefaultAllowlist() []Entry {
 			Kind: KindListedWorkbook, FileGlob: "*.[xX][lL][sS][xX]"},
 	}
 }
+
+// SurveyAllowlist is what the import of a week opens: the files of both roots.
+// Only discovery and the operator give it an address.
+func SurveyAllowlist() []Entry { return append(DefaultAllowlist(), SecondRoot().Allow...) }
 
 var (
 	ErrURLRejected  = errors.New("source: URL not allowlisted")

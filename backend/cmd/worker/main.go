@@ -645,8 +645,9 @@ func run() error {
 		}
 		return directoryRepo.DescribeSurveySellers(ctx, surveyStart, described)
 	}
+	surveyFetcher, secondRoot := source.NewFetcher(source.SurveyAllowlist()), source.SecondRoot()
 	officialImport := officialjobs.Import{
-		Fetch:  &fetcher,
+		Fetch:  &surveyFetcher,
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
 		Import: importer,
 		Known:  directoryRepo.KnownCNPJs,
@@ -696,6 +697,7 @@ func run() error {
 			Fetch:       &fetcher,
 			ListingURL:  source.ANPListingURL,
 			ListingBase: source.ANPFilesBase,
+			Second:      &secondRoot,
 			Enqueue:     enqueueOfficialImport(raw),
 			Published:   importer.CurrentSheet,
 			Warn:        logger.Warn,

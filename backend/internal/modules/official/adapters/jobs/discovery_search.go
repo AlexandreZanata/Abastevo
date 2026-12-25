@@ -133,6 +133,9 @@ func (s *search) readPage(ctx context.Context) {
 		return
 	}
 	links, err := s.pageWeeks(ctx)
+	if errors.Is(err, source.ErrNotFound) && s.Second != nil {
+		links, err = s.moveToSecond(ctx, err)
+	}
 	if err != nil {
 		s.page.err = err
 		s.warn(ctx, "official.listing-unreadable", "the usual file names are tried instead", "error", jobs.SafeError(err))
@@ -154,6 +157,22 @@ func (s *search) readPage(ctx context.Context) {
 			s.page.newest = surveyWeek{block.Start, block.End}
 		}
 	}
+}
+
+// moveToSecond goes on at the second known root when its page is there, and stays
+// at the first one otherwise (B-BR-SOURCE-13).
+func (s *search) moveToSecond(ctx context.Context, missing error) ([]source.WeekLinks, error) {
+	second := *s
+	fetch := *s.Fetch
+	fetch.Allow = append(slices.Clone(s.Fetch.Allow), s.Second.Allow...)
+	second.Fetch, second.ListingURL, second.ListingBase = &fetch, s.Second.ListingURL, s.Second.FilesBase
+	links, err := second.pageWeeks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w; the second address: %w", missing, err)
+	}
+	s.Fetch, s.ListingURL, s.ListingBase = second.Fetch, second.ListingURL, second.ListingBase
+	s.warn(ctx, "official."+odomain.NoticeSecondAddress, s.ListingURL)
+	return links, nil
 }
 
 func (s *search) pageWeeks(ctx context.Context) ([]source.WeekLinks, error) {

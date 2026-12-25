@@ -42,6 +42,7 @@ type survey struct {
 	Enqueued  []ImportPayload
 	Keys      []string
 	Warnings  []string
+	Second    *source.Root
 }
 
 func newSurvey(t *testing.T, now time.Time, page string, files ...string) *survey {
@@ -60,6 +61,7 @@ func (s *survey) discover(t *testing.T) error {
 		Fetch:       discoveryFetcher(t, s.URL),
 		ListingBase: s.URL + "/arquivos-lpc/",
 		ListingURL:  s.URL + pagePath,
+		Second:      s.Second,
 		Enqueue: func(_ context.Context, p ImportPayload, key string) (bool, error) {
 			if slices.Contains(s.Ended, key) {
 				return true, nil

@@ -54,6 +54,9 @@ type Discovery struct {
 	ListingURL string
 	// ListingBase is the folder of the usual names, one folder per year below it.
 	ListingBase string
+	// Second is the other known place of the survey, tried only while the page
+	// does not exist.
+	Second *source.Root
 	// Enqueue queues the import of one file content. ended says that nothing was
 	// queued because the import of this content already ended without an error.
 	Enqueue func(ctx context.Context, payload ImportPayload, dedupe string) (ended bool, err error)

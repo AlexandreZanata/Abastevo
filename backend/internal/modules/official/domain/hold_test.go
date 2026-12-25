@@ -21,7 +21,8 @@ func TestExplainHoldHasASentenceForEveryReason(t *testing.T) {
 			Sentence   string `json:"sentence"`
 		} `json:"holds"`
 		Notices []struct {
-			Code string `json:"code"`
+			Code     string `json:"code"`
+			Sentence string `json:"sentence"`
 		} `json:"notices"`
 	}
 	if err := json.Unmarshal(raw, &contract); err != nil {
@@ -38,8 +39,16 @@ func TestExplainHoldHasASentenceForEveryReason(t *testing.T) {
 			t.Errorf("ExplainHold(%q) = %q", want.Code, got)
 		}
 	}
-	if len(contract.Notices) == 0 || contract.Notices[0].Code != NoticeNewProduct {
-		t.Errorf("notices = %+v", contract.Notices)
+	if len(contract.Notices) != len(notices) {
+		t.Errorf("%d notices in the contract and %d here", len(contract.Notices), len(notices))
+	}
+	for _, want := range contract.Notices {
+		if got := ExplainHold(want.Code); got != want.Code+": "+want.Sentence {
+			t.Errorf("notice %s = %q, contract %q", want.Code, got, want.Sentence)
+		}
+		if _, both := holds[want.Code]; both {
+			t.Errorf("%s is a reason and a notice", want.Code)
+		}
 	}
 	if got := ExplainHold(""); got != "the reason was not recorded" {
 		t.Errorf("no code = %q", got)

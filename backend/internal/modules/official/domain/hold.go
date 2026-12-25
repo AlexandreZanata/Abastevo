@@ -47,9 +47,16 @@ const (
 // SourceSurvey names the weekly survey in the record of accepted refusals.
 const SourceSurvey = "anp-survey"
 
-// NoticeNewProduct tells that a week was published without the rows of a new
-// fuel. A notice holds nothing.
-const NoticeNewProduct = "new-product"
+// Notices are worth telling and hold nothing.
+const (
+	NoticeNewProduct    = "new-product"
+	NoticeSecondAddress = "known-second-address"
+)
+
+var notices = map[string]string{
+	NoticeNewProduct:    "the week was published without the rows of a fuel that is in no list",
+	NoticeSecondAddress: "ANP uses the second known address",
+}
 
 // Hold explains one reason. Acceptable reasons may be accepted by command: the
 // week is then published with the rows that could be used. The others mean that
@@ -101,6 +108,9 @@ func ExplainHold(code string) string {
 	}
 	if hold, ok := holds[code]; ok {
 		return code + ": " + hold.Sentence
+	}
+	if sentence, ok := notices[code]; ok {
+		return code + ": " + sentence
 	}
 	return code
 }

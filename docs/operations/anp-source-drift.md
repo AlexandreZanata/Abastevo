@@ -100,6 +100,10 @@ Acknowledge the dead job once the cause is known.
 `official.listing-unreadable` in the worker log says that a run went without the
 page. It is not a problem while the week is found.
 
+`official.known-second-address` says that the page is gone and the run read the
+one below `second_root` of the contract. The server goes on alone, but the
+installed apps find no new week: follow [When it fires](#when-it-fires) at once.
+
 ### Accept a held week
 
 `ops sources` lists the held weeks of the last twelve with every reason, what was
@@ -140,6 +144,31 @@ VALUES (gen_random_uuid(), 'anp-import',
         '{"version":1,"source_url":"<address>","etag":"","survey_start":"<Sunday>","survey_end":"<Saturday>"}',
         'anp-import-by-hand:' || now()::text, 3);
 ```
+
+## What the installed apps do
+
+The apps read both workbooks from ANP, with the address and the layout compiled
+in, so only a new version changes a line of this table. It was checked in the code
+of 2026-12-25: every Android version since 2026-12-07, and the iPhone app, which is
+not on the App Store yet. Prices that come from the server, such as the ranking
+and the price radar, follow the server column.
+
+| ANP changes | Server | Android | iPhone |
+|-------------|--------|---------|--------|
+| Address of the page | Uses the second root; another one is held | No new week | No new week |
+| Name of a file under its week | Follows the link | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | Needs the usual link text, or a name of before October 2026 |
+| Only one of the two files is there | Needs only the station file | The week does not appear | The week does not appear |
+| Order of the columns, or a column in the middle | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
+| Header on another row | Same prices | Refuses the file, or loses rows | Refuses the file, or loses rows |
+| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Refuses the whole week | Leaves the rows out and counts them |
+| Another unit | Held | Shows the number as it is | Shows the number as it is |
+| File of another week | Held | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
+| A file that is cut, or prices in cents | Held | Shown | Shown |
+| A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file |
+
+In every refused case the last imported week stays on the phone with its dates.
+When the server holds a week and the apps show it, tell people with a post or a
+release; nothing can be sent to the installed versions.
 
 ## When it fires
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
@@ -22,7 +23,8 @@ type anpSourceContract struct {
 	RetiredRoots  []struct {
 		Root string `json:"root"`
 	} `json:"retired_roots"`
-	MaxLatestWeekAgeDays int `json:"max_latest_week_age_days"`
+	SecondRoot           string `json:"second_root"`
+	MaxLatestWeekAgeDays int    `json:"max_latest_week_age_days"`
 	FileNames            []struct {
 		ID              string `json:"id"`
 		Year            string `json:"year"`
@@ -66,6 +68,41 @@ func TestANPSourceConstantsFollowContract(t *testing.T) {
 		raw := "https://" + c.Host + retired.Root + "arquivos-lpc/2026/revendas_lpc_2026-10-04_2026-10-10.xlsx"
 		if _, err := source.Match(allow, raw); err == nil {
 			t.Errorf("retired root still allowlisted: %s", retired.Root)
+		}
+	}
+}
+
+// The second root is retired for everybody else: the ordinary list refuses it, and
+// only discovery opens it.
+func TestTheSecondRootFollowsTheContract(t *testing.T) {
+	c := loadANPSourceContract(t)
+	second := source.SecondRoot()
+	moved := func(address string) string { return strings.Replace(address, c.PriceRoot, c.SecondRoot, 1) }
+	if c.SecondRoot == "" || second.ListingURL != moved(c.ListingURL) || second.FilesBase != moved(c.FilesBase) {
+		t.Fatalf("second root = %q %q, contract %q", second.ListingURL, second.FilesBase, c.SecondRoot)
+	}
+	for address, kind := range map[string]string{
+		second.ListingURL: source.KindListing,
+		second.FilesBase + "2026/revendas_lpc_2026_11_29-2026_12_05.xlsx": source.KindStationDetail,
+		second.FilesBase + "2026/precos_postos.xlsx":                      source.KindListedWorkbook,
+	} {
+		if e, err := source.Match(second.Allow, address); err != nil || e.Kind != kind {
+			t.Errorf("%s = %+v, %v; want %s", address, e, err, kind)
+		}
+		if _, err := source.Match(source.DefaultAllowlist(), address); err == nil {
+			t.Errorf("the ordinary list opens %s", address)
+		}
+		for _, either := range []string{address, strings.Replace(address, c.SecondRoot, c.PriceRoot, 1)} {
+			if e, err := source.Match(source.SurveyAllowlist(), either); err != nil || e.Kind != kind {
+				t.Errorf("the import cannot open %s: %v", either, err)
+			}
+		}
+	}
+	for _, address := range []string{
+		c.ListingURL, "https://" + c.Host + "/anp/pt-br/centrais-de-conteudo/dados-abertos/", "https://dados.example" + c.SecondRoot,
+	} {
+		if _, err := source.Match(second.Allow, address); err == nil {
+			t.Errorf("the second root opens %s", address)
 		}
 	}
 }

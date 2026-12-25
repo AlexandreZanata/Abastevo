@@ -222,6 +222,9 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL, etag, lastModified string) (
 	if resp.StatusCode == http.StatusNotModified {
 		return Result{NotModified: true, ETag: etag, LastModified: lastModified}, nil
 	}
+	if missing(resp) {
+		return Result{}, fmt.Errorf("%w: %w: %s", ErrBadStatus, ErrNotFound, resp.Status)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return Result{}, fmt.Errorf("%w: %s", ErrBadStatus, resp.Status)
 	}
@@ -261,6 +264,12 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL, etag, lastModified string) (
 	}, nil
 }
 
+// missing tells whether the server says that the address has nothing, now or for
+// good. Any other failure says nothing about the address.
+func missing(resp *http.Response) bool {
+	return resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone
+}
+
 // Probe reports whether a source changed since the known ETag. It keeps the
 // historical signature for callers that only need validators; discovery uses
 // ProbeContent so a missing or unreliable validator still has a content hash.
@@ -292,7 +301,7 @@ func (f Fetcher) ProbeContent(ctx context.Context, rawURL, knownETag string) (ch
 	if resp.StatusCode == http.StatusNotModified {
 		return false, knownETag, "", "", nil
 	}
-	if resp.StatusCode == http.StatusNotFound {
+	if missing(resp) {
 		return false, "", "", "", fmt.Errorf("%w: %s", ErrNotFound, resp.Status)
 	}
 	if resp.StatusCode != http.StatusOK {
