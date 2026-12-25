@@ -235,6 +235,9 @@ func (s *Store) RecordMovement(ctx context.Context, scope kernel.OrgScope, actor
 		}
 		switch in.Kind {
 		case "RECEIPT":
+			if err := requireRecords(ctx, tx, org, documentRecords, sent(in.DocumentID)...); err != nil {
+				return err
+			}
 			next, outcome, err := pool.Receive(in.Product, in.QuantityMilli, in.AmountCentavos)
 			if err != nil {
 				return err

@@ -9,6 +9,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -574,4 +576,141 @@ func TestConsolidationGrantStaysClosedWithoutSecondConsent(t *testing.T) {
 	if got := states(); got != "DECLINED/2 ENDED/2" {
 		t.Fatal("stored grants", got)
 	}
+}
+
+// records plants one row of each kind that a maintenance command can name.
+func (x payableState) records(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{"employee": x.owner.employee}
+	if err := pgx.BeginFunc(t.Context(), x.f.Admin, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), `SET LOCAL session_replication_role=replica`); err != nil {
+			return err
+		}
+		for name, statement := range map[string]string{
+			"asset": `INSERT INTO org_assets SELECT(jsonb_populate_record(a,jsonb_build_object('org_id',$1::uuid,'id',$2::uuid))).* FROM org_assets a WHERE a.id=$3`,
+			"document": `INSERT INTO org_documents(org_id,id,kind,data_mode,operation_id,created_by,original_sha256,original_bytes,original_type,storage_state,storage_revision,extraction_state,extraction_revision,
+ structure_state,structure_revision,conference_state,conference_revision,reconciliation_state,fiscal_state,fiscal_revision)
+VALUES($1,$2,'RECEIPT','SYNTHETIC',$2,$3,repeat('ab',32),1024,'image/jpeg','UPLOADING',1,'NONE',1,'NOT_APPLICABLE',1,'UNCONFERRED',1,'UNALLOCATED','NOT_CONSULTED',1)`,
+			"report": `INSERT INTO org_incident_reports(org_id,id,operation_id,payload_digest,report_type,asset_id,description,blocks_use,reporter_account_id,reporter_membership_id,
+ reporter_employee_id,enrollment_id,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,state,revision)
+VALUES($1,$2,$2,'sha256:'||repeat('0',64),'DAMAGE',$3,'Synthetic damage',false,$2,$2,$2,$2,clock_timestamp(),0,'America/Cuiaba',-14400,'REPORTED',1)`,
+			"run": `INSERT INTO org_checklist_runs(org_id,id,operation_id,payload_digest,asset_id,context,template_id,template_version,policy_revision,server_policy_revision,
+ started_at,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,device_outcome,recheck_outcome,outcome,outcome_differs,template_superseded,acknowledged,
+ author_account_id,author_membership_id,author_employee_id,enrollment_id,revision)
+VALUES($1,$2,$2,'sha256:'||repeat('0',64),$3,'DEPARTURE',$2,1,1,1,date_trunc('microseconds',clock_timestamp()),clock_timestamp(),0,'America/Cuiaba',-14400,
+ 'BLOCKING','BLOCKING','BLOCKING',false,false,false,$2,$2,$2,$2,1)`,
+			"occurrence": `INSERT INTO org_maintenance_occurrences(org_id,id,plan_id,asset_id,sequence,state) VALUES($1,$2,$2,$3,1,'DUE')`,
+			"order":      `INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id) VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic order','REQUESTED',$3)`,
+			"policy":     `INSERT INTO org_insurance_policies(org_id,id,operation_id,policy_number,insurer_name,valid_from,expiry_day,state) SELECT $1,$2,$2,'Synthetic 1','Synthetic insurer','2026-01-01','2027-01-01','ACTIVE' WHERE $3::uuid IS NOT NULL`,
+			"component":  `INSERT INTO org_fleet_components(org_id,id,operation_id,asset_id,kind,serial_number,state) VALUES($1,$2,$2,$3,'TYRE','SYN-0','INSTALLED')`,
+		} {
+			out[name] = onboardingID(t)
+			if _, err := tx.Exec(t.Context(), statement, x.org, out[name], x.vehicle.AssetID); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal("records fixture", err)
+	}
+	return out
+}
+
+// B-BR-EMP-572, 573, 575: a record that a maintenance or stock command names
+// is a record of the company, and a command that changes nothing is refused.
+func TestMaintenanceRefusesUnknownReferences(t *testing.T) {
+	x := payableHTTP(t)
+	own, foreign := x.records(t), x.otherCompany(t).records(t)
+	const plans, orders, movements = "/maintenance/plans/save", "/maintenance/work-orders/save", "/stock/movements/record"
+	tank := x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": "Synthetic tank", "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000}), 200, "")["tank"].(map[string]any)["id"].(string)
+	stored := func() string {
+		return x.value(t, `SELECT concat_ws(' ',(SELECT count(*) FROM org_compliance_items WHERE org_id=$1),(SELECT count(*) FROM org_insurance_policies WHERE org_id=$1),
+ (SELECT count(*) FROM org_fleet_components WHERE org_id=$1),(SELECT count(*) FROM org_parts_stock_items WHERE org_id=$1),(SELECT count(*) FROM org_work_orders WHERE org_id=$1),
+ (SELECT count(*) FROM org_fuel_tank_movements WHERE org_id=$1),(SELECT count(*) FROM org_f6_commands WHERE org_id=$1),
+ (SELECT string_agg(claim_state||revision,',' ORDER BY id) FROM org_insurance_policies WHERE org_id=$1),(SELECT string_agg(state||revision,',' ORDER BY id) FROM org_fleet_components WHERE org_id=$1))`)
+	}
+	x.ask(t, x.owner, plans, advanceCommand(t, 0, map[string]any{"action": "COMPLIANCE_TOGGLE_LICENCE", "licence_enabled": true}), 200, "")
+	item := func(kind, subject string, more map[string]any) map[string]any {
+		body := map[string]any{"action": "COMPLIANCE_UPSERT", "subject_kind": kind, "subject_id": subject, "item_kind": "SYNTHETIC", "expiry_day": "2026-12-01", "lead_days": 30}
+		maps.Copy(body, more)
+		return body
+	}
+	origin := func(kind, id string) map[string]any {
+		return map[string]any{"action": "CREATE", "asset_id": x.vehicle.AssetID, "description": "Synthetic repair", "origin_kind": kind, "origin_id": id}
+	}
+	claim := func(policy, report string) map[string]any {
+		return map[string]any{"action": "INSURANCE_CLAIM", "policy_id": policy, "claim_state": "OPEN", "incident_report_id": report}
+	}
+	insure := func(assets ...string) map[string]any {
+		return map[string]any{"action": "INSURANCE_SAVE", "policy_number": "Synthetic 2", "insurer_name": "Synthetic insurer", "valid_from": "2026-01-01", "expiry_day": "2027-01-01", "asset_ids": assets}
+	}
+	component := func(asset, order string) map[string]any {
+		return map[string]any{"action": "COMPONENT_SAVE", "component_kind": "TYRE", "serial_number": "SYN-" + onboardingID(t), "asset_id": asset, "work_order_id": order}
+	}
+	removal := func(id string) map[string]any {
+		return map[string]any{"action": "COMPONENT_SAVE", "component_id": id, "component_state": "REMOVED"}
+	}
+	part := func(order string) map[string]any {
+		return map[string]any{"action": "PART_MOVEMENT", "part_code": "SYN-1", "part_name": "Synthetic part", "part_unit": "UNIT", "part_delta_milli": 1000, "part_amount_centavos": 100, "work_order_id": order}
+	}
+	receipt := func(document string) map[string]any {
+		return map[string]any{"kind": "RECEIPT", "tank_id": tank, "product": "DIESEL_S10", "quantity_milli": 1000, "amount_centavos": 600, "document_id": document}
+	}
+	named := []struct {
+		name, path, table string
+		body              func(id string) map[string]any
+	}{
+		{"compliance asset", plans, "asset", func(id string) map[string]any { return item("ASSET", id, nil) }},
+		{"compliance employee", plans, "employee", func(id string) map[string]any { return item("EMPLOYEE", id, nil) }},
+		{"compliance document", plans, "document", func(id string) map[string]any {
+			return item("ASSET", x.vehicle.AssetID, map[string]any{"document_id": id})
+		}},
+		{"insured asset", plans, "asset", func(id string) map[string]any { return insure(x.vehicle.AssetID, id) }},
+		{"claim policy", plans, "policy", func(id string) map[string]any { return claim(id, "") }},
+		{"claim report", plans, "report", func(id string) map[string]any { return claim(own["policy"], id) }},
+		{"component asset", orders, "asset", func(id string) map[string]any { return component(id, "") }},
+		{"component work order", orders, "order", func(id string) map[string]any { return component("", id) }},
+		{"component removal", orders, "component", removal},
+		{"part work order", orders, "order", part},
+		{"occurrence origin", orders, "occurrence", func(id string) map[string]any { return origin("PREVENTIVE_OCCURRENCE", id) }},
+		{"report origin", orders, "report", func(id string) map[string]any { return origin("INCIDENT_REPORT", id) }},
+		{"checklist origin", orders, "run", func(id string) map[string]any { return origin("CHECKLIST_RUN", id) }},
+		{"receipt document", movements, "document", receipt},
+	}
+	refuse := func(t *testing.T, path string, body map[string]any, status int, code string) {
+		t.Helper()
+		before := stored()
+		x.ask(t, x.owner, path, advanceCommand(t, 0, body), status, code)
+		if after := stored(); after != before {
+			t.Fatal("a refused command left a record", before, after)
+		}
+	}
+	for _, c := range named {
+		t.Run(c.name, func(t *testing.T) {
+			for who, id := range map[string]string{"unknown": onboardingID(t), "another company": foreign[c.table]} {
+				t.Run(who, func(t *testing.T) { refuse(t, c.path, c.body(id), 404, "NOT_FOUND") })
+			}
+			t.Run("malformed", func(t *testing.T) { refuse(t, c.path, c.body("4512"), 422, "VALIDATION_FAILED") })
+			t.Run("own", func(t *testing.T) {
+				x.ask(t, x.owner, c.path, advanceCommand(t, 0, c.body(own[c.table])), 200, "")
+			})
+		})
+	}
+	for name, c := range map[string]struct {
+		path string
+		body map[string]any
+	}{
+		"unreadable evaluation day":       {plans, item("ASSET", x.vehicle.AssetID, map[string]any{"eval_day": "2026-13-40"})},
+		"compliance of another kind":      {plans, item("TRAILER", x.vehicle.AssetID, nil)},
+		"claim without a policy":          {plans, claim("", "")},
+		"origin of a manual work order":   {orders, origin("MANUAL", own["report"])},
+		"origin of a request of a driver": {orders, origin("DRIVER_REQUEST", own["report"])},
+	} {
+		t.Run(name, func(t *testing.T) { refuse(t, c.path, c.body, 422, "VALIDATION_FAILED") })
+	}
+	t.Run("policy without assets", func(t *testing.T) { x.ask(t, x.owner, plans, advanceCommand(t, 0, insure()), 200, "") })
+	t.Run("stale component", func(t *testing.T) {
+		x.ask(t, x.owner, orders, advanceCommand(t, 1, removal(own["component"])), 409, "CONFLICT")
+		x.ask(t, x.owner, orders, advanceCommand(t, 2, removal(own["component"])), 200, "")
+	})
 }

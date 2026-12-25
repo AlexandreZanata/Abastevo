@@ -29,6 +29,44 @@ func exists(ctx context.Context, tx pgx.Tx, query string, args ...any) (bool, er
 	return found, mapPGErr(err)
 }
 
+// recordTable is a table of the company whose rows a command can name.
+type recordTable string
+
+const (
+	assetRecords      recordTable = "org_assets"
+	documentRecords   recordTable = "org_documents"
+	employeeRecords   recordTable = "org_employee_identities"
+	incidentRecords   recordTable = "org_incident_reports"
+	checklistRecords  recordTable = "org_checklist_runs"
+	occurrenceRecords recordTable = "org_maintenance_occurrences"
+	workOrderRecords  recordTable = "org_work_orders"
+	componentRecords  recordTable = "org_fleet_components"
+	insuranceRecords  recordTable = "org_insurance_policies"
+)
+
+// requireRecords refuses a command that names a record the company does not
+// have. An unknown record and one of another company get the same answer.
+func requireRecords(ctx context.Context, tx pgx.Tx, org string, table recordTable, ids ...string) error {
+	for _, id := range ids {
+		if !validUUID(id) {
+			return app.ErrInvalid
+		}
+	}
+	unknown, err := exists(ctx, tx, `SELECT 1 FROM unnest($2::text[]::uuid[]) AS named(id) WHERE NOT EXISTS(SELECT 1 FROM `+string(table)+` r WHERE r.org_id=$1::uuid AND r.id=named.id)`, org, ids)
+	if err == nil && unknown {
+		return app.ErrNotFound
+	}
+	return err
+}
+
+// sent lists an optional identifier only when the request brought it.
+func sent(id string) []string {
+	if id == "" {
+		return nil
+	}
+	return []string{id}
+}
+
 func (s *Store) ListConsolidation(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string) (map[string]any, error) {
 	org := scope.OrgID().String()
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.GroupManagePolicy(false), false, func(tx pgx.Tx) (map[string]any, error) {
