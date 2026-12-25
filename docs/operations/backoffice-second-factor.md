@@ -29,6 +29,12 @@ A malformed value stops every new process at start, the worker and `/ops`
 included; the old API pod keeps serving, so patch a correct value at once. With
 the right value the panel shows **Segurança** in the menu after a login.
 
+Before anyone enrols, install the
+[command wrapper](owner-overview.md#commands) of this release on both servers. A
+release does not update it, and an older one never asks for the code: the
+command then ends with `403`. The new one always shows a second prompt; leave it
+empty without a factor.
+
 ## 2. Enrol
 
 1. Log in to the panel and open **Segurança** (`/admin/security/`). If the menu

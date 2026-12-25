@@ -29,6 +29,9 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   `400`. Comparison: SHA-256 of the presented key against each configured hash
   with `crypto/subtle.ConstantTimeCompare`. Any failure is `401 admin.denied`
   with an identical body and no hint (wrong format, wrong key, disabled key).
+  While the server has the [second factor](backoffice.md) (BO-60 to BO-68), the
+  body may also carry `code`, and the right key of an enrolled person without
+  one is `403 admin.code-required`.
 - **ADM-04** Brute-force limits: per client IP (resolved with the existing
   trusted-proxy logic) at most 5 failed logins per 15 minutes → `429` with
   `Retry-After`; globally at most 50 failed logins per hour → all logins `429`
@@ -62,7 +65,9 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   request, and an admin session never authenticates a user request.
 - **ADM-12** Every mutation needs `reason` (10–500 Unicode chars after trim) and
   header `Idempotency-Key` (UUID). Same key + same body replays the stored
-  result; same key + different body → `409`.
+  result; same key + different body → `409`. The second factor commands of the
+  person logged in (start, confirm, disable) are the exception: they take no
+  reason and never replay an answer, because it can hold a secret.
 
 See [the account directory, timed Premium and VPS CLI](admin-accounts.md) for ADM-13 through ADM-15.
 
@@ -235,7 +240,7 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 
 | Method & path | Purpose |
 |---|---|
-| `POST /v1/admin/session` | Login `{key}` → cookie + `{csrf_token, expires_at}` |
+| `POST /v1/admin/session` | Login `{key}`, plus `code` for a person with a second factor → cookie + `{csrf_token, expires_at}` |
 | `GET /v1/admin/session` | Who-am-I: `{key_fingerprint, expires_at}` |
 | `DELETE /v1/admin/session` | Logout |
 | `POST /v1/admin/sessions/revoke-all` | Revoke all admin sessions |

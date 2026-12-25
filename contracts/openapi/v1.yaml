@@ -58382,9 +58382,6 @@ components:
           description: >-
             One-time or recovery code of an enrolled person. Accepted only while the server has
             ANPFUEL_ADMIN_TOTP_KEY; without it this field is 400 like any unknown field.
-    AdminEmptyRequest:
-      type: object
-      additionalProperties: false
     AdminSecondFactorStart:
       type: object
       additionalProperties: false
