@@ -169806,49 +169806,208 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Station ID (optional)"
+            "value": "Station (optional)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "ID do posto (opcional)"
+            "value": "Posto (opcional)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "ID de estación (opcional)"
+            "value": "Estación (opcional)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tankstellen-ID (optional)"
+            "value": "Tankstelle (optional)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ID de station (facultatif)"
+            "value": "Station (facultatif)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スタンドID (任意)"
+            "value": "給油所（任意）"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "ID станции (необязательно)"
+            "value": "АЗС (необязательно)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "油站ID (可选)"
+            "value": "加油站（可选）"
+          }
+        }
+      }
+    },
+    "android.ledger_entry_station_choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstelle wählen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir la station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "給油所を選ぶ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择加油站"
+          }
+        }
+      }
+    },
+    "android.ledger_entry_station_remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstelle entfernen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer la station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "給油所を外す"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除加油站"
+          }
+        }
+      }
+    },
+    "android.ledger_entry_station_saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posto salvo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estación guardada"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Tankstelle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station enregistrée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みの給油所"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённая АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存的加油站"
           }
         }
       }

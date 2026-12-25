@@ -84,7 +84,10 @@
     <string name="ledger_entry_total">Итого (R$)</string>
     <string name="ledger_entry_unit_price">Цена за единицу (R$/л, необязательно)</string>
     <string name="ledger_entry_odometer">Одометр (км)</string>
-    <string name="ledger_entry_station">ID станции (необязательно)</string>
+    <string name="ledger_entry_station">АЗС (необязательно)</string>
+    <string name="ledger_entry_station_choose">Выбрать АЗС</string>
+    <string name="ledger_entry_station_saved">Сохранённая АЗС</string>
+    <string name="ledger_entry_station_remove">Убрать АЗС</string>
     <string name="ledger_entry_note">Заметка (необязательно)</string>
     <string name="master_explore_title">Поиск</string>
     <string name="master_explore_hint">Спросите о ценах, записях или зарядке…</string>
@@ -247,7 +250,7 @@
     <string name="ledger_entry_validation_total">Введите корректную сумму</string>
     <string name="ledger_entry_validation_unit_price">Введите корректную цену за единицу</string>
     <string name="ledger_entry_validation_odometer">Введите корректное показание одометра</string>
-    <string name="ledger_entry_validation_station">Введите корректный ID станции</string>
+    <string name="ledger_entry_validation_station">Выберите АЗС ещё раз.</string>
     <string name="vehicle_premium_required_title">Дополнительные автомобили требуют Premium</string>
     <string name="vehicle_premium_required_message">Первый автомобиль бесплатен. Для второго или третьего нужна возможность Premium для автомобилей. Ваши автомобили и данные сохранены.</string>
     <string name="vehicle_premium_required_dismiss">Понятно</string>

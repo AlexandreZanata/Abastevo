@@ -1,10 +1,13 @@
 package com.anpfuel.app.ui.ledger
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
@@ -16,6 +19,8 @@ import com.anpfuel.application.usecase.ledger.LedgerEntryState
 import com.anpfuel.application.usecase.ledger.LedgerEntrySummary
 import com.anpfuel.application.usecase.ledger.MonthlyVehicleIndicators
 import com.anpfuel.application.usecase.ledger.MonthlyWindowNote
+import com.anpfuel.domain.discovery.ServerStation
+import com.anpfuel.domain.discovery.StationLocationQuality
 import com.anpfuel.domain.premium.LedgerDataset
 import com.anpfuel.domain.premium.LedgerFill
 import com.anpfuel.domain.premium.OdometerReviewChoice
@@ -135,7 +140,8 @@ class DriverFoundationComposeTest {
     private fun entriesContent(
         form: LedgerEntryFormState, entries: List<LedgerEntryRow> = emptyList(),
         onReview: (OdometerReviewChoice) -> Unit = {}, onSave: () -> Unit = {},
-        showForm: Boolean = true,
+        showForm: Boolean = true, station: RefuelStationUi = RefuelStationUi(),
+        stationActions: RefuelStationActions = RefuelStationActions(), onStation: (String) -> Unit = {},
     ) {
         composeTestRule.setContent {
             AnpFuelTheme {
@@ -150,9 +156,10 @@ class DriverFoundationComposeTest {
                     onDateChanged = {}, onTimeChanged = {}, onQuantityChanged = {}, onTotalChanged = {},
                     onUnitPriceChanged = {}, onRateChanged = {}, onFeesChanged = {}, onSocStartChanged = {}, onSocEndChanged = {},
                     onTariffIdChanged = {}, onTariffRevisionChanged = {}, onContextChanged = {}, onFillChanged = {},
-                    onCategoryChanged = {}, onOdometerChanged = {}, onStationChanged = {}, onNoteChanged = {},
+                    onCategoryChanged = {}, onOdometerChanged = {}, onStationChanged = onStation, onNoteChanged = {},
                     onSaveDraft = onSave, onEstimateChanged = {}, onSaveEstimate = {}, onClearEstimate = {},
                     onDismissError = {}, onOpenMonthly = {}, onReviewOdometer = onReview,
+                    station = station, stationActions = stationActions,
                 )
             }
         }
@@ -208,5 +215,42 @@ class DriverFoundationComposeTest {
             ),
         )
         composeTestRule.onNodeWithText(string(R.string.ledger_review_failed)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theStationOfARefuelIsChosenByName() {
+        val alfa = ServerStation.create(
+            "123e4567-e89b-12d3-a456-426614174000", "Posto Alfa", StationLocationQuality.UNKNOWN,
+            null, null, null, "5107909", "MT", null,
+        )
+        val chosen = mutableListOf<String>()
+        val learned = mutableListOf<ServerStation>()
+        entriesContent(
+            LedgerEntryFormState(dataset = LedgerDataset.REFUEL),
+            station = RefuelStationUi(cityCode = "5107909", cityName = "Sinop - MT", stations = listOf(alfa)),
+            stationActions = RefuelStationActions(onChosen = { learned += it }), onStation = { chosen += it },
+        )
+        composeTestRule.onNodeWithTag("refuel-station").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Sinop - MT").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Posto Alfa").performScrollTo().performClick()
+        assertEquals(listOf(alfa.stationId), chosen)
+        assertEquals(listOf(alfa), learned)
+        assertEquals(0, composeTestRule.onAllNodesWithText("Sinop - MT").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aSavedStationShowsItsNameOrThatThereIsOneNeverTheId() {
+        val id = "123e4567-e89b-12d3-a456-426614174000"
+        val chosen = mutableListOf<String>()
+        val ui = mutableStateOf(RefuelStationUi())
+        composeTestRule.setContent {
+            AnpFuelTheme { RefuelStationField(id, ui.value, RefuelStationActions(), enabled = true, error = null) { chosen += it } }
+        }
+        composeTestRule.onNodeWithText(string(R.string.ledger_entry_station_saved)).assertIsDisplayed()
+        ui.value = RefuelStationUi(names = mapOf(id to "Posto Alfa"))
+        composeTestRule.onNodeWithText("Posto Alfa").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText(id, substring = true).fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithText(string(R.string.ledger_entry_station_remove)).performClick()
+        assertEquals(listOf(""), chosen)
     }
 }

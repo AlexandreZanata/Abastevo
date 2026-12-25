@@ -207,7 +207,10 @@
     <string name="ledger_entry_total">Total (R$)</string>
     <string name="ledger_entry_unit_price">Preço unitário (R$/L, opcional)</string>
     <string name="ledger_entry_odometer">Odômetro (km)</string>
-    <string name="ledger_entry_station">ID do posto (opcional)</string>
+    <string name="ledger_entry_station">Posto (opcional)</string>
+    <string name="ledger_entry_station_choose">Escolher posto</string>
+    <string name="ledger_entry_station_saved">Posto salvo</string>
+    <string name="ledger_entry_station_remove">Remover posto</string>
     <string name="ledger_entry_note">Nota (opcional)</string>
     <string name="master_explore_title">Explorar</string>
     <string name="master_explore_hint">Pergunte sobre preços, registros ou recarga…</string>
@@ -370,7 +373,7 @@
     <string name="ledger_entry_validation_total">Informe um total válido</string>
     <string name="ledger_entry_validation_unit_price">Informe um preço unitário válido</string>
     <string name="ledger_entry_validation_odometer">Informe uma leitura de odômetro válida</string>
-    <string name="ledger_entry_validation_station">Informe um ID de posto válido</string>
+    <string name="ledger_entry_validation_station">Escolha o posto de novo.</string>
     <string name="vehicle_premium_required_title">Veículos extras precisam do Premium</string>
     <string name="vehicle_premium_required_message">Seu primeiro veículo é grátis. O segundo ou terceiro veículo precisa da capacidade de veículos do Premium. Seus veículos e dados estão preservados.</string>
     <string name="vehicle_premium_required_dismiss">Entendi</string>

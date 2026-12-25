@@ -714,7 +714,7 @@ struct LedgerEntryEditorView: View {
                 case .charge: ChargeFields(form: $form, errors: errors)
                 case .odometer: EmptyView()
                 }
-                LedgerCommonFields(form: $form, errors: errors)
+                LedgerCommonFields(host: viewModel, form: $form, errors: errors)
                 if let general = errors.text(.vehicleRequired, .refuelUnavailable, .chargeUnavailable, .kindUnsupported, .recordInvalid, .notSaved) {
                     errorLine(general)
                 }

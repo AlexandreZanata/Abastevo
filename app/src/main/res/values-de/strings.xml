@@ -84,7 +84,10 @@
     <string name="ledger_entry_total">Gesamt (R$)</string>
     <string name="ledger_entry_unit_price">Stückpreis (R$/L, optional)</string>
     <string name="ledger_entry_odometer">Kilometerstand (km)</string>
-    <string name="ledger_entry_station">Tankstellen-ID (optional)</string>
+    <string name="ledger_entry_station">Tankstelle (optional)</string>
+    <string name="ledger_entry_station_choose">Tankstelle wählen</string>
+    <string name="ledger_entry_station_saved">Gespeicherte Tankstelle</string>
+    <string name="ledger_entry_station_remove">Tankstelle entfernen</string>
     <string name="ledger_entry_note">Notiz (optional)</string>
     <string name="master_explore_title">Entdecken</string>
     <string name="master_explore_hint">Fragen Sie nach Preisen, Datensätzen oder Laden…</string>
@@ -247,7 +250,7 @@
     <string name="ledger_entry_validation_total">Geben Sie eine gültige Summe ein</string>
     <string name="ledger_entry_validation_unit_price">Geben Sie einen gültigen Stückpreis ein</string>
     <string name="ledger_entry_validation_odometer">Geben Sie einen gültigen Kilometerstand ein</string>
-    <string name="ledger_entry_validation_station">Geben Sie eine gültige Tankstellen-ID ein</string>
+    <string name="ledger_entry_validation_station">Wählen Sie die Tankstelle erneut.</string>
     <string name="vehicle_premium_required_title">Weitere Fahrzeuge erfordern Premium</string>
     <string name="vehicle_premium_required_message">Ihr erstes Fahrzeug ist kostenlos. Für ein zweites oder drittes Fahrzeug ist die Premium-Fahrzeugfunktion erforderlich. Ihre Fahrzeuge und Daten bleiben erhalten.</string>
     <string name="vehicle_premium_required_dismiss">Verstanden</string>
