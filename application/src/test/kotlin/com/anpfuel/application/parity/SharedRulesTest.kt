@@ -1,6 +1,8 @@
 package com.anpfuel.application.parity
 
 import com.anpfuel.application.format.BrlPriceFormatter
+import com.anpfuel.domain.driver.DriverDayEarnings
+import com.anpfuel.domain.driver.DriverWorkInput
 import com.anpfuel.domain.enterprise.EnterpriseInvitationContract
 import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.model.PriceSurvey
@@ -47,7 +49,7 @@ import org.junit.jupiter.api.TestFactory
 class SharedRulesTest {
     private val files = listOf(
         "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "premium-coins-v1", "limits-v1",
-        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1",
+        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1", "driver-work-v1",
     )
 
     @TestFactory
@@ -104,6 +106,9 @@ class SharedRulesTest {
             )
             "radar-fuels" -> PriceRadarRule.FUELS.map { it.name }.sorted().joinToString(" ")
             "radar-limit" -> PriceRadarRule.parseLimit(input)?.toString() ?: "none"
+            "driver-money" -> DriverWorkInput.centavos(typed(parts[1]), parts[0].single())?.toString() ?: "none"
+            "driver-km" -> DriverWorkInput.metres(typed(parts[1]), parts[0].single())?.toString() ?: "none"
+            "driver-per-km" -> DriverDayEarnings.centavosPerKm(parts[0].toLongOrNull(), parts[1].toLongOrNull())?.toString() ?: "none"
             else -> throw AssertionError("Android has no reader for the rule $rule")
         }
     }

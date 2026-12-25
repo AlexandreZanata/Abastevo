@@ -202417,49 +202417,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/km: %@"
+            "value": "Earnings per km on %1$@: %2$@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/km: %@"
+            "value": "Ganhos por km em %1$@: %2$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/km: %@"
+            "value": "Ganancias por km el %1$@: %2$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/km: %@"
+            "value": "Einnahmen pro km am %1$@: %2$@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/km : %@"
+            "value": "Gains par km le %1$@ : %2$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/km：%@"
+            "value": "%1$@の1 kmあたりの収入：%2$@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/км: %@"
+            "value": "Заработок на км за %1$@: %2$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "R$/km：%@"
+            "value": "%1$@每公里收入：%2$@"
           }
         }
       }
@@ -202470,49 +202470,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "unavailable without a reconciled distance"
+            "value": "Earnings per km: unavailable without earnings and distance saved on the same day"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "indisponível sem distância conciliada"
+            "value": "Ganhos por km: indisponível sem ganho e distância salvos no mesmo dia"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "no disponible sin distancia conciliada"
+            "value": "Ganancias por km: no disponible sin ganancias y distancia guardadas el mismo día"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "ohne abgeglichene Strecke nicht verfügbar"
+            "value": "Einnahmen pro km: ohne Einnahmen und Strecke vom selben Tag nicht verfügbar"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "indisponible sans distance rapprochée"
+            "value": "Gains par km : indisponible sans gains et distance enregistrés le même jour"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "照合済みの距離がないため表示できません"
+            "value": "1 kmあたりの収入：同じ日に収入と距離が保存されていないため表示できません"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "недоступно без сверенного расстояния"
+            "value": "Заработок на км: недоступно без заработка и расстояния за один день"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有核对的距离，无法显示"
+            "value": "每公里收入：同一天没有保存收入和距离，无法显示"
           }
         }
       }

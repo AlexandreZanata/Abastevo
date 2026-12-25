@@ -42,12 +42,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.LedgerValueFormatter
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.Date
 import java.text.DateFormat
@@ -169,6 +172,13 @@ private fun WorkField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
 }
+
+private val brazil = Locale("pt", "BR")
+
+/** Metres as km; a value that is not known is a dash, never zero. */
+private fun kilometres(metres: Long?): String = metres?.let { "${LedgerValueFormatter.kilometres(it, brazil)} km" } ?: "—"
+
+private fun brazilianDate(value: LocalDate): String = value.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", brazil))
 
 private val workButton = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 
@@ -309,7 +319,8 @@ private fun ReconciliationCard(vehicleId: String, state: DriverWorkState, vm: Dr
         WorkField(personal, { personal = it }, "Km pessoais")
         Button(onClick = { vm.saveReconciliation(vehicleId, basis, odo, gps, paid, personal) }, modifier = workButton) { Text("Salvar conciliação") }
         state.reconciliations.firstOrNull()?.let {
-            Text("Última: total ${it.odometerMetres ?: it.gpsMetres ?: 0} m · pagos ${it.paidMetres ?: 0} m · vazios ${it.emptyMetres ?: 0} m · ${if (it.complete) "completa" else "incompleta"}")
+            val status = if (it.complete) "completa" else "incompleta"
+            Text("Última: total ${kilometres(it.odometerMetres ?: it.gpsMetres)} · pagos ${kilometres(it.paidMetres)} · vazios ${kilometres(it.emptyMetres)} · $status")
         }
     }
 }
@@ -321,8 +332,15 @@ private fun ResultCard(state: DriverWorkState, vm: DriverWorkViewModel) {
         Text("Ganhos: R$ ${"%.2f".format(Locale("pt", "BR"), state.earnings.sumOf { it.netCentavos ?: 0L } / 100.0)}")
         Text("Custo configurado (estimado): R$ ${"%.2f".format(Locale("pt", "BR"), (state.cost?.monthlyAmountCentavos ?: 0L) / 100.0)}")
         Text("Resultado estimado: R$ ${"%.2f".format(Locale("pt", "BR"), result / 100.0)}")
-        Text("R\$/km: ${vm.perKm(result) ?: "indisponível sem distância conciliada"}")
         Text("O resultado usa os ganhos registrados e o custo estimado.")
+        val rate = DriverWorkViewModel.dayEarnings(state.earnings, state.reconciliations.firstOrNull())
+        Text(
+            if (rate == null) {
+                "Ganhos por km: indisponível sem ganho e distância salvos no mesmo dia"
+            } else {
+                "Ganhos por km em ${brazilianDate(rate.day)}: R$ ${"%.2f".format(brazil, rate.centavosPerKm / 100.0)}"
+            },
+        )
     }
 }
 
@@ -344,7 +362,6 @@ private fun MaintenanceCard(vehicleId: String, state: DriverWorkState, vm: Drive
     var interval by remember { mutableStateOf("") }
     var days by remember { mutableStateOf("") }
     var baseline by remember { mutableStateOf("") }
-    var serviceKm by remember { mutableStateOf("") }
     WorkSection("Manutenção") {
         WorkField(kind, { kind = it }, "Tipo (OIL, TIRES, ...)", KeyboardType.Text)
         WorkField(interval, { interval = it }, "Intervalo (km)")
@@ -352,11 +369,15 @@ private fun MaintenanceCard(vehicleId: String, state: DriverWorkState, vm: Drive
         WorkField(baseline, { baseline = it }, "Km atual/base")
         Button(onClick = { vm.saveMaintenance(vehicleId, kind, interval, days, baseline) }, modifier = workButton) { Text("Salvar plano") }
         state.maintenance.forEach { item ->
-            Text("${item.kind}: próximo ${item.nextDueKm ?: "-"} km / ${item.nextDueDay ?: "-"}")
-        }
-        WorkField(serviceKm, { serviceKm = it }, "Km do serviço realizado")
-        state.maintenance.firstOrNull()?.let { item ->
-            OutlinedButton(onClick = { vm.markService(vehicleId, item, serviceKm) }, modifier = workButton) { Text("Marcar serviço realizado") }
+            key(item.itemId) {
+                var serviceKm by remember { mutableStateOf("") }
+                HorizontalDivider()
+                Text("${item.kind}: próximo ${kilometres(item.nextDueKm)} / ${item.nextDueDay?.let { brazilianDate(LocalDate.parse(it)) } ?: "—"}")
+                WorkField(serviceKm, { serviceKm = it }, "Km do serviço realizado")
+                OutlinedButton(onClick = { vm.markService(vehicleId, item, serviceKm) }, modifier = workButton) {
+                    Text("Marcar serviço realizado")
+                }
+            }
         }
     }
 }

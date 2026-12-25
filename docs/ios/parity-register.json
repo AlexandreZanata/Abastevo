@@ -546,12 +546,7 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
-      "reviewed": {
-        "change": "286b71430299",
-        "as": "equivalent",
-        "why": "The blank map came from the CoMaps engine before its first frame, which MapKit does not have; the iPhone map already frames the chosen city from that city's stations, saved ones included, and again when they arrive"
-      }
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
     },
     "navigation": {
       "android": [
@@ -1251,7 +1246,7 @@
         "AmountHeadline"
       ],
       "reviewed": {
-        "change": "04502a4c57c0",
+        "change": "92e6fc55ed69",
         "as": "equivalent",
         "why": "URLSession repeats by itself a GET whose kept connection the server had closed; only Android turned that off"
       }

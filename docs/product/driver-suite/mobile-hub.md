@@ -42,6 +42,27 @@ Date: 2026-10-26. B-BR-DRV-01/20. Freeze before behavior.
   render a fake shift action. This is an explicit scope boundary, not an
   acceptance claim for shift forms.
 
+## Typed numbers
+
+Money and km fields of the work page (B-BR-DRV-02) read both signs, because a
+keyboard may offer only the dot. A sign is never dropped in silence:
+
+- With comma and dot, the last one is the decimal mark and the other groups
+  thousands.
+- One sign alone is the decimal mark of the region, or a thousands mark when it
+  is the other sign and makes complete groups of three after a first group of
+  one to three digits without a leading zero (`10.000` in Brazil). Otherwise it
+  is the decimal mark (`12.50` is R$ 12,50, never R$ 1.250,00).
+- More than two decimals of a real, more than three of a km, incomplete or mixed
+  groups, a sign, an exponent and values above R$ 10 billion or 10 million km
+  are refused with a message.
+
+Every maintenance plan has its own button to record a service. A reading that is
+not a number is refused instead of replaced by the previous one. Unknown empty
+km show a dash.
+
+Shared cases: [driver-work-v1.psv](../../../contracts/testdata/parity/driver-work-v1.psv).
+
 ## Evidence boundary
 
 JVM route/state tests and owned-emulator Compose tests must cover the hub,

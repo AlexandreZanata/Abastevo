@@ -7,7 +7,7 @@ import XCTest
 final class SharedRulesTests: XCTestCase {
     private static let files = [
         "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "premium-coins-v1", "limits-v1",
-        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1",
+        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1", "driver-work-v1",
     ]
 
     func testTheIPhoneGivesTheSharedResults() throws {
@@ -86,6 +86,12 @@ final class SharedRulesTests: XCTestCase {
             return "\(AccountInput.isAccountKey(typed(input)))"
         case "invitation":
             return "\(EnterpriseCompanyWire.isInvitationCodeComplete(typed(input)));\(EnterpriseCompanyWire.normalizeInvitationCode(typed(input)))"
+        case "driver-money":
+            return DriverWorkInput.centavos(typed(parts[1]), decimalMark: Character(parts[0])).map(String.init) ?? "none"
+        case "driver-km":
+            return DriverWorkInput.metres(typed(parts[1]), decimalMark: Character(parts[0])).map(String.init) ?? "none"
+        case "driver-per-km":
+            return DriverDayEarnings.centavosPerKm(netCentavos: Int64(parts[0]), metres: Int64(parts[1])).map(String.init) ?? "none"
         default:
             throw UnknownRule(name: rule)
         }
