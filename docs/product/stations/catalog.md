@@ -30,9 +30,11 @@ The initial public catalog accepts records whose identity/address and authorizat
 | --- | --- |
 | `GET /v1/stations` (country, state, city, name) and `GET /v1/stations/nearby`, from the database and from the copy in memory | Leaves; the pages of the other stations stay full |
 | `GET /v1/prices/ranking`, which also feeds the city price radar and the price questions of the apps | Leaves the list, the counts and the city and state means |
+| Partner API: `/v1/data/stations`, `/nearby`, `/benchmarks/ranking` and the benchmarks | Leaves the lists and the figures |
+| Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it |
 | City samples of Pauta | Leaves, like on the public page of the city; a city with fewer than five listed stations is not offered |
 | Averages stored per survey week, price series and the weekly forum bulletin | Stays: they show no station and describe the whole survey |
-| `GET /v1/stations/{station_id}`, `/by-cnpj/{cnpj}` and the routes under a station | Keeps answering |
+| `GET /v1/stations/{station_id}`, `/by-cnpj/{cnpj}`, the routes under a station and their partner equals | Keeps answering |
 
 ## Native iOS directory and suggestions
 
