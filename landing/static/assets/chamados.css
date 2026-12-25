@@ -1,0 +1,82 @@
+/* The computer page of the problem reports (B-BR-HELP-08): colours, headings,
+   fields and buttons of the other account pages (B-BR-SEO-67). */
+.ch {
+  --ch-ink: #111416;
+  --ch-muted: #555c61;
+  --ch-rule: #dce0e2;
+  --ch-soft: #f5f6f6;
+  color: var(--ch-ink);
+  background: white;
+  font: 400 1.075rem/1.45 var(--font-sans);
+  overflow-wrap: anywhere;
+  padding: 1.6rem 0 4rem;
+}
+.landing-home .ch .shell { max-width: 48rem; }
+.ch [hidden] { display: none !important; }
+.ch :focus-visible { outline: 3px solid #225dec; outline-offset: .2rem; }
+.ch a:not([class]) { color: inherit; font-weight: 650; text-underline-offset: .17em; }
+.ch .ch-crumb { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: 1.5rem; font-size: 1rem; }
+.ch .lp-title { margin-bottom: .75rem; color: inherit; font: 800 clamp(2.25rem, 4.6vw, 3.5rem)/1.08 var(--font-display); letter-spacing: -.055em; }
+.ch .lp-lead { margin-bottom: 1.5rem; color: var(--ch-muted); font-size: clamp(1.12rem, 2vw, 1.25rem); }
+.ch h2 { color: inherit; font: 800 1.45rem/1.2 var(--font-display); letter-spacing: -.035em; }
+.ch small, .ch .ch-muted { color: var(--ch-muted); font-size: 1rem; }
+.ch small { display: block; margin-top: .25rem; }
+
+.ch :is(#auth, #member, form, section, .ch-box) > * + * { margin-top: 1rem; }
+.ch :is(#auth, #member) > * + * { margin-top: 1.5rem; }
+.ch .ch-box { padding: clamp(1.1rem, 3vw, 2rem); border: 1px solid var(--ch-rule); border-radius: 1.25rem; }
+.ch .ch-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+
+.ch :is(.btn-dark, .text-link) {
+  min-height: 2.875rem; padding: .65rem 1rem; border: 1px solid var(--ch-ink); border-radius: .6rem;
+  font: 700 1rem/1.25 var(--font-sans); text-align: center; cursor: pointer;
+}
+.ch .btn-dark { background: var(--ch-ink); color: white; }
+.ch .btn-dark:hover { background: #33393b; }
+.ch .text-link { background: white; color: var(--ch-ink); }
+.ch .text-link:hover { background: var(--ch-soft); }
+.ch button:disabled { opacity: .55; cursor: wait; }
+
+.ch label { display: grid; gap: .36rem; min-width: 0; font-size: 1rem; font-weight: 650; }
+.ch :is(input, select, textarea) {
+  width: 100%; min-width: 0; min-height: 3rem; padding: .65rem .8rem; border: 1px solid #858d91; border-radius: .55rem;
+  background: white; color: var(--ch-ink); font: 500 1.1rem/1.3 var(--font-sans);
+}
+.ch select { appearance: auto; }
+.ch textarea { resize: vertical; }
+.ch #code { font-size: 1.4rem; letter-spacing: .2em; text-transform: uppercase; }
+.ch :is(input, select, textarea)[aria-invalid=true] { border-color: #ae1d27; box-shadow: inset 0 0 0 1px #ae1d27; }
+.ch :is(input, select, textarea, [role=status], h2) { scroll-margin-block: 6.5rem 4rem; }
+
+.ch :is(.ch-notice, .ch-warning, [role=status]:not(:empty)) { padding: .85rem 1rem; border-left: 3px solid var(--ch-ink); background: var(--ch-soft); }
+.ch :is(.field-error, [role=status][data-error]) { color: #981620; font-weight: 600; }
+/* The end of the session is plain text until it is about to happen. */
+.ch #session-note:not([data-error]) { padding: 0; border: 0; background: none; }
+.ch .field-error { margin-top: .36rem; font-size: .9375rem; line-height: 1.4; }
+.ch .field-error:empty { display: none; }
+
+.ch :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.ch .ch-list > li { border-top: 1px solid var(--ch-rule); }
+.ch .ch-item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; width: 100%; min-height: 2.875rem;
+  padding: .9rem .25rem; border: 0; background: white; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ch .ch-item:hover { background: var(--ch-soft); }
+.ch .ch-item strong { flex: 1 1 14rem; }
+.ch .ch-item small { flex-basis: 100%; margin: 0; }
+.ch .ch-chip { padding: .1rem .6rem; border: 1px solid var(--ch-ink); border-radius: 999px; font-size: .875rem; font-weight: 700; }
+.ch .ch-unread { background: var(--ch-ink); color: white; }
+
+.ch .ch-message { padding: 1rem; border: 1px solid var(--ch-rule); border-radius: 1rem; }
+.ch .ch-message + .ch-message { margin-top: .75rem; }
+.ch .ch-message[data-author=SUPPORT] { border-color: var(--ch-ink); background: var(--ch-soft); }
+.ch .ch-author { font-size: .9375rem; font-weight: 700; }
+.ch .ch-body { margin-top: .4rem; white-space: pre-wrap; }
+.ch :is(.ch-attached, .ch-chosen) > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-top: .75rem; }
+.ch .ch-attached :is([role=status], .ch-media) { flex-basis: 100%; }
+.ch .ch-media :is(img, video) { display: block; max-width: 100%; max-height: 75vh; border-radius: .75rem; }
+.ch .ch-chosen canvas { max-width: 5rem; max-height: 5rem; border: 1px solid var(--ch-rule); }
+.ch .ch-chosen small { margin: 0; }
+@media (max-width: 31rem) {
+  .ch { padding-top: .9rem; }
+}

@@ -91,6 +91,7 @@ export function checkDist(options = {}) {
     'como-usar/perfil-do-posto/index.html',
     'como-usar/configuracoes/index.html',
     'contribuidores/index.html',
+    'chamados/index.html',
     '404.html',
     'robots.txt',
     'sitemap.xml',

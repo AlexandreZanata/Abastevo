@@ -318,6 +318,15 @@ export function build(options = {}) {
       editorAssets.set(name, { name: name.replace('.', '.' + computeHash(content) + '.'), content });
     }
 
+    // The problem reports page, /chamados/, in dependency order.
+    const helpAssets = new Map();
+    for (const name of ['account-forms.js', 'chamados-model.js', 'chamados-files.js', 'chamados.js', 'chamados.css']) {
+      const dir = name.endsWith('.css') ? path.join(staticDir, 'assets') : tmpDir;
+      let content = fs.readFileSync(path.join(dir, name), 'utf8');
+      for (const [dep, asset] of helpAssets) content = content.replaceAll('./' + dep, './' + asset.name);
+      helpAssets.set(name, { name: name.replace('.', '.' + computeHash(content) + '.'), content });
+    }
+
     // 2. Read and fingerprint CSS
     const cssPath = path.join(staticDir, 'assets', 'styles.css');
     if (!fs.existsSync(cssPath)) {
@@ -349,7 +358,7 @@ export function build(options = {}) {
     }
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedToolsName), toolsContent);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedCssName), cssContent);
-    for (const asset of [...storeAssets.values(), ...roadAssets.values()]) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
+    for (const asset of [...storeAssets.values(), ...helpAssets.values(), ...roadAssets.values()]) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
 
     // The toll base is open data (ODbL): the reviewed file as it is, the same
     // rows as a table, and the licence with the attribution to keep.
@@ -595,6 +604,9 @@ export function build(options = {}) {
       html = html.replaceAll('/assets/main.js', `/assets/${fingerprintedJsName}`);
       if (destRel === 'revendas/index.html') {
         for (const [name, asset] of storeAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
+      }
+      if (destRel === 'chamados/index.html') {
+        for (const [name, asset] of helpAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
       }
       if (fingerprintedContributorsName) {
         html = html.replaceAll('/assets/contributors.js', `/assets/${fingerprintedContributorsName}`);

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ajuda e chamados no computador | Abastevo</title>
+  <meta name="description" content="Relate um problema do Abastevo pelo computador, envie fotos ou a gravação da tela e acompanhe a resposta do suporte.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <!-- TAB_ICONS -->
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/chamados.css">
+  <script type="module" src="/assets/main.js"></script>
+  <script type="module" src="/assets/chamados.js"></script>
+</head>
+<body class="landing-home">
+  <a href="#conteudo" class="skip-link">Pular para o conteúdo</a>
+  <!-- SITE_HEADER -->
+  <main id="conteudo" class="ch">
+    <div class="shell">
+      <nav class="ch-crumb" aria-label="Caminho da página"><a href="/">Início</a> / <strong aria-current="page">Ajuda e chamados</strong></nav>
+      <h1 class="lp-title">Ajuda e chamados</h1>
+      <p class="lp-lead">Relate um problema, envie fotos ou a gravação da tela e acompanhe a resposta do suporte.</p>
+      <noscript><p class="ch-notice">Para entrar e ver seus chamados neste computador, ative o JavaScript. Você também pode usar o aplicativo, em Ajuda e chamados.</p></noscript>
+
+      <div id="auth" hidden>
+        <p class="ch-muted">Entre com a sua conta do Abastevo. A conta é gratuita e pode ser criada no aplicativo.</p>
+        <section class="ch-box" aria-labelledby="code-title">
+          <h2 id="code-title">Entrar com um código do celular</h2>
+          <p>No aplicativo, abra <strong>Ajuda e chamados</strong> e gere o código para o computador. Ele vale por 10 minutos, serve uma única vez e abre uma sessão de 1 hora, só para os chamados.</p>
+          <p class="ch-warning"><strong>Digite apenas um código que você criou agora, no seu próprio celular.</strong> Nunca use um código que outra pessoa mandou ou ditou, e não passe o seu a ninguém. O suporte não pede código.</p>
+          <form id="code-form" autocomplete="off" novalidate>
+            <div>
+              <label>Código de 8 caracteres
+                <input type="text" id="code" maxlength="16" autocapitalize="characters" autocomplete="off" spellcheck="false" required aria-describedby="code-error">
+              </label>
+              <p id="code-error" class="field-error"></p>
+            </div>
+            <button type="submit" class="btn-dark">Entrar com o código</button>
+          </form>
+        </section>
+        <section class="ch-box" aria-labelledby="key-title">
+          <h2 id="key-title">Entrar com a chave da conta</h2>
+          <form id="key-form" autocomplete="off" novalidate>
+            <div>
+              <label>Chave da conta
+                <input type="password" id="key" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="256" required aria-describedby="key-error key-help">
+              </label>
+              <p id="key-error" class="field-error"></p>
+              <small id="key-help">Cole os 32 caracteres da chave. A sessão dura 15 minutos. Nunca envie a chave ao suporte.</small>
+            </div>
+            <button type="submit" class="btn-dark">Entrar com a chave</button>
+          </form>
+        </section>
+      </div>
+
+      <p id="page-status" role="status"></p>
+
+      <div id="member" hidden>
+        <div class="ch-box">
+          <p>Você abriu os chamados de <strong id="member-name"></strong>.</p>
+          <p class="ch-muted">Se esta não é a sua conta, saia agora e não envie nada.</p>
+          <p class="ch-muted" id="session-note" role="status"></p>
+          <button type="button" id="logout" class="text-link">Sair</button>
+        </div>
+
+        <section id="list-view" aria-labelledby="list-title">
+          <div class="ch-row">
+            <h2 id="list-title" tabindex="-1">Seus chamados</h2>
+            <div class="ch-row">
+              <button type="button" id="refresh" class="text-link">Atualizar lista</button>
+              <button type="button" id="new" class="btn-dark">Novo chamado</button>
+            </div>
+          </div>
+          <p id="open-count" class="ch-muted"></p>
+          <p id="list-status" role="status"></p>
+          <ul id="reports" class="ch-list"></ul>
+          <p id="empty" hidden>Você ainda não abriu nenhum chamado.</p>
+          <button type="button" id="more" class="text-link" hidden>Carregar mais</button>
+        </section>
+
+        <section id="create-view" aria-labelledby="create-title" hidden>
+          <button type="button" class="text-link" data-back>Voltar aos chamados</button>
+          <h2 id="create-title" tabindex="-1">Novo chamado</h2>
+          <form id="create-form" autocomplete="off" novalidate>
+            <div>
+              <label>Assunto
+                <select id="category" required aria-describedby="category-error">
+                  <option value="">Escolha o assunto</option>
+                  <option value="APP_ERROR">Erro no aplicativo</option>
+                  <option value="MAP">Mapa</option>
+                  <option value="PRICES">Preços</option>
+                  <option value="ACCOUNT">Conta</option>
+                  <option value="PAYMENT">Pagamento</option>
+                  <option value="OTHER">Outro assunto</option>
+                </select>
+              </label>
+              <p id="category-error" class="field-error"></p>
+            </div>
+            <div>
+              <label>Título
+                <input type="text" id="subject" maxlength="120" required aria-describedby="subject-error subject-help">
+              </label>
+              <p id="subject-error" class="field-error"></p>
+              <small id="subject-help">De 4 a 120 caracteres.</small>
+            </div>
+            <div>
+              <label>O que aconteceu
+                <textarea id="body" rows="6" maxlength="4000" required aria-describedby="body-error body-help"></textarea>
+              </label>
+              <p id="body-error" class="field-error"></p>
+              <small id="body-help">Não escreva senhas, a chave da conta, documentos ou dados de cartão.</small>
+            </div>
+            <div>
+              <label>Fotos ou gravação da tela (opcional)
+                <input type="file" id="create-files" accept="image/*,video/mp4" multiple aria-describedby="create-files-error create-files-help">
+              </label>
+              <p id="create-files-error" class="field-error"></p>
+              <small id="create-files-help">Até 5 por mensagem. Fotos viram JPEG neste computador. Gravações só em MP4, de até 90 segundos e 20 MB. Confira o que aparece nelas: elas só saem do computador quando você envia.</small>
+              <ul id="create-file-list" class="ch-chosen"></ul>
+            </div>
+            <button type="submit" class="btn-dark">Enviar chamado</button>
+          </form>
+          <p id="create-status" role="status"></p>
+        </section>
+
+        <section id="report-view" aria-labelledby="report-title" hidden>
+          <div class="ch-row">
+            <button type="button" class="text-link" data-back>Voltar aos chamados</button>
+            <button type="button" class="text-link" id="report-refresh">Atualizar chamado</button>
+          </div>
+          <h2 id="report-title" tabindex="-1"></h2>
+          <p id="report-meta" class="ch-muted"></p>
+          <ol id="messages"></ol>
+          <p id="report-note"></p>
+          <form id="reply-form" autocomplete="off" novalidate>
+            <div>
+              <label>Sua resposta
+                <textarea id="reply" rows="4" maxlength="4000" required aria-describedby="reply-error"></textarea>
+              </label>
+              <p id="reply-error" class="field-error"></p>
+            </div>
+            <div>
+              <label>Fotos ou gravação da tela (opcional)
+                <input type="file" id="reply-files" accept="image/*,video/mp4" multiple aria-describedby="reply-files-error reply-files-help">
+              </label>
+              <p id="reply-files-error" class="field-error"></p>
+              <small id="reply-files-help">Fotos viram JPEG neste computador. Gravações só em MP4, de até 90 segundos e 20 MB.</small>
+              <ul id="reply-file-list" class="ch-chosen"></ul>
+            </div>
+            <button type="submit" class="btn-dark">Enviar resposta</button>
+          </form>
+          <p id="reply-status" role="status"></p>
+          <button type="button" id="close" class="text-link">Encerrar chamado</button>
+          <div id="close-confirm" hidden>
+            <p>Encerrar é definitivo: depois não dá para responder neste chamado.</p>
+            <div class="ch-row">
+              <button type="button" id="close-yes" class="btn-dark">Confirmar encerramento</button>
+              <button type="button" id="close-no" class="text-link">Manter aberto</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <!-- SITE_FOOTER -->
+</body>
+</html>
