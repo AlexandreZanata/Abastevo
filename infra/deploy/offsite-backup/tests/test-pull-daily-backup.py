@@ -38,14 +38,13 @@ class PullDailyBackup(unittest.TestCase):
         self.env = {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}",
                     "ABASTEVO_BACKUP_REMOTE": str(self.remote), "ABASTEVO_BACKUP_LOCAL": str(self.local)}
 
-    def remote_copy(self, name, verified=True, content=b"PGDMP fixture"):
+    def remote_copy(self, name, verified=True, files=("db.dump.gpg", "media.tar.gpg")):
         directory = self.remote / name
         directory.mkdir()
-        (directory / "db.dump").write_bytes(content)
-        (directory / "media.tar").write_bytes(b"media " + name.encode())
+        for file in files:
+            (directory / file).write_bytes(f"{file} of {name}".encode())
         if verified:
-            sums = "".join(f"{hashlib.sha256((directory / f).read_bytes()).hexdigest()}  {f}\n"
-                           for f in ("db.dump", "media.tar"))
+            sums = "".join(f"{hashlib.sha256((directory / f).read_bytes()).hexdigest()}  {f}\n" for f in files)
             (directory / "SHA256SUMS").write_text(sums)
         return directory
 
@@ -70,11 +69,22 @@ class PullDailyBackup(unittest.TestCase):
 
     def test_corrupted_copy_is_never_published_and_the_vps_is_not_marked(self):
         directory = self.remote_copy(day_name(1))
-        (directory / "db.dump").write_bytes(b"PGDMP altered after hashing")
+        (directory / "db.dump.gpg").write_bytes(b"altered after hashing")
         result = self.run_pull()
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.local_copies(), [])
         self.assertFalse((self.remote / ".offsite-pulled").exists())
+
+    def test_a_copy_of_before_the_encryption_stays_valid_beside_a_new_one(self):
+        clear, encrypted = day_name(2), day_name(1)
+        self.remote_copy(clear, files=("db.dump", "media.tar"))
+        self.assertEqual(self.run_pull().returncode, 0)
+        self.remote_copy(encrypted)
+        self.assertEqual(self.run_pull().returncode, 0)
+        self.assertEqual(self.local_copies(), [clear, encrypted])
+        for name in (clear, encrypted):
+            check = subprocess.run(["sha256sum", "--check", "--quiet", "SHA256SUMS"], cwd=self.local / name)
+            self.assertEqual(check.returncode, 0)
 
     def test_existing_copy_is_kept_and_the_marker_refreshed(self):
         newest = day_name(1)

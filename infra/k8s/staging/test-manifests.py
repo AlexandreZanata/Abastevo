@@ -4,10 +4,13 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import textwrap
 import unittest
 import re
 import os
 import datetime
+import signal
+import time
 
 ROOT = Path(__file__).resolve().parent
 
@@ -18,6 +21,22 @@ def obj_image(name):
     return re.search(r"^\s*image: (\S+)$",(ROOT / name).read_text(),re.M).group(1)
 
 class StagingManifests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # A throwaway pair: the job gets the public half, only "owner" can decrypt.
+        keys=tempfile.TemporaryDirectory()
+        cls.addClassCleanup(keys.cleanup)
+        cls.owner=Path(keys.name)/"owner"
+        cls.owner.mkdir(mode=0o700)
+        cls.addClassCleanup(subprocess.run,["gpgconf","--homedir",str(cls.owner),"--kill","all"])
+        gpg=["gpg","--batch","--quiet","--homedir",str(cls.owner)]
+        subprocess.run([*gpg,"--passphrase","","--quick-gen-key","backup-test","default","default","never"],check=True,capture_output=True)
+        cls.public_key=Path(keys.name)/"backup-public.asc"
+        cls.public_key.write_bytes(subprocess.check_output([*gpg,"--armor","--export"]))
+
+    def decrypted(self,path):
+        return subprocess.run(["gpg","--batch","--quiet","--homedir",str(self.owner),"--decrypt",str(path)],check=True,capture_output=True).stdout
+
     def test_registry_render_requires_offline_source_root(self):
         path=ROOT/"registry-sync-cronjob.yaml"
         keys=set(re.findall(r"\$\{([A-Z0-9_]+)\}",path.read_text()))
@@ -100,6 +119,14 @@ class StagingManifests(unittest.TestCase):
         self.assertNotIn("envFrom", container)
         # Signatures carry the region, so the server must keep the live one.
         self.assertIn("MINIO_REGION_NAME", {e["name"] for e in container["env"]})
+
+    def test_web_tier_keeps_the_capability_its_binary_needs(self):
+        # The image gives /usr/bin/caddy a file capability, and Linux does not
+        # run such a program in a container that lacks it, on any port.
+        text=(ROOT/"web-deployment.yaml").read_text()
+        block=text.split("        securityContext:\n",1)[1].split("        terminationMessagePath:",1)[0]
+        lines=[line.strip() for line in block.splitlines() if not line.strip().startswith("#")]
+        self.assertEqual(lines,["allowPrivilegeEscalation: false","capabilities:","add:","- NET_BIND_SERVICE","drop:","- ALL","readOnlyRootFilesystem: true"])
 
     def test_rollout_keeps_serving_replica(self):
         spec=obj("api-deployment.yaml")["spec"]
@@ -339,26 +366,57 @@ class StagingManifests(unittest.TestCase):
         volumes={v["name"]:v for v in pod["volumes"]}
         self.assertEqual(volumes["media"]["hostPath"]["path"],"${PRIVATE_MEDIA_PATH}")
         self.assertEqual(volumes["backup"]["hostPath"]["path"],"${BACKUP_DAILY_PATH}")
+        # Optional, so that a missing key ends the job at once with its reason: a
+        # required volume would only keep the pod waiting until the deadline.
+        self.assertEqual(volumes["backup-key"]["configMap"],{"name":"abastevo-backup-key","optional":True})
+        env={e["name"]:e.get("value") for e in container["env"]}
+        self.assertEqual(env["BACKUP_KEY"],mounts["backup-key"]["mountPath"]+"/backup-public.asc")
         security=container["securityContext"]
         self.assertEqual((security["allowPrivilegeEscalation"],security["capabilities"]["drop"],security["readOnlyRootFilesystem"]),(False,["ALL"],True))
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
 
-    def run_daily_backup(self,directory,restore_code=0,media_files=("bucket/photo.jpg",)):
+    def daily_backup_script(self):
+        return obj("daily-backup-cronjob.yaml")["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["command"][2]
+
+    def release_backup_job(self):
+        # What the deploy agent sends to the cluster before a release.
+        adapter=ROOT.parents[1]/"deploy"/"agent"/"runtime"/"k8s.sh"
+        return subprocess.run(["bash","-c",f'. "{adapter}"; runtime_kubectl() {{ cat >&3; }}; runtime_wait_job() {{ :; }}; '
+                               "runtime_backup ns job image secret /srv/dumps pre-test sha 60 3>&1"],check=True,text=True,capture_output=True).stdout
+
+    def release_backup_script(self,backup,key):
+        script=self.release_backup_job().split("            - |\n",1)[1].split("\n          volumeMounts:",1)[0]
+        return textwrap.dedent(script).replace("/backup-key/backup-public.asc",str(key)).replace("/backup/",f"{backup}/")
+
+    def start_backup(self,directory,job="daily",restore_code=0,media_files=("bucket/photo.jpg",),key=None,stubs=()):
         root=Path(directory)
-        stubs,backup,media=root/"bin",root/"backup",root/"media"
-        for path in (stubs,backup,media):
+        bin_,backup,media,tmp=root/"bin",root/"backup",root/"media",root/"tmp"
+        for path in (bin_,backup,media,tmp):
             path.mkdir(exist_ok=True)
         for name in media_files:
             (media/name).parent.mkdir(parents=True,exist_ok=True)
             (media/name).write_text("private bytes "+name)
-        (stubs/"pg_dump").write_text('#!/bin/sh\nwhile [ "$1" != "-f" ]; do shift; done\nprintf "PGDMP fixture" > "$2"\n')
-        (stubs/"pg_restore").write_text(f'#!/bin/sh\ngrep -q PGDMP "$2" || exit 1\nexit {restore_code}\n')
-        for stub in ("pg_dump","pg_restore"):
-            (stubs/stub).chmod(0o755)
-        script=obj("daily-backup-cronjob.yaml")["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["command"][2]
-        env={**os.environ,"PATH":f"{stubs}:{os.environ['PATH']}","BACKUP_DIR":str(backup),"MEDIA_DIR":str(media),
-             "KEEP_DAILY":"7","KEEP_WEEKLY":"4","ANPFUEL_DATABASE_URL":"postgres://fixture.invalid/db"}
-        return subprocess.run(["bash","-c",script],env=env,text=True,capture_output=True),backup
+        for name,text in {"pg_dump":'printf "PGDMP fixture"',"pg_restore":f"grep -q PGDMP || exit 1\nexit {restore_code}",**dict(stubs)}.items():
+            (bin_/name).write_text(f"#!/bin/sh\n{text}\n")
+            (bin_/name).chmod(0o755)
+        key=key or self.public_key
+        script=self.daily_backup_script() if job=="daily" else self.release_backup_script(backup,key)
+        env={**os.environ,"PATH":f"{bin_}:{os.environ['PATH']}","TMPDIR":str(tmp),"BACKUP_DIR":str(backup),"MEDIA_DIR":str(media),
+             "BACKUP_KEY":str(key),"KEEP_DAILY":"7","KEEP_WEEKLY":"4","ANPFUEL_DATABASE_URL":"postgres://fixture.invalid/db"}
+        return subprocess.Popen(["bash","-c",script],env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True),backup
+
+    def run_backup(self,directory,**options):
+        process,backup=self.start_backup(directory,**options)
+        stdout,stderr=process.communicate(timeout=60)
+        return subprocess.CompletedProcess(process.args,process.returncode,stdout,stderr),backup
+
+    def media_listing(self,copy):
+        return subprocess.run(["tar","-tf","-"],input=self.decrypted(copy/"media.tar.gpg"),check=True,capture_output=True).stdout.decode()
+
+    def assert_nothing_readable(self,backup):
+        for path in backup.rglob("*"):
+            if path.is_file():
+                self.assertIsNone(re.search(b"PGDMP|private bytes",path.read_bytes()),path.name)
 
     def seed_daily_copies(self,backup,days):
         today=datetime.datetime.now(datetime.timezone.utc).date()
@@ -370,16 +428,18 @@ class StagingManifests(unittest.TestCase):
             names.append((age,name))
         return names
 
-    def test_backups_leave_out_account_export_documents(self):
-        # B-BR-EXP-05: a document promised for 24 hours is not kept in dumps.
-        flag="--exclude-table-data=public.account_export_chunks"
+    def test_backups_leave_out_the_data_of_short_lived_tables(self):
+        # B-BR-EXP-05 and security-privacy.md: export documents, challenges, codes
+        # and IP rate windows live hours at most, so no dump keeps them.
+        tables=("account_export_chunks","identity_challenges","identity_rate_windows","account_email_codes","helpdesk_web_codes")
         infra=Path(__file__).resolve().parents[2]
         for name in ("k8s/staging/daily-backup-cronjob.yaml","scripts/backup.sh","deploy/agent/runtime/k8s.sh"):
             dumps=[line for line in (infra/name).read_text().replace("\\n","\n").splitlines()
                    if re.search(r"\bpg_dump\b.* -Fc",line)]
             self.assertTrue(dumps,name)
             for line in dumps:
-                self.assertIn(flag,line,name)
+                for table in tables:
+                    self.assertIn(f"--exclude-table-data=public.{table} ",line,name)
 
     def test_daily_backup_verifies_then_keeps_7_daily_and_4_sundays(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -389,13 +449,12 @@ class StagingManifests(unittest.TestCase):
             stale=backup/".partial-20261101T063700Z"
             stale.mkdir()
             os.utime(stale,(0,0))
-            result,_=self.run_daily_backup(directory)
+            result,_=self.run_backup(directory)
             self.assertEqual(result.returncode,0,result.stderr)
-            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-") and p.name.endswith("Z") and (p/"db.dump").exists()]
+            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-") and p.name.endswith("Z") and (p/"db.dump.gpg").exists()]
             check=subprocess.run(["sha256sum","--check","--quiet","SHA256SUMS"],cwd=new,capture_output=True)
             self.assertEqual(check.returncode,0)
-            listing=subprocess.check_output(["tar","-tf",str(new/"media.tar")],text=True)
-            self.assertIn("./bucket/photo.jpg",listing)
+            self.assertIn("./bucket/photo.jpg",self.media_listing(new))
             expected,daily,weekly=set(),1,0
             for age,name in seeded:
                 if age>35:
@@ -412,13 +471,93 @@ class StagingManifests(unittest.TestCase):
     def test_daily_backup_leaves_out_help_report_attachments(self):
         # B-BR-HELP-10: deleted after 30 days, so never kept in a 35-day copy.
         with tempfile.TemporaryDirectory() as directory:
-            result,backup=self.run_daily_backup(directory,media_files=(
+            result,backup=self.run_backup(directory,media_files=(
                 "bucket/driver-photos/photo.jpg","bucket/helpdesk/one.jpg/xl.meta","bucket/helpdesk-q/file/0/xl.meta"))
             self.assertEqual(result.returncode,0,result.stderr)
             [new]=[p for p in backup.iterdir() if p.name.startswith("daily-")]
-            listing=subprocess.check_output(["tar","-tf",str(new/"media.tar")],text=True)
+            listing=self.media_listing(new)
             self.assertIn("./bucket/driver-photos/photo.jpg",listing)
             self.assertNotIn("helpdesk",listing)
+
+    def test_daily_backup_leaves_out_every_short_lived_file(self):
+        # media-location-policy.md M01: what the storage deletes after one day is
+        # not kept in a 35-day copy, nor what waits to be purged after a delete.
+        short_lived=self.lifecycle_days()
+        self.assertTrue(short_lived)
+        kept=("bucket/driver-photos/photo.jpg/xl.meta","bucket/driver-photos/q/photo.jpg/xl.meta",
+              ".minio.sys/format.json",".minio.sys/buckets/bucket/.metadata.bin/xl.meta")
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_backup(directory,media_files=(
+                *kept,*(f"bucket/{prefix}owner/file/xl.meta" for prefix in short_lived),".minio.sys/tmp/.trash/deleted/part.1"))
+            self.assertEqual(result.returncode,0,result.stderr)
+            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-")]
+            listing=self.media_listing(new).splitlines()
+            self.assertEqual(sorted(name for name in listing if not name.endswith("/")),sorted("./"+name for name in kept))
+
+    def test_backups_can_only_be_read_with_the_private_half(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_backup(directory)
+            self.assertEqual(result.returncode,0,result.stderr)
+            [new]=[p for p in backup.iterdir()]
+            self.assertEqual({p.name for p in new.iterdir()},{"db.dump.gpg","media.tar.gpg","SHA256SUMS"})
+            self.assertEqual(self.decrypted(new/"db.dump.gpg"),b"PGDMP fixture")
+            self.assert_nothing_readable(backup)
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_backup(directory,job="release")
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual({p.name for p in backup.iterdir()},{"pre-test.dump.gpg","pre-test.dump.gpg.sha256"})
+            self.assertEqual(self.decrypted(backup/"pre-test.dump.gpg"),b"PGDMP fixture")
+            digest=subprocess.check_output(["sha256sum",str(backup/"pre-test.dump.gpg")],text=True).split()[0]
+            self.assertEqual((backup/"pre-test.dump.gpg.sha256").read_text().strip(),digest)
+        job=self.release_backup_job()
+        self.assertIn("\n              mountPath: /backup-key\n              readOnly: true\n",job)
+        self.assertIn("\n          configMap:\n            name: abastevo-backup-key\n            optional: true\n",job)
+
+    def test_backup_without_a_usable_key_stops_with_its_reason(self):
+        with tempfile.TemporaryDirectory() as directory:
+            broken=Path(directory)/"broken.asc"
+            broken.write_text("not a key\n")
+            for job in ("daily","release"):
+                for key in (Path(directory)/"missing.asc",broken):
+                    with self.subTest(job=job,key=key.name):
+                        result,backup=self.run_backup(directory,job=job,key=key)
+                        self.assertNotEqual(result.returncode,0)
+                        self.assertIn("ConfigMap abastevo-backup-key",result.stderr)
+                        self.assertEqual(list(backup.iterdir()),[])
+
+    def test_backup_that_fails_or_is_killed_leaves_nothing_readable(self):
+        # Bigger than the buffers on the way, so a file on the disk would show it.
+        dump='printf "PGDMP fixture"; head -c 3000000 /dev/zero'
+        for job in ("daily","release"):
+            with self.subTest(job=job,end="dump failed"), tempfile.TemporaryDirectory() as directory:
+                result,backup=self.run_backup(directory,job=job,stubs={"pg_dump":dump+"; exit 1"})
+                self.assertNotEqual(result.returncode,0)
+                self.assert_nothing_readable(backup)
+            with self.subTest(job=job,end="check failed"), tempfile.TemporaryDirectory() as directory:
+                result,backup=self.run_backup(directory,job=job,restore_code=1)
+                self.assertNotEqual(result.returncode,0)
+                self.assert_nothing_readable(backup)
+                self.assertEqual([p for p in backup.rglob("*") if p.name=="SHA256SUMS" or p.suffix==".sha256"],[])
+            with self.subTest(job=job,end="killed"), tempfile.TemporaryDirectory() as directory:
+                reached=Path(directory)/"reached"
+                process,backup=self.start_backup(directory,job=job,stubs={"pg_dump":f'{dump}; touch "{reached}"; exec sleep 60'})
+                deadline=time.monotonic()+30
+                while not reached.exists() and process.poll() is None and time.monotonic()<deadline:
+                    time.sleep(0.02)
+                self.assertTrue(reached.exists())
+                os.killpg(process.pid,signal.SIGKILL)
+                process.communicate()
+                self.assertTrue(any(p.is_file() for p in backup.rglob("*")))
+                self.assert_nothing_readable(backup)
+
+    def test_daily_backup_accepts_a_file_that_changes_while_it_is_read(self):
+        # tar ends with 1 for it and with 2 for an archive that cannot be trusted.
+        for code,accepted in ((1,True),(2,False)):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as directory:
+                tar=f'PATH=/usr/bin:/bin\ncase " $* " in *" -C "*) tar "$@"; exit {code} ;; esac\nexec tar "$@"'
+                result,backup=self.run_backup(directory,stubs={"tar":tar})
+                self.assertEqual(result.returncode==0,accepted,result.stderr)
+                self.assertEqual([p.name.startswith("daily-") for p in backup.iterdir()],[accepted])
 
     def test_daily_backup_drops_copies_past_the_35_day_horizon(self):
         # After a long outage the daily count is short, yet nothing older than
@@ -426,7 +565,7 @@ class StagingManifests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup=Path(directory)/"backup"
             seeded=dict(self.seed_daily_copies(backup,[1,2,35,36,40,50]))
-            result,_=self.run_daily_backup(directory)
+            result,_=self.run_backup(directory)
             self.assertEqual(result.returncode,0,result.stderr)
             kept={p.name for p in backup.iterdir() if (p/"SHA256SUMS").read_text()=="seed\n"}
             self.assertEqual(kept,{seeded[1],seeded[2],seeded[35]})
@@ -435,21 +574,23 @@ class StagingManifests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup=Path(directory)/"backup"
             seeded={name for _,name in self.seed_daily_copies(backup,range(1,41))}
-            result,_=self.run_daily_backup(directory,restore_code=1)
+            result,_=self.run_backup(directory,restore_code=1)
             self.assertNotEqual(result.returncode,0)
             daily={p.name for p in backup.iterdir() if p.name.startswith("daily-")}
             self.assertEqual(daily,seeded)
 
-    def test_bucket_lifecycle_never_expires_driver_photos(self):
-        # B-BR-DRIVER-PHOTO-06: one-day expiry only for short-lived uploads.
+    def lifecycle_days(self):
         script=json.loads((ROOT/"storage-configmap.yaml").read_text())["data"]["start.sh"]
         self.assertNotRegex(script,r"mc ilm rule add (?!.*--prefix)")
         self.assertIn("mc ilm import owned/abastevo-dev-photos",script)
         lifecycle=json.loads(script.split("<<'LIFECYCLE'\n",1)[1].split("\nLIFECYCLE",1)[0])
-        prefixes={rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
-        # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
-        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
         self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
+        return {rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
+
+    def test_bucket_lifecycle_never_expires_driver_photos(self):
+        # B-BR-DRIVER-PHOTO-06: one-day expiry only for short-lived uploads.
+        # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
+        self.assertEqual(self.lifecycle_days(),{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
 
     def test_render_keeps_shell_variables(self):
         paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml","storage-networkpolicy.yaml")]

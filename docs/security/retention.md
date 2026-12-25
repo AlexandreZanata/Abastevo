@@ -167,9 +167,9 @@ counts, timestamps and failure flags without account or address identifiers.
   deletes them or the account.
 - Export bytes: only `READY` rows past the 24 h window; receipts stay
   for audit.
-- Ledger: only rows older than 35 days (no existing backup needs
-  them); restores replay present rows before traffic (see
-  [recovery.md](../operations/recovery.md)).
+- Ledger: only rows older than 35 days (no daily copy needs them, and the
+  receipts cover an older dump of before a release); restores replay present
+  rows before traffic (see [recovery.md](../operations/recovery.md)).
 - Observations: metric only (`community-observations` reports the
   oldest fact, purges zero). The 24-month purge needs an
   FK-consistent cascade design across votes/decisions/projections;

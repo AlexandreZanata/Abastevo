@@ -95,11 +95,13 @@ DB_IMAGE='postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f6
 . /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh
 NAME="activation-$(date -u +%Y%m%dT%H%M%SZ)"
 runtime_backup "$NS" "backup-activation-$(date -u +%H%M%S)" "$DB_IMAGE" "$SECRET" "$BACKUP_DIR" "$NAME" "$SHA" 300
-test "$(tr -d '[:space:]' < "$BACKUP_DIR/$NAME.dump.sha256")" = "$(sha256sum "$BACKUP_DIR/$NAME.dump" | cut -d' ' -f1)" \
+test "$(tr -d '[:space:]' < "$BACKUP_DIR/$NAME.dump.gpg.sha256")" = "$(sha256sum "$BACKUP_DIR/$NAME.dump.gpg" | cut -d' ' -f1)" \
   && echo "backup $NAME verified"
 ```
 
-The `activation-` prefix keeps it out of the agent's `pre-*` retention.
+The `activation-` prefix keeps it out of the agent's count of 20 dumps. It leaves
+after 35 days ([retention](backup.md#staging-host-k3s)). Only the owner can
+[open it](backup.md#restore-a-copy).
 
 ## 3. Runtime role and grants (as the owner)
 

@@ -118,6 +118,18 @@ else
     fail "readiness timeout rolls back (code=$CAP_CODE out=$CAP_OUT)"
 fi
 
+# An answer other than 200 is not ready: the edge answers 502 or 503 while
+# the API starts, and 308 when it wants https. Neither release is healthy
+# here, so no receipt may say that the previous one is back.
+for code in 503 308; do
+    STUB_CURL_CODE="$code" ANPFUEL_READINESS_TIMEOUT_SECONDS=2 capture run_deploy
+    if [[ "$CAP_CODE" -eq 1 && "$CAP_OUT" == "RESULT=rollback-failed REASON=readiness"* ]]; then
+        pass "answer $code is not ready"
+    else
+        fail "answer $code is not ready (code=$CAP_CODE out=$CAP_OUT)"
+    fi
+done
+
 # 4. Smoke failure returns to the previous release.
 STUB_CURL_FAIL_URL="stations" ANPFUEL_READINESS_TIMEOUT_SECONDS=60 capture run_deploy
 if [[ "$CAP_CODE" -eq 1 && "$CAP_OUT" == "RESULT=rolled-back REASON=smoke"* ]]; then

@@ -23,6 +23,7 @@ capture() {
     set -e
 }
 
+umask 022
 OUTBOX="$(mktemp -d)"
 trap 'rm -rf "$OUTBOX"' EXIT
 
@@ -59,6 +60,12 @@ if python3 -c "import json,sys; m=json.load(open(sys.argv[1])); assert m['dump_s
     pass "manifest verifiable and secret-free"
 else
     fail "manifest verifiable and secret-free"
+fi
+
+if [[ -z "$(find "$OUTBOX" -type f ! -perm 600)" ]]; then
+    pass "only the owner of the outbox reads its files"
+else
+    fail "only the owner of the outbox reads its files"
 fi
 
 # 3. Verify accepts the artifact (checksums plus catalog list).
@@ -125,6 +132,24 @@ if [[ "$CAP_CODE" -eq 0 ]] \
     pass "old copies pruned, fresh kept"
 else
     fail "old copies pruned, fresh kept"
+fi
+
+# 9. A run that is ended while it dumps leaves no readable copy.
+set -m
+backup_env bash infra/scripts/backup.sh run >/dev/null 2>&1 &
+RUN=$!
+set +m
+for _ in $(seq 1 400); do
+    [[ -z "$(find "$OUTBOX" -name '*.dump')" ]] || break
+    sleep 0.05
+done
+SEEN="$(find "$OUTBOX" -name '*.dump')"
+kill -TERM -- "-$RUN"
+wait "$RUN" 2>/dev/null || true
+if [[ -n "$SEEN" && -z "$(find "$OUTBOX" -name '*.dump')" ]]; then
+    pass "an ended run leaves no readable copy"
+else
+    fail "an ended run leaves no readable copy (seen=$SEEN)"
 fi
 
 echo "backup: $PASS passed, $FAIL failed"

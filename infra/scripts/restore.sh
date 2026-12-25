@@ -27,6 +27,7 @@
 # Exit codes: 0 restored+verified; 1 verification failed (target kept
 # for forensics unless dropped); 2 refused before any mutation.
 set -euo pipefail
+umask 077
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -104,20 +105,14 @@ restore)
     CREATED=1
     trap cleanup_target EXIT
 
-    # 3. Restore through the container (pg_restore reads a container path).
-    container="$(docker compose -f "$COMPOSE" ps -q db | head -n 1)"
-    [[ -n "$container" ]] || { echo "REFUSED: database container not running" >&2; exit 1; }
-    plain="$(mktemp)"
-    trap 'rm -f "$plain"; cleanup_target' EXIT
-    printf '%s' "$PASSPHRASE" | openssl enc -d -aes-256-cbc -pbkdf2 -pass stdin -in "$ARTIFACT" -out "$plain" 2>/dev/null
-    docker cp "$plain" "$container:/tmp/restore.dump" >/dev/null 2>&1
-    rm -f "$plain"
-    if ! db_exec pg_restore -h 127.0.0.1 -U "$ADMIN_USER" -d "$TARGET" --no-owner /tmp/restore.dump >/dev/null 2>&1; then
+    # 3. Restore from a stream: no readable dump is written, here or in the
+    # container. Step 1 checked the whole artifact.
+    if ! printf '%s' "$PASSPHRASE" | openssl enc -d -aes-256-cbc -pbkdf2 -pass stdin -in "$ARTIFACT" 2>/dev/null \
+        | db_exec pg_restore -h 127.0.0.1 -U "$ADMIN_USER" -d "$TARGET" --no-owner >/dev/null 2>&1; then
         echo "REFUSED: pg_restore failed; target kept for forensics (drop with restore.sh drop)" >&2
         CREATED=""
         exit 1
     fi
-    db_exec rm -f /tmp/restore.dump >/dev/null 2>&1 || true
 
     # 4. Structural verification: migrations ledger, extensions, and
     # per-table counts plus evidence join integrity.

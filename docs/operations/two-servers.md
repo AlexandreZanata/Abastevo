@@ -56,7 +56,9 @@ two servers for many minutes after a copy of about 800 MB. TCP kept working.
 ## Settings of each server
 
 - `/etc/abastevo-replica.env` from `replica.env.example`, and
-  `/etc/abastevo-replica.key`, the replication password, equal on both.
+  `/etc/abastevo-replica.key`, the replication password, equal on both. It has no
+  quote (`'`), backslash, space or line break, and the names of the servers have
+  only a-z, 0-9 and `_`: the tools refuse anything else before they start.
 - `/etc/abastevo-sync/`: two keys that the follower uses on the primary. In
   `authorized_keys` each line has `restrict`, `from=` the other server and one
   forced command: `ionice -c3 nice -n19 rrsync -ro <files root>`, and
@@ -74,6 +76,10 @@ two servers for many minutes after a copy of about 800 MB. TCP kept working.
   same day.** `abastevo-replica settings` prints a digest of each; a planned
   change refuses to start while one differs. They are in no backup: when both
   servers are lost they are lost.
+- One of them is `abastevo-backup-key`, the public half of the
+  [backup key](backup.md#install-the-key). The follower makes no copies, but it
+  needs the key and the new backup files before it is promoted: without the key
+  it would make no copy and refuse every release.
 - So is every `ANPFUEL_` variable that the Deployment gives to the API and to the
   worker. A release changes only the images, so a switch is set by hand on both
   servers, and `settings` compares it too. `ANPFUEL_COINS_ENABLED`
@@ -128,7 +134,8 @@ copies the present one.
 Reads go on. Writes wait about 25 seconds: the edge answers 503 with
 `Retry-After`, and the app sends its contributions again.
 
-1. The day before: a verified daily backup outside both servers.
+1. The day before: a verified daily backup outside both servers, and the owner
+   within reach, who alone can [open it](backup.md#restore-a-copy).
 2. New primary: `abastevo-sync --all`, twice; the second run is short.
 3. Operator's computer: `switchover.sh OLD NEW --check`, then without `--check`.
    It stops the writers, copies the last photos, waits until the new database
@@ -140,6 +147,13 @@ Reads go on. Writes wait about 25 seconds: the edge answers 503 with
    primary. The other names already have both servers; until then the old edge
    forwards.
 6. `abastevo-sync` on the old server, now the follower.
+7. Five weeks later, if it is still the follower, delete its old copies. The
+   retention of the daily ones runs only with the daily job, which is suspended
+   there, and the agent keeps its newest dump until the next one, which a follower
+   never makes. First see on the new primary a `daily-*` of today and, in
+   `deploy-agent`, a `pre-*` dump with its `.sha256`. Then, on the old server,
+   delete the `daily-*` in `/opt/abastevo-temp/backups/daily` and the dumps in
+   `/opt/abastevo-temp/backups/deploy-agent`.
 
 The way back is the same command with the names exchanged.
 
@@ -165,13 +179,14 @@ release agent refuses a new release, because its smoke asks for them.
 `abastevo-replica copy` there.
 
 Lost: writes that had not reached the copy, normally milliseconds, photos of the
-last two minutes and the attachments of help reports. If both servers are gone, use [recovery](recovery.md).
+last two minutes and the attachments of help reports. If both servers are gone,
+the owner opens the newest copy and you use [recovery](recovery.md).
 
 ## Leave a server
 
 1. Change the primary and keep the old server as the follower for two weeks. Then
    delete its [DNS records](cloudflare.md#dns).
-2. Restore one backup of the new server in a test.
+2. Restore one backup of the new server in a test. The owner opens it.
 3. New server: `abastevo-replica edge alone`; drop the slot with
    `abastevo-replica close`.
 4. Old server: stop `abastevo-link`, delete the keys, Secrets and data of

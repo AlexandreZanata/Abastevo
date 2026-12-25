@@ -121,7 +121,7 @@ already fire for another job. The photo can be reviewed for 22 hours only, so
 visits lose their review meanwhile, and a flagged one closes with zero coins
 (B-BR-COIN-11).
 
-1. Read why it fails. The full text is in `job_queue.last_error`:
+1. Read why it fails. The text, up to 8 KiB, is in `job_queue.last_error`:
 
    ```sh
    kubectl -n abastevo-temp logs deploy/abastevo-temp-api -c worker --since=2h | grep '"coins-visit"'
@@ -312,8 +312,8 @@ the schema is not the one it was built for.
   `verify`, `link`, `switch`, `prune` and `cleanup`. A run that has nothing to
   do, or waits for the quiet hours, writes nothing.
 - Error texts in the log are one bounded line; links, addresses, identifiers
-  and long numbers are replaced (`jobs.SafeError`). The full text stays in
-  `job_queue.last_error`.
+  and long numbers are replaced (`jobs.SafeError`). The text as it came, up to
+  8 KiB, stays in `job_queue.last_error`.
 
 ## Dead-job review
 

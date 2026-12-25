@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -131,12 +132,12 @@ keygen is offline: it prints the key and its SHA-256 once to stdout`
 
 // resolveOperatorID derives the accountable operator identity from
 // restricted access context: explicit flag first, environment second.
-// Empty identities are denied (no anonymous admin path).
+// Empty and blank identities are denied (no anonymous admin path).
 func resolveOperatorID(flagVal string, getenv func(string) string) (string, error) {
-	if flagVal != "" {
-		return flagVal, nil
+	if named := strings.TrimSpace(flagVal); named != "" {
+		return named, nil
 	}
-	if env := getenv("ANPFUEL_OPERATOR_ID"); env != "" {
+	if env := strings.TrimSpace(getenv("ANPFUEL_OPERATOR_ID")); env != "" {
 		return env, nil
 	}
 	return "", errors.New("operator identity required: pass --operator or set ANPFUEL_OPERATOR_ID (restricted access)")
