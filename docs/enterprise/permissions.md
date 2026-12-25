@@ -87,7 +87,7 @@ Role assignment:
 | `APPROVER` | Aprovador | Decides on submitted records within a scope | UNIT, COST_CENTRE or TEAM |
 | `DRIVER` | Motorista | Drives and records own operations | SELF (plus assigned assets) |
 | `OPERATIONS_STAFF` | Funcionário operacional | Records fuelings, expenses, checklists and stock movements without driving | SELF or UNIT |
-| `AUDITOR` | Auditor | Reads only the audit trail, the record of each change made in the company; changes nothing | ORG |
+| `AUDITOR` | Auditor | Reads only the audit trail, the record of each change made in the company and of who made it; changes nothing | ORG |
 | `STATION_ADMIN` | Administrador do posto | Manages a station's business data and team | STATION |
 | `STATION_MANAGER` | Gerente do posto | Day-to-day station data: prices, promotions, replies | STATION |
 | `STATION_ATTENDANT` | Atendente | Confirms voucher redemptions | STATION |
@@ -529,3 +529,8 @@ holds the trail alone and the schedules name other people of the company. Every
 other v9 cell is preserved. A person with a second role keeps all of its
 effect. Role assignments store role keys, so no migration is needed and a
 current auditor is reduced at the next evaluation.
+
+`audit.event.read` includes the name of who did each action (EDR-456,
+B-BR-EMP-869), equal for the three roles that hold it. It is the only employee
+data the key opens: the register, its search and every other name of the
+company stay under `idn.employee.read`.

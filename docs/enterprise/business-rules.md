@@ -77,7 +77,7 @@ Worked example for BR-MONEY-007. R$ 100.00 split in three equal parts: floors ar
 - **BR-AUD-001 — Every change is recorded.** Each creation, change and decision on an organization record writes one audit event with organization, actor, action, target, time and, when the action requires it, a reason.
 - **BR-AUD-002 — Append-only.** Audit events are never updated or deleted by a product flow. Retention follows [11-privacy-security](privacy-security.md).
 - **BR-AUD-003 — Sensitive reads are recorded.** Opening a document's content, reading a location, running an export and every support-session access write an audit event.
-- **BR-AUD-004 — No content in the trail.** Audit events hold references and bounded reasons. They hold no document content, coordinates, credentials or secrets.
+- **BR-AUD-004 — No content in the trail.** Audit events hold references and bounded reasons. They hold no name, document content, coordinates, credentials or secrets. The reader gets the name of who acted from the register of the company (B-BR-EMP-869).
 - **BR-AUD-005 — Acting for someone is visible.** An action under a delegation records the actor and the delegation.
 - **BR-AUD-006 — Who can read it.** Organization roles with `audit.event.read` read events within their scope. Platform operators read them only inside a support session.
 

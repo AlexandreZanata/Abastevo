@@ -9599,7 +9599,7 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-583 — Findings workflow & self-resolve separation (`EMP-FIND-004`).** Finding authors cannot take or decide their own findings (`409 SELF_APPROVAL`); decided findings (`CONFIRMED`, `EXPLAINED`, `FALSE_POSITIVE`) require justification and reject subsequent mutations (`409 FINDING_CLOSED`).
 - **B-BR-EMP-584 — Recurring/fine costs, payable statements & accounting views (`EMP-EXP-007`, `EMP-FIN-005/006`).** Records recurring/fine obligations (`INTERNAL_STOCK_DISPENSE`/`WORK_ORDER`/`FINE_OR_RECURRING`), groups payables into statements (`CARD_STATEMENT`, `SUPPLIER_INVOICE`), and exports separate `COMPETENCE` and `CASH` accounting CSVs (`fin.accounting_competence.csv`, `fin.accounting_cash.csv`).
 - **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`).
-- **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates.
+- **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates. Each entry says who acted (B-BR-EMP-868, 869).
 - **B-BR-EMP-587 — Voluntary fueling price publication (`EMP-PUB-002`).** Opt-in publication writes strictly an allowlisted station/product/unit/price/condition record into `org_voluntary_price_publications` with zero leakage of internal contracts or documents.
 - **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history.
 - **B-BR-EMP-589 — Bilateral organization group consolidation (`EMP-ORG-012`).** Requires bilateral proposal/acceptance between organizations before granting strictly read-only dataset visibility.
@@ -11397,7 +11397,8 @@ next one.
   every format needs another read, and the schedules list names and other
   people of the company. An entry of the trail carries its category, action,
   author, kind and identifier of the record, a registered reason code and the
-  instant; it carries no name and no content of the record, so reading it opens
+  instant; it carries no content of the record and, of the people of the
+  company, only the name of its author (B-BR-EMP-869), so reading it opens
   nothing else. Roles add up: whoever also holds another role keeps all of its
   effect. A current auditor is reduced at the next evaluation, without a change
   of data; an export job or a report schedule they own ends or pauses as for
@@ -11422,11 +11423,47 @@ next one.
   written creates no job. The trail keeps who asked.
 - **BUC-EMP-428 — The external auditor opens the company.** Gil has only the
   role `AUDITOR`. He opens the panel, sees "Registro de alterações", searches
-  the expense decisions of October and reads the action, the author's
-  identifier and the instant of each one. A request for one of those expenses
+  the expense decisions of October and reads the action, who did it and the
+  instant of each one. A request for one of those expenses
   answers "no access". When Ana also makes him `FINANCE`, he sees what finance
   sees and keeps the trail.
 - **BUC-EMP-429 — Somebody asks for everything.** Bruno, `ADMIN`, asks for the
   complete export. Ana, the owner, gets a notice at once and finds who asked in
   the audit trail. Bruno loses the role before the file is ready: the job ends
   without a file.
+
+## The audit trail says who acted (2026-12-25)
+
+- **B-BR-EMP-868 — An entry says what kind of author it has.** The trail has no
+  system actor (EDR-193): work without a person records the account of somebody
+  it concerns, and a platform command the account of its operator. So
+  `actor_kind` tells `PERSON`, `AUTOMATIC` (a scheduled job, a check of a file,
+  a reservation that expired) and `PLATFORM` (a command of the Abastevo team,
+  support included). It is derived when the trail is read, from a closed list
+  of actions; an action outside the list is a person's. When a person and a job
+  write the same action, the job records a registered reason: a Data watch the
+  worker ends has `watch.retired`. An entry stored before that reason existed
+  reads as the owner of the watch.
+- **B-BR-EMP-869 — The name is read, never stored.** An entry of a `PERSON`
+  carries `actor_name`: the name the register of this company has now for that
+  account. It is resolved in the statement that reads the page, under the same
+  authorization and organization scope, and it is the same for everybody with
+  `audit.event.read`. The account must have had a membership that this company
+  confirmed; the most recent one counts, and a merged record gives the name of
+  the one that survived. A person who left keeps the name, as in every other
+  record of the company. Erasing the account removes the link to the membership
+  (BR-PRIV-014), so every entry of that person, old ones included, loses the
+  name at once. Without a name the field is absent, and the answer does not say
+  why: an erased account, an admission never confirmed, somebody of another
+  company or a person without a registered name read the same. The entry carries
+  nothing else of the person, `actor_id` stays, a name is not a filter, and
+  order, page and filters do not change. The stored trail and the complete
+  export receive no name. The panel shows the author in "Pesquisar auditoria"
+  only; with an API that does not send the fields it shows the identifier.
+- **BUC-EMP-430 — Gil asks who approved.** Gil, `AUDITOR`, searches the
+  decisions of a month and reads "Maria da Frota" in one entry without access
+  to the employee register. A reservation that expired says that no person
+  acted, and a support view says that the Abastevo team did. João left the
+  company last year and his entries still have his name. Maria erases her
+  account: from then on her entries say "Nome indisponível" and keep the
+  identifier.
