@@ -27,12 +27,8 @@ class StationDetailSheetParserTest {
     }
 
     @Test
-    fun configurableHeaderSkipsMetadataRows() {
-        val customParser = StationDetailSheetParser(
-            headerRowNumber = 10,
-            firstDataRowNumber = 11,
-        )
-        val rows = customParser.parseToList(SampleXlsxFiles.resolve(SampleXlsxFiles.STATION_SAMPLE))
+    fun titleRowsAboveTheHeaderAreNotData() {
+        val rows = parser.parseToList(SampleXlsxFiles.resolve(SampleXlsxFiles.STATION_SAMPLE))
 
         assertTrue(rows.isNotEmpty())
         assertTrue(rows.first().municipality.isNotBlank())

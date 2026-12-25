@@ -190,24 +190,25 @@ VALUES (gen_random_uuid(), 'anp-import',
 ## What the installed apps do
 
 The apps read both workbooks from ANP, with the address and the layout compiled
-in, so only a new version changes a line of this table. It was checked in the code
-of 2026-12-25 and is true for Android 3.1.52 and later, and for the iPhone app,
-which is not on the App Store yet. Android 3.1.49 to 3.1.51 read only the second
-root, so they find no new week while ANP uses the first. Prices that come from the
-server, such as the ranking and the price radar, follow the server column.
+in, so only a new version changes a line of this table. "Android now" is the code
+of this repository, and "Android before" is every version from 3.1.52 to 3.1.104.
+Android 3.1.49 to 3.1.51 read only the second root, so they find no new week while
+ANP uses the first. The iPhone app is not on the App Store yet. Prices that come
+from the server, such as the ranking and the price radar, follow the server column.
 
-| ANP changes | Server | Android | iPhone |
-|-------------|--------|---------|--------|
-| Address of the page | Uses the second root; another one is held | No new week | No new week |
-| Name of a file under its week | Follows the link | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | Needs the usual link text, or a name of before October 2026 |
-| Only one of the two files is there | Needs only the station file | The week does not appear | The week does not appear |
-| Order of the columns, or a column in the middle | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
-| Header on another row | Same prices | Lower: refuses the station file. Higher: loses rows | Lower: same prices. Higher: loses rows |
-| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Refuses the whole week | Leaves the rows out and counts them |
-| Another unit | Held | Shows the number as it is | Shows the number as it is |
-| File of another week | Held | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
-| A file that is cut, or prices in cents | Held | Shown | Shown |
-| A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file |
+| ANP changes | Server | Android now | Android before | iPhone |
+|-------------|--------|-------------|----------------|--------|
+| Address of the page | Uses the second root; another one is held | No new week | No new week | No new week |
+| Name of a file under its week | Follows the link | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | The same | Needs the usual link text, or a name of before October 2026 |
+| Only one of the two files is there | Needs only the station file | The week does not appear | The week does not appear | The week does not appear |
+| Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
+| A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
+| Header on another row | Same prices | Same prices | Lower: refuses the station file. Higher: loses rows | Lower: same prices. Higher: loses rows |
+| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Refuses the whole week | Refuses the whole week | Leaves the rows out and counts them |
+| Another unit | Held | Shows the number as it is | Shows the number as it is | Shows the number as it is |
+| File of another week | Held | Summary: stored under its own week. Stations: stored under the week asked for | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
+| A file that is cut, or prices in cents | Held | Shown | Shown | Shown |
+| A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file | Keeps the first file |
 
 In every refused case the last imported week stays on the phone with its dates.
 When the server holds a week and the apps show it, tell people with a post or a

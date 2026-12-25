@@ -5,25 +5,22 @@ import java.io.File
 import java.math.BigDecimal
 
 /**
- * Streams municipality average rows from ANP weekly summary files.
+ * Streams the averages by city of an ANP weekly summary. The sheet is found by its name, because the one of the
+ * capitals has the same columns, and the columns by theirs; a summary whose columns are not certain is refused with
+ * [SurveyFileRefusedException] before any row is given.
  */
-class WeeklySummarySheetParser(
-    private val headerRowNumber: Int = DEFAULT_HEADER_ROW_NUMBER,
-    private val firstDataRowNumber: Int = DEFAULT_FIRST_DATA_ROW_NUMBER,
-) {
+class WeeklySummarySheetParser {
 
-    fun parse(file: File, emit: (AveragePriceRow) -> Unit) {
-        StreamingXlsxParser.open(file).use { parser ->
-            parser.streamSheet(
-                sheetName = SHEET_NAME,
-                options = SheetParseOptions(
-                    firstDataRowNumber = firstDataRowNumber,
-                    headerRowNumber = headerRowNumber,
-                ),
-            ) { row ->
-                if (row.rowNumber < firstDataRowNumber) return@streamSheet
-                row.toAveragePriceRowOrNull()?.let(emit)
-            }
+    fun parse(file: File, emit: (AveragePriceRow) -> Unit) = readSurveyFile(file) { workbook ->
+        val sheet = workbook.sheetNames.firstOrNull { SurveyNames.fold(it) == SHEET_NAME }
+            ?: throw missingColumn("no sheet $SHEET_NAME")
+        val header = SurveyHeader.find(
+            kind = SurveyFileKind.SUMMARY,
+            rows = workbook.firstRows(sheet, SurveyNames.headerScanRows),
+            alsoRequired = setOf("state", "city"), // Only the sheets of larger areas have none.
+        ) ?: throw missingColumn("no header with the known names")
+        workbook.streamSheet(sheet, SheetParseOptions(firstDataRowNumber = header.rowNumber + 1)) { row ->
+            header.toAveragePriceRowOrNull(row, workbook.usesDates1904)?.let(emit)
         }
     }
 
@@ -33,47 +30,30 @@ class WeeklySummarySheetParser(
         return rows
     }
 
-    private fun SheetRow.toAveragePriceRowOrNull(): AveragePriceRow? {
-        val productLabel = cell(COL_PRODUCT)?.takeIf { it.isNotBlank() } ?: return null
-        val startDate = AnpDateMapper.parseCellValue(cell(COL_START_DATE)) ?: return null
-        val endDate = AnpDateMapper.parseCellValue(cell(COL_END_DATE)) ?: return null
+    private fun SurveyHeader.toAveragePriceRowOrNull(row: SheetRow, date1904: Boolean): AveragePriceRow? {
+        val productLabel = cell(row, "product") ?: return null
+        val startDate = AnpDateMapper.parseCellValue(cell(row, "first_day"), date1904) ?: return null
+        val endDate = AnpDateMapper.parseCellValue(cell(row, "last_day"), date1904) ?: return null
         return AveragePriceRow(
             startDate = startDate,
             endDate = endDate,
-            state = cell(COL_STATE).orEmpty(),
-            municipality = cell(COL_MUNICIPALITY).orEmpty(),
+            state = cell(row, "state").orEmpty(),
+            municipality = cell(row, "city").orEmpty(),
             productLabel = productLabel,
-            stationCount = cell(COL_STATION_COUNT)?.toIntOrNull(),
-            unit = cell(COL_UNIT),
-            averagePrice = cell(COL_AVERAGE_PRICE).toBigDecimalOrNull(),
-            standardDeviation = cell(COL_STD_DEV).toBigDecimalOrNull(),
-            minimumPrice = cell(COL_MIN_PRICE).toBigDecimalOrNull(),
-            maximumPrice = cell(COL_MAX_PRICE).toBigDecimalOrNull(),
-            variationCoefficient = cell(COL_VARIATION).toBigDecimalOrNull(),
+            stationCount = cell(row, "stations")?.toIntOrNull(),
+            unit = cell(row, "unit"),
+            averagePrice = cell(row, "average")?.let(::BigDecimal),
+            standardDeviation = cell(row, "deviation")?.let(::BigDecimal),
+            minimumPrice = cell(row, "minimum")?.let(::BigDecimal),
+            maximumPrice = cell(row, "maximum")?.let(::BigDecimal),
+            variationCoefficient = cell(row, "variation")?.let(::BigDecimal),
         )
     }
 
-    private fun SheetRow.cell(index: Int): String? = cells.getOrNull(index)
-
-    private fun String?.toBigDecimalOrNull(): BigDecimal? =
-        this?.takeIf { it.isNotBlank() }?.let { BigDecimal(it) }
+    private fun missingColumn(detail: String) =
+        SurveyFileRefusedException(SurveyFileRefusedException.MISSING_COLUMN, detail)
 
     companion object {
         const val SHEET_NAME = "MUNICIPIOS"
-        const val DEFAULT_HEADER_ROW_NUMBER = 10
-        const val DEFAULT_FIRST_DATA_ROW_NUMBER = 11
-
-        private const val COL_START_DATE = 0
-        private const val COL_END_DATE = 1
-        private const val COL_STATE = 2
-        private const val COL_MUNICIPALITY = 3
-        private const val COL_PRODUCT = 4
-        private const val COL_STATION_COUNT = 5
-        private const val COL_UNIT = 6
-        private const val COL_AVERAGE_PRICE = 7
-        private const val COL_STD_DEV = 8
-        private const val COL_MIN_PRICE = 9
-        private const val COL_MAX_PRICE = 10
-        private const val COL_VARIATION = 11
     }
 }

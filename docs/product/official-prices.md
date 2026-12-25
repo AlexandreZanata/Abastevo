@@ -175,6 +175,21 @@ Terminal states per run: `COMPLETED`, `FAILED`. A new sync starts a new run from
 
 ---
 
+## Reading the files of ANP
+
+The app reads the two workbooks of a week by itself. A strange file never
+replaces good data: it is refused as a whole, nothing of it is stored, and the
+weeks on the phone stay as they are.
+
+- **B-BR-APP-SURVEY-01.** A column is found by its exact name, from the
+  [shared names](../architecture/data-sources.md#shared-names), and never by its
+  position. The order of the columns, unknown columns and the row of the header
+  change nothing. A file is refused when a needed column has no known name, or
+  when two columns carry a name of the same one. In the summary, the state and
+  the city are needed too.
+
+---
+
 ## User preferences (local)
 
 Stored on device only. No cloud sync in v1.
