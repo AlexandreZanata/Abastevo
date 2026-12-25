@@ -438,6 +438,7 @@
           "collected_on": "2026-01-14",
           "currency": "BRL",
           "ibge_code": "3550308",
+          "name": "Auto Posto Gama",
           "state": "SP",
           "station_id": "a0000000-0000-4000-8000-000000000003"
         },
@@ -446,6 +447,7 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Beta",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000002"
         },
@@ -454,6 +456,7 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Alfa",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000001"
         }
@@ -599,6 +602,7 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Alfa",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000001"
         },
@@ -607,8 +611,82 @@
           "collected_on": "2026-01-13",
           "currency": "BRL",
           "ibge_code": "5107925",
+          "name": "Posto Beta",
           "state": "MT",
           "station_id": "a0000000-0000-4000-8000-000000000002"
+        }
+      ]
+    }
+  },
+  {
+    "request": "/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&condition=STANDARD&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=20",
+    "status": 200,
+    "body": {
+      "areas": [],
+      "coverage": {
+        "municipalities": 1,
+        "national_completeness_claimed": false,
+        "sampled": true,
+        "source_observations": 2,
+        "source_stations": 2,
+        "states": 1,
+        "stations_with_price": 2,
+        "unlocated_observations": 0
+      },
+      "generated_at": "<generated_at>",
+      "interpretation": {
+        "condition": {
+          "kind": "STANDARD"
+        },
+        "geography": {
+          "country": "BR",
+          "ibge_code": "5107925",
+          "level": "MUNICIPALITY",
+          "uf": "MT"
+        },
+        "metric": {
+          "group_by": "STATION",
+          "kind": "OBSERVATION_PRICE",
+          "sort": "ASC"
+        },
+        "policy_version": "<policy_version>",
+        "product": {
+          "fuel": "GASOLINE_REGULAR",
+          "unit": "L"
+        },
+        "source": {
+          "kind": "ANP_WEEKLY",
+          "survey_week_start": "2026-01-11"
+        }
+      },
+      "next_cursor": null,
+      "source": {
+        "kind": "ANP_WEEKLY",
+        "published_at": "2026-01-19T12:00:00Z",
+        "revision_id": "c0000000-0000-4000-8000-000000000002",
+        "source_checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "source_url": "https://source.test.invalid/week-2.xlsx",
+        "survey_week_end": "2026-01-17",
+        "survey_week_start": "2026-01-11"
+      },
+      "stations": [
+        {
+          "amount_milli_brl": 6090,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "name": "Posto Beta",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000002"
+        },
+        {
+          "amount_milli_brl": 6290,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "name": "Posto Alfa",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
         }
       ]
     }

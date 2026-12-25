@@ -45,7 +45,7 @@ func (c *queryCounter) take() (coverage, pages int) {
 		switch name {
 		case "RankingStationObservations", "RankingStationObservationsIn":
 			pages += n
-		case "CurrentRankingRevision":
+		case "CurrentRankingRevision", "LatestRankingRevision":
 		default:
 			coverage += n
 		}

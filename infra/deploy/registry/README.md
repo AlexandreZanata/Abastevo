@@ -92,7 +92,10 @@ Install tested immutable tools (`station-sync`, `station-load`,
 `prepare_registry`, `opencnpj`, license notice and checksums) under
 `/opt/abastevo-temp/registry-sync/releases/REVISION`. Never replace a running
 release directory. Render `__REVISION__` in the service with that exact tested
-revision and verify the unit before enabling the timer. The host needs a
+revision and verify the unit before enabling the timer. No release replaces
+these tools: `station-load` writes the station tables with the SQL it was built
+with, so a release that changes how stations are published needs a new revision
+folder in the CronJob and in the service, on both servers. The host needs a
 UID/GID 1000 account (`abastevo-sync`, no login shell, no home): systemd
 resolves `User=1000` through the account database, and without the account the
 oneshot fails with status 217/USER before it starts. Provision a mode-700

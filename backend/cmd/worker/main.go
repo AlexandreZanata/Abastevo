@@ -57,6 +57,8 @@ import (
 	forumadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 	forumjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/jobs"
 	forumapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/application"
+	helpdeskjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/jobs"
+	helpdeskapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	moderationadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
@@ -626,6 +628,13 @@ func run() error {
 			return id
 		}),
 	}
+	describeSellers := func(ctx context.Context, surveyStart time.Time, sellers []officialjobs.Seller) error {
+		described := make([]directoryapp.SurveySeller, 0, len(sellers))
+		for _, seller := range sellers {
+			described = append(described, directoryapp.SurveySeller(seller))
+		}
+		return directoryRepo.DescribeSurveySellers(ctx, surveyStart, described)
+	}
 	officialImport := officialjobs.Import{
 		Fetch:  &fetcher,
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
@@ -638,6 +647,7 @@ func run() error {
 			}
 			return st.ID, nil
 		},
+		Describe: describeSellers,
 	}
 	officialImport.Compare = func(ctx context.Context, revisionID string) error {
 		_, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
@@ -684,7 +694,7 @@ func run() error {
 		},
 		officialjobs.HistoryImportKind: spaced(officialjobs.HistoryImport{
 			Fetch: &fetcher, Parser: anp.Parser{Limits: anp.DefaultLimits()},
-			Import: importer, Known: directoryRepo.KnownCNPJs, DB: raw,
+			Import: importer, Known: directoryRepo.KnownCNPJs, Describe: describeSellers, DB: raw,
 		}, officialImportWaits),
 		officialjobs.ComparisonRefreshKind:   officialjobs.ComparisonRefresh{Refresh: importer.RefreshComparisons},
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},
@@ -1242,6 +1252,10 @@ func run() error {
 	if weekNotice != nil {
 		handlers[weekNotice.Kind()] = weekNotice
 	}
+	// One file at a time, so an attachment never waits behind, or delays, a
+	// price photo (B-BR-HELP-05).
+	registerHelpdesk(handlers, cfg, raw)
+	nativeKinds = append(nativeKinds, helpdeskapp.ProcessKind)
 	dispatchers, err := workerDispatchers(queue, handlers, nativeKinds...)
 	if err != nil {
 		return err
@@ -1329,6 +1343,7 @@ func run() error {
 		evidenceSweepSchedule(),
 		erasedAccountSurvivorsSchedule(),
 		coinsjobs.SweepSchedule(),
+		helpdeskjobs.SweepSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),

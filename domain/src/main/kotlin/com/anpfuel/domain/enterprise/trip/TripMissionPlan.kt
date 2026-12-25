@@ -15,8 +15,8 @@ enum class TripMissionLoad {
 
 /** The plan text profile: the METER-001 profile and no standalone CPF-shaped token (B-BR-EMP-382). */
 object TripMissionPlanText {
-    /** The kernel.HasCPFShapedToken shape: 11 digits or NNN.NNN.NNN-NN, not touching an ASCII letter or digit. */
-    private val cpfShapedToken = Regex("(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)")
+    /** The kernel.HasCPFShapedToken shape: 11 digits, NNNNNNNNN-NN or NNN.NNN.NNN-NN, not touching an ASCII letter or digit (B-BR-017). */
+    private val cpfShapedToken = Regex("(^|[^0-9A-Za-z])([0-9]{9}-?[0-9]{2}|[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)")
 
     fun validate(raw: String) {
         TripMissionText.validate(raw)

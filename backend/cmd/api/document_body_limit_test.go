@@ -45,3 +45,39 @@ func TestStationDocumentBodyLimitFollowsTheSwitch(t *testing.T) {
 		}
 	}
 }
+
+// One part of a help report attachment may carry 1 MiB and the byte that
+// proves an oversized body; the routes around it keep the common cap.
+func TestHelpdeskPartBodyLimitIsExactAndNarrow(t *testing.T) {
+	limit := func(method, path string) int64 {
+		return requestBodyLimit(config.Config{Env: config.EnvProduction, MaxBodyBytes: 64 << 10})(httptest.NewRequest(method, path, nil))
+	}
+	const part = "/v1/helpdesk/files/7b0e2a54-0000-4000-8000-000000020531/parts/0"
+	if got := limit("PUT", part); got != 1<<20+1 {
+		t.Fatalf("part cap = %d, want 1 MiB + 1", got)
+	}
+	for _, other := range []struct{ method, path string }{
+		{"POST", part}, {"PUT", part + "/x"}, {"PUT", "/v1/helpdesk/files/x"}, {"POST", "/v1/helpdesk/files"}, {"POST", "/v1/helpdesk/reports"},
+		{"PUT", "/abastevo-dev-photos/helpdesk-q/x/0"},
+	} {
+		if got := limit(other.method, other.path); got != 64<<10 {
+			t.Errorf("%s %s: cap %d", other.method, other.path, got)
+		}
+	}
+}
+
+// Where the API relays to private storage, the writes of help report
+// attachments must fit: one part, and one processed file.
+func TestHelpdeskObjectsFitThroughTheStorageRelay(t *testing.T) {
+	limit := requestBodyLimit(config.Config{Env: config.EnvStaging, CanonicalHost: config.OwnedHost, MaxBodyBytes: 64 << 10,
+		R2: &config.R2Config{Bucket: "abastevo-dev-photos"}})
+	for path, want := range map[string]int64{
+		"/abastevo-dev-photos/helpdesk-q/x/0": 1 << 20,
+		"/abastevo-dev-photos/helpdesk/x.mp4": 20 << 20,
+		"/abastevo-dev-photos/other/x":        64 << 10,
+	} {
+		if got := limit(httptest.NewRequest("PUT", path, nil)); got != want {
+			t.Errorf("%s: cap %d, want %d", path, got, want)
+		}
+	}
+}

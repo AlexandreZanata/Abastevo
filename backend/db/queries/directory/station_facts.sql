@@ -1,7 +1,7 @@
 -- SNA-02B: all source/correction access remains Directory-owned.
 -- name: LockStationFacts :one
 SELECT s.id,s.display_name,s.address,s.legal_name,s.trade_name,s.address_source,
- s.facts_source_clock,s.facts_source_checksum,
+ s.facts_source_clock,s.facts_source_checksum,(s.name_survey_start IS NOT NULL)::boolean AS survey_name,
  EXISTS(SELECT 1 FROM registry_assertions a WHERE a.station_id=s.id
   AND a.display_name=s.display_name AND a.source IN ('registry-csv','registry-api','station-prep')
   AND EXISTS(SELECT 1 FROM registry_source_runs r WHERE r.state='complete' AND r.source=a.source
@@ -40,12 +40,12 @@ ORDER BY c.decided_at DESC,c.id DESC LIMIT 1;
 
 -- name: UpdateStationSourceFacts :exec
 UPDATE directory_stations SET legal_name= @legal_name,trade_name= @trade_name,
- display_name= @display_name,address= @address::jsonb,address_source= @address_source,
+ display_name= @display_name,name_survey_start=NULL,address= @address::jsonb,address_source= @address_source,
  facts_source_clock= @source_clock,facts_source_checksum= @source_checksum
 WHERE id= @id;
 
 -- name: UpdateStationAcceptedName :exec
-UPDATE directory_stations SET display_name= @display_name WHERE id= @id;
+UPDATE directory_stations SET display_name= @display_name,name_survey_start=NULL WHERE id= @id;
 
 -- name: CreateStationFactReprojectionCampaign :one
 INSERT INTO directory_station_fact_reprojection_campaigns(campaign_id,profile_version,operator_ref,reason)

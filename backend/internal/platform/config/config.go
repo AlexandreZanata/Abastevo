@@ -200,6 +200,12 @@ type Config struct {
 	ForumEnabled bool
 	// AccountExportEnabled serves the account data export; default off.
 	AccountExportEnabled bool
+	// HelpdeskEnabled serves the help reports; default off. Their retention
+	// runs either way.
+	HelpdeskEnabled bool
+	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
+	// zero keeps the default.
+	HelpdeskStorageBudgetBytes int64
 	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
 	// (B-BR-COIN-19). Default off; off still finishes pending visits.
 	CoinsEnabled bool
@@ -342,6 +348,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("alert_evaluation_enabled", c.AlertEvaluationEnabled),
 		slog.Bool("account_export_enabled", c.AccountExportEnabled),
 		slog.Bool("coins_enabled", c.CoinsEnabled),
+		slog.Bool("helpdesk_enabled", c.HelpdeskEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
@@ -525,6 +532,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 
 	if err := loadAccountExport(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+
+	if err := loadHelpdesk(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 

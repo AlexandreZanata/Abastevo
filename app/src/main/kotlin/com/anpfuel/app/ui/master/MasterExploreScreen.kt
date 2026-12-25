@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.EmptyState
@@ -38,18 +40,22 @@ import com.anpfuel.app.ui.components.OfflineBanner
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.notifications.NotificationTextFormatter
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import java.util.Locale
 
-/** Frozen suggestion set, mirrored from the backend contract (PRM09-T06). */
-private val FROZEN_SUGGESTIONS = listOf(
-    "Maior preço observado" to "Qual o maior preço observado da gasolina comum no Brasil?",
-    "Maior média por estado" to "Qual a maior média de preço do etanol por estado?",
-    "Menor preço observado" to "Qual o menor preço observado do diesel s10 no Brasil?",
-    "Ações de fiscalização" to "Quais ações de fiscalização da ANP no Distrito Federal?",
-    "Análises de qualidade" to "Quais análises de qualidade do combustível em São Paulo?",
-    "Infrações informadas" to "Quais infrações informadas pela fonte no Rio de Janeiro?",
+/**
+ * Frozen suggestion set: the questions of the backend contract (PRM09-T06), in
+ * Portuguese because that is what the interpreter reads, under translated names.
+ */
+internal val FROZEN_SUGGESTIONS = listOf(
+    R.string.master_explore_suggestion_high to "Qual o maior preço observado da gasolina comum no Brasil?",
+    R.string.master_explore_suggestion_state to "Qual a maior média de preço do etanol por estado?",
+    R.string.master_explore_suggestion_low to "Qual o menor preço observado do diesel s10 no Brasil?",
+    R.string.master_explore_inspections to "Quais ações de fiscalização da ANP no Distrito Federal?",
+    R.string.master_explore_quality to "Quais análises de qualidade do combustível em São Paulo?",
+    R.string.master_explore_infractions to "Quais infrações informadas pela fonte no Rio de Janeiro?",
 )
 
 @Composable
@@ -145,8 +151,17 @@ internal fun MasterExploreContent(
                     FilterChip(
                         selected = false,
                         onClick = { onSuggestion(question) },
-                        label = { Text(text = label) },
+                        // Room for the long names, which take two lines on a narrow phone.
+                        label = { Text(text = stringResource(label), modifier = Modifier.padding(vertical = 6.dp)) },
                     )
+                }
+            }
+            uiState.refusal?.let { refusal ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    border = AnpContainerDefaults.borderStroke(MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    Text(text = stringResource(refusal), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             uiState.interpretation?.let { interpretation ->
@@ -156,18 +171,18 @@ internal fun MasterExploreContent(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = interpretation.kind,
+                            text = questionText(listOf(interpretation.title)),
                             style = MaterialTheme.typography.titleSmall,
                         )
                         interpretation.lines.forEach { line ->
-                            Text(text = line, style = MaterialTheme.typography.bodyMedium)
+                            Text(text = questionText(line), style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (interpretation.reason.isNotEmpty()) {
-                            Text(
-                                text = interpretation.reason,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                        interpretation.survey?.let {
+                            Text(text = SurveyWeekFormatter.formatRange(it, locale), style = MaterialTheme.typography.bodyMedium)
+                            Text(text = stringResource(R.string.master_explore_survey_note), style = MaterialTheme.typography.bodySmall)
+                        }
+                        interpretation.note?.let {
+                            Text(text = stringResource(it), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -182,7 +197,7 @@ internal fun MasterExploreContent(
                         FilterChip(
                             selected = false,
                             onClick = { onChooseAlternative(alternative.index) },
-                            label = { Text(text = alternative.label) },
+                            label = { Text(text = questionText(alternative.label)) },
                         )
                     }
                 }
@@ -246,20 +261,14 @@ internal fun MasterExploreContent(
                     text = stringResource(R.string.master_explore_results),
                     style = MaterialTheme.typography.titleSmall,
                 )
-                uiState.revisionId?.let {
-                    Text(
-                        text = stringResource(R.string.master_explore_revision, it.take(8)),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
                 uiState.rows.forEach { row ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         border = AnpContainerDefaults.borderStroke(MaterialTheme.colorScheme.surfaceContainerHighest),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = row.title, style = MaterialTheme.typography.titleMedium)
-                            Text(text = row.subtitle, style = MaterialTheme.typography.bodySmall)
+                            Text(text = rankingPrice(row.unit, row.amountMilliBrl), style = MaterialTheme.typography.titleMedium)
+                            Text(text = rankingDetail(row), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -268,17 +277,44 @@ internal fun MasterExploreContent(
                         Text(text = stringResource(R.string.master_explore_more))
                     }
                 }
-            } else if (!uiState.isLoading && uiState.interpretation != null) {
+            } else if (!uiState.isLoading && uiState.empty) {
                 EmptyState(
                     message = stringResource(R.string.master_explore_no_results),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             uiState.error?.let { message ->
-                ErrorState(message = message, modifier = Modifier.fillMaxWidth(), onRetry = onDismissError)
+                ErrorState(message = stringResource(message), modifier = Modifier.fillMaxWidth(), onRetry = onDismissError)
             }
         }
     }
+}
+
+@Composable
+private fun questionText(texts: List<QuestionText>): String = texts.map {
+    when (it) {
+        is QuestionText.Label -> stringResource(it.id)
+        is QuestionText.Name -> it.value
+    }
+}.joinToString(" · ")
+
+@Composable
+private fun rankingPrice(unit: String, milliBrl: Long): String = NotificationTextFormatter.unitPrice(
+    LocalContext.current,
+    when (unit) {
+        "M3" -> R.string.notice_cubic
+        "KG_13" -> R.string.notice_cylinder
+        else -> R.string.notice_litre
+    },
+    milliBrl,
+)
+
+/** Where a price was seen and when, or the range behind the mean of an area. */
+@Composable
+private fun rankingDetail(row: RankingRowView): String {
+    val day = row.collectedOn?.let { NotificationTextFormatter.mediumDate(it, LocalConfiguration.current.locales[0]) }
+    val range = row.lowestMilliBrl?.let { low -> row.highestMilliBrl?.let { "${rankingPrice(row.unit, low)} – ${rankingPrice(row.unit, it)}" } }
+    return listOfNotNull(row.place.ifEmpty { null }, day, range).joinToString(" · ")
 }
 
 @Preview(showBackground = true, name = "Master explore")

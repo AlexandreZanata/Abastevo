@@ -3,15 +3,15 @@ title: "Terms of Use and Moderation"
 description: "Read Abastevo’s purpose, contribution and community standards, human moderation, reporting and blocking options, and software and trademark terms."
 slug: terms
 datePublished: 2026-11-22
-dateModified: 2026-12-24
+dateModified: 2026-12-25
 translationOf: /termos/
-sourceRevision: 2026-12-24
+sourceRevision: 2026-12-25
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-25
 ---
 
-**Version 1.4 · December 24, 2026**
+**Version 1.5 · December 25, 2026**
 
 ## 1. Purpose of the project
 
@@ -82,3 +82,9 @@ For billing questions, cancellations, refunds or rights requests, contact the op
 ## 8. Abastevo Coins program
 
 Abastevo Coins is an optional program of the app, open only when the app shows it. Drivers who join earn coins for price photos and can exchange them for Premium days. Coins are not money. The [Abastevo Coins terms](/regulamento-abastevo-coins/), in Portuguese, hold the complete rules and apply together with these terms.
+
+## 9. Help reports
+
+Help reports are open only when they appear in the app. With them and an account, you can report a problem to support from the app or a computer and follow the replies in the same report. A new report can only be opened while fewer than 3 are unresolved. Messages and attachments are also limited, and a file may be refused. A resolved report closes after 7 days without your reply, and one waiting for your reply after 30 days. A closed report cannot be reopened.
+
+Send only what is needed to explain the problem. Screenshots and screen recordings may show anything that was on the screen: check them before sending and do not include passwords, the account key, documents or card details. On a computer, type only a code created on your own phone and do not send it to anyone. The data used and the retention periods are in the [Privacy Policy](/en/privacy/#2-what-data-we-use-and-why).

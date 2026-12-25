@@ -10,7 +10,9 @@ import (
 	"time"
 
 	qviews "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/backoffice"
+	qhelpdesk "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/helpdesk"
 	qorg "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
+	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/backoffice"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
@@ -104,7 +106,7 @@ func monitoringEval(m monitoringArgs) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	pool, _, err := openPool(ctx)
+	pool, cfg, err := openPool(ctx)
 	if err != nil {
 		return err
 	}
@@ -185,7 +187,6 @@ func monitoringEval(m monitoringArgs) error {
 			return due > 0, fmt.Sprintf("due=%d", due), nil
 		}),
 	}, alerts.Rule{
-		// The last rule, so that a login without the newer grant blinds no other.
 		// The count grows with every visit while the fault lasts, so a change of
 		// it does not notify again.
 		Name: "coin_visits_waiting", Severity: alerts.SeverityWarning,
@@ -195,6 +196,20 @@ func monitoringEval(m monitoringArgs) error {
 				return false, "", err
 			}
 			return waiting > 0, fmt.Sprintf("waiting=%d", waiting), nil
+		}),
+	}, alerts.Rule{
+		// The last rule, so that a login without the newer grant blinds no other.
+		// Attachments of help reports near their budget, after which uploads are
+		// refused (B-BR-HELP-05).
+		Name: "helpdesk_storage_high", Severity: alerts.SeverityWarning,
+		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
+			held, err := qhelpdesk.New(pool.Underlying()).HeldBytes(ctx, qhelpdesk.HeldBytesParams{
+				PictureBytes: helpdeskdomain.MaxPictureBytes, Now: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			})
+			if err != nil {
+				return false, "", err
+			}
+			return helpdeskStorageRule(held, cfg.HelpdeskStorageBudgetBytes)
 		}),
 	})
 
@@ -268,6 +283,16 @@ func deadRule(dead int64) (bool, string, error) {
 		return true, fmt.Sprintf("dead=%d", dead), nil
 	}
 	return false, "", nil
+}
+
+// helpdeskStorageRule fires from the warning share of the budget on; budget
+// zero means the default one.
+func helpdeskStorageRule(held, budget int64) (bool, string, error) {
+	if budget <= 0 {
+		budget = helpdeskdomain.DefaultBudgetBytes
+	}
+	percent := int64(float64(held) / float64(budget) * 100)
+	return percent >= helpdeskdomain.BudgetWarnPercent, fmt.Sprintf("used_percent=%d", percent), nil
 }
 
 // stuckRule fires when the oldest queued job exceeds the stuck budget.

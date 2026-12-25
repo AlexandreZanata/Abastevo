@@ -15,6 +15,7 @@ final class DriverWorkLogTests: XCTestCase {
         XCTAssertEqual(DriverWorkInput.centavos("1.234,56", locale: brazil), 123_456)
         XCTAssertEqual(DriverWorkInput.centavos("1,234.56", locale: Locale(identifier: "en_US")), 123_456)
         XCTAssertNil(DriverWorkInput.centavos("1,234", locale: brazil))
+        XCTAssertEqual(DriverWorkInput.centavos("12.50", locale: brazil), 1_250)
         XCTAssertNil(DriverWorkInput.centavos("-1", locale: brazil))
         XCTAssertEqual(DriverWorkInput.metres("12,345", locale: brazil), 12_345)
         XCTAssertNil(DriverWorkInput.metres("abc", locale: brazil))
@@ -61,10 +62,13 @@ final class DriverWorkLogTests: XCTestCase {
         try log.setCost(vehicleId: "car", ownership: .leased, monthly: "1.000,00", personalPercent: "25", locale: brazil)
         try log.addEarning(vehicleId: "car", platform: .uber, net: "950", tips: "", fees: "", now: noon, timeZone: zone, locale: brazil)
         XCTAssertEqual(log.summary(vehicleId: "car").resultCentavos, 20_000)
-        XCTAssertNil(log.summary(vehicleId: "car").centavosPerKm)
+        XCTAssertNil(log.summary(vehicleId: "car").dayEarnings)
         try log.reconcile(vehicleId: "car", basis: .odometer, odometer: "500", gps: "", paid: "300", personal: "50",
                           now: noon, timeZone: zone, locale: brazil)
-        XCTAssertEqual(log.summary(vehicleId: "car").centavosPerKm, 40)
+        XCTAssertEqual(log.summary(vehicleId: "car").dayEarnings, DriverDayEarnings(day: "2026-12-22", centavosPerKm: 190))
+        try log.reconcile(vehicleId: "car", basis: .odometer, odometer: "100", gps: "", paid: "80", personal: "",
+                          now: noon.addingTimeInterval(86_400), timeZone: zone, locale: brazil)
+        XCTAssertNil(log.summary(vehicleId: "car").dayEarnings)
         refuses(.personalShare) {
             try log.setCost(vehicleId: "car", ownership: .owned, monthly: "", personalPercent: "101", locale: brazil)
         }

@@ -176,7 +176,7 @@ struct ContributionStationPicker: View {
 }
 
 /// White capsule with the magnifier and a clear button.
-private struct ContributionSearchField: View {
+struct ContributionSearchField: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var isEnabled
     @Binding var text: String
@@ -372,7 +372,7 @@ private struct ContributionStationSources: View {
 
 /// Stations as one white card with divided rows: name, address and, when known, the distance.
 @MainActor
-private struct ContributionStationGroup: View {
+struct ContributionStationGroup: View {
     @ObservedObject var viewModel: AppStateViewModel
     let stations: [StationRecord]
     let distances: [String: Double]

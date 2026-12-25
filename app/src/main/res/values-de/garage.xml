@@ -1,6 +1,7 @@
 <resources>
     <string name="garage_name">Monatsbericht für alle Fahrzeuge</string>
-    <string name="garage_action">Premium-Monatsbericht (CSV)</string>
+    <string name="garage_action">Premium-Monatsbericht</string>
+    <string name="garage_sheet">Tabelle aller Fahrzeuge (CSV)</string>
     <string name="garage_hint">Ausgaben und verfügbarer Verbrauch aller Fahrzeuge im gewählten Monat. Vor dem Teilen prüfen.</string>
     <string name="garage_unavailable">Premium und Verbindung prüfen. Monatseinträge erforderlich.</string>
 </resources>

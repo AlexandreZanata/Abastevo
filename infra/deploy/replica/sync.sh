@@ -50,9 +50,12 @@ release_state() {
   mv "$SYNC_STATE/.primary-current.json" "$SYNC_STATE/primary-current.json"
 }
 
+# Attachments of help reports are short-lived and never copied (B-BR-HELP-10).
+# "hide" leaves them out of the copy without protecting them from --delete, so
+# copies that an older script left here go away.
 photos() {
   mkdir -p "$FILES_ROOT/$MEDIA"
-  pull "$MEDIA/" "$MEDIA/" --delete
+  pull "$MEDIA/" "$MEDIA/" --delete --filter='hide /*/helpdesk/' --filter='hide /*/helpdesk-q/'
 }
 
 portal() {
@@ -61,7 +64,13 @@ portal() {
   [[ $target =~ ^releases/[0-9a-f]{64}$ ]] || { echo "sync: unexpected portal pointer" >&2; return 1; }
   [ "$(readlink "$here/current" 2>/dev/null || true)" != "$target" ] || return 0
   if [ "$mode" != --all ] && [ "${COPY_PORTAL:-no}" != yes ]; then
-    [ ! -L "$here/current" ] || { rm -f "$here/current" "$here/retained"; rm -rf "$here/releases" "$here/retained-generations"; echo "sync: the portal copy was no longer current and left"; }
+    # Its state leaves with it: the web server reads a state without a release as a
+    # withdrawal and would answer 404 after a takeover, not "come back later" (503).
+    if [ -L "$here/current" ] || [ -e "$here/state.json" ]; then
+      rm -f "$here/current" "$here/retained" "$here/state.json" "$here/portal-refresh-state.json"
+      rm -rf "$here/releases" "$here/retained-generations"
+      echo "sync: the portal copy was no longer current and left"
+    fi
     return 0
   fi
   # Portal pages name hashed files of the landing: that release must be here first.

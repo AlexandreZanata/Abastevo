@@ -73,6 +73,20 @@ impossible.
   Profile selected; tapping Profile still opens the base page with
   `navigateToTabBase` and no child restore.
 
+## Paid benefits
+
+One order everywhere (B-BR-STORE-13): vehicles, city price radar, saved-station
+alerts, monthly report, trip calculator. `capabilityLabelPairs` in
+`PremiumPresentation.kt` holds the names. The offer, trial, guest and
+active-plan lists read them from there. The plan hero also has a short text
+and an icon for each one.
+
+The [city price radar](../product/notifications.md) (B-BR-NOTIF-11) is in
+Notifications (`ui/notifications/PriceRadarUi.kt`). Anybody can open its editor
+and read what the ANP survey has for a city and a fuel. Only saving needs
+`alerts.advanced`. Without it the editor opens Premium and keeps what was
+typed for the return.
+
 ## Trip calculator
 
 `ui/roadcost/TripCalculatorScreen.kt` is the Premium part of

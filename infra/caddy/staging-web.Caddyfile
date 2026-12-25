@@ -53,6 +53,35 @@
 	}
 }
 
+# A server without generated pages: none was ever published here, as on the
+# second server after the loss of the first. A 404 would tell search engines to
+# drop the page and the CDN to replace its good copy; 503 asks for a new visit.
+# A withdrawal also leaves no current release, but the publisher's state.json
+# stays, and then the pages are really gone (404).
+(portal_unpublished) {
+	not file {
+		root /srv/portal
+		try_files /current/portal-manifest.json /state.json
+	}
+}
+(portal_later) {
+	header {
+		Retry-After 300
+		Cache-Control no-store
+		Content-Type "text/html; charset=utf-8"
+	}
+	respond `<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Página em atualização | Abastevo</title>
+<h1>Esta página está sendo atualizada</h1>
+<p>Ela volta em alguns minutos. O aplicativo continua funcionando.</p>
+<p><a href="/">Ir para o início</a></p>
+</html>
+` 503
+}
+
 :8080 {
 	@companySecurity path /empresas/*
 	@ordinarySecurity not path /empresas/*
@@ -136,11 +165,19 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 	# The portal release ships its own sitemap.xml; the landing's sitemap.xml
 	# is served by the final landing handler.
 	handle /sitemap-portal.xml {
-		rewrite * /sitemap.xml
-		root * /srv/portal/current
-		header Cache-Control "public, max-age=3600, must-revalidate"
-		import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
-		file_server
+		@unpublished {
+			import portal_unpublished
+		}
+		handle @unpublished {
+			import portal_later
+		}
+		handle {
+			rewrite * /sitemap.xml
+			root * /srv/portal/current
+			header Cache-Control "public, max-age=3600, must-revalidate"
+			import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
+			file_server
+		}
 	}
 
 	@portalBare path /consultar /precos /forum /fiscalizacao /curiosidades /dados /metodologia /en/fuel-prices /en/methodology /en/data /en/insights /es/precios /es/metodologia /es/datos /es/curiosidades /en/search /es/buscar /en/forum /es/foro /en/enforcement /es/fiscalizacion
@@ -178,55 +215,63 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 	# Search shards are addressed by release, so they never change in place.
 	@portal path /consultar/* /precos/* /postos/* /forum/* /fiscalizacao/* /curiosidades/* /dados/* /metodologia/* /sitemaps/* /portal-manifest.json /en/fuel-prices/* /en/methodology/* /en/data/* /en/insights/* /es/precios/* /es/metodologia/* /es/datos/* /es/curiosidades/* /en/search/* /es/buscar/* /en/stations/* /es/estaciones/* /en/forum/* /es/foro/* /en/enforcement/* /es/fiscalizacion/*
 	handle @portal {
-		root * /srv/portal/current
-		@shards path /dados/busca/*
-		@pages not path /dados/busca/*
-		header @shards Cache-Control "public, max-age=31536000, immutable"
-		header @pages Cache-Control "public, max-age=0, must-revalidate"
-		# A moderated forum post has to leave quickly.
-		@forumPages path /forum/* /en/forum/* /es/foro/*
-		handle @forumPages {
-			import edge_ttl "public, max-age=60, stale-while-revalidate=60, stale-if-error=600"
-			file_server
+		@unpublished {
+			import portal_unpublished
 		}
-
-		# A page cached before the last portal release still asks for that
-		# release's search files and downloads: take them from the release the
-		# publisher keeps as rollback target. Pages never come back, nor do the
-		# official records (fiscalizacao.json and the unnamed parts/ beside it)
-		# that a source withdrawal removes.
-		@earlierFile {
-			path_regexp ^/dados/(?:[0-9a-f]{64}/(?:(?:estacoes|precos|resumos)\.csv|manifest\.json)|busca/[0-9a-f]{64}/(?:(?:[A-Z]{2}|sem-uf|indice)|(?:m|p|precos)/(?:parts/)?[A-Za-z0-9_-]+)\.json)$
-			not file {
-				root /srv/portal/current
-			}
-		}
-		handle @earlierFile {
-			# Only while a full portal is published.
-			@published file {
-				root /srv/portal/current
-				try_files /consultar/index.html
-			}
-			handle @published {
-				@kept file {
-					root /srv/portal
-					try_files /releases/[0-9a-f]*{path}
-				}
-				handle @kept {
-					root * /srv/portal
-					rewrite * {http.matchers.file.relative}
-					file_server
-				}
-			}
-			error 404
-		}
-		@otherPages not path /dados/busca/* /portal-manifest.json
-		handle @otherPages {
-			import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
-			file_server
+		handle @unpublished {
+			import portal_later
 		}
 		handle {
-			file_server
+			root * /srv/portal/current
+			@shards path /dados/busca/*
+			@pages not path /dados/busca/*
+			header @shards Cache-Control "public, max-age=31536000, immutable"
+			header @pages Cache-Control "public, max-age=0, must-revalidate"
+			# A moderated forum post has to leave quickly.
+			@forumPages path /forum/* /en/forum/* /es/foro/*
+			handle @forumPages {
+				import edge_ttl "public, max-age=60, stale-while-revalidate=60, stale-if-error=600"
+				file_server
+			}
+
+			# A page cached before the last portal release still asks for that
+			# release's search files and downloads: take them from the release the
+			# publisher keeps as rollback target. Pages never come back, nor do the
+			# official records (fiscalizacao.json and the unnamed parts/ beside it)
+			# that a source withdrawal removes.
+			@earlierFile {
+				path_regexp ^/dados/(?:[0-9a-f]{64}/(?:(?:estacoes|precos|resumos)\.csv|manifest\.json)|busca/[0-9a-f]{64}/(?:(?:[A-Z]{2}|sem-uf|indice)|(?:m|p|precos)/(?:parts/)?[A-Za-z0-9_-]+)\.json)$
+				not file {
+					root /srv/portal/current
+				}
+			}
+			handle @earlierFile {
+				# Only while a full portal is published.
+				@published file {
+					root /srv/portal/current
+					try_files /consultar/index.html
+				}
+				handle @published {
+					@kept file {
+						root /srv/portal
+						try_files /releases/[0-9a-f]*{path}
+					}
+					handle @kept {
+						root * /srv/portal
+						rewrite * {http.matchers.file.relative}
+						file_server
+					}
+				}
+				error 404
+			}
+			@otherPages not path /dados/busca/* /portal-manifest.json
+			handle @otherPages {
+				import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
+				file_server
+			}
+			handle {
+				file_server
+			}
 		}
 	}
 

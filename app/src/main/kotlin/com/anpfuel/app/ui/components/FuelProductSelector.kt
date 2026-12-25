@@ -79,6 +79,7 @@ fun FuelProductSelectorDialog(
     onSelect: (FuelProduct) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    products: List<FuelProduct> = FuelProduct.entries,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -102,7 +103,7 @@ fun FuelProductSelectorDialog(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-                FuelProduct.entries.forEach { product ->
+                products.forEach { product ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/domain"
 )
 
@@ -95,6 +97,21 @@ func (r *Repository) KnownCNPJs(ctx context.Context, cnpjs []string) (map[string
 		out[row.NormalizedValue] = uuidString(row.StationID)
 	}
 	return out, nil
+}
+
+// DescribeSurveySellers gives the sellers of one survey sheet the name and city
+// that no better source has given them (B-BR-STATION-SURVEY-01 to 05). It
+// creates nothing, and writing the same sheet again changes nothing.
+func (r *Repository) DescribeSurveySellers(ctx context.Context, surveyStart time.Time, sellers []application.SurveySeller) error {
+	sheet := directory.DescribeSurveySellersParams{SurveyStart: pgtype.Date{Time: surveyStart, Valid: true}}
+	for _, seller := range sellers {
+		sheet.Cnpjs = append(sheet.Cnpjs, seller.CNPJ)
+		sheet.Names = append(sheet.Names, seller.Name())
+		sheet.MunicipalityCodes = append(sheet.MunicipalityCodes, seller.MunicipalityCode)
+		sheet.States = append(sheet.States, seller.State)
+	}
+	_, err := directory.New(r.pool).DescribeSurveySellers(ctx, sheet)
+	return err
 }
 
 // ResolveCNPJ returns the canonical station for a normalized CNPJ,

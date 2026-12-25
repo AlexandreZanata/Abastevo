@@ -63,6 +63,12 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Coins visit: station, receipt, band, coins, reason, review | Pay, review and explain a visit | Station and receipt 90 days; the rest while the account lives | Owner (without review reasons); `coins.review` for a waiting visit | `coins-sweep-every-minute` forgets station and receipt; erased with the account |
 | Location with the photo receipt of a joined driver | Near the station or not | Memory of one request; only the band stays, 24 h on the receipt | Server only | Nothing to delete: never stored or logged |
 | Coins review audit | Accountability of the team | With the admin audit | `audit.read` | A decision names the visit and the reviewer, never the station or the account; a suspension names the account ID |
+| Help report: category, subject, messages, state and dates ([rules](../product/helpdesk.md)) | Answer the problem the person reports | While open; 12 months after it closes | Owner; `helpdesk.read` sees it with the public name, `helpdesk.reply` answers | `helpdesk-sweep-every-five-minutes`; removed with the account. In the account export |
+| Help report diagnostics: app version, system version, device model (app only, shown before sending) | Diagnose the problem | With the report | Same as the report | With the report |
+| Help report attachments: screenshots, pictures, screen recordings. They may show anything that was on screen; a recording from the phone's recorder may have sound | Show the problem | 30 days after the report closes, 180 days at most; one never used in a message 24 h; left out of backups and of the second server's file copy | Owner through a 5-minute link; support through the audited admin route | Sweeper and purge queue; removed with the account. Not in the account export |
+| Help computer code and session (SHA-256 only) | Follow a report on a computer | Code 10 minutes, one use; session 1 hour | Server only; reaches help reports and nothing else | Sweeper; suspension, deletion or signing out everywhere |
+| Help reply notice (report number and subject) | Tell the person about an answer | 30 days | Account session only | Notification expiry, account erasure |
+| Help support audit | Accountability of the team | With the admin audit | `audit.read` | Identifiers and states, never the message text or a file |
 | Export archives | Rights access | 24 h download window | Owner only | Bytes purged on expiry/erasure; receipts stay |
 | Account data export (off by default) | Rights access for the account | 24 h download window; request rows 30 days | Account session only | Bytes purged on expiry or replacement and left out of backups; rows and bytes removed with the account |
 | Saved price alert rules (stations, thresholds, schedule) | Alerts the person asked for | Until the person deletes them or the account | Account session only | Erased by the person or with the account |
@@ -77,6 +83,8 @@ policy](privacy-policy.md) for the wider Android inventory.
 - `privacy-retention-daily`: challenges, idempotency, closed
   moderation cases, expired export bytes, aged-out ledger rows, plus
   per-category overdue metrics in the structured log.
+- `helpdesk-sweep-every-five-minutes`: closes quiet help reports and removes
+  expired attachments, report text, computer codes and sessions.
 - `account-erasure-every-minute`: account erasure, expired email code
   verifiers and recovery audit. Logs give counts and recovery-audit backlog
   age without account or address identifiers.

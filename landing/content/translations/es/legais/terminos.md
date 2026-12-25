@@ -3,15 +3,15 @@ title: "Términos de Uso y Moderación"
 description: "Consulta la finalidad de Abastevo, las reglas para aportar información, las opciones de denuncia y bloqueo, la moderación y los términos de licencia y marca."
 slug: terminos
 datePublished: 2026-11-22
-dateModified: 2026-12-24
+dateModified: 2026-12-25
 translationOf: /termos/
-sourceRevision: 2026-12-24
+sourceRevision: 2026-12-25
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-25
 ---
 
-**Versión 1.4 · 24 de diciembre de 2026**
+**Versión 1.5 · 25 de diciembre de 2026**
 
 ## 1. Finalidad del proyecto
 
@@ -82,3 +82,9 @@ Para consultas sobre cargos, cancelaciones, reembolsos o el ejercicio de tus der
 ## 8. Programa Abastevo Coins
 
 Abastevo Coins es un programa opcional de la aplicación, abierto solo cuando aparece en ella. Quien participa gana monedas por fotos de precios y puede cambiarlas por días de Premium. Las monedas no son dinero. El [reglamento de Abastevo Coins](/regulamento-abastevo-coins/), en portugués, contiene las reglas completas y se aplica junto con estos términos.
+
+## 9. Ayuda y reportes
+
+Los reportes de ayuda están abiertos solo cuando aparecen en la aplicación. Con ellos y una cuenta puedes reportar un problema al equipo de atención desde la aplicación o una computadora y seguir las respuestas en el mismo reporte. Solo se puede abrir uno nuevo mientras haya menos de 3 sin resolver. También hay límites de mensajes y adjuntos, y un archivo puede ser rechazado. Un reporte resuelto se cierra a los 7 días sin tu respuesta, y uno que espera tu respuesta, a los 30 días. Un reporte cerrado no puede reabrirse.
+
+Envía solo lo necesario para explicar el problema. Las capturas y grabaciones de pantalla pueden mostrar cualquier cosa que estuviera en la pantalla: revísalas antes de enviar y no incluyas contraseñas, la clave de la cuenta, documentos ni datos de tarjetas. En una computadora, escribe solo un código creado en tu propio teléfono y no se lo envíes a nadie. Los datos usados y los plazos están en la [Política de Privacidad](/es/privacidad/#2-que-datos-usamos-y-para-que).

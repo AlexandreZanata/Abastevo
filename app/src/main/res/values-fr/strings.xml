@@ -84,7 +84,10 @@
     <string name="ledger_entry_total">Total (R$)</string>
     <string name="ledger_entry_unit_price">Prix unitaire (R$/L, facultatif)</string>
     <string name="ledger_entry_odometer">Compteur (km)</string>
-    <string name="ledger_entry_station">ID de station (facultatif)</string>
+    <string name="ledger_entry_station">Station (facultatif)</string>
+    <string name="ledger_entry_station_choose">Choisir la station</string>
+    <string name="ledger_entry_station_saved">Station enregistrée</string>
+    <string name="ledger_entry_station_remove">Retirer la station</string>
     <string name="ledger_entry_note">Note (facultatif)</string>
     <string name="master_explore_title">Explorer</string>
     <string name="master_explore_hint">Interrogez prix, dossiers ou recharge…</string>
@@ -98,7 +101,6 @@
     <string name="master_explore_scenario_pending">Un scénario complet nécessite le tarif et les composants du lieu choisi. Cette version n’invente pas de tarif opérateur ; l’interprétation reste visible.</string>
     <string name="master_explore_alternatives">Vouliez-vous dire :</string>
     <string name="master_explore_results">Résultats</string>
-    <string name="master_explore_revision">Révision %1$s</string>
     <string name="master_explore_empty">Aucun résultat pour l’instant. Posez une question ci-dessus.</string>
     <string name="master_explore_more">Afficher plus</string>
     <string name="master_explore_open_official">Ouvrir les dossiers officiels</string>
@@ -248,7 +250,7 @@
     <string name="ledger_entry_validation_total">Saisissez un total valide</string>
     <string name="ledger_entry_validation_unit_price">Saisissez un prix unitaire valide</string>
     <string name="ledger_entry_validation_odometer">Saisissez un relevé de compteur valide</string>
-    <string name="ledger_entry_validation_station">Saisissez un ID de station valide</string>
+    <string name="ledger_entry_validation_station">Choisissez à nouveau la station.</string>
     <string name="vehicle_premium_required_title">Les véhicules supplémentaires nécessitent Premium</string>
     <string name="vehicle_premium_required_message">Votre premier véhicule est gratuit. Un deuxième ou troisième véhicule nécessite la capacité véhicules de Premium. Vos véhicules et données sont préservés.</string>
     <string name="vehicle_premium_required_dismiss">Compris</string>

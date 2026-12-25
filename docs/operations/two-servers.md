@@ -15,7 +15,7 @@ pair: [agent README](../../infra/deploy/agent/README.md#two-servers).
 | Database | reads and writes | live copy, read only, some milliseconds behind |
 | API | everything | anonymous reads of `backend/cmd/api/testdata/split_reads.json` |
 | Worker, CronJobs, registry timers | run | wait; they start with the promotion |
-| Photo storage | runs | stopped; its files are copied every two minutes |
+| Photo storage | runs | stopped; its files are copied every two minutes, except [help report attachments](backup.md#help-report-attachments) |
 | Pages | served here | the landing, only when the primary's web tier is down; generated pages never |
 | Release agent | newest signed release, backup, migrations | the release that the primary runs, after the copy has its migrations |
 
@@ -145,13 +145,14 @@ abastevo-replica takeover
 
 It refuses while the other server answers. Then point the DNS records here. The
 worker builds the generated pages again from the database, about 25 minutes:
-until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 404, and the
+until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 503 with
+`Retry-After`, so that search engines and the CDN keep what they have, and the
 release agent refuses a new release, because its smoke asks for them.
 **Never start the old database again as it was**: empty its directory and run
 `abastevo-replica copy` there.
 
-Lost: writes that had not reached the copy, normally milliseconds, and photos of
-the last two minutes. If both servers are gone, use [recovery](recovery.md).
+Lost: writes that had not reached the copy, normally milliseconds, photos of the
+last two minutes and the attachments of help reports. If both servers are gone, use [recovery](recovery.md).
 
 ## Leave a server
 

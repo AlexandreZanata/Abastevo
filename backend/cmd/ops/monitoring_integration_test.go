@@ -64,6 +64,9 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT org_id FROM org_platform_index",
 		"SELECT account_id FROM coin_visits",
 		"SELECT station_id FROM coin_visits",
+		"SELECT account_id FROM helpdesk_files",
+		"SELECT final_key FROM helpdesk_files",
+		"DELETE FROM helpdesk_files",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -213,13 +216,38 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		delivered[8].Name != "coin_visits_waiting" || delivered[8].State != alerts.StateResolved {
 		t.Fatalf("dead visits: err %v, delivered %+v", err, delivered)
 	}
-	// A login that still has the grants of an older role script loses this rule
-	// only, and says so: the rules before it keep working.
-	if _, err := f.Admin.Exec(ctx, `DELETE FROM job_queue; REVOKE SELECT (kind, attempts) ON job_queue FROM `+name); err != nil {
+	// Attachments of help reports warn from 80% of their budget on
+	// (B-BR-HELP-05).
+	t.Setenv("ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES", "1000")
+	if _, err := f.Admin.Exec(ctx, `DELETE FROM job_queue;
+		INSERT INTO helpdesk_files(id,account_id,client_token,kind,declared_bytes,declared_sha256,state,created_at,held_until)
+		VALUES(gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'RECORDING',799,repeat('a',64),'RESERVED',now(),now()+interval '1 hour'),
+			-- A reservation that lapsed holds nothing.
+			(gen_random_uuid(),'7b0e2a54-0000-4000-8000-0000000000b1',gen_random_uuid(),'RECORDING',900,repeat('a',64),'RESERVED',now(),now()-interval '1 second')`); err != nil {
 		t.Fatal(err)
 	}
-	if err := eval(); err == nil || count() != 11 || delivered[9].Name != "jobs_dead" || delivered[9].State != alerts.StateResolved ||
-		delivered[10].Name != evalFailedRule || delivered[10].Detail != "code=check_failed rule=coin_visits_waiting" {
+	if err := eval(); err != nil || count() != 10 || delivered[9].Name != "jobs_dead" || delivered[9].State != alerts.StateResolved {
+		t.Fatalf("below the warning share: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE helpdesk_files SET declared_bytes=800 WHERE declared_bytes=799`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 11 || delivered[10].Name != "helpdesk_storage_high" || delivered[10].Detail != "used_percent=80" ||
+		delivered[10].Severity != alerts.SeverityWarning {
+		t.Fatalf("at the warning share: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `DELETE FROM helpdesk_files`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 12 || delivered[11].Name != "helpdesk_storage_high" || delivered[11].State != alerts.StateResolved {
+		t.Fatalf("space freed: err %v, delivered %+v", err, delivered)
+	}
+	// A login that still has the grants of an older role script loses the newer
+	// rule only, and says so: the rules before it keep working.
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until) ON helpdesk_files FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 13 || delivered[12].Name != evalFailedRule || delivered[12].Detail != "code=check_failed rule=helpdesk_storage_high" {
 		t.Fatalf("older grants: err %v, delivered %+v", err, delivered)
 	}
 	info, err := os.Stat(state)

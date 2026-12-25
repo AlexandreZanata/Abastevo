@@ -2,6 +2,7 @@ package com.anpfuel.data.local.notifications
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.anpfuel.application.port.InboxArrivals
 import com.anpfuel.domain.notification.AccountNotificationCache
 import com.anpfuel.domain.notification.AccountNotificationShownStore
 import com.anpfuel.domain.notification.AppNotification
@@ -11,6 +12,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,12 +30,14 @@ class LocalNotificationStore internal constructor(
     private val prefs: SharedPreferences,
     private val nowMillis: () -> Long,
 ) : LocalNotificationInbox, AccountNotificationCache, AccountNotificationShownStore,
-    com.anpfuel.domain.notification.LocalAlertBaseline {
+    com.anpfuel.domain.notification.LocalAlertBaseline, InboxArrivals {
 
     @Inject constructor(@ApplicationContext context: Context) :
         this(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), System::currentTimeMillis)
 
     private val mutex = Mutex()
+    private val added = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val arrivals: Flow<Unit> = added
 
     override suspend fun list(): List<AppNotification> = locked {
         NotificationFeedRule.boundLocal(NotificationJsonCodec.decodeList(prefs.getString(KEY_LOCAL, null)), nowMillis())
@@ -40,6 +46,12 @@ class LocalNotificationStore internal constructor(
     override suspend fun add(notification: AppNotification) = locked {
         val current = NotificationJsonCodec.decodeList(prefs.getString(KEY_LOCAL, null)).filterNot { it.id == notification.id }
         writeLocal(NotificationFeedRule.boundLocal(current + notification, nowMillis()))
+        added.tryEmit(Unit)
+        Unit
+    }
+
+    override suspend fun remove(ids: Set<String>) = locked {
+        writeLocal(NotificationJsonCodec.decodeList(prefs.getString(KEY_LOCAL, null)).filterNot { it.id in ids })
     }
 
     override suspend fun markRead(ids: Set<String>) = locked {
@@ -79,8 +91,9 @@ class LocalNotificationStore internal constructor(
         prefs.edit().putString(KEY_NEWEST_WEEK, endIso).apply()
     }
 
+    /** On the disk before it returns: the alerts remember what they announced right after this. */
     private fun writeLocal(items: List<AppNotification>) {
-        prefs.edit().putString(KEY_LOCAL, NotificationJsonCodec.encode(items)).apply()
+        prefs.edit().putString(KEY_LOCAL, NotificationJsonCodec.encode(items)).commit()
     }
 
     private suspend fun <T> locked(block: () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }

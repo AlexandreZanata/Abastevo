@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">Цена на АЗС</string>
+    <string name="master_explore_mean_state">Среднее по штатам</string>
+    <string name="master_explore_mean_city">Среднее по муниципалитетам</string>
+    <string name="master_explore_survey_note">Еженедельный обзор ANP · Стандартные цены. После сбора данных цены могли измениться.</string>
+    <string name="master_explore_inspections">Проверки ANP</string>
+    <string name="master_explore_quality">Анализы качества топлива</string>
+    <string name="master_explore_infractions">Сведения о нарушениях</string>
+    <string name="master_explore_energy">Энергия</string>
+    <string name="master_explore_current_ac">Переменный ток (AC)</string>
+    <string name="master_explore_current_dc">Постоянный ток (DC)</string>
+    <string name="master_explore_charging_price">Цена зарядки</string>
+    <string name="master_explore_charging_cost">Полная стоимость зарядки</string>
+    <string name="master_explore_charging_time">Время зарядки</string>
+    <string name="master_explore_session_fee">Плата за сеанс</string>
+    <string name="master_explore_suggestion_high">Максимальная отмеченная цена обычного бензина</string>
+    <string name="master_explore_suggestion_state">Самая высокая средняя цена этанола по штатам</string>
+    <string name="master_explore_suggestion_low">Минимальная отмеченная цена дизеля S10</string>
+    <string name="master_explore_unsupported">Запрос не поддерживается. Выберите пример.</string>
+</resources>

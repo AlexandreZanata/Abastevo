@@ -1,6 +1,8 @@
 package com.anpfuel.application.parity
 
 import com.anpfuel.application.format.BrlPriceFormatter
+import com.anpfuel.domain.driver.DriverDayEarnings
+import com.anpfuel.domain.driver.DriverWorkInput
 import com.anpfuel.domain.enterprise.EnterpriseInvitationContract
 import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.model.PriceSurvey
@@ -12,6 +14,10 @@ import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.PremiumStatus
 import com.anpfuel.domain.premium.PremiumTier
 import com.anpfuel.domain.premium.onlyEarned
+import com.anpfuel.domain.radar.PriceRadarRule
+import com.anpfuel.domain.radar.RadarPrice
+import com.anpfuel.domain.radar.ReportedPrice
+import com.anpfuel.domain.radar.SurveyedPrice
 import com.anpfuel.domain.rule.ActiveSurveyWeekRule
 import com.anpfuel.domain.rule.CitySavingsRule
 import com.anpfuel.domain.rule.DetourSavings
@@ -43,7 +49,7 @@ import org.junit.jupiter.api.TestFactory
 class SharedRulesTest {
     private val files = listOf(
         "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "premium-coins-v1", "limits-v1",
-        "format-v1", "account-input-v1", "invitation-code-v1",
+        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1", "driver-work-v1",
     )
 
     @TestFactory
@@ -82,6 +88,27 @@ class SharedRulesTest {
             "email" -> AccountInput.isEmail(typed(input)).toString()
             "account-key" -> AccountInput.isAccountKey(typed(input)).toString()
             "invitation" -> EnterpriseInvitationContract.run { "${looksComplete(typed(input))};${normalizeCode(typed(input))}" }
+            "radar-official" -> ids(
+                PriceRadarRule.official(
+                    parts[0].toLong(), today = LocalDate.parse(parts[1]), surveyEnd = LocalDate.parse(parts[2]),
+                    lastAnnounced = parts[3].takeIf { it != "none" }?.let(LocalDate::parse),
+                    prices = rows(parts[4]).map { (id, amount) -> SurveyedPrice(id, id, amount.toLong(), LocalDate.EPOCH) },
+                ),
+            )
+            "radar-community" -> ids(
+                PriceRadarRule.community(
+                    parts[0].toLong(), now = Instant.ofEpochSecond(parts[1].toLong()),
+                    announced = rows(parts[2]).map { (id, amount) -> id to amount.toLong() }.toSet(),
+                    reports = rows(parts[3]).map { (id, amount, reported, expires) ->
+                        ReportedPrice(id, id, amount.toLong(), Instant.ofEpochSecond(reported.toLong()), Instant.ofEpochSecond(expires.toLong()))
+                    },
+                ),
+            )
+            "radar-fuels" -> PriceRadarRule.FUELS.map { it.name }.sorted().joinToString(" ")
+            "radar-limit" -> PriceRadarRule.parseLimit(input)?.toString() ?: "none"
+            "driver-money" -> DriverWorkInput.centavos(typed(parts[1]), parts[0].single())?.toString() ?: "none"
+            "driver-km" -> DriverWorkInput.metres(typed(parts[1]), parts[0].single())?.toString() ?: "none"
+            "driver-per-km" -> DriverDayEarnings.centavosPerKm(parts[0].toLongOrNull(), parts[1].toLongOrNull())?.toString() ?: "none"
             else -> throw AssertionError("Android has no reader for the rule $rule")
         }
     }
@@ -97,7 +124,16 @@ class SharedRulesTest {
         "photo.life-millis" to PortablePhoto.TRANSIENT_TTL_MILLIS,
         "photo.attempts" to PortablePhoto.MAX_ATTEMPTS,
         "price.largest-milli" to PortableMoney.MAX_MILLI,
+        "radar.most-saved" to PriceRadarRule.MOST_SAVED,
+        "radar.survey-days" to PriceRadarRule.SURVEY_DAYS,
+        "radar.notice-stations" to PriceRadarRule.NOTICE_STATIONS,
+        "radar.detail-stations" to PriceRadarRule.DETAIL_STATIONS,
+        "radar.repeat-days" to PriceRadarRule.REPEAT_DAYS,
+        "radar.period-hours" to PriceRadarRule.PERIOD_HOURS,
     )
+
+    private fun rows(text: String) = text.split(" ").filter(String::isNotEmpty).map { it.split(":") }
+    private fun ids(prices: List<RadarPrice>) = prices.joinToString(" ") { it.stationId }.ifEmpty { "none" }
 
     private fun typed(text: String) = text.replace("\\s", " ").replace("\\n", "\n")
     private fun thousandths(text: String): BigDecimal = BigDecimal(text).movePointLeft(3)

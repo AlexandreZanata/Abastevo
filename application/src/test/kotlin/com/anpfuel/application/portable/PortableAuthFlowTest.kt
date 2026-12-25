@@ -604,4 +604,33 @@ class PortableAuthFlowTest {
         assertTrue(f.rehydrate() is AuthFlow.AuthState.Active)
     }
 
+    @Test
+    fun `an account that the server erased is told once, however the phone learns it`() {
+        val gone = mutableListOf<String>()
+        fun signedIn(now: Long, api: FakeApi, erased: (String) -> Unit = { gone += it }): AuthFlow {
+            val store = FakeStore()
+            signup(AuthFlow(AuthPorts(store, FakeKeys(), FakeClock(1_000_000L), FakeNonces(), api)))
+            return AuthFlow(AuthPorts(store, FakeKeys(), FakeClock(now), FakeNonces(), api, onAccountErased = erased))
+        }
+        val live = 1_000_000L
+        val expired = 1_000_901L
+        listOf(
+            PortableAuth.UNAVAILABLE, PortableAuth.Verdict.SESSION_REVOKED, PortableAuth.Verdict.ACCOUNT_SUSPENDED,
+        ).forEach { verdict ->
+            val api = FakeApi()
+            val flows = listOf(signedIn(live, api), signedIn(live, api), signedIn(expired, api))
+            api.verdict = verdict
+            flows[0].deleteAccount(); flows[1].logout(); flows[2].refreshSession()
+        }
+        assertTrue(gone.isEmpty())
+
+        val api = FakeApi()
+        val flows = listOf(signedIn(live, api), signedIn(live, api), signedIn(expired, api), signedIn(live, api))
+        assertEquals(AuthApiResult.Ok(Unit), flows[0].deleteAccount())
+        api.verdict = PortableAuth.Verdict.ACCOUNT_DELETED
+        flows[1].deleteAccount(); flows[2].refreshSession(); flows[3].logout()
+        assertEquals(List(4) { "account-1" }, gone)
+
+        assertEquals(AuthApiResult.Ok(Unit), signedIn(live, FakeApi()) { error("disk") }.deleteAccount())
+    }
 }

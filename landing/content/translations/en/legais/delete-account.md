@@ -3,15 +3,15 @@ title: "Delete Your Account and Data"
 description: "Delete your Abastevo account in the app or through the official private channel. Learn how identity checks, related data, retention and backups are handled."
 slug: delete-account
 datePublished: 2026-11-22
-dateModified: 2026-12-24
+dateModified: 2026-12-25
 translationOf: /excluir-conta/
-sourceRevision: 2026-12-24
+sourceRevision: 2026-12-25
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-25
 ---
 
-**Last updated December 24, 2026.** Data controller: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
+**Last updated December 25, 2026.** Data controller: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
 
 You can delete your account in the app or request deletion through a private channel without reinstalling Abastevo. Your request includes associated personal data, subject to the legal exceptions below.
 
@@ -45,6 +45,7 @@ Exercising your rights with the controller is free. You will receive instruction
 - **Associated personal data.** Where applicable, we delete or anonymize personal data, including links to contributions and personal data in the content. This is more than a temporary account lock.
 - **Evidence photos.** These are temporary evidence, with an operational access window of up to 24 hours from first receipt. The 24-hour rule does not apply to every app file.
 - **Abastevo Coins.** The balance, the entries, the visits, the membership and the Premium time exchanged for coins are erased with the account. They cannot be recovered.
+- **Help reports.** The reports, messages and attachments are erased with the account. They cannot be recovered.
 - **Public history.** Effectively anonymous prices and statistics may remain. Public-source and legally retained information are treated separately.
 - **Security, documents and legal duties.** Records strictly necessary to prevent fraud, defend rights or comply with law may be retained. We explain their category, purpose and applicable period or criterion.
 - **Backups and other devices.** Deletion of restricted copies follows the retention and recovery cycle without putting deleted data back into use. Files you exported and powered-off devices depend on local controls or the destination where the copy resides.

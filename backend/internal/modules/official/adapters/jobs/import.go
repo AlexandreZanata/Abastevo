@@ -37,6 +37,8 @@ type Import struct {
 	// the others, and creates them. Without Known every CNPJ goes to Resolve.
 	Known   func(ctx context.Context, cnpjs []string) (map[string]string, error)
 	Resolve func(ctx context.Context, cnpjNormalized, displayName string, address map[string]string) (string, error)
+	// Describe tells who the sellers of a published sheet are.
+	Describe Describe
 	// AfterPublish is the optional durable export intent. It runs after the
 	// publication commit; a failure is visible to the job and recovered by the
 	// periodic export reconciliation, never by rolling back published data.
@@ -93,6 +95,9 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 		return err
 	}
 	if begun.NoOp {
+		if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
+			return err
+		}
 		return im.compareCurrent(ctx, surveyStart, surveyEnd)
 	}
 	known := map[string]string{}
@@ -107,7 +112,7 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 			week.tally.Add("unresolved-station", row.CNPJ)
 			return ""
 		}
-		station, err := im.Resolve(ctx, row.CNPJ, row.Display, row.Address)
+		station, err := im.Resolve(ctx, row.CNPJ, "Posto "+row.CNPJ, map[string]string{})
 		if err != nil {
 			unresolved[row.CNPJ] = true
 			week.tally.Add("unresolved-station", row.CNPJ)
@@ -128,6 +133,9 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	}
 	if !fin.Published {
 		return nil
+	}
+	if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
+		return err
 	}
 	if im.Compare != nil {
 		if err := im.Compare(ctx, fin.RevisionID); err != nil {
@@ -155,11 +163,11 @@ func (im Import) compareCurrent(ctx context.Context, surveyStart, surveyEnd time
 }
 
 type normalizedRow struct {
-	Row     odomain.PriceRow
-	CNPJ    string
-	Display string
-	Address map[string]string
-	City    string // IBGE code, empty when the sheet names no known city
+	Row   odomain.PriceRow
+	CNPJ  string
+	Legal string
+	Trade string
+	City  string // IBGE code, empty when the sheet names no known city
 }
 
 // normalizeRow maps one parsed row through kernel values. Anything unproven
@@ -201,19 +209,15 @@ func normalizeRow(row anp.Row, tally *odomain.QuarantineTally) (normalizedRow, b
 	if !ok {
 		return out, false
 	}
-	display := firstPresent(row.Cells, "NOME FANTASIA", "RAZAO SOCIAL", "POSTO", "REVENDEDOR")
-	if display == "" {
-		display = "Posto " + cnpj.Normalized()
-	}
 	out = normalizedRow{
 		Row: odomain.PriceRow{
 			Product: string(product), Unit: string(unit),
 			AmountMilli: price.Milli, RawText: rawPrice,
 			CollectedOn: collected, SourceRow: row.Number,
 		},
-		CNPJ:    cnpj.Normalized(),
-		Display: display,
-		Address: map[string]string{},
+		CNPJ:  cnpj.Normalized(),
+		Legal: firstPresent(row.Cells, "RAZAO", "RAZAO SOCIAL", "POSTO", "REVENDEDOR"),
+		Trade: firstPresent(row.Cells, "FANTASIA", "NOME FANTASIA"),
 	}
 	out.City, _ = municipalities.Code(row.Cells["ESTADO"], row.Cells["MUNICIPIO"])
 	return out, true
@@ -291,7 +295,7 @@ func padSourceCNPJ(text string) string {
 
 func firstPresent(cells map[string]string, names ...string) string {
 	for _, n := range names {
-		if v := strings.TrimSpace(cells[n]); v != "" {
+		if v := strings.TrimSpace(cells[n]); v != "" && !strings.HasPrefix(v, anp.ErrorMark) {
 			return v
 		}
 	}

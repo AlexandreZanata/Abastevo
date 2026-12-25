@@ -1,0 +1,26 @@
+text|without|why
+JOAO DA SILVA 123456789-09|JOAO DA SILVA |only the last separator, at the end
+MARIA SOUZA 123456789-09 COMBUSTIVEIS|MARIA SOUZA  COMBUSTIVEIS|only the last separator, in the middle
+123456789-09||only the last separator, nothing else
+POSTO (123456789-09)|POSTO ()|only the last separator, in brackets
+POSTO ALFA-123456789-09|POSTO ALFA-|only the last separator, after a hyphen
+JOSÉ123456789-09|JOSÉ|an accented letter is a boundary
+A 123456789-09 123456789-09 B|A   B|two in a row
+JOAO DA SILVA 12345678909|JOAO DA SILVA |eleven digits
+MARIA SOUZA 123.456.789-09|MARIA SOUZA |every separator
+A 12345678909 123456789-09 123.456.789-09 B|A    B|the three shapes in a row
+AUTO POSTO 11222333000181|AUTO POSTO 11222333000181|CNPJ, digits
+AUTO POSTO 11.222.333/0001-81|AUTO POSTO 11.222.333/0001-81|CNPJ, every separator
+AUTO POSTO 11222333/0001-81|AUTO POSTO 11222333/0001-81|CNPJ, two separators
+AUTO POSTO 112223330001-81|AUTO POSTO 112223330001-81|CNPJ, only the last separator
+POSTO (65) 99999-9999|POSTO (65) 99999-9999|telephone
+POSTO 6599999-9999|POSTO 6599999-9999|telephone with the area code
+POSTO 65 999999999|POSTO 65 999999999|telephone without a hyphen
+POSTO 78550-000|POSTO 78550-000|postal code
+POSTO BR-163 KM 12345|POSTO BR-163 KM 12345|road and kilometre
+POSTO 12345678-09|POSTO 12345678-09|eight digits before the hyphen
+POSTO 1234567890-09|POSTO 1234567890-09|ten digits before the hyphen
+POSTO 123456789-0|POSTO 123456789-0|one digit after the hyphen
+POSTO 123456789-091|POSTO 123456789-091|three digits after the hyphen
+POSTO A123456789-09|POSTO A123456789-09|joined to a letter before
+POSTO 123456789-09B|POSTO 123456789-09B|joined to a letter after

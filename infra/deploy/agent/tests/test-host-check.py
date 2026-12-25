@@ -76,6 +76,8 @@ class FakeHost:
         self.sites = {}
         self.asked = []
         self.database = ""  # what psql prints in the database pod
+        self.cdn = ["198.51.100.0/24", "2001:db8::/32"]  # None: the CDN's site does not answer
+        self.cdn_asked = 0
 
     def __call__(self, argv):
         self.calls.append(argv)
@@ -114,6 +116,12 @@ class FakeHost:
         queue = self.sites.get(path, [])
         return queue.pop(0) if queue else 200
 
+    def published(self):
+        self.cdn_asked += 1
+        if self.cdn is None:
+            raise OSError("no answer")
+        return self.cdn
+
 
 class Base(unittest.TestCase):
     def setUp(self):
@@ -136,7 +144,8 @@ class Base(unittest.TestCase):
             "HOST_CHECK_TOPIC_FILE": str(self.topic), "HOST_CHECK_BACKUP_DIR": str(self.backups),
             "HOST_CHECK_MONITORING_LEDGER": str(self.ledger), "HOST_CHECK_MIN_FREE_GIB": "0",
             "HOST_CHECK_DEPLOY_STATE": str(self.tmp), "HOST_CHECK_PUBLIC_RETRY_SECONDS": "0",
-            "HOST_CHECK_ROLE_FILE": str(self.tmp / "agent.env"), "HOST_CHECK_SYNC_DIR": str(self.tmp / "sync")})
+            "HOST_CHECK_ROLE_FILE": str(self.tmp / "agent.env"), "HOST_CHECK_SYNC_DIR": str(self.tmp / "sync"),
+            "HOST_CHECK_CDN_RANGES_FILE": str(self.tmp / "ranges.caddy")})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.host = FakeHost()
@@ -156,16 +165,16 @@ class Base(unittest.TestCase):
         if verified:
             (directory / "SHA256SUMS").write_text("x  db.dump\n")
 
-    def rules(self, counters=None):
-        checker = host_check.Checker(host_check.Settings(), run=self.host, now=NOW, counters=counters,
-                                     metrics=self.host.metrics, http=self.host.http)
+    def rules(self, counters=None, now=NOW):
+        checker = host_check.Checker(host_check.Settings(), run=self.host, now=now, counters=counters,
+                                     metrics=self.host.metrics, http=self.host.http, published=self.host.published)
         findings = checker.evaluate()
         self.counters = checker.counters
         return {f["rule"]: f for f in findings}
 
     def run_main(self, minutes=0):
         return host_check.main(run=self.host, send=self.send, now=NOW + timedelta(minutes=minutes),
-                               metrics=self.host.metrics, http=self.host.http)
+                               metrics=self.host.metrics, http=self.host.http, published=self.host.published)
 
     def release_state(self, rejected, rejected_age, current, applied_age):
         checked = self.write("checked.json", json.dumps(
@@ -558,6 +567,64 @@ class PublicSite(Base):
         self.assertEqual(sleep.call_count, 2)
         self.assertIn(",", rules["public_site_down"]["key"])
         self.assertIn("peer_down", rules)
+
+
+class CdnRanges(Base):
+    """The edge believes the visitor's address only from the listed ranges."""
+
+    def ranges(self, *listed):
+        self.write("ranges.caddy", "# 203.0.113.0/24 left the list\n{args[:]} " + " ".join(listed) + "\n")
+
+    def later(self, **delta):
+        return self.rules(self.counters, now=NOW + timedelta(**delta)).get("cdn_ranges")
+
+    def test_the_same_list_is_quiet_and_asked_once_a_day(self):
+        self.ranges("2001:db8::/32", "198.51.100.0/24")
+        self.assertNotIn("cdn_ranges", self.rules())
+        self.assertIsNone(self.later(hours=23))
+        self.assertEqual(self.host.cdn_asked, 1)
+        self.assertIsNone(self.later(hours=25))
+        self.assertEqual(self.host.cdn_asked, 2)
+
+    def test_a_new_range_pages_until_the_file_has_it(self):
+        self.ranges("198.51.100.0/24", "2001:db8::/32")
+        self.host.cdn = [*self.host.cdn, "192.0.2.0/25"]
+        finding = self.rules()["cdn_ranges"]
+        self.assertEqual((finding["severity"], finding["key"]), ("critical", "192.0.2.0/25"))
+        self.assertEqual(self.later(minutes=10)["key"], "192.0.2.0/25")
+        self.ranges("198.51.100.0/24", "2001:db8::/32", "192.0.2.0/24")  # a wider one covers it
+        self.assertEqual(self.later(minutes=20)["severity"], "warning")  # and trusts strangers
+        self.ranges("198.51.100.0/24", "2001:db8::/32", "192.0.2.0/25")
+        self.assertIsNone(self.later(minutes=30))
+
+    def test_a_range_that_left_the_list_warns(self):
+        self.ranges("198.51.100.0/24", "2001:db8::/32", "203.0.113.0/24")
+        finding = self.rules()["cdn_ranges"]
+        self.assertEqual((finding["severity"], finding["key"]), ("warning", "203.0.113.0/24"))
+
+    def test_a_silent_cdn_site_warns_only_after_three_days(self):
+        self.ranges("198.51.100.0/24", "2001:db8::/32")
+        self.host.cdn = None
+        self.assertNotIn("cdn_ranges", self.rules())
+        self.assertNotIn("check_failed", self.rules(self.counters))
+        self.assertIsNone(self.later(hours=71))
+        self.assertEqual(self.later(hours=73)["key"], "unknown")
+        self.host.cdn = ["198.51.100.0/24", "2001:db8::/32"]
+        self.assertIsNone(self.later(hours=74))
+
+    def test_a_host_without_the_file_asks_nobody(self):
+        self.assertNotIn("cdn_ranges", self.rules())
+        self.assertEqual(self.host.cdn_asked, 0)
+
+    def test_only_a_complete_list_is_believed(self):
+        def answers(*bodies):
+            pages = [mock.MagicMock(**{"__enter__.return_value.read.return_value": body}) for body in bodies]
+            return mock.patch.object(host_check, "urlopen", side_effect=pages)
+        with answers(b"198.51.100.0/24\n203.0.113.0/24", b"2001:db8::/32\n"):
+            self.assertEqual(host_check.published_ranges(), ["198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32"])
+        for broken in (b"", b"<html>try again</html>", b"0.0.0.0/0\n"):
+            with self.subTest(broken), answers(b"198.51.100.0/24\n", broken), self.assertRaises(ValueError):
+                host_check.published_ranges()
 
 
 PEER = "http://127.0.0.1:29250/health/ready"

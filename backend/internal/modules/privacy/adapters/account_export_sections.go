@@ -175,6 +175,15 @@ var accountLists = []accountList{
 		'presence', v.presence, 'external_camera', v.external_camera`,
 		`coin_visits v LEFT JOIN directory_stations s ON s.id = v.station_id`, `v.account_id = $1::uuid`,
 		[]string{"v.received_at::timestamptz", "v.id::uuid"}},
+
+	// B-BR-HELP-10: reports and their messages, without the attachment bytes
+	// or who of support answered.
+	{"helpdesk", "reports", `'id', id, 'number', number, 'category', category, 'subject', subject, 'status', status,
+		'app_version', app_version, 'os_version', os_version, 'device_model', device_model,
+		'created_at', created_at, 'closed_at', closed_at`,
+		`helpdesk_reports`, ownerColumn, []string{"created_at::timestamptz", "id::uuid"}},
+	{"helpdesk", "messages", `'id', id, 'report_id', report_id, 'author', author, 'body', body, 'created_at', created_at`,
+		`helpdesk_messages`, ownerColumn, []string{"created_at::timestamptz", "id::uuid"}},
 }
 
 // AccountSource reads the export lists of one account in keyset pages.

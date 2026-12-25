@@ -22,6 +22,7 @@ var roomless = map[string]string{
 	"/health/ready": "health is never refused, own connections",
 
 	"/v1/forum/posts/{post_id}/stream": "own limits per client, post and process",
+	"/v1/helpdesk/content/{file_id}":   "signed address, own transfer places",
 
 	"/v1/contributors/me/observations":  "signed owner read",
 	"/v1/observations/{observation_id}": "signed owner read",
@@ -118,7 +119,11 @@ func TestOnlyFileTransfersKeepTheLongDeadline(t *testing.T) {
 	for target, want := range map[string]time.Duration{
 		"PUT /v1/uploads/x/bytes": 30 * time.Second, "PUT /abastevo-dev-photos/q/x": 30 * time.Second, "GET /abastevo-dev-photos/driver-photos/x.jpg": 30 * time.Second,
 		"POST /v1/community/drivers/me/photo": 30 * time.Second, "POST /v1/profile/claims/x/proof": 30 * time.Second, "POST /v1/orgs/x/documents/y/content/upload": 30 * time.Second,
+		"PUT /v1/helpdesk/files/x/parts/0": 45 * time.Second,
+		// Twenty mebibytes at 64 KiB a second, and a minute.
+		"GET /v1/helpdesk/content/x": 380 * time.Second, "GET /v1/admin/helpdesk/files/x/content": 380 * time.Second,
 		"GET /v1/stations": 0, "POST /v1/observations": 0, "GET /v1/uploads/x": 0, "POST /v1/community/drivers/me": 0,
+		"POST /v1/helpdesk/files": 0, "POST /v1/helpdesk/reports": 0, "GET /v1/admin/helpdesk/reports": 0,
 	} {
 		method, path, _ := strings.Cut(target, " ")
 		if got := deadline(httptest.NewRequest(method, path, nil)); got != want {

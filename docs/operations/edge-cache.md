@@ -138,9 +138,10 @@ That Caddy also serves other sites, so check them after a reload. Sources, in
   client's address and, for a nearby search, the position. The two loggers serve
   every site of the host.
 - A request that skips Cloudflare is still answered. The refusal is written and
-  switched off (`abastevo_origin` in `abastevo.caddy`). Switch it on only
-  together with a regular comparison of the list with Cloudflare's published
-  one: a missing range refuses real visitors.
+  switched off (`abastevo_origin` in `abastevo.caddy`). Switch it on only while
+  the `cdn_ranges` rule of the
+  [host check](../../infra/deploy/agent/README.md#host-check) runs on that
+  server: a missing range would refuse real visitors.
 
 Install a change, on the host as root:
 

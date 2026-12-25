@@ -28,7 +28,8 @@ import kotlinx.coroutines.withContext
 /**
  * B-BR-NOTIF-04/05 Android notifications. Account items use the "Account
  * updates" channel, INMET alerts their own channel and the other local alerts
- * the existing price-alert channel; every post is skipped without the OS permission. A tap opens the Notifications screen.
+ * the existing price-alert channel; every post is skipped without the OS permission. A tap opens the Notifications
+ * screen, and a helpdesk reply opens its report (B-BR-HELP-07).
  */
 @Singleton
 class SystemNotificationPosterImpl @Inject constructor(
@@ -45,7 +46,11 @@ class SystemNotificationPosterImpl @Inject constructor(
         val localized = localizedContext()
         ensureAccountChannel(localized)
         val text = NotificationTextFormatter.format(localized, notification.content, localized.resources.configuration.locales[0])
-        post(localized, ACCOUNT_CHANNEL_ID, notification.id.hashCode(), text.title, text.body)
+        val report = (notification.content as? AppNotificationContent.HelpdeskReply)?.reportId
+        post(
+            localized, ACCOUNT_CHANNEL_ID, notification.id.hashCode(), text.title, text.body,
+            opens = report?.let(::openReport) ?: openNotifications(),
+        )
     }
 
     override suspend fun postAccountSummary(moreCount: Int) {
@@ -55,6 +60,7 @@ class SystemNotificationPosterImpl @Inject constructor(
             localized, ACCOUNT_CHANNEL_ID, SUMMARY_ID,
             localized.getString(R.string.notifications_screen_title),
             localized.resources.getQuantityString(R.plurals.notifications_more_updates, moreCount, moreCount),
+            opens = openNotifications(),
         )
     }
 
@@ -69,8 +75,13 @@ class SystemNotificationPosterImpl @Inject constructor(
             PriceDropNotificationChannel.CHANNEL_ID
         }
         val text = NotificationTextFormatter.format(localized, notification.content, localized.resources.configuration.locales[0])
-        post(localized, channel, notification.id.hashCode(), text.title, text.body, expiresAtMillis = weather?.endsAt?.toEpochMilli())
+        post(
+            localized, channel, notification.id.hashCode(), text.title, text.body,
+            opens = openNotifications(), expiresAtMillis = weather?.endsAt?.toEpochMilli(),
+        )
     }
+
+    override fun cancelLocal(id: String) = NotificationManagerCompat.from(context).cancel(id.hashCode())
 
     private suspend fun post(
         localized: Context,
@@ -78,6 +89,7 @@ class SystemNotificationPosterImpl @Inject constructor(
         id: Int,
         title: String,
         body: String,
+        opens: PendingIntent,
         expiresAtMillis: Long? = null,
     ) {
         if (!canPost()) return
@@ -90,7 +102,7 @@ class SystemNotificationPosterImpl @Inject constructor(
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
-                .setContentIntent(openNotifications())
+                .setContentIntent(opens)
             // An alert that is over leaves the shade by itself.
             if (timeLeft != null) builder.setTimeoutAfter(timeLeft)
             try {
@@ -107,6 +119,12 @@ class SystemNotificationPosterImpl @Inject constructor(
             .putExtra(NotificationOpenRequest.EXTRA_OPEN, NotificationOpenRequest.OPEN_NOTIFICATIONS)
         return PendingIntent.getActivity(context, OPEN_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
+
+    // The request code tells apart the intents of different reports.
+    private fun openReport(reportId: String): PendingIntent = PendingIntent.getActivity(
+        context, reportId.hashCode(), HelpdeskOpenRequest.intent(context, reportId),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun ensureAccountChannel(localized: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

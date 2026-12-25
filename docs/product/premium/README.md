@@ -49,7 +49,7 @@ Organization-owned fleet records fall under the separate
 
 ## Professional records and exact calculations
 
-- **B-BR-PR13 — Voluntary private ledger:** refuel record: stable ID, owner/vehicle, event instant plus entry timezone, fuel/unit, measured quantity, actual total paid, optional stated unit price, optional odometer, full/partial/unknown fill marker, optional station UUID and bounded note. Expense record: stable ID, owner/vehicle, event/timezone, actual amount, frozen category and bounded note; optional odometer. Station association is optional. No compulsory GPS, photograph, public post or employer data. User-entered paid price is private and never becomes a community price automatically.
+- **B-BR-PR13 — Voluntary private ledger:** refuel record: stable ID, owner/vehicle, event instant plus entry timezone, fuel/unit, measured quantity, actual total paid, optional stated unit price, optional odometer, full/partial/unknown fill marker, optional station UUID and bounded note. Expense record: stable ID, owner/vehicle, event/timezone, actual amount, frozen category and bounded note; optional odometer. Station association is optional: the driver chooses the city and then the station by name, never an ID, and removes it with one tap; the record keeps only the UUID and the name is read again when shown. No compulsory GPS, photograph, public post or employer data. User-entered paid price is private and never becomes a community price automatically.
 - **B-BR-PR14 — Exact values:** store BRL totals in integer centavos; quantities in integer milli-litres or milli-cubic-metres; odometer in integer metres, displayed as km. Reuse existing integer milli-BRL unit-price vocabulary where suitable. Keep actual total authoritative; stated unit-price/quantity multiplication can differ through documented rounding and discount. Flag inconsistency for correction without silently rewriting the receipt total. Use checked integer/rational operations, maximum input bounds and one frozen display-rounding rule shared by Go/Kotlin golden vectors. Reject invalid currency, sign, unit, overflow, NaN and duplicate commands. Never sum L with m³ or average per-record ratios unweighted.
 - **B-BR-PR15 — History integrity:** backdated edits/deletes invalidate dependent intervals/report revisions atomically. Monotonic odometer is enforced within a declared vehicle odometer segment; replacement/reset opens an explicit segment with an UNKNOWN boundary, rather than rejecting the entire history or inventing travel. Permit incomplete input, but explain which derived results are unavailable. Edits need expected revisions and preserve bounded change provenance without retaining erased free text. Exclude voided records from calculations; distinguish a correction from an additional expense.
 - **B-BR-PR16 — Consumption:** for a supported fuel/unit/method, use consecutive confirmed full-tank anchors in the same vehicle/odometer segment: distance is ending minus starting odometer; quantity is the sum of fills after the starting anchor through the ending anchor, including intervening partial fills. Starting fill establishes the baseline and is excluded from that sum. Require positive distance/quantity and explicit absence of a known missing-fill gap. Partial-only sequences, unknown full markers, missing odometers and unsupported mixed-fuel/GNV methodology yield UNKNOWN with reason; purchases/tank capacity are not measured consumption. Record possible user omissions as a limitation even when computable. Freeze supported GNV/flex policies before implementation; ledger entry remains supported even when efficiency is unavailable.
@@ -124,11 +124,19 @@ Follow [free/hosted boundaries](../open-source-business.md), [product contract](
 
 ## B-BR-PR26 / BUC-PR26 — Android monthly garage report
 
-Keep local indicators and the existing single-vehicle export available. A new
-on-demand multi-vehicle CSV requires a fresh professional.report capability
-for the current signed-in session. Use one local calendar month and zone, the
-same consumption windows, explicit unknowns and existing CSV escaping. Do not
-merge different vehicles into an average. An empty month, invalid response,
+Keep local indicators and the existing single-vehicle export available. The
+on-demand report of every vehicle requires a fresh professional.report
+capability for the current signed-in session. The driver picks the form:
+
+- **Report:** text in the language of the app, with the same sentences as the
+  card of each vehicle on the screen (one source: `MonthlySentences` on Android
+  and iOS). Money in reais, ratios rounded for reading, never a code, a fraction
+  or centavos. A vehicle without entries says so.
+- **Spreadsheet:** the CSV with stable codes and exact values, with the existing
+  escaping.
+
+Both use one local calendar month and zone, the same consumption windows and
+explicit unknowns. Do not merge different vehicles into an average. An empty month, invalid response,
 expired subscription, interrupted request or account switch must not open a
 share sheet. The driver chooses a destination explicitly.
 

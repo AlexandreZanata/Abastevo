@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="master_explore_price_station">Precio observado en la estación</string>
+    <string name="master_explore_mean_state">Promedio por estado</string>
+    <string name="master_explore_mean_city">Promedio por municipio</string>
+    <string name="master_explore_survey_note">Encuesta semanal de la ANP · Precio estándar. Los precios pueden haber cambiado.</string>
+    <string name="master_explore_inspections">Inspecciones de la ANP</string>
+    <string name="master_explore_quality">Análisis de calidad del combustible</string>
+    <string name="master_explore_infractions">Infracciones informadas</string>
+    <string name="master_explore_energy">Energía</string>
+    <string name="master_explore_current_ac">Corriente alterna (CA)</string>
+    <string name="master_explore_current_dc">Corriente continua (CC)</string>
+    <string name="master_explore_charging_price">Precio de la recarga</string>
+    <string name="master_explore_charging_cost">Costo total de la recarga</string>
+    <string name="master_explore_charging_time">Tiempo de recarga</string>
+    <string name="master_explore_session_fee">Tarifa por sesión</string>
+    <string name="master_explore_suggestion_high">Mayor precio observado de la gasolina común</string>
+    <string name="master_explore_suggestion_state">Mayor promedio de etanol por estado</string>
+    <string name="master_explore_suggestion_low">Menor precio observado del diésel S10</string>
+    <string name="master_explore_unsupported">Esta consulta no está disponible. Elija una sugerencia.</string>
+</resources>

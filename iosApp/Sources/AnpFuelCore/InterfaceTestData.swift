@@ -58,7 +58,7 @@ public enum InterfaceTestData {
         }
     }
 
-    /// A cheaper week in the invented city and the newest survey on the device.
+    /// A cheaper week in the invented city, the newest survey on the device, a storm and a city price radar.
     private static func installNotices(nowMillis: Int64) {
         let weeks = AnpDownloadStore().manifests().map(\.week)
         guard weeks.count > 1 else { return }
@@ -71,6 +71,11 @@ public enum InterfaceTestData {
         var state = PersonalInboxState()
         state.recordWeek(weeks[1], now: nowMillis)
         state.recordWeek(weeks[0], now: nowMillis - 3_600_000)
+        let cheapest = places.prefix(2).map {
+            RadarStation(id: $0.id, name: $0.name, amountMilli: $0.gasolineMilli, seen: .collected(on: weeks[0].endIso))
+        }
+        let radar = RadarNotice(city: sorriso, fuels: [.init(fuel: .gasolineRegular, limitMilli: 6_300, stations: cheapest)])
+        state.recordRadar(radar, survey: weeks[0], now: nowMillis - 120_000)
         let storm = WeatherAlert(
             id: "example-1", event: "Tempestade de exemplo", severity: .danger,
             startsAt: nowMillis - 3_600_000, endsAt: nowMillis + 20 * 3_600_000,

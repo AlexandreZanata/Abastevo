@@ -240,12 +240,14 @@ public final class AppStateViewModel: ObservableObject {
         #endif
         self.proofSigner = IosDeviceProofSigner()
         self.httpClient = AbastevoHttpClient(environment: loaded.apiEnvironment)
+        let origin = loaded.apiEnvironment.origin
         let ports = AuthPorts(
             store: keychain,
             keys: keychain,
             clock: SystemWallClock(),
             nonces: RandomNonceSource(),
-            api: httpClient
+            api: httpClient,
+            onAccountErased: { PriceRadarStore().erase(origin: origin, account: $0) }
         )
         self.authFlow = AuthFlow(ports: ports)
         let cache = IosTransientPhotoCache(
@@ -1071,6 +1073,7 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        personalInbox.eraseRadars(origin: snapshot.apiEnvironment.origin, account: ownerId)
         profileHeader.purge()
         coins.forgetAccount()
         communitySafety.clear()

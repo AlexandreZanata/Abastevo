@@ -118,6 +118,10 @@
                 "value": "true"
               },
               {
+                "name": "ANPFUEL_R2_INTERNAL_ENDPOINT",
+                "value": "http://abastevo-temp-storage:9000"
+              },
+              {
                 "name": "ANPFUEL_MAIL_MODE",
                 "value": "smtp"
               },
@@ -625,6 +629,10 @@
               {
                 "name": "ANPFUEL_ENTERPRISE_ENABLED",
                 "value": "true"
+              },
+              {
+                "name": "ANPFUEL_R2_INTERNAL_ENDPOINT",
+                "value": "http://abastevo-temp-storage:9000"
               }
             ],
             "securityContext": {

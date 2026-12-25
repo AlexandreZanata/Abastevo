@@ -62,7 +62,12 @@
         "AnpFuelShell/OpenPages",
         "AnpFuelShell/CardPage",
         "AnpFuelCore/PageStack"
-      ]
+      ],
+      "reviewed": {
+        "change": "0880fb5c1e41",
+        "as": "pending",
+        "why": "Navigation to the helpdesk list, new report and thread, kept on the Profile tab. The radar part is done: a radar notice opens the station page in WeeklyNoticeSheet.swift and the radar opens Premium with host.activeSheet in PriceRadarViews.swift"
+      }
     },
     "design": {
       "android": [
@@ -256,7 +261,12 @@
       "suites": [
         "ExploreQuestions"
       ],
-      "acceptance": "Dúvidas com e sem semana ou cidade disponível."
+      "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
+      "reviewed": {
+        "change": "f6dd138c548b",
+        "as": "different",
+        "why": "The answer to a question that the app cannot read also points to the filters."
+      }
     },
     "occurrences": {
       "android": [
@@ -536,12 +546,7 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
-      "reviewed": {
-        "change": "286b71430299",
-        "as": "equivalent",
-        "why": "The blank map came from the CoMaps engine before its first frame, which MapKit does not have; the iPhone map already frames the chosen city from that city's stations, saved ones included, and again when they arrive"
-      }
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
     },
     "navigation": {
       "android": [
@@ -662,7 +667,12 @@
         "AnpFuelShell/MapTollMarkers",
         "AnpFuelShell/RoadCostModels",
         "AnpFuelShell/RoadCostViews"
-      ]
+      ],
+      "reviewed": {
+        "change": "130ef4fed235",
+        "as": "equivalent",
+        "why": "Android only moved the city field to a file that the price radar also uses; the iOS app already shares its own"
+      }
     },
     "vehicles": {
       "android": [
@@ -694,6 +704,7 @@
       "ios": [
         "AnpFuelShell/LedgerViews",
         "AnpFuelShell/LedgerEntryForms",
+        "AnpFuelShell/RefuelStationViews",
         "AnpFuelShell/LedgerMonthViews",
         "AnpFuelShell/LedgerCoordinator"
       ],
@@ -780,7 +791,12 @@
         "DriverGpsDistance",
         "DriverAccounting"
       ],
-      "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada."
+      "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada.",
+      "reviewed": {
+        "change": "284d688e769e",
+        "as": "pending",
+        "why": "The name of another platform or service: Android takes a typed one, the iPhone stores only Other"
+      }
     },
     "profile": {
       "android": [
@@ -802,7 +818,12 @@
         "DriverPhotoCrop",
         "OwnerDriverStore"
       ],
-      "acceptance": "Perfil público, foto removida e acesso de visitante."
+      "acceptance": "Perfil público, foto removida e acesso de visitante.",
+      "reviewed": {
+        "change": "795148784d12",
+        "as": "pending",
+        "why": "The Help and reports row of the Profile screen, shown only to a signed account after the server answered the list for it; the answer is kept for the whole app, so a visit to Profile does not ask again"
+      }
     },
     "account": {
       "android": [
@@ -940,6 +961,31 @@
       ],
       "acceptance": "Ajuda, termos, privacidade e contato."
     },
+    "helpdesk": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/helpdesk/**",
+        "app/src/main/kotlin/com/anpfuel/app/di/HelpdeskDeviceModule.kt",
+        "app/src/main/kotlin/com/anpfuel/app/notification/HelpdeskOpenRequest.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/helpdesk/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/helpdesk/**",
+        "application/src/main/kotlin/com/anpfuel/application/port/HelpdeskAttachmentFiles.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/helpdesk/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/helpdesk/**",
+        "data/src/main/kotlin/com/anpfuel/data/di/HelpdeskModule.kt"
+      ],
+      "screens": [
+        "Helpdesk",
+        "HelpdeskNewReport",
+        "HelpdeskThread"
+      ],
+      "ios": [],
+      "acceptance": "Abrir chamado com anexos pelo seletor de fotos, enviar em partes com conexão ruim, responder, encerrar, abrir pela notificação e gerar o código do computador.",
+      "reviewed": {
+        "change": "a7adc1670767",
+        "as": "pending",
+        "why": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. Two views (Conversa, the default, and Protocolo) with a remembered switch, small copies of report pictures kept in memory, an open report read again every 30 seconds (60 and 120 after failures), a busy upload waited on for about 90 seconds, and a new report offered only after the list was answered. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released."
+      }
+    },
     "games": {
       "android": [
         "app/src/main/kotlin/com/anpfuel/app/games/**"
@@ -973,15 +1019,22 @@
         "AnpFuelShell/AdvancedAlertsView",
         "AnpFuelShell/WeatherAlertModel",
         "AnpFuelShell/WeeklyNoticeSheet",
-        "AnpFuelShell/AdvancedAlertsModel"
+        "AnpFuelShell/AdvancedAlertsModel",
+        "AnpFuelShell/PriceRadarViews"
       ],
       "suites": [
         "PersonalInbox",
         "WeatherAlert",
         "DriverReminders",
-        "AdvancedAlerts"
+        "AdvancedAlerts",
+        "PriceRadar"
       ],
-      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta."
+      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta.",
+      "reviewed": {
+        "change": "d99e0a36de45",
+        "as": "pending",
+        "why": "The notice that support answered a report, opening that report."
+      }
     },
     "update-notice": {
       "android": [
@@ -1237,7 +1290,12 @@
         "DomainAndFeatures",
         "FirstSurveyDownload",
         "AmountHeadline"
-      ]
+      ],
+      "reviewed": {
+        "change": "92a9b5e36f65",
+        "as": "equivalent",
+        "why": "RadarSurvey.swift already reads the survey week and coverage.stationsWithPrice of the city ranking; URLSession repeats by itself a GET whose kept connection the server had closed, only Android turned that off; the help report files touched here belong to the unit helpdesk"
+      }
     },
     "rules-savings": {
       "android": [
@@ -1589,7 +1647,12 @@
         "PortableIdTime",
         "PublicName",
         "SignedRequestTransport"
-      ]
+      ],
+      "reviewed": {
+        "change": "82b27d5ab2a6",
+        "as": "pending",
+        "why": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them."
+      }
     },
     "rules-privacy": {
       "android": [
@@ -1609,7 +1672,12 @@
       "suites": [
         "TrainingConsent",
         "PublishedDocuments"
-      ]
+      ],
+      "reviewed": {
+        "change": "65c3a241b936",
+        "as": "equivalent",
+        "why": "TermsAcceptance.currentPrivacy in IosLocalStore.swift is 1.5 too, with the same documents in PublishedDocuments.json"
+      }
     },
     "rules-premium": {
       "android": [
@@ -1824,6 +1892,7 @@
     "rules-notifications": {
       "android": [
         "domain/src/main/kotlin/com/anpfuel/domain/notification/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/radar/**",
         "domain/src/main/kotlin/com/anpfuel/domain/weather/**",
         "domain/src/main/kotlin/com/anpfuel/domain/rule/PriceDropDetectionRule.kt",
         "domain/src/main/kotlin/com/anpfuel/domain/rule/FavoriteTarget.kt",
@@ -1832,6 +1901,7 @@
         "application/src/main/kotlin/com/anpfuel/application/usecase/alert/**",
         "application/src/main/kotlin/com/anpfuel/application/usecase/notification/**",
         "data/src/main/kotlin/com/anpfuel/data/local/notifications/**",
+        "data/src/main/kotlin/com/anpfuel/data/radar/**",
         "data/src/main/kotlin/com/anpfuel/data/remote/notifications/**",
         "data/src/main/kotlin/com/anpfuel/data/remote/roadcost/WeatherAlertsHttpClient.kt",
         "data/src/main/kotlin/com/anpfuel/data/repository/PriceDrop*",
@@ -1839,6 +1909,7 @@
         "data/src/main/kotlin/com/anpfuel/data/local/preferences/PriceDrop*",
         "data/src/main/kotlin/com/anpfuel/data/worker/AccountNotificationWorker.kt",
         "data/src/main/kotlin/com/anpfuel/data/worker/PriceDropEvaluationWorker.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/PriceRadarWorker.kt",
         "data/src/main/kotlin/com/anpfuel/data/worker/WeatherAlertWorker.kt"
       ],
       "ios": [
@@ -1847,14 +1918,23 @@
         "AnpFuelCore/WeatherAlertClient",
         "AnpFuelCore/AdvancedAlerts",
         "AnpFuelCore/AdvancedAlertStore",
-        "AnpFuelCore/DriverReminders"
+        "AnpFuelCore/DriverReminders",
+        "AnpFuelCore/PriceRadar",
+        "AnpFuelCore/PriceRadars",
+        "AnpFuelCore/RadarSurvey"
       ],
       "suites": [
         "PersonalInbox",
         "WeatherAlert",
         "AdvancedAlerts",
-        "DriverReminders"
-      ]
+        "DriverReminders",
+        "PriceRadar"
+      ],
+      "reviewed": {
+        "change": "9a3bf4d1a370",
+        "as": "pending",
+        "why": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it."
+      }
     },
     "rules-contributors": {
       "android": [
@@ -1911,7 +1991,12 @@
       "suites": [
         "DomainAndFeatures",
         "AmountHeadline"
-      ]
+      ],
+      "reviewed": {
+        "change": "babd5eb51744",
+        "as": "equivalent",
+        "why": "LedgerRational.displayText already rounds the same ratios and changes to one decimal place, and LedgerEstimatedEfficiency.formatted(locale:) already writes the driver's own estimate with the decimal mark of the language"
+      }
     },
     "rules-settings": {
       "android": [
@@ -2256,6 +2341,20 @@
     },
     {
       "unit": "header-and-tabs",
+      "state": "pending",
+      "what": "Navigation to the helpdesk list, new report and thread, kept on the Profile tab.",
+      "risk": "medium",
+      "since": "2bdf342df"
+    },
+    {
+      "unit": "header-and-tabs",
+      "state": "pending",
+      "what": "Navigation to the helpdesk list, new report and thread, kept on the Profile tab. The radar part is done: a radar notice opens the station page in WeeklyNoticeSheet.swift and the radar opens Premium with host.activeSheet in PriceRadarViews.swift",
+      "risk": "low",
+      "since": "98cb34c14"
+    },
+    {
+      "unit": "header-and-tabs",
       "state": "different",
       "what": "Pages that open over a tab have the arrow of the system and return to the page that asked for them.",
       "why": "iOS navigation",
@@ -2364,6 +2463,25 @@
       ]
     },
     {
+      "unit": "questions",
+      "state": "different",
+      "what": "The card of a question about the total cost of charging does not name its parts, such as the charging time and the session fee.",
+      "why": "The iPhone reads that question without separating its parts, and neither app can answer it yet",
+      "texts": [
+        "master_explore_charging_time",
+        "master_explore_session_fee"
+      ]
+    },
+    {
+      "unit": "questions",
+      "state": "different",
+      "what": "The answer to a question that the app cannot read also points to the filters.",
+      "why": "Only the iPhone has filters on the page of the price questions",
+      "texts": [
+        "master_explore_unsupported"
+      ]
+    },
+    {
       "unit": "occurrences",
       "state": "different",
       "what": "The filter of the period and the note about the company stay on the page.",
@@ -2394,20 +2512,6 @@
       ]
     },
     {
-      "unit": "coins",
-      "state": "different",
-      "what": "Sentences with two numbers are put together from two texts (`coins.*` in the catalog), and the name of the program stands in the code.",
-      "why": "A plural of the String Catalog counts one number, and the name is the same in all eight languages",
-      "texts": [
-        "coins_exchange_body",
-        "coins_offer_missing",
-        "coins_sent_missing",
-        "coins_sent_was_stale",
-        "coins_visits_in_month",
-        "coins_title"
-      ]
-    },
-    {
       "unit": "contribution",
       "state": "pending",
       "risk": "low",
@@ -2424,6 +2528,20 @@
       "why": "The number helps nobody",
       "texts": [
         "profile_contributions_*"
+      ]
+    },
+    {
+      "unit": "coins",
+      "state": "different",
+      "what": "Sentences with two numbers are put together from two texts (`coins.*` in the catalog), and the name of the program stands in the code.",
+      "why": "A plural of the String Catalog counts one number, and the name is the same in all eight languages",
+      "texts": [
+        "coins_exchange_body",
+        "coins_offer_missing",
+        "coins_sent_missing",
+        "coins_sent_was_stale",
+        "coins_visits_in_month",
+        "coins_title"
       ]
     },
     {
@@ -2588,6 +2706,27 @@
       ]
     },
     {
+      "unit": "driver-work",
+      "state": "pending",
+      "what": "The name of another platform or service: Android takes a typed one, the iPhone stores only Other",
+      "risk": "low",
+      "since": "3691028cf"
+    },
+    {
+      "unit": "profile",
+      "state": "pending",
+      "what": "The Help and reports row of the Profile screen, shown only after the server answered the list for the account",
+      "risk": "low",
+      "since": "98cb34c14"
+    },
+    {
+      "unit": "profile",
+      "state": "pending",
+      "what": "The Help and reports row of the Profile screen, shown only to a signed account after the server answered the list for it; the answer is kept for the whole app, so a visit to Profile does not ask again",
+      "risk": "low",
+      "since": "910ac628a"
+    },
+    {
       "unit": "account",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
@@ -2670,12 +2809,130 @@
       ]
     },
     {
+      "unit": "helpdesk",
+      "state": "pending",
+      "what": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. Two views (Conversa, the default, and Protocolo) with a remembered switch, small copies of report pictures kept in memory, an open report read again every 30 seconds (60 and 120 after failures), a busy upload waited on for about 90 seconds, and a new report offered only after the list was answered. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released.",
+      "risk": "medium",
+      "since": "2bdf342df",
+      "texts": [
+        "helpdesk_add_files",
+        "helpdesk_add_short",
+        "helpdesk_ask_category",
+        "helpdesk_ask_details",
+        "helpdesk_attach",
+        "helpdesk_author_support",
+        "helpdesk_category_app_error",
+        "helpdesk_category_payment",
+        "helpdesk_close",
+        "helpdesk_close_message",
+        "helpdesk_close_question",
+        "helpdesk_closed_note",
+        "helpdesk_computer",
+        "helpdesk_computer_address",
+        "helpdesk_computer_expired",
+        "helpdesk_computer_expires",
+        "helpdesk_computer_new_code",
+        "helpdesk_computer_warning",
+        "helpdesk_counter",
+        "helpdesk_diagnostics",
+        "helpdesk_diagnostics_note",
+        "helpdesk_empty",
+        "helpdesk_empty_hint",
+        "helpdesk_error_conflict",
+        "helpdesk_error_not_found",
+        "helpdesk_error_offline",
+        "helpdesk_error_open_limit",
+        "helpdesk_error_rate_limited",
+        "helpdesk_error_signed_out",
+        "helpdesk_error_storage_full",
+        "helpdesk_error_too_large",
+        "helpdesk_error_unavailable",
+        "helpdesk_file_preparing",
+        "helpdesk_file_processing",
+        "helpdesk_file_refused",
+        "helpdesk_file_removed",
+        "helpdesk_file_sending",
+        "helpdesk_file_sent",
+        "helpdesk_file_waiting",
+        "helpdesk_files_expired",
+        "helpdesk_files_summary",
+        "helpdesk_limits",
+        "helpdesk_list_heading",
+        "helpdesk_more_options",
+        "helpdesk_number",
+        "helpdesk_open_count",
+        "helpdesk_open_limit_reached",
+        "helpdesk_open_protocol",
+        "helpdesk_picture",
+        "helpdesk_preview_support",
+        "helpdesk_preview_you",
+        "helpdesk_record",
+        "helpdesk_record_active",
+        "helpdesk_record_attach",
+        "helpdesk_record_channel",
+        "helpdesk_record_fact_permission",
+        "helpdesk_record_fact_review",
+        "helpdesk_record_fact_screen",
+        "helpdesk_record_fact_stop",
+        "helpdesk_record_failed",
+        "helpdesk_record_notifications_needed",
+        "helpdesk_record_ready",
+        "helpdesk_record_ready_notification",
+        "helpdesk_record_ready_title",
+        "helpdesk_record_short",
+        "helpdesk_record_stop",
+        "helpdesk_record_system",
+        "helpdesk_record_title",
+        "helpdesk_record_watch",
+        "helpdesk_refused_not_supported",
+        "helpdesk_refused_too_large",
+        "helpdesk_refused_too_long",
+        "helpdesk_refused_unreadable",
+        "helpdesk_reply",
+        "helpdesk_reply_hint",
+        "helpdesk_resolved_note",
+        "helpdesk_send",
+        "helpdesk_sent_along",
+        "helpdesk_server_refused",
+        "helpdesk_sign_in",
+        "helpdesk_status_closed",
+        "helpdesk_status_resolved",
+        "helpdesk_status_waiting_support",
+        "helpdesk_status_waiting_user",
+        "helpdesk_step_answered",
+        "helpdesk_step_evidence",
+        "helpdesk_step_subject",
+        "helpdesk_still_processing",
+        "helpdesk_subject_hint",
+        "helpdesk_timeline_opened",
+        "helpdesk_timeline_support",
+        "helpdesk_timeline_you",
+        "helpdesk_title",
+        "helpdesk_too_many_files",
+        "helpdesk_unread",
+        "helpdesk_video",
+        "helpdesk_view_conversation",
+        "helpdesk_view_protocol",
+        "helpdesk_viewer_failed"
+      ]
+    },
+    {
       "unit": "games",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
       "why": "The system shows them",
       "texts": [
         "games_*"
+      ]
+    },
+    {
+      "unit": "notifications",
+      "state": "pending",
+      "what": "The notice that support answered a report, opening that report.",
+      "risk": "medium",
+      "since": "2bdf342df",
+      "texts": [
+        "helpdesk_notification_title"
       ]
     },
     {
@@ -2840,6 +3097,20 @@
       "risk": "high",
       "since": "d1c5b0d69",
       "what": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
+    },
+    {
+      "unit": "rules-account",
+      "state": "pending",
+      "what": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them.",
+      "risk": "medium",
+      "since": "2bdf342df"
+    },
+    {
+      "unit": "rules-notifications",
+      "state": "pending",
+      "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
+      "risk": "medium",
+      "since": "2bdf342df"
     }
   ],
   "look": {

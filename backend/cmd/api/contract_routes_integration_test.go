@@ -118,7 +118,7 @@ func samplePath(t *testing.T, path string, item *openapi3.PathItem, operation *o
 func sampleValue(name string, reference *openapi3.SchemaRef) string {
 	fixed := map[string]string{
 		"region": "br", "package_id": "none", "cnpj": "11222333000181", "public_alias": "abcd-efgh-jkmn", "municipality_code": "3550308", "state": "SP",
-		"fuel_product": "GASOLINE_REGULAR", "product": "GASOLINE_REGULAR", "fuel": "GASOLINE_REGULAR", "unit": "L", "survey_week_start": "2026-01-04",
+		"fuel_product": "GASOLINE_REGULAR", "product": "GASOLINE_REGULAR", "fuel": "GASOLINE_REGULAR", "unit": "L",
 		"lat": "-23.55", "lon": "-46.63", "min_lat": "-23.6", "min_lon": "-46.7", "max_lat": "-23.5", "max_lon": "-46.6",
 		"revision": strings.Repeat("0", 64), "sample_ref": "sample:none", "decision_sequence": "1", "metric": "OBSERVATION_PRICE", "group_by": "STATION",
 	}
@@ -273,6 +273,7 @@ var expectedReads = []string{
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=DESC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC",
+	"/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&condition=STANDARD&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=20",
 	"/v1/community/summary?state=MT&municipality_code=5107925",
 	"/v1/community/feed?state=MT&municipality_code=5107925&fuel_product=GASOLINE_REGULAR",
 	"/v1/forum/categories",

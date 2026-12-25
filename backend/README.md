@@ -154,6 +154,44 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
 - `ANPFUEL_TEST_RUNTIME_GRANTS=script` reruns the orgtest suites and the API
   process tests as a role provisioned by `infra/db/runtime-role.sql`.
 
+### Help reports: contract and load tests
+
+Both are in `cmd/api`, drive the real process and need Docker for MinIO and
+`ANPFUEL_TEST_DATABASE_URL` as above.
+
+`TestHelpdeskHTTPContract` runs every helpdesk operation of
+`contracts/openapi/v1.yaml` and validates each answer (status, body, headers)
+against that file. A new operation or documented status fails it until it is
+exercised or listed with its reason in `helpdeskUnprovoked`. It uses fresh
+identities, so it repeats on one database:
+
+```bash
+go test -race -count=2 -tags=integration -run '^TestHelpdeskHTTPContract$' ./cmd/api/
+```
+
+`TestHelpdeskLoad` is skipped unless `ANPFUEL_HELPDESK_LOAD=1`, so CI compiles it
+and does not run it. It seeds years of reports, then lists, reads, replies and
+uploads at rising concurrency. It fails on any answer other than success or a
+documented 429/503 with `Retry-After`, on an action that does not succeed on
+retry or is kept twice, on a whole read of a large helpdesk table, and on an API
+process above 1 GiB. Latencies are reported, not asserted. Run it without
+`-race`, against a database limited like production:
+
+```bash
+docker run -d --rm --name helpdesk-load-db --cpus 1 --memory 1g -p 127.0.0.1:5435:5432 \
+  -e POSTGRES_USER=anpfuel -e POSTGRES_PASSWORD=anpfuel -e POSTGRES_DB=anpfuel \
+  postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677 \
+  -c shared_buffers=256MB
+ANPFUEL_HELPDESK_LOAD=1 \
+ANPFUEL_TEST_DATABASE_URL='postgres://anpfuel:anpfuel@127.0.0.1:5435/anpfuel?sslmode=disable' \
+  go test -count=1 -tags=integration -run '^TestHelpdeskLoad$' -v -timeout 20m ./cmd/api/
+docker stop helpdesk-load-db
+```
+
+`ANPFUEL_HELPDESK_LOAD_` plus `LEVELS` (`10,50,100,200`), `ACCOUNTS` (5000),
+`REPORTS` (40000), `ROUNDS` (actions per unit of concurrency, 10), `MINIMUM`
+(actions per level, 600) or `ACTORS` (twice the largest level) changes its size.
+
 Tool pins (match CI): sqlc `v1.31.1`, staticcheck `v0.8.1` and govulncheck
 `v1.8.0` installed and run under `GOTOOLCHAIN=go1.27.1` (staticcheck cannot
 read newer export data yet), vacuum `v0.30.6`, Rust `1.99.0`. Format with the
@@ -202,6 +240,8 @@ unsafe combinations; staging and production require an explicit DSN.
   default false),
   `ANPFUEL_COINS_ENABLED` (default off; same value for API and worker, on both servers;
   [Abastevo Coins](../docs/product/community/coins.md)),
+  `ANPFUEL_HELPDESK_ENABLED` (default off; API only, needs R2;
+  [release steps](../docs/operations/backup.md#before-turning-help-reports-on)),
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
   the database),

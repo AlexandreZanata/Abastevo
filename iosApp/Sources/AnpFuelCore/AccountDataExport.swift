@@ -80,6 +80,11 @@ public struct AccountDataExportScope: Equatable, Sendable {
         self.ownerScope = ownerScope
         self.sessionFamilyId = sessionFamilyId
     }
+
+    /// The account alone, for data that outlives the session and the device key.
+    public var accountId: String {
+        String(ownerScope.dropFirst("account:".count).prefix { $0 != ":" })
+    }
 }
 
 extension CommunityWriteClient {

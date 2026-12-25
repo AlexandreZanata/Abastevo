@@ -23,6 +23,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	parentdirectory "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
+	directoryapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
 	officialadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
@@ -183,6 +184,18 @@ func importHandler(t *testing.T, pool *pgxpool.Pool, allow []source.Entry) Impor
 			}
 			return st.ID, nil
 		},
+		Describe: describeIn(pool),
+	}
+}
+
+// describeIn joins the import and the directory as the worker does.
+func describeIn(pool *pgxpool.Pool) Describe {
+	return func(ctx context.Context, surveyStart time.Time, sellers []Seller) error {
+		described := make([]directoryapp.SurveySeller, 0, len(sellers))
+		for _, seller := range sellers {
+			described = append(described, directoryapp.SurveySeller(seller))
+		}
+		return parentdirectory.NewRepository(pool).DescribeSurveySellers(ctx, surveyStart, described)
 	}
 }
 
