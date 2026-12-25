@@ -119,16 +119,16 @@ func (p Parser) openZip(data []byte) (*zip.Reader, error) {
 	if err != nil {
 		return nil, &FormError{Code: domain.HoldUnreadableFormat, Detail: formatOf(data), cause: ErrMalformed}
 	}
-	var total uint64
+	limit, total := uint64(p.Limits.MaxUncompressedBytes), uint64(0)
 	for _, f := range zr.File {
 		name := path.Clean("/" + f.Name)
 		if name != "/"+f.Name || strings.HasPrefix(f.Name, "/") || strings.Contains(f.Name, "..") {
 			return nil, fmt.Errorf("%w: %q", ErrUnsafeEntry, f.Name)
 		}
-		total += f.UncompressedSize64
-		if total > uint64(p.Limits.MaxUncompressedBytes) {
+		if f.UncompressedSize64 > limit-total {
 			return nil, fmt.Errorf("%w: declared content", ErrTooLarge)
 		}
+		total += f.UncompressedSize64 // never above limit, so neither the sum nor the difference wraps
 	}
 	if format := zipFormat(zr); format != "" {
 		return nil, &FormError{Code: domain.HoldUnreadableFormat, Detail: format, cause: ErrMalformed}
@@ -146,11 +146,20 @@ func readCapped(f *zip.File, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(rc, limit+1))
 }
 
+// refuseDoctype refuses a document type or an entity, in any letter case.
 func refuseDoctype(raw []byte) error {
-	if bytes.Contains(raw, []byte("<!DOCTYPE")) || bytes.Contains(raw, []byte("<!ENTITY")) {
-		return fmt.Errorf("%w: document type declarations refused", ErrMalformed)
+	for {
+		i := bytes.Index(raw, []byte("<!"))
+		if i < 0 {
+			return nil
+		}
+		raw = raw[i+2:]
+		for _, keyword := range []string{"DOCTYPE", "ENTITY"} {
+			if len(raw) >= len(keyword) && bytes.EqualFold(raw[:len(keyword)], []byte(keyword)) {
+				return fmt.Errorf("%w: document type declarations refused", ErrMalformed)
+			}
+		}
 	}
-	return nil
 }
 
 type sheetRef struct {

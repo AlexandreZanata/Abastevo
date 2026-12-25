@@ -124,6 +124,13 @@ func Match(allow []Entry, rawURL string) (Entry, error) {
 	if u.RawQuery != "" || u.Fragment != "" {
 		return Entry{}, ErrURLRejected
 	}
+	// An encoded dot or slash would hide a folder from the comparison below.
+	escaped := strings.ToLower(u.EscapedPath())
+	for _, hidden := range []string{"%2e", "%2f", "%5c"} {
+		if strings.Contains(escaped, hidden) {
+			return Entry{}, ErrURLRejected
+		}
+	}
 	cleaned := path.Clean("/" + strings.TrimPrefix(u.EscapedPath(), "/"))
 	// File-shaped URLs (final segment carries an extension) only match
 	// entries with a filename glob, so an unexpected object on an approved

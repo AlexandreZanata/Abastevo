@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"reflect"
 	"regexp"
 	"strings"
@@ -257,9 +258,11 @@ func TestMalformedZIPAndXML(t *testing.T) {
 	// A doctype inside an otherwise VALID workbook must still refuse: this
 	// proves the guard itself, not a coincidental missing-sheet failure.
 	valid := buildXLSX(t, "DPC", nil, stationRows())
-	withDecl := splicePart(t, valid, "xl/workbook.xml", `<?xml version="1.0"?><!DOCTYPE workbook [<!ENTITY a "b">]>`)
-	if _, _, err := p.Parse(withDecl, "DPC", func(Row) error { return nil }); !errors.Is(err, ErrMalformed) {
-		t.Errorf("doctype in valid workbook accepted: %v", err)
+	for _, declaration := range []string{`<!DOCTYPE workbook [<!ENTITY a "b">]>`, `<!doctype workbook>`, `<!Entity a "b">`} {
+		withDecl := splicePart(t, valid, "xl/workbook.xml", `<?xml version="1.0"?>`+declaration)
+		if _, _, err := p.Parse(withDecl, "DPC", func(Row) error { return nil }); !errors.Is(err, ErrMalformed) {
+			t.Errorf("%s in valid workbook accepted: %v", declaration, err)
+		}
 	}
 	var trav bytes.Buffer
 	w = zip.NewWriter(&trav)
@@ -331,6 +334,37 @@ func TestSizeLimitsEnforced(t *testing.T) {
 	}
 	if _, _, err := p.Parse(make([]byte, (1<<20)+1), "DPC", func(Row) error { return nil }); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("oversize blob accepted: %v", err)
+	}
+}
+
+// The declared sizes are added up before anything is read, so their sum must not
+// wrap around to a small number.
+func TestDeclaredSizesNeverWrapAround(t *testing.T) {
+	limit := uint64(testParser().Limits.MaxUncompressedBytes)
+	archive := func(sizes ...uint64) []byte {
+		var buf bytes.Buffer
+		w := zip.NewWriter(&buf)
+		for i, size := range sizes {
+			if _, err := w.CreateRaw(&zip.FileHeader{Name: fmt.Sprintf("xl/part%d.xml", i), UncompressedSize64: size}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	for name, c := range map[string]struct {
+		sizes   []uint64
+		refused bool
+	}{
+		"exactly the limit":   {[]uint64{limit - 1, 1}, false},
+		"one byte more":       {[]uint64{limit, 1}, true},
+		"sum wraps to little": {[]uint64{limit, math.MaxUint64 - limit + 2}, true},
+	} {
+		if _, err := testParser().openZip(archive(c.sizes...)); errors.Is(err, ErrTooLarge) != c.refused {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 
