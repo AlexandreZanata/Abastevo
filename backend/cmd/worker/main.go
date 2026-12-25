@@ -1322,6 +1322,7 @@ func run() error {
 		},
 		evidenceSweepSchedule(),
 		erasedAccountSurvivorsSchedule(),
+		consensusBoundarySchedule(),
 		coinsjobs.SweepSchedule(),
 		helpdeskjobs.SweepSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),

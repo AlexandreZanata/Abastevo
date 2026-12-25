@@ -55,6 +55,7 @@ SELECT station_id, fuel_product, unit, condition_kind, qualifier_key,
     next_recompute_at
 FROM community_current_prices
 WHERE next_recompute_at IS NOT NULL AND next_recompute_at <= $1
+    AND expires_at > $1
 ORDER BY next_recompute_at ASC
 LIMIT $2
 `
@@ -73,6 +74,8 @@ type DueProjectionsRow struct {
 	NextRecomputeAt pgtype.Timestamptz `json:"next_recompute_at"`
 }
 
+// A price past its expiry is not due: reads already answer it as expired from
+// the stored row, which a new computation would empty.
 func (q *Queries) DueProjections(ctx context.Context, arg DueProjectionsParams) ([]DueProjectionsRow, error) {
 	rows, err := q.db.Query(ctx, dueProjections, arg.Now, arg.Batch)
 	if err != nil {

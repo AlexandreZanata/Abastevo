@@ -55,7 +55,7 @@ The shadow run has these limits:
 The counts do not show everything v3 would change. Do not read small numbers as proof that publishing it is harmless:
 
 - `would_lower_confidence` stays 0 while nothing promotes contributors to `ESTABLISHED`: HIGH needs two of them, and today no job or operator action writes that tier.
-- `would_dispute` misses cases. A case is counted only when its price is recomputed after an operator sets `IN_REVIEW`. That action queues no recomputation and the timed boundary job has no schedule, so the price is evaluated again only when somebody else confirms, sends or disputes it.
+- `would_dispute` misses cases. A case is counted only when its price is recomputed after an operator sets `IN_REVIEW`. That action queues no recomputation, so the price is evaluated again only when somebody else confirms, sends or disputes it, or at its next weight or expiry boundary.
 
 ## Trust policy `trust-v1`
 
@@ -71,7 +71,7 @@ Signals: suspicious velocity/impossible travel using short-lived derived distanc
 
 ## Concurrency and recomputation
 
-Persist observation and validation job atomically. One durable job per affected price-key/version is deduplicated. Acquire a per-key DB lock before loading votes and publishing the next projection. Recompute on validation, confirmation, moderation, trust change and timed weight/expiry boundaries. If a worker crashes, lease/fencing plus projection versions prevent old work overwriting a newer result. Replay produces the same price for the same input/clock/policy. API applies expiry independently of worker health.
+Persist observation and validation job atomically. One durable job per affected price-key/version is deduplicated. Acquire a per-key DB lock before loading votes and publishing the next projection. Recompute on validation, confirmation, moderation, trust change and timed weight/expiry boundaries. The boundaries are swept every five minutes by the `consensus-boundary` job, 100 prices per run, oldest first. A price already past its expiry is left as stored, since reads answer it as expired. If a worker crashes, lease/fencing plus projection versions prevent old work overwriting a newer result. Replay produces the same price for the same input/clock/policy. API applies expiry independently of worker health.
 
 ## Required golden cases
 
