@@ -8,6 +8,7 @@ import (
 
 	platform "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/platform"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
+	odomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -25,6 +26,22 @@ func enqueueLives(ctx context.Context, db platform.DBTX, kind string, payload []
 		}
 		key = fmt.Sprintf("%s:life-%d", dedupe, life+1)
 	}
+}
+
+// ReadAgain gives the key under which discovery queues a content whose import
+// ended without prices, when only an older reader refused it (B-BR-SOURCE-11).
+// Otherwise the key is empty.
+func ReadAgain(ctx context.Context, importer *adapters.Importer, payload ImportPayload, dedupe string) (string, error) {
+	start, startErr := time.Parse(time.DateOnly, payload.SurveyStart)
+	end, endErr := time.Parse(time.DateOnly, payload.SurveyEnd)
+	if startErr != nil || endErr != nil || payload.Checksum == "" {
+		return "", nil // The import itself refuses such a payload.
+	}
+	key := odomain.ImportKey{SourceURL: payload.SourceURL, SourceChecksum: payload.Checksum, ParserVersion: ParserVersion}
+	if refused, err := importer.RefusedBefore(ctx, key, start, end); err != nil || !refused {
+		return "", err
+	}
+	return dedupe + ":" + ParserVersion, nil
 }
 
 // QueueHeldWeek asks for one more reading of a held week. The cause names what

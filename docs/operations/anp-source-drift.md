@@ -60,7 +60,11 @@ they are in every case, and the weeks without a problem were queued.
 | `file-missing` | The page links a file that answers 404, more than 3 days after the week. | Wait for ANP, or look for the file in the other year folder. |
 
 An `anp-import` job that ends dead with one of these codes held the sheet of a
-week ([rules](../backend/anp-ingestion.md#weekly-survey-reading-the-file)). Discovery queues the same content at most three times.
+week ([rules](../backend/anp-ingestion.md#weekly-survey-reading-the-file)).
+Discovery queues the same content at most three times, and once more after a
+release that adds a name to the contract or changes the reader, so a held file of
+the last five weeks enters then without a command. For an older week,
+[queue the file](#queue-one-file).
 
 | Code | Meaning | What to do |
 |------|---------|------------|

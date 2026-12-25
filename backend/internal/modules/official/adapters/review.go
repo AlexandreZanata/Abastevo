@@ -221,6 +221,28 @@ func (im *Importer) NextAttempt(ctx context.Context, key domain.ImportKey, surve
 	return Attempt{Refused: true, Findings: findings}, nil
 }
 
+// RefusedBefore tells whether only older readers read the content of a file for a
+// survey week, and none of them published it.
+func (im *Importer) RefusedBefore(ctx context.Context, key domain.ImportKey, surveyStart, surveyEnd time.Time) (bool, error) {
+	runs, err := official.New(im.pool).SheetRuns(ctx, official.SheetRunsParams{
+		SourceChecksum: key.SourceChecksum, SurveyStart: pgDate(surveyStart), SurveyEnd: pgDate(surveyEnd),
+	})
+	if err != nil {
+		return false, err
+	}
+	refused := false
+	for _, run := range runs {
+		if !strings.HasPrefix(run.ParserVersion, weeklyParsers) {
+			continue
+		}
+		if run.Status == domain.RunCompleted || sameReader(run.ParserVersion, key.ParserVersion) {
+			return false, nil
+		}
+		refused = true
+	}
+	return refused, nil
+}
+
 // newBase tells whether a refusal was about an older week that is no longer the
 // one to compare with.
 func newBase(ctx context.Context, q *official.Queries, refusal evidence, surveyStart, surveyEnd time.Time, past bool) (pgtype.UUID, bool, error) {

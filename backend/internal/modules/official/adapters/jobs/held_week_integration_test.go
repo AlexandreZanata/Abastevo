@@ -305,14 +305,22 @@ func TestANewReaderLeavesPublishedWeeksAlone(t *testing.T) {
 	claim(odomain.NoticeNone)
 }
 
-// What an older reader refused is read once more by a new one.
+// What an older reader refused is read once more by a new one. A release that only
+// adds a name to the shared tables is a new reader too: the runbook sends a column
+// that ANP renamed there, and the held file has to enter then.
 func TestANewReaderReadsRefusedBytesAgain(t *testing.T) {
+	for name, older := range map[string]string{"another code": "anp-v2", "other tables": "anp-v3", "other tables, accepted": "anp-v3-00000000:accepted-01020304"} {
+		t.Run(name, func(t *testing.T) { readsAgainAfter(t, older) })
+	}
+}
+
+func readsAgainAfter(t *testing.T, reader string) {
 	pool := freshPool(t)
 	whole := weekWorkbook(t, pastWeek, cuiabaWeek(pastWeek))
 	h := newHeldImport(t, pool, pastWeek, whole)
 	importer := officialadapters.NewImporter(pool)
 	old, err := importer.BeginRun(t.Context(), odomain.ImportKey{
-		SourceURL: h.payload.SourceURL, SourceChecksum: h.payload.Checksum, ParserVersion: "anp-v2",
+		SourceURL: h.payload.SourceURL, SourceChecksum: h.payload.Checksum, ParserVersion: reader,
 	}, pastWeek, pastWeek.AddDate(0, 0, 6))
 	if err != nil {
 		t.Fatal(err)

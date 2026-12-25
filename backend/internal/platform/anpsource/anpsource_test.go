@@ -24,6 +24,18 @@ func TestTheEmbeddedTablesAreTheContract(t *testing.T) {
 	}
 }
 
+// Every table that decides how a file is read changes the edition.
+func TestTheEditionIsOfTheTables(t *testing.T) {
+	if Edition() != edition(layoutJSON, vocabularyJSON) || len(Edition()) != 8 {
+		t.Errorf("edition = %q", Edition())
+	}
+	other := bytes.Replace(layoutJSON, []byte("PRECO DE VENDA"), []byte("PRECO DO POSTO"), 1)
+	words := bytes.Replace(vocabularyJSON, []byte("GASOLINA C E30"), []byte("GASOLINA C E35"), 1)
+	if edition(other, vocabularyJSON) == Edition() || edition(layoutJSON, words) == Edition() {
+		t.Error("another name keeps the edition")
+	}
+}
+
 // A name that is not in its folded form is never found, and one name for two
 // things would depend on the order of a map.
 func TestEveryNameIsFoldedAndHasOneMeaning(t *testing.T) {

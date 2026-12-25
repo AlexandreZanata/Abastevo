@@ -17,7 +17,9 @@ import (
 	evidencejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/jobs"
 	evidenceapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
 	evidencedomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
+	officialadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
+	officialdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -173,6 +175,59 @@ func TestDeadImportGetsAnotherLife(t *testing.T) {
 		if live, all := discover(); live != wantLive || all != want {
 			t.Fatalf("discovery after life %d ended = %d live of %d, want %d of %d", life, live, all, wantLive, want)
 		}
+	}
+}
+
+// The lives of a refused file end within days, long before a release brings the
+// name that ANP changed. The new reader then has to see the file by itself, once
+// (B-BR-SOURCE-11).
+func TestARefusedImportIsQueuedForANewReader(t *testing.T) {
+	pool := freshNativeWorkerDB(t)
+	enqueue := enqueueOfficialImport(pool)
+	importer := officialadapters.NewImporter(pool)
+	start := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	for status, before := range map[string]int{"dead": officialImportLives, "done": 1} { // The first releases ended it as done.
+		t.Run(status, func(t *testing.T) {
+			payload := officialjobs.ImportPayload{
+				Version: 1, SourceURL: "https://source.example/" + status + ".xlsx", Checksum: "sha256:" + status,
+				SurveyStart: "2026-12-13", SurveyEnd: "2026-12-19",
+			}
+			refusedBy := func(reader string) {
+				t.Helper()
+				begun, err := importer.BeginRun(t.Context(), officialdomain.ImportKey{
+					SourceURL: payload.SourceURL, SourceChecksum: payload.Checksum, ParserVersion: reader,
+				}, start, start.AddDate(0, 0, 6))
+				if err != nil {
+					t.Fatal(err)
+				}
+				tally := officialdomain.QuarantineTally{Found: []officialdomain.Finding{{Code: officialdomain.HoldMissingColumn}}}
+				if end, err := importer.FinishRun(t.Context(), begun.RunID, begun.RevisionID, &tally); err != nil || end.Published {
+					t.Fatalf("finish = %+v, %v", end, err)
+				}
+			}
+			discover := func(want int) {
+				t.Helper()
+				if _, err := enqueue(t.Context(), payload, "anp-import:"+payload.Checksum); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := pool.Exec(t.Context(), "UPDATE job_queue SET status = $1 WHERE status = 'queued'", status); err != nil {
+					t.Fatal(err)
+				}
+				var all int
+				if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM job_queue WHERE payload->>'checksum' = $1", payload.Checksum).Scan(&all); err != nil || all != want {
+					t.Errorf("%d jobs, %v; want %d", all, err, want)
+				}
+			}
+			refusedBy("anp-v2")
+			for life := range before {
+				discover(life + 1)
+			}
+			discover(before + 1)
+			refusedBy(officialjobs.ParserVersion)
+			for range 3 {
+				discover(before + 1)
+			}
+		})
 	}
 }
 

@@ -4,7 +4,9 @@
 package anpsource
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -112,6 +114,19 @@ func inverse(names map[string][]string) map[string]string {
 		}
 	}
 	return out
+}
+
+// Edition changes with every change of the tables, so a release that only adds a
+// name counts as another reader of the files.
+func Edition() string { return edition(layoutJSON, vocabularyJSON) }
+
+func edition(tables ...[]byte) string {
+	hash := sha256.New()
+	for _, table := range tables {
+		sum := sha256.Sum256(table)
+		hash.Write(sum[:])
+	}
+	return hex.EncodeToString(hash.Sum(nil)[:4])
 }
 
 // HeaderScanRows is how far from the top the header may be.

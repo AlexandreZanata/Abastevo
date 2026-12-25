@@ -23,9 +23,10 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
-// ParserVersion versions the parse-normalize pipeline: same bytes under a
-// new version reprocess traceably instead of no-op.
-const ParserVersion = "anp-v3"
+// ParserVersion names the reader of the survey: its code, which has to get another
+// number when it reads or judges a file in another way, and the edition of the
+// shared tables. Refused bytes are read again by a reader with another name.
+var ParserVersion = "anp-v3-" + anpsource.Edition()
 
 // Import fetches one discovered file and publishes it through the existing
 // pipeline: fetch, parse, kernel normalization, station resolution, staged
