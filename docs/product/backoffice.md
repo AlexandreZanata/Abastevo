@@ -99,8 +99,9 @@ only.
   competing.
 - **BO-31** Documents need `claims.documents`. Each opening is audited before
   the first byte is sent. The answer is `application/pdf`, `no-store`,
-  sandboxed and never a storage address. An expired document answers `404`. A repeated
-  idempotency key shows no document: one key opens one document once.
+  sandboxed and never a storage address. An expired document answers `404`, also
+  when it ends while the storage is read. A repeated idempotency key shows no
+  document: one key opens one document once.
 - **BO-32** The bytes are checked against the stored SHA-256 before they are
   shown; a difference is `503`.
 - **BO-33** Approval states what was checked (identity, authority and CNPJ),
