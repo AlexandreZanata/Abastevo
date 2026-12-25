@@ -725,11 +725,9 @@ def start_factor(page, key):
 
 
 def confirm_factor(page, phone):
-    code = phone.code()
-    page.locator("#security-code").fill(code)
+    page.locator("#security-code").fill(phone.code())
     page.get_by_role("button", name="Confirmar", exact=True).click()
     expect(page.locator("#security-status")).to_contain_text("Ativada")
-    return code
 
 
 def reset_factor(dsn):
@@ -767,7 +765,7 @@ def factor(origin, dsn, key):
         phone, recovery = start_factor(owner, key)
         assert state() == [(False,)], "the recovery codes come before the activation"
         viewports(owner, "security-start")
-        used = confirm_factor(owner, phone)
+        confirm_factor(owner, phone)
         assert state() == [(True,)]
         expect(owner.locator("#security-codes")).to_be_visible()
         expect(owner.locator("#security-secret")).to_be_hidden()
@@ -786,17 +784,18 @@ def factor(origin, dsn, key):
         expect(owner.locator("#login-error")).to_contain_text("Informe o código")
         viewports(owner, "login-code")
         right = phone.code()
-        for refused in (used, "%06d" % ((int(right) + 1) % 1_000_000)):
-            send_code(owner, refused)
-            expect(owner.locator("#login-error")).to_contain_text("Código recusado")
-            expect(owner.locator("#login-code")).to_have_value("")
+        send_code(owner, "%06d" % ((int(right) + 1) % 1_000_000))
+        expect(owner.locator("#login-error")).to_contain_text("Código recusado")
+        expect(owner.locator("#login-code")).to_have_value("")
         send_code(owner, right[:3] + " " + right[3:])
         expect(owner.locator("#view-overview")).to_be_visible()
         assert owner.locator("#admin-key").input_value() == ""
-        print("PASS: the login asks for the code, refuses a used and a wrong one, and takes the next one")
-
         owner.locator("#logout-button").click()
         send_key(owner, admin, key)
+        send_code(owner, right)
+        expect(owner.locator("#login-error")).to_contain_text("Código recusado")
+        print("PASS: the login asks for the code, refuses a wrong one, and takes the right one once")
+
         send_code(owner, recovery[0])
         expect(owner.locator("#view-overview")).to_be_visible()
         send_key(other, admin, key)
