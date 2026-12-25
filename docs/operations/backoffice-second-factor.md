@@ -69,6 +69,26 @@ whoever was logged in with the key alone is out.
   the panel writes `.required` too, so look for an address or a time that is not
   yours. A wrong key typed at **Começar** is `admin.login.failed`.
 
+### Right codes are refused
+
+Waiting for the next code does not help in these two cases.
+
+- **A wrong clock.** A code is good for one step (30 seconds) before and after
+  the time of the server. Set the phone to automatic time, and run `timedatectl`
+  on the primary server: it must say `System clock synchronized: yes`. An unused
+  recovery code logs in with any clock, also during a block, and ends the block.
+  If the server clock was ahead, the refusals have times in the future: after
+  the correction the block lasts longer than 15 minutes, by the same difference.
+  Then use a recovery code, or section 3.
+- **A restored backup.** The enrolments are those of the backup. Whoever
+  enrolled again since then has a new phone and new recovery codes that are
+  refused, while the old ones work, also a recovery code used in the meantime.
+  Whoever turned the factor off is asked for a code again. Before the traffic
+  opens, reset each person whose enrolment changed since the backup (section 3);
+  they enrol again. The audit of that time is lost too, so ask the team. If this
+  has to wait, take the server key away first (section 4) and put it back after
+  the last reset: until then the key alone logs in.
+
 ### A leaked key, or an enrolment that nobody recognises
 
 `.refused` rows, or `.required` from an unknown address, mean that someone has

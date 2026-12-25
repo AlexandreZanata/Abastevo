@@ -51,7 +51,11 @@ its live copy instead: it lacks moments, a backup lacks up to a day.
 6. Rebuild projections that depend on unlinked rows (community
    consensus jobs drain through the worker; verify current-price
    reads before opening traffic).
-7. Smoke the release endpoints, then reopen traffic.
+7. With the backoffice second factor on, reset the people whose enrolment
+   changed since the backup
+   ([a restored backup](backoffice-second-factor.md#right-codes-are-refused)):
+   their present codes are refused.
+8. Smoke the release endpoints, then reopen traffic.
 
 ## Sources for a new host
 

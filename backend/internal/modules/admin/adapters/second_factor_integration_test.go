@@ -306,6 +306,31 @@ func TestSecondFactorLimitsRefusedCodes(t *testing.T) {
 	}
 }
 
+// B-BR-BO-65: refusals of a server clock that was ahead have future times, so
+// the block outlasts the window after the correction. The runbook sends the
+// person to a recovery code.
+func TestSecondFactorRecoveryAfterAWrongServerClock(t *testing.T) {
+	h := newFactor(t)
+	secret, codes := h.enrol(h.owner)
+	right := h.code(secret)
+	h.later(time.Hour)
+	for range domain.SecondFactorFailureLimit {
+		if _, ok, err := h.check("", right); ok || err != nil {
+			t.Fatalf("clock ahead: ok=%v err=%v", ok, err)
+		}
+	}
+	h.later(domain.SecondFactorWindow - time.Hour)
+	var limited *domain.RateLimitedError
+	if _, ok, err := h.check("", h.code(secret)); ok || !errors.As(err, &limited) || limited.RetryAfter != time.Hour {
+		t.Fatalf("clock corrected, one window later: ok=%v err=%v", ok, err)
+	}
+	for _, code := range []string{codes[0], h.code(secret)} {
+		if _, ok, err := h.check("", code); !ok || err != nil {
+			t.Fatalf("the way back: ok=%v err=%v", ok, err)
+		}
+	}
+}
+
 // A pending enrolment keeps its count when it starts again.
 func TestSecondFactorRestartKeepsTheCount(t *testing.T) {
 	h := newFactor(t)
