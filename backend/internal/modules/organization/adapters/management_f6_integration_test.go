@@ -714,3 +714,51 @@ func TestMaintenanceRefusesUnknownReferences(t *testing.T) {
 		x.ask(t, x.owner, orders, advanceCommand(t, 2, removal(own["component"])), 200, "")
 	})
 }
+
+// B-BR-EMP-572: whoever records the stock measures, receives and dispenses.
+// The balance of a tank is corrected only by who manages the tanks.
+func TestStockCorrectionNeedsTankManagement(t *testing.T) {
+	x := payableHTTP(t)
+	person := func(role string) matrixPerson {
+		t.Helper()
+		p := matrixNewPerson(t, x.deviceFixtureState, x.router)
+		matrixAssign(t, x.deviceFixtureState, p, role, "ORG", "ACTIVE")
+		return p
+	}
+	operations := person("OPERATIONS_STAFF")
+	tank := x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": "Synthetic tank", "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000}), 200, "")["tank"].(map[string]any)["id"].(string)
+	record := func(t *testing.T, who matrixPerson, fields map[string]any, status int, code, permission string) {
+		t.Helper()
+		body := advanceCommand(t, 0, fields)
+		body["tank_id"], body["product"] = tank, "DIESEL_S10"
+		matrixCall(t, x.deviceFixtureState, x.router, who, x.base+"/stock/movements/record", body, status, code, permission, nil)
+	}
+	balance := func() string {
+		return x.value(t, `SELECT concat_ws(' ',quantity_milli,value_centavos,revision,(SELECT count(*) FROM org_fuel_tank_movements WHERE org_id=$1),(SELECT count(*) FROM org_fuel_tank_reconciliations WHERE org_id=$1)) FROM org_fuel_tanks WHERE org_id=$1 AND id=$2`, tank)
+	}
+	measured := func(quantity int, apply bool) map[string]any {
+		return map[string]any{"kind": "RECONCILE", "measured_milli": quantity, "apply_adjustment": apply, "reason": "Synthetic measurement"}
+	}
+	corrected := map[string]any{"kind": "ADJUST", "delta_milli": -1000, "reason": "Synthetic correction"}
+
+	record(t, operations, map[string]any{"kind": "RECEIPT", "quantity_milli": 100000, "amount_centavos": 60000}, 200, "", "")
+	record(t, operations, map[string]any{"kind": "DISPENSE", "quantity_milli": 1000, "asset_id": x.vehicle.AssetID, "fill": "FULL"}, 200, "", "")
+	record(t, operations, measured(98000, false), 200, "", "")
+	before := balance()
+	if before != "99000 59400 3 2 1" {
+		t.Fatal("recorded stock", before)
+	}
+	for name, fields := range map[string]map[string]any{"correction": corrected, "measurement that corrects": measured(98000, true), "measurement without a difference": measured(99000, true)} {
+		t.Run(name, func(t *testing.T) { record(t, operations, fields, 403, "FORBIDDEN", "stock.tank.manage") })
+	}
+	if after := balance(); after != before {
+		t.Fatal("a refused correction changed the stock", before, after)
+	}
+	for _, who := range []matrixPerson{x.owner, person("ADMIN"), person("FLEET_MANAGER")} {
+		record(t, who, corrected, 200, "", "")
+		record(t, who, measured(98000, true), 200, "", "")
+	}
+	if after := balance(); !strings.HasPrefix(after, "98000 ") {
+		t.Fatal("corrected stock", after)
+	}
+}

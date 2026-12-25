@@ -142,6 +142,10 @@ func strictObject[T any](raw []byte, target *T) error {
 }
 
 func mappedError(err error) error {
+	var denied *permissions.PermissionDenial
+	if errors.As(err, &denied) {
+		return orgapi.MissingPermission(string(denied.Permission()))
+	}
 	if code, ok := orgapi.Registered(err); ok {
 		return code
 	}

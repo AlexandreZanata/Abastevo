@@ -35985,7 +35985,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseStockMovementsRecord
       summary: Record internal fuel receipt, dispense, transfer, adjustment, or reconciliation
-      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing. The document of a receipt is a document of the organization.
+      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing. The document of a receipt is a document of the organization. ADJUST and a RECONCILE that applies its adjustment correct the balance and also need stock.tank.manage; the refusal names it.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

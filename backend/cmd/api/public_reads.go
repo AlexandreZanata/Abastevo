@@ -97,6 +97,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
 		// Five recordings of one message are a hundred parts.
 		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
+		// The integrations of several companies can share one address.
+		"datasets": readlimit.NewBurst(10, 100, client, datasetRequest, now),
 	} {
 		if refused != nil {
 			limiter.Refused = func() { refused(kind) }
@@ -126,6 +128,12 @@ func unprovenAccountRequest(r *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// datasetRequest selects the calls that the integrations of the companies make
+// to the data interface.
+func datasetRequest(r *http.Request) bool {
+	return r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/data/orgs/")
 }
 
 // helpdeskTransfer selects the requests that carry or read the bytes of an

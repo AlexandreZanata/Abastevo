@@ -213,6 +213,13 @@ func (s *Store) RecordMovement(ctx context.Context, scope kernel.OrgScope, actor
 		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.MovementPolicy(true), false); err != nil {
 			return err
 		}
+		// Whoever records the stock does not correct it: a change of the
+		// balance also needs the management of the tanks.
+		if in.Kind == "ADJUST" || in.Kind == "RECONCILE" && in.ApplyAdjustment {
+			if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.TankPolicy(false), false); err != nil {
+				return err
+			}
+		}
 		if raw, hit, err := commandCheck(ctx, tx, org, "stock.movement.record", in.OperationID, reqHash); err != nil {
 			return err
 		} else if hit {
