@@ -1,4 +1,4 @@
--- 000430: optional one-time code of the backoffice (B-BR-BO-40..48). One row
+-- 000490: optional one-time code of the backoffice (B-BR-BO-40..48). One row
 -- per person who started an enrolment; no member means the owner. The secret is
 -- sealed with a key that only the server configuration holds, and recovery
 -- codes are stored only as SHA-256 of 80 random bits. Additive: nothing reads
