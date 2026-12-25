@@ -116,6 +116,52 @@ func TestPlayLicenseTestAccountFileFailClosed(t *testing.T) {
 	}
 }
 
+// B-BR-STORE-16: in production the App Store sandbox serves only a readable list
+// of accounts. Without one the review switch does nothing, and real purchases
+// keep working.
+func TestAppStoreSandboxFallbackNeedsListedAccounts(t *testing.T) {
+	const first = "77777777-7777-4777-8777-777777777777"
+	const second = "abcdefab-cdef-4abc-8def-abcdefabcdef"
+	for _, tc := range []struct {
+		name, path, content string
+		listed              int
+	}{
+		{name: "unset"},
+		{name: "unreadable", path: "/run/secrets/missing"},
+		{name: "empty", path: "/run/secrets/review", content: " \r\n"},
+		{name: "mixed valid and malformed", path: "/run/secrets/review", content: first + "\ninvalid\n"},
+		{name: "noncanonical UUID", path: "/run/secrets/review", content: strings.ToUpper(second)},
+		{name: "valid", path: "/run/secrets/review", content: first + "\r\n\n" + second + "\r\n", listed: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			withSecretFiles(t, map[string]string{"/run/secrets/play.json": `{}`, "/run/secrets/appstore.p8": "key", "/run/secrets/review": tc.content})
+			values := completeStoreEnv()
+			values[keyAppStoreSandbox] = "true"
+			values[keyAppStoreTestAccounts] = tc.path
+			cfg := loadStoreBilling(storeEnv(values))
+			if !cfg.AppStore.Configured || !cfg.Play.Configured {
+				t.Fatal("the review list affected real purchases")
+			}
+			issues := 1
+			if tc.listed > 0 {
+				issues = 0
+			}
+			if cfg.AppStore.SandboxFallback != (tc.listed > 0) || len(cfg.AppStore.TestAccounts) != tc.listed || len(cfg.Issues) != issues {
+				t.Fatalf("fallback=%v accounts=%d issues=%q", cfg.AppStore.SandboxFallback, len(cfg.AppStore.TestAccounts), cfg.Issues)
+			}
+			logged := cfg.logValue().String() + strings.Join(cfg.Issues, "\n")
+			if strings.Contains(logged, first) || strings.Contains(logged, second) {
+				t.Fatal("account IDs appeared in log output")
+			}
+			// The list alone opens nothing.
+			delete(values, keyAppStoreSandbox)
+			if cfg := loadStoreBilling(storeEnv(values)); cfg.AppStore.SandboxFallback || len(cfg.AppStore.TestAccounts) != 0 || len(cfg.Issues) != 0 {
+				t.Fatalf("switch off: %+v", cfg.Issues)
+			}
+		})
+	}
+}
+
 func TestStoreBillingPartialConfigurationStaysOff(t *testing.T) {
 	withSecretFiles(t, map[string]string{"/run/secrets/play.json": `{}`, "/run/secrets/appstore.p8": "key"})
 	cases := map[string]func(map[string]string){

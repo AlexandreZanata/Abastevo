@@ -29,7 +29,7 @@ func (s *Service) Acknowledge(ctx context.Context, digest string) error {
 	if err != nil {
 		return domain.ErrDenied
 	}
-	req := ProviderRequest{Token: token, ExpectedAccount: s.AccountBinding(row.AccountID), Environment: row.Environment, PackageName: row.PackageName}
+	req := s.providerRequest(row.AccountID, token)
 	ctx, cancel := context.WithTimeout(ctx, domain.ProviderTimeout)
 	defer cancel()
 	canonical, err := s.Provider.Verify(ctx, req)
