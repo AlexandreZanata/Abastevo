@@ -175,14 +175,17 @@ func (s *Service) ExportAccountBytes(ctx context.Context, accountID string) ([]b
 	return json.Marshal(env)
 }
 
-// EraseAccount tombstones one account's live feedback and rebuilds the
-// affected aggregates from live rows (F02/F07).
+// EraseAccount tombstones one account's live feedback, removes the text of
+// all its comments and rebuilds the affected aggregates from live rows
+// (F02/F07).
 //
 // Policy (frozen): suspension/deletion blocks new writes at the gate,
 // past rows stay counted/readable until this explicit erasure runs.
-// Erasure tombstones (history stays for audit, aggregates ignore it),
-// recomputes every touched rating key and vote tally from live rows,
-// and converges: a second run reports zero and rebuilds nothing new.
+// Erasure tombstones (history stays for audit, aggregates ignore it) and
+// leaves a comment as a deleted mark without text, also one that its
+// author deleted before. It recomputes every touched rating key and vote
+// tally from live rows, and converges: a second run reports zero and
+// rebuilds nothing new.
 // Votes cast by the account vanish from tallies; votes by others on
 // the account's comments stay (their denominator survives the author);
 // replies by others on erased comments stay readable.
@@ -229,12 +232,12 @@ func (s *Service) EraseAccount(ctx context.Context, accountID string) (EraseRepo
 		return EraseReport{}, err
 	}
 	for _, c := range comments {
-		if c.AccountID != accountID || !c.Live() {
+		if c.AccountID != accountID || c.Text == "" {
 			continue
 		}
-		if err := s.Comments.DeleteComment(ctx, c.ID, accountID, now); err != nil {
-			// A concurrent eraser may have tombstoned the same row
-			// between our list and delete: that converges, not fails.
+		if err := s.Comments.EraseComment(ctx, c.ID, accountID, now); err != nil {
+			// A concurrent eraser may have erased the same row between
+			// our list and this write: that converges, not fails.
 			if errors.Is(err, domain.ErrCommentNotFound) {
 				continue
 			}

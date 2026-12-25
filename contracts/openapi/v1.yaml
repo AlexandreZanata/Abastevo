@@ -5744,7 +5744,7 @@ paths:
           example: d6c74c23-63db-4c24-a2e5-408cb23bad27
       requestBody:
         required: true
-        description: Helpfulness vote bound to the immutable decision sequence; the voter derives from proof and must differ from the author. Never validates a price.
+        description: Helpfulness vote bound to the immutable decision sequence; the voter derives from proof and must differ from the author. Never validates a price. client_submission_id repeats the same live vote only; any other use of it is a conflict.
         content:
           application/json:
             schema:
@@ -10650,6 +10650,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings/remove:
     post:
       summary: Remove my station/fuel rating.
@@ -10705,6 +10707,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings/stats:
     get:
       summary: Read a station/fuel rating aggregate.
@@ -10783,6 +10787,7 @@ paths:
                   example: GASOLINE_ADDITIVED
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Preço bom ⛽
       responses:
         '201':
@@ -10804,6 +10809,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: List station/fuel comments.
       operationId: listComments
@@ -10830,7 +10837,7 @@ paths:
             example: GASOLINE_ADDITIVED
         - name: cursor
           in: query
-          description: Opaque page cursor from the previous response.
+          description: Signed page cursor of the same station and product; expires in 15 minutes.
           schema:
             type: string
         - name: limit
@@ -10908,6 +10915,7 @@ paths:
                   example: tok-access
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Concordo
       responses:
         '201':
@@ -10931,6 +10939,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: List replies of a comment.
       operationId: listReplies
@@ -10948,7 +10958,7 @@ paths:
             example: bbd138ce-e442-4f57-a874-3c05d2e16f52
         - name: cursor
           in: query
-          description: Opaque page cursor from the previous response.
+          description: Signed page cursor of the same parent comment; expires in 15 minutes.
           schema:
             type: string
         - name: limit
@@ -11050,6 +11060,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/votes/remove:
     post:
       summary: Remove my validity vote from a comment.
@@ -11106,6 +11118,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/tally:
     get:
       summary: Read a comment's exact vote tally.
@@ -11165,7 +11179,8 @@ paths:
         for triage. Reports never grant moderation power, carry no
         reporter identity into the case, and converge on already-open
         targets instead of flooding the queue. Report volume is quota
-        bounded.
+        bounded. A hidden comment answers 404, except to its author,
+        whose report contests the decision.
       parameters:
         - name: id
           in: path
@@ -11193,7 +11208,7 @@ paths:
                   example: tok-access
                 reason:
                   type: string
-                  description: Short review reason, at most 200 characters.
+                  description: Short review reason, at most 200 characters, without a NUL character.
                   example: spam
       responses:
         '202':
@@ -11221,6 +11236,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/edit:
     post:
       summary: Edit an owned comment.
@@ -11258,6 +11275,7 @@ paths:
                   example: tok-access
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Preço ótimo ⛽
                 expected_revision:
                   type: integer
@@ -11287,6 +11305,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/remove:
     post:
       summary: Delete an owned comment.
@@ -11345,6 +11365,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/revendas/catalog:
     get:
       tags: [revendas]

@@ -11,9 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const eraseComment = `-- name: EraseComment :execrows
+UPDATE feedback_comments SET text = '', deleted_at = COALESCE(deleted_at, $1)
+WHERE id = $2 AND account_id = $3 AND text <> ''
+`
+
+type EraseCommentParams struct {
+	Now       pgtype.Timestamptz `json:"now"`
+	ID        pgtype.UUID        `json:"id"`
+	AccountID pgtype.UUID        `json:"account_id"`
+}
+
+func (q *Queries) EraseComment(ctx context.Context, arg EraseCommentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseComment, arg.Now, arg.ID, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const hasPendingAccountErasure = `-- name: HasPendingAccountErasure :one
 SELECT EXISTS(SELECT 1 FROM feedback_ratings r WHERE r.account_id = $1 AND r.deleted_at IS NULL)
-OR EXISTS(SELECT 1 FROM feedback_comments c WHERE c.account_id = $1 AND c.deleted_at IS NULL)
+OR EXISTS(SELECT 1 FROM feedback_comments c WHERE c.account_id = $1 AND c.text <> '')
 OR EXISTS(SELECT 1 FROM feedback_votes v WHERE v.account_id = $1 AND v.deleted_at IS NULL) AS pending
 `
 
@@ -90,9 +109,10 @@ ORDER BY station_id, product, created_at, id
 
 // Owned by feedback. Account-footprint export and erasure (P14-T05B,
 // B-BR-F02/F07). Export lists one account's rows for the owner archive;
-// erasure tombstones live rows by account and lets the caller rebuild the
-// affected aggregates from live rows. History stays for audit (deleted_at),
-// aggregates read live rows only. No cross-account rows ever match.
+// erasure tombstones live rows by account, removes the text of its comments
+// and lets the caller rebuild the affected aggregates from live rows. History
+// stays for audit (deleted_at), aggregates read live rows only. No
+// cross-account rows ever match.
 func (q *Queries) ListRatingsByAccount(ctx context.Context, accountID pgtype.UUID) ([]FeedbackRating, error) {
 	rows, err := q.db.Query(ctx, listRatingsByAccount, accountID)
 	if err != nil {
@@ -158,7 +178,7 @@ func (q *Queries) ListVotesByAccount(ctx context.Context, accountID pgtype.UUID)
 }
 
 const pendingEraseComments = `-- name: PendingEraseComments :many
-SELECT id FROM feedback_comments WHERE account_id = $1 AND deleted_at IS NULL ORDER BY id LIMIT 32
+SELECT id FROM feedback_comments WHERE account_id = $1 AND text <> '' ORDER BY id LIMIT 32
 `
 
 func (q *Queries) PendingEraseComments(ctx context.Context, accountID pgtype.UUID) ([]pgtype.UUID, error) {
@@ -190,7 +210,9 @@ type PendingEraseRatingsRow struct {
 	Product   string      `json:"product"`
 }
 
-// Bounded erasure reads live rows only; export keeps its separate full history.
+// Bounded erasure reads what is left to erase; export keeps its separate full
+// history. A comment is left while it has text: a live one always has it, and
+// one that its author deleted before keeps it until the account is erased.
 func (q *Queries) PendingEraseRatings(ctx context.Context, accountID pgtype.UUID) ([]PendingEraseRatingsRow, error) {
 	rows, err := q.db.Query(ctx, pendingEraseRatings, accountID)
 	if err != nil {

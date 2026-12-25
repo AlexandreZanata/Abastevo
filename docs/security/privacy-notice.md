@@ -44,12 +44,12 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Sanitized evidence | Private review | Every copy 24 h from first receipt (P15); reviews never extend it | Restricted moderation via 60 s audited download, denied at the deadline even before cleanup | Sweeper; erasure purges immediately |
 | Perceptual hashes | Duplicate detection | 90 days, also after erasure | Restricted trust role | Sweeper |
 | Risk codes and bands of a price | Review of suspicious prices | Same as the observation | Restricted trust role | None of their own |
-| SHA-256 of a sent photo | Refuse the same file again; link the upload to its copy | No fixed period: upload session and output registry | Restricted trust role | None; after erasure the opaque ref beside it names nobody |
+| SHA-256 of a sent photo | Refuse the same file again, also after its copy was deleted; link the upload to its copy | No fixed period: upload session and output registry. The refusal lasts as long as the registry record | Restricted trust role | None; after erasure the opaque ref beside it names nobody |
 | Observation facts (product/price/condition/provenance) | Product history | 24 months initially, then anonymization review | Public (source-separated, no identities) | Unlinked on erasure; timed purge needs FK-consistent cascade design (metrics visible, enforcement follows) |
 | Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure; an unlinked confirmation supports no price any more |
 | Helpful/not helpful votes | Show how useful a contribution was | Same as observations | Own vote private; counts public | Withdrawn and unlinked per row on erasure, the counts rebuilt with it |
 | Trust verdicts | Reliability from reviewed outcomes | Current view rebuildable; decisions under review | Restricted operators | Current dropped, history unlinked on erasure; a block stays on the opaque ref of the unlinked prices, so they weigh nothing |
-| Moderation cases/actions | Accountability | 12 months initially | Restricted operators | Closed cases purge after 12 months with audit rows first |
+| Moderation cases/actions | Accountability | While open; 12 months after the closing, initially | Restricted operators | Daily retention removes a closed case together with its audit rows |
 | Upload sessions/intents | Quota, idempotency, verification | 24 h idle/stuck expiry | Owner status only | Sweeper; erasure expires immediately |
 | Challenges/nonces | Proof of possession, replay defense | Until expiry (5 min) | Server only | Retention sweeper (`privacy-retention-daily`) |
 | Idempotency windows | Safe mobile retries | 7 days | Server only | Retention sweeper |

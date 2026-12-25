@@ -82,7 +82,7 @@ func (s *Service) RemoveVote(ctx context.Context, accountID, commentID string) e
 	}
 	// No self-vote check here: removal is cleanup, and absent votes
 	// converge as a no-op success either way.
-	target, err := s.liveTarget(ctx, commentID)
+	target, err := s.publicTarget(ctx, commentID)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func (s *Service) RemoveVote(ctx context.Context, accountID, commentID string) e
 // Tally reads the exact per-revision count snapshot for display.
 // Zero votes surface through the null agreement, never 0%.
 func (s *Service) Tally(ctx context.Context, commentID string) (domain.VoteTally, error) {
-	target, err := s.liveTarget(ctx, strings.TrimSpace(commentID))
+	target, err := s.publicTarget(ctx, strings.TrimSpace(commentID))
 	if err != nil {
 		return domain.VoteTally{}, err
 	}
@@ -121,14 +121,14 @@ func (s *Service) voteStore() VoteStore {
 	return s.Votes
 }
 
-// voteTarget authorizes and resolves the live vote target: active
-// account, existing live comment, author excluded. Self-votes refuse
+// voteTarget authorizes and resolves the vote target: active
+// account, publicly readable comment, author excluded. Self-votes refuse
 // before any store mutation.
 func (s *Service) voteTarget(ctx context.Context, accountID, commentID string) (domain.StoredComment, error) {
 	if err := s.authorize(ctx, accountID); err != nil {
 		return domain.StoredComment{}, err
 	}
-	target, err := s.liveTarget(ctx, commentID)
+	target, err := s.publicTarget(ctx, commentID)
 	if err != nil {
 		return domain.StoredComment{}, err
 	}
@@ -136,6 +136,16 @@ func (s *Service) voteTarget(ctx context.Context, accountID, commentID string) (
 		return domain.StoredComment{}, domain.ErrSelfVote
 	}
 	return target, nil
+}
+
+// publicTarget resolves a comment that readers can see. A hidden comment
+// answers like a deleted one until a moderator restores it.
+func (s *Service) publicTarget(ctx context.Context, commentID string) (domain.StoredComment, error) {
+	target, err := s.liveTarget(ctx, commentID)
+	if err == nil && !target.VisibleToPublic() {
+		return domain.StoredComment{}, domain.ErrCommentNotFound
+	}
+	return target, err
 }
 
 func (s *Service) liveTarget(ctx context.Context, commentID string) (domain.StoredComment, error) {

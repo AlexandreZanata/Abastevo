@@ -11,7 +11,7 @@ periods.
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
 | `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
-| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
+| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo after the closing), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
 | `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
 
@@ -152,13 +152,27 @@ counts, timestamps and failure flags without account or address identifiers.
   after they arrive or as soon as the account is deleted (B-BR-BO-38). The
   record keeps the digest and the decision, never the bytes. A document that
   cannot be deleted fails the storage sweep.
-- Moderation closed cases: only `RESOLVED`/`REJECTED` older than 12
-  months; audit rows delete before their cases each batch; open and
-  triaged cases are never touched.
-- Driver photo reports leave with their closed case at the same 12 months.
+- Repeated photo (`evidence_final_outputs`): the registry keeps the SHA-256 of
+  each valid photo and the session that sent it first. The same bytes from another
+  session are refused while that record exists (B-BR-C03): after the 24 h of the
+  first copy, after the 90 d of the perceptual hash and after an account erasure.
+  No job deletes the record, so today the refusal has no end. Without the record
+  the bytes are accepted as a new photo.
+- Moderation closed cases: only `RESOLVED`/`REJECTED`, 12 months after the
+  closing, whatever the date of the opening. A closed case takes no further
+  action, so the instant of its last action is the closing; a closed case
+  without any recorded action counts from its opening. A case and its audit
+  rows go in one transaction, and a case in use waits for the next day; open
+  and triaged cases are never touched.
+- Driver photo reports leave with their closed case, at the same 12 months
+  after the closing.
   The digest of an image moderation removed stays until its account is
   deleted, so the same account cannot publish it again. Account deletion
   erases both the digests and the reports the account filed.
+- Station comments (`feedback_comments`): a comment that its author deletes
+  leaves public reads and keeps its text for moderation. The erasure of the
+  account removes the text of all its comments, and only the deleted mark stays
+  (B-BR-F07). The rule covers erasures from migration 000475 on.
 - Alert inbox items (`alert-inbox`): removed 30 days after they were created
   (B-BR-PR34), 500 per batch and at most 100 batches a day, also with alert
   evaluation off. A delivered community item whose amount still stands is kept

@@ -74,7 +74,7 @@ and the text, and nobody can change it.
 
 - Audit rows (`moderation_actions`) carry actor/action/reason only: no
   media, GPS, IPs or URLs (B-BR-011). Accountability retention per
-  SECURITY_PRIVACY (12 months initially).
+  SECURITY_PRIVACY (12 months from the closing of the case, initially).
 - Evidence downloads expire in 60 s; expired URLs are not retried, a new
   audited command mints a fresh one while the case stays actionable.
 - Export/erasure workflows (BUC-007) land in P07-T03…T05 and reuse this

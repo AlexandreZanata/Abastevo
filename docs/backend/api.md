@@ -95,7 +95,9 @@ device. `account.session-revoked` and `account.account-deleted` stay final.
 
 A failure no rule names (database, commit, provider) is 503 `account.unavailable`
 on every account route, and 503 on the private Revendas, Pauta and developer
-routes. 401 always means that the proof itself was refused, so a client may end
+routes. The station feedback routes answer 503 `feedback.unavailable`, and a
+helpfulness vote whose account could not be checked answers 503
+`community.unavailable`; both carry Retry-After. 401 always means that the proof itself was refused, so a client may end
 the session only on 401.
 
 The profile returns `account_id`, `public_name`, `name` (nullable),

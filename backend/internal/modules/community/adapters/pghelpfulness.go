@@ -88,10 +88,16 @@ func (s *HelpfulnessStore) castOnce(ctx context.Context, id, obs pgtype.UUID, re
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := community.New(tx)
 	// Lost-response retry: the same contributor+submission identity
-	// replays the committed vote instead of opening a second row.
+	// replays the committed vote instead of opening a second row. A key
+	// answers only for the live vote it recorded (B-BR-005): another
+	// target, revision or choice, or a removed vote, is a conflict.
 	if replay, err := q.GetHelpfulnessVoteBySubmission(ctx, community.GetHelpfulnessVoteBySubmissionParams{
 		ContributorRef: rec.ContributorRef, ClientSubmissionID: rec.ClientSubmissionID,
 	}); err == nil {
+		if replay.DeletedAt.Valid || replay.ObservationID != obs ||
+			replay.DecisionSequence != rec.DecisionSequence || replay.Choice != string(rec.Choice) {
+			return domain.StoredVote{}, false, false, application.ErrConflict
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return domain.StoredVote{}, false, false, err
 		}

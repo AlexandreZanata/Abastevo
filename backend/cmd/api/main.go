@@ -766,6 +766,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return nil
 		},
 		StationExists: func(ctx context.Context, stationID string) (bool, error) {
+			if !contributordomain.ValidUUID(strings.ToLower(stationID)) {
+				return false, nil
+			}
 			_, err := stations.Detail(ctx, stationID)
 			if err == nil {
 				return true, nil
@@ -829,19 +832,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	)
 
 	feedbackhttp.Handler{
-		Service: feedbackService,
-		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
-			id, err := accountService.ValidateAccess(ctx, familyID, accessToken)
-			if err != nil {
-				switch accountdomain.VerdictCode(err) {
-				case "account-suspended", "account-deleted":
-					return "", feedbackdomain.ErrAuthorForbidden
-				default:
-					return "", feedbackdomain.ErrSessionInvalid
-				}
-			}
-			return id, nil
-		},
+		Service: feedbackService, Secrets: cfg.CursorSecret,
+		Sessions: feedbackSession(accountService.ValidateAccess),
 	}.RegisterRoutes(router)
 	// Private station intake (P27-T01). Only this composition root wires
 	// modules together: the intake handler gets session validation as a

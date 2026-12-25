@@ -26,7 +26,8 @@ account-footprint export/erasure (P14-T05B). Device evidence stays deferred to r
    or `ops feedback show --comment <id> --case <id>` (RESOLVE).
    The command refuses unless the case is OPEN/IN_REVIEW and
    targets the comment as COMMENT. Author tombstones win over
-   later un-hides (deletion is terminal for display).
+   later un-hides (deletion is terminal for display): a deleted or
+   unknown comment is refused as not found and nothing changes.
 
 ## User reports and blocks (B-BR-SAFE-01…09)
 
@@ -98,13 +99,24 @@ answers are cached for 60 seconds.
 
 - `visible`: default, reads normally.
 - `flagged`: under review, reads normally.
-- `hidden`: vanishes from public reads and views; stays for
-  audit and for the author's own history queries.
+- `hidden`: vanishes from public reads and views, with its replies
+  and vote tally; stays for audit and for the author's own history
+  queries. It takes no vote, report, reply or edit: those answer 404
+  like a deleted comment, so the moderated text is preserved. The
+  author can still delete it, or contest the decision with a report
+  of it. A restored comment works again.
 - Author `deleted_at` tombstone: invisible everywhere, takes
   precedence over any visibility move.
 - Suspended/deleted accounts cannot write (403/410 at every
   write path); past ratings and comments stay counted and
   readable until moderated or erased.
+
+## Retention of closed cases
+
+A closed case stays 12 months after the decision that closed it, also when it
+was opened long before. The daily `moderation-closed` purge then removes it with
+its audit rows. Open and triaged cases have no limit. The rule and its fallback
+are in [retention](../security/retention.md#per-category-behavior).
 
 ## Abuse limits
 
@@ -118,14 +130,20 @@ answers are cached for 60 seconds.
   reporter identity, so the queue and the flag survive.
 - Appeal route: a new reviewed case or fact (moderation
   NextStatus never reopens closed cases); reporters and authors
-  re-report or contact support instead of editing history.
+  re-report or contact support instead of editing history. The report
+  of its author is the only way to open a new case for a hidden
+  comment; `ops feedback show` then restores it on that case.
 
 ## Account-footprint export and erasure
 
 Policy (frozen): suspension/deletion blocks new writes at the gate;
 past rows stay counted/readable until this explicit erasure runs.
-Erasure tombstones (history stays for audit, aggregates ignore it)
-and rebuilds every touched rating key and vote tally from live rows.
+Erasure tombstones (history stays for audit, aggregates ignore it),
+removes the text of every comment of the account, also of the ones
+that the author deleted before, and rebuilds every touched rating key
+and vote tally from live rows. A comment without text stays as a
+deleted mark. The rule covers erasures from migration 000475 on; an
+earlier one is not run again.
 Votes by the erased account vanish; votes by others on the erased
 comments stay; replies by others on erased comments stay readable.
 
