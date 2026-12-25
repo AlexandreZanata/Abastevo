@@ -215,7 +215,7 @@ Expenses use BR-REV states plus void, preserving revisions. Approval steps use p
 
 ## 7. Roles and permissions
 
-Use the fixed [permission matrix](../permissions.md). Expense read, record, review, allocation, budget management and financial settlement are separate powers. Scope is resolved at the server. A finance role does not remove self-approval or fresh-auth requirements. Auditor read never implies writes or full export.
+Use the fixed [permission matrix](../permissions.md). Expense read, record, review, allocation, budget management and financial settlement are separate powers. Scope is resolved at the server. A finance role does not remove self-approval or fresh-auth requirements. The auditor reads the audit trail and no expense (B-BR-EMP-865).
 
 ## 8. Offline, concurrency, idempotency and corrections
 

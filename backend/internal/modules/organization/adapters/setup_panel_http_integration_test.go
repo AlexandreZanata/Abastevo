@@ -144,7 +144,7 @@ func TestSetupPanelOrdinaryComposedHTTPRecoveryAndNamedMembers(t *testing.T) {
 	reader := other
 	reader.member = substitute
 	reader.employee = employee
-	matrixAssign(t, owned, reader, "AUDITOR", "ORG", "ACTIVE")
+	matrixAssign(t, owned, reader, "APPROVER", "ORG", "ACTIVE")
 	readOnly := matrixCall(t, fx, router, reader, base+"/settings/read", map[string]any{}, 200, "", "", nil)
 	if len(readOnly["context"].(map[string]any)["permissions"].([]any)) != 1 {
 		t.Fatal("read-only member received write hints")

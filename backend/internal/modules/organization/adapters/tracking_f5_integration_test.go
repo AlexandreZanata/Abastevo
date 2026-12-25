@@ -39,12 +39,14 @@ func TestF5LivePositionFreshnessExpiryAndAuditVAL16(t *testing.T) {
 	supervisor := loginRole("SUPERVISOR", "UNIT", x.unit)
 	auditor := loginRole("AUDITOR", "ORG", org)
 
-	// AUDITOR cannot read live location on single trip or live list, but can replay recorded track.
+	// AUDITOR reads neither the live location nor a recorded track; the
+	// supervisor of the unit replays it.
 	matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/trips/"+x.trip+"/location/live/read", map[string]any{}, 403, "FORBIDDEN", "gps.location.read_live", nil)
 	matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/tracking/live/list", map[string]any{}, 403, "FORBIDDEN", "gps.location.read_live", nil)
-	replay := matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/trips/"+x.trip+"/track/replay", map[string]any{}, 200, "", "", nil)
+	matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/trips/"+x.trip+"/track/replay", map[string]any{}, 403, "FORBIDDEN", "gps.track.read", nil)
+	replay := matrixCall(t, fx, router, supervisor, "/v1/orgs/"+org+"/trips/"+x.trip+"/track/replay", map[string]any{}, 200, "", "", nil)
 	if replay["trip_id"] != x.trip || replay["raw_expired"] != false {
-		t.Fatal("auditor track replay failed", replay)
+		t.Fatal("supervisor track replay failed", replay)
 	}
 
 	// DRIVER reads own trip live position, refused on another driver's trip.

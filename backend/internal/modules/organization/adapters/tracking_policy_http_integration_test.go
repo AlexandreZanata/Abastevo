@@ -129,8 +129,8 @@ func TestTrackingPolicyChangeAndReadThroughComposedCompanyHTTP(t *testing.T) {
 		return p
 	}
 	owner, admin := person("OWNER", "ORG"), person("ADMIN", "ORG")
-	readers := []matrixPerson{owner, admin, person("FLEET_MANAGER", "ORG"), person("SUPERVISOR", "ORG"), person("FINANCE", "ORG"), person("APPROVER", "ORG"), person("AUDITOR", "ORG")}
-	driver, unitSupervisor := person("DRIVER", "SELF"), person("SUPERVISOR", "UNIT")
+	readers := []matrixPerson{owner, admin, person("FLEET_MANAGER", "ORG"), person("SUPERVISOR", "ORG"), person("FINANCE", "ORG"), person("APPROVER", "ORG")}
+	driver, unitSupervisor, auditor := person("DRIVER", "SELF"), person("SUPERVISOR", "UNIT"), person("AUDITOR", "ORG")
 
 	// Nothing recorded: OFF at revision 0, and the real intake refuses tracking.
 	for _, reader := range readers {
@@ -146,7 +146,9 @@ func TestTrackingPolicyChangeAndReadThroughComposedCompanyHTTP(t *testing.T) {
 			t.Fatal("empty policy read", status, v)
 		}
 	}
-	matrixCall(t, fx, router, driver, read, map[string]any{}, 403, "FORBIDDEN", "org.settings.read", nil)
+	for _, refused := range []matrixPerson{driver, auditor} {
+		matrixCall(t, fx, router, refused, read, map[string]any{}, 403, "FORBIDDEN", "org.settings.read", nil)
+	}
 	refusedStart := x.driverOp(t, d, trackingapp.StartOperationType, onboardingID(t), x.at(1), "PRECISE", nil)
 	ack, err := x.process(t, d, refusedStart)
 	x.rejected(t, refusedStart, ack, err, "FORBIDDEN")
@@ -155,7 +157,7 @@ func TestTrackingPolicyChangeAndReadThroughComposedCompanyHTTP(t *testing.T) {
 	inForce := now.Add(-time.Hour).Format(time.RFC3339Nano)
 	future := now.Add(time.Hour).Format(time.RFC3339Nano)
 	// Every other role, a unit-scoped grant, the auditor and the driver change nothing.
-	for _, other := range append(readers[2:], driver, unitSupervisor) {
+	for _, other := range append(readers[2:], driver, unitSupervisor, auditor) {
 		matrixCall(t, fx, router, other, change, policyBody(onboardingID(t), nil, "EXPECTED", "notice-2026.11", inForce), 403, "FORBIDDEN", "org.settings.manage", nil)
 	}
 	// The notice rule and the frozen field codes.
@@ -224,8 +226,8 @@ func TestTrackingPolicyChangeAndReadThroughComposedCompanyHTTP(t *testing.T) {
 	if status, v := policyCall(t, x, router, owner, change, policyBody(op, nil, "OPTIONAL", "notice-2026.11", inForce)); status != 409 || v["error"].(map[string]any)["code"] != "OPERATION_ID_REUSED" {
 		t.Fatal("reused operation", status, v)
 	}
-	matrixCall(t, fx, router, readers[6], change, body, 403, "FORBIDDEN", "org.settings.manage", nil)
-	for _, reader := range []matrixPerson{readers[6], readers[2]} {
+	matrixCall(t, fx, router, readers[5], change, body, 403, "FORBIDDEN", "org.settings.manage", nil)
+	for _, reader := range []matrixPerson{readers[5], readers[2]} {
 		if status, v := policyCall(t, x, router, reader, read, map[string]any{}); status != 200 || v["revision"] != float64(1) || v["policy"] != "EXPECTED" ||
 			v["effective_at"] != first["effective_at"] || v["in_force"].(map[string]any)["policy"] != "EXPECTED" || v["in_force"].(map[string]any)["revision"] != float64(1) {
 			t.Fatal("read after the change", status, v)

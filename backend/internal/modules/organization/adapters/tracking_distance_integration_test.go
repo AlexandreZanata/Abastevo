@@ -154,7 +154,7 @@ func TestTripDistancesComposeTheMeterAndTheTrackUnderTheTrackGrant(t *testing.T)
 		matrixAssign(t, fx, p, role, "ORG", "ACTIVE")
 		return p
 	}
-	owner, finance, auditor := person("OWNER"), person("FINANCE"), person("AUDITOR")
+	owner, finance, manager, auditor := person("OWNER"), person("FINANCE"), person("FLEET_MANAGER"), person("AUDITOR")
 	read := func(p matrixPerson) trackingapp.DistanceView {
 		t.Helper()
 		v, err := readDistances(t.Context(), store, x.scope, p, x.trip)
@@ -229,11 +229,17 @@ func TestTripDistancesComposeTheMeterAndTheTrackUnderTheTrackGrant(t *testing.T)
 		}
 		accesses(finance, 0, 0)
 	})
-	t.Run("auditor-recorded-track-grant-is-recorded", func(t *testing.T) {
-		if v := read(auditor); v.GPS.Source.Status != domain.SourceOK || v.GPS.Source.Metres != gps {
-			t.Fatalf("auditor GPS %+v", v.GPS.Source)
+	t.Run("each-reader-of-the-track-is-recorded", func(t *testing.T) {
+		if v := read(manager); v.GPS.Source.Status != domain.SourceOK || v.GPS.Source.Metres != gps {
+			t.Fatalf("manager GPS %+v", v.GPS.Source)
 		}
-		accesses(auditor, 1, 1)
+		accesses(manager, 1, 1)
+	})
+	t.Run("the-auditor-gets-no-gps", func(t *testing.T) {
+		if v := read(auditor); v.GPS.Source != (domain.DistanceSource{Kind: domain.KindGPS, Status: domain.SourceWithheld}) || v.GPS.SessionID != "" || v.GPS.ProcessedAt != nil {
+			t.Fatalf("auditor GPS %+v", v.GPS)
+		}
+		accesses(auditor, 0, 0)
 	})
 	t.Run("a-reading-correction-raises-the-signal", func(t *testing.T) {
 		before := read(owner)

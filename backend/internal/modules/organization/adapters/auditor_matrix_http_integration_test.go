@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,7 +40,7 @@ import (
 )
 
 // syntheticPlanRows is a second test-only kind whose data permission
-// (subs.plan.read) AUDITOR does not hold while FINANCE does (EMP-AUTH-011).
+// (subs.plan.read) FLEET_MANAGER does not hold while FINANCE does (EMP-AUTH-011).
 type syntheticPlanRows struct{ syntheticExportRows }
 
 func (syntheticPlanRows) Kind() string                           { return "test.synthetic_plan_rows" }
@@ -227,79 +228,37 @@ func auditorRoutes(t *testing.T) []auditorRoute {
 	return routes
 }
 
-var auditorTemplateParam = regexp.MustCompile(`\{[a-z_]+\}`)
+var (
+	auditorTemplateParam = regexp.MustCompile(`\{[a-z_]+\}`)
+	auditorCode          = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.]{0,63}$`)
+)
 
 // auditorPositiveRoutes is the independent literal of the routes the
-// documented AUDITOR column grants at this head (B-BR-EMP-247).
+// documented AUDITOR column grants at this head (B-BR-EMP-865): the audit trail
+// and the personal answer to an ownership transfer.
 var auditorPositiveRoutes = []string{
-	"/v1/orgs/{org_id}/advances/mine/list",
 	"/v1/orgs/{org_id}/audit/events/list",
-	"/v1/orgs/{org_id}/checklists/assets/{asset_id}/applicable",
-	"/v1/orgs/{org_id}/checklists/assets/{asset_id}/runs/{run_id}/read",
-	"/v1/orgs/{org_id}/documents/{document_id}/content/access",
-	"/v1/orgs/{org_id}/documents/{document_id}/content/read",
-	"/v1/orgs/{org_id}/employees/list",
-	"/v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read",
-	"/v1/orgs/{org_id}/employees/{employee_id}/read",
-	"/v1/orgs/{org_id}/expenses/mine/list",
-	"/v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
-	"/v1/orgs/{org_id}/fleet/assets/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/availability/read",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/blocks/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/cost-centre-allocations/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/lifecycle/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/{meter_id}/latest",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/{meter_id}/readings/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/read",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list",
-	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list",
-	"/v1/orgs/{org_id}/fleet/assignments/mine/list",
-	"/v1/orgs/{org_id}/fleet/suppliers/names/list",
-	"/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read",
-	"/v1/orgs/{org_id}/intelligence/consumption/read",
-	"/v1/orgs/{org_id}/intelligence/findings/list",
-	"/v1/orgs/{org_id}/intelligence/kpis/overview",
 	"/v1/orgs/{org_id}/ownership-transfer/accept",
 	"/v1/orgs/{org_id}/ownership-transfer/cancel",
 	"/v1/orgs/{org_id}/ownership-transfer/read",
-	"/v1/orgs/{org_id}/reimbursements/mine/list",
-	"/v1/orgs/{org_id}/reports/exports/list",
-	"/v1/orgs/{org_id}/reports/exports/request",
-	"/v1/orgs/{org_id}/reports/exports/{export_id}/access",
-	"/v1/orgs/{org_id}/reports/exports/{export_id}/content",
-	"/v1/orgs/{org_id}/reports/exports/{export_id}/read",
-	"/v1/orgs/{org_id}/reports/schedules/list",
-	"/v1/orgs/{org_id}/reports/schedules/save",
-	"/v1/orgs/{org_id}/settings/history",
-	"/v1/orgs/{org_id}/settings/places/list",
-	"/v1/orgs/{org_id}/settings/read",
-	"/v1/orgs/{org_id}/settings/revision/read",
-	"/v1/orgs/{org_id}/tracking/policy/read",
-	"/v1/orgs/{org_id}/trips/list",
-	"/v1/orgs/{org_id}/trips/{trip_id}/read",
-	"/v1/orgs/{org_id}/trips/{trip_id}/track/read",
-	"/v1/orgs/{org_id}/trips/{trip_id}/track/replay",
 }
 
-// The only positive AUDITOR write routes: the export request (an audited
-// read-derived job), its recurring form, the report schedule (B-BR-EMP-858,
-// EDR-453), and the personal ownership consent (EDR-166).
+// The only positive AUDITOR write routes: the personal ownership consent
+// (EDR-166).
 var auditorPositiveWrites = []string{
 	"/v1/orgs/{org_id}/ownership-transfer/accept",
 	"/v1/orgs/{org_id}/ownership-transfer/cancel",
-	"/v1/orgs/{org_id}/reports/exports/request",
-	"/v1/orgs/{org_id}/reports/schedules/save",
 }
 
-// B-BR-EMP-247, BUC-EMP-126, EDR-166: the AUDITOR on every routed normal
+// auditorEventFields is the closed shape of one entry of the trail: codes,
+// identifiers and an instant, never a name or a value of the record. Only a
+// registered reason code may join them.
+var auditorEventFields = []string{"action", "actor_id", "category", "id", "occurred_at", "target_id", "target_type"}
+
+// B-BR-EMP-865, BUC-EMP-428, EDR-455: the AUDITOR on every routed normal
 // organization route of the actual composed company HTTP entry and ordinary
 // runtime PostGIS, plus the personal boundaries and foreign records.
-func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
+func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	_, oracle := matrixOracle(t)
 	routes := auditorRoutes(t)
@@ -318,14 +277,14 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	}
 	otherOrg := other.scope.OrgID().String()
 
-	// Real source records for every positive route, created by the owner.
+	// Real source records behind the refused reads, created by the owner.
 	assetBody := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "VEHICLE", "name": "Synthetic audited vehicle", "fleet_number": "AUD-01", "plate": "AUD1T23", "serial_number": "", "usage_basis": "DISTANCE",
 		"category": map[string]any{"new_label": "Synthetic audited fleet"}, "tanks": []any{map[string]any{"role": "MAIN", "capacity_milli": "275000", "products": []string{"DIESEL_S10"}}}}
 	asset, _ := matrixCall(t, fx, router, owner, base+"/fleet/assets/create", assetBody, 201, "", "", nil)["asset_id"].(string)
 	installed := matrixCall(t, fx, router, owner, base+"/fleet/assets/"+asset+"/meters/install", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "opening_reading_id": onboardingID(t), "kind": "ODOMETER",
 		"label": "Synthetic audited odometer", "opening_value": "123456", "method": "TYPED", "occurred_at": time.Now().UTC().Add(-time.Hour).Truncate(time.Second).Format(time.RFC3339Nano), "entry_zone": "America/Cuiaba", "device_offset_seconds": -14400}, 201, "", "", nil)
 	meter, _ := installed["meter_id"].(string)
-	document, original := auditorStoredDocument(t, fx, router, owner)
+	document, _ := auditorStoredDocument(t, fx, router, owner)
 	if asset == "" || meter == "" {
 		t.Fatal("owner fixtures missing")
 	}
@@ -346,152 +305,47 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 		return matrixCall(t, fx, router, auditor, fill(template), body, want, code, key, nil)
 	}
 
-	// Documented reads: success with an unchanged private source snapshot.
-	before, beforeExtra := matrixPrivateState(t, fx), auditorExtraState(t, fx)
-	if items, _ := call("/v1/orgs/{org_id}/employees/list", map[string]any{"limit": 20}, 200, "", "")["items"].([]any); len(items) < 3 {
-		t.Fatal("auditor employee list", len(items))
-	}
-	call("/v1/orgs/{org_id}/employees/{employee_id}/read", map[string]any{}, 200, "", "")
-	// EMP-IDN-014: the licence control was never turned on, so nothing is
-	// informed and nothing reads as eligible.
-	if profile := call("/v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read", map[string]any{}, 200, "", ""); profile["control_enabled"] != false || profile["eligibility"] != "NOT_INFORMED" {
-		t.Fatal("auditor driver profile read", profile)
-	}
-	// Even an organization-wide read grant on the own-submission routes
-	// returns only this membership's records. No signed receipt exists here.
-	if mine := call("/v1/orgs/{org_id}/expenses/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
-		t.Fatal("auditor has a foreign expense")
-	}
-	if mine := call("/v1/orgs/{org_id}/advances/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
-		t.Fatal("auditor has a foreign advance")
-	}
-	if mine := call("/v1/orgs/{org_id}/reimbursements/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
-		t.Fatal("auditor has a foreign reimbursement")
-	}
-	call("/v1/orgs/{org_id}/expenses/{expense_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
-	call("/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
-	call("/v1/orgs/{org_id}/settings/read", map[string]any{}, 200, "", "")
-	call("/v1/orgs/{org_id}/settings/history", map[string]any{"limit": 1}, 200, "", "")
-	call("/v1/orgs/{org_id}/settings/places/list", map[string]any{"kind": "UNIT"}, 200, "", "")
-	call("/v1/orgs/{org_id}/settings/revision/read", map[string]any{"revision": 1}, 200, "", "")
-	// The tracking policy read is an org.settings.read (EDR-302): nothing
-	// recorded reads as OFF at revision 0.
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_tracking_policies TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
-		t.Fatal(err)
-	}
-	if policy := call("/v1/orgs/{org_id}/tracking/policy/read", map[string]any{}, 200, "", ""); policy["revision"] != float64(0) || policy["policy"] != "OFF" {
-		t.Fatal("auditor tracking policy read", policy)
-	}
-	if items, _ := call("/v1/orgs/{org_id}/fleet/assets/list", map[string]any{"limit": 20}, 200, "", "")["items"].([]any); len(items) != 1 {
-		t.Fatal("auditor asset list", len(items))
-	}
-	if read := call("/v1/orgs/{org_id}/fleet/assets/{asset_id}/read", map[string]any{}, 200, "", ""); read["id"] != asset {
-		t.Fatal("auditor asset read", read["id"])
-	}
-	for _, template := range []string{"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list", "/v1/orgs/{org_id}/fleet/assignments/mine/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/lifecycle/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/cost-centre-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/blocks/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/list", "/v1/orgs/{org_id}/fleet/suppliers/names/list"} {
-		call(template, map[string]any{"limit": 20}, 200, "", "")
-	}
-	// EMP-CHECK-001: the applicable template read is a fleet.asset.read; no
-	// template exists, so no checklist is required.
-	if applicable := call("/v1/orgs/{org_id}/checklists/assets/{asset_id}/applicable", map[string]any{"context": "DEPARTURE"}, 200, "", ""); applicable["required"] != false || applicable["match"] != "NONE" {
-		t.Fatal("auditor applicable checklist read", applicable)
-	}
-	// EMP-CHECK-002: a run is read under fleet.asset.read on its asset; the
-	// authority passes and a run that does not exist is NOT_FOUND (no run is
-	// delivered in this walk; the run tests prove a stored run's read).
-	call("/v1/orgs/{org_id}/checklists/assets/{asset_id}/runs/{run_id}/read", map[string]any{}, 404, "NOT_FOUND", "")
-	if availability := call("/v1/orgs/{org_id}/fleet/assets/{asset_id}/availability/read", map[string]any{}, 200, "", ""); availability["availability"] != "UNAVAILABLE" {
-		t.Fatal("auditor availability of the draft asset", availability)
-	}
-	if latest, _ := call("/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/{meter_id}/latest", map[string]any{}, 200, "", "")["latest"].(map[string]any); latest["value"] != "123456" {
-		t.Fatal("auditor latest reading", latest)
-	}
-	// EMP-METER-004: the reading history is a documented fleet.asset.read.
-	if items, _ := call("/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/{meter_id}/readings/list", map[string]any{"limit": 20}, 200, "", "")["items"].([]any); len(items) != 1 || items[0].(map[string]any)["id"] != reading || items[0].(map[string]any)["state"] != "VALID" {
-		t.Fatal("auditor reading history", items)
-	}
-	// F6 AUDITOR read routes: audit viewer, KPI overview, findings list.
-	call("/v1/orgs/{org_id}/audit/events/list", map[string]any{}, 200, "", "")
-	call("/v1/orgs/{org_id}/intelligence/findings/list", map[string]any{}, 200, "", "")
-	call("/v1/orgs/{org_id}/intelligence/kpis/overview", map[string]any{}, 200, "", "")
-	call("/v1/orgs/{org_id}/intelligence/consumption/read", map[string]any{}, 200, "", "")
-	if matrixPrivateState(t, fx) != before || auditorExtraState(t, fx) != beforeExtra {
-		t.Fatal("a documented auditor read changed private source state")
-	}
-
-	// EMP-GPS-012: the AUDITOR reads a recorded track (RECORDED_TRACKS_ONLY) of
-	// another member's trip, recorded as issued and accessed before it is
-	// served; it holds no live location grant.
+	// A recorded trip and a ready export of the owner, so that a refusal below
+	// never stands for a record that does not exist.
 	tracked := trackingFixtureOn(t, tripFixtureOn(t, selfIntakeFixtureOn(t, syncFixtureOn(t, fx))))
 	tracked.recordedTrack(t)
 	trackReadGrants(t, tracked)
 	values["{trip_id}"] = tracked.trip
-	values["{geofence_id}"] = onboardingID(t)
-	// EMP-TRIP-006: the AUDITOR lists every trip and reads one, with no place.
-	if items := call("/v1/orgs/{org_id}/trips/list", map[string]any{"limit": 20}, 200, "", "")["items"].([]any); len(items) != 1 || items[0].(map[string]any)["trip_id"] != tracked.trip {
-		t.Fatal("auditor trip list", items)
-	}
-	if read := call("/v1/orgs/{org_id}/trips/{trip_id}/read", map[string]any{}, 200, "", ""); read["trip_id"] != tracked.trip || len(read["timeline"].([]any)) == 0 {
-		t.Fatal("auditor trip read", read)
-	}
-	if page := call("/v1/orgs/{org_id}/trips/{trip_id}/track/read", map[string]any{}, 200, "", ""); page["trip_id"] != tracked.trip || len(page["segments"].([]any)) != 2 {
-		t.Fatal("auditor recorded-track read", page["trip_id"])
-	}
-	if replay := call("/v1/orgs/{org_id}/trips/{trip_id}/track/replay", map[string]any{}, 200, "", ""); replay["trip_id"] != tracked.trip {
-		t.Fatal("auditor track replay", replay["trip_id"])
-	}
-	if issued, served := tracked.trackAccesses(t, auditor.member, tracked.trip); issued != 2 || served != 2 {
-		t.Fatal("auditor track read not recorded once per stage", issued, served)
-	}
-	if cell := oracle["gps.location.read_live"]["AUDITOR"]; cell != "-" {
-		t.Fatal("an auditor holds a live location grant", cell)
-	}
-
-	// B-BR-EMP-250: document bytes only under the content permission, audited.
-	contentEvents := func(member, stage string) int {
-		t.Helper()
-		var n int
-		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_sensitive_access_events WHERE org_id=$1 AND membership_id=$2 AND category='DOCUMENT_CONTENT' AND stage=$3`, org, member, stage).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	grant, _ := call("/v1/orgs/{org_id}/documents/{document_id}/content/access", map[string]any{}, 200, "", "")["capability"].(string)
-	served := call("/v1/orgs/{org_id}/documents/{document_id}/content/read", map[string]any{"capability": grant}, 200, "", "")
-	if bytes, err := base64.StdEncoding.DecodeString(served["content_base64"].(string)); err != nil || !slices.Equal(bytes, original) || contentEvents(auditor.member, "ISSUED") != 1 || contentEvents(auditor.member, "SERVED") != 1 {
-		t.Fatal("auditor content read was not exact and recorded once per stage", err)
-	}
-
-	// B-BR-EMP-248/249: an export of a kind whose data permission the auditor
-	// holds; job metadata, capability and content are recorded per stage.
-	created := call("/v1/orgs/{org_id}/reports/exports/request", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "test.synthetic_rows", "parameters": map[string]any{"rows": 2}}, 202, "", "")
-	export, _ := created["export"].(map[string]any)["export_id"].(string)
+	export := matrixCall(t, fx, router, owner, base+"/reports/exports/request", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "test.synthetic_rows", "parameters": map[string]any{"rows": 2}}, 202, "", "", nil)["export"].(map[string]any)["export_id"].(string)
 	values["{export_id}"] = export
 	if found, err := dispatcher.RunOnce(t.Context()); err != nil || !found {
-		t.Fatal("auditor export not dispatched", err)
+		t.Fatal("owner export not dispatched", err)
 	}
-	if items, _ := call("/v1/orgs/{org_id}/reports/exports/list", map[string]any{"limit": 20}, 200, "", "")["items"].([]any); len(items) != 1 {
-		t.Fatal("auditor export list", len(items))
+	matrixCall(t, fx, router, owner, base+"/reports/exports/"+export+"/access", map[string]any{}, 200, "", "", nil)
+
+	// The trail is readable alone: it tells what the owner did, with codes and
+	// identifiers only, and reading it changes nothing.
+	before, beforeExtra := matrixPrivateState(t, fx), auditorExtraState(t, fx)
+	events, _ := call("/v1/orgs/{org_id}/audit/events/list", map[string]any{"limit": 100}, 200, "", "")["events"].([]any)
+	told := map[string]bool{}
+	for _, entry := range events {
+		event := entry.(map[string]any)
+		reason, _ := event["reason"].(string)
+		delete(event, "reason")
+		if fields := slices.Sorted(maps.Keys(event)); !slices.Equal(fields, auditorEventFields) {
+			t.Fatal("audit entry fields changed: check what an auditor would read", fields)
+		}
+		if event["actor_id"] == owner.account {
+			told[event["action"].(string)+"/"+event["target_id"].(string)] = true
+		}
+		for _, value := range []string{event["action"].(string), event["category"].(string), event["target_type"].(string), reason} {
+			if value != "" && !auditorCode.MatchString(value) {
+				t.Fatal("audit entry carries more than a code", value)
+			}
+		}
 	}
-	if read := call("/v1/orgs/{org_id}/reports/exports/{export_id}/read", map[string]any{}, 200, "", ""); read["state"] != "READY" || read["row_count"] != float64(2) {
-		t.Fatal("auditor export read", read["state"])
+	for _, want := range []string{"fleet.asset.created/" + asset, "rpt.export.requested/" + export} {
+		if !told[want] {
+			t.Fatal("the trail does not tell an action of the owner", want, slices.Sorted(maps.Keys(told)))
+		}
 	}
-	capability, _ := call("/v1/orgs/{org_id}/reports/exports/{export_id}/access", map[string]any{}, 200, "", "")["capability"].(string)
-	file := call("/v1/orgs/{org_id}/reports/exports/{export_id}/content", map[string]any{"capability": capability}, 200, "", "")
-	if raw, err := base64.StdEncoding.DecodeString(file["content_base64"].(string)); err != nil || string(raw) != "row_id,value_centavos\n1,100\n2,200\n" {
-		t.Fatal("auditor export content", err)
-	}
-	// B-BR-EMP-858: a schedule is a recurring export under the same rights.
-	if scheduled := call("/v1/orgs/{org_id}/reports/schedules/save", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "CREATE",
-		"report_kind": "rpt.period_summary.pdf", "cadence": "WEEKLY", "recipient_membership_ids": []string{auditor.member}}, 200, "", ""); scheduled["schedule"].(map[string]any)["owner_membership_id"] != auditor.member {
-		t.Fatal("auditor schedule owner")
-	}
-	if mine := call("/v1/orgs/{org_id}/reports/schedules/list", map[string]any{}, 200, "", "")["schedules"].([]any); len(mine) != 1 {
-		t.Fatal("auditor schedule list", len(mine))
-	}
-	var issued, delivered int
-	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE stage='ISSUED'),count(*) FILTER(WHERE stage='SERVED') FROM org_sensitive_access_events WHERE category='EXPORT_FILE' AND membership_id=$1`, auditor.member).Scan(&issued, &delivered); err != nil || issued != 1 || delivered != 1 {
-		t.Fatal("auditor export download not recorded once per stage", issued, delivered)
+	if matrixPrivateState(t, fx) != before || auditorExtraState(t, fx) != beforeExtra {
+		t.Fatal("reading the trail changed private source state")
 	}
 
 	// EDR-166: the consent key reaches only a proposal addressed to the
@@ -557,28 +411,40 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 308 || positive != 52 || denied != 256 {
+	if len(routes) != 308 || positive != 4 || denied != 304 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
+	// No refused reading left a trace of access, neither to a document, a file
+	// nor a track.
+	var accesses int
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_sensitive_access_events WHERE org_id=$1 AND membership_id=$2`, org, auditor.member).Scan(&accesses); err != nil || accesses != 0 {
+		t.Fatal("refused auditor reads recorded an access", accesses, err)
+	}
 
-	// BR-TEN-006: foreign records and organizations stay NOT_FOUND.
+	// BR-TEN-006: another organization stays NOT_FOUND for the auditor, and a
+	// record of another organization or colleague stays NOT_FOUND for a member
+	// who may read such records, while the auditor is refused before any lookup.
 	var foreignEmployee string
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT employee_id::text FROM org_memberships WHERE org_id=$1 ORDER BY id LIMIT 1`, otherOrg).Scan(&foreignEmployee); err != nil {
 		t.Fatal(err)
 	}
 	colleagueExport := matrixCall(t, fx, router, colleague, base+"/reports/exports/request", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "test.synthetic_rows", "parameters": map[string]any{"rows": 1}}, 202, "", "", nil)["export"].(map[string]any)["export_id"].(string)
-	for path, body := range map[string]any{
-		"/v1/orgs/" + otherOrg + "/employees/list":                      map[string]any{},
-		"/v1/orgs/" + otherOrg + "/settings/read":                       map[string]any{},
-		base + "/employees/" + foreignEmployee + "/read":                map[string]any{},
-		base + "/fleet/assets/" + onboardingID(t) + "/read":             map[string]any{},
-		base + "/documents/" + onboardingID(t) + "/content/access":      map[string]any{},
-		base + "/reports/exports/" + colleagueExport + "/read":          map[string]any{},
-		base + "/reports/exports/" + colleagueExport + "/access":        map[string]any{},
-		"/v1/orgs/" + otherOrg + "/reports/exports/" + export + "/read": map[string]any{},
-	} {
-		matrixCall(t, fx, router, auditor, path, body, 404, "NOT_FOUND", "", nil)
+	for _, path := range []string{"/audit/events/list", "/employees/list", "/settings/read", "/reports/exports/" + export + "/read"} {
+		for _, person := range []matrixPerson{auditor, colleague} {
+			matrixCall(t, fx, router, person, "/v1/orgs/"+otherOrg+path, map[string]any{}, 404, "NOT_FOUND", "", nil)
+		}
 	}
+	for path, key := range map[string]string{
+		"/employees/" + foreignEmployee + "/read":           "idn.employee.read",
+		"/fleet/assets/" + onboardingID(t) + "/read":        "fleet.asset.read",
+		"/documents/" + onboardingID(t) + "/content/access": "doc.document.view_content",
+		"/reports/exports/" + export + "/read":              "rpt.export.run",
+		"/reports/exports/" + export + "/access":            "rpt.export.run",
+	} {
+		matrixCall(t, fx, router, colleague, base+path, map[string]any{}, 404, "NOT_FOUND", "", nil)
+		matrixCall(t, fx, router, auditor, base+path, map[string]any{}, 403, "FORBIDDEN", key, nil)
+	}
+	matrixCall(t, fx, router, auditor, base+"/reports/exports/"+colleagueExport+"/read", map[string]any{}, 403, "FORBIDDEN", "rpt.export.run", nil)
 
 	// Personal boundaries are role-independent: the auditor reaches its own
 	// inbox and never another member's inbox, devices or leave.
@@ -591,7 +457,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	matrixCall(t, fx, router, auditor, member+target.member+"/notifications/self/count", map[string]any{}, 404, "NOT_FOUND", "", nil)
 	matrixCall(t, fx, router, auditor, member+target.member+"/devices/self/list", map[string]any{"limit": 20}, 404, "NOT_FOUND", "", nil)
 	matrixCall(t, fx, router, auditor, member+target.member+"/leave/read", map[string]any{}, 404, "NOT_FOUND", "", nil)
-	t.Logf("AUDITOR over the actual composed HTTP entry: %d routed normal routes, %d documented positive (%d write-shaped: export request and own consent), %d FORBIDDEN (%d writes, %d reads) with unchanged private state; foreign records/organizations NOT_FOUND; personal boundaries confined to the own membership",
+	t.Logf("AUDITOR over the actual composed HTTP entry: %d routed normal routes, %d documented positive (%d write-shaped: own consent), %d FORBIDDEN (%d writes, %d reads) with unchanged private state; foreign records/organizations NOT_FOUND; personal boundaries confined to the own membership",
 		len(routes), positive, len(auditorPositiveWrites), denied, deniedWrites, denied-deniedWrites)
 }
 
@@ -606,12 +472,12 @@ func TestExportAndContentGatesActualCompanyHTTP(t *testing.T) {
 	exports := base + "/reports/exports"
 	owner := matrixNewPerson(t, fx, router)
 	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
-	auditor, supervisor, unitAuditor, dual, revoked := matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router)
-	matrixAssign(t, fx, auditor, "AUDITOR", "ORG", "ACTIVE")
+	reader, supervisor, unitReader, dual, revoked := matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, reader, "FLEET_MANAGER", "ORG", "ACTIVE")
 	matrixAssign(t, fx, supervisor, "SUPERVISOR", "ORG", "ACTIVE")
-	matrixAssign(t, fx, unitAuditor, "AUDITOR", "UNIT", "ACTIVE")
-	matrixAssign(t, fx, dual, "AUDITOR", "ORG", "ACTIVE")
-	matrixAssign(t, fx, revoked, "AUDITOR", "ORG", "ACTIVE")
+	matrixAssign(t, fx, unitReader, "FLEET_MANAGER", "UNIT", "ACTIVE")
+	matrixAssign(t, fx, dual, "FLEET_MANAGER", "ORG", "ACTIVE")
+	matrixAssign(t, fx, revoked, "FLEET_MANAGER", "ORG", "ACTIVE")
 	request := func(kind string, rows int) map[string]any {
 		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": kind, "parameters": map[string]any{"rows": rows}}
 	}
@@ -637,20 +503,20 @@ func TestExportAndContentGatesActualCompanyHTTP(t *testing.T) {
 
 	// Broad read never implies export; export needs organization coverage.
 	matrixCall(t, fx, router, supervisor, exports+"/request", request("test.synthetic_rows", 1), 403, "FORBIDDEN", "rpt.export.run", nil)
-	matrixCall(t, fx, router, unitAuditor, exports+"/request", request("test.synthetic_rows", 1), 403, "FORBIDDEN", "rpt.export.run", nil)
+	matrixCall(t, fx, router, unitReader, exports+"/request", request("test.synthetic_rows", 1), 403, "FORBIDDEN", "rpt.export.run", nil)
 	// rpt.export.run never implies the kind's data permission: refused in the
 	// request transaction, nothing written (matrixCall compares the snapshot).
-	matrixCall(t, fx, router, auditor, exports+"/request", request("test.synthetic_plan_rows", 1), 403, "FORBIDDEN", "subs.plan.read", nil)
+	matrixCall(t, fx, router, reader, exports+"/request", request("test.synthetic_plan_rows", 1), 403, "FORBIDDEN", "subs.plan.read", nil)
 	stale := request("test.synthetic_rows", 1)
-	if _, err := fx.f.Runtime.Exec(t.Context(), `UPDATE company_web_sessions SET authenticated_at=authenticated_at-interval '20 minutes',created_at=created_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE id=$1`, auditor.session); err != nil {
+	if _, err := fx.f.Runtime.Exec(t.Context(), `UPDATE company_web_sessions SET authenticated_at=authenticated_at-interval '20 minutes',created_at=created_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE id=$1`, reader.session); err != nil {
 		t.Fatal(err)
 	}
-	matrixCall(t, fx, router, auditor, exports+"/request", stale, 401, "FRESH_AUTH_REQUIRED", "", nil)
-	if _, err := fx.f.Runtime.Exec(t.Context(), `UPDATE company_web_sessions SET authenticated_at=authenticated_at+interval '20 minutes',created_at=created_at+interval '20 minutes',expires_at=expires_at+interval '20 minutes' WHERE id=$1`, auditor.session); err != nil {
+	matrixCall(t, fx, router, reader, exports+"/request", stale, 401, "FRESH_AUTH_REQUIRED", "", nil)
+	if _, err := fx.f.Runtime.Exec(t.Context(), `UPDATE company_web_sessions SET authenticated_at=authenticated_at+interval '20 minutes',created_at=created_at+interval '20 minutes',expires_at=expires_at+interval '20 minutes' WHERE id=$1`, reader.session); err != nil {
 		t.Fatal(err)
 	}
 
-	// The union of AUDITOR and FINANCE holds both; losing only the data
+	// The union of FLEET_MANAGER and FINANCE holds both; losing only the data
 	// permission before the worker attempt fails the job closed.
 	finance := auditorAddRole(t, fx, dual, "FINANCE")
 	lost := accepted(dual, request("test.synthetic_plan_rows", 1))
@@ -683,24 +549,113 @@ func TestExportAndContentGatesActualCompanyHTTP(t *testing.T) {
 		t.Fatal("refused delivery was recorded", issued, served)
 	}
 
-	// The auditor role revoked between request and worker run: fails closed.
+	// The role revoked between request and worker run: fails closed.
 	gone := accepted(revoked, request("test.synthetic_rows", 1))
-	matrixAssign(t, fx, revoked, "AUDITOR", "ORG", "NONE")
+	matrixAssign(t, fx, revoked, "FLEET_MANAGER", "ORG", "NONE")
 	run()
 	if current, failure, object := state(gone); current != "FAILED" || failure != "EXPORT_RIGHTS_LOST" || object {
-		t.Fatal("revoked auditor export processed", current, failure)
+		t.Fatal("export of a revoked role processed", current, failure)
 	}
 	matrixCall(t, fx, router, revoked, exports+"/"+gone+"/read", map[string]any{}, 403, "FORBIDDEN", "rpt.export.run", nil)
 
 	// B-BR-EMP-250: broad read authority never reaches document bytes.
 	document, _ := auditorStoredDocument(t, fx, router, owner)
 	matrixCall(t, fx, router, supervisor, base+"/documents/"+document+"/content/access", map[string]any{}, 403, "FORBIDDEN", "doc.document.view_content", nil)
-	matrixCall(t, fx, router, unitAuditor, base+"/documents/"+document+"/content/access", map[string]any{}, 403, "FORBIDDEN", "doc.document.view_content", nil)
-	matrixCall(t, fx, router, auditor, base+"/documents/"+document+"/content/access", map[string]any{}, 200, "", "", nil)
-	var supervisorRecords, auditorRecords int
-	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE membership_id=$2),count(*) FILTER(WHERE membership_id=$3) FROM org_sensitive_access_events WHERE org_id=$1 AND category='DOCUMENT_CONTENT'`, org, supervisor.member, auditor.member).Scan(&supervisorRecords, &auditorRecords); err != nil || supervisorRecords != 0 || auditorRecords != 1 {
-		t.Fatal("document content access not recorded exactly for its holder", supervisorRecords, auditorRecords)
+	matrixCall(t, fx, router, unitReader, base+"/documents/"+document+"/content/access", map[string]any{}, 403, "FORBIDDEN", "doc.document.view_content", nil)
+	matrixCall(t, fx, router, reader, base+"/documents/"+document+"/content/access", map[string]any{}, 200, "", "", nil)
+	var supervisorRecords, readerRecords int
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE membership_id=$2),count(*) FILTER(WHERE membership_id=$3) FROM org_sensitive_access_events WHERE org_id=$1 AND category='DOCUMENT_CONTENT'`, org, supervisor.member, reader.member).Scan(&supervisorRecords, &readerRecords); err != nil || supervisorRecords != 0 || readerRecords != 1 {
+		t.Fatal("document content access not recorded exactly for its holder", supervisorRecords, readerRecords)
 	}
+}
+
+// B-BR-EMP-867, BUC-EMP-429: the complete export stays with owners and
+// administrators, whatever else a member may read, and every owner is told.
+func TestCompleteExportStaysWithOwnersAndAdministrators(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	fx := devicesFixture(t)
+	router, dispatcher := auditorRouter(t, fx)
+	base := "/v1/orgs/" + fx.scope.OrgID().String()
+	exports := base + "/reports/exports"
+	owner, admin, auditor, dual := matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	matrixAssign(t, fx, admin, "ADMIN", "ORG", "ACTIVE")
+	matrixAssign(t, fx, auditor, "AUDITOR", "ORG", "ACTIVE")
+	// FINANCE brings rpt.export.run and AUDITOR brings audit.event.read.
+	matrixAssign(t, fx, dual, "AUDITOR", "ORG", "ACTIVE")
+	auditorAddRole(t, fx, dual, "FINANCE")
+	request := func() map[string]any {
+		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "org.full_export.zip", "parameters": map[string]any{}}
+	}
+	accepted := func(p matrixPerson, body map[string]any) string {
+		t.Helper()
+		return matrixCall(t, fx, router, p, exports+"/request", body, 202, "", "", nil)["export"].(map[string]any)["export_id"].(string)
+	}
+	run := func(export, state, failure string) {
+		t.Helper()
+		if found, err := dispatcher.RunOnce(t.Context()); err != nil || !found {
+			t.Fatal("complete export not dispatched", err)
+		}
+		var current, code string
+		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT state,COALESCE(failure_code,'') FROM org_export_jobs WHERE id=$1`, export).Scan(&current, &code); err != nil || current != state || code != failure {
+			t.Fatal("complete export outcome", current, code, err)
+		}
+	}
+	told := func(p matrixPerson) int {
+		t.Helper()
+		items := matrixCall(t, fx, router, p, base+"/memberships/"+p.member+"/notifications/self/list", map[string]any{"limit": 20, "unread_only": false}, 200, "", "", nil)["notices"].([]any)
+		n := 0
+		for _, item := range items {
+			if notice := item.(map[string]any); notice["kind"] == "rpt.full_export.requested" {
+				if len(notice["params"].(map[string]any)) != 0 || notice["link_path"] != nil {
+					t.Fatal("the notice carries more than the fact", notice)
+				}
+				n++
+			}
+		}
+		return n
+	}
+
+	first := request()
+	for i, p := range []matrixPerson{owner, admin} {
+		body := request()
+		if i == 0 {
+			body = first
+		}
+		export := accepted(p, body)
+		run(export, "READY", "")
+		capability := matrixCall(t, fx, router, p, exports+"/"+export+"/access", map[string]any{}, 200, "", "", nil)["capability"].(string)
+		content := matrixCall(t, fx, router, p, exports+"/"+export+"/content", map[string]any{"capability": capability}, 200, "", "", nil)
+		if raw, err := base64.StdEncoding.DecodeString(content["content_base64"].(string)); err != nil || !bytes.HasPrefix(raw, []byte("PK")) {
+			t.Fatal("complete export not delivered", err)
+		}
+		if told(owner) != i+1 || told(admin) != 0 {
+			t.Fatal("owners told of each request", told(owner), told(admin))
+		}
+	}
+	accepted(owner, first)
+	if told(owner) != 2 {
+		t.Fatal("a repeated request told the owners again")
+	}
+
+	matrixCall(t, fx, router, auditor, exports+"/request", request(), 403, "FORBIDDEN", "rpt.export.run", nil)
+	matrixCall(t, fx, router, dual, exports+"/request", request(), 403, "FORBIDDEN", "org.settings.manage", nil)
+	if told(owner) != 2 {
+		t.Fatal("a refused request told the owners")
+	}
+
+	// The right is checked again by the worker and before the file is served.
+	role := auditorAddRole(t, fx, dual, "ADMIN")
+	lost := accepted(dual, request())
+	auditorEndRole(t, fx, role)
+	run(lost, "FAILED", "EXPORT_RIGHTS_LOST")
+	role = auditorAddRole(t, fx, dual, "ADMIN")
+	ready := accepted(dual, request())
+	run(ready, "READY", "")
+	capability := matrixCall(t, fx, router, dual, exports+"/"+ready+"/access", map[string]any{}, 200, "", "", nil)["capability"].(string)
+	auditorEndRole(t, fx, role)
+	matrixCall(t, fx, router, dual, exports+"/"+ready+"/access", map[string]any{}, 403, "FORBIDDEN", "org.settings.manage", nil)
+	matrixCall(t, fx, router, dual, exports+"/"+ready+"/content", map[string]any{"capability": capability}, 403, "FORBIDDEN", "org.settings.manage", nil)
 }
 
 // B-BR-EMP-248/249, EDR-167: the actual export authority on ordinary runtime
@@ -719,7 +674,7 @@ func TestExportDataAuthorityFailsClosed(t *testing.T) {
 		matrixAssign(t, fx, p, role, scope, "ACTIVE")
 		return p
 	}
-	auditor, unitAuditor, other := person("AUDITOR", "ORG"), person("AUDITOR", "UNIT"), person("FINANCE", "ORG")
+	reader, unitReader, other, auditor := person("FLEET_MANAGER", "ORG"), person("FLEET_MANAGER", "UNIT"), person("FINANCE", "ORG"), person("AUDITOR", "ORG")
 	actor := func(p matrixPerson) exportapp.Actor {
 		return exportapp.Actor{AccountID: p.account, SessionID: onboardingID(t)}
 	}
@@ -749,25 +704,25 @@ func TestExportDataAuthorityFailsClosed(t *testing.T) {
 		var denial *permissions.PermissionDenial
 		return errors.As(err, &denial) && denial.Permission() == key
 	}
-	if err := data(fx.scope, actor(auditor), auditor.member, "exp.expense.read"); err != nil {
-		t.Fatal("documented auditor read refused", err)
+	if err := data(fx.scope, actor(reader), reader.member, "exp.expense.read"); err != nil {
+		t.Fatal("documented read refused", err)
 	}
-	if err := data(fx.scope, actor(auditor), auditor.member, "subs.plan.read"); !denied(err, "subs.plan.read") {
+	if err := data(fx.scope, actor(reader), reader.member, "subs.plan.read"); !denied(err, "subs.plan.read") {
 		t.Fatal("undocumented data permission admitted", err)
 	}
 	// A structural grant never covers an organization-level export.
-	if err := data(fx.scope, actor(unitAuditor), unitAuditor.member, "exp.expense.read"); !denied(err, "exp.expense.read") {
+	if err := data(fx.scope, actor(unitReader), unitReader.member, "exp.expense.read"); !denied(err, "exp.expense.read") {
 		t.Fatal("UNIT-scoped read covered an organization export", err)
 	}
 	for name, read := range map[string]permissions.Permission{"content": "doc.document.view_content", "export": "rpt.export.run", "track": "gps.track.read", "write": "fleet.asset.manage", "unknown": "invented.record.read"} {
-		if err := data(fx.scope, actor(auditor), auditor.member, read); !errors.Is(err, exportapp.ErrUnavailable) {
+		if err := data(fx.scope, actor(reader), reader.member, read); !errors.Is(err, exportapp.ErrUnavailable) {
 			t.Fatal("non-data permission checked as export data:", name, err)
 		}
 	}
-	if err := data(fx.scope, actor(auditor), other.member, "exp.expense.read"); !errors.Is(err, access.ErrNoMembership) {
+	if err := data(fx.scope, actor(reader), other.member, "exp.expense.read"); !errors.Is(err, access.ErrNoMembership) {
 		t.Fatal("borrowed membership admitted", err)
 	}
-	if err := data(fx.scope, exportapp.Actor{}, auditor.member, "exp.expense.read"); !errors.Is(err, exportapp.ErrUnauthenticated) {
+	if err := data(fx.scope, exportapp.Actor{}, reader.member, "exp.expense.read"); !errors.Is(err, exportapp.ErrUnauthenticated) {
 		t.Fatal("missing actor admitted", err)
 	}
 	foreignID, err := kernel.ParseOrgID(onboardingID(t))
@@ -778,28 +733,44 @@ func TestExportDataAuthorityFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := data(foreign, actor(auditor), auditor.member, "exp.expense.read"); !errors.Is(err, exportapp.ErrUnavailable) {
+	if err := data(foreign, actor(reader), reader.member, "exp.expense.read"); !errors.Is(err, exportapp.ErrUnavailable) {
 		t.Fatal("transaction of another organization admitted", err)
 	}
-	if err := requester(auditor, "test.synthetic_rows", "exp.expense.read"); err != nil {
+	if err := requester(reader, "test.synthetic_rows", "exp.expense.read"); err != nil {
 		t.Fatal("requester with both permissions refused", err)
 	}
-	if err := requester(auditor, "test.synthetic_plan_rows", "subs.plan.read"); !errors.Is(err, exportapp.ErrRightsLost) {
+	if err := requester(reader, "test.synthetic_plan_rows", "subs.plan.read"); !errors.Is(err, exportapp.ErrRightsLost) {
 		t.Fatal("requester without the data permission kept its rights", err)
 	}
-	if err := requester(auditor, "test.synthetic_rows", "doc.document.view_content"); !errors.Is(err, exportapp.ErrUnavailable) {
+	if err := requester(reader, "test.synthetic_rows", "doc.document.view_content"); !errors.Is(err, exportapp.ErrUnavailable) {
 		t.Fatal("content permission re-checked as export data", err)
 	}
-	if err := requester(unitAuditor, "test.synthetic_rows", "exp.expense.read"); !errors.Is(err, exportapp.ErrRightsLost) {
+	if err := requester(unitReader, "test.synthetic_rows", "exp.expense.read"); !errors.Is(err, exportapp.ErrRightsLost) {
 		t.Fatal("UNIT-scoped requester kept organization export rights", err)
 	}
-	if err := unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_memberships SET state='SUSPENDED',suspension_origin='MANAGER',revision=revision+1 WHERE org_id=$1 AND id=$2`, fx.scope.OrgID().String(), auditor.member); err != nil {
+	// The complete export's second permission is checked like the read one, and
+	// an auditor holds neither rpt.export.run nor any data permission but its own.
+	for _, p := range []matrixPerson{reader, other, auditor} {
+		if err := data(fx.scope, actor(p), p.member, "org.settings.manage"); !denied(err, "org.settings.manage") {
+			t.Fatal("second permission of the complete export admitted", err)
+		}
+		if err := requester(p, "org.full_export.zip", "org.settings.manage"); !errors.Is(err, exportapp.ErrRightsLost) {
+			t.Fatal("requester without the second permission kept its rights", err)
+		}
+	}
+	if err := data(fx.scope, actor(auditor), auditor.member, "exp.expense.read"); !denied(err, "exp.expense.read") {
+		t.Fatal("auditor reads company data", err)
+	}
+	if err := requester(auditor, "org.full_export.zip", "audit.event.read"); !errors.Is(err, exportapp.ErrRightsLost) {
+		t.Fatal("auditor kept the export right", err)
+	}
+	if err := unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_memberships SET state='SUSPENDED',suspension_origin='MANAGER',revision=revision+1 WHERE org_id=$1 AND id=$2`, fx.scope.OrgID().String(), reader.member); err != nil {
 		t.Fatal(err)
 	}
-	if err := data(fx.scope, actor(auditor), auditor.member, "exp.expense.read"); !errors.Is(err, access.ErrNoMembership) {
+	if err := data(fx.scope, actor(reader), reader.member, "exp.expense.read"); !errors.Is(err, access.ErrNoMembership) {
 		t.Fatal("suspended membership admitted", err)
 	}
-	if err := requester(auditor, "test.synthetic_rows", "exp.expense.read"); !errors.Is(err, exportapp.ErrRightsLost) {
+	if err := requester(reader, "test.synthetic_rows", "exp.expense.read"); !errors.Is(err, exportapp.ErrRightsLost) {
 		t.Fatal("suspended requester kept its rights", err)
 	}
 }

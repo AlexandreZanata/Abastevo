@@ -87,7 +87,7 @@ Role assignment:
 | `APPROVER` | Aprovador | Decides on submitted records within a scope | UNIT, COST_CENTRE or TEAM |
 | `DRIVER` | Motorista | Drives and records own operations | SELF (plus assigned assets) |
 | `OPERATIONS_STAFF` | Funcionário operacional | Records fuelings, expenses, checklists and stock movements without driving | SELF or UNIT |
-| `AUDITOR` | Auditor | Reads everything in scope; changes nothing | ORG or UNIT |
+| `AUDITOR` | Auditor | Reads only the audit trail, the record of each change made in the company; changes nothing | ORG |
 | `STATION_ADMIN` | Administrador do posto | Manages a station's business data and team | STATION |
 | `STATION_MANAGER` | Gerente do posto | Day-to-day station data: prices, promotions, replies | STATION |
 | `STATION_ATTENDANT` | Atendente | Confirms voucher redemptions | STATION |
@@ -183,19 +183,19 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 |---|---|---|---|---|---|---|---|---|---|
 | Invite (`idn.invitation.manage`) | O | O | — | — | — | — | — | — | — |
 | Manage employees (`idn.employee.manage`) | O | O | — | — | — | — | — | — | — |
-| Read employees (`idn.employee.read`) | O | O | O | O | O | O | — | — | O |
+| Read employees (`idn.employee.read`) | O | O | O | O | O | O | — | — | — |
 | Reset corporate access (`idn.credential.manage`) | O | O | — | — | — | — | — | — | — |
 | Offboard (`idn.membership.manage`) | O | O | — | — | — | — | — | — | — |
 | Assign roles (`auth.role.assign`) | O | O¹ | — | — | — | — | — | — | — |
 | Delegate own role (`auth.delegation.manage`) | O | O | O | O | O | O | — | — | — |
-| Read settings (`org.settings.read`) | O | O | O | O | O | O | — | — | O |
+| Read settings (`org.settings.read`) | O | O | O | O | O | O | — | — | — |
 | Change settings (`org.settings.manage`) | O | O | — | — | — | — | — | — | — |
 | Manage structure (`org.structure.manage`) | O | O | — | — | — | — | — | — | — |
 | Declare legal entities (`org.legal_entity.manage`) | O | O | — | — | — | — | — | — | — |
 | Transfer ownership (`org.ownership.transfer`) | O | — | — | — | — | — | — | — | — |
 | Respond to ownership proposal (`org.ownership.respond`) | O | O | O | O | O | O | O | O | O |
 | Manage assets (`fleet.asset.manage`) | O | O | O | — | — | — | — | — | — |
-| Read assets (`fleet.asset.read`) | O | O | O | O | O | O | S | S | O |
+| Read assets (`fleet.asset.read`) | O | O | O | O | O | O | S | S | — |
 | Assign vehicle (`fleet.asset.assign`) | O | O | O | O | — | — | — | — | — |
 | Reserve and block assets (`fleet.reservation.manage`) | O | O | O | O | — | — | — | — | — |
 | Maintain suppliers (`fleet.supplier.manage`) | O | O | O | — | O | — | — | — | — |
@@ -203,7 +203,7 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 | Correct reading (`meter.reading.correct`) | O | O | O | O | — | — | — | — | — |
 | Plan missions (`trip.mission.manage`) | O | O | O | O | — | — | — | — | — |
 | Start trip (`trip.trip.start`) | S | S | S | S | — | — | S | — | — |
-| Read trips (`trip.trip.read`) | O | O | O | O | O | O | S | S | O |
+| Read trips (`trip.trip.read`) | O | O | O | O | O | O | S | S | — |
 | Close for another (`trip.trip.close_for_other`) | O | O | O | O | — | — | — | — | — |
 | Review trips (`trip.trip.review`) | O | O | O | O | — | O | — | — | — |
 | Fill checklist (`check.checklist.execute`) | S | S | S | S | — | — | S | S | — |
@@ -213,16 +213,16 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 | Maintain geofences (`gps.geofence.manage`) | O | O | O | O | — | — | — | — | — |
 | Plan routes (`route.plan.manage`) | O | O | O | O | — | — | — | — | — |
 | See live location (`gps.location.read_live`) | O | O | O | O | — | — | S² | — | — |
-| See recorded track (`gps.track.read`) | O | O | O | O | — | — | S² | — | O³ |
+| See recorded track (`gps.track.read`) | O | O | O | O | — | — | S² | — | — |
 | Record fueling (`fuel.fueling.record`) | S | S | S | S | — | — | S | S | — |
-| Read fuelings (`fuel.fueling.read`) | O | O | O | O | O | O | S | S | O |
+| Read fuelings (`fuel.fueling.read`) | O | O | O | O | O | O | S | S | — |
 | Review fuelings (`fuel.fueling.review`) | O | O | O | — | O | O | — | — | — |
 | Amend approved fueling (`fuel.fueling.amend`) | O | O | O | — | O | — | — | — | — |
 | Attach document (`doc.document.attach`) | S | S | S | S | O | — | S | S | — |
-| See documents (`doc.document.view_content`) | O | O | O | — | O | O | S | S | O |
+| See documents (`doc.document.view_content`) | O | O | O | — | O | O | S | S | — |
 | Confer document (`doc.document.confer`) | O | O | — | — | O | — | — | — | — |
 | Register expense (`exp.expense.record`) | S | S | S | S | S | — | S | S | — |
-| Read expenses (`exp.expense.read`) | O | O | O | O | O | O | S | S | O |
+| Read expenses (`exp.expense.read`) | O | O | O | O | O | O | S | S | — |
 | Approve (`exp.expense.review`) | O | O | — | — | O | O | — | — | — |
 | Manage budgets (`budg.budget.manage`) | O | O | — | — | O | — | — | — | — |
 | Record payment (`fin.payment.record`) | O | — | — | — | O | — | — | — | — |
@@ -230,9 +230,9 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 | Manage work orders (`maint.workorder.manage`) | O | O | O | — | — | — | — | — | — |
 | Ask for maintenance (`maint.request.create`) | S | S | O | O | — | — | S | S | — |
 | Record stock movement (`stock.movement.record`) | O | O | O | — | — | — | — | O | — |
-| Read indicators (`kpi.dashboard.read`) | O | O | O | O | O | — | — | — | O |
+| Read indicators (`kpi.dashboard.read`) | O | O | O | O | O | — | — | — | — |
 | Resolve findings (`find.finding.resolve`) | O | O | O | — | O | — | — | — | — |
-| Export (`rpt.export.run`) | O | O | O | — | O | — | — | — | O |
+| Export (`rpt.export.run`) | O | O | O | — | O | — | — | — | — |
 | Read audit trail (`audit.event.read`) | O | O | — | — | — | — | — | — | O |
 | Import files (`import.batch.run`) | O | O | O | — | O | — | — | — | — |
 | Manage integrations (`integ.connection.manage`) | O | O | — | — | — | — | — | — | — |
@@ -243,7 +243,7 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 | Manage agreements (`agree.agreement.manage`) | O | O | O⁴ | — | O | — | — | — | — |
 | Issue fueling authorization (`agree.authorization.issue`) | O | O | O | O | — | — | — | — | — |
 
-¹ `ADMIN` cannot assign `OWNER` (BR-AUTH-007). ² A driver sees the track and position of their own trips only. ³ An auditor reads recorded tracks, never live positions. ⁴ Fleet side only.
+¹ `ADMIN` cannot assign `OWNER` (BR-AUTH-007). ² A driver sees the track and position of their own trips only. ⁴ Fleet side only.
 
 Station and data roles:
 
@@ -292,8 +292,8 @@ role, evaluate current scope/time, waive self-review rules or enable the
 membership database policy. Actual authority remains AUTH-002/003 work.
 
 EMP-AUTH-011 proves the AUDITOR column on every routed organization route
-without a catalog change (EDR-166): documented reads succeed, the export request
-and the own ownership response are the only write-shaped routes it reaches, and
+(EDR-166, EDR-455): the audit trail is the only company read it reaches, the
+answer to an ownership proposal addressed to that person is the only write, and
 every other route is `FORBIDDEN` with its key. `org.ownership.respond` stays a
 personal consent key; period reads stay under `fin.period.close` (EDR-149).
 Evidence
@@ -518,3 +518,14 @@ other permissions and the 13 fixed roles retain the v7 definitions.
 The supplier amendment (`org-permissions-v9`, EDR-413) grants
 `fleet.supplier.manage` to `OWNER`, `ADMIN`, `FLEET_MANAGER` and `FINANCE` as
 `O` over the whole organization. Every other v8 cell is preserved.
+
+The auditor amendment (`org-permissions-v10`, EDR-455, B-BR-EMP-865) leaves
+`AUDITOR` with `audit.event.read` and closes the eleven other reads of the
+company it had: `idn.employee.read`, `org.settings.read`, `fleet.asset.read`,
+`trip.trip.read`, `gps.track.read`, `fuel.fueling.read`,
+`doc.document.view_content`, `exp.expense.read`, `kpi.dashboard.read`,
+`find.finding.read` and `rpt.export.run`. Export is closed because no format
+holds the trail alone and the schedules name other people of the company. Every
+other v9 cell is preserved. A person with a second role keeps all of its
+effect. Role assignments store role keys, so no migration is needed and a
+current auditor is reduced at the next evaluation.

@@ -89,7 +89,7 @@ gate evidence (EDR-360..362).
 # backend/: real PostGIS (ANPFUEL_TEST_DATABASE_URL) and a disposable
 # ANPFUEL_TEST_STORAGE_* bucket of infra/compose.validation.yml (down -v afterwards)
 go test -race -count=1 -tags=integration -p 2 -timeout=150m \
-  -run '^(TestLateIntake|TestTripLateIntake|TestStateIntake|TestSuspensionPreservesPersistedFieldReviewAfterReactivation|TestFuelingIntake|TestSyncResilience|TestSyncIntake|TestTrip|TestTracking|TestTrackProcessing|TestTrackRead|TestMeterCorrectionSuspectReplacementAmendmentIsolationAndRecalculation|TestMeterProjection|TestMeterSegment|TestChecklist|TestIncident|TestFleetReservation|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadWriteMatrixActualCompanyHTTP)' \
+  -run '^(TestLateIntake|TestTripLateIntake|TestStateIntake|TestSuspensionPreservesPersistedFieldReviewAfterReactivation|TestFuelingIntake|TestSyncResilience|TestSyncIntake|TestTrip|TestTracking|TestTrackProcessing|TestTrackRead|TestMeterCorrectionSuspectReplacementAmendmentIsolationAndRecalculation|TestMeterProjection|TestMeterSegment|TestChecklist|TestIncident|TestFleetReservation|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP)' \
   ./internal/modules/organization/adapters/
 go test -race -count=1 -tags=integration -p 2 ./internal/modules/orgsync/adapters/ ./internal/modules/orgaudit/adapters/ ./internal/modules/fleet/adapters/
 go test -race -count=1 -p 2 ./internal/modules/trip/... ./internal/modules/tracking/... ./internal/modules/orgsync/... \
@@ -113,7 +113,7 @@ PostGIS/MinIO, `business-web`, and Android host suites:
 
 ```sh
 # backend/: real PostGIS (ANPFUEL_TEST_DATABASE_URL) and disposable compose storage (S3)
-go test -tags=integration -count=1 -run '^(TestF5|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadWriteMatrixActualCompanyHTTP|TestTracking)' ./internal/modules/organization/adapters/
+go test -tags=integration -count=1 -run '^(TestF5|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP|TestTracking)' ./internal/modules/organization/adapters/
 go test -race -count=1 ./internal/modules/tracking/... ./internal/modules/orgaccess/... ./internal/platform/apicontract/... ./internal/platform/enterprisesuite/...
 npm --prefix business-web run check && npm --prefix business-web test && python3 business-web/tests/caddy.py
 bash scripts/check-mobile.sh --static-only
@@ -129,7 +129,7 @@ VPS activation, and production `G09` remain explicitly owed):
 
 ```sh
 # backend/: real PostGIS (ANPFUEL_TEST_DATABASE_URL) and disposable compose storage (S3)
-go test -tags=integration -count=1 -run '^(TestManagementF6EndToEndFlow|TestAuditorReadWriteMatrixActualCompanyHTTP|TestAuthorizationMatrixActualCompanyHTTP|TestExportsThroughActualCompanyHTTPAndWorker)$' ./internal/modules/organization/adapters/
+go test -tags=integration -count=1 -run '^(TestManagementF6EndToEndFlow|TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP|TestAuthorizationMatrixActualCompanyHTTP|TestExportsThroughActualCompanyHTTPAndWorker)$' ./internal/modules/organization/adapters/
 go test -tags=integration -count=1 ./internal/platform/runtimegrants/... ./internal/modules/orgexport/...
 go test -count=1 ./internal/platform/apicontract/... ./internal/platform/orgapi/... ./internal/modules/intelligence/... ./internal/modules/fuelstock/... ./internal/modules/maintenance/... ./internal/platform/enterprisesuite/...
 go test -bench=BenchmarkSyntheticFleet1000VehiclesKPIAndFindings -benchmem ./internal/modules/intelligence/domain/...

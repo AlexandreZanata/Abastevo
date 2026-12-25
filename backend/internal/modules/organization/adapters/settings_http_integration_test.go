@@ -187,7 +187,8 @@ func TestSettingsThroughComposedCompanyHTTP(t *testing.T) {
 	if reduced["revision"] != float64(4) || reduced["notice_state"] != "PENDING_NOTIFICATION_CORE" {
 		t.Fatal("settings reduction response")
 	}
-	// Every newly explicit read role can read, while only ADMIN also manages.
+	// Every read role can read, while only ADMIN also manages; the auditor
+	// reads the trail alone and is refused (B-BR-EMP-865).
 	for i, role := range []string{"ADMIN", "FLEET_MANAGER", "SUPERVISOR", "FINANCE", "APPROVER", "AUDITOR"} {
 		k, e := accounts.CreateKeyAccount(t.Context(), "synsetreader"+string(rune('a'+i)))
 		if e != nil {
@@ -204,8 +205,12 @@ func TestSettingsThroughComposedCompanyHTTP(t *testing.T) {
 		cookie = nil
 		csrf = ""
 		call("/v1/org-access/session/login", map[string]any{"family_id": reader.Session.FamilyID, "access_token": reader.Session.AccessToken}, 200, nil)
-		call(base+"/read", empty, 200, nil)
-		call(base+"/revision/read", map[string]any{"revision": 1}, 200, nil)
+		status := 200
+		if role == "AUDITOR" {
+			status = 403
+		}
+		call(base+"/read", empty, status, nil)
+		call(base+"/revision/read", map[string]any{"revision": 1}, status, nil)
 		if role != "ADMIN" {
 			call(base+"/change", change, 403, nil)
 		}

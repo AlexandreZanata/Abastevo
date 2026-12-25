@@ -282,6 +282,15 @@ the run ledger and already requested files stay.
 
 ## Auditors and the complete export
 
+From `org-permissions-v10` a member whose only role is `AUDITOR` sees the audit
+trail alone (B-BR-EMP-865). Nothing is migrated: the change is in force at the
+first request after the API starts. Before the release, count the current
+`AUDITOR` assignments per company and scope and tell those companies: an auditor
+who also has to read vehicles, trips or expenses needs a second role. An
+assignment over a unit, cost centre, team or vehicle shows nothing, because the
+trail needs the whole company. Report schedules owned by an auditor pause at
+their next run.
+
 Every request for the complete export writes the notice
 `rpt.full_export.requested` to the owners (B-BR-EMP-867). Serve the panel that
 knows it before the API or together with it: an older open page shows only that a

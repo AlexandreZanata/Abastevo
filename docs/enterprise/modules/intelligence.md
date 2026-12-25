@@ -209,14 +209,14 @@ An indicator snapshot and a price comparison have no state machine: each is a re
 
 | Permission | Allows here | Roles in [07-permissions](../permissions.md) §7.3 |
 |---|---|---|
-| `kpi.dashboard.read` | Read indicators, breakdowns, bases and price comparisons | OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE, AUDITOR |
-| `find.finding.read` | List and open findings in scope | Registry key with no matrix row; this module assumes the roles that hold `find.finding.resolve`, plus AUDITOR (gap reported) |
+| `kpi.dashboard.read` | Read indicators, breakdowns, bases and price comparisons | OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE |
+| `find.finding.read` | List and open findings in scope | Registry key with no matrix row; the roles that hold `find.finding.resolve` |
 | `find.finding.resolve` | Take, release, decide and dismiss findings | OWNER, ADMIN, FLEET_MANAGER, FINANCE |
-| `rpt.export.run` | Create export jobs, reports and schedules | OWNER, ADMIN, FLEET_MANAGER, FINANCE, AUDITOR |
-| `audit.event.read` | Read the audit trail | OWNER, ADMIN, AUDITOR |
+| `rpt.export.run` | Create export jobs, reports and schedules | OWNER, ADMIN, FLEET_MANAGER, FINANCE |
+| `audit.event.read` | Read the audit trail | OWNER, ADMIN, AUDITOR (its only company read, B-BR-EMP-865) |
 | `org.settings.manage` | Change detection settings, start a reprocessing, request the full export (with `rpt.export.run`) | OWNER, ADMIN |
 
-Every action also needs the read permission of what it shows: an export of fuelings needs `fuel.fueling.read`, a drill-down into expenses needs `exp.expense.read`, location columns need `gps.track.read`, document files need `doc.document.view_content`. Scopes follow BR-AUTH-004 and BR-AUTH-005. Drivers and operations staff hold none of these permissions, so the app shows no indicators in this plan. An entitlement gate applies to dashboards, findings and scheduled reports; exporting existing data stays available when a capability is turned off ([09-architecture](../architecture.md) §10). For exports this is enforced by EMP-AUTH-011: every admitted kind declares one registered `<module>.<resource>.read` key outside location, checked with `rpt.export.run` in the request transaction, at each worker attempt and at each capability issue and download (EDR-167).
+Every action also needs the read permission of what it shows: an export of fuelings needs `fuel.fueling.read`, a drill-down into expenses needs `exp.expense.read`, location columns need `gps.track.read`, document files need `doc.document.view_content`. Scopes follow BR-AUTH-004 and BR-AUTH-005. Drivers and operations staff hold none of these permissions, so the app shows no indicators in this plan. An entitlement gate applies to dashboards, findings and scheduled reports; exporting existing data stays available when a capability is turned off ([09-architecture](../architecture.md) §10). For exports this is enforced by EMP-AUTH-011: every admitted kind declares one registered `<module>.<resource>.read` key outside location, checked with `rpt.export.run` in the request transaction, at each worker attempt and at each capability issue and download (EDR-167). The complete export checks `org.settings.manage` at the same places and tells the owners in the transaction of the request (B-BR-EMP-867).
 
 ## 8. Offline, concurrency, idempotency and corrections
 

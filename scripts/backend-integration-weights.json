@@ -265,7 +265,7 @@
    "TestAllZeroCNPJEstablishmentIsRefused": 0.5,
    "TestApprovedExpenseBasisInKPIAndExports": 1.8,
    "TestAtomicOrganizationCreationReplayAndSetup": 0.9,
-   "TestAuditorReadWriteMatrixActualCompanyHTTP": 18.1,
+   "TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP": 18.1,
    "TestAuthorizationMatrixActualCompanyHTTP": 67.7,
    "TestBudgetPostingSerializesApprovalsThroughCompanyHTTP": 1.8,
    "TestBudgetUsageAndArchiveAdmissionThroughCompanyHTTP": 1.2,

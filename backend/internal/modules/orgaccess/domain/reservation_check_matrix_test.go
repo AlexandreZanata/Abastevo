@@ -31,6 +31,11 @@ var v7Amendments = map[string][]string{
 	"stock.tank.manage":      {"OWNER", "ADMIN", "FLEET_MANAGER"},
 }
 
+// EDR-455: org-permissions-v10 closes these cells of the AUDITOR column. The
+// role keeps the audit trail and the personal answer to an ownership transfer.
+var v10AuditorRemovals = []string{"doc.document.view_content", "exp.expense.read", "find.finding.read", "fleet.asset.read", "fuel.fueling.read", "gps.track.read",
+	"idn.employee.read", "kpi.dashboard.read", "org.settings.read", "rpt.export.run", "trip.trip.read"}
+
 func readCatalogVector(t *testing.T, version string) [][]string {
 	t.Helper()
 	file, err := os.Open("../../../../../contracts/testdata/enterprise/authorization-catalog-" + version + ".psv")
@@ -79,7 +84,7 @@ func TestCatalogV5RetainsEveryV4CellExceptTheRecordedGrants(t *testing.T) {
 
 func TestCatalogV5GrantsReservationAndCheckKeysOnlyToTheRecordedRoles(t *testing.T) {
 	catalog := d.SystemCatalog()
-	if _, version := catalog.Versions(); version != "org-permissions-v9" {
+	if _, version := catalog.Versions(); version != "org-permissions-v10" {
 		t.Fatal("matrix amendment did not change its version", version)
 	}
 	for key, granted := range v5Amendments {
@@ -206,12 +211,41 @@ func TestCatalogV7RetainsEveryV6CellExceptTheRecordedGrants(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := d.Denied
-			if slices.Contains(granted, string(role.Key)) {
+			if slices.Contains(granted, string(role.Key)) && !(role.Key == d.Auditor && slices.Contains(v10AuditorRemovals, key)) {
 				want = d.AssignedScope
 			}
 			if rule.Coverage() != want {
 				t.Fatal("v7 amended key coverage", key, role.Key, rule.Coverage())
 			}
 		}
+	}
+}
+
+func TestCatalogV10ChangesOnlyTheAuditorColumn(t *testing.T) {
+	old, current := readCatalogVector(t, "v9"), readCatalogVector(t, "v10")
+	if len(old) != len(current) || len(current) != 86 || !slices.Equal(old[0], current[0]) {
+		t.Fatal("v10 must keep the v9 shape: no key is added or removed")
+	}
+	changed := 0
+	for i, row := range old {
+		if row[0] != current[i][0] || len(row) != len(current[i]) {
+			t.Fatal("v9 row order or width changed", i)
+		}
+		for column, role := range old[0][1:] {
+			want := row[column+1]
+			if role == "AUDITOR" && slices.Contains(v10AuditorRemovals, row[0]) {
+				if want == "-" {
+					t.Fatal("removed cell was already closed in v9", row[0])
+				}
+				want = "-"
+				changed++
+			}
+			if current[i][column+1] != want {
+				t.Fatal("v10 cell differs from v9 outside the auditor column", row[0], role, current[i][column+1])
+			}
+		}
+	}
+	if changed != 11 {
+		t.Fatal("expected exactly eleven removed cells", changed)
 	}
 }

@@ -62,6 +62,15 @@ matrix, export gating) read v5. Granting a key routes nothing.
 (cd backend && go test -race ./internal/modules/orgaccess/domain -count=1)
 ```
 
+## Authorization catalog v10
+
+The auditor amendment (EDR-455) keeps every earlier file as historical evidence
+and pins the [version 10 oracle](authorization-catalog-v10.psv): the v9 shape and
+row order with exactly eleven cells of the AUDITOR column changed from O to dash.
+AUDITOR keeps audit.event.read and org.ownership.respond. The regression compares
+both files and the compiled source; consumers (route inventory, HTTP matrix,
+export gating) read v10.
+
 ## Identity lifecycle v1
 
 EMP-IDN-001 executes all 29 rows of identity-lifecycle-v1.psv in Go. The

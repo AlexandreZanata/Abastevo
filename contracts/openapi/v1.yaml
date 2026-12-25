@@ -31485,7 +31485,7 @@ paths:
       summary: Read one page of a trip's recorded track
       description: Current company cookie and exact Origin/CSRF. Fixed gps.track.read permission covering the stored
         trip, never trip.trip.read (EMP-GPS-012, B-BR-EMP-435..437). The trip's author is its own record and its
-        driver; a DRIVER reads only its own trips (OWN_TRIPS_ONLY), an AUDITOR recorded tracks (RECORDED_TRACKS_ONLY);
+        driver; a DRIVER reads only its own trips (OWN_TRIPS_ONLY) and an AUDITOR none (B-BR-EMP-865);
         structural grants use the trip's stored asset, start unit and cost centre and the teams of its author or
         driver. Each page is recorded in the organization access log as LOCATION_TRACK issued and accessed before it
         is written; a failed record serves nothing (UNAVAILABLE). Returns the session with its transitions and up to
@@ -31550,7 +31550,7 @@ paths:
       operationId: enterpriseTrackingPolicyRead
       summary: Read the organization tracking policy
       description: Current company cookie and exact Origin/CSRF. Fixed org.settings.read covering the organization
-        itself (OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE, APPROVER, AUDITOR); a structural or SELF grant
+        itself (OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE, APPROVER); a structural or SELF grant
         never covers it (B-BR-EMP-469). Returns the newest stored version (revision 0 with OFF and no notice when
         nothing was recorded), its employee notice version and in-force instant, its effective instant and the
         policy in force now (OFF until a notice is in force, EMP-GPS-004). No session, member or location data.
