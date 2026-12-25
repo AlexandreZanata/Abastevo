@@ -56,6 +56,7 @@
 | Operator access | [operator-access.md](operator-access.md) |
 | Optional second factor of the backoffice: key, enrolment, reset, rollback | [backoffice-second-factor.md](backoffice-second-factor.md) |
 | ANP weekly survey source drift | [anp-source-drift.md](anp-source-drift.md) |
+| Daily health of every data source | [source-health.md](source-health.md) |
 | Daily station registry sync | [registry-daily-sync.md](registry-daily-sync.md), [registry-runs.md](registry-runs.md), [dou-editions.md](dou-editions.md) |
 | Moderation | [moderation-feedback.md](moderation-feedback.md), [moderation-profiles.md](moderation-profiles.md) |
 | Static map overlay | [map-static-overlay.md](map-static-overlay.md) |

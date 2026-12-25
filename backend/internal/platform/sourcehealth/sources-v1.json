@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "about": "Every data source that the daily health check judges (docs/operations/source-health.md). limit says how old the data may be: days counted from counted_from, or month_day, the day of the month on which the data of that month must be here. year_end_pause leaves the days from 24 December to 1 January out of the age. ask is the one light request of the day: at most max_bytes are read. marker must be in the answer; without marker_at_start it counts as missing only when the whole answer was read. known_edition is the edition that is loaded, for a source that names its editions. With newer_on_second_day a newer edition counts on the second day, because the import runs at night. A source without limit is judged by its answer alone, and one without ask by its age alone. One without both is not read by any program. hand_made sources are renewed by a person. reasons gives each code the state it leads to; import-off is also a note of a source that is still young enough. The codes of reasons-v1.json hold a file (state HELD, as not-recorded), and a code of both files has one sentence. No personal data.",
+  "sources": [
+    {
+      "id": "anp-survey",
+      "name": "ANP weekly price survey",
+      "limit": {"days": 11, "counted_from": "the last day of the newest published week", "year_end_pause": true, "why": "a week comes out on its Friday, or on the next Tuesday around a holiday, and then the one before it is 10 days old"},
+      "ask": {"url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas", "max_bytes": 1048576},
+      "newer_on_second_day": true
+    },
+    {
+      "id": "anp-registry",
+      "name": "ANP station registry",
+      "limit": {"days": 10, "counted_from": "the day the newest changed edition was loaded", "year_end_pause": true, "why": "the file changes on most working days, and the longest weekend has five days without work"},
+      "ask": {"url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos/dados-cadastrais-revendedores-varejistas-combustiveis-automoveis.csv", "max_bytes": 65536, "marker": "CNPJ", "marker_at_start": true}
+    },
+    {
+      "id": "ibge-cities",
+      "name": "IBGE list of cities",
+      "ask": {"url": "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=id", "max_bytes": 65536, "marker": "\"microrregiao\"", "marker_at_start": true}
+    },
+    {
+      "id": "rfb-names",
+      "name": "Trade names of the Federal Revenue",
+      "limit": {"days": 45, "counted_from": "the day the newest month of names was loaded", "why": "a new month comes out every month, and two weeks are left for its download"}
+    },
+    {
+      "id": "fuel-quality",
+      "name": "ANP fuel quality (PMQC)",
+      "limit": {"days": 75, "counted_from": "the newest sample", "why": "ANP publishes one month at a time, and a month and a half are left for the next one"},
+      "ask": {"url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/pmqc-programa-de-monitoramento-da-qualidade-dos-combustiveis", "max_bytes": 65536}
+    },
+    {
+      "id": "anp-fines",
+      "name": "ANP fines",
+      "limit": {"days": 400, "counted_from": "the first day that the file may be from", "why": "ANP publishes one file for each year, and a month is left for the next one"},
+      "ask": {"url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/multas-aplicadas-com-vencimento-a-partir-de-2016", "max_bytes": 65536}
+    },
+    {
+      "id": "anp-enforcement",
+      "name": "ANP enforcement actions",
+      "limit": {"days": 60, "counted_from": "the day the newest changed workbook was published here", "why": "ANP replaces the workbook every month, and a month is left for a delay"},
+      "ask": {"url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/acoes-de-fiscalizacao", "max_bytes": 65536}
+    },
+    {
+      "id": "inmet-alerts",
+      "name": "INMET weather alerts",
+      "ask": {"url": "https://apiprevmet3.inmet.gov.br/avisos/ativos", "max_bytes": 1048576, "marker": "\"hoje\"", "marker_at_start": true}
+    },
+    {
+      "id": "road-tolls",
+      "name": "Road tolls (ANTT and OpenStreetMap)",
+      "limit": {"days": 180, "counted_from": "the day the table was made", "why": "each road changes its toll once a year, so after half a year about half of the values are old"},
+      "ask": {"url": "https://dados.antt.gov.br/dataset/a7e1e12d-f8e8-40cd-bc1f-57973a4a4a6d/resource/9aa29243-c54c-4084-bc3d-c44a75c9bd7e/download/dados-dos-praas-de-pedgio.csv", "max_bytes": 65536, "marker": "praca_de_pedagio", "marker_at_start": true},
+      "hand_made": true
+    },
+    {
+      "id": "freight-table",
+      "name": "ANTT minimum freight table",
+      "limit": {"days": 190, "counted_from": "the day of the act", "why": "the law asks for a new table every six months, and a week is left to load it"},
+      "ask": {"url": "https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&tipo=POR&numeroAto=00000022&seqAto=000&valorAno=2026&orgao=SUROC/ANTT/MT&cod_modulo=623&cod_menu=9230", "max_bytes": 65536, "marker": "Deslocamento"},
+      "hand_made": true
+    },
+    {
+      "id": "energy-flag",
+      "name": "ANEEL energy flag",
+      "limit": {"month_day": 5, "counted_from": "the month of the flag", "why": "the flag is announced before its month starts, and four days are left to load it"},
+      "ask": {"url": "https://dadosabertos.aneel.gov.br/dataset/7f43a020-6dc5-44b8-80b4-d97eaa94436c/resource/0591b8f6-fe54-437b-b72b-1aa2efd46e42/download/bandeira-tarifaria-acionamento.csv", "max_bytes": 65536, "marker": "NomBandeiraAcionada", "marker_at_start": true},
+      "hand_made": true
+    },
+    {
+      "id": "vehicle-economy",
+      "name": "Inmetro vehicle fuel economy",
+      "limit": {"days": 400, "counted_from": "the first day of the year of the table", "why": "Inmetro publishes one table for each year, in January, and two weeks are left to load it"},
+      "ask": {"url": "https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular/mascara-pbev-2026_19_jan-rev01.pdf/@@download/file", "max_bytes": 65536, "marker": "%PDF-", "marker_at_start": true},
+      "hand_made": true
+    },
+    {
+      "id": "lubricants",
+      "name": "ANP lubricant monitoring",
+      "limit": {"days": 120, "counted_from": "the day the table was made", "why": "it is loaded about every three months, and a month is left"},
+      "ask": {"url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-pml/dados-abertos-pml.csv", "max_bytes": 65536, "marker": "MARCA_COMERCIAL", "marker_at_start": true},
+      "hand_made": true
+    },
+    {
+      "id": "map-data",
+      "name": "OpenStreetMap roads of Brazil",
+      "limit": {"days": 120, "counted_from": "the day of the extract", "why": "it is loaded about every three months, and a month is left"},
+      "ask": {"url": "https://download.geofabrik.de/south-america/brazil-latest.osm.pbf.md5", "max_bytes": 65536, "marker": "osm.pbf", "marker_at_start": true},
+      "hand_made": true
+    },
+    {
+      "id": "charging-stations",
+      "name": "Charging stations (Open Charge Map and OpenStreetMap)",
+      "limit": {"days": 120, "counted_from": "the day the catalogue was published here", "why": "it is loaded about every three months, and a month is left"},
+      "ask": {"url": "https://api.github.com/repos/openchargemap/ocm-export/commits?per_page=1", "max_bytes": 65536, "marker": "\"sha\"", "marker_at_start": true},
+      "known_edition": {"revision": "8e3bedca48ca94807d96b2f5e7ee02cffe63ae54", "on": "2026-04-22"},
+      "hand_made": true
+    },
+    {
+      "id": "station-positions",
+      "name": "Station positions",
+      "limit": {"days": 180, "counted_from": "the day of the newest load", "why": "a load covers the whole country, and few stations open or move in half a year"},
+      "hand_made": true
+    },
+    {
+      "id": "official-gazette",
+      "name": "Official gazette (DOU)"
+    },
+    {
+      "id": "forum-news",
+      "name": "News feeds of the forum"
+    }
+  ],
+  "reasons": [
+    {"code": "not-recorded", "state": "HELD", "sentence": "an older release held the file without recording why"},
+    {"code": "no-week-links", "state": "CHANGED", "sentence": "the ANP page answers without the files of any week"},
+    {"code": "unknown-address", "state": "CHANGED", "sentence": "ANP points to an address that is not in the contract, and nothing was downloaded"},
+    {"code": "moved-away", "state": "CHANGED", "sentence": "the known address sends the reader to another one, which was not followed"},
+    {"code": "other-form", "state": "CHANGED", "sentence": "the answer is not the known file"},
+    {"code": "unreadable-alerts", "state": "CHANGED", "sentence": "more than half of the alerts cannot be read"},
+    {"code": "address-gone", "state": "UNREACHABLE", "sentence": "the known address has not existed for three checks in a row"},
+    {"code": "not-answering", "state": "UNREACHABLE", "sentence": "the known address has not answered for three checks in a row"},
+    {"code": "never-loaded", "state": "LATE", "sentence": "nothing of this source is loaded, so people see nothing of it"},
+    {"code": "older-than-limit", "state": "LATE", "sentence": "the newest data is older than the limit of this source"},
+    {"code": "not-checked", "state": "LATE", "sentence": "the program that loads this source has reported nothing for over two days"},
+    {"code": "diesel-moved", "state": "LATE", "sentence": "the average price of diesel S10 moved more than 5% from the one the table was made with"},
+    {"code": "newer-edition", "state": "LATE", "sentence": "the source has a newer edition than the one that people see"},
+    {"code": "import-off", "state": "LATE", "sentence": "the import is switched off, and people still see what was loaded before"},
+    {"code": "known-second-address", "state": "HEALTHY", "sentence": "ANP uses the second known address"},
+    {"code": "switched-off", "state": "OFF", "sentence": "it is switched off, and people see nothing of it"}
+  ]
+}

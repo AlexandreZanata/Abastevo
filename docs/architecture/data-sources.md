@@ -14,6 +14,10 @@ moved the survey from `.../precos-e-defesa-da-concorrencia/precos/` to
 `.../arquivos-precos/` on 2026-12-05..06 without a redirect, then reverted it
 back to `.../precos/` by 2026-12-07 (`.../arquivos-precos/` now answers 404).
 
+Every data source of the project, with its address and the greatest age of its data,
+is in [`sources-v1.json`](../../contracts/testdata/anp-source/sources-v1.json), which
+the [daily check](../operations/source-health.md) reads.
+
 ## Download URL pattern
 
 Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/{YEAR}/`

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "about": "Every reason that holds a file of the ANP weekly survey, or says that the source is not the known one. The code never changes; the sentence is for the operator. Acceptable means that a person may accept the reason by command after seeing it, and the week is then published with the rows that could be used. The others are never accepted: the file is wrong or its meaning is not certain. A notice holds nothing.",
+  "holds": [
+    {"code": "unknown-address", "acceptable": false, "sentence": "ANP points to an address that is not in the contract, and nothing was downloaded"},
+    {"code": "unreadable-format", "acceptable": false, "sentence": "the file is not an XLSX workbook"},
+    {"code": "no-week-links", "acceptable": false, "sentence": "the ANP page answers without the files of any week"},
+    {"code": "period-changed", "acceptable": true, "sentence": "the period is not Sunday to Saturday"},
+    {"code": "two-station-files", "acceptable": false, "sentence": "the page links different station files for one week"},
+    {"code": "file-missing", "acceptable": false, "sentence": "the page links a file that does not exist"},
+    {"code": "listed-not-imported", "acceptable": false, "sentence": "this file was read before and gave the week no prices, so it is of another week or an earlier release held it"},
+    {"code": "survey-late", "acceptable": false, "sentence": "ANP has published no newer week for too long"},
+    {"code": "source-gone", "acceptable": false, "sentence": "the ANP page cannot be read and the week is not under its usual names"},
+    {"code": "missing-column", "acceptable": false, "sentence": "a needed column is not under any of its known names"},
+    {"code": "ambiguous-column", "acceptable": false, "sentence": "two columns carry a name of the same needed column"},
+    {"code": "sheets-differ", "acceptable": false, "sentence": "the file has more than one station sheet and their columns differ"},
+    {"code": "summary-instead-of-stations", "acceptable": false, "sentence": "the file is the weekly summary, not the station file"},
+    {"code": "other-week", "acceptable": false, "sentence": "the file is of another week"},
+    {"code": "title-other-week", "acceptable": true, "sentence": "the title names another week, although the rows are of this one"},
+    {"code": "date-order", "acceptable": false, "sentence": "the dates fit the week only when the month is read before the day"},
+    {"code": "unit-mismatch", "acceptable": false, "sentence": "prices came in a unit that is not the one of the fuel"},
+    {"code": "ambiguous-product", "acceptable": true, "sentence": "more than 1% of the rows name a fuel that may be one of several"},
+    {"code": "price-range", "acceptable": true, "sentence": "more than 1% of the prices are not possible for the fuel or have no certain meaning"},
+    {"code": "empty", "acceptable": false, "sentence": "no row of the file could be used"},
+    {"code": "quarantine-share", "acceptable": true, "sentence": "more than 1% of the rows could not be used"},
+    {"code": "row-drop", "acceptable": true, "sentence": "the file has over 20% fewer rows than the published one it was compared with"},
+    {"code": "product-gone", "acceptable": true, "sentence": "a fuel disappeared or lost more than 60% of its rows"},
+    {"code": "price-jump", "acceptable": true, "sentence": "the price of a fuel moved more than 25% in the same stations"},
+    {"code": "states-missing", "acceptable": true, "sentence": "a state that had prices has none"},
+    {"code": "cities-drop", "acceptable": true, "sentence": "the file has over 20% fewer cities"},
+    {"code": "cities-unknown", "acceptable": true, "sentence": "more than 2% of the rows name a city that is not known"}
+  ],
+  "notices": [
+    {"code": "new-product", "sentence": "the week was published without the rows of a fuel that is in no list"},
+    {"code": "known-second-address", "sentence": "ANP uses the second known address"}
+  ]
+}
