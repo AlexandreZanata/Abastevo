@@ -29,6 +29,8 @@
 
 /* Top of the page */
 .ch .ch-crumb { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: .75rem; font-size: 1rem; }
+/* A target of 44 px that takes the room of one line. */
+.ch .ch-crumb a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; margin: -.65rem -.15rem; }
 .ch .ch-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
 .ch .lp-title { margin: 0; color: inherit; font: 800 2rem/1.1 var(--font-display); letter-spacing: -.04em; }
 .v-protocolo .ch-top .lp-title { font-size: clamp(2.25rem, 4.6vw, 3.5rem); letter-spacing: -.055em; }
@@ -76,6 +78,7 @@
 .ch .field-error:empty { display: none; }
 .ch .ch-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .ch #page-status:not(:empty) { max-width: 42rem; margin: 1rem auto; }
+.v-conversa .ch-signin #page-status:not(:empty) { margin: .25rem 1.25rem 1rem; }
 
 /* ---- Sign-in ---- */
 .ch .ch-chat-head { display: flex; align-items: center; gap: .85rem; padding: .85rem 1.25rem; border-bottom: 1px solid #000; }
@@ -152,6 +155,8 @@
 .ch :is(.ch-list-head, .ch-list-foot) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; }
 .ch #list-status:not(:empty) { margin: .5rem; }
 .ch #empty { padding: 1rem; }
+.ch #retry { margin: .75rem 0; }
+.v-conversa #retry { margin-inline: 1rem; }
 .ch #more { margin: .5rem 1rem; }
 .ch .ch-list > li { border-bottom: 1px solid var(--ch-line); }
 .ch .ch-item { width: 100%; min-height: 2.875rem; border: 0; background: #fff; color: #000; font: 400 1rem/1.35 var(--font-sans); text-align: left; cursor: pointer; }
@@ -393,6 +398,9 @@
 .ch .ch-pick:focus-within .ch-pick-face { outline: 3px solid #225dec; outline-offset: .2rem; }
 .ch .ch-pick:has(input:disabled) .ch-pick-face { border-style: dashed; }
 .ch .ch-pick input:disabled { cursor: wait; }
+/* Full: nothing to wait for. Protocolo's faces are dashed already, so there it leaves. */
+.ch .ch-pick.is-full input:disabled { cursor: default; }
+.v-protocolo .ch-pick.is-full { display: none; }
 .v-protocolo #reply-form .ch-pick-face { justify-content: flex-start; width: 100%; padding: .85rem 1rem; border: 1.5px dashed #000; border-radius: .6rem; }
 .v-protocolo #create-form .ch-pick-face { flex-direction: column; width: 10rem; height: 10rem; border: 1.5px dashed #000; border-radius: .6rem; text-align: center; }
 .ch #reply-form.is-closed :is(.ch-pick, .ch-primary, small) { display: none; }
@@ -415,14 +423,21 @@
   .v-conversa #list-view { grid-area: list; min-height: 0; overflow-y: auto; }
   .v-conversa .ch-list-foot { grid-area: foot; }
   .v-conversa .ch-pane { grid-area: pane; }
+  /* A tall reply area scrolls the pane, which a person can scroll back, never the card around it. */
+  .v-conversa[data-screen=report] .ch-pane { overflow-y: auto; }
+  .v-conversa #report-view { grid-template-rows: auto auto minmax(10rem, 1fr) auto; }
   .v-conversa[data-screen=list] .ch-empty { display: flex; }
   .ch.v-conversa .ch-back { display: none; }
 }
 @media (max-width: 60rem) {
   .v-conversa[data-screen=list] .ch-pane { display: none; }
   .v-conversa:is([data-screen=create], [data-screen=report]) :is(.ch-list-head, #list-view, .ch-list-foot) { display: none; }
-  .v-conversa #report-view { flex: none; height: calc(100vh - 6rem); height: calc(100dvh - 6rem); min-height: 36rem; }
-  .v-conversa #report-view { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title title" "refresh refresh close" "confirm confirm confirm" "thread thread thread" "foot foot foot"; }
+  /* A screen tall at least. A tall reply area makes it taller, so that the page
+     scrolls and never the card around it, which a finger could not scroll back. */
+  .v-conversa #report-view { flex: none; min-height: max(36rem, calc(100vh - 6rem)); min-height: max(36rem, calc(100dvh - 6rem)); }
+  .v-conversa #report-view { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(10rem, 1fr) auto; grid-template-areas: "back title title" "refresh refresh close" "confirm confirm confirm" "thread thread thread" "foot foot foot"; }
+  /* The messages scroll in their box and add nothing to that height. */
+  .v-conversa #thread { contain: size; }
   .v-conversa #report-refresh { justify-self: end; }
   .v-conversa #close { margin-bottom: .5rem; }
 }

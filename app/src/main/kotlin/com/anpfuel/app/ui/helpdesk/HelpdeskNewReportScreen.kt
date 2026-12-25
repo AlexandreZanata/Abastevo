@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -128,32 +130,26 @@ internal fun ConversationForm(
     // Decided by the whole screen and the text size, which the keyboard does not change: the field with
     // the focus must not move from one place to the other while someone types.
     val pinned = LocalConfiguration.current.screenHeightDp >= PINNED_SCREEN * LocalDensity.current.fontScale
-    val composer: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(
-                modifier = Modifier.padding(horizontal = AbastevoSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                HelpdeskDraftStrip(attachments, width = 68.dp, height = 68.dp, protocol = false)
-                if (draft.preparing) HelpdeskPreparing()
-                HelpdeskRecordingNotice(attachments)
-                DraftProblemText(draft, actions.signIn)
-            }
-            HelpdeskComposerRow(
-                text = draft.body,
-                placeholder = stringResource(R.string.helpdesk_description),
-                draft = draft,
-                attachments = attachments,
-                sendEnabled = draft.readyToOpen(),
-                onChange = actions.editBody,
-                onSend = actions.send,
-            )
-            DiagnosticsText(diagnostics, Modifier.padding(horizontal = AbastevoSpacing.sm))
-        }
+    val above: @Composable ColumnScope.() -> Unit = {
+        DraftProblemText(draft, actions.signIn)
+        HelpdeskRecordingNotice(attachments)
+        if (draft.preparing) HelpdeskPreparing()
+        HelpdeskDraftStrip(attachments, width = 68.dp, height = 68.dp, protocol = false)
     }
+    val field: @Composable ColumnScope.() -> Unit = {
+        HelpdeskComposerRow(
+            text = draft.body,
+            placeholder = stringResource(R.string.helpdesk_description),
+            draft = draft,
+            attachments = attachments,
+            sendEnabled = draft.readyToOpen(),
+            onChange = actions.editBody,
+            onSend = actions.send,
+        )
+    }
+    val large = largeText()
     BoxWithConstraints(modifier) {
-        // The composer never takes the whole screen from the questions above it.
-        val composerHeight = maxOf(maxHeight - 96.dp, maxHeight * 0.5f)
+        val cap = composerCap(maxHeight, large)
         Column(Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -180,28 +176,77 @@ internal fun ConversationForm(
                     }
                 }
                 item { SubjectField(draft, actions.editSubject, compact = true) }
+                // With the form, so that the composer at the bottom stays low.
+                item { DiagnosticsText(diagnostics) }
                 // On a short screen the composer scrolls with the questions.
-                if (!pinned) item { composer() }
-            }
-            if (pinned) {
-                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = composerHeight)
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = AbastevoSpacing.sm, vertical = AbastevoSpacing.xs),
-                        ) { composer() }
+                if (!pinned) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            above()
+                            field()
+                        }
                     }
                 }
+            }
+            if (pinned) PinnedComposer(cap, above, field)
+        }
+    }
+}
+
+/**
+ * How much of [room] a composer at the bottom takes at most: under half, more only where that would not
+ * hold a row of files and the field, and then still leaving a strip of what is above it. With large
+ * text those two alone need nearly all of it.
+ */
+internal fun composerCap(room: Dp, largeText: Boolean = false): Dp =
+    maxOf(room * 0.45f, minOf(if (largeText) room else COMPOSER_ROOM, room - 96.dp), minOf(room, FIELD_ROOM))
+
+private val COMPOSER_ROOM = 248.dp
+
+/** Under this height the field, also of several lines or with large text, leaves nothing to share. */
+private val FIELD_ROOM = 152.dp
+
+/** The least the files and errors above the field need to be read and used. */
+private val ABOVE_ROOM = 96.dp
+
+/**
+ * A composer at the bottom: [above] scrolls when it is tall, what is in [field] stays in view. In a very
+ * small room the two scroll as one, from the bottom, so that the field keeps its height.
+ */
+@Composable
+internal fun PinnedComposer(
+    cap: Dp,
+    above: @Composable ColumnScope.() -> Unit,
+    field: @Composable ColumnScope.() -> Unit,
+) {
+    // Only modifiers change with the room, so that the field keeps the focus while the keyboard opens.
+    // With less than a usable strip above the field, the files and errors scroll with it.
+    val asOne = cap < FIELD_ROOM + ABOVE_ROOM
+    val all = rememberScrollState()
+    val top = rememberScrollState()
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.heightIn(max = cap)
+                    .then(if (asOne) Modifier.verticalScroll(all, reverseScrolling = true) else Modifier)
+                    .padding(AbastevoSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Column(
+                    modifier = (if (asOne) Modifier else Modifier.weight(1f, fill = false).verticalScroll(top))
+                        .padding(horizontal = AbastevoSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    content = above,
+                )
+                field()
             }
         }
     }
 }
 
 /** The screen height, in dp at the normal text size, from which the composer stays at the bottom. */
-private const val PINNED_SCREEN = 700
+private const val PINNED_SCREEN = 780
 
 /** Protocolo: three numbered steps and one button that opens the protocol. */
 @Composable
@@ -316,7 +361,7 @@ internal fun HelpdeskComposerRow(
                 onValueChange = onChange,
                 enabled = !draft.sending,
                 placeholder = { Text(placeholder) },
-                maxLines = 4,
+                maxLines = if (largeText()) 2 else 3,
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 colors = helpdeskFieldColors(),

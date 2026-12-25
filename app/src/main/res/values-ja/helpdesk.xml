@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">確認して「送信」をタップするまで何も送信されません。</string>
     <string name="helpdesk_record_start">録画を開始</string>
     <string name="helpdesk_sent_along">一緒に送信: %1$s。</string>
+    <string name="helpdesk_error_offline_read">接続できません。もう一度お試しください。</string>
+    <string name="helpdesk_step_progress">ステップ%1$d/%2$d：%3$s</string>
+    <string name="helpdesk_unsent">送信する前にこの問い合わせは終了しました。必要な場合は本文をコピーしてください。</string>
+    <string name="helpdesk_unsent_files">送信されなかったファイル: %1$d</string>
 </resources>

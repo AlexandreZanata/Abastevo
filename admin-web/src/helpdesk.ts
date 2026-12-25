@@ -22,6 +22,8 @@ const FILE_STATES: Record<string, string> = {
   RESERVED: 'O envio não terminou.', UPLOADED: 'Em processamento. Abra o chamado de novo em instantes.',
   REFUSED: 'Arquivo recusado no processamento. Não pode ser aberto.', REMOVED: 'Apagado pelo prazo de guarda.',
 };
+// The fields of the open report a person writes in.
+const WRITTEN = ['helpdesk-reply', 'helpdesk-reason'];
 const NOT_LOADED = 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.';
 const NOT_PLAYED = 'Este navegador não reproduz este vídeo. Use outro navegador.';
 const ADDRESS_MS = 5 * 60_000;
@@ -48,6 +50,8 @@ export class HelpdeskView {
   private fit: () => void = () => undefined;
   // How often the queue on screen gave the menu its number.
   private counted = 0;
+  // How often the page was left: a late failure says nothing after that.
+  private visits = 0;
   private readonly queue: PagedList<Summary>;
   private readonly commands = new Commands('helpdesk-detail-status', 'helpdesk-detail-error');
 
@@ -88,6 +92,7 @@ export class HelpdeskView {
   }
 
   leave(): void {
+    ++this.visits;
     this.close();
     this.queue.leave();
     node('helpdesk-count').textContent = '';
@@ -139,28 +144,31 @@ export class HelpdeskView {
     (node('helpdesk-list').querySelector<HTMLElement>(`button[data-id="${id}"]`) ?? node('helpdesk-title')).focus();
   }
 
-  private async open(id: string, done = ''): Promise<void> {
+  // `again` is the report already on screen, read after a command.
+  private async open(id: string, done = '', again = false): Promise<void> {
     this.close();
     this.selected = id;
     this.mark();
     const ticket = this.generation;
     node('helpdesk-error').textContent = '';
+    // Said at once, with the way back, so that the row is not clicked again.
+    button(node('helpdesk-case'), 'Voltar à fila', () => this.back(), 'hd-btn hd-back');
+    node('helpdesk-detail-status').textContent = 'Carregando…';
+    node('helpdesk-detail').hidden = false;
     try {
       const report = await this.api.read<Report>(`${REPORTS}/${encodeURIComponent(id)}`);
       if (ticket !== this.generation) return;
-      this.show(report);
+      this.show(report, again);
       node('helpdesk-detail-status').textContent = done;
     } catch (failure) {
       if (ticket !== this.generation || isUnauthorized(failure)) return;
-      this.selected = '';
-      this.mark();
+      this.back();
       node('helpdesk-error').textContent = errorMessage(failure);
     }
   }
 
-  private show(report: Report): void {
+  private show(report: Report, again: boolean): void {
     const box = node('helpdesk-case');
-    button(box, 'Voltar à fila', () => this.back(), 'hd-btn hd-back');
     const title = drawHead(box, report);
     drawSteps(box, report.status);
     const side = add(box, 'div', '', { class: 'hd-side' });
@@ -175,7 +183,9 @@ export class HelpdeskView {
       if (this.look === 'conversa') thread.scrollTop = thread.scrollHeight;
     };
     this.fit();
-    title.focus();
+    // Read again, it stays where the person is: a scroll of its own would
+    // still be moving when the message is brought on screen.
+    title.focus({ preventScroll: again });
   }
 
   private showFile(holder: HTMLElement, file: Attachment): void {
@@ -194,14 +204,13 @@ export class HelpdeskView {
   // and one operation key opens once, so every attempt takes a new one.
   private async openFile(file: Attachment, content: HTMLElement, opener: HTMLButtonElement): Promise<void> {
     const ticket = this.generation;
-    const error = node('helpdesk-detail-error');
-    error.textContent = '';
+    node('helpdesk-detail-error').textContent = '';
     opener.disabled = true;
     try {
       const { url } = await this.api.send<{ url: string }>(`${FILES}/${encodeURIComponent(file.id)}/open`, { reason: OPENING }, crypto.randomUUID());
       if (ticket === this.generation) this.play(file, content, url);
     } catch (failure) {
-      if (ticket === this.generation && !isUnauthorized(failure)) error.textContent = errorMessage(failure);
+      if (ticket === this.generation && !isUnauthorized(failure)) this.refuse(errorMessage(failure));
     } finally {
       opener.disabled = false;
     }
@@ -225,13 +234,30 @@ export class HelpdeskView {
       }
       clear(content);
       this.offer(file, content);
-      node('helpdesk-detail-error').textContent = NOT_LOADED;
+      this.refuse(NOT_LOADED);
     });
     // A picture codec the browser lacks, beside sound it knows, raises no error.
     media.addEventListener('loadedmetadata', () => {
       if (ticket === this.generation && (media as HTMLVideoElement).videoWidth === 0) this.unplayable(content);
     });
-    media.focus();
+    media.focus({ preventScroll: true });
+    // A picture has no size before it loads, so it is brought on screen again.
+    const reveal = (): void => media.scrollIntoView({ block: 'nearest' });
+    media.addEventListener('load', reveal);
+    reveal();
+  }
+
+  // Conversa does not keep these lines on screen by itself, as Protocolo does.
+  private reveal(): void {
+    for (const id of ['helpdesk-detail-status', 'helpdesk-detail-error']) {
+      const line = node(id);
+      if (line.textContent !== '') line.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  private refuse(message: string): void {
+    node('helpdesk-detail-error').textContent = message;
+    this.reveal();
   }
 
   // No button stays: another opening would be audited and end the same way.
@@ -283,44 +309,96 @@ export class HelpdeskView {
 
   private reply(report: Report, body: string, resolve: boolean): void {
     if (body === '') {
-      node('helpdesk-detail-error').textContent = 'Escreva a resposta.';
+      this.refuse('Escreva a resposta.');
       return;
     }
-    this.send(report.id, 'reply', { reason: ANSWERED, body, resolve }, resolve ? 'Resposta enviada e chamado marcado como resolvido.' : 'Resposta enviada.');
+    this.send(report, 'reply', { reason: ANSWERED, body, resolve }, resolve ? 'Resposta enviada e chamado marcado como resolvido.' : 'Resposta enviada.');
   }
 
   private change(report: Report, action: keyof typeof CHANGES, written: string): void {
     const reason = written || CHANGES[action].reason;
     const invalid = reasonError(reason);
     if (invalid !== null) {
-      node('helpdesk-detail-error').textContent = invalid;
+      this.refuse(invalid);
       return;
     }
     if (action === 'close' && !window.confirm(`Encerrar o chamado #${report.number}? Ele não recebe mais respostas e não reabre.`)) return;
-    this.send(report.id, action, { reason }, CHANGES[action].done);
+    this.send(report, action, { reason }, CHANGES[action].done);
   }
 
-  private send(id: string, action: string, body: object, done: string): void {
+  private send(report: Report, action: string, body: object, done: string): void {
+    const { id } = report;
     const path = `${REPORTS}/${encodeURIComponent(id)}/${action}`;
     const ticket = this.generation;
+    const visits = this.visits;
+    let failed: unknown;
     void this.commands.run(path, body, async (operation) => {
       try {
         await this.api.send(path, body, operation);
       } catch (failure) {
-        // The person closed it, or somebody answered first: show what is true now, then say why.
-        if (failure instanceof ApiError && failure.status === 409) await this.follow(id, ticket);
+        failed = failure;
+        // The person closed it, or somebody answered first: show what is true
+        // now, with what was written still there, then say why.
+        if (failure instanceof ApiError && failure.status === 409) {
+          const written = ticket === this.generation ? WRITTEN.map((name) => [name, this.typed(name)?.value ?? '']) : [];
+          await this.follow(id, ticket);
+          if (this.selected === id) this.restore(written);
+        }
         throw failure;
       }
       await this.follow(id, ticket, done);
+    }).then(() => {
+      // Away from that report, the failure says which one it was.
+      if (failed !== undefined && !isUnauthorized(failed) && visits === this.visits && this.selected !== id) this.name(report.number, failed);
+      this.reveal();
     });
   }
 
-  // After the server decided: the queue and the report still on screen are read
-  // again. The answer carries no total (AdminHelpdeskDecided), so the menu takes
-  // it from the queue, or asks when the queue does not hold every waiting report.
+  private name(number: number, failure: unknown): void {
+    const line = node(this.selected === '' ? 'helpdesk-error' : 'helpdesk-detail-error');
+    node('helpdesk-detail-error').textContent = '';
+    line.textContent = `Chamado #${number}, envio não confirmado: ${errorMessage(failure)}`;
+    line.scrollIntoView({ block: 'nearest' });
+  }
+
+  private typed(id: string): HTMLTextAreaElement | null {
+    return node('helpdesk-case').querySelector<HTMLTextAreaElement>(`[id="${id}"]`);
+  }
+
+  // A field the report no longer offers is left out.
+  private restore(written: string[][]): void {
+    for (const [name, value] of written) {
+      const field = this.typed(name);
+      if (field !== null && value !== '') field.value = value;
+    }
+    this.fit();
+  }
+
+  // Written, ticked or opened in the report on screen: reading it again would
+  // lose that.
+  private used(): boolean {
+    const box = node('helpdesk-case');
+    return WRITTEN.some((name) => (this.typed(name)?.value ?? '') !== '')
+      || box.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked === true
+      || box.querySelector('img') !== null || box.querySelector('video') !== null;
+  }
+
+  // After the server decided: the queue is read again, and the report when it
+  // is still the one on screen, also if its row was clicked again meanwhile. A
+  // report opened again that way and already in use stays, and the
+  // confirmation is said above it. The answer carries no total
+  // (AdminHelpdeskDecided), so the menu takes it from the queue, or asks when
+  // the queue does not hold every waiting report.
   private async follow(id: string, ticket: number, done = ''): Promise<void> {
     const counted = this.counted;
-    if (ticket === this.generation) await Promise.all([this.queue.load(), this.open(id, done)]);
+    if (this.selected === id) {
+      if (ticket === this.generation || !this.used()) {
+        await Promise.all([this.queue.load(), this.open(id, done, true)]);
+      } else {
+        node('helpdesk-detail-status').textContent = done;
+        await this.queue.load();
+      }
+    }
     if (counted === this.counted) void this.recount();
   }
 

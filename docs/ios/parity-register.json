@@ -981,9 +981,9 @@
       "ios": [],
       "acceptance": "Abrir chamado com anexos pelo seletor de fotos, enviar em partes com conexão ruim, responder, encerrar, abrir pela notificação e gerar o código do computador.",
       "reviewed": {
-        "change": "a7adc1670767",
+        "change": "69262fb85378",
         "as": "pending",
-        "why": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. Two views (Conversa, the default, and Protocolo) with a remembered switch, small copies of report pictures kept in memory, an open report read again every 30 seconds (60 and 120 after failures), a busy upload waited on for about 90 seconds, and a new report offered only after the list was answered. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released."
+        "why": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. Two views (Conversa, the default, and Protocolo) with a remembered switch, small copies of report pictures kept in memory and given up after the server failed them twice (a dropped connection or an expired link does not count), an open report read again every 30 seconds (60 and 120 after failures), a reply that the closing of its report caught shown to be copied, a busy upload waited on for about 90 seconds, and a new report offered only after the list was answered. With large text the lists, tiles, step bar and top bar make room, and a screen reader hears only the step reached. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released."
       }
     },
     "games": {
@@ -2914,6 +2914,19 @@
         "helpdesk_view_conversation",
         "helpdesk_view_protocol",
         "helpdesk_viewer_failed"
+      ]
+    },
+    {
+      "unit": "helpdesk",
+      "state": "pending",
+      "what": "Help and reports: list, new report with diagnostics and pictures or videos from the photo picker, thread with reply and close, upload in parts with resume, attachments viewed in the app, computer code, and opening a report from the support reply. Two views (Conversa, the default, and Protocolo) with a remembered switch, small copies of report pictures kept in memory and given up after the server failed them twice (a dropped connection or an expired link does not count), an open report read again every 30 seconds (60 and 120 after failures), a reply that the closing of its report caught shown to be copied, a busy upload waited on for about 90 seconds, and a new report offered only after the list was answered. With large text the lists, tiles, step bar and top bar make room, and a screen reader hears only the step reached. The iPhone has no helpdesk yet; Android also records the screen in builds that are not released.",
+      "risk": "medium",
+      "since": "11403488c",
+      "texts": [
+        "helpdesk_error_offline_read",
+        "helpdesk_step_progress",
+        "helpdesk_unsent",
+        "helpdesk_unsent_files"
       ]
     },
     {

@@ -64,6 +64,12 @@ data class HelpdeskDraftState(
 ) {
     val busy: Boolean get() = preparing || sending
 
+    /** There is something in this draft, or about it, that has to stay in view. */
+    val hasContent: Boolean get() = body.isNotEmpty() || files.isNotEmpty() || busy || problem != null
+
+    /** The report ended before this was sent: it cannot be, but it can still be read and copied. */
+    fun unsentOn(closed: Boolean): Boolean = closed && !sending && (body.isNotBlank() || files.isNotEmpty())
+
     /** The same send token while nothing changed, so a repeated send returns the first result. */
     fun tokenFor(content: List<String>): HelpdeskDraftState =
         if (sendToken != null && sendContent == content) this

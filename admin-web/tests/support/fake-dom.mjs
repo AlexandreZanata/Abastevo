@@ -87,6 +87,9 @@ export class FakeElement {
     FakeElement.focused = this;
   }
 
+  // Layout is not modelled: a test that cares replaces it on the element.
+  scrollIntoView() {}
+
   dispatch(type) {
     const event = {
       type,

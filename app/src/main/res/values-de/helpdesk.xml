@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">Nichts wird gesendet, bevor du sie angesehen und auf Senden getippt hast.</string>
     <string name="helpdesk_record_start">Aufnahme starten</string>
     <string name="helpdesk_sent_along">Wird mitgesendet: %1$s.</string>
+    <string name="helpdesk_error_offline_read">Keine Verbindung. Versuche es noch einmal.</string>
+    <string name="helpdesk_step_progress">Schritt %1$d von %2$d: %3$s</string>
+    <string name="helpdesk_unsent">Diese Meldung wurde geschlossen, bevor du das gesendet hast. Kopiere deinen Text, falls du ihn noch brauchst.</string>
+    <string name="helpdesk_unsent_files">Nicht gesendete Dateien: %1$d</string>
 </resources>

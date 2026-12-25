@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">Nothing is sent until you watch it and tap Send.</string>
     <string name="helpdesk_record_start">Start recording</string>
     <string name="helpdesk_sent_along">Sent along: %1$s.</string>
+    <string name="helpdesk_error_offline_read">No connection. Try again.</string>
+    <string name="helpdesk_step_progress">Step %1$d of %2$d: %3$s</string>
+    <string name="helpdesk_unsent">This report was closed before you sent this. Copy your text if you still need it.</string>
+    <string name="helpdesk_unsent_files">Files not sent: %1$d</string>
 </resources>

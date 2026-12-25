@@ -121,4 +121,8 @@
     <string name="helpdesk_record_fact_review">No se envía nada hasta que la veas y toques Enviar.</string>
     <string name="helpdesk_record_start">Empezar a grabar</string>
     <string name="helpdesk_sent_along">Se envía además: %1$s.</string>
+    <string name="helpdesk_error_offline_read">Sin conexión. Inténtalo de nuevo.</string>
+    <string name="helpdesk_step_progress">Paso %1$d de %2$d: %3$s</string>
+    <string name="helpdesk_unsent">Esta incidencia se cerró antes de que enviaras esto. Copia tu texto si aún lo necesitas.</string>
+    <string name="helpdesk_unsent_files">Archivos sin enviar: %1$d</string>
 </resources>

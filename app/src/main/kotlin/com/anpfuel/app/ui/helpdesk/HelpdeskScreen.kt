@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.anpfuel.app.ui.helpdesk
 
@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -255,6 +257,14 @@ private fun InboxRow(report: HelpdeskReportSummary, onOpen: (String) -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = MaterialTheme.colorScheme.onSurface
     val unread = report.unread
+    val large = largeText()
+    val time: @Composable () -> Unit = {
+        Text(
+            inboxTimeText(report.lastMessageAtMillis, currentLocale()),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (unread) strong else muted,
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -280,16 +290,16 @@ private fun InboxRow(report: HelpdeskReportSummary, onOpen: (String) -> Unit) {
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = if (large) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.width(AbastevoSpacing.sm))
-                Text(
-                    inboxTimeText(report.lastMessageAtMillis, currentLocale()),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (unread) strong else muted,
-                )
+                if (!large) {
+                    Spacer(Modifier.width(AbastevoSpacing.sm))
+                    time()
+                }
             }
+            // With large text the date would leave no room for the subject.
+            if (large) time()
             val preview = inboxPreview(report)
             if (preview != null || unread) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -360,8 +370,13 @@ private fun Protocols(
         verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = AbastevoSpacing.sm)) {
+            // The button goes under the title when the two do not fit side by side.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+            ) {
+                Column(Modifier.align(Alignment.CenterVertically).padding(end = AbastevoSpacing.sm)) {
                     Text(stringResource(R.string.helpdesk_list_heading), style = MaterialTheme.typography.titleMedium)
                     OpenCount(state)
                 }
@@ -369,7 +384,7 @@ private fun Protocols(
                     HelpdeskPrimaryButton(
                         onClick = onNewReport,
                         enabled = !state.atOpenLimit,
-                        modifier = Modifier.testTag("helpdesk-new"),
+                        modifier = Modifier.align(Alignment.CenterVertically).testTag("helpdesk-new"),
                     ) { Text(stringResource(R.string.helpdesk_new)) }
                 }
             }
@@ -429,6 +444,6 @@ private fun ProtocolRow(report: HelpdeskReportSummary, onOpen: (String) -> Unit)
             overflow = TextOverflow.Ellipsis,
         )
         Text(stringResource(statusText(report.status)), style = MaterialTheme.typography.bodySmall, color = muted)
-        HelpdeskStepBar(report.status)
+        HelpdeskStepBar(report.status, spoken = false)
     }
 }
