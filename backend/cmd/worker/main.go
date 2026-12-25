@@ -439,8 +439,9 @@ func run() error {
 				}),
 			)
 		},
-		// B-BR-PR12a: the synced ledger and the alerts.
-		ErasePrivate: eraseAccountPrivateData(raw),
+		// B-BR-PR12a: the synced ledger, the alerts and the cloud snapshots.
+		// Nothing stores snapshots yet, so there is no object storage to give.
+		ErasePrivate: eraseAccountPrivateData(raw, nil),
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
 			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
 			return err
