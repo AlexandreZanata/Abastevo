@@ -593,6 +593,77 @@ func TestKeyCeilingCountsLiveFamilies(t *testing.T) {
 	}
 }
 
+// Only an active workspace changes the addresses of its keys. A suspended
+// owner can still revoke one.
+func TestSuspendedWorkspaceKeepsItsAllowlist(t *testing.T) {
+	store, _ := keyStore(t)
+	ctx := t.Context()
+	ws := keyWorkspace(t, store, domain.PlanBusiness)
+	key, _, err := store.IssueKey(ctx, ws, "Restrita", []string{domain.ScopeStations}, []string{"203.0.113.0/24"}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, err := store.IssueKey(ctx, ws, "Outra", []string{domain.ScopeStations}, nil, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect := func(when, id string, revision int64, want ...string) {
+		t.Helper()
+		var list []string
+		var got int64
+		if err := store.Pool.QueryRow(ctx, `SELECT ip_allowlist, revision FROM commercial_api_keys WHERE id = $1`, id).Scan(&list, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(list, want) || got != revision {
+			t.Fatalf("%s: list=%v revision=%d; want %v %d", when, list, got, want, revision)
+		}
+	}
+	if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "SUSPENDED"); err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range [][]string{{"198.51.100.0/24"}, nil} {
+		if err := store.UpdateKeyAllowlist(ctx, ws, key.ID, list); !errors.Is(err, ErrWorkspaceClosed) {
+			t.Fatalf("suspended edit to %v: %v", list, err)
+		}
+	}
+	expect("suspended", key.ID, 1, "203.0.113.0/24")
+	if err := store.RevokeKey(ctx, ws, other.ID); err != nil {
+		t.Fatalf("suspended revocation: %v", err)
+	}
+
+	// A suspension that arrives in the middle of an edit stops it too.
+	if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "ACTIVE"); err != nil {
+		t.Fatal(err)
+	}
+	clock := store.Now
+	store.Now = func() time.Time { // the edit reads the time after the state
+		store.Now = clock
+		if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "SUSPENDED"); err != nil {
+			t.Error(err)
+		}
+		return clock()
+	}
+	if err := store.UpdateKeyAllowlist(ctx, ws, key.ID, []string{"198.51.100.0/24"}); !errors.Is(err, domain.ErrKeyConflict) {
+		t.Fatalf("edit beside a suspension: %v", err)
+	}
+	expect("beside a suspension", key.ID, 1, "203.0.113.0/24")
+
+	if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "ACTIVE"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateKeyAllowlist(ctx, ws, key.ID, []string{"198.51.100.0/24"}); err != nil {
+		t.Fatalf("restored edit: %v", err)
+	}
+	expect("restored", key.ID, 2, "198.51.100.0/24")
+	missing, err := newUUIDv4()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateKeyAllowlist(ctx, missing, key.ID, nil); !errors.Is(err, ErrWorkspaceNotFound) {
+		t.Fatalf("missing workspace: %v", err)
+	}
+}
+
 // keyStore is a store with a verifier and a clock that the test moves.
 func keyStore(t *testing.T) (*Store, *time.Time) {
 	t.Helper()

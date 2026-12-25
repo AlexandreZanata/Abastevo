@@ -623,7 +623,8 @@ func (s *Store) RevokeKey(ctx context.Context, workspaceID, keyID string) error 
 	return nil
 }
 
-// UpdateKeyAllowlist updates CIDR allowlist entries for an active key (Business/Scale).
+// UpdateKeyAllowlist updates CIDR allowlist entries for an active key of an
+// active workspace (Business/Scale).
 func (s *Store) UpdateKeyAllowlist(ctx context.Context, workspaceID, keyID string, allowlist []string) error {
 	if s.Pool == nil {
 		return ErrUnavailable
@@ -640,13 +641,17 @@ func (s *Store) UpdateKeyAllowlist(ctx context.Context, workspaceID, keyID strin
 	if err != nil {
 		return domain.ErrKeyDenied
 	}
+	var state string
 	var pilotCode pgtype.Text
 	var pilotUntil pgtype.Timestamptz
 	var wsStart, wsEnd time.Time
 	if err := s.Pool.QueryRow(ctx, `
-		SELECT pilot_plan_code, pilot_until, term_start, term_end FROM commercial_api_workspaces WHERE id = $1
-	`, wsID).Scan(&pilotCode, &pilotUntil, &wsStart, &wsEnd); err != nil {
+		SELECT state, pilot_plan_code, pilot_until, term_start, term_end FROM commercial_api_workspaces WHERE id = $1
+	`, wsID).Scan(&state, &pilotCode, &pilotUntil, &wsStart, &wsEnd); err != nil {
 		return ErrWorkspaceNotFound
+	}
+	if state != "ACTIVE" {
+		return ErrWorkspaceClosed
 	}
 	plan, _, _, err := s.resolveEffectivePlan(ctx, s.Pool, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
 	if err != nil {
@@ -659,6 +664,7 @@ func (s *Store) UpdateKeyAllowlist(ctx context.Context, workspaceID, keyID strin
 		UPDATE commercial_api_keys
 		SET ip_allowlist = $3, revision = revision + 1
 		WHERE id = $1 AND workspace_id = $2 AND state = 'ACTIVE'
+		  AND EXISTS (SELECT 1 FROM commercial_api_workspaces w WHERE w.id = $2 AND w.state = 'ACTIVE')
 	`, kID, wsID, normCIDRs)
 	if err != nil {
 		return ErrUnavailable

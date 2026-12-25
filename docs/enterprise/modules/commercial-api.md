@@ -69,7 +69,7 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 
 ## 6. States and transitions
 
-- **Workspace:** `ACTIVE` → `SUSPENDED` (abuse/operator/billing) → `ACTIVE` (operator restore) | `CLOSED` (account erasure; all keys revoked atomically).
+- **Workspace:** `ACTIVE` → `SUSPENDED` (abuse/operator/billing) → `ACTIVE` (operator restore) | `CLOSED` (account erasure; all keys revoked atomically). A `SUSPENDED` workspace cannot issue, rotate or restrict a key; its owner can still revoke one.
 - **API Key:** `ACTIVE` → `ROTATING` (replacement created, `overlap_until` set) → `REVOKED` (terminal); `ACTIVE` → `REVOKED` (terminal); display state `EXPIRED` when `now >= expires_at` or (`ROTATING` and `now >= overlap_until`).
 - **Subscription:** `none` (uses free `developer` entitlement) | `pending` (checkout reserved) | `processing` (awaiting contract+invoice convergence) | `active` | `past_due` | `cancelling` (active until `term_end`) | `reversed` (full refund/dispute) | `cancelled`.
 
