@@ -363,7 +363,6 @@ internal fun Conversation(
                 PinnedComposer(
                     cap = cap,
                     above = {
-                        DraftProblemText(draft, actions.signIn)
                         HelpdeskRecordingNotice(attachments)
                         if (draft.preparing) HelpdeskPreparing()
                         if (draft.files.isNotEmpty()) {
@@ -371,6 +370,7 @@ internal fun Conversation(
                         }
                     },
                 ) {
+                    DraftProblemText(draft, actions.signIn, Modifier.padding(horizontal = AbastevoSpacing.sm))
                     HelpdeskComposerRow(
                         text = draft.body,
                         placeholder = stringResource(R.string.helpdesk_reply_hint),
