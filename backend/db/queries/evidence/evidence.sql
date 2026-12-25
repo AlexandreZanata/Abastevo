@@ -264,10 +264,15 @@ FROM evidence_objects o
 JOIN evidence_sessions s ON s.id = o.session_id
 WHERE o.session_id = @session_id;
 
+-- Both binding claims repeat every condition of availability, so a photo that
+-- expired after the check of its reader is not bound.
 -- name: ClaimObjectBinding :execrows
-UPDATE evidence_objects
-SET bound_observation_id = @observation_id
-WHERE id = @id AND bound_capture_id IS NULL AND (bound_observation_id IS NULL OR bound_observation_id = @observation_id);
+UPDATE evidence_objects o SET bound_observation_id = @observation_id
+FROM evidence_sessions s
+WHERE o.id = @id AND s.id = o.session_id AND s.contributor_ref = @contributor_ref
+AND s.photo_capture_id IS NULL AND s.status = 'READY' AND s.expires_at > @now_at
+AND o.final_deleted_at IS NULL
+AND bound_capture_id IS NULL AND (bound_observation_id IS NULL OR bound_observation_id = @observation_id);
 
 -- Erasure inventory (P07-T04, B-BR-016): owner sessions and objects for
 -- purge. Keys travel only into the storage-delete port, never into

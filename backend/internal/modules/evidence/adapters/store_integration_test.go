@@ -352,6 +352,40 @@ func TestTryBindObjectClaimsOnce(t *testing.T) {
 	}
 }
 
+// A photo may expire between the check of its reader and the claim: the claim
+// then binds nothing. A replay of the same bind still converges.
+func TestTryBindObjectRefusesAnUnavailablePhoto(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	for name, change := range map[string]string{
+		"past its time":   `UPDATE evidence_sessions SET expires_at=now()-interval '1 second' WHERE id=$1`,
+		"expired session": `UPDATE evidence_sessions SET status='EXPIRED' WHERE id=$1`,
+		"deleted copy":    `UPDATE evidence_objects SET final_deleted_at=now() WHERE session_id=$1`,
+	} {
+		late, bound := newUUIDv4must(t), newUUIDv4must(t)
+		obj, kept := readyFixture(t, s, late, late), readyFixture(t, s, bound, bound)
+		observation := newUUIDv4must(t)
+		if err := s.TryBindObject(ctx, kept.ID, observation, "tok-c1"); err != nil {
+			t.Fatal(name, err)
+		}
+		for _, session := range []string{late, bound} {
+			if _, err := pool.Exec(ctx, change, session); err != nil {
+				t.Fatal(name, err)
+			}
+		}
+		if err := s.TryBindObject(ctx, obj.ID, newUUIDv4must(t), "tok-c1"); err == nil {
+			t.Errorf("%s: bind accepted", name)
+		}
+		var free bool
+		if err := pool.QueryRow(ctx, `SELECT bound_observation_id IS NULL FROM evidence_objects WHERE id=$1`, obj.ID).Scan(&free); err != nil || !free {
+			t.Errorf("%s: unavailable photo was bound (%v)", name, err)
+		}
+		if err := s.TryBindObject(ctx, kept.ID, observation, "tok-c1"); err != nil {
+			t.Errorf("%s: replay of an earlier bind: %v", name, err)
+		}
+	}
+}
+
 func TestCountSinceScopesContributor(t *testing.T) {
 	s, _ := freshStore(t)
 	ctx := context.Background()

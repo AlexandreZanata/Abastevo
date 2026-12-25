@@ -103,18 +103,30 @@ func (q *Queries) ClaimFinalOutputCleanup(ctx context.Context, arg ClaimFinalOut
 }
 
 const claimObjectBinding = `-- name: ClaimObjectBinding :execrows
-UPDATE evidence_objects
-SET bound_observation_id = $1
-WHERE id = $2 AND bound_capture_id IS NULL AND (bound_observation_id IS NULL OR bound_observation_id = $1)
+UPDATE evidence_objects o SET bound_observation_id = $1
+FROM evidence_sessions s
+WHERE o.id = $2 AND s.id = o.session_id AND s.contributor_ref = $3
+AND s.photo_capture_id IS NULL AND s.status = 'READY' AND s.expires_at > $4
+AND o.final_deleted_at IS NULL
+AND bound_capture_id IS NULL AND (bound_observation_id IS NULL OR bound_observation_id = $1)
 `
 
 type ClaimObjectBindingParams struct {
-	ObservationID pgtype.UUID `json:"observation_id"`
-	ID            pgtype.UUID `json:"id"`
+	ObservationID  pgtype.UUID        `json:"observation_id"`
+	ID             pgtype.UUID        `json:"id"`
+	ContributorRef string             `json:"contributor_ref"`
+	NowAt          pgtype.Timestamptz `json:"now_at"`
 }
 
+// Both binding claims repeat every condition of availability, so a photo that
+// expired after the check of its reader is not bound.
 func (q *Queries) ClaimObjectBinding(ctx context.Context, arg ClaimObjectBindingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimObjectBinding, arg.ObservationID, arg.ID)
+	result, err := q.db.Exec(ctx, claimObjectBinding,
+		arg.ObservationID,
+		arg.ID,
+		arg.ContributorRef,
+		arg.NowAt,
+	)
 	if err != nil {
 		return 0, err
 	}
