@@ -190,6 +190,7 @@ func importHandler(t *testing.T, pool *pgxpool.Pool, allow []source.Entry) Impor
 			return st.ID, nil
 		},
 		Describe: describeIn(pool),
+		DB:       pool,
 	}
 }
 

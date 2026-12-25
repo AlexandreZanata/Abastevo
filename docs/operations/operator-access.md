@@ -56,6 +56,10 @@ Closed cases never reopen; a two-step command that fails downstream
 reports `audit <id> recorded` so the follow-up is an audited retry,
 never a silent drop.
 
+Held survey weeks have [their own commands](anp-source-drift.md#accept-a-held-week).
+Only the owner and an admin accept one; the record keeps the operator, the reasons
+and the text, and nobody can change it.
+
 ## Appeal and recovery
 
 - A disputed decision is appealed by recording a new action (e.g.

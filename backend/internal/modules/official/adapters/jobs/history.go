@@ -121,14 +121,8 @@ func (p HistoryPlan) queueWeek(ctx context.Context, file, day string, at time.Ti
 	if err != nil {
 		return err
 	}
-	key := HistoryImportKind + ":" + day + ":" + file
-	for life := 1; ; life++ {
-		queued, err := jobs.Enqueue(ctx, p.DB, HistoryImportKind, payload, key, HistoryTries, at)
-		if err != nil || queued.Status != "dead" || life == historyLives {
-			return err
-		}
-		key = fmt.Sprintf("%s:%s:%s:life-%d", HistoryImportKind, day, file, life+1)
-	}
+	_, err = enqueueLives(ctx, p.DB, HistoryImportKind, payload, HistoryImportKind+":"+day+":"+file, historyLives, at)
+	return err
 }
 
 func afterQuietHours(at time.Time) time.Time {
@@ -244,7 +238,7 @@ func (h HistoryImport) publishWeek(ctx context.Context, week *weekSheet, start, 
 		return err
 	}
 	key := odomain.ImportKey{SourceURL: sourceURL, SourceChecksum: checksum, ParserVersion: ParserVersion}
-	attempt, err := h.Import.NextAttempt(ctx, key, start, end)
+	attempt, err := h.Import.NextAttempt(ctx, key, start, end, true)
 	if err != nil {
 		return err
 	}

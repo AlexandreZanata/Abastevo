@@ -603,8 +603,15 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 		return FinishResult{}, err
 	}
 	verdict := domain.ReviewWeek(facts)
+	var accepted pgtype.UUID
+	if !verdict.Publish {
+		if accepted, err = acceptanceOf(ctx, tq, run.SourceChecksum, rev.SurveyStart.Time, verdict.Findings); err != nil {
+			return FinishResult{}, err
+		}
+		verdict.Publish = accepted.Valid
+	}
 	counts, _ := json.Marshal(map[string]int64{"staged": staged, "quarantined": q.Total()})
-	summary, err := json.Marshal(newEvidence(q, verdict, uuidString(base)))
+	summary, err := json.Marshal(newEvidence(q, verdict, base, accepted))
 	if err != nil {
 		return FinishResult{}, err
 	}

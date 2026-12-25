@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -31,16 +32,18 @@ type evidence struct {
 	Notices  []domain.Finding `json:"notices,omitempty"`
 	// Base is the revision of the older week in the comparison.
 	Base string `json:"base,omitempty"`
+	// Accepted is the acceptance that published the week in spite of the findings.
+	Accepted string `json:"accepted,omitempty"`
 }
 
 // minLabelRows keeps a label out of the evidence until many rows carry it: a text
 // that few rows have may be the name of a seller in a wrong column.
 const minLabelRows = 20
 
-func newEvidence(q *domain.QuarantineTally, verdict domain.Verdict, base string) evidence {
+func newEvidence(q *domain.QuarantineTally, verdict domain.Verdict, base, accepted pgtype.UUID) evidence {
 	out := evidence{
 		Reasons: q.Counts, Samples: q.Samples, Admitted: q.Admitted, Unlisted: q.Unlisted, UnknownColumns: q.UnknownColumns,
-		Findings: verdict.Findings, Notices: verdict.Notices, Base: base,
+		Findings: verdict.Findings, Notices: verdict.Notices, Base: uuidString(base), Accepted: uuidString(accepted),
 	}
 	if !verdict.Publish {
 		out.Refused = verdict.Reason
@@ -164,8 +167,10 @@ type Attempt struct {
 
 // NextAttempt decides whether the content of a file is read for a survey week.
 // Published bytes are never published again, whatever version read them. Refused
-// bytes are read again only by a newer reader (B-BR-SOURCE-11).
-func (im *Importer) NextAttempt(ctx context.Context, key domain.ImportKey, surveyStart, surveyEnd time.Time) (Attempt, error) {
+// bytes are read again once by a newer reader, once for each acceptance of their
+// reasons, and once for each older week that they are compared with. past says
+// that the week arrives out of order (B-BR-SOURCE-11 and 12).
+func (im *Importer) NextAttempt(ctx context.Context, key domain.ImportKey, surveyStart, surveyEnd time.Time, past bool) (Attempt, error) {
 	q := official.New(im.pool)
 	current, err := im.CurrentSheet(ctx, surveyStart, surveyEnd)
 	if err != nil {
@@ -178,6 +183,7 @@ func (im *Importer) NextAttempt(ctx context.Context, key domain.ImportKey, surve
 		return Attempt{}, err
 	}
 	var last *official.SheetRunsRow
+	read := map[string]bool{}
 	for i, run := range runs {
 		if !strings.HasPrefix(run.ParserVersion, weeklyParsers) {
 			continue
@@ -185,6 +191,7 @@ func (im *Importer) NextAttempt(ctx context.Context, key domain.ImportKey, surve
 		if run.Status == domain.RunCompleted && (run.SourceUrl == key.SourceURL || current.Checksum == key.SourceChecksum) {
 			return Attempt{Published: true}, nil
 		}
+		read[run.ParserVersion] = true
 		if last == nil && sameReader(run.ParserVersion, key.ParserVersion) {
 			last = &runs[i]
 		}
@@ -195,8 +202,43 @@ func (im *Importer) NextAttempt(ctx context.Context, key domain.ImportKey, surve
 	case last.Status != domain.RunFailed:
 		return Attempt{ParserVersion: last.ParserVersion}, nil // A run that stopped goes on.
 	}
-	return Attempt{Refused: true, Findings: readEvidence(last.ErrorSummary).findings()}, nil
+	refusal := readEvidence(last.ErrorSummary)
+	findings := refusal.findings()
+	accepted, err := acceptanceOf(ctx, q, key.SourceChecksum, surveyStart, findings)
+	if err != nil {
+		return Attempt{}, err
+	}
+	if again := key.ParserVersion + ":accepted-" + shortID(accepted); accepted.Valid && !read[again] {
+		return Attempt{ParserVersion: again}, nil
+	}
+	base, changed, err := newBase(ctx, q, refusal, surveyStart, surveyEnd, past)
+	if err != nil {
+		return Attempt{}, err
+	}
+	if again := key.ParserVersion + ":base-" + shortID(base); changed && !read[again] {
+		return Attempt{ParserVersion: again}, nil
+	}
+	return Attempt{Refused: true, Findings: findings}, nil
 }
+
+// newBase tells whether a refusal was about an older week that is no longer the
+// one to compare with.
+func newBase(ctx context.Context, q *official.Queries, refusal evidence, surveyStart, surveyEnd time.Time, past bool) (pgtype.UUID, bool, error) {
+	findings := refusal.findings()
+	if !domain.DependsOnBase(findings) || domain.CheckAcceptance(findings, domain.Codes(findings)) != nil {
+		return pgtype.UUID{}, false, nil
+	}
+	latest, err := q.GetLatestPublishedRevisionForWindow(ctx, official.GetLatestPublishedRevisionForWindowParams{
+		SurveyStart: pgDate(surveyStart), SurveyEnd: pgDate(surveyEnd),
+	})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return pgtype.UUID{}, false, err
+	}
+	base, err := comparisonBase(ctx, q, latest.ID, pgDate(surveyStart), past)
+	return base, err == nil && base.Valid && uuidString(base) != refusal.Base, err
+}
+
+func shortID(id pgtype.UUID) string { return hex.EncodeToString(id.Bytes[:4]) }
 
 // sameReader tells whether a run was made by this reader. A repeated reading of
 // refused bytes adds its cause after a colon.

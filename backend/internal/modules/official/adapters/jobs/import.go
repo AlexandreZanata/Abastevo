@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	platform "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/platform"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
@@ -49,12 +50,14 @@ type Import struct {
 	// week already imported asks again, because nothing else would (B-BR-HIST-07),
 	// so it must accept the same revision twice.
 	Compare func(ctx context.Context, revisionID string) error
+	// DB is where the later weeks that wait for this one are queued.
+	DB platform.DBTX
 	// Warn tells the operator about a week that was published with a notice.
 	Warn func(ctx context.Context, code, message string, args ...any)
 }
 
 // Kind implements jobs.Handler.
-func (Import) Kind() string { return "anp-import" }
+func (Import) Kind() string { return importKind }
 
 // Version implements jobs.Handler.
 func (Import) Version() int { return 1 }
@@ -77,7 +80,7 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	}
 	key := odomain.ImportKey{SourceURL: payload.SourceURL, SourceChecksum: payload.Checksum, ParserVersion: ParserVersion}
 	if payload.Checksum != "" {
-		if attempt, err := im.Import.NextAttempt(ctx, key, surveyStart, surveyEnd); err != nil {
+		if attempt, err := im.Import.NextAttempt(ctx, key, surveyStart, surveyEnd, false); err != nil {
 			return err
 		} else if attempt.Refused {
 			return refusedWeek("import", surveyStart, attempt.Findings)
@@ -96,7 +99,7 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 		return err
 	}
 	key.SourceChecksum = res.SHA256
-	attempt, err := im.Import.NextAttempt(ctx, key, surveyStart, surveyEnd)
+	attempt, err := im.Import.NextAttempt(ctx, key, surveyStart, surveyEnd, false)
 	if err != nil {
 		return err
 	}
@@ -117,6 +120,9 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	}
 	if begun.NoOp {
 		if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
+			return err
+		}
+		if err := im.requeueHeld(ctx, surveyStart); err != nil {
 			return err
 		}
 		return im.compareCurrent(ctx, surveyStart, surveyEnd)
@@ -162,6 +168,9 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 		}
 	}
 	if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
+		return err
+	}
+	if err := im.requeueHeld(ctx, surveyStart); err != nil {
 		return err
 	}
 	if im.Compare != nil {

@@ -44,6 +44,9 @@ const (
 	HoldCitiesUnknown    = "cities-unknown"
 )
 
+// SourceSurvey names the weekly survey in the record of accepted refusals.
+const SourceSurvey = "anp-survey"
+
 // NoticeNewProduct tells that a week was published without the rows of a new
 // fuel. A notice holds nothing.
 const NoticeNewProduct = "new-product"

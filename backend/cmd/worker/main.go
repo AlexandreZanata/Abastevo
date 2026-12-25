@@ -658,6 +658,7 @@ func run() error {
 			return st.ID, nil
 		},
 		Describe: describeSellers,
+		DB:       raw,
 		Warn:     logger.Warn,
 	}
 	officialImport.Compare = func(ctx context.Context, revisionID string) error {

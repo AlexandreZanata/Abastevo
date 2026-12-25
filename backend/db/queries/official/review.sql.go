@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acceptSheet = `-- name: AcceptSheet :execrows
+INSERT INTO source_acceptances (id, source, source_checksum, edition, reasons, note, operator_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (source, source_checksum, edition, reasons) DO NOTHING
+`
+
+type AcceptSheetParams struct {
+	ID             pgtype.UUID `json:"id"`
+	Source         string      `json:"source"`
+	SourceChecksum string      `json:"source_checksum"`
+	Edition        string      `json:"edition"`
+	Reasons        []string    `json:"reasons"`
+	Note           string      `json:"note"`
+	OperatorID     string      `json:"operator_id"`
+}
+
+func (q *Queries) AcceptSheet(ctx context.Context, arg AcceptSheetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, acceptSheet,
+		arg.ID,
+		arg.Source,
+		arg.SourceChecksum,
+		arg.Edition,
+		arg.Reasons,
+		arg.Note,
+		arg.OperatorID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const compareRevisionFuels = `-- name: CompareRevisionFuels :many
 WITH stations AS (
     SELECT fuel_product, station_id,
@@ -82,6 +114,67 @@ func (q *Queries) CompareRevisionFuels(ctx context.Context, arg CompareRevisionF
 	return items, nil
 }
 
+const lastSheetOfEachWeek = `-- name: LastSheetOfEachWeek :many
+SELECT DISTINCT ON (r.survey_start, r.survey_end)
+    r.survey_start, r.survey_end, r.supersedes_revision_id, run.source_url, run.source_checksum,
+    run.parser_version, run.status, run.row_counts, run.error_summary, run.finished_at
+FROM official_import_runs AS run
+JOIN official_revisions AS r ON r.import_run_id = run.id
+WHERE r.survey_start >= $1 AND run.status <> 'running' AND starts_with(run.parser_version, $2::text)
+ORDER BY r.survey_start, r.survey_end, run.started_at DESC, run.id DESC
+`
+
+type LastSheetOfEachWeekParams struct {
+	Since  pgtype.Date `json:"since"`
+	Reader string      `json:"reader"`
+}
+
+type LastSheetOfEachWeekRow struct {
+	SurveyStart          pgtype.Date        `json:"survey_start"`
+	SurveyEnd            pgtype.Date        `json:"survey_end"`
+	SupersedesRevisionID pgtype.UUID        `json:"supersedes_revision_id"`
+	SourceUrl            string             `json:"source_url"`
+	SourceChecksum       string             `json:"source_checksum"`
+	ParserVersion        string             `json:"parser_version"`
+	Status               string             `json:"status"`
+	RowCounts            []byte             `json:"row_counts"`
+	ErrorSummary         []byte             `json:"error_summary"`
+	FinishedAt           pgtype.Timestamptz `json:"finished_at"`
+}
+
+// The newest finished reading of each survey week since a day. The week is held
+// when that reading was refused.
+func (q *Queries) LastSheetOfEachWeek(ctx context.Context, arg LastSheetOfEachWeekParams) ([]LastSheetOfEachWeekRow, error) {
+	rows, err := q.db.Query(ctx, lastSheetOfEachWeek, arg.Since, arg.Reader)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastSheetOfEachWeekRow
+	for rows.Next() {
+		var i LastSheetOfEachWeekRow
+		if err := rows.Scan(
+			&i.SurveyStart,
+			&i.SurveyEnd,
+			&i.SupersedesRevisionID,
+			&i.SourceUrl,
+			&i.SourceChecksum,
+			&i.ParserVersion,
+			&i.Status,
+			&i.RowCounts,
+			&i.ErrorSummary,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revisionCityRows = `-- name: RevisionCityRows :many
 SELECT municipality_code, sum(observation_count)::bigint AS observations
 FROM official_city_weeks
@@ -104,6 +197,54 @@ func (q *Queries) RevisionCityRows(ctx context.Context, revisionID pgtype.UUID) 
 	for rows.Next() {
 		var i RevisionCityRowsRow
 		if err := rows.Scan(&i.MunicipalityCode, &i.Observations); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sheetAcceptances = `-- name: SheetAcceptances :many
+SELECT id, reasons, note, operator_id, accepted_at
+FROM source_acceptances
+WHERE source = $1 AND source_checksum = $2 AND edition = $3
+ORDER BY accepted_at DESC, id DESC
+`
+
+type SheetAcceptancesParams struct {
+	Source         string `json:"source"`
+	SourceChecksum string `json:"source_checksum"`
+	Edition        string `json:"edition"`
+}
+
+type SheetAcceptancesRow struct {
+	ID         pgtype.UUID        `json:"id"`
+	Reasons    []string           `json:"reasons"`
+	Note       string             `json:"note"`
+	OperatorID string             `json:"operator_id"`
+	AcceptedAt pgtype.Timestamptz `json:"accepted_at"`
+}
+
+// What somebody accepted of one file content for one survey week, newest first.
+func (q *Queries) SheetAcceptances(ctx context.Context, arg SheetAcceptancesParams) ([]SheetAcceptancesRow, error) {
+	rows, err := q.db.Query(ctx, sheetAcceptances, arg.Source, arg.SourceChecksum, arg.Edition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SheetAcceptancesRow
+	for rows.Next() {
+		var i SheetAcceptancesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Reasons,
+			&i.Note,
+			&i.OperatorID,
+			&i.AcceptedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -41,3 +41,26 @@ SELECT municipality_code, sum(observation_count)::bigint AS observations
 FROM official_city_weeks
 WHERE revision_id = @revision_id
 GROUP BY municipality_code;
+
+-- name: SheetAcceptances :many
+-- What somebody accepted of one file content for one survey week, newest first.
+SELECT id, reasons, note, operator_id, accepted_at
+FROM source_acceptances
+WHERE source = @source AND source_checksum = @source_checksum AND edition = @edition
+ORDER BY accepted_at DESC, id DESC;
+
+-- name: AcceptSheet :execrows
+INSERT INTO source_acceptances (id, source, source_checksum, edition, reasons, note, operator_id)
+VALUES (@id, @source, @source_checksum, @edition, @reasons, @note, @operator_id)
+ON CONFLICT (source, source_checksum, edition, reasons) DO NOTHING;
+
+-- name: LastSheetOfEachWeek :many
+-- The newest finished reading of each survey week since a day. The week is held
+-- when that reading was refused.
+SELECT DISTINCT ON (r.survey_start, r.survey_end)
+    r.survey_start, r.survey_end, r.supersedes_revision_id, run.source_url, run.source_checksum,
+    run.parser_version, run.status, run.row_counts, run.error_summary, run.finished_at
+FROM official_import_runs AS run
+JOIN official_revisions AS r ON r.import_run_id = run.id
+WHERE r.survey_start >= @since AND run.status <> 'running' AND starts_with(run.parser_version, @reader::text)
+ORDER BY r.survey_start, r.survey_end, run.started_at DESC, run.id DESC;

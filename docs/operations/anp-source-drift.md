@@ -94,18 +94,45 @@ FROM official_import_runs AS run JOIN official_revisions AS r ON r.import_run_id
 WHERE run.status = 'failed' ORDER BY run.finished_at DESC LIMIT 5;
 ```
 
-A file that ANP corrects enters with the next daily run. A real change that the
-review holds waits for a release, because nobody can accept it by hand yet: do
-not edit the tables. Acknowledge the dead job once the cause is known.
+A file that ANP corrects enters with the next daily run. Do not edit the tables.
+Acknowledge the dead job once the cause is known.
 
 `official.listing-unreadable` in the worker log says that a run went without the
 page. It is not a problem while the week is found.
+
+### Accept a held week
+
+`ops sources` lists the held weeks of the last twelve with every reason, what was
+measured, and the command to accept each one. It only reads, so it also works on
+the second server. Read the file and the news first, then run the shown command
+on the main server with your own words in `--text`:
+
+```sh
+ops sources
+ops sources accept --source anp-survey --checksum sha256:<64 digits> \
+  --reasons price-jump --text "the fuel tax changed on 1 January" --operator <id>
+```
+
+Only the owner and an admin decide this
+([access](operator-access.md)). The command refuses other bytes, other reasons and
+the reasons that can never be accepted; those wait for a corrected file or a
+release. It queues the import, which downloads the file again: when ANP changed it
+in the meantime, the new content is reviewed from the start. Then:
+
+- `ops sources` no longer lists the week, and the later weeks that were held
+  against an older one are read again by themselves;
+- if it still says `waits for the import`, look at the `anp-import` job. Running
+  the same command again changes no record and queues a job that ended dead again,
+  up to three times.
+
+An acceptance cannot be withdrawn. If it was wrong, the published week stays until
+ANP corrects the file; tell the maintainer.
 
 ### Queue one file
 
 After a look at the file, queue it for its week. The address must be inside
 `files_base`; the import refuses the rows of other days, and a content that the
-review already refused stays refused.
+review already refused stays refused until it is [accepted](#accept-a-held-week).
 
 ```sql
 INSERT INTO job_queue (id, kind, payload, dedupe_key, max_attempts)
