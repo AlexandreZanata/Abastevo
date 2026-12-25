@@ -826,6 +826,12 @@ function exit(message: string, keepDrafts = false): void {
   closeViewer();
   draftOwner = keepDrafts && old ? old.owner : '';
   if (!draftOwner) clearDrafts();
+  // A send stopped here has no one left to report it: drafts that stay lose its progress.
+  for (const form of FORMS) {
+    for (const item of files[form]) if (item.state === 'waiting') item.note = '';
+    renderFiles(form);
+    say(element(form + '-status'), '');
+  }
   report = undefined;
   cursor = null;
   watch.disconnect();

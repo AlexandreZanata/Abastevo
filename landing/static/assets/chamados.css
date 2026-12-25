@@ -423,14 +423,21 @@
   .v-conversa #list-view { grid-area: list; min-height: 0; overflow-y: auto; }
   .v-conversa .ch-list-foot { grid-area: foot; }
   .v-conversa .ch-pane { grid-area: pane; }
+  /* A tall reply area scrolls the pane, which a person can scroll back, never the card around it. */
+  .v-conversa[data-screen=report] .ch-pane { overflow-y: auto; }
+  .v-conversa #report-view { grid-template-rows: auto auto minmax(10rem, 1fr) auto; }
   .v-conversa[data-screen=list] .ch-empty { display: flex; }
   .ch.v-conversa .ch-back { display: none; }
 }
 @media (max-width: 60rem) {
   .v-conversa[data-screen=list] .ch-pane { display: none; }
   .v-conversa:is([data-screen=create], [data-screen=report]) :is(.ch-list-head, #list-view, .ch-list-foot) { display: none; }
-  .v-conversa #report-view { flex: none; height: calc(100vh - 6rem); height: calc(100dvh - 6rem); min-height: 36rem; }
-  .v-conversa #report-view { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "back title title" "refresh refresh close" "confirm confirm confirm" "thread thread thread" "foot foot foot"; }
+  /* A screen tall at least. A tall reply area makes it taller, so that the page
+     scrolls and never the card around it, which a finger could not scroll back. */
+  .v-conversa #report-view { flex: none; min-height: max(36rem, calc(100vh - 6rem)); min-height: max(36rem, calc(100dvh - 6rem)); }
+  .v-conversa #report-view { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(10rem, 1fr) auto; grid-template-areas: "back title title" "refresh refresh close" "confirm confirm confirm" "thread thread thread" "foot foot foot"; }
+  /* The messages scroll in their box and add nothing to that height. */
+  .v-conversa #thread { contain: size; }
   .v-conversa #report-refresh { justify-self: end; }
   .v-conversa #close { margin-bottom: .5rem; }
 }

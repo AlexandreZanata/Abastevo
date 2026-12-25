@@ -50,6 +50,8 @@ class Server:
         self.small = b''
         self.thumbs, self.held, self.broken = [], [], set()
         self.hold = False
+        # Parts kept waiting, as on a connection that stopped.
+        self.hold_parts, self.stuck = False, []
         self.fail_reads = False
         # Files whose address no longer answers.
         self.refused = set()
@@ -165,6 +167,8 @@ class Server:
             assert request.headers['content-type'] == 'application/octet-stream'
             item, index = self.files[part[1]], int(part[2])
             assert parse_qs(url.query)['token'] == [item['cap']]
+            if self.hold_parts:
+                return self.stuck.append(route)
             self.puts.append((item['id'], index))
             if self.fail_part and self.fail_part[:2] == (item['kind'], index):
                 status = self.fail_part[2]
@@ -187,7 +191,7 @@ class Server:
             account = str(uuid.uuid5(uuid.NAMESPACE_URL, 'ana'))
             return route.fulfill(json=dict(
                 account=dict(account_id=account, public_alias='alias', status='active', public_name='Ana Exemplo'),
-                session=dict(SESSION, account_id=account, access_expires_at=LATER, refresh_token='unused',
+                session=dict(SESSION, account_id=account, access_expires_at=self.expires, refresh_token='unused',
                              absolute_expires_at=LATER)))
         if url.path == '/v1/pauta/logout':
             assert body == SESSION and request.headers['origin'] == ORIGIN
@@ -736,13 +740,6 @@ def run(browser, folder):
     expect(at('.ch-attached li')).to_have_count(1)
     back('report')
 
-    def sign_in_with_key():
-        if at('#key-form').is_hidden():
-            at('#key-toggle').click()
-        at('#key').fill(' '.join(KEY[i:i + 4] for i in range(0, 32, 4)))
-        at('#key').press('Enter')
-        expect(at('#member-name')).to_have_text('Ana Exemplo')
-
     def sign_in_with_code(name):
         at('#code').fill(server.code(name))
         at('#code').press('Enter')
@@ -797,13 +794,13 @@ def run(browser, folder):
     at('#logout').click()
 
     # The key says who came back: the same account finds its text, a code does not.
-    sign_in_with_key()
+    sign_in_with_key(page)
     with page.expect_response('**/pauta/logout'):
         write_and_expire()
     # The refused sign-out changes nothing about what the person was told.
     page.wait_for_timeout(500)
     expect(at('#page-status')).to_contain_text('fica nesta página')
-    sign_in_with_key()
+    sign_in_with_key(page)
     at('#new').click()
     expect(at('#subject')).to_have_value('Rascunho guardado')
     expect(at('#category [data-category=MAP]')).to_have_attribute('aria-pressed', 'true')
@@ -825,7 +822,7 @@ def run(browser, folder):
     assert server.ended.count('code') == ended + 1
 
     # The account key, and leaving the page.
-    sign_in_with_key()
+    sign_in_with_key(page)
     expect(at('#key')).to_have_value('')
     expect(at('#reports li')).to_have_count(2)
     with page.expect_request('**/pauta/logout'):
@@ -847,6 +844,14 @@ def run(browser, folder):
     expect(page.locator('h1')).to_be_visible()
     expect(page.locator('#auth')).to_be_hidden()
     context.close()
+
+
+def sign_in_with_key(page):
+    if page.locator('#key-form').is_hidden():
+        page.locator('#key-toggle').click()
+    page.locator('#key').fill(' '.join(KEY[i:i + 4] for i in range(0, 32, 4)))
+    page.locator('#key').press('Enter')
+    expect(page.locator('#member-name')).to_have_text('Ana Exemplo')
 
 
 def signed_in(browser, server, query='', clock=False):
@@ -943,6 +948,84 @@ def attaching(browser):
     shown(page, at('#create-status'))
     assert not errors, errors
     context.close()
+
+
+def crowded(browser):
+    """A tall reply area never scrolls the card around the report: on a phone the page scrolls, side by side the pane does."""
+    clips = [dict(name=f'{i}.mp4', mimeType='video/mp4', buffer=mp4(3000)) for i in range(5)]
+    for width, height in ((360, 640), (360, 740), (961, 600), (1024, 768)):
+        server = Server()
+        server.add('O mapa fica em branco quando abro o aplicativo e procuro um posto perto de casa pela manhã',
+                   'WAITING_SUPPORT')
+        context, page, errors = signed_in(browser, server)
+        page.set_viewport_size(dict(width=width, height=height))
+        at = page.locator
+        at('#reports button').click()
+        at('#reply').fill('Com anexos.')
+        at('#reply-files').set_input_files(files=clips)
+        expect(at('#reply-file-list li')).to_have_count(5)
+        # The answer is lost, the text is corrected: the refusal is the longest message there is.
+        server.fail_message = 'lose'
+        at('#reply-form button[type=submit]').click()
+        expect(at('#reply-status')).to_have_attribute('data-error', '')
+        at('#reply').fill('Com anexos, corrigido.')
+        at('#reply-form button[type=submit]').click()
+        expect(at('#reply-status')).to_contain_text('os anexos vão outra vez')
+        shown(page, at('#reply-status'))
+        assert page.evaluate("document.querySelector('.ch-app').scrollTop") == 0, (width, height)
+        assert at('#thread').bounding_box()['height'] >= 150, (width, height)
+        # Scrolling the page, as a person can, brings the way out back. Side by side there is no way back.
+        ways = (at('#report-view [data-back]'), at('#logout')) if width < 960 else (at('#logout'),)
+        for target in ways:
+            target.evaluate("e => scrollBy({ top: e.getBoundingClientRect().top - innerHeight / 2, behavior: 'instant' })")
+            shown(page, target)
+        assert not errors, errors
+        context.close()
+
+
+def resumed(browser):
+    """A send cut by the end of the session does not read as still going when the same account is back."""
+    def ahead(seconds):
+        return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + seconds))
+
+    for form in ('create', 'reply'):
+        server = Server()
+        server.expires = ahead(3600)
+        server.add('Uma conversa', 'WAITING_SUPPORT')
+        context, page, errors = signed_in(browser, server, clock=True)
+        at = page.locator
+        at('#logout').click()
+        # The session ends before the 45 seconds that a part may take.
+        server.expires = ahead(40)
+        sign_in_with_key(page)
+        opener = '#new' if form == 'create' else '#reports button'
+        at(opener).click()
+        if form == 'create':
+            at('#category [data-category=MAP]').click()
+            at('#subject').fill('Envio interrompido')
+            at('#body').fill('Texto')
+        else:
+            at('#reply').fill('Texto')
+        at(f'#{form}-files').set_input_files(files=[dict(name='a.mp4', mimeType='video/mp4', buffer=mp4(3000))])
+        expect(at(f'#{form}-file-list li')).to_have_count(1)
+        server.hold_parts = True
+        at(f'#{form}-form button[type=submit]').click()
+        until(page, lambda: server.stuck)
+        expect(at(f'#{form}-status')).to_contain_text('Enviando')
+        page.clock.run_for(41_000)
+        expect(at('#auth')).to_be_visible()
+        for route in server.stuck:
+            route.abort()
+        server.hold_parts, server.expires = False, ahead(3600)
+        sign_in_with_key(page)
+        at(opener).click()
+        expect(at(f'#{form}-file-list li')).to_have_count(1)
+        expect(at(f'#{form}-status')).to_be_empty()
+        expect(at(f'#{form}-file-list .ch-note')).to_be_empty()
+        at(f'#{form}-form button[type=submit]').click()
+        expect(at('#reply-status')).to_have_text('Chamado aberto.' if form == 'create' else 'Mensagem enviada.')
+        assert not errors, errors
+        context.close()
 
 
 def playing(browser):
@@ -1372,7 +1455,7 @@ if __name__ == '__main__':
         run(browser, pathlib.Path(temporary))
         pictures(browser)
         refreshing(browser)
-        for check in (attaching, playing, limit, answered, drafting, vanished, narrow, offering):
+        for check in (attaching, crowded, resumed, playing, limit, answered, drafting, vanished, narrow, offering):
             check(browser)
         browser.close()
     print('Problem report browser checks passed (simulated API, all requests intercepted).')
