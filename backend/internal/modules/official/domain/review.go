@@ -35,6 +35,8 @@ const (
 type FuelChange struct {
 	Product        string
 	Rows, BaseRows int64
+	// Unlisted rows of the new week have no price here (B-BR-HIST-03).
+	Unlisted int64
 	// Median prices of the fuel in the two weeks, in thousandths of a real.
 	Median, BaseMedian float64
 	// Pairs counts the stations of both weeks, and PairRatio is the median of the
@@ -42,6 +44,8 @@ type FuelChange struct {
 	Pairs     int64
 	PairRatio float64
 }
+
+func (f FuelChange) size() int64 { return f.Rows + f.Unlisted }
 
 // ratio is the change of the price, taken from the same stations when there are
 // enough of them.
@@ -148,8 +152,8 @@ func (f WeekFacts) compare(add func(code, detail string, args ...any)) {
 	}
 	var gone, moved []string
 	for _, fuel := range f.Fuels {
-		if fuel.BaseRows >= MinComparableRows && under(fuel.Rows, fuel.BaseRows, MinProductShare) {
-			gone = append(gone, fmt.Sprintf("%s: %d rows, %d before", fuel.Product, fuel.Rows, fuel.BaseRows))
+		if fuel.BaseRows >= MinComparableRows && under(fuel.size(), fuel.BaseRows, MinProductShare) {
+			gone = append(gone, fmt.Sprintf("%s: %d rows, %d before", fuel.Product, fuel.size(), fuel.BaseRows))
 		}
 		if ratio, ok := fuel.ratio(); ok && math.Abs(ratio-1) > MaxPriceChange {
 			moved = append(moved, fmt.Sprintf("%s: %+.0f%%", fuel.Product, 100*(ratio-1)))
@@ -193,12 +197,23 @@ func (f WeekFacts) fuelsKeepTheirSize() bool {
 		if fuel.BaseRows < MinComparableRows {
 			continue
 		}
-		if under(fuel.Rows, fuel.BaseRows, UsualProductShare) {
+		if under(fuel.size(), fuel.BaseRows, UsualProductShare) {
 			return false
 		}
 		compared = true
 	}
 	return f.HasBase && compared
+}
+
+// DependsOnBase tells whether a refusal may end when the week is compared with
+// another older week. The other reasons are in the file itself.
+func DependsOnBase(findings []Finding) bool {
+	for _, code := range []string{HoldQuarantineShare, HoldRowDrop, HoldProductGone, HoldPriceJump, HoldStatesMissing, HoldCitiesDrop} {
+		if slices.ContainsFunc(findings, func(found Finding) bool { return found.Code == code }) {
+			return true
+		}
+	}
+	return false
 }
 
 // The shares are strict on both sides: a limit that is met exactly passes.

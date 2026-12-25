@@ -11,6 +11,109 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const compareRevisionFuels = `-- name: CompareRevisionFuels :many
+WITH stations AS (
+    SELECT fuel_product, station_id,
+        count(*) FILTER (WHERE revision_id = $1) AS rows_now,
+        count(*) FILTER (WHERE revision_id = $2) AS rows_before,
+        (array_agg(amount_milli_brl ORDER BY collected_on DESC, source_row)
+            FILTER (WHERE revision_id = $1))[1]::float8 AS price,
+        (array_agg(amount_milli_brl ORDER BY collected_on DESC, source_row)
+            FILTER (WHERE revision_id = $2))[1]::float8 AS price_before
+    FROM official_station_prices
+    WHERE revision_id IN ($1, $2)
+    GROUP BY fuel_product, station_id
+)
+SELECT fuel_product,
+    sum(rows_now)::bigint AS rows_now,
+    sum(rows_before)::bigint AS rows_before,
+    COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY price), 0)::float8 AS median,
+    COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY price_before), 0)::float8 AS median_before,
+    count(price / price_before) AS pairs,
+    COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY price / price_before), 0)::float8 AS pair_ratio
+FROM stations
+GROUP BY fuel_product
+ORDER BY fuel_product
+`
+
+type CompareRevisionFuelsParams struct {
+	RevisionID pgtype.UUID `json:"revision_id"`
+	BaseID     pgtype.UUID `json:"base_id"`
+}
+
+type CompareRevisionFuelsRow struct {
+	FuelProduct  string  `json:"fuel_product"`
+	RowsNow      int64   `json:"rows_now"`
+	RowsBefore   int64   `json:"rows_before"`
+	Median       float64 `json:"median"`
+	MedianBefore float64 `json:"median_before"`
+	Pairs        int64   `json:"pairs"`
+	PairRatio    float64 `json:"pair_ratio"`
+}
+
+// Each fuel of a week beside an older one. A station counts with its newest price,
+// and the ratio only with the stations of both weeks (B-BR-SOURCE-10). One pass
+// without a join: the new rows are not in the statistics of the table yet.
+func (q *Queries) CompareRevisionFuels(ctx context.Context, arg CompareRevisionFuelsParams) ([]CompareRevisionFuelsRow, error) {
+	rows, err := q.db.Query(ctx, compareRevisionFuels, arg.RevisionID, arg.BaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompareRevisionFuelsRow
+	for rows.Next() {
+		var i CompareRevisionFuelsRow
+		if err := rows.Scan(
+			&i.FuelProduct,
+			&i.RowsNow,
+			&i.RowsBefore,
+			&i.Median,
+			&i.MedianBefore,
+			&i.Pairs,
+			&i.PairRatio,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revisionCityRows = `-- name: RevisionCityRows :many
+SELECT municipality_code, sum(observation_count)::bigint AS observations
+FROM official_city_weeks
+WHERE revision_id = $1
+GROUP BY municipality_code
+`
+
+type RevisionCityRowsRow struct {
+	MunicipalityCode string `json:"municipality_code"`
+	Observations     int64  `json:"observations"`
+}
+
+func (q *Queries) RevisionCityRows(ctx context.Context, revisionID pgtype.UUID) ([]RevisionCityRowsRow, error) {
+	rows, err := q.db.Query(ctx, revisionCityRows, revisionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RevisionCityRowsRow
+	for rows.Next() {
+		var i RevisionCityRowsRow
+		if err := rows.Scan(&i.MunicipalityCode, &i.Observations); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sheetRuns = `-- name: SheetRuns :many
 
 SELECT run.source_url, run.parser_version, run.status, run.error_summary

@@ -577,28 +577,9 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 	if err != nil {
 		return FinishResult{}, err
 	}
-	var prevTotal int64
-	hasPrev := false
-	if rev.SupersedesRevisionID.Valid {
-		if prev, err := tq.GetRevision(ctx, rev.SupersedesRevisionID); err == nil && prev.Status == domain.RevisionPublished {
-			if n, err := tq.CountRevisionRows(ctx, rev.SupersedesRevisionID); err == nil {
-				prevTotal, hasPrev = n, true
-			}
-		}
-	} else {
-		// First publication for this window: compare against the previous
-		// chronological week, not whatever happened to publish most recently.
-		prev, err := tq.GetLatestPublishedRevisionBeforeWindow(ctx, rev.SurveyStart)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-		case err != nil:
-			return FinishResult{}, err
-		case past && !prev.SurveyEnd.Time.AddDate(0, 0, 1).Equal(rev.SurveyStart.Time):
-		default:
-			if n, err := tq.CountRevisionRows(ctx, prev.ID); err == nil {
-				prevTotal, hasPrev = n, true
-			}
-		}
+	base, err := comparisonBase(ctx, tq, rev.SupersedesRevisionID, rev.SurveyStart, past)
+	if err != nil {
+		return FinishResult{}, err
 	}
 	current, currentExists, err := currentPointer(ctx, tq, rev)
 	if err != nil {
@@ -617,11 +598,13 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 	}
 	facts := domain.WeekFacts{
 		Sheet: q.Found, Staged: staged, Unlisted: rowsOf(q.Unlisted), Quarantined: q.Counts, NewFuelRows: rowsOf(q.NewFuels),
-		HasBase: hasPrev, BaseRows: prevTotal,
+	}
+	if err := compareWeeks(ctx, tq, &facts, revUUID, base, q.Unlisted, cities); err != nil {
+		return FinishResult{}, err
 	}
 	verdict := domain.ReviewWeek(facts)
 	counts, _ := json.Marshal(map[string]int64{"staged": staged, "quarantined": q.Total()})
-	summary, err := json.Marshal(newEvidence(q, verdict))
+	summary, err := json.Marshal(newEvidence(q, verdict, uuidString(base)))
 	if err != nil {
 		return FinishResult{}, err
 	}

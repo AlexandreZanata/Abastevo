@@ -78,6 +78,14 @@ week ([rules](../backend/anp-ingestion.md#weekly-survey-reading-the-file)). Disc
 | `empty` | No row of the file could be used. | Open the file: another sheet, another week or another layout. |
 | `quarantine-share` | Over 1% of the rows could not be used. The most frequent reason is shown. | Read `error_summary` of the run below: the reasons are counted there. |
 | `row-drop` | Over 20% fewer rows than the published sheet. | Compare the file with the week before. ANP usually corrects a file that is cut. |
+| `product-gone` | A fuel disappeared or lost over 60% of its rows. | Look for a notice of ANP. A changed name shows up as unknown labels in `error_summary`. |
+| `price-jump` | A fuel moved over 25% in the same stations. The change is shown. | Compare it with the news. A tax or price decision explains all brands at once; a wrong file usually moves every fuel. |
+| `states-missing`, `cities-drop` | States or cities of the older week are not in the file. | Open the end of the file. ANP usually corrects a file that is cut. |
+| `cities-unknown` | Over 2% of the rows name a city that the IBGE table does not have. | See whether ANP changed the way it writes the names, or two columns changed places. |
+
+`new-product` is not a hold. The worker log says "ANP survey week
+published with a notice" and the week has every known fuel; the run keeps the
+label. Showing the new fuel needs a release.
 
 ```sql
 SELECT r.survey_start, r.status, run.source_url, run.row_counts, run.error_summary -> 'findings' AS findings,

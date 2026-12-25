@@ -658,6 +658,7 @@ func run() error {
 			return st.ID, nil
 		},
 		Describe: describeSellers,
+		Warn:     logger.Warn,
 	}
 	officialImport.Compare = func(ctx context.Context, revisionID string) error {
 		_, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),

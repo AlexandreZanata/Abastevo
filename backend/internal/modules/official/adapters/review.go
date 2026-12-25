@@ -3,11 +3,16 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
 	official "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/official"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
 // evidence is what a finished run keeps for the operator. Samples may hold a CNPJ
@@ -24,16 +29,18 @@ type evidence struct {
 	Refused  string           `json:"refused,omitempty"`
 	Findings []domain.Finding `json:"findings,omitempty"`
 	Notices  []domain.Finding `json:"notices,omitempty"`
+	// Base is the revision of the older week in the comparison.
+	Base string `json:"base,omitempty"`
 }
 
 // minLabelRows keeps a label out of the evidence until many rows carry it: a text
 // that few rows have may be the name of a seller in a wrong column.
 const minLabelRows = 20
 
-func newEvidence(q *domain.QuarantineTally, verdict domain.Verdict) evidence {
+func newEvidence(q *domain.QuarantineTally, verdict domain.Verdict, base string) evidence {
 	out := evidence{
 		Reasons: q.Counts, Samples: q.Samples, Admitted: q.Admitted, Unlisted: q.Unlisted, UnknownColumns: q.UnknownColumns,
-		Findings: verdict.Findings, Notices: verdict.Notices,
+		Findings: verdict.Findings, Notices: verdict.Notices, Base: base,
 	}
 	if !verdict.Publish {
 		out.Refused = verdict.Reason
@@ -70,6 +77,73 @@ func rowsOf(counts map[string]int64) int64 {
 		rows += n
 	}
 	return rows
+}
+
+// comparisonBase finds the week that a new one is compared with: the published
+// sheet that it replaces, or else the last published week before it, whatever was
+// published most recently. A past week takes only the one right before it. The
+// zero answer means that there is none.
+func comparisonBase(ctx context.Context, q *official.Queries, supersedes pgtype.UUID, start pgtype.Date, past bool) (pgtype.UUID, error) {
+	if supersedes.Valid {
+		old, err := q.GetRevision(ctx, supersedes)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && old.Status != domain.RevisionPublished {
+			return pgtype.UUID{}, nil
+		}
+		return old.ID, err
+	}
+	before, err := q.GetLatestPublishedRevisionBeforeWindow(ctx, start)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && past && !before.SurveyEnd.Time.AddDate(0, 0, 1).Equal(start.Time) {
+		return pgtype.UUID{}, nil
+	}
+	return before.ID, err
+}
+
+// compareWeeks fills in what the review needs to know about the older week, and
+// about the cities of the new one.
+func compareWeeks(ctx context.Context, q *official.Queries, facts *domain.WeekFacts, revision, base pgtype.UUID, unlisted map[string]int64, cities *CitySnapshot) error {
+	if cities != nil {
+		rows := map[string]int64{}
+		for _, week := range cities.Weeks {
+			rows[week.MunicipalityCode] += int64(week.Observations)
+		}
+		facts.Cities = coverage(rows)
+		facts.Cities.UnknownRows = int64(cities.UnknownRows)
+	}
+	if !base.Valid {
+		return nil
+	}
+	facts.HasBase = true
+	fuels, err := q.CompareRevisionFuels(ctx, official.CompareRevisionFuelsParams{RevisionID: revision, BaseID: base})
+	if err != nil {
+		return err
+	}
+	for _, fuel := range fuels {
+		facts.BaseRows += fuel.RowsBefore
+		facts.Fuels = append(facts.Fuels, domain.FuelChange{
+			Product: fuel.FuelProduct, Rows: fuel.RowsNow, BaseRows: fuel.RowsBefore, Unlisted: unlisted[fuel.FuelProduct],
+			Median: fuel.Median, BaseMedian: fuel.MedianBefore, Pairs: fuel.Pairs, PairRatio: fuel.PairRatio,
+		})
+	}
+	before, err := q.RevisionCityRows(ctx, base)
+	if err != nil || len(before) == 0 {
+		return err // A week without city averages says nothing about its cities.
+	}
+	rows := make(map[string]int64, len(before))
+	for _, city := range before {
+		rows[city.MunicipalityCode] = city.Observations
+	}
+	facts.BaseCities = coverage(rows)
+	return nil
+}
+
+func coverage(rowsByCity map[string]int64) *domain.Coverage {
+	out := &domain.Coverage{Cities: len(rowsByCity), States: map[string]int64{}}
+	for code, rows := range rowsByCity {
+		city, _ := municipalities.ByCode(code)
+		out.Rows += rows
+		out.States[city.UF] += rows
+	}
+	return out
 }
 
 // weeklyParsers opens every version of the survey readers. The command that
