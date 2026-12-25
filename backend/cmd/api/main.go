@@ -1154,6 +1154,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Sessions: func(ctx context.Context, family, access string) (string, error) {
 			return accountService.ValidateAccess(ctx, family, access)
 		},
+		Proofs: contributorhttp.NewProofAllowance(nil),
 	}.RegisterRoutes(router)
 	contributorhttp.PublicHandler{
 		Service: contributorService, CursorSecret: cfg.CursorSecret, AllowedOrigins: cfg.PublicWebOrigins,

@@ -14409,6 +14409,7 @@ paths:
       tags:
       - accounts
       summary: Submit a public gist ownership proof
+      description: One account may send five proofs at once and then one every ten minutes; the next one answers 429 (contributor.quota).
       operationId: proveContributorClaim
       parameters:
       - name: id
@@ -14436,6 +14437,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/contributor/claims/{id}/withdraw:
@@ -59117,7 +59120,11 @@ components:
         additionalProperties: false
         required: [gist_id]
         properties:
-          gist_id: {type: string, maxLength: 128}
+          gist_id:
+            type: string
+            description: ID of the public gist, never its address.
+            pattern: '^[0-9A-Fa-f]{1,64}$'
+            maxLength: 64
     ContributorProfileLinkRequest:
       type: object
       additionalProperties: false

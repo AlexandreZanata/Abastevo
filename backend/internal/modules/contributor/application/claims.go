@@ -115,7 +115,7 @@ func (s *Service) ListOwnClaims(ctx context.Context, accountID string) ([]domain
 }
 
 func (s *Service) SetClaimProof(ctx context.Context, accountID, claimID, gistID string) (domain.Claim, error) {
-	if !s.enabled() || !domain.ValidUUID(accountID) || !domain.ValidUUID(claimID) || strings.TrimSpace(gistID) == "" || len(gistID) > 128 {
+	if !s.enabled() || !domain.ValidUUID(accountID) || !domain.ValidUUID(claimID) || !domain.ValidGistID(gistID) {
 		return domain.Claim{}, domain.ErrInvalid
 	}
 	var current domain.Claim

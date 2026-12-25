@@ -153,7 +153,10 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   that GitHub account containing the code and submits the gist ID. The server
   fetches `GET https://api.github.com/gists/{id}` and marks the proof `VERIFIED`
   only if `owner.login` equals the claimed login (case-insensitive) and any file
-  content contains the exact code. Otherwise `UNVERIFIED`.
+  content contains the exact code. Otherwise `UNVERIFIED`. A gist ID is 1 to 64
+  hexadecimal characters; any other value is refused (`400`) without asking
+  GitHub. One account may send five proofs at once and then one every ten
+  minutes (`429 contributor.quota`).
 - **CTB-05** Admin approval of a claim creates, in one transaction, the
   `CONTRIBUTOR` grant (no end date by default) and the GitHub link. Approving an
   `UNVERIFIED` claim or a login absent from the snapshot requires

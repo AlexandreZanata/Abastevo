@@ -68,6 +68,20 @@ func ValidClaimCode(raw string) bool {
 	return err == nil
 }
 
+// ValidGistID reports whether raw has the shape of a gist ID (CTB-04): 1 to 64
+// hexadecimal characters.
+func ValidGistID(raw string) bool {
+	if raw == "" || len(raw) > 64 {
+		return false
+	}
+	for _, c := range []byte(raw) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
+			return false
+		}
+	}
+	return true
+}
+
 func ValidClaimState(raw string) bool {
 	switch ClaimState(raw) {
 	case ClaimPending, ClaimApproved, ClaimRejected, ClaimWithdrawn, ClaimExpired:
