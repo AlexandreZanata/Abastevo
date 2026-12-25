@@ -115,6 +115,23 @@ Rows 0–6 are metadata. **Row 7** is the column header. Data starts at row 8.
 - Rule: a file-backed Room import of the full weekly summary and station samples must remain below 15 MiB after checkpoint and close. Existing imported rows must survive upgrades.
 - Use case: open a schema 37 database on the upgraded app, preserve its survey and price rows, and query stations by survey, state, municipality, and product with price ordering. The discovery index covers this lookup and its location prefix. It also supports cleanup by survey.
 
+## Shared names
+
+The exact names of the columns, fuels and units of both files, the plausible
+prices and the reasons that hold a file are tables that every reader can use,
+beside the address in `contracts/testdata/anp-source/`:
+
+| File | Holds |
+|------|-------|
+| [`layout-survey-v1.json`](../../contracts/testdata/anp-source/layout-survey-v1.json) | Known names of each column, per file kind, and which ones are needed |
+| [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json) | Spellings of the fuels and units, per file kind, and the range of a possible price |
+| [`reasons-v1.json`](../../contracts/testdata/anp-source/reasons-v1.json) | Codes and sentences of the reasons that hold a file |
+| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason |
+
+A program that carries a copy compares it byte by byte in a test
+(`backend/internal/platform/anpsource` does). The files in `cases/` come from
+`scripts/make-anp-source-cases.py`; change the script, never a file.
+
 ## Product name mapping
 
 Summary and station files use different labels. Normalize at import:

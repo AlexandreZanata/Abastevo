@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "about": "Words of the ANP weekly survey, per file kind. Compare the exact spelling after the change that layout-survey-v1.json describes; for a unit also turn a raised 3 into 3 and remove every space. An ambiguous label names more than one fuel and is never guessed. A label that is in no list is a new fuel. Prices are thousandths of a real; outside its range a price is a mistake of the file.",
+  "kinds": {
+    "station": {
+      "products": {
+        "ETHANOL": ["ETANOL", "ETANOL COMUM", "ETANOL HIDRATADO", "ETANOL HIDRATADO COMUM"],
+        "GASOLINE_REGULAR": ["GASOLINA COMUM", "GASOLINA C", "GASOLINA C COMUM", "GASOLINA COMUM E27", "GASOLINA COMUM E30", "GASOLINA C E27", "GASOLINA C E30", "GASOLINA C COMUM E27", "GASOLINA C COMUM E30"],
+        "GASOLINE_ADDITIVED": ["GASOLINA ADITIVADA", "GASOLINA C ADITIVADA", "GASOLINA ADITIVADA E27", "GASOLINA ADITIVADA E30", "GASOLINA C ADITIVADA E27", "GASOLINA C ADITIVADA E30"],
+        "DIESEL_S500": ["OLEO DIESEL S500", "DIESEL S500", "OLEO DIESEL S-500", "DIESEL S-500", "OLEO DIESEL B S500", "DIESEL B S500", "OLEO DIESEL B S500 COMUM", "OLEO DIESEL B14 S500", "OLEO DIESEL B15 S500", "OLEO DIESEL S500 B14", "OLEO DIESEL S500 B15"],
+        "DIESEL_S10": ["OLEO DIESEL S10", "DIESEL S10", "OLEO DIESEL S-10", "DIESEL S-10", "OLEO DIESEL B S10", "DIESEL B S10", "OLEO DIESEL B S10 COMUM", "OLEO DIESEL B14 S10", "OLEO DIESEL B15 S10", "OLEO DIESEL S10 B14", "OLEO DIESEL S10 B15"],
+        "CNG": ["GNV", "GAS NATURAL VEICULAR"],
+        "LPG_P13": ["GLP", "GLP P13", "GLP P-13"]
+      },
+      "ambiguous": ["GASOLINA", "DIESEL", "OLEO DIESEL", "DIESEL B", "OLEO DIESEL B", "OLEO DIESEL COMUM", "DIESEL COMUM", "OLEO DIESEL B10", "OLEO DIESEL B14", "OLEO DIESEL B15"]
+    },
+    "summary": {
+      "products": {
+        "ETHANOL": ["ETANOL HIDRATADO", "ETANOL"],
+        "GASOLINE_REGULAR": ["GASOLINA COMUM", "GASOLINA C COMUM"],
+        "GASOLINE_ADDITIVED": ["GASOLINA ADITIVADA", "GASOLINA C ADITIVADA"],
+        "DIESEL_S500": ["OLEO DIESEL", "OLEO DIESEL S500", "OLEO DIESEL B S500"],
+        "DIESEL_S10": ["OLEO DIESEL S10", "OLEO DIESEL B S10"],
+        "CNG": ["GNV"],
+        "LPG_P13": ["GLP", "GLP P13"]
+      },
+      "ambiguous": ["GASOLINA", "DIESEL"]
+    }
+  },
+  "units": {
+    "L": ["R$/LITRO", "R$/L", "LITRO", "L"],
+    "M3": ["R$/M3", "M3"],
+    "KG_13": ["R$/13KG", "13KG", "KG13", "KG_13"]
+  },
+  "prices": {
+    "ETHANOL": { "unit": "L", "min": 1500, "max": 20000 },
+    "GASOLINE_REGULAR": { "unit": "L", "min": 1500, "max": 20000 },
+    "GASOLINE_ADDITIVED": { "unit": "L", "min": 1500, "max": 20000 },
+    "DIESEL_S500": { "unit": "L", "min": 1500, "max": 20000 },
+    "DIESEL_S10": { "unit": "L", "min": 1500, "max": 20000 },
+    "CNG": { "unit": "M3", "min": 1500, "max": 20000 },
+    "LPG_P13": { "unit": "KG_13", "min": 30000, "max": 400000 }
+  }
+}

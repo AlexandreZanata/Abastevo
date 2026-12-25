@@ -43,10 +43,14 @@ var (
 	ErrDivergentRestage = errors.New("official: divergent restage of a source row")
 )
 
-// Verdict is the review-gate outcome for one staged revision.
+// Verdict is the review-gate outcome for one staged revision. Reason is the code
+// of the first finding.
 type Verdict struct {
-	Publish bool
-	Reason  string
+	Publish  bool
+	Reason   string
+	Findings []Finding
+	// Notices are worth telling and hold nothing.
+	Notices []Finding
 }
 
 // ReviewGate decides whether staged counts may publish. prevTotal is the
@@ -60,19 +64,9 @@ func ReviewGate(staged, quarantined int64, prevTotal int64, hasPrev bool) Verdic
 // out of the directory: they are part of the sheet when its quality is judged,
 // and never enough to publish it.
 func ReviewSheet(staged, unlisted, quarantined int64, prevTotal int64, hasPrev bool) Verdict {
-	total := staged + unlisted + quarantined
-	if total <= 0 || unlisted > 0 && staged <= 0 {
-		return Verdict{Reason: "empty"}
-	}
-	if float64(quarantined)/float64(total) > MaxQuarantineShare {
-		return Verdict{Reason: "quarantine-share"}
-	}
-	if hasPrev && prevTotal > 0 {
-		if float64(prevTotal-staged)/float64(prevTotal) > MaxRowDropShare {
-			return Verdict{Reason: "row-drop"}
-		}
-	}
-	return Verdict{Publish: true}
+	return ReviewWeek(WeekFacts{
+		Staged: staged, Unlisted: unlisted, Quarantined: map[string]int64{"": quarantined}, BaseRows: prevTotal, HasBase: hasPrev,
+	})
 }
 
 // ImportKey is the idempotency identity of one import attempt: same source
@@ -109,6 +103,21 @@ type QuarantineTally struct {
 	// (B-BR-HIST-03). Only a history import leaves them out: the week keeps
 	// them in its city averages and they never count as quarantined.
 	Unlisted map[string]int64
+	// NewFuels counts rows by a label that is in no list. The review decides
+	// whether they are a new fuel or part of a broken file (B-BR-SOURCE-09).
+	NewFuels map[string]int64
+	// Found holds what the file itself already showed against it, and
+	// UnknownColumns how many of its columns are in no list.
+	Found          []Finding
+	UnknownColumns int
+}
+
+// AddNewFuel records one row with a label that is in no list.
+func (q *QuarantineTally) AddNewFuel(label string) {
+	if q.NewFuels == nil {
+		q.NewFuels = map[string]int64{}
+	}
+	q.NewFuels[label]++
 }
 
 // Leave records one row of a seller that is not in the directory.
