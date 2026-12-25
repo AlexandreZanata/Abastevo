@@ -67,7 +67,7 @@ var (
 	searchPrefixKey       = regexp.MustCompile(`^(n-[a-z0-9]{3}|c-[0-9a-z]{3})$`)
 	municipalityCodeShape = regexp.MustCompile(`^[0-9]{7}$`)
 	fiscalRecordIDShape   = regexp.MustCompile(`^[0-9a-f]{24}$`)
-	cpfTextPattern        = regexp.MustCompile(`(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)`)
+	cpfTextPattern        = regexp.MustCompile(`(^|[^0-9A-Za-z])([0-9]{9}-?[0-9]{2}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)`)
 	rawScriptTag          = regexp.MustCompile(`<script\b[^>]*>`)
 	allowedScript         = regexp.MustCompile(`^(?:<script type="module" src="/assets/portal\.[0-9a-f]{8}\.js" defer>|<script type="module" src="/assets/(?:language-picker\.0a6803bb|navigation\.04319bdd)\.js">|<script type="application/ld\+json">)$`)
 	unsafeAttribute       = regexp.MustCompile(`(?i)<[^>]*\sonerror\s*=`)
@@ -529,14 +529,14 @@ func containsFoldASCII(body []byte, needle string) bool {
 }
 
 // containsCPFShaped is the linear equivalent of cpfTextPattern: a standalone
-// run of exactly 11 digits or NNN.NNN.NNN-NN, bounded by the text edges or a
-// byte that is not an ASCII letter or digit.
+// run of exactly 11 digits, NNNNNNNNN-NN or NNN.NNN.NNN-NN, bounded by the text
+// edges or a byte that is not an ASCII letter or digit.
 func containsCPFShaped(body []byte) bool {
 	for i := 0; i < len(body); i++ {
 		if !isASCIIDigit(body[i]) || (i > 0 && isASCIIAlnum(body[i-1])) {
 			continue
 		}
-		if cpfShapeAt(body, i, "ddddddddddd") || cpfShapeAt(body, i, "ddd.ddd.ddd-dd") {
+		if cpfShapeAt(body, i, "ddddddddddd") || cpfShapeAt(body, i, "ddddddddd-dd") || cpfShapeAt(body, i, "ddd.ddd.ddd-dd") {
 			return true
 		}
 	}

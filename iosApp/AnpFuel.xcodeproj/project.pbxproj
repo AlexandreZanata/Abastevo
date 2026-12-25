@@ -651,6 +651,8 @@
 		E1D542CB36EF9A26304D0459 /* community-guardian-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = F4863C5172F791A452905EED /* community-guardian-valid.json */; };
 		D41D9965F49F12A2FF6C66AD /* community-monthly-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = C19F5C11490B6350A2F51593 /* community-monthly-valid.json */; };
 		6951E96F3F20586334226FB0 /* community-standing-valid.json in Resources */ = {isa = PBXBuildFile; fileRef = 25EC973C01ECA4700617BEF4 /* community-standing-valid.json */; };
+		2909CEEFE61058723AEA7A19 /* EnterpriseMissionTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE9CC6399A577DAE6AE98797 /* EnterpriseMissionTextTests.swift */; };
+		CB03BACD7F9F1D77E3093F6E /* cpf-shape-v1.psv in Resources */ = {isa = PBXBuildFile; fileRef = FB510CD866937246A6001F8C /* cpf-shape-v1.psv */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1336,6 +1338,8 @@
 		F4863C5172F791A452905EED /* community-guardian-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "community-guardian-valid.json"; path = "../contracts/testdata/api/community-guardian-valid.json"; sourceTree = SOURCE_ROOT; };
 		C19F5C11490B6350A2F51593 /* community-monthly-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "community-monthly-valid.json"; path = "../contracts/testdata/api/community-monthly-valid.json"; sourceTree = SOURCE_ROOT; };
 		25EC973C01ECA4700617BEF4 /* community-standing-valid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "community-standing-valid.json"; path = "../contracts/testdata/api/community-standing-valid.json"; sourceTree = SOURCE_ROOT; };
+		BE9CC6399A577DAE6AE98797 /* EnterpriseMissionTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseMissionTextTests.swift; sourceTree = "<group>"; };
+		FB510CD866937246A6001F8C /* cpf-shape-v1.psv */ = {isa = PBXFileReference; lastKnownFileType = text; name = "cpf-shape-v1.psv"; path = "../contracts/testdata/privacy/cpf-shape-v1.psv"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2023,6 +2027,8 @@
 			F4863C5172F791A452905EED /* community-guardian-valid.json */,
 			C19F5C11490B6350A2F51593 /* community-monthly-valid.json */,
 			25EC973C01ECA4700617BEF4 /* community-standing-valid.json */,
+			BE9CC6399A577DAE6AE98797,
+			FB510CD866937246A6001F8C /* cpf-shape-v1.psv */,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -2217,6 +2223,7 @@
 			E1D542CB36EF9A26304D0459 /* community-guardian-valid.json in Resources */,
 			D41D9965F49F12A2FF6C66AD /* community-monthly-valid.json in Resources */,
 			6951E96F3F20586334226FB0 /* community-standing-valid.json in Resources */,
+			CB03BACD7F9F1D77E3093F6E /* cpf-shape-v1.psv in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		81B4DC0F6E7E97037B63B86E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 			1228440DDBCFF603473E79E6 /* Assets.xcassets in Resources */,
@@ -2785,6 +2792,7 @@
 			EDC171253743B996B6845743,
 			C6E41F95FECAA47200B4B96F,
 			5E2D6FEEEA9EDFA1DF9CAF84,
+			2909CEEFE61058723AEA7A19,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,

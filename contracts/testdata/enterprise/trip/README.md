@@ -458,8 +458,9 @@ unit) and CC=97 (cost centre).
   centre, then the load token and its only field: NONE has neither
   description nor count, CARGO a description and no count, PASSENGERS a count
   1..999 and no description. Plan texts follow the title profile and refuse a
-  standalone CPF-shaped token (11 digits or `NNN.NNN.NNN-NN`, not preceded or
-  followed by an ASCII letter or digit) with `INVALID`.
+  standalone CPF-shaped token (11 digits, `NNNNNNNNN-NN` or `NNN.NNN.NNN-NN`,
+  not preceded or followed by an ASCII letter or digit) with `INVALID`. The
+  examples of that shape are in `../../privacy/cpf-shape-v1.psv`.
 - PLAN checks the mission scope, the plan as PLAN_VALUE, a positive expected
   revision, then `CONFLICT`, then the table; the result is PLANNED at
   revision + 1 without assignee or answer, unit, asset, title and window
