@@ -465,7 +465,7 @@
       ],
       "acceptance": "Paginação, busca, escopo regional e reconexão.",
       "reviewed": {
-        "change": "09fe49848f83",
+        "change": "4aa34d6d1262",
         "as": "pending",
         "why": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft"
       }
@@ -2595,7 +2595,7 @@
       "state": "pending",
       "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
       "risk": "medium",
-      "since": "7fd9af7df"
+      "since": "0fc0cb962"
     },
     {
       "unit": "forum-topic",
