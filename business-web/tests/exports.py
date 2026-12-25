@@ -4,6 +4,7 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import threading
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -40,6 +41,7 @@ class Reports(Reviews):
         self.downloads = 0
         self.swap = False
         self.audit = None
+        self.authors = [{}]  # An API of before the names.
         binding = encode(["orgexport.parameters.v1", ORG, KIND, encode(PARAMS)]).encode()
         self.job = dict(**DATA, export_id=REPORT, kind=KIND, state="QUEUED", parameters=PARAMS,
                         parameters_digest=hashlib.sha256(binding).hexdigest(), as_of=AT, requested_at=AT,
@@ -102,7 +104,7 @@ class Reports(Reviews):
             self.audit = body
             event = dict(id=uid(708), action="export.content.accessed", category="SENSITIVE_ACCESS", actor_id=ACCOUNT,
                          target_type="export", target_id=REPORT, occurred_at=AT)
-            return 200, dict(**DATA, events=[event])
+            return 200, dict(**DATA, events=[dict(event, id=uid(708 + 20 * i), **who) for i, who in enumerate(self.authors)])
         return super().answer(path, body, csrf)
 
 
@@ -181,6 +183,8 @@ def exercise(browser, origin, screenshots):
     assert api.audit["recorded_from"] < AT < api.audit["recorded_before"]
     page.locator("#audit-list summary").click()
     expect(page.locator("#audit-list")).to_contain_text(REPORT)
+    expect(page.locator("#audit-list")).to_contain_text("ID de quem executou")
+    expect(page.locator("#audit-list dt", has_text=re.compile("^Quem executou$"))).to_have_count(0)
     viewport_checks(page, "audit", screenshots)
     api.swap = True
     open_section(page, "exports")
@@ -214,8 +218,22 @@ def auditor(browser, origin, screenshots):
     if screenshots:
         page.screenshot(path=screenshots / "auditor-first-screen.png")
     shortcuts.click()
+    expect(page.locator("#page-description")).to_contain_text("o que foi feito, quem fez e quando")
+    # B-BR-EMP-868/869: the name is read without opening the entry, as text.
+    api.authors = [dict(actor_kind="PERSON", actor_name="Maria <b>da Frota</b>"), dict(actor_kind="PERSON"),
+                   dict(actor_kind="AUTOMATIC"), dict(actor_kind="PLATFORM")]
     page.locator("#audit-load").click()
-    expect(page.locator("#audit-list")).to_contain_text("Acesso sensível · Arquivo de exportação entregue")
+    lines = page.locator("#audit-list summary")
+    expect(lines).to_have_count(4)
+    for i, who in enumerate(["Maria <b>da Frota</b>", "Nome indisponível", "Sistema, sem ação de uma pessoa", "Equipe do Abastevo"]):
+        expect(lines.nth(i)).to_contain_text("Acesso sensível · Arquivo de exportação entregue · " + who)
+        lines.nth(i).click()
+    entries = page.locator("#audit-list li")
+    expect(entries.nth(0)).to_contain_text("ID de quem executou")
+    expect(entries.nth(1)).to_contain_text("A conta foi excluída ou não está no cadastro desta empresa.")
+    for i in (2, 3):
+        expect(entries.nth(i)).to_contain_text("ID da conta relacionada")
+        expect(entries.nth(i)).not_to_contain_text("ID de quem executou")
     assert not any(offered(page, key) for key in ("exports", "intel", "employees", "ownership"))
     asked = {path for path in api.calls if path.startswith(BASE)}
     assert all("/notifications/self/" in path for path in asked), asked

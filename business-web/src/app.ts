@@ -229,7 +229,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     }
     if (trail) {
       el('page-title').textContent = 'Registro de alterações';
-      el('page-description').textContent = 'Seu acesso mostra cada ação registrada na empresa: o que foi feito, quando e o código de quem fez. Abra Pesquisar auditoria.';
+      el('page-description').textContent = 'Seu acesso mostra cada ação registrada na empresa: o que foi feito, quem fez e quando. Abra Pesquisar auditoria.';
     }
     el('workspace').setAttribute('aria-busy', String(busy));
     el('live-status').textContent = guest ? '' : el('page-title').textContent;

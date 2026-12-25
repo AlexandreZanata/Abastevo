@@ -1,7 +1,7 @@
 import { type CompanyTransport, type ExportTransport } from './api.js';
 import { bytes, count, dateTime, instant, moment } from './format.js';
 import { KINDS, STATES } from './fleet.js';
-import { CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS, Reports, type Format } from './exports.js';
+import { AUTHORS, CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS, Reports, type Format } from './exports.js';
 import { auditArea } from './intelligencepanel.js';
 import { day, known } from './reviewqueue.js';
 
@@ -240,9 +240,12 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
       events = state.events; auditList.replaceChildren();
       for (const event of events) {
         const info = make(make(auditList, 'li'), 'details');
-        make(info, 'summary', '', moment(event.at) + ' · ' + CATEGORIES[event.category] + ' · ' + auditLabel(event.action));
+        make(info, 'summary', '', moment(event.at) + ' · ' + CATEGORIES[event.category] + ' · ' + auditLabel(event.action) + (event.who && ' · ' + event.who));
         const pairs = make(info, 'dl', '', '', 'record-fields');
-        pair(pairs, 'Ação', event.action); pair(pairs, 'ID de quem executou', event.actor);
+        pair(pairs, 'Ação', event.action);
+        if (event.who) pair(pairs, 'Quem executou', event.who === AUTHORS.PERSON ? AUTHORS.PERSON + '. A conta foi excluída ou não está no cadastro desta empresa.' : event.who);
+        // The account of an unattended or platform entry is not its author.
+        pair(pairs, event.kind === 'AUTOMATIC' || event.kind === 'PLATFORM' ? 'ID da conta relacionada' : 'ID de quem executou', event.actor);
         pair(pairs, 'Tipo de registro', event.type); pair(pairs, 'ID do registro', event.target);
         if (event.reason) pair(pairs, 'Código do motivo', event.reason);
         pair(pairs, 'ID do evento', event.id);

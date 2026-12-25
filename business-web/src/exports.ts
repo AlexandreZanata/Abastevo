@@ -31,6 +31,8 @@ export const EMPLOYEES = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', TERMINATED: 'De
 export const READINGS = { VALID: 'Válida', SUSPECT: 'Suspeita', VOIDED: 'Anulada' };
 export const METERS = { ODOMETER: 'Hodômetro', HOUR_METER: 'Horímetro' };
 export const CATEGORIES = { AUDIT: 'Operação', SENSITIVE_ACCESS: 'Acesso sensível' };
+// Who acted when the entry has no name to show (B-BR-EMP-868/869).
+export const AUTHORS = { PERSON: 'Nome indisponível', AUTOMATIC: 'Sistema, sem ação de uma pessoa', PLATFORM: 'Equipe do Abastevo' };
 export const FUELS = { ...Object.fromEntries(['ETHANOL','GASOLINE_REGULAR','GASOLINE_ADDITIVED','GASOLINE_PREMIUM_GRADE','DIESEL_S500','DIESEL_S10','CNG'].map(k => [k, PRODUCTS[k]])), LPG_P13: 'GLP de 13 kg' };
 type Fields = Record<string, string>;
 type Json = Record<string, unknown>;
@@ -103,7 +105,13 @@ function event(raw: unknown, fields: Fields) {
   for (const key of ['actor_id','action','target_type','target_id','category']) check(!fields[key] || fields[key] === e[key]);
   const time = Date.parse(e.occurred_at);
   check((!fields.recorded_from || time >= Date.parse(fields.recorded_from)) && (!fields.recorded_before || time < Date.parse(fields.recorded_before)));
-  return { id: e.id, actor: e.actor_id, target: e.target_id, action: e.action, type: e.target_type, category: e.category, at: e.occurred_at, reason: code(e.reason) ? e.reason : '' };
+  // An earlier API tells no kind and a later one may tell another: both leave
+  // only the identifier.
+  const kind = known(AUTHORS, e.actor_kind) ? e.actor_kind : '';
+  const name = kind === 'PERSON' ? e.actor_name : undefined;
+  check(name === undefined || typeof name === 'string' && [...name].length <= 200 && !!name.trim());
+  const who = kind && (name ?? AUTHORS[kind]);
+  return { id: e.id, kind, who, actor: e.actor_id, target: e.target_id, action: e.action, type: e.target_type, category: e.category, at: e.occurred_at, reason: code(e.reason) ? e.reason : '' };
 }
 
 const hash = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);

@@ -192,3 +192,18 @@ test('the complete export is offered only with both permissions, and an auditor 
   await r.list(''); assert.equal(calls.length,0);
   await r.audit({limit:'25'}); assert.equal(calls.length,1); assert.equal(r.state.events.length,1);
 });
+
+test('the search says who acted, also when nobody of the company did and with an API that does not tell',async()=>{
+  const shown=async fields=>{const {r}=fixture(()=>({...events,events:[{...audit,...fields}]}));await r.audit({limit:'25'});return r.state.events[0]&&[r.state.events[0].who,r.state.events[0].actor];};
+  for(const [fields,who] of [
+    [{actor_kind:'PERSON',actor_name:'Maria da Frota'},'Maria da Frota'],
+    [{actor_kind:'PERSON'},'Nome indisponível'], [{actor_kind:'AUTOMATIC'},'Sistema, sem ação de uma pessoa'], [{actor_kind:'PLATFORM'},'Equipe do Abastevo'],
+    // Neither an earlier API nor a later kind empties the search.
+    [{},''], [{actor_kind:'LATER'},''],
+    // A name never stands for somebody who did not act.
+    [{actor_kind:'AUTOMATIC',actor_name:'Maria da Frota'},'Sistema, sem ação de uma pessoa'], [{actor_name:'Maria da Frota'},''],
+  ]) assert.deepEqual(await shown(fields),[who,account],JSON.stringify(fields));
+  for(const actor_name of ['',' ',7,'x'.repeat(201),null]) assert.equal(await shown({actor_kind:'PERSON',actor_name}),undefined,String(actor_name));
+  const {r,calls}=fixture(()=>events);
+  await r.audit({limit:'25',actor_name:'Maria'}); assert.equal(calls.length,0);
+});
