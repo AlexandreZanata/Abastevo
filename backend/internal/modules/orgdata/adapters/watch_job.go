@@ -165,7 +165,7 @@ func (w WatchWorker) retire(ctx context.Context, tx pgx.Tx, scope kernel.OrgScop
 	}
 	org := scope.OrgID().String()
 	event := audit.Event{OperationID: id, ActorID: row.AccountID, TargetType: watchTarget, TargetID: row.ID, Action: watchDisable,
-		RequestHash: watchDigest(org, row.ID, "retire")}
+		ReasonCode: audit.WatchRetiredReason, RequestHash: watchDigest(org, row.ID, "retire")}
 	_, err = w.Store.Audit.RecordChangeTx(ctx, tx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
 		changed, err := db.New(tx).DisableWatch(ctx, db.DisableWatchParams{OrgID: org, WatchID: row.ID, Member: row.MemberID})
 		if err != nil || changed != 1 {
