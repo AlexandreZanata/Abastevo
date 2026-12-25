@@ -601,7 +601,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Enabled:      func() bool { return cfg.ChargingReadsEnabled },
 		PilotEnabled: cfg.Env == config.EnvStaging && cfg.CanonicalHost == config.OwnedHost,
 	}.RegisterRoutes(router)
-	roadCosts, err := registerRoadCosts(router, cfg)
+	roadCosts, err := registerRoadCosts(router, cfg, logger)
 	if err != nil {
 		return err
 	}
