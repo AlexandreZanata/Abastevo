@@ -20,24 +20,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.AssignmentTurnedIn
-import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.AssignmentTurnedIn
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.Card
@@ -56,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -72,7 +72,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -329,98 +328,95 @@ fun ProfileScreen(
                 }
             }
 
-            // Preserved Expert Tools section below the fold.
-            Text(
-                text = stringResource(R.string.profile_expert_tools_section),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .semantics { heading() },
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = cardShape,
-                colors = CardDefaults.cardColors(containerColor = surfaceColor),
-                border = cardBorder,
-            ) {
-                Column {
-                    ProfileToolItem(
-                        icon = Icons.Default.DirectionsCar,
-                        title = stringResource(R.string.profile_tool_vehicles_title),
-                        subtitle = stringResource(R.string.profile_tool_vehicles_subtitle),
-                        onClick = { onNavigate(Routes.VEHICLES) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.AssignmentTurnedIn,
-                        title = stringResource(R.string.profile_tool_contributions_title),
-                        subtitle = stringResource(R.string.profile_tool_contributions_subtitle),
-                        onClick = { onNavigate(Routes.CONTRIBUTIONS) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.History,
-                        title = stringResource(R.string.profile_tool_history_title),
-                        subtitle = stringResource(R.string.profile_tool_history_subtitle),
-                        onClick = { onNavigate(Routes.HISTORY) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.LocalGasStation,
-                        title = stringResource(R.string.profile_tool_stations_title),
-                        subtitle = stringResource(R.string.profile_tool_stations_subtitle),
-                        onClick = { onNavigate(Routes.STATIONS) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.CalendarMonth,
-                        title = stringResource(R.string.profile_tool_week_picker_title),
-                        subtitle = stringResource(R.string.profile_tool_week_picker_subtitle),
-                        onClick = { onNavigate(Routes.WEEK_PICKER) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.SportsEsports,
-                        title = stringResource(R.string.games_title),
-                        subtitle = stringResource(R.string.games_profile_subtitle),
-                        onClick = { onNavigate(Routes.GAMES) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.Business,
-                        title = stringResource(R.string.enterprise_context_entry),
-                        subtitle = stringResource(
-                            if (companyModeEnabled) R.string.enterprise_context_intro else R.string.enterprise_context_entry_locked,
-                        ),
-                        onClick = { onNavigate(Routes.ENTERPRISE_CONTEXT) },
-                        enabled = companyModeEnabled,
-                        modifier = Modifier.testTag("enterprise-context-entry"),
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.Business,
-                        title = stringResource(R.string.enterprise_invitation_entry),
-                        subtitle = stringResource(R.string.enterprise_invitation_entry_hint),
-                        onClick = { onNavigate(Routes.ENTERPRISE_INVITATION) },
-                        modifier = Modifier.testTag("enterprise-invitation-entry"),
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        title = stringResource(R.string.profile_tool_help_title),
-                        subtitle = stringResource(R.string.profile_tool_help_subtitle),
-                        onClick = { onNavigate(Routes.HELP) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ProfileToolItem(
-                        icon = Icons.Default.Lock,
-                        title = stringResource(R.string.profile_tool_privacy_title),
-                        subtitle = stringResource(R.string.profile_tool_privacy_subtitle),
-                        onClick = { onNavigate(Routes.PRIVACY) },
-                        modifier = Modifier.testTag(PROFILE_TOOL_PRIVACY_TEST_TAG),
-                    )
+            // Where the "Expert tools" row of the preferences scrolls to.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.profile_expert_tools_section),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = cardShape,
+                    colors = CardDefaults.cardColors(containerColor = surfaceColor),
+                    border = cardBorder,
+                ) {
+                    Column {
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.DirectionsCar,
+                            title = stringResource(R.string.profile_tool_vehicles_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.VEHICLES) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.AssignmentTurnedIn,
+                            title = stringResource(R.string.profile_tool_contributions_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.CONTRIBUTIONS) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.History,
+                            title = stringResource(R.string.profile_tool_history_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.HISTORY) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.LocalGasStation,
+                            title = stringResource(R.string.profile_tool_stations_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.STATIONS) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.CalendarMonth,
+                            title = stringResource(R.string.profile_tool_week_picker_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.WEEK_PICKER) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.SportsEsports,
+                            title = stringResource(R.string.games_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.GAMES) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.Business,
+                            title = stringResource(R.string.enterprise_context_entry),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.ENTERPRISE_CONTEXT) },
+                            modifier = Modifier.testTag("enterprise-context-entry"),
+                            locked = stringResource(R.string.enterprise_context_entry_locked).takeUnless { companyModeEnabled },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.Business,
+                            title = stringResource(R.string.enterprise_invitation_entry),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.ENTERPRISE_INVITATION) },
+                            modifier = Modifier.testTag("enterprise-invitation-entry"),
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                            title = stringResource(R.string.profile_tool_help_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.HELP) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.Lock,
+                            title = stringResource(R.string.profile_tool_privacy_title),
+                            isDark = isDark,
+                            onClick = { onNavigate(Routes.PRIVACY) },
+                            modifier = Modifier.testTag(PROFILE_TOOL_PRIVACY_TEST_TAG),
+                        )
+                    }
                 }
             }
 
@@ -709,6 +705,7 @@ private fun ProfilePremiumBannerCard(
     }
 }
 
+/** A row of the profile's grouped cards. [locked] says why it cannot be opened yet; null when it can. */
 @Composable
 private fun ProfileMenuRow(
     icon: ImageVector,
@@ -716,6 +713,7 @@ private fun ProfileMenuRow(
     isDark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    locked: String? = null,
 ) {
     val tileBg = if (isDark) Color(0xFF2B2E30) else Color(0xFFF0F0EE)
     val iconTint = if (isDark) Color(0xFFE0E3E1) else Color(0xFF1F2120)
@@ -723,7 +721,8 @@ private fun ProfileMenuRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = locked == null, role = Role.Button, onClick = onClick)
+            .alpha(if (locked == null) 1f else 0.38f)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -748,8 +747,8 @@ private fun ProfileMenuRow(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Icon(
-            imageVector = Icons.Default.ChevronRight,
-            contentDescription = null,
+            imageVector = if (locked == null) Icons.Default.ChevronRight else Icons.Default.Lock,
+            contentDescription = locked,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
         )
@@ -809,54 +808,5 @@ private fun ProfileSkeleton() {
         SkeletonButton()
         SkeletonLine(width = 180.dp, height = 20.dp)
         SkeletonCard(height = 240.dp)
-    }
-}
-
-@Composable
-private fun ProfileToolItem(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val disabledAlpha = 0.38f
-    val contentColor = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = disabledAlpha) }
-    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant.let { if (enabled) it else it.copy(alpha = disabledAlpha) }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
-            .semantics { if (!enabled) disabled() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = mutedColor,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = contentColor,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = mutedColor,
-            )
-        }
-        Icon(
-            imageVector = if (enabled) Icons.Default.ChevronRight else Icons.Default.Lock,
-            contentDescription = null,
-            tint = if (enabled) MaterialTheme.colorScheme.outline else mutedColor,
-        )
     }
 }

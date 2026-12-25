@@ -20367,7 +20367,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir veículos"
+            "value": "Acessar veículos"
           }
         },
         "es": {
@@ -39875,59 +39875,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入企业"
-          }
-        }
-      }
-    },
-    "android.enterprise_invitation_entry_hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check your companies, use an invite or apply for the free pilot."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veja suas empresas, use um convite ou solicite o piloto gratuito."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consulta tus empresas, usa una invitación o solicita el piloto gratuito."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Firmen ansehen, Einladung nutzen oder für den kostenlosen Pilotbetrieb anmelden."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consultez vos entreprises, utilisez une invitation ou demandez un essai gratuit."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所属企業の確認、招待の利用、無料パイロットへの申し込みができます。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Список компаний, приглашения и заявка на бесплатный пилот."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看所属企业、使用邀请或申请免费试点。"
           }
         }
       }
@@ -65594,59 +65541,6 @@
         }
       }
     },
-    "android.games_profile_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Two offline games · local personal bests"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dois jogos offline · recordes locais"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dos juegos sin conexión · récords personales locales"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zwei Offline-Spiele · persönliche lokale Rekorde"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deux jeux hors ligne · records personnels locaux"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2つのオフラインゲーム · 端末内の自己ベスト"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Две офлайн-игры · личные рекорды на устройстве"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "两款离线游戏 · 本机个人纪录"
-          }
-        }
-      }
-    },
     "android.games_reduced_motion": {
       "extractionState": "manual",
       "localizations": {
@@ -89066,59 +88960,6 @@
         }
       }
     },
-    "android.profile_tool_contributions_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Track uploads, queue and cancellations"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acompanhe envios, fila e cancelamentos"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigue subidas, cola y cancelaciones"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uploads, Warteschlange und Abbrüche verfolgen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suivre envois, file et annulations"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "送信・キュー・キャンセルを確認"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отслеживайте отправки, очередь и отмены"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "跟踪上传、队列和取消"
-          }
-        }
-      }
-    },
     "android.profile_tool_contributions_title": {
       "extractionState": "manual",
       "localizations": {
@@ -89168,59 +89009,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的贡献"
-          }
-        }
-      }
-    },
-    "android.profile_tool_help_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contribute guidance, reporting, moderation and privacy"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orientações de colaboração, denúncias, moderação e privacidade"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guía para aportar, denunciar, moderación y privacidad"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beitragsleitfaden, Meldungen, Moderation und Datenschutz"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide de contribution, signalement, modération et confidentialité"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "投稿案内、通報、管理、プライバシー"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Правила публикаций, жалобы, модерация и приватность"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "贡献指南、举报、审核及隐私"
           }
         }
       }
@@ -89279,59 +89067,6 @@
       },
       "comment": "Android resource: profile_tool_help_title"
     },
-    "android.profile_tool_history_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Browse official price series by state and municipality"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Série histórica oficial por estado e município"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Series oficiales por estado y municipio"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offizielle Preisreihen nach Bundesstaat und Gemeinde"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Séries officielles par État et commune"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "州・市別の公式価格推移を閲覧"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Официальные ряды цен по штатам и муниципалитетам"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按州和城市查看官方价格序列"
-          }
-        }
-      }
-    },
     "android.profile_tool_history_title": {
       "extractionState": "manual",
       "localizations": {
@@ -89381,59 +89116,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ANP历史价格"
-          }
-        }
-      }
-    },
-    "android.profile_tool_privacy_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Training consent, rights and photo expiry"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentimento de treinamento, direitos e expiração de fotos"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentimiento de entrenamiento, derechos y caducidad de fotos"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trainings-Einwilligung, Rechte und Fotoablauf"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentement d’entraînement, droits et expiration des photos"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トレーニングの同意、権利、写真の保存期限"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Согласие на обучение, права и срок хранения фото"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "训练同意、权利与照片有效期"
           }
         }
       }
@@ -89544,59 +89226,6 @@
         }
       }
     },
-    "android.profile_tool_stations_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Official ANP surveyed gas stations by brand"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postos oficiais pesquisados pela ANP por bandeira"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estaciones oficiales encuestadas por ANP según marca"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offiziell von ANP erfasste Tankstellen nach Marke"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stations enquêtées officiellement par ANP, par enseigne"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ブランド別のANP公式調査対象給油所"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Официально обследованные ANP станции по брендам"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按品牌查看ANP官方调查的加油站"
-          }
-        }
-      }
-    },
     "android.profile_tool_stations_title": {
       "extractionState": "manual",
       "localizations": {
@@ -89646,59 +89275,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "受调查的加油站"
-          }
-        }
-      }
-    },
-    "android.profile_tool_vehicles_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Register up to 3 vehicles to calculate tank fill costs"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cadastre até 3 veículos para estimar o custo do tanque"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registra hasta 3 vehículos para calcular el coste de llenar el tanque"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bis zu 3 Fahrzeuge für Tankkosten registrieren"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrez jusqu’à 3 véhicules pour calculer le coût du plein"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "満タン費用の計算用に最大3台を登録"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавьте до 3 автомобилей для расчёта стоимости полного бака"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最多登记3辆车，计算加满油箱的费用"
           }
         }
       }
@@ -89756,59 +89332,6 @@
         }
       },
       "comment": "Android resource: profile_tool_vehicles_title"
-    },
-    "android.profile_tool_week_picker_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select archived weekly ANP surveys"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selecione semanas anteriores arquivadas da ANP"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seleccionar encuestas semanales ANP archivadas"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archivierte wöchentliche ANP-Erhebungen auswählen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisir les enquêtes hebdomadaires ANP archivées"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "過去のANP週次調査を選択"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите архивные еженедельные обследования ANP"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择存档的ANP每周调查"
-          }
-        }
-      }
     },
     "android.profile_tool_week_picker_title": {
       "extractionState": "manual",
@@ -185971,13 +185494,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Know what the trip will cost"
+            "value": "Estimate your total trip cost"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saiba quanto a viagem vai custar"
+            "value": "Saiba quanto sua viagem vai custar"
           }
         },
         "es": {

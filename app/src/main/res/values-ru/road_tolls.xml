@@ -53,7 +53,14 @@
     <string name="road_calculator_summary">Топливо, платные участки и другие расходы</string>
     <string name="road_hub_group">Поездки</string>
     <string name="road_locked_title">Узнайте стоимость поездки</string>
-    <string name="road_locked_body">Калькулятор учитывает топливо, платные участки, парковку, еду и жильё и хранит последний план. Он входит в Premium. Сумма платных участков на маршруте остаётся бесплатной.</string>
+    <string name="road_benefit_fuel_tolls_title">Топливо и платные дороги</string>
+    <string name="road_benefit_fuel_tolls_body">Оцените расходы на маршрут.</string>
+    <string name="road_benefit_extras_title">Дополнительные расходы</string>
+    <string name="road_benefit_extras_body">Добавьте парковку, питание и ночлег.</string>
+    <string name="road_benefit_saved_title">Сохранённый план</string>
+    <string name="road_benefit_saved_body">Продолжайте с того места, где остановились.</string>
+    <string name="road_free_tolls_title">Плата за дороги — бесплатно</string>
+    <string name="road_free_tolls_body">Общую плату за дороги по маршруту можно посмотреть и без Premium.</string>
     <string name="road_signed_out">Войдите, чтобы пользоваться калькулятором с Premium.</string>
     <string name="road_access_offline">Не удалось проверить Premium. Подключитесь к интернету и повторите.</string>
     <string name="road_source_route">Построенный маршрут</string>

@@ -99,24 +99,18 @@
     <string name="profile_contributions_cancel">Cancel upload</string>
     <string name="profile_expert_tools_section">Expert tools and references</string>
     <string name="profile_tool_vehicles_title">My vehicles</string>
-    <string name="profile_tool_vehicles_subtitle">Register up to 3 vehicles to calculate tank fill costs</string>
     <string name="profile_tool_history_title">ANP historical prices</string>
-    <string name="profile_tool_history_subtitle">Browse official price series by state and municipality</string>
     <string name="profile_tool_prices_title">Full price table</string>
     <string name="profile_tool_prices_subtitle">View detailed average, min and max fuel prices</string>
     <string name="profile_tool_stations_title">Surveyed stations</string>
-    <string name="profile_tool_stations_subtitle">Official ANP surveyed gas stations by brand</string>
     <string name="profile_tool_settings_title">App settings</string>
     <string name="profile_tool_settings_subtitle">Offline cache, Wi-Fi sync, notifications and theme</string>
     <string name="profile_tool_help_title">Help and community rules</string>
-    <string name="profile_tool_help_subtitle">Contribute guidance, reporting, moderation and privacy</string>
     <string name="profile_tool_privacy_title">Privacy</string>
-    <string name="profile_tool_privacy_subtitle">Training consent, rights and photo expiry</string>
     <string name="privacy_screen_title">Privacy</string>
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_privacy_subtitle">Training consent, rights and photo expiry</string>
     <string name="profile_tool_contributions_title">My contributions</string>
-    <string name="profile_tool_contributions_subtitle">Track uploads, queue and cancellations</string>
     <string name="contributions_screen_subtitle">This device only — nothing here is public.</string>
     <string name="contributions_summary_total">%1$d total</string>
     <string name="contributions_summary_queued">%1$d queued</string>
@@ -131,7 +125,6 @@
     <string name="help_privacy_title">Privacy</string>
     <string name="help_privacy_body">Anonymous browsing needs no account. Precise GPS is not published. See photo use and your privacy rights in Settings.</string>
     <string name="profile_tool_week_picker_title">Survey week</string>
-    <string name="profile_tool_week_picker_subtitle">Select archived weekly ANP surveys</string>
     <string name="profile_privacy_section">Privacy and participation</string>
     <string name="profile_privacy_body">Precise GPS is not published. Photos are temporary verification evidence. See privacy information in Settings. Paid features never affect ranking or trust.</string>
 
@@ -1326,6 +1319,9 @@
     <string name="driver_hub_open_premium">See Premium options</string>
     <string name="driver_hub_first_vehicle_title">Start with your vehicle</string>
     <string name="driver_hub_first_vehicle_body">Add a vehicle to unlock entries and real monthly indicators.</string>
+    <string name="driver_hub_free_vehicle_title">Your first vehicle is free</string>
+    <string name="driver_hub_free_vehicle_body">Track expenses and see your monthly totals.</string>
+    <string name="driver_hub_premium_vehicles">Track up to 3 vehicles on this device.</string>
     <string name="driver_hub_add_vehicle">Open vehicles</string>
     <string name="driver_hub_current_vehicle">Vehicle in use</string>
     <string name="driver_hub_register_group">Log expenses</string>

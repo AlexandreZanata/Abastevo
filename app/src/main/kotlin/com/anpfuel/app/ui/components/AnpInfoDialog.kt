@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 
 /**
  * Wide informational dialog: same AlertDialog semantics with the
@@ -47,6 +48,7 @@ fun AnpInfoDialog(
         },
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = modifier
+            .fitsDialogWindow()
             .fillMaxWidth()
             .padding(horizontal = 8.dp),
     )

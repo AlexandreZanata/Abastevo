@@ -3,7 +3,6 @@
     <string name="games_flight_accessibility">Campo de Fuel Flight. Toca para volar o usa el botón Volar de abajo.</string>
     <string name="games_run_accessibility">Campo de Fuel Run. Desliza a los lados para cambiar de carril, arriba para saltar y abajo para deslizarte. También hay botones abajo.</string>
     <string name="games_title">Juegos</string>
-    <string name="games_profile_subtitle">Dos juegos sin conexión · récords personales locales</string>
     <string name="games_heading">Una breve pausa en el camino</string>
     <string name="games_subtitle">Juega sin conexión, incluso sin cuenta. Tus récords se guardan en este dispositivo.</string>
     <string name="games_flight_title">Fuel Flight</string>

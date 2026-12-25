@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import com.anpfuel.app.ui.accessibility.headingSemantics
 import com.anpfuel.app.ui.components.SurveyWeekChip
 import com.anpfuel.app.ui.components.SurveyWeekChipPlaceholder
 import com.anpfuel.app.ui.components.rememberRawSystemBottomPadding
+import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.domain.valueobject.SurveyWeek
 
 @Composable

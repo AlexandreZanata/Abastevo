@@ -28,6 +28,7 @@ import com.anpfuel.app.ui.components.LocalBottomSafePadding
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.domain.repository.TrainingConsentReview
 
@@ -129,7 +130,7 @@ internal fun TrainingConsentContent(
             onDismissRequest = { reader = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            Surface(Modifier.fillMaxSize()) {
+            Surface(Modifier.fitsDialogWindow().fillMaxSize()) {
                 // Back the framework bottom value with the shell-provided
                 // safe padding: dialog windows on some devices report a
                 // partial bottom inset while the main window reports the

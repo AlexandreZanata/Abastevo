@@ -53,7 +53,14 @@
     <string name="road_calculator_summary">Kraftstoff, Maut und weitere Reisekosten</string>
     <string name="road_hub_group">Reisen</string>
     <string name="road_locked_title">Wisse, was die Reise kostet</string>
-    <string name="road_locked_body">Der Rechner fasst Kraftstoff, Maut, Parken, Essen und Unterkunft zusammen und merkt sich deinen letzten Plan. Er gehört zu Premium. Die Mautsumme deiner Route bleibt kostenlos.</string>
+    <string name="road_benefit_fuel_tolls_title">Kraftstoff und Maut</string>
+    <string name="road_benefit_fuel_tolls_body">Schätze die Kosten deiner Route.</string>
+    <string name="road_benefit_extras_title">Weitere Ausgaben</string>
+    <string name="road_benefit_extras_body">Füge Parken, Essen und Unterkunft hinzu.</string>
+    <string name="road_benefit_saved_title">Gespeicherter Plan</string>
+    <string name="road_benefit_saved_body">Mach dort weiter, wo du aufgehört hast.</string>
+    <string name="road_free_tolls_title">Mautabfrage kostenlos</string>
+    <string name="road_free_tolls_body">Die Mautsumme deiner Route kannst du auch ohne Premium ansehen.</string>
     <string name="road_signed_out">Melde dich an, um den Rechner mit deinem Premium zu nutzen.</string>
     <string name="road_access_offline">Dein Premium konnte nicht geprüft werden. Verbinde dich mit dem Internet und versuche es erneut.</string>
     <string name="road_source_route">Geplante Route</string>

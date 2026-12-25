@@ -3,7 +3,6 @@
     <string name="games_flight_accessibility">Terrain de Fuel Flight. Touchez pour voler ou utilisez le bouton Voler en dessous.</string>
     <string name="games_run_accessibility">Terrain de Fuel Run. Balayez sur les côtés pour changer de voie, vers le haut pour sauter et vers le bas pour glisser. Des boutons sont aussi disponibles en dessous.</string>
     <string name="games_title">Jeux</string>
-    <string name="games_profile_subtitle">Deux jeux hors ligne · records personnels locaux</string>
     <string name="games_heading">Une petite pause sur la route</string>
     <string name="games_subtitle">Jouez hors ligne, même sans compte. Vos records restent sur cet appareil.</string>
     <string name="games_flight_title">Fuel Flight</string>
