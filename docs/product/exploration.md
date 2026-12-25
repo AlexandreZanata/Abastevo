@@ -46,6 +46,18 @@ the semantic value then stable geography/station/source-record identities; no
 random order, paid placement or additional precision fabricated by formatting.
 Every price result must carry source edition/revision, dates, unit/condition,
 eligible denominator and coverage. Unknown/missing/excluded prices are not zero.
+
+The question screens of both apps repeat what they understood in words, in the
+language of the app: the fuel, the place, the measure with the lowest or highest
+price, a payment that is not the standard one, and the days of the survey once
+the answer names them. Codes of the query, its page size and the revision
+identifier stay on the wire; the driver never sees them. A question that cannot
+be answered and an answer that did not come also say so in words, without the
+reason code. "Nothing found" appears only after a search: official records and
+charging open their own screens and never claim an empty result. Suggestions have
+translated names; the questions behind them stay in Portuguese, the only language
+the interpreter reads.
+
 The shape/oracle tests here do not implement aggregation, parser, ranking SQL or
 prove national coverage; those are MEX-28–31 acceptance.
 

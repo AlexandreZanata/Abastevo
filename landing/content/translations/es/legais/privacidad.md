@@ -3,15 +3,15 @@ title: "Política de Privacidad de Abastevo"
 description: "Consulta qué datos usa Abastevo en el sitio y la aplicación, cómo funcionan los permisos y la retención, y cómo pedir acceso, corrección o eliminación en privado."
 slug: privacidad
 datePublished: 2026-11-22
-dateModified: 2026-12-24
+dateModified: 2026-12-25
 translationOf: /privacidade/
-sourceRevision: 2026-12-24
+sourceRevision: 2026-12-25
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-25
 ---
 
-**Versión 1.5 · Actualizada el 24 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Versión 1.5 · Actualizada el 25 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 Esta política explica qué datos se usan en el sitio y la aplicación, cuáles permanecen en tu dispositivo, cuándo se envía información al servicio y cómo ejercer tus derechos.
 
@@ -65,6 +65,8 @@ Los nombres, CNPJ, domicilios y coordenadas de las estaciones pueden proceder de
 **Cámara y archivos.** Se usan al elegir fotografiar o seleccionar un comprobante, una foto del vehículo, un documento o un archivo de mapa. Estas funciones no solicitan acceso al micrófono, contactos, SMS ni llamadas. La navegación por voz utiliza las voces compatibles del sintetizador local sin grabar tu voz. Para un reporte de ayuda en la aplicación, eliges imágenes y grabaciones en el selector del sistema, sin dar acceso a tu galería. Si tu versión ofrece grabar la pantalla dentro del reporte, Android pide permiso antes, una notificación con botón para detener queda visible y la grabación termina a los 90 segundos o 20 MB. No usa el micrófono.
 
 **Notificaciones.** Sirven para los avisos elegidos y las actividades en curso, como la navegación. Puedes cambiar los permisos en la configuración del dispositivo. Algunas funciones dejan de operar si rechazas un permiso necesario. La consulta pública y la selección manual de ciudad siguen disponibles.
+
+**Radar de precio de la ciudad.** Al crear un radar de precio, la aplicación consulta periódicamente en la API los precios de la ciudad y el combustible elegidos, sin enviar la cuenta, la ubicación ni el límite de precio. Los radares quedan en el dispositivo y puedes eliminarlos en Notificaciones.
 
 **Aviso de nueva semana de la ANP.** En la aplicación de Play Store, mientras las notificaciones estén permitidas, el dispositivo se une a un canal de Firebase Cloud Messaging (Google) que solo informa que salió una nueva semana de precios. La aplicación descarga entonces los precios y decide en el dispositivo si hay una alerta que mostrar. Para entregar el aviso, Google asigna al dispositivo un identificador de mensajería y un identificador de instalación de Firebase. Quedan entre el dispositivo y Google: Abastevo no los recibe ni los vincula a tu cuenta, ciudad o vehículo. Cuando las notificaciones dejan de estar permitidas, la aplicación sale del canal y borra el identificador de mensajería.
 

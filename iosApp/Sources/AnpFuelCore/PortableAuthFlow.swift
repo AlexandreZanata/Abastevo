@@ -173,6 +173,8 @@ public struct AuthPorts {
     public let nonces: PortableNonceSource
     public let api: AuthAccountApi
     public let lock: AuthOperationLock
+    /// The server erased this account id, now or before: what the device kept for it has no owner anymore.
+    public let onAccountErased: @Sendable (String) -> Void
 
     public init(
         store: AuthSessionStore,
@@ -180,7 +182,8 @@ public struct AuthPorts {
         clock: AuthWallClock,
         nonces: PortableNonceSource,
         api: AuthAccountApi,
-        lock: AuthOperationLock = MutexAuthOperationLock()
+        lock: AuthOperationLock = MutexAuthOperationLock(),
+        onAccountErased: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.store = store
         self.keys = keys
@@ -188,6 +191,7 @@ public struct AuthPorts {
         self.nonces = nonces
         self.api = api
         self.lock = lock
+        self.onAccountErased = onAccountErased
     }
 }
 
@@ -430,6 +434,7 @@ public final class AuthFlow: @unchecked Sendable {
             }
             switch ports.api.refresh(familyId: session.familyId, refreshToken: session.refreshToken) {
             case .err(let verdict):
+                noteErasure(session, verdict)
                 if verdict == PortableAuth.Verdict.sessionExpired, let keyBackup = backup {
                     switch ports.api.loginWithKey(accountKey: keyBackup.accountKey) {
                     case .err(let loginVerdict):
@@ -464,6 +469,7 @@ public final class AuthFlow: @unchecked Sendable {
             let result: AuthApiResult<EmptyAuthValue>
             if let existing = session {
                 result = ports.api.revokeAll(familyId: existing.familyId, accessToken: existing.accessToken)
+                if case .err(let verdict) = result { noteErasure(existing, verdict) }
             } else {
                 result = .ok(EmptyAuthValue())
             }
@@ -554,15 +560,22 @@ public final class AuthFlow: @unchecked Sendable {
             let result = ports.api.deleteAccount(session: session)
             switch result {
             case .ok:
+                ports.onAccountErased(session.accountId)
                 if !clearLocalAuth() { return .err(Self.secureStorageUnavailable) }
                 return result
             case .err(let verdict):
+                noteErasure(session, verdict)
                 if isAuthDenial(verdict) {
                     if !clearLocalAuth() { return .err(Self.secureStorageUnavailable) }
                 }
                 return result
             }
         }
+    }
+
+    /// The account may have been erased on another device, or here by a deletion whose answer was lost.
+    private func noteErasure(_ session: PortableAuth.Session, _ verdict: String) {
+        if verdict == PortableAuth.Verdict.accountDeleted { ports.onAccountErased(session.accountId) }
     }
 
     private func issueKey(

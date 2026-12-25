@@ -12,6 +12,9 @@ Attachment safety is decided in
 ## B-BR-HELP-01 Who can open a report
 
 - Only a signed account. Accounts are free.
+- The app shows the entry in Perfil only after the server answered the list for
+  that account, so nobody is led to a form while the reports are off. It appears
+  by itself when the operator turns them on, without a new app version.
 - At most 3 reports not yet resolved, 10 new reports in 30 days and 30
   messages in one hour per account. The limit of 3 applies to opening a new
   report: a reply that reopens a resolved report is accepted even above it.

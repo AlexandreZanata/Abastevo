@@ -56,6 +56,7 @@ import com.anpfuel.app.ui.stations.StationsScreen
 import com.anpfuel.app.ui.vehicle.VehicleScreen
 import com.anpfuel.app.ui.weekpicker.WeekPickerRoute
 import com.anpfuel.app.viewmodel.AppStartViewModel
+import com.anpfuel.domain.discovery.StationPageIdentity
 import com.anpfuel.domain.share.PublicWebLinks
 
 /** Keep Home under the picker so saving, Back and Explore cannot reveal onboarding. */
@@ -801,10 +802,15 @@ fun AnpNavGraph(
                             popUpTo(navController.graph.findStartDestination().id)
                             launchSingleTop = true
                         }
+                        is com.anpfuel.app.ui.notifications.NotificationTarget.Station ->
+                            if (StationPageIdentity.parse(target.stationId) != null) {
+                                navController.navigate(Routes.stationPage(target.stationId, target.fuel))
+                            }
                     }
                 },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onSignIn = { navController.navigate(Routes.AUTH) },
+                onOpenPremium = { navController.navigate(Routes.PREMIUM) { launchSingleTop = true } },
             )
         }
         composable(Routes.SETTINGS) {

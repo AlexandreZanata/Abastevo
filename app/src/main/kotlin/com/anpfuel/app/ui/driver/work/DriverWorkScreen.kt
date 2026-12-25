@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -42,12 +44,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.LedgerValueFormatter
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.Date
 import java.text.DateFormat
@@ -153,6 +159,19 @@ private fun WorkSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkChoice(title: String, words: List<Pair<String, String>>, chosen: String, onChoose: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            words.forEach { (code, word) ->
+                FilterChip(selected = code == chosen, onClick = { onChoose(code) }, label = { Text(word) })
+            }
+        }
+    }
+}
+
 @Composable
 private fun WorkField(
     value: String,
@@ -169,6 +188,13 @@ private fun WorkField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
 }
+
+private val brazil = Locale("pt", "BR")
+
+/** Metres as km; a value that is not known is a dash, never zero. */
+private fun kilometres(metres: Long?): String = metres?.let { "${LedgerValueFormatter.kilometres(it, brazil)} km" } ?: "—"
+
+private fun brazilianDate(value: LocalDate): String = value.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", brazil))
 
 private val workButton = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 
@@ -212,7 +238,7 @@ private fun ShiftCard(state: DriverWorkState, vehicleId: String, vm: DriverWorkV
                     val formatter = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                     val previous = formatter.format(Date(gap.previousUtcMillis))
                     val next = formatter.format(Date(gap.nextUtcMillis))
-                    Text("Lacuna pendente: ${gap.reason}. Revise o tempo antes de encerrar.")
+                    Text("Lacuna pendente: ${DriverWorkWords.gap(gap.reason)}. Revise o tempo antes de encerrar.")
                     Text("Último registro: $previous · Retomada: $next (horário local)")
                     if (gap.nextUtcMillis < gap.previousUtcMillis) Text("Relógio regressivo: duração da lacuna desconhecida.")
                     WorkField(reviewedMinutes, { reviewedMinutes = it }, "Minutos trabalhados confirmados", KeyboardType.Number)
@@ -239,18 +265,22 @@ private fun ShiftCard(state: DriverWorkState, vehicleId: String, vm: DriverWorkV
 @Composable
 private fun EarningsCard(vehicleId: String, vm: DriverWorkViewModel) {
     var platform by remember(vehicleId) { mutableStateOf("UBER") }
+    var otherPlatform by remember(vehicleId) { mutableStateOf("") }
     var net by remember(vehicleId) { mutableStateOf("") }
     var tips by remember(vehicleId) { mutableStateOf("") }
     var fees by remember(vehicleId) { mutableStateOf("") }
     WorkSection("Registrar ganhos", "Informe a plataforma e o valor líquido do dia. Preencha gorjetas e taxas se quiser detalhar o ganho.") {
-        WorkField(platform, { platform = it }, "Plataforma", KeyboardType.Text)
+        WorkChoice("Plataforma", DriverWorkWords.platforms, platform) { platform = it }
+        if (platform == DriverWorkWords.OTHER) {
+            WorkField(otherPlatform, { otherPlatform = it }, "Nome da plataforma (opcional)", KeyboardType.Text)
+        }
         WorkField(net, { net = it }, "Valor líquido (R$)")
         WorkField(tips, { tips = it }, "Gorjetas (R$, opcional)")
         WorkField(fees, { fees = it }, "Taxas (R$, opcional)")
         Button(
-            onClick = { vm.saveEarning(vehicleId, platform, net, tips, fees) },
+            onClick = { vm.saveEarning(vehicleId, DriverWorkWords.chosen(platform, otherPlatform), net, tips, fees) },
             modifier = workButton,
-            enabled = platform.isNotBlank() && net.isNotBlank(),
+            enabled = net.isNotBlank(),
         ) {
             Text("Salvar ganho")
         }
@@ -270,11 +300,11 @@ private fun PayoutCard(vehicleId: String, vm: DriverWorkViewModel) {
 
 @Composable
 private fun CostCard(vehicleId: String, state: DriverWorkState, vm: DriverWorkViewModel) {
-    var ownership by remember { mutableStateOf(state.cost?.ownership ?: "OWNED") }
+    var ownership by remember { mutableStateOf(DriverWorkWords.choice(DriverWorkWords.ownerships, state.cost?.ownership)) }
     var amount by remember { mutableStateOf("") }
     var personal by remember { mutableStateOf("0") }
     WorkSection("Custo do veículo") {
-        WorkField(ownership, { ownership = it }, "OWNED, LEASED ou FINANCED", KeyboardType.Text)
+        WorkChoice("Posse do veículo", DriverWorkWords.ownerships, ownership) { ownership = it }
         WorkField(amount, { amount = it }, "Valor mensal (R$)")
         WorkField(personal, { personal = it }, "Uso pessoal (%)", KeyboardType.Number)
         Text("Estimativa separada do gasto real; o combustível não é tratado como consumo do turno.")
@@ -302,14 +332,15 @@ private fun ReconciliationCard(vehicleId: String, state: DriverWorkState, vm: Dr
     var paid by remember { mutableStateOf("") }
     var personal by remember { mutableStateOf("") }
     WorkSection("Conciliação de distância") {
-        WorkField(basis, { basis = it }, "Base: ODOMETER ou GPS_ESTIMATE", KeyboardType.Text)
-        WorkField(odo, { odo = it }, "Hodômetro (km)")
+        WorkChoice("Base", DriverWorkWords.bases, basis) { basis = it }
+        WorkField(odo, { odo = it }, "Km rodados no dia (hodômetro)")
         WorkField(gps, { gps = it }, "GPS (km, opcional)")
         WorkField(paid, { paid = it }, "Km pagos")
         WorkField(personal, { personal = it }, "Km pessoais")
         Button(onClick = { vm.saveReconciliation(vehicleId, basis, odo, gps, paid, personal) }, modifier = workButton) { Text("Salvar conciliação") }
         state.reconciliations.firstOrNull()?.let {
-            Text("Última: total ${it.odometerMetres ?: it.gpsMetres ?: 0} m · pagos ${it.paidMetres ?: 0} m · vazios ${it.emptyMetres ?: 0} m · ${if (it.complete) "completa" else "incompleta"}")
+            val status = if (it.complete) "completa" else "incompleta"
+            Text("Última: total ${kilometres(it.odometerMetres ?: it.gpsMetres)} · pagos ${kilometres(it.paidMetres)} · vazios ${kilometres(it.emptyMetres)} · $status")
         }
     }
 }
@@ -321,8 +352,15 @@ private fun ResultCard(state: DriverWorkState, vm: DriverWorkViewModel) {
         Text("Ganhos: R$ ${"%.2f".format(Locale("pt", "BR"), state.earnings.sumOf { it.netCentavos ?: 0L } / 100.0)}")
         Text("Custo configurado (estimado): R$ ${"%.2f".format(Locale("pt", "BR"), (state.cost?.monthlyAmountCentavos ?: 0L) / 100.0)}")
         Text("Resultado estimado: R$ ${"%.2f".format(Locale("pt", "BR"), result / 100.0)}")
-        Text("R\$/km: ${vm.perKm(result) ?: "indisponível sem distância conciliada"}")
         Text("O resultado usa os ganhos registrados e o custo estimado.")
+        val rate = DriverWorkViewModel.dayEarnings(state.earnings, state.reconciliations.firstOrNull())
+        Text(
+            if (rate == null) {
+                "Ganhos por km: indisponível sem ganho e distância salvos no mesmo dia"
+            } else {
+                "Ganhos por km em ${brazilianDate(rate.day)}: R$ ${"%.2f".format(brazil, rate.centavosPerKm / 100.0)}"
+            },
+        )
     }
 }
 
@@ -331,32 +369,37 @@ private fun GoalCard(vehicleId: String, state: DriverWorkState, vm: DriverWorkVi
     var period by remember { mutableStateOf("DAILY") }
     var target by remember { mutableStateOf("") }
     WorkSection("Metas") {
-        WorkField(period, { period = it }, "DAILY ou WEEKLY", KeyboardType.Text)
+        WorkChoice("Período", DriverWorkWords.periods, period) { period = it }
         WorkField(target, { target = it }, "Meta (R$)")
         Button(onClick = { vm.saveGoal(vehicleId, period, "RESULT", target) }, modifier = workButton) { Text("Salvar meta") }
-        state.goals.firstOrNull()?.let { Text("${it.period}: R$ ${"%.2f".format(Locale("pt", "BR"), it.targetCentavos / 100.0)} · progresso usa resultado local") }
+        state.goals.firstOrNull()?.let { Text("${DriverWorkWords.read(DriverWorkWords.periods, it.period)}: R$ ${"%.2f".format(Locale("pt", "BR"), it.targetCentavos / 100.0)} · progresso usa resultado local") }
     }
 }
 
 @Composable
 private fun MaintenanceCard(vehicleId: String, state: DriverWorkState, vm: DriverWorkViewModel) {
     var kind by remember { mutableStateOf("OIL") }
+    var otherKind by remember { mutableStateOf("") }
     var interval by remember { mutableStateOf("") }
     var days by remember { mutableStateOf("") }
     var baseline by remember { mutableStateOf("") }
-    var serviceKm by remember { mutableStateOf("") }
     WorkSection("Manutenção") {
-        WorkField(kind, { kind = it }, "Tipo (OIL, TIRES, ...)", KeyboardType.Text)
+        WorkChoice("Tipo", DriverWorkWords.services, kind) { kind = it }
+        if (kind == DriverWorkWords.OTHER) WorkField(otherKind, { otherKind = it }, "Nome do serviço (opcional)", KeyboardType.Text)
         WorkField(interval, { interval = it }, "Intervalo (km)")
         WorkField(days, { days = it }, "Intervalo (dias)", KeyboardType.Number)
         WorkField(baseline, { baseline = it }, "Km atual/base")
-        Button(onClick = { vm.saveMaintenance(vehicleId, kind, interval, days, baseline) }, modifier = workButton) { Text("Salvar plano") }
+        Button(onClick = { vm.saveMaintenance(vehicleId, DriverWorkWords.chosen(kind, otherKind), interval, days, baseline) }, modifier = workButton) { Text("Salvar plano") }
         state.maintenance.forEach { item ->
-            Text("${item.kind}: próximo ${item.nextDueKm ?: "-"} km / ${item.nextDueDay ?: "-"}")
-        }
-        WorkField(serviceKm, { serviceKm = it }, "Km do serviço realizado")
-        state.maintenance.firstOrNull()?.let { item ->
-            OutlinedButton(onClick = { vm.markService(vehicleId, item, serviceKm) }, modifier = workButton) { Text("Marcar serviço realizado") }
+            key(item.itemId) {
+                var serviceKm by remember { mutableStateOf("") }
+                HorizontalDivider()
+                Text("${DriverWorkWords.read(DriverWorkWords.services, item.kind)}: próximo ${kilometres(item.nextDueKm)} / ${item.nextDueDay?.let { brazilianDate(LocalDate.parse(it)) } ?: "—"}")
+                WorkField(serviceKm, { serviceKm = it }, "Km do serviço realizado")
+                OutlinedButton(onClick = { vm.markService(vehicleId, item, serviceKm) }, modifier = workButton) {
+                    Text("Marcar serviço realizado")
+                }
+            }
         }
     }
 }

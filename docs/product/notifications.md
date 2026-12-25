@@ -246,3 +246,56 @@ without a private amount, plate or account name on the lock screen.
 - The detail shows INMET's period, risks and instructions as published, with
   the source. Its link opens only `inmet.gov.br`.
 - A failed read keeps what is already saved and waits for the next period.
+
+## B-BR-NOTIF-11 / BUC-NOTIF-11 — City price radar
+
+A Premium driver names a city, a fuel and a maximum price once. The phone then
+says when a station of that city is within the limit, in the ANP survey or in a
+community report. The weekly notices of B-BR-NOTIF-05 stay free and unchanged.
+
+- **Radar.** One radar is a municipality, a fuel and a maximum price in the
+  fuel's own unit (litre or m³). An account keeps up to 5 on the device, one per
+  city and fuel. Saving the same pair again replaces the limit. Radars are kept
+  under an opaque key of origin and account and never leave the device.
+- **No cooking gas.** The directory knows most sellers of 13 kg cylinders only
+  by CNPJ, without a name, a city or an address. A notice could not say where to
+  go, and most cities would answer zero, so the radar does not offer that fuel.
+- **Before the purchase.** Anyone, also without an account, can open the radar,
+  choose a city and a fuel and see what the latest ANP survey has there: the
+  number of stations, the lowest price and the survey dates, or that the survey
+  has no price of that fuel in that city. Only saving needs `alerts.advanced`.
+  This reading and the raw ANP prices stay free.
+- **Check.** While the account has a radar, a job runs every 3 hours, with
+  network and battery not low. Without a radar no job is scheduled. It asks for
+  the published ranking and the community feed by municipality and fuel, without
+  the limit, the account or any location. It verifies the entitlement before the
+  lookup and again, with the account and the radar, before the notice. A saved
+  radar is checked at once, but only after the person has answered the question
+  about notifications. A check in which a reading failed does not wait for the
+  next period: Android tries it twice more within about two minutes, and the
+  iPhone the next time it looks at the radars, at least one minute later.
+- **ANP notice.** At most one per city and survey. It joins every radar of the
+  city and names up to 3 stations, the cheapest first, with the survey dates. The
+  detail lists up to 10 stations per fuel, each with the day it was visited. Only
+  the latest published survey counts, and only while it ended at most 14 days
+  ago. A failed reading of one fuel, or answers from two surveys, leaves the city
+  for the next run. Without a station within the limit nothing is announced, so a
+  corrected survey or a new limit can still announce that week.
+- **Community notice.** Separate from the ANP notice and named as a community
+  price. It uses only `AVAILABLE`, `STANDARD` reports that have not expired. The
+  same station, fuel and price is announced once in 30 days. New reports of one
+  run and city share one notice. Every price within the limit that a run read
+  counts as told, also the ones beyond the 10 that the detail lists.
+- **Never mixed.** A notice has one source. Neither says that the price is
+  today's: the ANP one shows the survey dates and the community one shows when
+  the price was reported.
+- **Permission.** Saving a radar may ask for the notification permission.
+  Without it the notices still reach the inbox, and the card says so.
+- **End of the subscription.** The radars stay saved and paused, and the card
+  says so. Editing needs Premium; removing never does.
+- **Account.** Leaving the account hides its radars and takes its radar notices
+  out of the inbox and the notification shade of the device; a survey that was
+  told stays told. Erasing the account removes the radars. When it was erased on
+  another device, they go as soon as the server says so.
+
+Shared cases: [price-radar-v1.psv](../../contracts/testdata/parity/price-radar-v1.psv).

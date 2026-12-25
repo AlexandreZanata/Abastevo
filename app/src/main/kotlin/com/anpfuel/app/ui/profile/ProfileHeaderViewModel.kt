@@ -23,6 +23,8 @@ data class ProfileHeaderUiState(
     val avatarBitmap: Bitmap? = null,
     val hasPhoto: Boolean = false,
     val isPremium: Boolean = false,
+    /** Filled by [HelpdeskEntryViewModel]. */
+    val helpdeskOpen: Boolean = false,
 )
 
 /**

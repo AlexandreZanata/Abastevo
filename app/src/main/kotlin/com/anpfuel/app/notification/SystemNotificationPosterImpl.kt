@@ -81,6 +81,8 @@ class SystemNotificationPosterImpl @Inject constructor(
         )
     }
 
+    override fun cancelLocal(id: String) = NotificationManagerCompat.from(context).cancel(id.hashCode())
+
     private suspend fun post(
         localized: Context,
         channel: String,

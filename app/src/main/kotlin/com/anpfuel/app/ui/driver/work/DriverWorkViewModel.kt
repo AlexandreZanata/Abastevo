@@ -18,11 +18,13 @@ import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.local.entity.DriverShiftGapEntity
 import com.anpfuel.data.repository.DriverLocalStore
 import com.anpfuel.domain.driver.DriverClock
+import com.anpfuel.domain.driver.DriverDayEarnings
 import com.anpfuel.domain.driver.DriverShiftAction
+import com.anpfuel.domain.driver.DriverWorkInput
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -54,6 +56,9 @@ data class DriverWorkState(
     val message: String? = null,
     val activeMillis: Long = 0,
 )
+
+/** Net earnings per km of [day], in centavos. */
+data class DriverDayRate(val day: LocalDate, val centavosPerKm: Long)
 
 @HiltViewModel
 class DriverWorkViewModel @Inject constructor(
@@ -373,7 +378,7 @@ class DriverWorkViewModel @Inject constructor(
     }
 
     fun markService(vehicleId: String, item: DriverMaintenanceEntity, kmInput: String) {
-        val km = kmInput.takeIf { it.isNotBlank() }?.let { parseKm(it) } ?: item.lastServiceKm
+        val km = if (kmInput.isBlank()) item.lastServiceKm else parseKm(kmInput) ?: return fail("Km do serviço inválido.")
         val today = LocalDate.now()
         saveForVehicle(vehicleId) { account ->
             if (item.ownerAccount != account || item.origin != origin || item.vehicleId != vehicleId) return@saveForVehicle false
@@ -391,28 +396,27 @@ class DriverWorkViewModel @Inject constructor(
         return recordedResult(earned, cost)
     }
 
-    fun perKm(result: Long): String? {
-        val metres = state.value.reconciliations.firstOrNull()?.let { it.odometerMetres ?: it.gpsMetres } ?: return null
-        return perKm(result, metres)
-    }
-
     private fun fail(message: String) { state.value = state.value.copy(message = message) }
     fun clearMessage() { state.value = state.value.copy(message = null) }
 
     companion object {
-        fun parseMoney(raw: String): Long? = try {
-            BigDecimal(raw.trim().replace(".", "").replace(',', '.')).movePointRight(2).longValueExact()
-        } catch (_: Exception) { null }
-        fun parseKm(raw: String): Long? = try {
-            BigDecimal(raw.trim().replace(".", "").replace(',', '.')).movePointRight(3).longValueExact()
-        } catch (_: Exception) { null }
+        private fun decimalMark(): Char = DecimalFormatSymbols.getInstance().decimalSeparator
+        fun parseMoney(raw: String, decimalMark: Char = decimalMark()): Long? = DriverWorkInput.centavos(raw, decimalMark)
+        fun parseKm(raw: String, decimalMark: Char = decimalMark()): Long? = DriverWorkInput.metres(raw, decimalMark)
         fun recordedCost(monthlyCentavos: Long?, personalPercent: Int): Long =
             monthlyCentavos?.let { it * (100 - personalPercent) / 100 } ?: 0L
         fun recordedResult(earned: Long, cost: Long): Long = earned - cost
-        fun perKm(result: Long, metres: Long?): String? {
-            if (metres == null || metres <= 0) return null
-            val km = metres / 1000
-            return if (km <= 0) null else (result / km).toString()
+
+        /** Earnings per km of the day of the last saved distance (B-BR-DRV-15). */
+        fun dayEarnings(earnings: List<DriverEarningEntity>, distance: DriverReconciliationEntity?): DriverDayRate? {
+            val day = distance?.let { runCatching { LocalDate.parse(it.day) }.getOrNull() } ?: return null
+            val net = earnings.filter { row ->
+                runCatching { Instant.ofEpochMilli(row.fromMillis).atZone(ZoneId.of(row.timezone)).toLocalDate() }.getOrNull() == day
+            }.mapNotNull { it.netCentavos }
+            val rate = DriverDayEarnings.centavosPerKm(
+                net.takeIf { it.isNotEmpty() }?.sum(), distance.odometerMetres ?: distance.gpsMetres,
+            ) ?: return null
+            return DriverDayRate(day, rate)
         }
     }
 }

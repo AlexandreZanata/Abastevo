@@ -12,6 +12,18 @@ WHERE c.survey_start = @survey_week_start::date
 ORDER BY c.switched_at DESC
 LIMIT 1;
 
+-- The same facts of the survey that ended last (the order of LatestCurrentPublishedWeek).
+-- name: LatestRankingRevision :one
+SELECT r.id, r.survey_start, r.survey_end, r.published_at,
+    run.source_url, run.source_checksum,
+    COALESCE(run.error_summary ? 'unlisted', FALSE)::boolean AS has_unlisted
+FROM official_current_revisions AS c
+JOIN official_revisions AS r ON r.id = c.revision_id
+JOIN official_import_runs AS run ON run.id = r.import_run_id
+WHERE r.status = 'published'
+ORDER BY r.survey_end DESC, r.survey_start DESC
+LIMIT 1;
+
 -- One latest observation per station, grouped by located municipality.
 -- name: RankingMunicipalityAggregates :many
 WITH latest AS (
@@ -100,7 +112,7 @@ WITH latest AS (
         AND p.unit = @unit::text
     ORDER BY p.station_id, p.collected_on DESC, p.id
 )
-SELECT l.station_id, l.amount_milli_brl, l.collected_on,
+SELECT l.station_id, d.display_name, l.amount_milli_brl, l.collected_on,
     d.state AS state, d.municipality_code AS municipality_code
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
@@ -165,7 +177,7 @@ WHERE d.municipality_code = @municipality_code::text
     AND p.unit = @unit::text;
 
 -- name: RankingStationObservationsIn :many
-SELECT d.id AS station_id, l.amount_milli_brl, l.collected_on,
+SELECT d.id AS station_id, d.display_name, l.amount_milli_brl, l.collected_on,
     d.state AS state, d.municipality_code AS municipality_code
 FROM directory_stations AS d
 CROSS JOIN LATERAL (

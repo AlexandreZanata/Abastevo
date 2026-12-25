@@ -29,12 +29,14 @@ type fakeRankingReader struct {
 	readErr    error
 	resolves   int
 	reads      int
+	askedWeek  string
 }
 
-func (f *fakeRankingReader) ResolveRankingRevision(context.Context, string) (application.RankingRevision, error) {
+func (f *fakeRankingReader) ResolveRankingRevision(_ context.Context, surveyWeekStart string) (application.RankingRevision, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.resolves++
+	f.askedWeek = surveyWeekStart
 	if f.resolveErr != nil {
 		return application.RankingRevision{}, f.resolveErr
 	}
@@ -74,9 +76,9 @@ func fakeRankingData() application.RankingData {
 			{State: "RJ", MunicipalityCode: "3304557", SumMilliBrl: 6100, ObservationCount: 1, MinMilliBrl: 6100, MaxMilliBrl: 6100},
 		},
 		Stations: []application.StationObservationRow{
-			{StationID: "aaaaaaaa-1111-4111-8111-000000000001", AmountMilliBrl: 5999, CollectedOn: "2025-01-08"},
-			{StationID: "bbbbbbbb-1111-4111-8111-000000000002", AmountMilliBrl: 6001, CollectedOn: "2025-01-08"},
-			{StationID: "cccccccc-1111-4111-8111-000000000003", AmountMilliBrl: 6100, CollectedOn: "2025-01-08"},
+			{StationID: "aaaaaaaa-1111-4111-8111-000000000001", Name: "Posto Alfa", AmountMilliBrl: 5999, CollectedOn: "2025-01-08"},
+			{StationID: "bbbbbbbb-1111-4111-8111-000000000002", Name: "Posto Beta", AmountMilliBrl: 6001, CollectedOn: "2025-01-08"},
+			{StationID: "cccccccc-1111-4111-8111-000000000003", Name: "Posto Gama", AmountMilliBrl: 6100, CollectedOn: "2025-01-08"},
 		},
 		SourceStations: 4, SourceObservations: 4,
 	}
@@ -87,6 +89,14 @@ func rankingTarget(metric, groupBy, sort string, limit int) string {
 		"&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=" + metric +
 		"&group_by=" + groupBy + "&sort=" + sort + "&limit=" + strconv.Itoa(limit)
 }
+
+const askedWeek = "&survey_week_start=2025-01-06"
+
+func askedForWeek(raw string) string {
+	return strings.Replace(rankingTarget("OBSERVATION_PRICE", "STATION", "ASC", 2), askedWeek, "&survey_week_start="+raw, 1)
+}
+
+func withoutWeek(target string) string { return strings.Replace(target, askedWeek, "", 1) }
 
 func newRankingRouter(reader application.RankingReader, enabled bool, cache *RankingCache, now func() time.Time) chi.Router {
 	router := chi.NewRouter()
@@ -227,6 +237,13 @@ func TestMEX29DisabledAndInvalidInputs(t *testing.T) {
 		rankingTarget("AREA_MEAN", "COUNTRY", "ASC", 10),
 		rankingTarget("AREA_MEAN", "MUNICIPALITY", "ASC", 0),
 		rankingTarget("AREA_MEAN", "MUNICIPALITY", "ASC", 10) + "&cursor=bad",
+		// Only an absent week means the latest survey.
+		askedForWeek(""),
+		askedForWeek("%20"),
+		askedForWeek("latest"),
+		askedForWeek("2025-13-01"),
+		askedForWeek("2025-01-06T00:00:00Z"),
+		askedForWeek("2025-01-06") + "&survey_week_start=2025-01-13",
 	} {
 		response := rankingRequest(t, router, target, nil)
 		if response.Code != http.StatusBadRequest {
@@ -306,5 +323,77 @@ func TestMEX29CancellationWritesNothing(t *testing.T) {
 	resolves, reads := reader.counts()
 	if resolves != 0 || reads != 0 {
 		t.Fatalf("canceled request touched storage resolves=%d reads=%d", resolves, reads)
+	}
+}
+
+// The question without a week is the same question as the one that names the
+// latest survey: same answer, same ETag, and one cursor serves both.
+func TestRankingWithoutAWeekAnswersForTheLatestSurvey(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	clock := func() time.Time { return now }
+	reader := &fakeRankingReader{revision: fakeRankingRevision("11111111-1111-4111-8111-111111111111"), data: fakeRankingData()}
+	router := newRankingRouter(reader, true, NewRankingCache(8, 100, time.Minute, clock), clock)
+	named := rankingTarget("OBSERVATION_PRICE", "STATION", "ASC", 2)
+	latest := withoutWeek(named)
+
+	first := rankingRequest(t, router, latest, nil)
+	if first.Code != http.StatusOK {
+		t.Fatalf("answered %d %s", first.Code, first.Body)
+	}
+	if reader.askedWeek != "" {
+		t.Fatalf("the reader was asked for %q", reader.askedWeek)
+	}
+	body := decodeRankingBody(t, first)
+	asked := body["interpretation"].(map[string]any)["source"].(map[string]any)
+	source := body["source"].(map[string]any)
+	if asked["survey_week_start"] != "2025-01-06" || source["survey_week_start"] != "2025-01-06" || source["survey_week_end"] != "2025-01-12" {
+		t.Fatalf("interpretation %v source %v", asked, source)
+	}
+	if name := body["stations"].([]any)[0].(map[string]any)["name"]; name != "Posto Alfa" {
+		t.Fatalf("station name %v", name)
+	}
+	same := rankingRequest(t, router, named, map[string]string{"If-None-Match": first.Header().Get("ETag")})
+	if same.Code != http.StatusNotModified {
+		t.Fatalf("the named week answered %d", same.Code)
+	}
+
+	page := "&cursor=" + url.QueryEscape(body["next_cursor"].(string))
+	for _, target := range []string{latest + page, named + page} {
+		second := rankingRequest(t, router, target, nil)
+		if second.Code != http.StatusOK {
+			t.Fatalf("%s answered %d", target, second.Code)
+		}
+		if rows := decodeRankingBody(t, second)["stations"].([]any); len(rows) != 1 || rows[0].(map[string]any)["name"] != "Posto Gama" {
+			t.Fatalf("second page %v", rows)
+		}
+	}
+
+	// A newer survey is another question: the old cursor and ETag end.
+	reader.mu.Lock()
+	reader.revision = application.RankingRevision{RevisionID: "22222222-2222-4222-8222-222222222222", SurveyWeekStart: "2025-01-13", SurveyWeekEnd: "2025-01-19"}
+	reader.data.Revision = reader.revision
+	reader.mu.Unlock()
+	stale := rankingRequest(t, router, latest+page, nil)
+	if stale.Code != http.StatusBadRequest || !strings.Contains(stale.Body.String(), "prices.invalid-cursor") {
+		t.Fatalf("a cursor of the earlier survey answered %d %s", stale.Code, stale.Body)
+	}
+	switched := rankingRequest(t, router, latest, map[string]string{"If-None-Match": first.Header().Get("ETag")})
+	if switched.Code != http.StatusOK {
+		t.Fatalf("the earlier ETag answered %d", switched.Code)
+	}
+	if source := decodeRankingBody(t, switched)["source"].(map[string]any); source["survey_week_start"] != "2025-01-13" {
+		t.Fatalf("source after the switch %v", source)
+	}
+}
+
+func TestRankingWithoutAPublishedSurveyIsNotFound(t *testing.T) {
+	reader := &fakeRankingReader{resolveErr: application.ErrRankingUnavailable}
+	router := newRankingRouter(reader, true, nil, time.Now)
+	response := rankingRequest(t, router, withoutWeek(rankingTarget("OBSERVATION_PRICE", "STATION", "ASC", 2)), nil)
+	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "prices.ranking-unavailable") {
+		t.Fatalf("answered %d %s", response.Code, response.Body)
+	}
+	if _, reads := reader.counts(); reads != 0 {
+		t.Fatalf("%d reads without a survey", reads)
 	}
 }

@@ -11,6 +11,10 @@ struct PersonalInboxView: View {
     @Environment(\.openURL) private var openURL
     @State private var topic: ForumPublicPost?
     @State private var weekly: PersonalNotice?
+    @State private var chosenStation: NoticeStation?
+    @State private var station: NoticeStation?
+    /// What was typed in the editor of a radar, while Premium is open over this page.
+    @State private var radarDraft: RadarDraft?
     @State private var targetFailed = false
     @State private var opening = false
     @State private var openTask: Task<Void, Never>?
@@ -39,11 +43,21 @@ struct PersonalInboxView: View {
             .refreshable { await model.refresh(on: host) }
             // The reply needs its topic first. The bar stays in sight wherever the list was tapped.
             .overlay(alignment: .top) { if opening { DownloadBar(fraction: nil) } }
-            .sheet(item: $weekly) { WeeklyNoticeSheet(host: host, notice: $0) }
+            .sheet(item: $weekly, onDismiss: showStation) { notice in
+                WeeklyNoticeSheet(host: host, notice: notice) { station in
+                    chosenStation = station
+                    weekly = nil
+                }
+            }
+            .pageCover(item: $station) { StationDetailSheetView(viewModel: host, station: $0.station, fuel: $0.fuel) }
+            .onChange(of: host.currentAccountIdOrNil) { old, new in
+                if !AccountChange.keepsWork(from: old, to: new) { radarDraft = nil }
+            }
             .task(id: input) {
                 openTask?.cancel()
                 topic = nil
                 weekly = nil
+                chosenStation = nil
                 targetFailed = false
                 await model.refresh(on: host)
             }
@@ -101,6 +115,10 @@ struct PersonalInboxView: View {
 
     @ViewBuilder
     private func alerts(_ input: PersonalInboxModel.Context) -> some View {
+        #if os(iOS)
+        PriceRadarCard(host: host, model: model, input: input, draft: $radarDraft)
+            .id(input.owner?.sessionFamilyId ?? "guest")
+        #endif
         WeatherAlertCard(host: host)
         #if os(iOS)
         ReminderControls(host: host, model: model, input: input)
@@ -151,6 +169,12 @@ struct PersonalInboxView: View {
         ) { host.activeSheet = .auth }
     }
 
+    /// The page of the station waits for the notice to leave.
+    private func showStation() {
+        station = chosenStation
+        chosenStation = nil
+    }
+
     private func openSystemSettings() { openURL.notificationSettings() }
 
     /// Opens at once; the server hears that it was read in the background, even after this page closes.
@@ -175,7 +199,7 @@ struct PersonalInboxView: View {
             }
         case .decision:
             host.activeSheet = .myContributions
-        case .city, .week, .weather:
+        case .city, .week, .weather, .radar, .communityRadar:
             weekly = row
         case .vehicle:
             host.selectTab(.explore)
@@ -213,6 +237,17 @@ private struct WeeklyAlertCard: View {
 enum PersonalNoticeText {
     static func money(_ amount: Int64) -> String {
         AnpPriceRounding.formatBrl(milli: amount, locale: .current)
+    }
+
+    /// The price of a litre, a cubic metre or a cylinder.
+    static func unitPrice(_ amount: Int64, _ fuel: FuelProduct) -> String { unitPrice(money(amount), fuel) }
+
+    static func unitPrice(_ money: String, _ fuel: FuelProduct) -> String {
+        switch fuel.unitWire {
+        case "M3": return String(format: String(localized: "android.notice_cubic"), money)
+        case "KG_13": return String(format: String(localized: "android.notice_cylinder"), money)
+        default: return String(format: String(localized: "android.notice_litre"), money)
+        }
     }
 
     static func cityDrops(_ drops: [PersonalNotice.Drop]) -> String {
@@ -253,6 +288,10 @@ private struct PersonalInboxRow: View {
                     String(localized: "android.notifications_vehicle_drop_body", defaultValue: "\(name) is now \(PersonalNoticeText.money(price))"))
         case .weather(let alert, let city):
             return (WeatherAlertText.icon(alert.severity), WeatherAlertText.title(alert), WeatherAlertText.body(alert, city: city))
+        case .radar(let notice, let survey):
+            return ("trending_down", PriceRadarText.title(notice), PriceRadarText.body(notice, survey))
+        case .communityRadar(let notice):
+            return ("trending_down", PriceRadarText.communityTitle(notice), PriceRadarText.communityBody(notice))
         }
     }
 
@@ -265,6 +304,14 @@ private struct PersonalInboxRow: View {
         return created.formatted(.relative(presentation: .numeric))
     }
 
+    /// The source and the dates of a radar notice come last, and without them its prices would read as today's.
+    private var detailLines: Int? {
+        switch item.content {
+        case .radar, .communityRadar: return nil
+        default: return 3
+        }
+    }
+
     var body: some View {
         TimelineView(.everyMinute) { timeline in
             let label = text
@@ -274,7 +321,8 @@ private struct PersonalInboxRow: View {
                     badge(label.icon)
                     VStack(alignment: .leading, spacing: 2) {
                         title(label.title)
-                        Text(label.detail).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(colorScheme)).lineLimit(3)
+                        Text(label.detail).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(colorScheme))
+                            .lineLimit(detailLines)
                         Text(time).font(.labelMedium).foregroundStyle(AbastevoTheme.muted(colorScheme))
                     }
                     .multilineTextAlignment(.leading)

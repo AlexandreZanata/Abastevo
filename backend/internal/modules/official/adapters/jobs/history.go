@@ -148,8 +148,10 @@ type HistoryImport struct {
 	Parser anp.Parser
 	Import *adapters.Importer
 	Known  func(ctx context.Context, cnpjs []string) (map[string]string, error)
-	DB     platform.DBTX // where the refresh of the comparisons is queued
-	Now    func() time.Time
+	// Describe tells who the sellers of a published sheet are.
+	Describe Describe
+	DB       platform.DBTX // where the refresh of the comparisons is queued
+	Now      func() time.Time
 }
 
 // Kind implements jobs.Handler.
@@ -203,7 +205,8 @@ func (h HistoryImport) now() time.Time {
 
 // ImportWeek publishes the week of one workbook, or leaves it as it is. The weeks
 // that discovery still watches belong to the weekly import, which also creates
-// the stations that are new in them.
+// the stations that are new in them. The sellers of a published week receive the
+// name and city that they lack.
 func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum string, workbook io.Reader) error {
 	raw, err := io.ReadAll(io.LimitReader(workbook, h.Parser.Limits.MaxCompressedBytes+1))
 	if err != nil {
@@ -217,6 +220,13 @@ func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum strin
 	if err != nil {
 		return err
 	}
+	if err := h.publishWeek(ctx, week, start, end, sourceURL, checksum); err != nil {
+		return err
+	}
+	return week.describe(ctx, h.Import, h.Describe, start, end, checksum)
+}
+
+func (h HistoryImport) publishWeek(ctx context.Context, week *weekSheet, start, end time.Time, sourceURL, checksum string) error {
 	published, err := h.Import.CurrentRevision(ctx, start, end)
 	if err != nil && !errors.Is(err, odomain.ErrUnknownRevision) {
 		return err

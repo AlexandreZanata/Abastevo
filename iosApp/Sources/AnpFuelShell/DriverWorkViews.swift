@@ -313,6 +313,15 @@ struct FinishedShifts: View {
 // MARK: - Texts
 
 enum DriverWorkText {
+    /// The date of a `yyyy-MM-dd` day in the form of the person's region.
+    static func day(_ text: String) -> String? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3,
+              let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        else { return nil }
+        return date.formatted(date: .numeric, time: .omitted)
+    }
+
     static func platform(_ platform: DriverPlatform) -> String {
         switch platform {
         case .uber: return "Uber"

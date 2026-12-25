@@ -172,6 +172,7 @@ private struct ChargeBatteryFields: View {
 
 /// Total, unit price, odometer, station and note close every kind of entry.
 struct LedgerCommonFields: View {
+    let host: AppStateViewModel
     @Binding var form: LedgerEntryForm
     let errors: LedgerFieldErrors
 
@@ -188,9 +189,7 @@ struct LedgerCommonFields: View {
             label: String(localized: "android.ledger_entry_odometer"), text: $form.odometerKmText, error: errors.text(.odometerInvalid)
         ).decimalKeyboard()
         if form.kind == .refuel {
-            CheckedField(
-                label: String(localized: "android.ledger_entry_station"), text: $form.stationText, error: errors.text(.stationInvalid)
-            ).identifierKeyboard()
+            RefuelStationField(host: host, stationId: $form.stationText, error: errors.text(.stationInvalid))
         }
         CheckedField(label: String(localized: "android.ledger_entry_note"), text: $form.note, error: errors.text(.noteInvalid))
     }

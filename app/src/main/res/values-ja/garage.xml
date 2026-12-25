@@ -1,6 +1,7 @@
 <resources>
     <string name="garage_name">全車両の月次レポート</string>
-    <string name="garage_action">Premium 月次レポート (CSV)</string>
+    <string name="garage_action">Premium 月次レポート</string>
+    <string name="garage_sheet">全車両の表計算データ (CSV)</string>
     <string name="garage_hint">選択した月の全車両の支出と利用可能な燃費を含みます。共有前に確認してください。</string>
     <string name="garage_unavailable">Premium と接続を確認してください。この月の記録が必要です。</string>
 </resources>

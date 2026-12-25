@@ -7,7 +7,7 @@
     <string name="premium_brand_prefix" translatable="false">Abastevo</string>
     <string name="premium_vehicle_benefit_short">Your first vehicle is free.</string>
     <string name="premium_benefit_alerts_title">Price alerts</string>
-    <string name="premium_benefit_alerts_detail">Get alerts about fuel prices.</string>
+    <string name="premium_benefit_alerts_detail">Target prices for your saved stations.</string>
     <string name="premium_benefit_report_title">Monthly report</string>
     <string name="premium_benefit_report_detail">View spending across all vehicles.</string>
     <string name="premium_plan_price_suffix_week">/wk</string>

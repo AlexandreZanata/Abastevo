@@ -628,6 +628,13 @@ func run() error {
 			return id
 		}),
 	}
+	describeSellers := func(ctx context.Context, surveyStart time.Time, sellers []officialjobs.Seller) error {
+		described := make([]directoryapp.SurveySeller, 0, len(sellers))
+		for _, seller := range sellers {
+			described = append(described, directoryapp.SurveySeller(seller))
+		}
+		return directoryRepo.DescribeSurveySellers(ctx, surveyStart, described)
+	}
 	officialImport := officialjobs.Import{
 		Fetch:  &fetcher,
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
@@ -640,6 +647,7 @@ func run() error {
 			}
 			return st.ID, nil
 		},
+		Describe: describeSellers,
 	}
 	officialImport.Compare = func(ctx context.Context, revisionID string) error {
 		_, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
@@ -686,7 +694,7 @@ func run() error {
 		},
 		officialjobs.HistoryImportKind: spaced(officialjobs.HistoryImport{
 			Fetch: &fetcher, Parser: anp.Parser{Limits: anp.DefaultLimits()},
-			Import: importer, Known: directoryRepo.KnownCNPJs, DB: raw,
+			Import: importer, Known: directoryRepo.KnownCNPJs, Describe: describeSellers, DB: raw,
 		}, officialImportWaits),
 		officialjobs.ComparisonRefreshKind:   officialjobs.ComparisonRefresh{Refresh: importer.RefreshComparisons},
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},

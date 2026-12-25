@@ -1,6 +1,7 @@
 <resources>
     <string name="garage_name">Месячный отчёт по всем автомобилям</string>
-    <string name="garage_action">Месячный отчёт Premium (CSV)</string>
+    <string name="garage_action">Месячный отчёт Premium</string>
+    <string name="garage_sheet">Таблица по всем автомобилям (CSV)</string>
     <string name="garage_hint">Расходы и доступные данные о потреблении всех машин за выбранный месяц. Проверьте перед отправкой.</string>
     <string name="garage_unavailable">Проверьте Premium и подключение. Нужны записи за месяц.</string>
 </resources>

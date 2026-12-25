@@ -146,12 +146,15 @@ fun ProfileScreen(
     } else {
         val headerViewModel: ProfileHeaderViewModel = hiltViewModel()
         val liveHeader by headerViewModel.uiState.collectAsStateWithLifecycle()
+        val helpdeskEntry: HelpdeskEntryViewModel = hiltViewModel()
+        val helpdeskOpen by helpdeskEntry.open.collectAsStateWithLifecycle()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             authViewModel.refreshAccount()
             companyModeEntry.refresh()
             headerViewModel.refresh()
+            helpdeskEntry.refresh()
         }
-        liveHeader
+        liveHeader.copy(helpdeskOpen = helpdeskOpen)
     }
     val signedIn = authState.step in listOf(AuthStep.AUTHENTICATED, AuthStep.OFFLINE_ACCOUNT)
     var showDriverPhoto by rememberSaveable { mutableStateOf(false) }
@@ -275,14 +278,16 @@ fun ProfileScreen(
                             isDark = isDark,
                             onClick = { onNavigate(Routes.qualityReportHistory()) },
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        ProfileMenuRow(
-                            icon = Icons.Outlined.SupportAgent,
-                            title = stringResource(R.string.helpdesk_title),
-                            isDark = isDark,
-                            onClick = { onNavigate(Routes.HELPDESK) },
-                            modifier = Modifier.testTag(PROFILE_HELPDESK_TEST_TAG),
-                        )
+                        if (signedIn && resolvedHeaderState.helpdeskOpen) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            ProfileMenuRow(
+                                icon = Icons.Outlined.SupportAgent,
+                                title = stringResource(R.string.helpdesk_title),
+                                isDark = isDark,
+                                onClick = { onNavigate(Routes.HELPDESK) },
+                                modifier = Modifier.testTag(PROFILE_HELPDESK_TEST_TAG),
+                            )
+                        }
                     }
                 }
             }

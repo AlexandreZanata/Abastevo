@@ -10,6 +10,7 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.portable.AuthWallClock
 import com.anpfuel.application.portable.PortableNonceSource
 import com.anpfuel.application.enterprise.EnterpriseSessionFence
+import com.anpfuel.application.usecase.notification.PriceRadars
 import com.anpfuel.data.enterprise.EnterpriseFencedSessionStore
 import com.anpfuel.data.enterprise.EnterpriseRevokingAccountApi
 import com.anpfuel.data.enterprise.EnterpriseVaultErasure
@@ -19,7 +20,11 @@ import com.anpfuel.data.local.auth.KeystoreAccountKey
 import com.anpfuel.data.local.auth.KeystoreSessionStore
 import com.anpfuel.data.local.auth.SerializedAuthOperations
 import com.anpfuel.data.local.auth.SessionKeyProvider
+import com.anpfuel.data.radar.RadarSessionStore
 import com.anpfuel.data.remote.ApiEnvironment
+import com.anpfuel.domain.map.saved.SavedOwner
+import com.anpfuel.domain.radar.PriceRadarStore
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -29,6 +34,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
 /**
@@ -70,13 +76,21 @@ object AuthModule {
     @Singleton
     fun provideSessionKeys(): SessionKeyProvider = AndroidKeystoreKeys()
 
-    @Provides
-    @Singleton
     fun provideSessionStore(
-        @Named("auth") prefs: SharedPreferences,
+        prefs: SharedPreferences,
         keys: SessionKeyProvider,
         fence: EnterpriseSessionFence,
     ): AuthSessionStore = EnterpriseFencedSessionStore(KeystoreSessionStore(prefs, keys), fence)
+
+    /** [radars] is lazy because the radars read the account from this same store. */
+    @Provides
+    @Singleton
+    fun provideRadarSessionStore(
+        @Named("auth") prefs: SharedPreferences,
+        keys: SessionKeyProvider,
+        fence: EnterpriseSessionFence,
+        radars: Lazy<PriceRadars>,
+    ): AuthSessionStore = RadarSessionStore(provideSessionStore(prefs, keys, fence)) { runBlocking { radars.get().accountChanged() } }
 
     @Provides
     @Singleton
@@ -105,6 +119,8 @@ object AuthModule {
         store: AuthSessionStore,
         keyStore: AuthKeyStore,
         api: AuthAccountApi,
+        @Named("apiOrigin") environment: ApiEnvironment,
+        radars: PriceRadarStore,
     ): AuthFlow {
         val ports = AuthPorts(
             store = store,
@@ -113,6 +129,7 @@ object AuthModule {
             nonces = PortableNonceSource { UUID.randomUUID().toString() },
             api = api,
             lock = SerializedAuthOperations(),
+            onAccountErased = { accountId -> radars.erase(SavedOwner(accountId, environment.origin)) },
         )
         return AuthFlow(ports)
     }

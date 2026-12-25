@@ -26,7 +26,8 @@ internal fun premiumOfferGroups(plans: List<StorePlan>): List<List<StorePlan>> {
 }
 
 /**
- * Presentation-only mapping for the verified Premium status.
+ * Presentation-only mapping for the verified Premium status, in the order of
+ * every list of paid benefits. One capability can open more than one benefit.
  *
  * The bundle also grants capabilities that Android does not use yet (cloud,
  * professional records). The plan lists a benefit only when
@@ -34,9 +35,14 @@ internal fun premiumOfferGroups(plans: List<StorePlan>): List<List<StorePlan>> {
  */
 private val capabilityLabelPairs = listOf(
     "vehicles.multiple" to R.string.premium_vehicle_benefit,
+    "alerts.advanced" to R.string.premium_benefit_radar_title,
     "alerts.advanced" to R.string.watch_title,
     "professional.report" to R.string.garage_name,
+    "professional.report" to R.string.road_open_calculator,
 )
+
+/** The names of the paid benefits, for a person who has none of them yet. */
+internal val premiumBenefitLabels: List<Int> = capabilityLabelPairs.map { it.second }
 
 fun premiumStateLabelRes(state: PremiumState?): Int = when (state) {
     PremiumState.NONE -> R.string.premium_status_none
@@ -72,9 +78,6 @@ internal fun premiumAccessDate(validUntil: String?, locale: Locale, zone: ZoneId
         null
     }
 }
-
-fun premiumCapabilityLabelRes(capability: String): Int? =
-    capabilityLabelPairs.firstOrNull { it.first == capability }?.second
 
 fun premiumCapabilityLabels(capabilities: Set<String>): List<Int> =
     capabilityLabelPairs.filter { it.first in capabilities }.map { it.second }

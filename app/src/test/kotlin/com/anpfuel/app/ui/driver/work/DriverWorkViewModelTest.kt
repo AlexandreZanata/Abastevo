@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.driver.work
 
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.data.local.entity.DriverMaintenanceEntity
 import com.anpfuel.data.local.entity.DriverPayoutEntity
 import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.repository.DriverLocalStore
@@ -97,6 +98,27 @@ class DriverWorkViewModelTest {
         coVerify(exactly = 0) { store.saveCostSetting(any()) }
         coVerify(exactly = 0) { store.saveMaintenance(any()) }
         coVerify(exactly = 0) { store.saveReconciliation(any()) }
+    }
+
+    @Test fun `each plan records its own service and refuses a reading that is not a number`() {
+        fun plan(id: String, kind: String) = DriverMaintenanceEntity(
+            "owner-a", "android", "car-a", id, kind, 10_000_000, null, 42_000_000, null, 52_000_000, null, 42_000_000, null, 1,
+        )
+        val saved = mutableListOf<DriverMaintenanceEntity>()
+        coEvery { store.listMaintenance("owner-a", "android", "car-a") } returns listOf(plan("1", "OIL"), plan("2", "TIRES"))
+        coEvery { store.saveMaintenance(capture(saved)) } returns Unit
+        load("car-a")
+        val tires = vm.uiState.value.maintenance.last()
+        vm.markService("car-a", tires, "50 mil")
+        dispatcher.scheduler.runCurrent()
+        assertEquals(emptyList<DriverMaintenanceEntity>(), saved)
+        assertEquals("Km do serviço inválido.", vm.uiState.value.message)
+        vm.markService("car-a", tires, "51000")
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf("2" to 61_000_000L), saved.map { it.itemId to it.nextDueKm })
+        vm.markService("car-a", tires, "")
+        dispatcher.scheduler.runCurrent()
+        assertEquals(52_000_000L, saved.last().nextDueKm)
     }
 
     @Test fun `a missing vehicle without a matching shift never opens a new work session`() {

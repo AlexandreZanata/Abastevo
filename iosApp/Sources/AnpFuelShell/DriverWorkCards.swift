@@ -73,13 +73,17 @@ struct WorkResultCards: View {
             Text(line(.earned, summary.earnedCentavos))
             Text(line(.cost, summary.cost?.monthlyCentavos ?? 0))
             Text(line(.result, summary.resultCentavos))
-            Text(String(
-                format: String(localized: "driver.work.per_km"),
-                summary.centavosPerKm.map(AbastevoTheme.formatCentavos) ?? String(localized: "driver.work.per_km_missing")
-            ))
             Text(String(localized: "driver.work.result_hint"))
+            Text(summary.dayEarnings.map(perKm) ?? String(localized: "driver.work.per_km_missing"))
         }
         WorkDistanceCard(model: model, vehicleId: vehicleId, last: summary.reconciliation)
+    }
+
+    private func perKm(_ rate: DriverDayEarnings) -> String {
+        String(
+            format: String(localized: "driver.work.per_km"), DriverWorkText.day(rate.day) ?? rate.day,
+            AbastevoTheme.formatCentavos(rate.centavosPerKm)
+        )
     }
 
     private func line(_ key: MoneyLine, _ centavos: Int64) -> String {
@@ -122,7 +126,7 @@ private struct WorkDistanceCard: View {
         if saved { IosHaptics.success() }
     }
 
-    /// Android shows unknown empty kilometres as zero; here they are a dash.
+    /// Unknown empty kilometres are a dash, never zero.
     private func summary(_ last: DriverReconciliation) -> String {
         let empty = last.emptyMetres.map { LedgerFormat.kilometres($0) } ?? "—"
         let state = last.isComplete ? String(localized: "driver.work.complete") : String(localized: "driver.work.incomplete")
@@ -253,7 +257,7 @@ private struct WorkMaintenanceCard: View {
     }
 }
 
-/// Android marks only its first plan as done; here each plan has its own field and button.
+/// Each plan has its own field and button.
 private struct MaintenanceRow: View {
     @ObservedObject var model: DriverWorkModel
     let plan: DriverMaintenancePlan
@@ -264,7 +268,8 @@ private struct MaintenanceRow: View {
             RowDivider()
             Text(String(
                 format: String(localized: "driver.work.next"), DriverWorkText.service(plan.kind),
-                plan.nextDueMetres.map { LedgerFormat.kilometres($0) } ?? "—", dueDay ?? "—"
+                plan.nextDueMetres.map { LedgerFormat.kilometres($0) } ?? "—",
+                plan.nextDueDay.flatMap(DriverWorkText.day) ?? "—"
             ))
             FormField(String(localized: "driver.work.service_km"), text: $serviceKm).decimalKeyboard()
             Button(String(localized: "driver.work.mark_service")) {
@@ -274,13 +279,6 @@ private struct MaintenanceRow: View {
             }
             .buttonStyle(.abastevoWideOutlined)
         }
-    }
-
-    private var dueDay: String? {
-        guard let parts = plan.nextDueDay?.split(separator: "-").compactMap({ Int($0) }), parts.count == 3,
-              let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-        else { return nil }
-        return date.formatted(date: .numeric, time: .omitted)
     }
 }
 

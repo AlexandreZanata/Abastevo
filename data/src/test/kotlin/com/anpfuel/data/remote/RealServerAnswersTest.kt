@@ -249,7 +249,7 @@ class RealServerAnswersTest {
 
     private fun ranked(metric: String, groupBy: String, sort: String) = PriceRankingParams(
         fuel = "GASOLINE_REGULAR", unit = "L", geography = "COUNTRY", uf = null, ibgeCode = null,
-        metric = metric, groupBy = groupBy, sort = sort, revision = null, limit = 100, cursor = null,
+        metric = metric, groupBy = groupBy, sort = sort, limit = 100, cursor = null,
     )
 
     /** The next read gets the recorded answer of [request]. */

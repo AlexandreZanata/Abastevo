@@ -188,6 +188,7 @@ def exercise(browser, origin, screenshots):
     open_section(page, "triplist")
     assert not offered(page, "approvals")
     at("triplist-load").click()
+    expect(rows).to_have_count(2)
     api.bodies.clear()
     rows.nth(1).locator("button").click()
     expect(at("triplist-costs")).to_contain_text("As despesas aparecem para quem analisa despesas.")

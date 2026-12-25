@@ -22,6 +22,7 @@ func TestContainsCPFShapedMatchesRegexOracle(t *testing.T) {
 		"1.123.456.789-09", "123.456.789-091", "1234567890", "123456789012", "é12345678909é",
 		"R$ 12345678909,00", "\xff12345678909\xff", "123.456.789-0", "00000000000", "abc 123.456.789-09",
 		"12345678909" + "a", "-12345678909-", "04218406000104", "1234567890 12345678909",
+		"123456789-09", "x 123456789-09.", "1123456789-09", "123456789-091", "123456789-0", "123456789--09", "a123456789-09",
 	}
 	rng := rand.New(rand.NewSource(7))
 	alphabet := []byte("0123456789.-aZ é\xff")
@@ -36,6 +37,25 @@ func TestContainsCPFShapedMatchesRegexOracle(t *testing.T) {
 	for _, c := range cases {
 		if got, want := containsCPFShaped([]byte(c)), cpfTextPattern.Match([]byte(c)); got != want {
 			t.Fatalf("containsCPFShaped(%q) = %v, regex = %v", c, got, want)
+		}
+	}
+}
+
+// The portal refuses the same shape that the names lose (B-BR-017).
+func TestContainsCPFShapedFollowsTheSharedExamples(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../../../../contracts/testdata/privacy/cpf-shape-v1.psv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := strings.Split(strings.TrimSpace(string(raw)), "\n")[1:]
+	if len(rows) < 25 {
+		t.Fatalf("%d examples", len(rows))
+	}
+	for _, row := range rows {
+		cells := strings.Split(row, "|")
+		if got := containsCPFShaped([]byte(cells[0])); got != (cells[0] != cells[1]) {
+			t.Errorf("%s: containsCPFShaped(%q) = %v", cells[2], cells[0], got)
 		}
 	}
 }

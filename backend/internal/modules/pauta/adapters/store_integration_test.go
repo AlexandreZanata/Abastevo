@@ -53,7 +53,21 @@ INSERT INTO official_station_prices(id,revision_id,station_id,fuel_product,unit,
 SELECT gen_random_uuid(),'f0000000-0000-4000-8000-000000000002',id,'GASOLINE_REGULAR','L',6590,'synthetic','2026-12-18',row_number() over() FROM sample;
 INSERT INTO official_station_prices(id,revision_id,station_id,fuel_product,unit,amount_milli_brl,raw_price_text,collected_on,source_row)
 SELECT gen_random_uuid(),'f0000000-0000-4000-8000-000000000002',id,'GASOLINE_REGULAR','L',100,'synthetic','2026-12-15',100+row_number() over()
-FROM directory_stations WHERE municipality_code='5103403';`
+FROM directory_stations WHERE municipality_code='5103403';
+-- The week before has a fifth seller in the city that has four this week, and
+-- other prices everywhere. A row dated outside its own week is no sample.
+INSERT INTO official_import_runs(id,source_url,source_checksum,parser_version,status)
+VALUES ('f0000000-0000-4000-8000-000000000003','https://www.gov.br/anp/earlier.xlsx',repeat('e',64),'synthetic','completed');
+INSERT INTO official_revisions(id,import_run_id,survey_start,survey_end,published_at,status) VALUES
+ ('f0000000-0000-4000-8000-000000000004','f0000000-0000-4000-8000-000000000003','2026-12-06','2026-12-12',now(),'published');
+INSERT INTO official_current_revisions(survey_start,survey_end,revision_id)
+VALUES ('2026-12-06','2026-12-12','f0000000-0000-4000-8000-000000000004');
+INSERT INTO directory_stations(id,display_name,municipality_code,state)
+VALUES ('f0000000-0000-4000-8000-000000000005','synthetic','5102504','MT');
+INSERT INTO official_station_prices(id,revision_id,station_id,fuel_product,unit,amount_milli_brl,raw_price_text,collected_on,source_row)
+SELECT gen_random_uuid(),'f0000000-0000-4000-8000-000000000004',id,'GASOLINE_REGULAR','L',9990,'synthetic','2026-12-11',row_number() over() FROM directory_stations;
+INSERT INTO official_station_prices(id,revision_id,station_id,fuel_product,unit,amount_milli_brl,raw_price_text,collected_on,source_row)
+VALUES (gen_random_uuid(),'f0000000-0000-4000-8000-000000000002','f0000000-0000-4000-8000-000000000005','GASOLINE_REGULAR','L',6590,'synthetic','2026-12-21',900);`
 	if _, err := f.Admin.Exec(ctx, seed); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +79,7 @@ FROM directory_stations WHERE municipality_code='5103403';`
 		t.Fatalf("catalog %v: %v", list, err)
 	}
 	for _, c := range list {
-		if c.Count != 5 || c.Min != 6590 || c.Max != 6590 || c.ID == "5103403" && (c.Name != "Cuiabá" || c.URL != "https://abastevo.com.br/precos/gasolina-comum/mt/cuiaba/") {
+		if c.Count != 5 || c.Min != 6590 || c.Max != 6590 || c.Revision != revision || c.Start != "2026-12-13" || c.End != "2026-12-19" || c.ID == "5103403" && (c.Name != "Cuiabá" || c.URL != "https://abastevo.com.br/precos/gasolina-comum/mt/cuiaba/") {
 			t.Fatal(c)
 		}
 	}

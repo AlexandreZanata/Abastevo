@@ -67,8 +67,10 @@ final class PortableAuthFlowTests: XCTestCase {
             return refreshResult ?? .err(PortableAuth.Verdict.sessionExpired)
         }
 
+        var revokeResult: AuthApiResult<EmptyAuthValue> = .ok(EmptyAuthValue())
+
         func revokeAll(familyId: String, accessToken: String) -> AuthApiResult<EmptyAuthValue> {
-            return .ok(EmptyAuthValue())
+            return revokeResult
         }
 
         func linkProvider(session: PortableAuth.Session, provider: String, idToken: String, nonce: String) -> AuthApiResult<EmptyAuthValue> {
@@ -140,6 +142,37 @@ final class PortableAuthFlowTests: XCTestCase {
         XCTAssertEqual(refreshRes, .err(PortableAuth.Verdict.sessionRevoked))
         XCTAssertNil(store.load())
         XCTAssertNil(store.loadKey())
+    }
+
+    func testAnAccountThatTheServerErasedIsToldHoweverThePhoneLearnsIt() {
+        final class Gone: @unchecked Sendable { var accounts: [String] = [] }
+        let gone = Gone(), clock = StubClock(), api = StubAuthApi()
+        func signedIn() -> AuthFlow {
+            clock.now = StubClock().now
+            let store = IosKeychainSecretStore(useMemoryOnly: true)
+            let flow = AuthFlow(ports: AuthPorts(
+                store: store, keys: store, clock: clock, nonces: StubNonce(), api: api, onAccountErased: { gone.accounts.append($0) }
+            ))
+            _ = flow.loginWithKey(rawKey: "abv-secret-key")
+            return flow
+        }
+        func answer(_ verdict: String) {
+            api.deleteResult = .err(verdict)
+            _ = signedIn().deleteAccount()
+            api.revokeResult = .err(verdict)
+            _ = signedIn().logout()
+            api.refreshResult = .err(verdict)
+            let flow = signedIn()
+            clock.now = 1_700_000_950
+            _ = flow.refreshSession()
+        }
+        for verdict in [PortableAuth.unavailable, PortableAuth.Verdict.sessionExpired, PortableAuth.Verdict.accountSuspended] { answer(verdict) }
+        XCTAssertEqual(gone.accounts, [])
+        answer(PortableAuth.Verdict.accountDeleted)
+        XCTAssertEqual(gone.accounts, ["acc-1", "acc-1", "acc-1"])
+        api.deleteResult = .ok(EmptyAuthValue())
+        XCTAssertEqual(signedIn().deleteAccount(), .ok(EmptyAuthValue()))
+        XCTAssertEqual(gone.accounts.count, 4)
     }
 
     func testProviderNonceReplayIsRefused() throws {

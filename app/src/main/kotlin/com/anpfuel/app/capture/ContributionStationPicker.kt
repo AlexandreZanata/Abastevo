@@ -179,7 +179,7 @@ internal fun NominalStationPicker(
 }
 
 @Composable
-private fun StationSearchField(query: String, enabled: Boolean, onQuery: (String) -> Unit) {
+internal fun StationSearchField(query: String, enabled: Boolean, onQuery: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     OutlinedTextField(
@@ -211,7 +211,7 @@ private fun StationSectionTitle(text: String) {
 }
 
 @Composable
-private fun SearchStatus(loading: Boolean, failed: Boolean, empty: Boolean, query: String, retry: () -> Unit) {
+internal fun SearchStatus(loading: Boolean, failed: Boolean, empty: Boolean, query: String, retry: () -> Unit) {
     when {
         loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         failed -> {

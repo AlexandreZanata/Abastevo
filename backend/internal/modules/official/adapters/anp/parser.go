@@ -201,6 +201,9 @@ func (stopScan) Error() string { return "stop" }
 
 var errStopScan = stopScan{}
 
+// ErrorMark starts the text of a cell that holds a spreadsheet error.
+const ErrorMark = "!<err>:"
+
 // streamRows replays the sheet, skipping through the header row and mapping
 // each data row by column position. Sparse cells stay empty strings;
 // error cells keep a marker prefix so the import quarantines with cause
@@ -224,7 +227,7 @@ func streamRows(raw []byte, shared []string, headers []string, hdrRow int, lim L
 			}
 			text := c.text
 			if c.isErr {
-				text = "!<err>:" + text
+				text = ErrorMark + text
 			}
 			if strings.TrimSpace(text) != "" {
 				empty = false

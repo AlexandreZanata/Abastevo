@@ -52,7 +52,7 @@ func projectSourceFacts(ctx context.Context, q *directory.Queries, station, asse
 		return err
 	}
 	display := current.DisplayName
-	if correction != "" || current.SourceNameOwned || current.DisplayName == source.DisplayName || (current.LegalName.Valid && current.DisplayName == domain.StationDisplayName(current.LegalName.String, current.TradeName.String, source.SourceKey, "")) {
+	if correction != "" || current.SourceNameOwned || current.SurveyName || current.DisplayName == domain.UnnamedStation(source.SourceKey) || current.DisplayName == source.DisplayName || (current.LegalName.Valid && current.DisplayName == domain.StationDisplayName(current.LegalName.String, current.TradeName.String, source.SourceKey, "")) {
 		if source.LegalName.Valid {
 			display = domain.StationDisplayName(source.LegalName.String, source.TradeName.String, source.SourceKey, correction)
 		} else if correction != "" {

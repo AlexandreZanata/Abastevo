@@ -21,13 +21,13 @@ class PriceRankingGatewayImpl @Inject constructor(
                 fuel = query.fuel, unit = query.unit, condition = query.condition,
                 geography = query.geography, uf = query.uf, ibgeCode = query.ibgeCode,
                 metric = query.metric, groupBy = query.groupBy, sort = query.sort,
-                revision = query.revision, limit = query.limit.coerceIn(1, 100), cursor = cursor,
+                limit = query.limit.coerceIn(1, 100), cursor = cursor,
             ),
         )
         return RankingPage(
             stations = page.stations.map {
                 com.anpfuel.domain.repository.RankingStation(
-                    it.stationId, it.amountMilliBrl, it.collectedOn, it.state, it.ibgeCode,
+                    it.stationId, it.amountMilliBrl, it.collectedOn, it.state, it.ibgeCode, it.name,
                 )
             },
             areas = page.areas.map {
@@ -39,6 +39,9 @@ class PriceRankingGatewayImpl @Inject constructor(
             nextCursor = page.nextCursor,
             revisionId = page.revisionId,
             generatedAt = page.generatedAt,
+            surveyWeekStart = page.surveyWeekStart,
+            surveyWeekEnd = page.surveyWeekEnd,
+            stationsWithPrice = page.stationsWithPrice,
         )
     }
 }

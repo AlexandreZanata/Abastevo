@@ -145,7 +145,8 @@ abastevo-replica takeover
 
 It refuses while the other server answers. Then point the DNS records here. The
 worker builds the generated pages again from the database, about 25 minutes:
-until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 404, and the
+until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 503 with
+`Retry-After`, so that search engines and the CDN keep what they have, and the
 release agent refuses a new release, because its smoke asks for them.
 **Never start the old database again as it was**: empty its directory and run
 `abastevo-replica copy` there.

@@ -46,7 +46,9 @@ var rankingStates = map[string]bool{
 var ibgeMunicipality = regexp.MustCompile(`^[0-9]{7}$`)
 
 type RankingSourceQuery struct {
-	Kind            string
+	Kind string
+	// SurveyWeekStart is empty when the question is about the latest published
+	// survey, until that survey is resolved.
 	SurveyWeekStart string
 }
 
@@ -126,6 +128,7 @@ type MunicipalityAggregate struct {
 
 type StationObservationRow struct {
 	StationID        string
+	Name             string
 	AmountMilliBrl   int64
 	CollectedOn      string
 	State            *string
@@ -144,6 +147,8 @@ type RankingData struct {
 }
 
 type RankingReader interface {
+	// ResolveRankingRevision answers for the latest published survey when the
+	// week is empty.
 	ResolveRankingRevision(ctx context.Context, surveyWeekStart string) (RankingRevision, error)
 	ReadRankingAt(ctx context.Context, q RankingQuery, revision RankingRevision) (RankingData, error)
 }
@@ -171,6 +176,7 @@ type RankingCoverage struct {
 
 type StationObservation struct {
 	StationID        string
+	Name             string
 	AmountMilliBrl   int64
 	CollectedOn      string
 	State            *string
@@ -212,8 +218,10 @@ func ValidateRanking(q RankingQuery) (RankingQuery, error) {
 	if q.Source.Kind != "ANP_WEEKLY" {
 		return RankingQuery{}, fmt.Errorf("%w: %s", ErrUnsupportedSource, q.Source.Kind)
 	}
-	if _, err := time.Parse("2006-01-02", q.Source.SurveyWeekStart); err != nil {
-		return RankingQuery{}, fmt.Errorf("%w: survey_week_start", ErrInvalidFilter)
+	if q.Source.SurveyWeekStart != "" {
+		if _, err := time.Parse("2006-01-02", q.Source.SurveyWeekStart); err != nil {
+			return RankingQuery{}, fmt.Errorf("%w: survey_week_start", ErrInvalidFilter)
+		}
 	}
 	if unit, ok := rankingUnits[q.Product.Fuel]; !ok || unit != q.Product.Unit {
 		return RankingQuery{}, fmt.Errorf("%w: product", ErrInvalidFilter)
@@ -271,6 +279,7 @@ func RankPrices(ctx context.Context, reader RankingReader, q RankingQuery) (Rank
 	if err != nil {
 		return RankingResult{}, err
 	}
+	validated.Source.SurveyWeekStart = revision.SurveyWeekStart
 	data, err := reader.ReadRankingAt(ctx, validated, revision)
 	if err != nil {
 		return RankingResult{}, err

@@ -461,6 +461,29 @@ func (q *Queries) GetRevisionByRun(ctx context.Context, importRunID pgtype.UUID)
 	return i, err
 }
 
+const isCurrentSheet = `-- name: IsCurrentSheet :one
+SELECT EXISTS (
+    SELECT 1 FROM official_current_revisions AS c
+    JOIN official_revisions AS r ON r.id = c.revision_id
+    JOIN official_import_runs AS run ON run.id = r.import_run_id
+    WHERE c.survey_start = $1 AND c.survey_end = $2
+        AND run.source_checksum = $3
+)
+`
+
+type IsCurrentSheetParams struct {
+	SurveyStart    pgtype.Date `json:"survey_start"`
+	SurveyEnd      pgtype.Date `json:"survey_end"`
+	SourceChecksum string      `json:"source_checksum"`
+}
+
+func (q *Queries) IsCurrentSheet(ctx context.Context, arg IsCurrentSheetParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isCurrentSheet, arg.SurveyStart, arg.SurveyEnd, arg.SourceChecksum)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const latestPublishedRevision = `-- name: LatestPublishedRevision :one
 SELECT r.id, r.survey_start, r.survey_end, r.published_at,
     r.supersedes_revision_id, run.source_url, run.source_checksum,

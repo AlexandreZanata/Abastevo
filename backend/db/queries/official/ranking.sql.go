@@ -51,6 +51,44 @@ func (q *Queries) CurrentRankingRevision(ctx context.Context, surveyWeekStart pg
 	return i, err
 }
 
+const latestRankingRevision = `-- name: LatestRankingRevision :one
+SELECT r.id, r.survey_start, r.survey_end, r.published_at,
+    run.source_url, run.source_checksum,
+    COALESCE(run.error_summary ? 'unlisted', FALSE)::boolean AS has_unlisted
+FROM official_current_revisions AS c
+JOIN official_revisions AS r ON r.id = c.revision_id
+JOIN official_import_runs AS run ON run.id = r.import_run_id
+WHERE r.status = 'published'
+ORDER BY r.survey_end DESC, r.survey_start DESC
+LIMIT 1
+`
+
+type LatestRankingRevisionRow struct {
+	ID             pgtype.UUID        `json:"id"`
+	SurveyStart    pgtype.Date        `json:"survey_start"`
+	SurveyEnd      pgtype.Date        `json:"survey_end"`
+	PublishedAt    pgtype.Timestamptz `json:"published_at"`
+	SourceUrl      string             `json:"source_url"`
+	SourceChecksum string             `json:"source_checksum"`
+	HasUnlisted    bool               `json:"has_unlisted"`
+}
+
+// The same facts of the survey that ended last (the order of LatestCurrentPublishedWeek).
+func (q *Queries) LatestRankingRevision(ctx context.Context) (LatestRankingRevisionRow, error) {
+	row := q.db.QueryRow(ctx, latestRankingRevision)
+	var i LatestRankingRevisionRow
+	err := row.Scan(
+		&i.ID,
+		&i.SurveyStart,
+		&i.SurveyEnd,
+		&i.PublishedAt,
+		&i.SourceUrl,
+		&i.SourceChecksum,
+		&i.HasUnlisted,
+	)
+	return i, err
+}
+
 const rankingCityWeekSellers = `-- name: RankingCityWeekSellers :one
 SELECT COALESCE(CASE WHEN $1::boolean
     THEN (SELECT w.station_count FROM official_city_week_sources AS w WHERE w.revision_id = $2::uuid)
@@ -457,7 +495,7 @@ WITH latest AS (
         AND p.unit = $10::text
     ORDER BY p.station_id, p.collected_on DESC, p.id
 )
-SELECT l.station_id, l.amount_milli_brl, l.collected_on,
+SELECT l.station_id, d.display_name, l.amount_milli_brl, l.collected_on,
     d.state AS state, d.municipality_code AS municipality_code
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
@@ -490,6 +528,7 @@ type RankingStationObservationsParams struct {
 
 type RankingStationObservationsRow struct {
 	StationID        pgtype.UUID `json:"station_id"`
+	DisplayName      string      `json:"display_name"`
 	AmountMilliBrl   int64       `json:"amount_milli_brl"`
 	CollectedOn      pgtype.Date `json:"collected_on"`
 	State            pgtype.Text `json:"state"`
@@ -519,6 +558,7 @@ func (q *Queries) RankingStationObservations(ctx context.Context, arg RankingSta
 		var i RankingStationObservationsRow
 		if err := rows.Scan(
 			&i.StationID,
+			&i.DisplayName,
 			&i.AmountMilliBrl,
 			&i.CollectedOn,
 			&i.State,
@@ -535,7 +575,7 @@ func (q *Queries) RankingStationObservations(ctx context.Context, arg RankingSta
 }
 
 const rankingStationObservationsIn = `-- name: RankingStationObservationsIn :many
-SELECT d.id AS station_id, l.amount_milli_brl, l.collected_on,
+SELECT d.id AS station_id, d.display_name, l.amount_milli_brl, l.collected_on,
     d.state AS state, d.municipality_code AS municipality_code
 FROM directory_stations AS d
 CROSS JOIN LATERAL (
@@ -577,6 +617,7 @@ type RankingStationObservationsInParams struct {
 
 type RankingStationObservationsInRow struct {
 	StationID        pgtype.UUID `json:"station_id"`
+	DisplayName      string      `json:"display_name"`
 	AmountMilliBrl   int64       `json:"amount_milli_brl"`
 	CollectedOn      pgtype.Date `json:"collected_on"`
 	State            pgtype.Text `json:"state"`
@@ -605,6 +646,7 @@ func (q *Queries) RankingStationObservationsIn(ctx context.Context, arg RankingS
 		var i RankingStationObservationsInRow
 		if err := rows.Scan(
 			&i.StationID,
+			&i.DisplayName,
 			&i.AmountMilliBrl,
 			&i.CollectedOn,
 			&i.State,

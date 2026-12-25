@@ -8,6 +8,7 @@ reminder every HOST_CHECK_REPEAT_HOURS, and a resolved notice. Findings never
 fail the unit; only a lost notification or an unwritable ledger does.
 """
 from datetime import datetime, timezone
+from ipaddress import ip_network
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ from urllib.request import Request, urlopen
 
 
 USER_AGENT = "abastevo-host-check/1 (+https://abastevo.com.br/)"
+CDN_LISTS = ("https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6")
 DAILY_BACKUP = re.compile(r"^daily-(\d{8}T\d{6}Z)$")
 WATCHED_UNIT_PREFIXES = ("abastevo-", "k3s")
 API_APP = "abastevo-temp-api"
@@ -90,6 +92,7 @@ class Settings:
         self.public_urls = os.environ.get("HOST_CHECK_PUBLIC_URLS", "https://abastevo.com.br/health/ready "
                                           "https://abastevo.com.br/").split()
         self.public_retry_seconds = env_number("HOST_CHECK_PUBLIC_RETRY_SECONDS", 20)
+        self.cdn_ranges_file = Path(os.environ.get("HOST_CHECK_CDN_RANGES_FILE", "/etc/caddy/cloudflare-ranges.caddy"))
         # Two servers: empty settings mean that there is no second one.
         self.server = os.environ.get("HOST_CHECK_SERVER", "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{0,20}", self.server):
@@ -150,6 +153,24 @@ def http_status(url):
         return 0
 
 
+def published_ranges():
+    """The address ranges that the CDN publishes; an error page is no list."""
+    ranges = []
+    for url in CDN_LISTS:
+        with urlopen(Request(url, headers={"User-Agent": USER_AGENT}), timeout=10) as response:
+            listed = [ip_network(line) for line in response.read(64 << 10).decode("ascii").split()]
+        if not listed or any(network.prefixlen < 8 for network in listed):
+            raise ValueError(url)
+        ranges += map(str, listed)
+    return ranges
+
+
+def uncovered(ranges, others):
+    """The ranges that no single range of others contains."""
+    return [str(r) for r in ranges
+            if not any(r.version == other.version and r.subnet_of(other) for other in others)]
+
+
 def request_counts(exposition):
     """Requests and 5xx answers per route; probes are not users."""
     total, errors = 0, {}
@@ -193,11 +214,13 @@ class Checker:
     change notices; the detail carries the numbers of this run.
     """
 
-    def __init__(self, settings, run=run_command, now=None, counters=None, metrics=None, http=http_status):
+    def __init__(self, settings, run=run_command, now=None, counters=None, metrics=None, http=http_status,
+                 published=published_ranges):
         self.s = settings
         self.run = run
         self.metrics = metrics or (lambda pod: pod_metrics(settings.kubectl, settings.namespace, pod))
         self.http = http
+        self.published = published
         self.counters = dict(counters or {})
         self.now = now or datetime.now(timezone.utc)
         self.follower = False
@@ -217,7 +240,7 @@ class Checker:
         for check in (self.discard, self.fstrim, self.timers, self.failed_units, self.sync_user,
                       self.memory, self.io_pressure, self.disk, *own,
                       self.release, self.pods, self.api_errors, self.readers_refused,
-                      self.edge, self.sites):
+                      self.edge, self.cdn_ranges, self.sites):
             self.attempt(check)
         if self.failed_checks:
             names = ",".join(self.failed_checks)
@@ -626,6 +649,38 @@ class Checker:
         if state != "active":
             self.add("edge_down", "critical", "caddy.service", f"caddy.service is {state}")
 
+    def cdn_ranges(self):
+        # The edge believes the visitor's address only from these ranges. From
+        # a missing one all visitors count as one client and share its
+        # allowance; with direct requests refused they get no answer at all.
+        try:
+            lines = self.s.cdn_ranges_file.read_text().splitlines()
+        except FileNotFoundError:
+            return
+        stamp = self.now.timestamp()
+        known = self.counters.setdefault("cdn", {"at": stamp, "ranges": []})
+        if not known["ranges"] or stamp - known["at"] >= 24 * 3600:
+            try:
+                known = self.counters["cdn"] = {"at": stamp, "ranges": self.published()}
+            except (OSError, ValueError):
+                pass  # their outage is no fault here: the last list still counts
+        if stamp - known["at"] > 72 * 3600:
+            self.add("cdn_ranges", "warning", "unknown",
+                     "the published address list of the CDN could not be read for three days")
+            return
+        if not known["ranges"]:
+            return
+        listed = [ip_network(word) for line in lines if not line.lstrip().startswith("#")
+                  for word in line.split() if "/" in word]
+        published = [ip_network(word) for word in known["ranges"]]
+        missing, extra = uncovered(published, listed), uncovered(listed, published)
+        if missing:
+            self.add("cdn_ranges", "critical", ",".join(sorted(missing)),
+                     f"the CDN uses addresses that {self.s.cdn_ranges_file.name} lacks: {', '.join(missing)}")
+        elif extra:
+            self.add("cdn_ranges", "warning", ",".join(sorted(extra)),
+                     f"{self.s.cdn_ranges_file.name} trusts addresses that the CDN does not list: {', '.join(extra)}")
+
     def sites(self):
         # Through the public address, so DNS, Cloudflare and the certificate
         # count too, and the other server through the private link: a server
@@ -715,11 +770,12 @@ def save_ledger(path, rules, counters):
     os.replace(handle.name, path)
 
 
-def main(run=run_command, send=None, now=None, metrics=None, http=http_status):
+def main(run=run_command, send=None, now=None, metrics=None, http=http_status, published=published_ranges):
     settings = Settings()
     now = now or datetime.now(timezone.utc)
     ledger, counters = load_ledger(settings.state)
-    checker = Checker(settings, run=run, now=now, counters=counters, metrics=metrics, http=http)
+    checker = Checker(settings, run=run, now=now, counters=counters, metrics=metrics, http=http,
+                      published=published)
     findings = checker.evaluate()
     send = send or ntfy_sender(settings)
     updated, failures = notify(ledger, findings, send, now, settings.repeat_hours, settings.server)

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radar_title">価格レーダー</string>
+    <string name="radar_intro">都市、燃料、上限価格を選びます。ANPの調査またはコミュニティに上限以内のスタンドがあるとアプリが知らせます。</string>
+    <string name="radar_free_note">レーダーはプレミアムの機能です。ANPの調査と毎週のお知らせはこれからも無料です。</string>
+    <string name="radar_create">レーダーを作成</string>
+    <string name="radar_edit">レーダーを編集</string>
+    <string name="radar_remove">レーダーを削除</string>
+    <string name="radar_save">レーダーを保存</string>
+    <string name="radar_full">レーダーは上限の%1$d件です。新しく作成するには1件削除してください。</string>
+    <string name="radar_rule">%1$s %2$s以下</string>
+    <string name="radar_paused">レーダーは一時停止中です。プレミアムが有効になると再開します。削除はいつでもできます。</string>
+    <string name="radar_price_cubic">上限価格（R$/m³）</string>
+    <string name="radar_price_invalid">5.99のように1,000レアル以下の価格を入力してください。</string>
+    <string name="radar_coverage_loading">ANPの調査を確認しています…</string>
+    <string name="radar_coverage_found">ANPの調査：%1$s～%2$s。この燃料のあるスタンド：%3$d件。最安値：%4$s。</string>
+    <string name="radar_coverage_none">最新のANP調査には、%1$sでのこの燃料の価格がありません。コミュニティの価格はお知らせできます。</string>
+    <string name="radar_coverage_failed">ANPの調査を読み込めませんでした。</string>
+    <string name="radar_save_failed">レーダーを保存できませんでした。接続とプレミアムを確認して、もう一度お試しください。</string>
+    <string name="radar_view_premium">プレミアムを見る</string>
+    <string name="radar_needs_permission">お知らせは「通知」に残ります。スマホの画面でも受け取るには通知を許可してください。</string>
+    <string name="radar_official_title">%3$s：%1$s %2$s以下</string>
+    <string name="radar_official_title_many">%1$s：上限以内の価格があります</string>
+    <string name="radar_official_body">%1$s。ANPの調査：%2$s～%3$s。</string>
+    <string name="radar_community_title">%1$s：コミュニティの価格</string>
+    <string name="radar_community_body">%1$s。ドライバーからの報告、最新：%2$s。</string>
+    <string name="radar_station_price">%1$s：%2$s</string>
+    <string name="radar_official_heading">ANP · 価格レーダー</string>
+    <string name="radar_community_heading">コミュニティ · 価格レーダー</string>
+    <string name="radar_official_note">表示された日にANPが調査した価格です。その後スタンドが価格を変えた可能性があります。</string>
+    <string name="radar_community_note">ANPではなくドライバーが報告した価格です。給油前にスタンドで確認してください。</string>
+    <string name="radar_visited">調査日：%1$s</string>
+    <string name="radar_reported">報告日時：%1$s</string>
+    <string name="radar_open_station">%1$sを開く</string>
+    <string name="premium_benefit_radar_title">都市の価格レーダー</string>
+    <string name="premium_benefit_radar_detail">市内のスタンドが上限以内になるとお知らせします。</string>
+</resources>

@@ -125,6 +125,15 @@ DO UPDATE SET revision_id = EXCLUDED.revision_id, switched_at = now();
 SELECT revision_id FROM official_current_revisions
 WHERE survey_start = @survey_start AND survey_end = @survey_end;
 
+-- name: IsCurrentSheet :one
+SELECT EXISTS (
+    SELECT 1 FROM official_current_revisions AS c
+    JOIN official_revisions AS r ON r.id = c.revision_id
+    JOIN official_import_runs AS run ON run.id = r.import_run_id
+    WHERE c.survey_start = @survey_start AND c.survey_end = @survey_end
+        AND run.source_checksum = @source_checksum
+);
+
 -- name: StationCurrentPrices :many
 -- The latest survey week whose current sheet contains the station. An older
 -- correction must not become "current" just because it was published after the

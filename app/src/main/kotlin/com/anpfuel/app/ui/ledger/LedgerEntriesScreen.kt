@@ -49,8 +49,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,8 +94,10 @@ fun LedgerEntriesScreen(
     initialTollCentavos: Long? = null,
     modifier: Modifier = Modifier,
     viewModel: LedgerEntriesViewModel = hiltViewModel(),
+    stationPicker: RefuelStationViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val station by stationPicker.state.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
 
     LaunchedEffect(vehicleId) {
@@ -157,6 +159,13 @@ fun LedgerEntriesScreen(
         onOdometerChanged = viewModel::onOdometerChanged,
         onReviewOdometer = viewModel::reviewOdometer,
         onStationChanged = viewModel::onStationChanged,
+        station = station,
+        stationActions = remember(stationPicker) {
+            RefuelStationActions(
+                onOpen = stationPicker::open, onSearch = stationPicker::search, onLoadCities = stationPicker::loadCities,
+                onCity = stationPicker::selectCity, onChosen = stationPicker::chosen, onName = stationPicker::name,
+            )
+        },
         onNoteChanged = viewModel::onNoteChanged,
         onSaveDraft = viewModel::saveDraft,
         onEstimateChanged = viewModel::onEstimateChanged,
@@ -218,6 +227,8 @@ internal fun LedgerEntriesContent(
     onOpenMonthly: () -> Unit,
     modifier: Modifier = Modifier,
     onReviewOdometer: (com.anpfuel.domain.premium.OdometerReviewChoice) -> Unit = {},
+    station: RefuelStationUi = RefuelStationUi(),
+    stationActions: RefuelStationActions = RefuelStationActions(),
 ) {
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
@@ -332,6 +343,8 @@ internal fun LedgerEntriesContent(
             onCategoryChanged = onCategoryChanged,
             onOdometerChanged = onOdometerChanged,
             onStationChanged = onStationChanged,
+            station = station,
+            stationActions = stationActions,
             onNoteChanged = onNoteChanged,
             onSave = onSaveDraft,
             onReviewOdometer = onReviewOdometer,
@@ -658,6 +671,8 @@ private fun LedgerEntryFormDialog(
     onCategoryChanged: (ExpenseCategory) -> Unit,
     onOdometerChanged: (String) -> Unit,
     onStationChanged: (String) -> Unit,
+    station: RefuelStationUi,
+    stationActions: RefuelStationActions,
     onNoteChanged: (String) -> Unit,
     onSave: () -> Unit,
     onReviewOdometer: (com.anpfuel.domain.premium.OdometerReviewChoice) -> Unit,
@@ -916,15 +931,9 @@ private fun LedgerEntryFormDialog(
                         supportingText = errorText(LedgerEntryValidationError.ODOMETER_INVALID, form),
                 )
                 if (form.dataset == LedgerDataset.REFUEL) {
-                    OutlinedTextField(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        value = form.stationInput,
-                        onValueChange = onStationChanged,
-                        label = { Text(text = stringResource(R.string.ledger_entry_station)) },
-                        singleLine = true,
-                        isError = form.validationErrorKey == LedgerEntryValidationError.STATION_INVALID,
-                        supportingText = errorText(LedgerEntryValidationError.STATION_INVALID, form),
+                    RefuelStationField(
+                        stationId = form.stationInput, state = station, actions = stationActions, enabled = !isSaving,
+                        error = errorText(LedgerEntryValidationError.STATION_INVALID, form), onStationChanged = onStationChanged,
                     )
                 }
                 OutlinedTextField(

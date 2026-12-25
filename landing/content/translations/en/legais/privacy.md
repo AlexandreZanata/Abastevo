@@ -3,15 +3,15 @@ title: "Abastevo Privacy Policy"
 description: "Learn what Abastevo processes on the site and in the app, how permissions and retention work, and how to request access, correction or deletion in private."
 slug: privacy
 datePublished: 2026-11-22
-dateModified: 2026-12-24
+dateModified: 2026-12-25
 translationOf: /privacidade/
-sourceRevision: 2026-12-24
+sourceRevision: 2026-12-25
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-25
 ---
 
-**Version 1.5 · Updated December 24, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.5 · Updated December 25, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
@@ -65,6 +65,8 @@ Public sources, including ANP, RFB/OpenCNPJ, IBGE and OpenStreetMap, can supply 
 **Camera and files.** These apply when you choose to photograph or select a receipt, vehicle photo, document or map file. We do not request access to the microphone, contacts, SMS or calls for these features. Voice navigation uses compatible local system speech synthesis without recording your voice. For a help report in the app, you pick images and recordings in the system picker, without granting access to your gallery. If your version offers screen recording inside the report, Android asks for permission first, a notification with a stop button stays visible and the recording ends at 90 seconds or 20 MB. It does not use the microphone.
 
 **Notifications.** They cover alerts you choose and activities in progress, such as navigation. You can change permissions in device settings. Features that need a refused permission may stop working. Public searches and manual city selection remain available.
+
+**City price radar.** When you create a price radar, the app regularly asks the API for the prices of the city and fuel you chose, without sending your account, your location or your price limit. The radars stay on the device and you can remove them in Notifications.
 
 **New ANP week notice.** In the Play Store app, while notifications are allowed, the device joins a Firebase Cloud Messaging (Google) channel that only says a new price week is out. The app then downloads the prices and decides on the device whether there is an alert to show. To deliver the notice, Google assigns the device a messaging identifier and a Firebase installation identifier. They stay between the device and Google: Abastevo does not receive them or link them to your account, city or vehicle. When notifications are no longer allowed, the app leaves the channel and deletes the messaging identifier.
 

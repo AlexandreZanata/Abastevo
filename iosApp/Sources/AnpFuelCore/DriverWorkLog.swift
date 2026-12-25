@@ -9,23 +9,69 @@ public enum DriverWorkError: String, Error, Equatable, CaseIterable, Sendable {
     case goal, interval, days, baseline, intervalRequired, storage
 }
 
-/// Typed numbers of the driver page. The grouping sign of the person's region is ignored.
+/// Typed money and km of the driver's work page (B-BR-DRV-02, Android `DriverWorkInput`).
 public enum DriverWorkInput {
     public static let maximumMetres: Int64 = 10_000_000_000
 
     public static func centavos(_ text: String, locale: Locale = .current) -> Int64? {
-        LedgerUnits.parseScaled(
-            plain(text, locale), fractionDigits: 2, maximum: PortableMoney.maxRecordCentavos, allowZero: true
-        )
+        centavos(text, decimalMark: mark(locale))
     }
 
     public static func metres(_ text: String, locale: Locale = .current) -> Int64? {
-        LedgerUnits.parseScaled(plain(text, locale), fractionDigits: 3, maximum: maximumMetres, allowZero: true)
+        metres(text, decimalMark: mark(locale))
     }
 
-    private static func plain(_ text: String, _ locale: Locale) -> String {
-        let grouping = locale.decimalSeparator == "." ? "," : "."
-        return text.replacingOccurrences(of: grouping, with: "").filter { !$0.isWhitespace }
+    static func centavos(_ text: String, decimalMark: Character) -> Int64? {
+        scaled(text, decimalMark, 2, PortableMoney.maxRecordCentavos)
+    }
+
+    static func metres(_ text: String, decimalMark: Character) -> Int64? {
+        scaled(text, decimalMark, 3, maximumMetres)
+    }
+
+    private static func mark(_ locale: Locale) -> Character { locale.decimalSeparator == "." ? "." : "," }
+
+    private static func scaled(_ text: String, _ decimalMark: Character, _ decimals: Int, _ maximum: Int64) -> Int64? {
+        let clean = text.filter { !$0.isWhitespace }
+        guard clean.count <= 32, clean.allSatisfy({ isDigit($0) || $0 == "," || $0 == "." }) else { return nil }
+        var whole = clean
+        var fraction = ""
+        if let last = clean.lastIndex(where: { !isDigit($0) }) {
+            let mark = clean[last]
+            let both = clean.contains(",") && clean.contains(".")
+            if mark == decimalMark || both || !isGrouped(clean, mark) {
+                whole = String(clean[..<last])
+                fraction = String(clean[clean.index(after: last)...])
+                let grouping: Character = mark == "," ? "." : ","
+                guard fraction.count <= decimals, whole.allSatisfy(isDigit) || isGrouped(whole, grouping) else { return nil }
+            }
+        }
+        return LedgerUnits.parseScaled(
+            whole.filter(isDigit) + "." + fraction, fractionDigits: decimals, maximum: maximum, allowZero: true
+        )
+    }
+
+    private static func isDigit(_ character: Character) -> Bool { "0"..."9" ~= character && character.isASCII }
+
+    private static func isGrouped(_ text: String, _ mark: Character) -> Bool {
+        let groups = text.split(separator: mark, omittingEmptySubsequences: false)
+        guard groups.count > 1, let first = groups.first, (1...3).contains(first.count), first.first != "0" else { return false }
+        return groups.allSatisfy { $0.allSatisfy(isDigit) } && groups.dropFirst().allSatisfy { $0.count == 3 }
+    }
+}
+
+/// Earnings per km of one day (B-BR-DRV-15): net earnings and distance belong to the same day.
+public struct DriverDayEarnings: Equatable, Sendable {
+    /// `yyyy-MM-dd`, the day of the last saved distance.
+    public let day: String
+    public let centavosPerKm: Int64
+
+    static func centavosPerKm(netCentavos: Int64?, metres: Int64?) -> Int64? {
+        guard let netCentavos, let metres, metres > 0 else { return nil }
+        let (thousandfold, overflow) = netCentavos.multipliedReportingOverflow(by: 1_000)
+        guard !overflow else { return nil }
+        let (whole, rest) = thousandfold.quotientAndRemainder(dividingBy: metres)
+        return rest * 2 >= metres ? whole + 1 : whole
     }
 }
 
@@ -231,11 +277,17 @@ public struct DriverWorkLog: Codable, Equatable, Sendable {
     // MARK: One vehicle
 
     public func summary(vehicleId: String) -> DriverWorkSummary {
-        DriverWorkSummary(
-            earnedCentavos: earnings.filter { $0.vehicleId == vehicleId }.reduce(0) { $0 + $1.netCentavos },
+        let earned = earnings.filter { $0.vehicleId == vehicleId }
+        let last = reconciliations.filter { $0.vehicleId == vehicleId }.max { $0.day < $1.day }
+        let sameDay = earned.filter { $0.day == last?.day }.map(\.netCentavos)
+        let rate = DriverDayEarnings.centavosPerKm(
+            netCentavos: sameDay.isEmpty ? nil : sameDay.reduce(0, +), metres: last?.odometerMetres
+        )
+        return DriverWorkSummary(
+            earnedCentavos: earned.reduce(0) { $0 + $1.netCentavos },
             payoutCentavos: payouts.filter { $0.vehicleId == vehicleId }.reduce(0) { $0 + $1.amountCentavos },
-            cost: costs[vehicleId],
-            reconciliation: reconciliations.filter { $0.vehicleId == vehicleId }.max { $0.day < $1.day }
+            cost: costs[vehicleId], reconciliation: last,
+            dayEarnings: last.flatMap { distance in rate.map { DriverDayEarnings(day: distance.day, centavosPerKm: $0) } }
         )
     }
 
@@ -271,14 +323,10 @@ public struct DriverWorkSummary: Equatable, Sendable {
     public let payoutCentavos: Int64
     public let cost: DriverVehicleCost?
     public let reconciliation: DriverReconciliation?
+    /// Unknown without earnings and distance on the same day.
+    public let dayEarnings: DriverDayEarnings?
 
     public var resultCentavos: Int64 { earnedCentavos - (cost?.workCentavos ?? 0) }
-
-    /// Result by whole kilometre of the last reconciled day; unknown without one.
-    public var centavosPerKm: Int64? {
-        guard let metres = reconciliation?.odometerMetres, metres >= 1_000 else { return nil }
-        return resultCentavos / (metres / 1_000)
-    }
 }
 
 /// One file per owner and server, protected by the phone's lock and left out of the backup.
