@@ -45,7 +45,7 @@ Actor: active free account. Search for duplicates first; submit structured sugge
 
 ### BUC-D04 — Verify, decide and appeal
 
-Actor: automated verifier for policy-approved exact official matches, otherwise an authorized reviewer. Review source/status/address/location conflicts, record reason and versioned decision, and publish eligible facts atomically. Expired evidence is inaccessible and cannot be relinked to extend retention. User cancellation, simultaneous reviewer actions, appeal and a new source correction have explicit tested transitions. Use existing moderation ports; no unaudited database editing.
+Actor: automated verifier for policy-approved exact official matches, otherwise an authorized reviewer. An exact match needs a complete registry run that lists the CNPJ in the same municipality and state; a different or missing official value waits for a reviewer and creates no station, and a new station takes the official name and locality. The decision, the new state and the suggested point, which stays unprojected, are written together. Review source/status/address/location conflicts, record reason and versioned decision, and publish eligible facts atomically. Expired evidence is inaccessible and cannot be relinked to extend retention. User cancellation, simultaneous reviewer actions, appeal and a new source correction have explicit tested transitions. Use existing moderation ports; no unaudited database editing.
 
 ### BUC-D05 — Read catalog and attach existing participation
 

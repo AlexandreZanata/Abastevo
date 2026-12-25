@@ -725,33 +725,14 @@ func run() error {
 		},
 		"suggestion-verify": directoryjobs.VerifySweep{
 			Store: &directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying())},
-			Resolve: func(ctx context.Context, cnpj, display string, address map[string]string) (string, string, string, error) {
-				// Exact official match only: the CNPJ must already sit
-				// in staged official assertions from a complete run.
-				// Unknown CNPJs defer to human review instead of
-				// minting stations from user input alone.
-				official, err := dbdirectory.New(pool.Underlying()).FindOfficialAssertion(ctx, cnpj)
-				if err != nil {
-					return "", "", "", directoryapp.ErrStationUnknown
-				}
-				station, err := directoryRepo.ResolveCNPJ(ctx, cnpj, display, address)
-				if err != nil {
-					return "", "", "", err
-				}
-				return station.ID, official.MunicipalityCode.String, official.State.String, nil
-			},
-			RecordPin: func(ctx context.Context, stationID string, lat, lon float64, ref string) error {
-				_, err := directoryRepo.RecordLocation(ctx, directorydomain.LocationRevision{
-					StationID:       stationID,
-					PointWKT:        fmt.Sprintf("POINT(%f %f)", lon, lat),
-					Quality:         "unknown",
-					Provider:        "suggestion",
-					SourceReference: ref,
-				})
-				return err
-			},
-			NewID: jobs.NewUUIDv4,
-			Batch: 25,
+			// Exact official match only: the CNPJ must already sit in
+			// staged official assertions from a complete run. Unknown CNPJs
+			// defer to human review instead of minting stations from user
+			// input alone.
+			Official: directoryRepo.OfficialStation,
+			Resolve:  directoryRepo.ResolveOfficial,
+			NewID:    jobs.NewUUIDv4,
+			Batch:    25,
 			AccountLive: func(ctx context.Context, accountID string) (bool, error) {
 				account, found, err := accountadapters.NewPGStore(pool.Underlying()).GetAccount(ctx, accountID)
 				if err != nil || !found {

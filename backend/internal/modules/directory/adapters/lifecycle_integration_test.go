@@ -57,21 +57,11 @@ func TestLifecycleSourceToAppCatalog(t *testing.T) {
 		t.Fatalf("submit = %+v, %v, %v", suggestion, created, err)
 	}
 	sweep := jobs.VerifySweep{
-		Store: intakeStore,
-		Resolve: func(ctx context.Context, cnpj, display string, address map[string]string) (string, string, string, error) {
-			official, err := directory.New(pool).FindOfficialAssertion(ctx, cnpj)
-			if err != nil {
-				return "", "", "", application.ErrStationUnknown
-			}
-			station, err := canon.Repo.ResolveCNPJ(ctx, cnpj, display, address)
-			if err != nil {
-				return "", "", "", err
-			}
-			return station.ID, official.MunicipalityCode.String, official.State.String, nil
-		},
-		RecordPin: func(context.Context, string, float64, float64, string) error { return nil },
-		NewID:     func() (string, error) { return "00000000-0000-4000-8000-000000000002", nil },
-		Batch:     25,
+		Store:    intakeStore,
+		Official: canon.Repo.OfficialStation,
+		Resolve:  canon.Repo.ResolveOfficial,
+		NewID:    func() (string, error) { return "00000000-0000-4000-8000-000000000002", nil },
+		Batch:    25,
 	}
 	payload, _ := json.Marshal(map[string]any{"version": 1, "batch": 25})
 	if err := sweep.Handle(ctx, platformjobs.Job{Kind: sweep.Kind(), Payload: payload}); err != nil {

@@ -11,9 +11,8 @@ import (
 )
 
 type verifyFakeStore struct {
-	mu    sync.Mutex
-	rows  map[string]application.SuggestionRow
-	calls int
+	mu   sync.Mutex
+	rows map[string]application.SuggestionRow
 }
 
 func storedSuggestion(id, cnpj, ibge string) application.SuggestionRow {
@@ -31,22 +30,15 @@ func (f *verifyFakeStore) GetSuggestion(_ context.Context, id string) (applicati
 	return row, nil
 }
 
-func (f *verifyFakeStore) CreateDecision(_ context.Context, _, _, _, _, _, _ string) error {
+func (f *verifyFakeStore) DecideSuggestion(_ context.Context, decision application.SuggestionDecision) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls++
-	return nil
-}
-
-func (f *verifyFakeStore) SetSuggestionState(_ context.Context, id, state string) (int64, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	row, ok := f.rows[id]
+	row, ok := f.rows[decision.SuggestionID]
 	if !ok || row.State != application.SuggestionPending {
 		return 0, nil
 	}
-	row.State = state
-	f.rows[id] = row
+	row.State = decision.Decision
+	f.rows[row.ID] = row
 	return 1, nil
 }
 
@@ -67,18 +59,17 @@ func TestVerifySweepApprovesExactAndDefersRest(t *testing.T) {
 		"s-1": storedSuggestion("s-1", "04218406000104", "3550308"),
 		"s-2": storedSuggestion("s-2", "12ABC34501DE35", "3550308"),
 	}}
-	pins := 0
 	handler := VerifySweep{
 		Store: store,
-		Resolve: func(_ context.Context, cnpj, _ string, _ map[string]string) (string, string, string, error) {
+		Official: func(_ context.Context, cnpj string) (application.OfficialStation, error) {
 			if cnpj == "04218406000104" {
-				return "station-alfa", "3550308", "SP", nil
+				return application.OfficialStation{MunicipalityCode: "3550308", State: "SP"}, nil
 			}
-			return "", "", "", application.ErrStationUnknown
+			return application.OfficialStation{}, application.ErrStationUnknown
 		},
-		RecordPin: func(_ context.Context, _ string, _, _ float64, _ string) error { pins++; return nil },
-		NewID:     func() (string, error) { return "dec-1", nil },
-		Batch:     25,
+		Resolve: func(context.Context, string, application.OfficialStation) (string, error) { return "station-alfa", nil },
+		NewID:   func() (string, error) { return "dec-1", nil },
+		Batch:   25,
 	}
 	payload, _ := json.Marshal(map[string]any{"version": 1, "batch": 25})
 	if err := handler.Handle(context.Background(), jobs.Job{Kind: handler.Kind(), Payload: payload}); err != nil {

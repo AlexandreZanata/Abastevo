@@ -61533,6 +61533,7 @@ components:
           type: string
           example: '3550308'
         state:
+          description: Two letters of a Brazilian state or the Federal District.
           type: string
           example: SP
         cnpj_normalized:

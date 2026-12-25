@@ -63,3 +63,16 @@ func withCoords(in ProposalInput, lat, lon float64) ProposalInput {
 	in.Latitude, in.Longitude, in.HasCoords = lat, lon, true
 	return in
 }
+
+func TestParseProposalRefusesUnknownUF(t *testing.T) {
+	for _, state := range []string{"", "12", "é", "ZZ", "S", "SPP", "S P"} {
+		if _, err := ParseProposal(ProposalInput{DisplayName: "Posto", MunicipalityCode: "3550308", State: state}); err != ErrProposalState {
+			t.Errorf("%q: %v", state, err)
+		}
+	}
+	for _, state := range []string{"SP", "sp", " df ", "TO"} {
+		if _, err := ParseProposal(ProposalInput{DisplayName: "Posto", MunicipalityCode: "3550308", State: state}); err != nil {
+			t.Errorf("%q: %v", state, err)
+		}
+	}
+}
