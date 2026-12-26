@@ -2422,19 +2422,6 @@
     },
     {
       "unit": "home",
-      "state": "pending",
-      "what": "The home page shows the averages of the server for a newer week whose file of ANP was refused, above the last good week, under their own dates and source.",
-      "risk": "medium",
-      "since": "f38baf431",
-      "texts": [
-        "home_averages_by_anp",
-        "home_averages_by_server",
-        "home_averages_week",
-        "home_newer_week_from_server"
-      ]
-    },
-    {
-      "unit": "home",
       "state": "different",
       "what": "VoiceOver reads the parts of a price card and says what the button of the savings does.",
       "why": "VoiceOver reads the visible texts",
@@ -3201,13 +3188,6 @@
       "texts": [
         "enterprise_assets_back_*"
       ]
-    },
-    {
-      "unit": "rules-official-prices",
-      "state": "pending",
-      "what": "The averages of the newest week that the server works out, from the price ranking, when the file of ANP was refused (B-BR-APP-SURVEY-07).",
-      "risk": "medium",
-      "since": "f38baf431"
     },
     {
       "unit": "rules-vehicles",

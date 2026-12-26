@@ -214,8 +214,9 @@ from the server, such as the ranking and the price radar, follow the server colu
 | A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file | Keeps the first file |
 
 In every refused case the last imported week stays on the phone with its dates.
-When the server published the refused week, the home screen of Android now also
-shows the averages that the server works out for it (B-BR-APP-SURVEY-07).
+When the server published the refused week, the home screen of the apps of this
+repository also shows the averages that the server works out for it
+(B-BR-APP-SURVEY-07).
 When the server holds a week and the apps show it, tell people with a post or a
 release; nothing can be sent to the installed versions.
 

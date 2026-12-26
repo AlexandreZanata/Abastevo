@@ -68373,6 +68373,59 @@
         }
       }
     },
+    "android.home_newer_week_from_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We could not open the ANP averages for the week of %1$@. Below are the ones that Abastevo worked out from ANP's prices by station of that week, and the latest from ANP, for the week of %2$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos abrir as médias da ANP da semana de %1$@. Veja abaixo as que o Abastevo calculou com os preços por posto dessa semana e as últimas da ANP, da semana de %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos abrir los promedios de la ANP de la semana %1$@. Abajo están los que Abastevo calculó con los precios por estación de esa semana y los últimos de la ANP, de la semana %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die ANP-Durchschnitte der Woche %1$@ ließen sich nicht öffnen. Unten stehen die, die Abastevo aus den ANP-Preisen pro Tankstelle dieser Woche berechnet hat, und die letzten der ANP aus der Woche %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nous n'avons pas pu ouvrir les moyennes de l'ANP de la semaine %1$@. Voici celles qu'Abastevo a calculées avec les prix par station de cette semaine, et les dernières de l'ANP, de la semaine %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週の ANP の平均を開けませんでした。以下は、その週のスタンド別価格から Abastevo が計算した平均と、%2$@ の週の ANP の最新の平均です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть средние цены ANP за неделю %1$@. Ниже — средние, которые Abastevo рассчитал по ценам АЗС за эту неделю, и последние от ANP, за неделю %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开 ANP %1$@ 这一周的平均价。下面是 Abastevo 根据该周各加油站价格计算的平均价，以及 ANP 最新的平均价（%2$@ 这一周）。"
+          }
+        }
+      }
+    },
     "android.home_newer_week_only_stations": {
       "extractionState": "manual",
       "localizations": {
@@ -69381,6 +69434,59 @@
         }
       },
       "comment": "Android resource: home_source_community"
+    },
+    "android.home_source_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        }
+      }
     },
     "android.home_stale_verified": {
       "extractionState": "manual",
@@ -158231,6 +158337,165 @@
         }
       },
       "comment": "Android resource: home_alert_offer_title"
+    },
+    "android.home_averages_by_anp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average published by ANP"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Média publicada pela ANP"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Promedio publicado por la ANP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von der ANP veröffentlichter Durchschnitt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne publiée par l'ANP"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP が公表した平均"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Средняя цена, опубликованная ANP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP 公布的平均价"
+          }
+        }
+      }
+    },
+    "android.home_averages_by_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average worked out by Abastevo from ANP's prices by station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Média calculada pelo Abastevo com os preços por posto da ANP"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Promedio calculado por Abastevo con los precios por estación de la ANP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durchschnitt, von Abastevo aus den ANP-Preisen pro Tankstelle berechnet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne calculée par Abastevo avec les prix par station de l'ANP"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP のスタンド別価格から Abastevo が計算した平均"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Средняя цена, рассчитанная Abastevo по ценам АЗС от ANP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo 根据 ANP 各加油站价格计算的平均价"
+          }
+        }
+      }
+    },
+    "android.home_averages_week": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week of %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woche %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semaine %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неделя %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 这一周"
+          }
+        }
+      }
     },
     "android.home_alert_offer_later": {
       "extractionState": "manual",

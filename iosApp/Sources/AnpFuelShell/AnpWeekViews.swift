@@ -45,9 +45,10 @@ struct SurveyWeekNotice: View {
     let text: String
 
     /// What happened with the averages of a newer week.
-    static func text(_ newer: NewerSurveyWeek, shown: AnpSurveyWeekRef) -> String {
+    static func text(_ newer: NewerSurveyWeek, shown: AnpSurveyWeekRef, fromServer: Bool) -> String {
         let format: String
         switch newer.reason {
+        case .unreadable where fromServer: format = String(localized: "android.home_newer_week_from_server")
         case .unreadable: format = String(localized: "android.home_newer_week_unreadable")
         case .onlyStations: format = String(localized: "android.home_newer_week_only_stations")
         }
@@ -68,10 +69,27 @@ struct SurveyWeekNotice: View {
     }
 }
 
-/// Official weekly average of one fuel in the chosen city.
+/// The week of the averages below it, and who worked them out. Only when two weeks are on the screen.
+struct AveragesHeading: View {
+    let week: AnpSurveyWeekRef
+    let source: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(String(format: String(localized: "android.home_averages_week"), AnpWeekText.compact(week))).font(.titleMediumBold)
+            Text(source).font(.bodyMedium)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Weekly average of one fuel in the chosen city.
 struct AnpReferencePriceCard: View {
     let average: AnpMunicipalityAverage
     let metric: ExplorePriceMetric
+    var source = String(localized: "android.home_source_anp")
     let action: () -> Void
 
     private var featured: Int64? {
@@ -86,7 +104,7 @@ struct AnpReferencePriceCard: View {
         ReferencePriceCard(
             product: average.product,
             price: featured.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) } ?? "—",
-            source: String(localized: "android.home_source_anp"),
+            source: source,
             note: displaysAverage && featured != nil ? String(localized: "android.home_filter_default") : nil,
             stations: average.stationCount.map { Int($0) },
             action: action

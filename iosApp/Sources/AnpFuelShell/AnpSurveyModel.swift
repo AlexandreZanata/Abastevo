@@ -39,6 +39,8 @@ public final class AnpSurveyModel: ObservableObject {
     /// B-BR-APP-SURVEY-05. The last answer stays while a sync runs: only its end says whether the file can be used.
     @Published private(set) var newerWeek: NewerSurveyWeek?
     @Published private(set) var syncErrorIsRefusal = false
+    /// B-BR-APP-SURVEY-07: the averages of `newerWeek` by the server, beside `cityAverages`. Empty while there is none.
+    @Published private(set) var serverAverages: [AnpMunicipalityAverage] = []
     @Published public private(set) var weekLabel = String(localized: "anp.survey")
     @Published public private(set) var lastCatalogCheck: Date?
     @Published public private(set) var verification: AnpManualVerification?
@@ -53,6 +55,13 @@ public final class AnpSurveyModel: ObservableObject {
     private var stationsLoad: Task<Void, Never>?
     private var isEvaluatingPriceDrops = false
     private var askedForNewerWeek = false
+    private struct ServerQuestion: Equatable {
+        let week: AnpSurveyWeekRef
+        let city: Municipality
+    }
+    /// The last answer of the server, so coming back to Explore does not ask again.
+    private var serverAnswer: (question: ServerQuestion, averages: [AnpMunicipalityAverage])?
+    private var serverRead: (question: ServerQuestion, task: Task<Void, Never>)?
     /// B-BR-FIRST-01: the first survey, as every screen that waits for it sees it.
     @Published private(set) var firstSurvey = FirstSurveyState()
     private(set) lazy var firstRun = FirstSurveyDownload(FirstSurveyDownload.Source(
@@ -194,6 +203,7 @@ public final class AnpSurveyModel: ObservableObject {
         readingStations = false
         displayStations = []
         listedStations = []
+        defer { askServerForAverages() }
         guard let city = host?.selectedMunicipality else {
             cityAverages = []
             cityAvailability = nil
@@ -201,6 +211,28 @@ public final class AnpSurveyModel: ObservableObject {
         }
         readAverages(of: city)
         readStations(of: city)
+    }
+
+    /// Only for a week whose averages of ANP could not be used, and beside the last good ones. A running sync asks for
+    /// nothing: the server is asked when it ends.
+    func askServerForAverages() {
+        let question = host?.selectedMunicipality.flatMap { city in
+            newerWeek.flatMap { $0.reason == .unreadable && !cityAverages.isEmpty ? ServerQuestion(week: $0.week, city: city) : nil }
+        }
+        serverAverages = question == serverAnswer?.question ? serverAnswer?.averages ?? [] : []
+        if serverRead?.question != question {
+            serverRead?.task.cancel()
+            serverRead = nil
+        }
+        guard let question, serverAverages.isEmpty, serverRead == nil, !isSyncing, host?.snapshot.apiEnvironment != .preview,
+              let client = try? host?.socialReadClient() else { return }
+        serverRead = (question, Task { [weak self] in
+            let averages = await PublishedCityAverages.read(week: question.week, city: question.city) { try await client.explorePrices($0) }
+            guard !Task.isCancelled, let self else { return }
+            self.serverRead = nil
+            self.serverAnswer = (question, averages)
+            self.serverAverages = averages
+        })
     }
 
     private func readAverages(of city: Municipality) {
