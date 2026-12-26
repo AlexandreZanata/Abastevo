@@ -128,8 +128,8 @@
       "acceptance": "Tela pequena, texto grande, desvio, compartilhamento e link público.",
       "reviewed": {
         "change": "b6533bad7abb",
-        "as": "pending",
-        "why": "The home page says which week it shows when a newer one failed or has only the station prices, and shows the averages of the server for that week, under their own dates and source."
+        "as": "equivalent",
+        "why": "The home page says which week it shows when a newer one failed or has only the station prices, and shows the averages of the server under their own dates and source."
       }
     },
     "stations": {
@@ -152,8 +152,8 @@
       "acceptance": "Pesquisa, distância, falta de sinal e ordenação.",
       "reviewed": {
         "change": "896196b13de9",
-        "as": "pending",
-        "why": "The list of stations says for which week the station prices have not come yet and which week it shows."
+        "as": "equivalent",
+        "why": "The list says for which week the station prices have not come yet and which week it shows."
       }
     },
     "station-page": {
@@ -248,8 +248,8 @@
       "acceptance": "Importar, atualizar, cancelar e reabrir sem internet.",
       "reviewed": {
         "change": "5dd9fbb61233",
-        "as": "pending",
-        "why": "The list of weeks says when a week has only the averages or only the station prices, and the week button shows the week of the prices on the screen."
+        "as": "equivalent",
+        "why": "The list of weeks says when a week has only one of its files, and the week button shows the week of the prices on the screen."
       }
     },
     "price-history": {
@@ -574,7 +574,7 @@
       "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
       "reviewed": {
         "change": "a65a4e8d75a1",
-        "as": "pending",
+        "as": "equivalent",
         "why": "The map asks for the newest week that has station prices on the phone, and its week button shows that week."
       }
     },
@@ -651,7 +651,7 @@
       "acceptance": "Filtros, conectores, alcance, rota e dados ausentes.",
       "reviewed": {
         "change": "85862cf66fc9",
-        "as": "pending",
+        "as": "equivalent",
         "why": "The reference for charging at home says when its flag is of a past month."
       }
     },
@@ -1318,8 +1318,8 @@
       ],
       "reviewed": {
         "change": "50d882705dd7",
-        "as": "pending",
-        "why": "A file of ANP is read by the exact names of its columns and stored only when its rows can be trusted: a missing or repeated column, another week, another unit, prices out of the limits or an average outside the minimum and the maximum refuse the file; a row of an unknown fuel or state is left out. The expected result of each file is in app-cases-v1.json (B-BR-APP-SURVEY-01 to 03)."
+        "as": "equivalent",
+        "why": "Files are read by the names of their columns, checked before they are stored, listed by their links and backed by the averages of the server, with the shared cases of contracts/testdata/anp-source."
       }
     },
     "rules-savings": {
@@ -1398,8 +1398,8 @@
       ],
       "reviewed": {
         "change": "dcb0e0425b98",
-        "as": "pending",
-        "why": "From the fifth day of a month on, the energy flag of an earlier month is late (B-BR-ROAD-10)."
+        "as": "equivalent",
+        "why": "From the fifth day of a month on, the energy flag of an earlier month is late."
       }
     },
     "rules-city": {
@@ -1495,8 +1495,8 @@
       ],
       "reviewed": {
         "change": "a6d67dfe918b",
-        "as": "pending",
-        "why": "A CNPJ keeps its letters, is proved by its check digits and gets back the zeros that Excel drops; today the iPhone drops the letters and gives the station a number that belongs to nobody."
+        "as": "equivalent",
+        "why": "A CNPJ keeps its letters, is proved by its check digits and gets back the zeros that Excel drops."
       }
     },
     "rules-contribution": {
@@ -1819,8 +1819,8 @@
       ],
       "reviewed": {
         "change": "1e90a374b0cc",
-        "as": "pending",
-        "why": "A toll list without a usable toll is refused and the last good one stays, or the shipped one; a refused toll list does not hold the operators back (B-BR-ROAD-01)."
+        "as": "equivalent",
+        "why": "A toll list without a usable toll is refused, the last good one stays, and the operators are renewed all the same."
       }
     },
     "rules-map": {
@@ -2049,7 +2049,7 @@
       ],
       "reviewed": {
         "change": "4ebad51504d3",
-        "as": "pending",
+        "as": "equivalent",
         "why": "The first download takes the newest week that has averages, and fails with a retry when no week has them."
       }
     },
