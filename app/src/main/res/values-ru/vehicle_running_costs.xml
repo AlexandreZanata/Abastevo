@@ -67,6 +67,7 @@
     <string name="home_charging_from_bill">Цена из вашего счёта.</string>
     <string name="home_charging_reference">Ориентир без налогов; сверьтесь со счётом.</string>
     <string name="home_charging_tariff">Тариф ANEEL (TUSD + TE) с флагом %1$s за %2$s (%3$s за кВт·ч).</string>
+    <string name="home_charging_old_flag">Это тарифный флаг прошедшего месяца. В этом месяце он может быть другим, и цена изменится.</string>
     <string name="home_charging_validity">действует с %1$s по %2$s</string>
     <string name="home_charging_expired">Срок этого тарифа истёк. Текущая цена может отличаться.</string>
     <string name="home_charging_full">Полная батарея (%1$s кВт·ч)</string>

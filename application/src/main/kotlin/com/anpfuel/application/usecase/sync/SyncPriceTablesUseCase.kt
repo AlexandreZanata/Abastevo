@@ -132,14 +132,14 @@ class SyncPriceTablesUseCase(
     ): List<PriceTable> {
         if (targetSurveyWeek != null) {
             val weekTables = PriceTableSyncPlanner.selectWeekTables(discovered, targetSurveyWeek)
-            if (weekTables.none { it.tableType == PriceTableType.WEEKLY_SUMMARY }) {
+            if (weekTables.isEmpty()) {
                 throw DomainException(
                     "Target survey week not found in ANP listing: $targetSurveyWeek",
                 )
             }
             return weekTables
         }
-        return PriceTableSyncPlanner.selectLatestWeekTables(discovered)
+        return PriceTableSyncPlanner.selectLatestTables(discovered)
     }
 
     private suspend fun prepareForSync() {
@@ -159,37 +159,54 @@ class SyncPriceTablesUseCase(
     ): SyncPriceTablesResult {
         transitionTo(SyncJobState.DOWNLOADING)
 
-        val downloadedTables = pendingTables.map { table ->
-            val downloaded = priceTableSyncGateway.downloadPriceTable(table)
-            priceTableRepository.saveDiscoveredPriceTable(downloaded)
-            publishDownloaded(downloaded, events)
-            downloaded
+        // One file that cannot be downloaded does not hold the other one.
+        var lastFailure: Throwable? = null
+        val downloadedTables = pendingTables.mapNotNull { table ->
+            try {
+                val downloaded = priceTableSyncGateway.downloadPriceTable(table)
+                publishDownloaded(downloaded, events)
+                downloaded
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                lastFailure = error
+                null
+            }
         }
+        if (downloadedTables.isEmpty()) lastFailure?.let { throw it }
 
         transitionTo(SyncJobState.PARSING)
         transitionTo(SyncJobState.IMPORTING)
 
-        var summaryImported = false
+        var imported = 0
         var stationImported = false
-        var lastError: AppError? = null
+        var lastError: AppError? = lastFailure?.let(AppErrorResolver::fromThrowable)
 
         downloadedTables.forEach { table ->
             try {
                 when (table.tableType) {
                     PriceTableType.WEEKLY_SUMMARY -> {
                         val payload = priceTableSyncGateway.importWeeklySummary(table)
-                        summaryImported = true
+                        priceTableRepository.saveDiscoveredPriceTable(table)
+                        imported++
                         publishImported(table, payload, events)
                     }
 
                     PriceTableType.STATION_DETAIL -> {
                         val payload = priceTableSyncGateway.importStationDetail(table)
+                        priceTableRepository.saveDiscoveredPriceTable(table)
+                        imported++
                         stationImported = true
                         publishImported(table, payload, events)
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Throwable) {
-                lastError = AppErrorResolver.fromThrowable(error)
+                val reason = AppErrorResolver.fromThrowable(error)
+                lastError = reason
+                // Only a file that was read and refused is remembered: a sync that stopped before says nothing of it.
+                if (reason == AppError.SyncParseError) priceTableRepository.saveDiscoveredPriceTable(table)
                 publishImportFailed(table, error, events)
             }
         }
@@ -198,12 +215,10 @@ class SyncPriceTablesUseCase(
             applyStationDetailRetentionUseCase()
         }
 
-        val outcome = when {
-            summaryImported && (!requiresStationImport(pendingTables) || stationImported) ->
-                SyncJobOutcome.SUCCESS
-
-            summaryImported -> SyncJobOutcome.PARTIAL
-            else -> SyncJobOutcome.FAILED
+        val outcome = when (imported) {
+            0 -> SyncJobOutcome.FAILED
+            pendingTables.size -> SyncJobOutcome.SUCCESS
+            else -> SyncJobOutcome.PARTIAL
         }
 
         return completeSync(outcome, lastError, events)
@@ -337,9 +352,6 @@ class SyncPriceTablesUseCase(
         val stored = priceTableRepository.findPriceTableByUrl(table.sourceUrl) ?: return true
         return stored.checksum == null
     }
-
-    private fun requiresStationImport(pendingTables: List<PriceTable>): Boolean =
-        pendingTables.any { it.tableType == PriceTableType.STATION_DETAIL }
 
     private suspend fun transitionTo(target: SyncJobState) {
         val next = syncJobRepository.getCurrentState().transitionTo(target)

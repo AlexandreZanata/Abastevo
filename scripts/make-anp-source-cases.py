@@ -5,7 +5,9 @@ Every reader of the survey (Go, Rust, Kotlin, Swift) can use the same files.
 Nothing in them is real: the stations are invented and the CNPJs are the ones
 that the tests of this repository already use. Each file holds the same week,
 written in another form, and cases-v1.json says what a reader must answer:
-the same rows, or the code of the reason that holds the file.
+the same rows, or the code of the reason that holds the file. The apps also read
+the summary, which the server does not; app-cases-v1.json holds what they must
+answer besides, and the limits that they judge a file with.
 
 Only the standard library, no compression and fixed dates inside the archives,
 so the same script always writes the same bytes.
@@ -52,6 +54,22 @@ PRODUCTS = {"GASOLINA COMUM": "GASOLINE_REGULAR", "ETANOL": "ETHANOL", "DIESEL S
 UNITS = {LITRE: "L", CUBIC: "M3", CYLINDER: "KG_13"}
 CITIES = {"A": ("4106902", "PR"), "B": ("3550308", "SP"), "C": ("5103403", "MT")}
 
+SUMMARY_HEADER = ["DATA INICIAL", "DATA FINAL", "ESTADO", "MUNICÍPIO", "PRODUTO", "NÚMERO DE POSTOS PESQUISADOS", "UNIDADE DE MEDIDA",
+                  "PREÇO MÉDIO REVENDA", "DESVIO PADRÃO REVENDA", "PREÇO MÍNIMO REVENDA", "PREÇO MÁXIMO REVENDA", "COEF DE VARIAÇÃO REVENDA"]
+# State, city, label, stations, unit, average, deviation, minimum, maximum, variation.
+SUMMARY_ROWS = [
+    ("PARANÁ", "CURITIBA", "ETANOL HIDRATADO", "12", "R$/l", "4.35", "0.11", "4.19", "4.59", "0.025"),
+    ("PARANÁ", "CURITIBA", "GASOLINA COMUM", "14", "R$/l", "6.21", "0.13", "5.99", "6.49", "0.021"),
+    ("PARANÁ", "CURITIBA", "OLEO DIESEL", "8", "R$/l", "5.9", "0.1", "5.8", "6", "0.017"),
+    ("SÃO PAULO", "SÃO PAULO", "GASOLINA ADITIVADA", "20", "R$/l", "6.55", "0.2", "6.29", "6.99", "0.031"),
+    ("SÃO PAULO", "SÃO PAULO", "OLEO DIESEL S10", "18", "R$/l", "6.11", "0.15", "5.89", "6.45", "0.025"),
+    ("SÃO PAULO", "SÃO PAULO", "GNV", "6", "R$/m³", "4.81", "0.12", "4.59", "4.99", "0.025"),
+    ("MATO GROSSO", "CUIABÁ", "GLP", "9", "R$/13kg", "112.4", "4.5", "105", "119.9", "0.04"),
+]
+SUMMARY_PRODUCTS = {"ETANOL HIDRATADO": "ETHANOL", "OLEO DIESEL": "DIESEL_S500", "OLEO DIESEL S10": "DIESEL_S10"}
+SUMMARY_UNITS = {"R$/l": "L", "R$/m³": "M3", "R$/13kg": "KG_13"}
+STATES = {"PARANÁ": "PR", "SÃO PAULO": "SP", "MATO GROSSO": "MT"}
+
 
 class Number(str):
     """A cell that the workbook stores as a number."""
@@ -65,6 +83,10 @@ def table(rows=ROWS, epoch=dt.date(1899, 12, 30)):
     """The data lines of the base file, one list of cells per row."""
     return [STATIONS[s] + [label, unit, Number(price), serial(dt.date(2026, 6, day), epoch)]
             for s, label, unit, price, day in rows]
+
+
+def summary_table(rows=SUMMARY_ROWS, week=WEEK):
+    return [[serial(week[0]), serial(week[1]), *row[:3], Number(row[3]), row[4], *map(Number, row[5:])] for row in rows]
 
 
 def titles(week=WEEK):
@@ -124,7 +146,7 @@ def archive(parts):
     return out.getvalue()
 
 
-def workbook(*sheets, style="shared", absolute=False, chart=False, date1904=False):
+def workbook(*sheets, style="shared", absolute=False, chart=False, date1904=False, titled=()):
     """An XLSX file. Each sheet maps a row number to its cells."""
     strings, parts, names, links = [], [], [], []
     if chart:
@@ -133,7 +155,7 @@ def workbook(*sheets, style="shared", absolute=False, chart=False, date1904=Fals
         parts.append(("xl/chartsheets/sheet1.xml", f'<?xml version="1.0"?><chartsheet xmlns="{MAIN}"/>'))
     for i, lines in enumerate(sheets, 1):
         target = f"worksheets/sheet{i}.xml"
-        names.append(f'<sheet name="POSTOS {i}" sheetId="{i}" r:id="rId{i}"/>')
+        names.append(f'<sheet name="{titled[i - 1] if titled else f"POSTOS {i}"}" sheetId="{i}" r:id="rId{i}"/>')
         links.append(f'<Relationship Id="rId{i}" Type="{RELS}/worksheet" Target="{"/xl/" if absolute else ""}{target}"/>')
         parts.append((f"xl/{target}", sheet(lines, strings, style)))
     if strings:
@@ -214,55 +236,158 @@ def cases():
     # Another file at the address of the week.
     before = [table([(*row[:4], row[4] - 7) for row in ROWS])]
     yield "other-week.xlsx", workbook(lines(before[0], week=(WEEK[0] - dt.timedelta(7), WEEK[1] - dt.timedelta(7)))), "other-week"
-    yield "summary.xlsx", workbook({**titles(), 10: [
-        "DATA INICIAL", "DATA FINAL", "ESTADO", "MUNICÍPIO", "PRODUTO", "NÚMERO DE POSTOS PESQUISADOS", "UNIDADE DE MEDIDA",
-        "PREÇO MÉDIO REVENDA", "DESVIO PADRÃO REVENDA", "PREÇO MÍNIMO REVENDA", "PREÇO MÁXIMO REVENDA", "COEF DE VARIAÇÃO REVENDA"],
-        11: [serial(WEEK[0]), serial(WEEK[1]), "PARANÁ", "CURITIBA", "OLEO DIESEL", Number("8"), "R$/l", Number("5.9"),
-             Number("0.1"), Number("5.8"), Number("6"), Number("0.017")]}), "summary-instead-of-stations"
+    yield "summary.xlsx", workbook({**titles(), 10: SUMMARY_HEADER, 11: summary_table()[2]}), "summary-instead-of-stations"
     yield "format-xls.bin", bytes.fromhex("d0cf11e0a1b11ae1") + bytes(504), "unreadable-format"
     yield "format-ods.bin", archive([("mimetype", "application/vnd.oasis.opendocument.spreadsheet"), ("content.xml", "<x/>")]), "unreadable-format"
     yield "format-pdf.bin", b"%PDF-1.7\n%synthetic\n", "unreadable-format"
     yield "format-html.bin", b"\n<!DOCTYPE html><html><body>Em manuten\xc3\xa7\xc3\xa3o</body></html>\n", "unreadable-format"
 
 
+def summary_book(rows, header=SUMMARY_HEADER, week=WEEK):
+    """The summary: the capitals come first and carry the same names, the country has no city."""
+    capitals = summary_table([("DISTRITO FEDERAL", "BRASILIA", *SUMMARY_ROWS[1][2:])], week)
+    country = [row[:2] + ["BRASIL"] + row[4:] for row in summary_table(SUMMARY_ROWS[:1], week)]
+    return workbook(lines(capitals, SUMMARY_HEADER, week=week), lines(rows, header, week=week),
+                    lines(country, SUMMARY_HEADER[:2] + ["BRASIL"] + SUMMARY_HEADER[4:], week=week),
+                    titled=("CAPITAIS", "MUNICIPIOS", "BRASIL"))
+
+
+def summary_cases():
+    """Yield name, bytes and the code that holds the summary, or None for the same rows."""
+    base = summary_table()
+    average, minimum = SUMMARY_HEADER.index("PREÇO MÉDIO REVENDA"), SUMMARY_HEADER.index("PREÇO MÍNIMO REVENDA")
+    swap = list(range(len(SUMMARY_HEADER)))
+    swap[average], swap[minimum] = minimum, average
+
+    def named(title, new):
+        return [new if name == title else name for name in SUMMARY_HEADER]
+
+    yield "summary-original.xlsx", summary_book(base), None
+    order = [4, 3, 2, 10, 9, 8, 7, 6, 5, 11, 1, 0]
+    yield "summary-columns-shuffled.xlsx", summary_book(
+        [["livre"] + row for row in moved(base, order)], ["OBSERVAÇÃO"] + moved([SUMMARY_HEADER], order)[0]), None
+    yield "summary-average-minimum-swapped.xlsx", summary_book(moved(base, swap), moved([SUMMARY_HEADER], swap)[0]), None
+    yield "summary-swapped-under-old-names.xlsx", summary_book(moved(base, swap)), "price-order"
+    yield "summary-average-unknown.xlsx", summary_book(base, named("PREÇO MÉDIO REVENDA", "PREÇO MÉDIO COM DESCONTO")), "missing-column"
+    yield "summary-average-twice.xlsx", summary_book(
+        [row + [Number("1.99")] for row in base], SUMMARY_HEADER + ["PREÇO MÉDIO REVENDA"]), "ambiguous-column"
+    yield "summary-city-unknown.xlsx", summary_book(base, named("MUNICÍPIO", "LOCALIDADE")), "missing-column"
+    yield "summary-new-fuel.xlsx", summary_book(
+        base + summary_table([("PARANÁ", "CURITIBA", "HIDROGÊNIO", *SUMMARY_ROWS[0][3:])])), None
+    cents = [row[:7] + [Number(f"{float(v) * 100:g}") for v in row[7:11]] + row[11:] for row in base[:1]]
+    yield "summary-price-in-cents.xlsx", summary_book(cents + base[1:]), "price-range"
+    before = (WEEK[0] - dt.timedelta(7), WEEK[1] - dt.timedelta(7))
+    yield "summary-other-week.xlsx", summary_book(summary_table(week=before), week=before), "other-week"
+
+
+def station_cases():
+    """Yield the station files that the apps judge in another way than the server."""
+    yield "stations-new-fuel.xlsx", workbook(lines(table(ROWS + [("A", "HIDROGÊNIO", LITRE, "6.19", 8)]))), None
+    yield "stations-price-in-cents.xlsx", workbook(lines(
+        changed(table(), "PREÇO DE REVENDA", lambda v: Number("619") if v == "6.19" else v))), "price-range"
+    yield "stations-cnpj-wrong.xlsx", workbook(lines(
+        changed(table(), "CNPJ", lambda v: "11222333000182" if v == STATIONS["B"][0] else v))), "quarantine-share"
+
+
+# Rows kept and set aside, by reason, what the file is then held with, and whether the known fuels keep their size.
+LIMITS = [
+    (100, {}, None),
+    (99, {"unknown-state": 1}, None),
+    (98, {"unknown-state": 2}, "quarantine-share"),
+    (98, {"unknown-state": 1, "cnpj-checksum-invalid": 1}, "quarantine-share"),
+    (99, {"price-order": 1}, None),
+    (98, {"price-order": 2}, "price-order"),
+    (98, {"implausible-price": 2}, "price-range"),
+    (98, {"unit-mismatch": 2}, "unit-mismatch"),
+    (98, {"ambiguous-product": 2}, "ambiguous-product"),
+    (98, {"date-order": 2}, "date-order"),
+    (49, {"outside-window": 51}, "other-week"),
+    (50, {"outside-window": 50}, "quarantine-share"),
+    (90, {"new-fuel": 10}, None),
+    (90, {"new-fuel": 10}, "quarantine-share", False),
+    (99, {"new-fuel": 1}, None, False),
+    (0, {}, "empty"),
+]
+# Rows by fuel in the last stored week and in the file, and whether the fuels keep their size.
+SEVEN = dict.fromkeys(PRODUCTS.values(), 1)
+FUEL_SIZES = [
+    ({"ETHANOL": 200, "CNG": 100}, {"ETHANOL": 160, "CNG": 80}, True),
+    ({"ETHANOL": 200, "CNG": 100}, {"ETHANOL": 159, "CNG": 80}, False),
+    ({"ETHANOL": 200, "CNG": 99}, {"ETHANOL": 200}, True),
+    ({}, SEVEN, True),
+    ({}, {fuel: 1 for fuel in SEVEN if fuel != "CNG"}, False),
+]
+
+
 def day_text(number, form):
     return (dt.date(1899, 12, 30) + dt.timedelta(int(number))).strftime(form)
+
+
+def thousandths(price):
+    whole, _, rest = price.partition(".")
+    return int(whole + rest.ljust(3, "0"))
+
+
+def line(value):
+    return "    " + json.dumps(value, ensure_ascii=False)
+
+
+def listed(title, values):
+    return [f'  "{title}": [', ",\n".join(map(line, values)), "  ]"]
+
+
+def held_files(title, held):
+    return listed(title, [{"file": name, "hold": code} if code else {"file": name} for name, code in held])
+
+
+def document(about, *lists):
+    head = ["{", '  "schema_version": 1,', f'  "about": "{about}",',
+            f'  "week": {{ "first_day": "{WEEK[0]}", "last_day": "{WEEK[1]}" }},']
+    return ("\n".join([*head, ",\n".join("\n".join(part) for part in lists), "}"]) + "\n").encode()
 
 
 def index(held):
     rows = []
     for station, label, unit, price, day in ROWS:
         code, state = CITIES[station]
-        whole, _, rest = price.partition(".")
         rows.append({"cnpj": STATIONS[station][0].zfill(14), "city_code": code, "state": state, "product": PRODUCTS[label],
-                     "unit": UNITS[unit], "price_thousandths": int(whole + rest.ljust(3, "0")), "collected_on": f"2026-06-{day:02}"})
-    def line(value):
-        return "    " + json.dumps(value, ensure_ascii=False)
+                     "unit": UNITS[unit], "price_thousandths": thousandths(price), "collected_on": f"2026-06-{day:02}"})
+    return document("Synthetic files made by scripts/make-anp-source-cases.py. A file without a hold gives exactly these rows,"
+                    " in this order; the others are held with that code of reasons-v1.json.",
+                    held_files("files", held), listed("rows", rows))
 
-    text = "\n".join([
-        "{",
-        '  "schema_version": 1,',
-        '  "about": "Synthetic files made by scripts/make-anp-source-cases.py. A file without a hold gives exactly these rows,'
-        ' in this order; the others are held with that code of reasons-v1.json.",',
-        f'  "week": {{ "first_day": "{WEEK[0]}", "last_day": "{WEEK[1]}" }},',
-        '  "files": [',
-        ",\n".join(line({"file": name, "hold": code} if code else {"file": name}) for name, code in held),
-        "  ],",
-        '  "rows": [',
-        ",\n".join(map(line, rows)),
-        "  ]",
-        "}",
-    ])
-    return (text + "\n").encode()
+
+def app_index(summaries, stations):
+    rows = []
+    for state, city, label, count, unit, average, _, minimum, maximum, _ in SUMMARY_ROWS:
+        rows.append({"state": STATES[state], "city": city, "product": SUMMARY_PRODUCTS.get(label) or PRODUCTS[label],
+                     "unit": SUMMARY_UNITS[unit], "stations": int(count), "average_thousandths": thousandths(average),
+                     "minimum_thousandths": thousandths(minimum), "maximum_thousandths": thousandths(maximum)})
+    limits = []
+    for kept, aside, code, *keep in LIMITS:
+        limits.append({"kept": kept, "set_aside": aside, "fuels_keep_size": keep != [False]} | ({"hold": code} if code else {}))
+    sizes = [{"stored": stored, "file": now, "keep": keep} for stored, now, keep in FUEL_SIZES]
+    return document("What the apps answer besides cases-v1.json, whose files they read as station files with the same result."
+                    " The summary is the sheet MUNICIPIOS, and there the state and the city are needed columns too. A file without"
+                    " a hold gives exactly summary_rows, or the rows of cases-v1.json for a station file. A share of rows is held"
+                    " only above its limit. A new fuel is left out of the count, and its rows are not shown, while fuel_sizes says"
+                    " that the known fuels keep their size; without a stored week every known fuel must be in the file. The code"
+                    " price-order is of the apps: a minimum above the average, or an average above the maximum.",
+                    held_files("summary_files", summaries), held_files("station_files", stations), listed("summary_rows", rows),
+                    listed("limits", limits), listed("fuel_sizes", sizes))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="compare the committed files, and write nothing")
     check = parser.parse_args().check
-    made = list(cases())
-    files = {name: body for name, body, _ in made}
-    files["cases-v1.json"] = index([(name, code) for name, _, code in made])
+    groups = [list(cases()), list(summary_cases()), list(station_cases())]
+    files = {name: body for made in groups for name, body, _ in made}
+    shared_held, summaries, stations = [[(name, code) for name, _, code in made] for made in groups]
+    # A file of the other kind is not a summary either.
+    summaries += [("summary.xlsx", "missing-column"), ("original.xlsx", "missing-column"), ("format-html.bin", "unreadable-format")]
+    files["cases-v1.json"] = index(shared_held)
+    files["app-cases-v1.json"] = app_index(summaries, stations)
     old = {path.name for path in CASES.iterdir()} if CASES.is_dir() else set()
     if check:
         wrong = sorted(old ^ files.keys() | {name for name in old & files.keys() if (CASES / name).read_bytes() != files[name]})

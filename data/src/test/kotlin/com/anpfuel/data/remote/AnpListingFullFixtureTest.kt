@@ -33,8 +33,8 @@ class AnpListingFullFixtureTest {
         val catalog = scraper.parseSurveyWeekCatalogFromHtml(html)
         val latest = catalog.first()
 
-        assertTrue(latest.summaryUrl.contains("resumo_semanal_lpc"))
-        assertTrue(latest.stationUrl.contains("revendas_lpc"))
+        assertTrue(latest.summaryUrl.orEmpty().contains("resumo_semanal_lpc"))
+        assertTrue(latest.stationUrl.orEmpty().contains("revendas_lpc"))
     }
 
     @Test

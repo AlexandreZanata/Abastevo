@@ -30,7 +30,7 @@
   },
   "cnpj": {
     "rule": "numeric + alphanumeric, leading zeroes preserved, invalid quarantined (A06)",
-    "legacy_delta": "Android numeric-only 14-digit normalization stays; P10 adds separate mapping, no letter-to-digit coercion"
+    "legacy_delta": "Both apps keep 14 characters with the letters as they are, no letter-to-digit coercion; the check digits are verified when a survey file is read"
   },
   "search_schema": {
     "fts": "Room FTS4 is the baseline (A01); no FTS replacement during backend work",

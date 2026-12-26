@@ -21,6 +21,10 @@ interface SurveyWeekDao {
     @Query("SELECT COUNT(*) FROM survey_week")
     suspend fun count(): Int
 
+    /** For the averages that come after the stations; the first import keeps its time. */
+    @Query("UPDATE survey_week SET summary_imported_at = :summaryImportedAt WHERE id = :id AND summary_imported_at = 0")
+    suspend fun markSummaryImported(id: String, summaryImportedAt: Long)
+
     @Query("UPDATE survey_week SET station_imported_at = :stationImportedAt WHERE id = :id")
     suspend fun updateStationImportedAt(id: String, stationImportedAt: Long)
 

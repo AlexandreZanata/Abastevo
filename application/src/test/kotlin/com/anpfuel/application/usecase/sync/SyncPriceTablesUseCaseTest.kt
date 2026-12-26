@@ -24,9 +24,11 @@ import com.anpfuel.domain.state.SyncJobState
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -183,6 +185,97 @@ class SyncPriceTablesUseCaseTest {
         coVerify(exactly = 0) { priceTableSyncGateway.importStationDetail(any()) }
         coVerify(exactly = 0) { priceTableRepository.importAveragePrices(any()) }
         coVerify(exactly = 0) { priceTableRepository.importStationPrices(any()) }
+    }
+
+    @Test
+    fun aWeekWithOneListedFileIsStored() = runTest {
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg() }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+
+        for (only in latestWeekTables()) {
+            coEvery { priceTableSyncGateway.discoverPriceTables() } returns listOf(only)
+            val result = useCase.invoke(SyncRequestSource.MANUAL)
+
+            assertEquals(SyncJobOutcome.SUCCESS, result.outcome, only.tableType.name)
+            assertEquals(1, result.events.filterIsInstance<PriceTableImported>().size)
+        }
+    }
+
+    @Test
+    fun oneFileThatFailsDoesNotHoldTheOther() = runTest {
+        val (summary, stations) = latestWeekTables()
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableSyncGateway.discoverPriceTables() } returns listOf(summary, stations)
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+
+        // The averages cannot be read.
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg() }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IllegalStateException("price-order")
+        val refused = useCase.invoke(SyncRequestSource.MANUAL)
+        assertEquals(SyncJobOutcome.PARTIAL, refused.outcome)
+        assertEquals(AppError.SyncParseError, refused.error)
+
+        // The averages cannot be downloaded.
+        coEvery { priceTableSyncGateway.downloadPriceTable(summary) } throws IOException("HTTP 404")
+        val missing = useCase.invoke(SyncRequestSource.MANUAL)
+        assertEquals(SyncJobOutcome.PARTIAL, missing.outcome)
+        assertEquals(AppError.SyncNetworkError, missing.error)
+
+        coVerify(exactly = 2) { priceTableSyncGateway.importStationDetail(any()) }
+        assertEquals(SyncJobState.IDLE, syncState)
+    }
+
+    @Test
+    fun aFileIsRememberedOnlyWhenItWasStoredOrRefused() = runTest {
+        val remembered = mutableListOf<PriceTableType>()
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableRepository.saveDiscoveredPriceTable(any()) } answers {
+            remembered += firstArg<PriceTable>().tableType
+        }
+        coEvery { priceTableSyncGateway.discoverPriceTables() } returns latestWeekTables()
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg<PriceTable>().copy(checksum = "sha") }
+
+        // The phone had no space, and then the app was closed: neither file was judged.
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IOException("disk full")
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws CancellationException("closed")
+        val closed = runCatching { useCase.invoke(SyncRequestSource.SCHEDULED) }
+        assertInstanceOf(CancellationException::class.java, closed.exceptionOrNull())
+        assertEquals(emptyList<PriceTableType>(), remembered)
+
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IllegalStateException("missing-column")
+        assertEquals(SyncJobOutcome.PARTIAL, useCase.invoke(SyncRequestSource.SCHEDULED).outcome)
+        assertEquals(PriceTableType.entries.toList(), remembered)
+    }
+
+    @Test
+    fun theNewestAveragesAndTheNewestStationsMayBeOfTwoWeeks() = runTest {
+        val older = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
+        val olderTables = PriceTableType.entries.associateWith {
+            PriceTable.create(older, it, "https://example.com/older-${it.name}.xlsx")
+        }
+        val (summary, stations) = latestWeekTables()
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(any()) } returns null
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg() }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+
+        for (alone in listOf(summary, stations)) {
+            val other = PriceTableType.entries.single { it != alone.tableType }
+            coEvery { priceTableSyncGateway.discoverPriceTables() } returns olderTables.values + alone
+
+            assertEquals(SyncJobOutcome.SUCCESS, useCase.invoke(SyncRequestSource.MANUAL).outcome, alone.tableType.name)
+            coVerify(exactly = 1) { priceTableSyncGateway.downloadPriceTable(alone) }
+            coVerify(exactly = 1) { priceTableSyncGateway.downloadPriceTable(olderTables.getValue(other)) }
+            coVerify(exactly = 0) { priceTableSyncGateway.downloadPriceTable(olderTables.getValue(alone.tableType)) }
+            clearMocks(priceTableSyncGateway, answers = false)
+        }
     }
 
     @Test

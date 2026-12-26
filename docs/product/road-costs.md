@@ -33,6 +33,9 @@ served by the API. Sources and rights are in the
 - Tolls marked inactive or carrying an inactivation date are excluded, and so
   are ferries, town entry fees, points outside Brazil and booths with neither
   operator nor price (private gates).
+- A list without a single usable toll is a failure of the source. The apps
+  refuse it and keep the last good list, or the one shipped with them; the list
+  of operators is renewed all the same.
 
 ## B-BR-ROAD-02 Toll price and its status
 
@@ -154,6 +157,10 @@ it lasts.
 Cost per kWh = (TUSD + TE + flag surcharge) of the distributor the person
 picks, before taxes. The screen says "referência sem impostos; confira sua
 conta" and lets the person type the value on the bill, which wins.
+
+From the fifth day of a month on, the flag of an earlier month is late. The
+value stays, and the apps say that the flag is of a past month and that the one
+of this month may change the price.
 
 ## B-BR-ROAD-11 Motor oil quality
 

@@ -70,6 +70,19 @@ class FirstSurveyDownloadTest {
     }
 
     @Test
+    fun theFirstSurveyIsTheNewestOneWithAverages() = runTest {
+        onImport(older, LATEST) { completed }
+        val download = download()
+        val stationsOnly = latest.copy(summaryUrl = null)
+        coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Success(listOf(stationsOnly, older))
+        download.start()
+
+        assertEquals(FirstSurveyPhase.READY, download.awaitSettled().phase)
+        assertEquals(older, download.state.value.selected)
+        assertEquals(listOf(older), download.state.value.catalog)
+    }
+
+    @Test
     fun withAutomaticUpdatesOffNothingDownloadsBeforeAWeekIsChosen() = runTest {
         onImport(older, SPECIFIC) { completed }
         val download = download(automatic = false)
@@ -149,6 +162,16 @@ class FirstSurveyDownloadTest {
         val download = download()
         download.start()
         assertEquals(FirstSurveyPhase.FAILED, download.awaitSettled().phase)
+    }
+
+    @Test
+    fun averagesThatCannotBeReadAreNotAConnectionProblem() = runTest {
+        val onlyStations = SyncPriceTablesResult(outcome = SyncJobOutcome.PARTIAL, error = AppError.SyncParseError)
+        onImport(latest, LATEST) { OnboardingSelectWeekAndSyncResult.Completed(onlyStations, CompleteOnboardingResult.NotReady) }
+        val download = download()
+        download.start()
+        assertEquals(FirstSurveyPhase.FAILED, download.awaitSettled().phase)
+        assertEquals(AppError.SyncParseError, download.state.value.error)
     }
 
     @Test

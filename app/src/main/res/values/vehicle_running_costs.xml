@@ -67,6 +67,7 @@
     <string name="home_charging_from_bill">Price from your bill.</string>
     <string name="home_charging_reference">Reference without taxes; check your bill.</string>
     <string name="home_charging_tariff">ANEEL tariff (TUSD + TE) with the %1$s flag of %2$s (%3$s per kWh).</string>
+    <string name="home_charging_old_flag">This flag is from a month that has passed. This month\'s may be another one and change the price.</string>
     <string name="home_charging_validity">valid from %1$s to %2$s</string>
     <string name="home_charging_expired">This tariff has expired. The current price may differ.</string>
     <string name="home_charging_full">Full battery (%1$s kWh)</string>

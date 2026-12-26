@@ -8,6 +8,8 @@ internal class InMemoryPriceTableMetadataStore : PriceTableMetadataStore {
 
     override suspend fun findByUrl(sourceUrl: String): PriceTable? = entries[sourceUrl]
 
+    override suspend fun findAll(): List<PriceTable> = entries.values.toList()
+
     override suspend fun save(priceTable: PriceTable) {
         entries[priceTable.sourceUrl] = priceTable
     }

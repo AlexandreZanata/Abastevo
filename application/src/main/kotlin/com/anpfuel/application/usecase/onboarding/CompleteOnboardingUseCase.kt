@@ -20,6 +20,9 @@ class CompleteOnboardingUseCase(
     private val priceTableRepository: PriceTableRepository,
 ) {
 
+    /** True until the first week is on the phone. */
+    suspend fun isPending(): Boolean = !userPreferencesRepository.getPreferences().onboardingCompleted
+
     suspend fun completeAfterSync(
         syncResult: SyncPriceTablesResult,
         selectedWeek: SurveyWeek? = null,

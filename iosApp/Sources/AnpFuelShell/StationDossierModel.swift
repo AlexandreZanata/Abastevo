@@ -105,7 +105,7 @@ final class StationDossierModel: ObservableObject {
                 )
             }
         }
-        guard let week = host.anpSurvey.displayWeek else { return nil }
+        guard let week = host.anpSurvey.stationWeek else { return nil }
         let rows = host.anpSurvey.stationWeekPrices(cnpj: station.cnpj)
         return rows.isEmpty ? nil : OfficialPriceRead(prices: AnpOfficialRules.officialPrices(rows, week: week), source: .anpDownload(week))
     }

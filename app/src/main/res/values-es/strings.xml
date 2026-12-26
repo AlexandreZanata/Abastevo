@@ -315,6 +315,8 @@
     <string name="week_picker_weekly_summary_line">Precios promedio semanales: Brasil, regiones, estados y municipios</string>
     <string name="week_picker_station_detail_line">Precios por estación minorista (combustibles automotrices y GLP P13)</string>
     <string name="week_picker_updated_at">Actualizado %1$s</string>
+    <string name="week_picker_only_averages">Por ahora, solo el promedio de la ciudad</string>
+    <string name="week_picker_only_stations">Por ahora, solo los precios por estación</string>
     <string name="week_picker_operational_note">Nota: %1$s</string>
     <string name="week_picker_operational_note_banner">Nota operativa</string>
     <string name="week_picker_operational_note_expand">Expandir nota operativa</string>
@@ -349,6 +351,13 @@
     <string name="sync_failed">Error de sincronización</string>
     <string name="info_sync_up_to_date">Ya está actualizado.</string>
     <string name="home_stale_verified">Verificado %1$s — ANP aún no publicó semana nueva. Mostrando %2$s (última disponible).</string>
+    <string name="home_newer_week_unreadable">No pudimos abrir los precios de la semana %1$s. Estos son de la semana %2$s, los últimos que tenemos.</string>
+    <string name="home_newer_week_only_stations">De la semana %1$s, por ahora solo tenemos los precios por estación. El promedio de la ciudad es de la semana %2$s.</string>
+    <string name="home_newer_week_from_server">No pudimos abrir los promedios de la ANP de la semana %1$s. Abajo están los que Abastevo calculó con los precios por estación de esa semana y los últimos de la ANP, de la semana %2$s.</string>
+    <string name="home_averages_week">Semana %1$s</string>
+    <string name="home_averages_by_server">Promedio calculado por Abastevo con los precios por estación de la ANP</string>
+    <string name="home_averages_by_anp">Promedio publicado por la ANP</string>
+    <string name="home_source_server">Abastevo</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">No se pudo acceder a la ANP. Compruebe su conexión e inténtelo de nuevo.</string>
@@ -385,6 +394,7 @@
     <string name="stations_sort_by_price">Ordenado por precio (menor primero)</string>
     <string name="stations_tap_to_navigate_hint">Toque una estación: detalles, precios y rutas.</string>
     <string name="stations_download_prompt">Los precios por estación aún no están en este dispositivo. Descargue el archivo de estaciones de la ANP de esta semana para comparar precios por estación.</string>
+    <string name="stations_awaited_week">Los precios por estación de la semana %1$s aún no llegaron. Estos son de la semana %2$s.</string>
     <string name="stations_download_action">Descargar precios por estación</string>
     <string name="stations_empty">Ninguna estación reportó este combustible en la ciudad seleccionada esta semana.</string>
     <string name="stations_brand_label">Marca: %1$s</string>

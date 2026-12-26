@@ -322,7 +322,9 @@ private struct SurveySettingsSections<Middle: View>: View {
                 var settings = next.surveyPreferences
                 settings[keyPath: key] = value
                 next.anpPreferences = settings
+                let stations = app.snapshot.surveyPreferences.syncStations
                 failed = !app.saveSelection(next)
+                if app.snapshot.surveyPreferences.syncStations != stations { app.anpSurvey.reloadLocal() }
             }
         )
     }

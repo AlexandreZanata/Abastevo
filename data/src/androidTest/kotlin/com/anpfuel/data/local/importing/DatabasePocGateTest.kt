@@ -87,12 +87,13 @@ class DatabasePocGateTest {
     }
 
     private suspend fun importFullWeekSamples() {
-        val summaryResult = importer.importWeeklySummary(
+        importer.importWeeklySummary(
             ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+            ImportTestAssets.sampleWeek,
         )
         importer.importStationDetail(
             file = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.STATION_SAMPLE),
-            surveyWeekId = summaryResult.surveyWeekId,
+            surveyWeek = ImportTestAssets.sampleWeek,
         )
     }
 

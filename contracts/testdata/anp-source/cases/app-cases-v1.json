@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "about": "What the apps answer besides cases-v1.json, whose files they read as station files with the same result. The summary is the sheet MUNICIPIOS, and there the state and the city are needed columns too. A file without a hold gives exactly summary_rows, or the rows of cases-v1.json for a station file. A share of rows is held only above its limit. A new fuel is left out of the count, and its rows are not shown, while fuel_sizes says that the known fuels keep their size; without a stored week every known fuel must be in the file. The code price-order is of the apps: a minimum above the average, or an average above the maximum.",
+  "week": { "first_day": "2026-06-07", "last_day": "2026-06-13" },
+  "summary_files": [
+    {"file": "summary-original.xlsx"},
+    {"file": "summary-columns-shuffled.xlsx"},
+    {"file": "summary-average-minimum-swapped.xlsx"},
+    {"file": "summary-swapped-under-old-names.xlsx", "hold": "price-order"},
+    {"file": "summary-average-unknown.xlsx", "hold": "missing-column"},
+    {"file": "summary-average-twice.xlsx", "hold": "ambiguous-column"},
+    {"file": "summary-city-unknown.xlsx", "hold": "missing-column"},
+    {"file": "summary-new-fuel.xlsx"},
+    {"file": "summary-price-in-cents.xlsx", "hold": "price-range"},
+    {"file": "summary-other-week.xlsx", "hold": "other-week"},
+    {"file": "summary.xlsx", "hold": "missing-column"},
+    {"file": "original.xlsx", "hold": "missing-column"},
+    {"file": "format-html.bin", "hold": "unreadable-format"}
+  ],
+  "station_files": [
+    {"file": "stations-new-fuel.xlsx"},
+    {"file": "stations-price-in-cents.xlsx", "hold": "price-range"},
+    {"file": "stations-cnpj-wrong.xlsx", "hold": "quarantine-share"}
+  ],
+  "summary_rows": [
+    {"state": "PR", "city": "CURITIBA", "product": "ETHANOL", "unit": "L", "stations": 12, "average_thousandths": 4350, "minimum_thousandths": 4190, "maximum_thousandths": 4590},
+    {"state": "PR", "city": "CURITIBA", "product": "GASOLINE_REGULAR", "unit": "L", "stations": 14, "average_thousandths": 6210, "minimum_thousandths": 5990, "maximum_thousandths": 6490},
+    {"state": "PR", "city": "CURITIBA", "product": "DIESEL_S500", "unit": "L", "stations": 8, "average_thousandths": 5900, "minimum_thousandths": 5800, "maximum_thousandths": 6000},
+    {"state": "SP", "city": "SÃO PAULO", "product": "GASOLINE_ADDITIVED", "unit": "L", "stations": 20, "average_thousandths": 6550, "minimum_thousandths": 6290, "maximum_thousandths": 6990},
+    {"state": "SP", "city": "SÃO PAULO", "product": "DIESEL_S10", "unit": "L", "stations": 18, "average_thousandths": 6110, "minimum_thousandths": 5890, "maximum_thousandths": 6450},
+    {"state": "SP", "city": "SÃO PAULO", "product": "CNG", "unit": "M3", "stations": 6, "average_thousandths": 4810, "minimum_thousandths": 4590, "maximum_thousandths": 4990},
+    {"state": "MT", "city": "CUIABÁ", "product": "LPG_P13", "unit": "KG_13", "stations": 9, "average_thousandths": 112400, "minimum_thousandths": 105000, "maximum_thousandths": 119900}
+  ],
+  "limits": [
+    {"kept": 100, "set_aside": {}, "fuels_keep_size": true},
+    {"kept": 99, "set_aside": {"unknown-state": 1}, "fuels_keep_size": true},
+    {"kept": 98, "set_aside": {"unknown-state": 2}, "fuels_keep_size": true, "hold": "quarantine-share"},
+    {"kept": 98, "set_aside": {"unknown-state": 1, "cnpj-checksum-invalid": 1}, "fuels_keep_size": true, "hold": "quarantine-share"},
+    {"kept": 99, "set_aside": {"price-order": 1}, "fuels_keep_size": true},
+    {"kept": 98, "set_aside": {"price-order": 2}, "fuels_keep_size": true, "hold": "price-order"},
+    {"kept": 98, "set_aside": {"implausible-price": 2}, "fuels_keep_size": true, "hold": "price-range"},
+    {"kept": 98, "set_aside": {"unit-mismatch": 2}, "fuels_keep_size": true, "hold": "unit-mismatch"},
+    {"kept": 98, "set_aside": {"ambiguous-product": 2}, "fuels_keep_size": true, "hold": "ambiguous-product"},
+    {"kept": 98, "set_aside": {"date-order": 2}, "fuels_keep_size": true, "hold": "date-order"},
+    {"kept": 49, "set_aside": {"outside-window": 51}, "fuels_keep_size": true, "hold": "other-week"},
+    {"kept": 50, "set_aside": {"outside-window": 50}, "fuels_keep_size": true, "hold": "quarantine-share"},
+    {"kept": 90, "set_aside": {"new-fuel": 10}, "fuels_keep_size": true},
+    {"kept": 90, "set_aside": {"new-fuel": 10}, "fuels_keep_size": false, "hold": "quarantine-share"},
+    {"kept": 99, "set_aside": {"new-fuel": 1}, "fuels_keep_size": false},
+    {"kept": 0, "set_aside": {}, "fuels_keep_size": true, "hold": "empty"}
+  ],
+  "fuel_sizes": [
+    {"stored": {"ETHANOL": 200, "CNG": 100}, "file": {"ETHANOL": 160, "CNG": 80}, "keep": true},
+    {"stored": {"ETHANOL": 200, "CNG": 100}, "file": {"ETHANOL": 159, "CNG": 80}, "keep": false},
+    {"stored": {"ETHANOL": 200, "CNG": 99}, "file": {"ETHANOL": 200}, "keep": true},
+    {"stored": {}, "file": {"GASOLINE_REGULAR": 1, "ETHANOL": 1, "DIESEL_S500": 1, "GASOLINE_ADDITIVED": 1, "DIESEL_S10": 1, "CNG": 1, "LPG_P13": 1}, "keep": true},
+    {"stored": {}, "file": {"GASOLINE_REGULAR": 1, "ETHANOL": 1, "DIESEL_S500": 1, "GASOLINE_ADDITIVED": 1, "DIESEL_S10": 1, "LPG_P13": 1}, "keep": false}
+  ]
+}

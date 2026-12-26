@@ -15,6 +15,7 @@ import com.anpfuel.application.usecase.alert.EvaluatePriceDropAlertsUseCase
 import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.model.PriceDropAlertNotification
 import com.anpfuel.domain.model.PriceSurvey
+import com.anpfuel.domain.model.PriceTable
 import com.anpfuel.domain.model.RetailStation
 import com.anpfuel.domain.model.StationPrice
 import com.anpfuel.domain.model.UserPreferences
@@ -230,6 +231,7 @@ class PriceDropEvaluationWorkerTest {
     ) : PriceTableRepository {
         override suspend fun getImportedPriceSurveys(): List<PriceSurvey> = surveys
         override suspend fun findPriceTableByUrl(sourceUrl: String) = null
+        override suspend fun getDownloadedPriceTables(): List<PriceTable> = emptyList()
         override suspend fun savePriceSurvey(priceSurvey: PriceSurvey) = Unit
         override suspend fun saveDiscoveredPriceTable(priceTable: com.anpfuel.domain.model.PriceTable) =
             Unit

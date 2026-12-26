@@ -7,17 +7,17 @@ no redirect, after the file names had changed from ISO dates
 (`revendas_lpc_2026-10-04_2026-10-10.xlsx`) to underscore dates
 (`revendas_lpc_2026_10_11-2026_10_17.xlsx`); by 2026-12-07 ANP moved the
 survey back to `.../precos/` and `.../arquivos-precos/` began answering 404.
-Whenever the root drifts without a contract update, the Android app can no
-longer list weeks, and the worker's discovery job stops finding new weeks. A
-new file name alone stops only the app: the worker follows the links of the
-page ([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)).
+Whenever the root drifts without a contract update, the apps can no longer list
+weeks, and the worker's discovery job stops finding new weeks. A new file name
+alone stops only the older apps: the worker and the apps of this repository
+follow the links of the page ([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)).
 
 ## What guards it
 
 | Layer | Where | Signal |
 |-------|-------|--------|
 | Shared contract | [`contracts/testdata/anp-source/source-v1.json`](../../contracts/testdata/anp-source/source-v1.json) | One place for host, root, listing URL, files base, retired roots and observed file names. |
-| App contract test | `data/.../AnpSourceContractTest.kt` | `AnpEndpoints` and `AnpPriceTableUrlParser` must match the contract. |
+| App contract tests | `data/.../AnpSourceContractTest.kt`, `iosApp/.../AnpSurveyListingTests.swift` | The addresses and file names compiled into each app must match the contract. |
 | Worker contract test | `backend/.../official/adapters/jobs/source_contract_test.go` | `source.ANP*`, the allowlist and the discovery file names must match. |
 | Daily canary | [`.github/workflows/anp-source-canary.yml`](../../.github/workflows/anp-source-canary.yml), `scripts/anp-source-canary.py` | Opens (or updates) one `ANP source drift` issue and closes it when the source matches again. |
 | Worker drift error | `anp-discovery` (`ErrSourceDrift`) | The job fails with a [code](#codes), retries and goes dead, which raises `jobs_dead`; the scheduled evaluator pushes it to the operator ([monitoring](monitoring.md)). |
@@ -105,8 +105,9 @@ Acknowledge the dead job once the cause is known.
 page. It is not a problem while the week is found.
 
 `official.known-second-address` says that the page is gone and the run read the
-one below `second_root` of the contract. The server goes on alone, but the
-installed apps find no new week: follow [When it fires](#when-it-fires) at once.
+one below `second_root` of the contract. The server and the newest apps go
+on alone, but the [older ones](#what-the-installed-apps-do) find no new week:
+follow [When it fires](#when-it-fires) at once.
 
 ### Fuel quality, fines and enforcement
 
@@ -208,26 +209,32 @@ VALUES (gen_random_uuid(), 'anp-import',
 ## What the installed apps do
 
 The apps read both workbooks from ANP, with the address and the layout compiled
-in, so only a new version changes a line of this table. It was checked in the code
-of 2026-12-25 and is true for Android 3.1.52 and later, and for the iPhone app,
-which is not on the App Store yet. Android 3.1.49 to 3.1.51 read only the second
-root, so they find no new week while ANP uses the first. Prices that come from the
-server, such as the ranking and the price radar, follow the server column.
+in, so only a new version changes a line of this table. "Android now" is the code
+of this repository, and "Android before" is every version from 3.1.52 to 3.1.104.
+Android 3.1.49 to 3.1.51 read only the second root, so they find no new week while
+ANP uses the first. The iPhone app is not on the App Store yet. Prices that come
+from the server, such as the ranking and the price radar, follow the server column.
 
-| ANP changes | Server | Android | iPhone |
-|-------------|--------|---------|--------|
-| Address of the page | Uses the second root; another one is held | No new week | No new week |
-| Name of a file under its week | Follows the link | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | Needs the usual link text, or a name of before October 2026 |
-| Only one of the two files is there | Needs only the station file | The week does not appear | The week does not appear |
-| Order of the columns, or a column in the middle | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
-| Header on another row | Same prices | Lower: refuses the station file. Higher: loses rows | Lower: same prices. Higher: loses rows |
-| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Refuses the whole week | Leaves the rows out and counts them |
-| Another unit | Held | Shows the number as it is | Shows the number as it is |
-| File of another week | Held | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
-| A file that is cut, or prices in cents | Held | Shown | Shown |
-| A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file |
+| ANP changes | Server | Android now | Android before | iPhone |
+|-------------|--------|-------------|----------------|--------|
+| Address of the page | Uses the second root; another one is held | Uses the second root; another one: no new week | No new week | Uses the second root; another one: no new week |
+| Name of a file under its week | Follows the link | Follows the link when its text or name says which file it is | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | Follows the link when its text or name says which file it is |
+| Only one of the two files is there | Needs only the station file | Shows what the file has, and says what is missing | The week does not appear | Shows what the file has, and says what is missing |
+| Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Same prices |
+| A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Refused |
+| Header on another row | Same prices | Same prices | Lower: refuses the station file. Higher: loses rows | Same prices |
+| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Leaves a new fuel out, without a message; known spellings enter | Refuses the whole week | Leaves a new fuel out, without a message; known spellings enter |
+| Another unit | Held | Refused | Shows the number as it is | Refused |
+| File of another week | Held | Refused | Summary: stored under its own week. Stations: stored under the week asked for | Refused |
+| Prices in cents | Held | Refused | Shown | Refused |
+| Averages under the name of the minimum | Does not read the averages of the file | Refused | Shown | Refused |
+| A file that is cut | Held | Shows the rows that came | Shows the rows that came | Shows the rows that came |
+| A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file | Keeps the first file |
 
 In every refused case the last imported week stays on the phone with its dates.
+When the server published the refused week, the home screen of the apps of this
+repository also shows the averages that the server works out for it
+(B-BR-APP-SURVEY-07).
 When the server holds a week and the apps show it, tell people with a post or a
 release; nothing can be sent to the installed versions.
 
@@ -245,10 +252,11 @@ release; nothing can be sent to the installed versions.
    - `(cd backend && go test -count=1 ./internal/modules/official/...)`
    - `python3 scripts/tests/test-anp-source-canary.py`
 
-   Change `AnpEndpoints`, `AnpPriceTableUrlParser`, `source.ANP*` or
-   `weekFileNames` until they pass. Also fix the public links (strings
-   `anp_official_url`, docs, landing guides) with a repository-wide search for
-   the old root.
+   The `iOS` workflow runs `AnpSurveyListingTests`. Change `AnpEndpoints` and
+   `AnpPriceTableUrlParser` of Android, `AnpEndpoints` and `AnpPriceTableUrl` of
+   the iPhone app, `source.ANP*` or `weekFileNames` until they pass. Also fix the
+   public links (strings `anp_official_url`, docs, landing guides) with a
+   repository-wide search for the old root.
 4. Ship one PR. The deploy agent rolls out the worker. Installed apps keep the
    compiled endpoints, so publish a Play release too.
 5. Catch up on missed weeks. The next daily run (00:00 UTC) looks for every

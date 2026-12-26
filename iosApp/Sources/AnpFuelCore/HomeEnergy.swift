@@ -52,12 +52,19 @@ public enum HomeEnergyPrice: Equatable, Sendable {
 /// B-BR-ROAD-10: the cost of charging at home, from the bill or from the distributor the person picked.
 public enum HomeChargingRule {
     static let billRange = 1...100_000
+    private static let flagGraceDays = 4
 
     /// The typed value wins. Nil when the person chose nothing or the distributor is not in the table.
     public static func price(_ choice: HomeEnergyChoice, reference: HomeEnergyReference?) -> HomeEnergyPrice? {
         if let bill = choice.billE4 { return .bill(e4: bill) }
         guard let reference, let picked = reference.distributors.first(where: { $0.id == choice.distributorId }) else { return nil }
         return .reference(e4: picked.kwhE4 + reference.flag.surchargeE4, distributor: picked, flag: reference.flag)
+    }
+
+    /// ANEEL names the flag of a month before it starts; from the fifth day on, the one of an earlier month is late.
+    public static func isLate(_ flag: EnergyFlag, today: String) -> Bool {
+        guard let day = AnpCalendar.parseIsoDay(today) else { return false }
+        return flag.month < String(AnpCalendar.isoDay(day.addingTimeInterval(TimeInterval(-flagGraceDays * 86_400))).prefix(7))
     }
 
     /// Wh x e4 / 1,000 (kWh) / 100 (centavos), half up. Nil for an energy or a price that cannot be charged.

@@ -27,7 +27,7 @@ private struct ExploreHome: View {
     private var communitySelected: Bool { viewModel.exploreShowsCommunity }
 
     private var needsSetup: Bool {
-        !communitySelected && (anp.manifests.isEmpty || viewModel.selectedMunicipality == nil)
+        !communitySelected && (anp.displayWeek == nil || viewModel.selectedMunicipality == nil)
     }
 
     private var hasVehicle: Bool {
@@ -39,9 +39,14 @@ private struct ExploreHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     // Without a survey the content itself says what is happening.
-                    if !communitySelected, anp.hasHomeStatus, !anp.manifests.isEmpty { AnpSyncStatusView(anp: anp) }
-                    if !connection.isOnline, communitySelected || !anp.manifests.isEmpty {
+                    if !communitySelected, anp.hasHomeStatus, anp.displayWeek != nil {
+                        AnpSyncStatusView(anp: anp, saysNewerWeek: anp.newerWeek != nil)
+                    }
+                    if !connection.isOnline, communitySelected || anp.displayWeek != nil {
                         StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+                    }
+                    if !communitySelected, let newer = anp.newerWeek, let shown = anp.displayWeek {
+                        SurveyWeekNotice(text: SurveyWeekNotice.text(newer, shown: shown, fromServer: !anp.serverAverages.isEmpty))
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         if hasVehicle || !needsSetup { highlights }
@@ -69,7 +74,10 @@ private struct ExploreHome: View {
                 if communitySelected { retrySummary &+= 1 }
                 else { await anp.manualSync() }
             }
-            .onAppear { connection.start() }
+            .onAppear {
+                connection.start()
+                anp.askServerForAverages()
+            }
             .onDisappear { connection.stop() }
         }
     }
@@ -162,18 +170,34 @@ private struct ExploreHome: View {
     }
 
     @ViewBuilder
-    private var priceCards: some View {
-        ForEach(anp.cityAverages, id: \.product) { average in
-            AnpReferencePriceCard(average: average, metric: metric) {
+    private func priceCards(_ averages: [AnpMunicipalityAverage], source: String) -> some View {
+        let cards = ForEach(averages, id: \.product) { average in
+            AnpReferencePriceCard(average: average, metric: metric, source: source) {
                 viewModel.selectFuel(average.product)
                 viewModel.activeSheet = .stations
             }
         }
+        if wide {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 12) { cards }
+        } else {
+            cards
+        }
+    }
+
+    /// The averages of the server for a newer week, above the last good ones of ANP and never mixed with them.
+    @ViewBuilder
+    private var averages: some View {
+        if let newer = anp.newerWeek, let shown = anp.displayWeek, !anp.serverAverages.isEmpty {
+            AveragesHeading(week: newer.week, source: String(localized: "android.home_averages_by_server"))
+            priceCards(anp.serverAverages, source: String(localized: "android.home_source_server"))
+            AveragesHeading(week: shown, source: String(localized: "android.home_averages_by_anp"))
+        }
+        priceCards(anp.cityAverages, source: String(localized: "android.home_source_anp"))
     }
 
     @ViewBuilder
     private var officialPrices: some View {
-        if anp.manifests.isEmpty {
+        if anp.displayWeek == nil {
             FirstSurveyCard(anp: anp) { viewModel.activeSheet = .weekPicker }
         } else if viewModel.selectedMunicipality == nil {
             EmptyStateCard(
@@ -191,13 +215,7 @@ private struct ExploreHome: View {
                 .font(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
             metricFilter
-            if wide {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 12) {
-                    priceCards
-                }
-            } else {
-                priceCards
-            }
+            averages
             Button { viewModel.selectTab(.map) } label: {
                 HStack(spacing: 8) {
                     AbIcon("map", size: 20)

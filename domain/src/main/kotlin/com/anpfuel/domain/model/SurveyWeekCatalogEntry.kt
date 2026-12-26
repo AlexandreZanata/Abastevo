@@ -5,19 +5,20 @@ import com.anpfuel.domain.valueobject.SurveyWeek
 import java.time.LocalDate
 
 /**
- * Metadata for one ANP listing week block (summary + station URLs).
- * Populated by listing scraper enrichment (Phase 12.2).
+ * One week of the ANP page. The averages (summary) and the stations are two files, and ANP may publish one before
+ * the other, so a week needs only one of them (B-BR-APP-SURVEY-04).
  */
 data class SurveyWeekCatalogEntry(
     val surveyWeek: SurveyWeek,
-    val summaryUrl: String,
-    val stationUrl: String,
+    val summaryUrl: String?,
+    val stationUrl: String?,
     val publishedAt: LocalDate? = null,
     val operationalNote: String? = null,
 ) {
     init {
-        require(summaryUrl.isNotBlank()) { "summaryUrl must not be blank" }
-        require(stationUrl.isNotBlank()) { "stationUrl must not be blank" }
+        require(summaryUrl != null || stationUrl != null) { "a week needs at least one file" }
+        require(summaryUrl == null || summaryUrl.isNotBlank()) { "summaryUrl must not be blank" }
+        require(stationUrl == null || stationUrl.isNotBlank()) { "stationUrl must not be blank" }
         operationalNote?.let { note ->
             if (note.isBlank()) {
                 throw DomainException("operationalNote must not be blank when provided")
@@ -28,8 +29,8 @@ data class SurveyWeekCatalogEntry(
     companion object {
         fun create(
             surveyWeek: SurveyWeek,
-            summaryUrl: String,
-            stationUrl: String,
+            summaryUrl: String?,
+            stationUrl: String?,
             publishedAt: LocalDate? = null,
             operationalNote: String? = null,
         ): SurveyWeekCatalogEntry = SurveyWeekCatalogEntry(

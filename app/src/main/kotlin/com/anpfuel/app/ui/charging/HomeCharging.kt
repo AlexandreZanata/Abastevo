@@ -307,6 +307,8 @@ private fun ReferenceDetail(price: HomeEnergyPrice.Reference, locale: Locale) {
         style = MaterialTheme.typography.bodySmall,
         color = muted,
     )
+    val late = remember(price.flag) { HomeChargingRule.isLate(price.flag, LocalDate.now()) }
+    if (late) Text(stringResource(R.string.home_charging_old_flag), style = MaterialTheme.typography.bodyMedium)
     val from = price.distributor.validFrom?.let { formatIsoDay(it, locale) }
     val to = price.distributor.validTo?.let { formatIsoDay(it, locale) }
     val validity = if (from != null && to != null) stringResource(R.string.home_charging_validity, from, to) else null

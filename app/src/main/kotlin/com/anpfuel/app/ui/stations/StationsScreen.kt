@@ -63,6 +63,8 @@ import com.anpfuel.app.ui.components.StationPriceRow
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.weekpicker.SurveyWeekChipAction
+import com.anpfuel.app.ui.weekpicker.SurveyWeekNotice
+import com.anpfuel.app.ui.weekpicker.surveyWeekLabel
 import com.anpfuel.app.ui.model.StationPriceUiModel
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.valueobject.BrazilianState
@@ -189,7 +191,9 @@ internal fun StationsContent(
     onLoadMoreServerStations: () -> Unit = {},
     onLoadMoreAnpStations: () -> Unit = {},
     modifier: Modifier = Modifier,
-    weekPickerAction: @Composable () -> Unit = { SurveyWeekChipAction(onWeekChanged = onWeekChanged) },
+    weekPickerAction: @Composable () -> Unit = {
+        SurveyWeekChipAction(onWeekChanged = onWeekChanged, shownWeek = uiState.surveyWeek)
+    },
 ) {
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
@@ -225,6 +229,18 @@ internal fun StationsContent(
             if (uiState.isOffline) {
                 item(key = StationsListKeys.OFFLINE_BANNER) {
                     OfflineBanner()
+                }
+            }
+
+            if (uiState.awaitedWeek != null && uiState.surveyWeek != null) {
+                item(key = StationsListKeys.AWAITED_WEEK) {
+                    SurveyWeekNotice(
+                        text = stringResource(
+                            R.string.stations_awaited_week,
+                            surveyWeekLabel(uiState.awaitedWeek),
+                            surveyWeekLabel(uiState.surveyWeek),
+                        ),
+                    )
                 }
             }
 
@@ -550,6 +566,7 @@ internal fun StationsContent(
  */
 internal object StationsListKeys {
     const val OFFLINE_BANNER = "offline"
+    const val AWAITED_WEEK = "awaited-week"
     const val FUEL_LABEL = "fuel-label"
     const val FUEL_SELECTOR = "fuel-selector"
     const val SEARCH = "search"

@@ -960,8 +960,8 @@ private fun MapDestination(
         mapContent = {},
         onBottomOverlayInsetChanged = onBottomOverlayInsetChanged,
             onOpenCity = { navController.navigate(Routes.MAP_CITY) },
-            periodContent = { changed ->
-                com.anpfuel.app.ui.weekpicker.SurveyWeekChipAction(onWeekChanged = changed)
+            periodContent = { week, changed ->
+                com.anpfuel.app.ui.weekpicker.SurveyWeekChipAction(onWeekChanged = changed, shownWeek = week)
             },
             onOpenStation = { stationKey, fuel ->
                 // Map origin keeps the MAP tab selected on return.

@@ -6,6 +6,7 @@ import com.anpfuel.application.mapper.SurveyWeekCatalogMapper
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.event.SyncRequestSource
+import com.anpfuel.domain.model.PriceTable
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 
@@ -31,6 +32,8 @@ class SelectWeekAndSyncUseCase(
         catalogEntry: SurveyWeekCatalogEntry,
         selectionMode: SurveyWeekSelectionMode,
         source: SyncRequestSource = SyncRequestSource.MANUAL,
+        /** The newest files, when they are not all of this week. Only for the automatic update. */
+        files: List<PriceTable>? = null,
     ): SelectWeekAndSyncResult {
         return try {
             selectSurveyWeekUseCase(
@@ -40,8 +43,8 @@ class SelectWeekAndSyncUseCase(
 
             val syncResult = syncPriceTablesUseCase(
                 source = source,
-                targetSurveyWeek = catalogEntry.surveyWeek,
-                preDiscoveredWeekTables = SurveyWeekCatalogMapper.toPriceTables(catalogEntry),
+                targetSurveyWeek = catalogEntry.surveyWeek.takeIf { files == null },
+                preDiscoveredWeekTables = files ?: SurveyWeekCatalogMapper.toPriceTables(catalogEntry),
             )
 
             if (syncResult.outcome == SyncJobOutcome.FAILED) {

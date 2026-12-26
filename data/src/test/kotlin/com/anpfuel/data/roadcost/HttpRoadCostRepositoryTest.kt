@@ -114,6 +114,29 @@ class HttpRoadCostRepositoryTest {
     }
 
     @Test
+    fun `an empty toll list never replaces the stored one`() = runBlocking {
+        answer = catalogs(seed("2026-12-10", "stored"))
+        repository().refreshIfDue()
+        now += HttpRoadCostRepository.REFRESH_MILLIS
+        requests.clear()
+        answer = catalogs("""{"generated_on":"2026-12-20","tolls":[]}""")
+        val repository = repository()
+
+        assertFalse(repository.refreshIfDue())
+        assertEquals("stored", repository.tolls().tolls.single().id)
+        assertEquals("stored", repository().tolls().tolls.single().id)
+        // The operators do not wait for the tolls.
+        assertEquals(setOf("/v1/road-costs/tolls", "/v1/road-costs/operators"), requests.map { it.path }.toSet())
+    }
+
+    @Test
+    fun `an empty toll list kept by an older version gives way to the seed`() = runBlocking {
+        RoadCostStore(directory).save("tolls", """{"generated_on":"2026-12-20","tolls":[]}""", null, now)
+
+        assertEquals("seed", repository().tolls().tolls.single().id)
+    }
+
+    @Test
     fun `a corrupted copy on disk falls back to the seed`() = runBlocking {
         answer = catalogs(RoadCostFixtures.TOLLS)
         repository().refreshIfDue()

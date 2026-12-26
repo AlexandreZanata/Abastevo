@@ -175,6 +175,79 @@ Terminal states per run: `COMPLETED`, `FAILED`. A new sync starts a new run from
 
 ---
 
+## Reading the files of ANP
+
+The app reads the two workbooks of a week by itself. A strange file never
+replaces good data: it is refused as a whole, nothing of it is stored, and the
+weeks on the phone stay as they are.
+
+- **B-BR-APP-SURVEY-01.** A column is found by its exact name, from the
+  [shared names](../architecture/data-sources.md#shared-names), and never by its
+  position. The order of the columns, unknown columns and the row of the header
+  change nothing. A file is refused when a needed column has no known name, or
+  when two columns carry a name of the same one. In the summary, the state and
+  the city are needed too.
+- **B-BR-APP-SURVEY-02.** A row is left out when something of it is not certain:
+  - a fuel, unit or state with an unknown name, or a fuel name that fits two;
+  - a price that is missing or impossible for its fuel, by the limits of the
+    shared names;
+  - in the summary, a minimum above the average, or a maximum below it;
+  - a day outside the week that was asked for, or no day;
+  - no city, or a CNPJ whose check digits do not fit after the zeros lost at the
+    start are given back. The letters of a CNPJ are kept.
+
+  Case, accents and repeated spaces of a name change nothing. A deviation or a
+  minimum that cannot be read is only absent.
+- **B-BR-APP-SURVEY-03.** A few such rows are mistakes of the file. More than 1%
+  of the rows, or more than half of them outside the week, refuse the file. A
+  fuel with a new name does not count while every known fuel keeps its usual
+  size: at least 80% of the rows that it has in the last stored week, for the
+  fuels with 100 rows or more. Without a stored week, each of the seven fuels
+  must be in the file. If a fuel shrinks, the new name may be its own, and its
+  rows count. The averages and the stations are two files, each judged alone and
+  stored whole or not at all.
+
+- **B-BR-APP-SURVEY-04.** A week needs only one of its two files. The week
+  picker says which one it has, and a file that ANP publishes later is downloaded
+  by itself. An update brings the newest averages and the newest stations that
+  ANP lists, also when they are of two weeks; without the prices by station, only
+  the averages. The averages and the stations each show the newest week that has
+  them, with its dates: when the newest averages have no stations yet, the list
+  keeps the last stations and says so. An older week that the driver chose stays.
+  The first week of a new installation has averages, because the first screen
+  shows them.
+- **B-BR-APP-SURVEY-05.** The last good week stays on the screen with its dates,
+  and the dates are always the ones of the prices below them, also in the week
+  chip and on the map. When the averages of a newer week could not be downloaded
+  or used, or only its stations came, the home screen says in one sentence what
+  happened and which week is shown. It says nothing while the file is on its way
+  or when the driver went back to an older week. With the automatic update on, a
+  refused summary is asked for again at every start of the app and once a day; a
+  refused station file only when the driver updates by hand. A file that stopped
+  in the middle, because the app was closed or the phone had no space, was not
+  refused and is still to come.
+- **B-BR-APP-SURVEY-06.** The file of a week is the one that the ANP page links
+  under its dates, whatever its name, inside the survey folder. The text of the
+  link and the name of the file say which of the two files it is; a link that
+  says neither is left out, and nothing outside that folder is asked for. When
+  the page answers 404 or 410, and only then, the app reads the same page below
+  the second root of the
+  [contract](../../contracts/testdata/anp-source/source-v1.json), and stays there
+  while that page has the files of a week.
+- **B-BR-APP-SURVEY-07.** When the averages of the newest week cannot be used and
+  the server has published that same week, the home screen also shows the
+  averages that the server works out from the station prices of ANP, one per fuel
+  of the city. They come above the last good week, under their dates and the
+  sentence "Average worked out by Abastevo from ANP's prices by station", and
+  each card has the tag of its source. They are not stored, and they enter no
+  history, alert or cost. Without an answer, only the last good week is shown.
+
+The names, the limits and the reason codes are the ones of the server. Both apps
+prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`
+and the pages of `contracts/testdata/anp-source/listing-v1.json`.
+
+---
+
 ## User preferences (local)
 
 Stored on device only. No cloud sync in v1.

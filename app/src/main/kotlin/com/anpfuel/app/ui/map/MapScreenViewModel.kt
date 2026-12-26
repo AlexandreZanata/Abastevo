@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase
 import com.anpfuel.data.map.MapPackageRepository
 import com.anpfuel.data.map.MapPackageStore
 import com.anpfuel.domain.repository.UserPreferencesRepository
@@ -58,6 +59,7 @@ class MapScreenViewModel @Inject constructor(
     private val userPreferences: UserPreferencesRepository?,
     private val vehicles: VehicleRepository?,
     private val regions: MapRegionServices?,
+    private val shownWeek: GetShownSurveyWeekUseCase? = null,
 ) : ViewModel() {
 
     constructor(
@@ -124,7 +126,7 @@ class MapScreenViewModel @Inject constructor(
                     _ui.value.selectedFuelProduct
                 }
                 val preferredPeriod = if (!periodUserOverridden && prefs != null) {
-                    prefs.activeSurveyWeek?.let { "${it.startDate}..${it.endDate}" }
+                    (shownWeek?.invoke()?.mapWeek ?: prefs.activeSurveyWeek)?.let { "${it.startDate}..${it.endDate}" }
                 } else {
                     _ui.value.selectedSurveyPeriod
                 }

@@ -31,10 +31,11 @@ object AnpPriceTableUrlParser {
         RegexOption.IGNORE_CASE,
     )
 
-    private val LPC_FILE_PATTERN = Regex(
-        """arquivos-lpc/\d{4}/.*\.xlsx""",
-        RegexOption.IGNORE_CASE,
-    )
+    private val LPC_FILE_PATTERN = Regex("""/arquivos-lpc/.+\.xlsx""", RegexOption.IGNORE_CASE)
+
+    /** The words of ANP for each file, the same ones that the server knows. The summary comes first. */
+    private val SUMMARY_WORDS = Regex("resumo|m[eé]dios", RegexOption.IGNORE_CASE)
+    private val STATION_WORDS = Regex("posto|revend", RegexOption.IGNORE_CASE)
 
     fun isPriceTableUrl(url: String): Boolean =
         SEPARATED_DATE_PATTERN.containsMatchIn(url) ||
@@ -58,12 +59,12 @@ object AnpPriceTableUrlParser {
         }
     }
 
-    fun inferTableTypeFromLinkText(linkText: String): PriceTableType? {
-        val normalized = linkText.lowercase()
+    /** Which file a link of the listing says it is, by its text and the name of the file; null when it says neither. */
+    fun inferTableTypeFromLinkText(linkText: String, sourceUrl: String = ""): PriceTableType? {
+        val says = linkText + " " + sourceUrl.substringBefore('?').substringAfterLast('/')
         return when {
-            normalized.contains("médios semanais") || normalized.contains("medios semanais") ->
-                PriceTableType.WEEKLY_SUMMARY
-            normalized.contains("posto revendedor") -> PriceTableType.STATION_DETAIL
+            SUMMARY_WORDS.containsMatchIn(says) -> PriceTableType.WEEKLY_SUMMARY
+            STATION_WORDS.containsMatchIn(says) -> PriceTableType.STATION_DETAIL
             else -> null
         }
     }

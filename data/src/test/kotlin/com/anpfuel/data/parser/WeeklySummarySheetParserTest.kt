@@ -28,12 +28,8 @@ class WeeklySummarySheetParserTest {
     }
 
     @Test
-    fun configurableHeaderSkipsMetadataRows() {
-        val customParser = WeeklySummarySheetParser(
-            headerRowNumber = 10,
-            firstDataRowNumber = 11,
-        )
-        val rows = customParser.parseToList(SampleXlsxFiles.resolve(SampleXlsxFiles.SUMMARY_SAMPLE))
+    fun titleRowsAboveTheHeaderAreNotData() {
+        val rows = parser.parseToList(SampleXlsxFiles.resolve(SampleXlsxFiles.SUMMARY_SAMPLE))
 
         assertTrue(rows.isNotEmpty())
         assertEquals("ETANOL HIDRATADO", rows.first().productLabel)

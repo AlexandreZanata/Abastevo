@@ -205,6 +205,9 @@ private struct HomeTariffDetail: View {
         ))
         .font(.bodySmall)
         .foregroundStyle(AbastevoTheme.muted(scheme))
+        if HomeChargingRule.isLate(flag, today: HomeChargingText.today) {
+            Text(String(localized: "android.home_charging_old_flag")).font(.bodyMedium)
+        }
         if let act = [distributor.act, validity].compactMap({ $0 }).nonEmptyJoined {
             Text(act).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
         }

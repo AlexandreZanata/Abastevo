@@ -127,9 +127,9 @@
       ],
       "acceptance": "Tela pequena, texto grande, desvio, compartilhamento e link público.",
       "reviewed": {
-        "change": "73a4ac40594f",
-        "as": "different",
-        "why": "The price sort opens Android's choice sheet"
+        "change": "b6533bad7abb",
+        "as": "equivalent",
+        "why": "The home page says which week it shows when a newer one failed or has only the station prices, and shows the averages of the server under their own dates and source."
       }
     },
     "stations": {
@@ -149,7 +149,12 @@
         "AnpOfficialRules",
         "DomainAndFeatures"
       ],
-      "acceptance": "Pesquisa, distância, falta de sinal e ordenação."
+      "acceptance": "Pesquisa, distância, falta de sinal e ordenação.",
+      "reviewed": {
+        "change": "896196b13de9",
+        "as": "equivalent",
+        "why": "The list says for which week the station prices have not come yet and which week it shows."
+      }
     },
     "station-page": {
       "android": [
@@ -242,9 +247,9 @@
       ],
       "acceptance": "Importar, atualizar, cancelar e reabrir sem internet.",
       "reviewed": {
-        "change": "0626707f4234",
-        "as": "not for iOS",
-        "why": "Only the tint and the Android window size of the download dialog changed"
+        "change": "5dd9fbb61233",
+        "as": "equivalent",
+        "why": "The list of weeks says when a week has only one of its files, and the week button shows the week of the prices on the screen."
       }
     },
     "price-history": {
@@ -278,7 +283,7 @@
       ],
       "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
       "reviewed": {
-        "change": "79b4be97da84",
+        "change": "bb4361f24532",
         "as": "equivalent",
         "why": "ExploreQuestionsViews.swift already shows the offline notice only from ConnectionWatch, keeps one request at a time with its ticket, shows the loading circle in place of the button and, on trying again, asks from the first page while the held rows stay"
       }
@@ -357,7 +362,7 @@
       ],
       "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
       "reviewed": {
-        "change": "ded9089c2abb",
+        "change": "6a6a4c2b2dca",
         "as": "different",
         "why": "The feed sort opens Android's choice sheet, with a title and a close button"
       }
@@ -566,7 +571,12 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
+      "reviewed": {
+        "change": "a65a4e8d75a1",
+        "as": "equivalent",
+        "why": "The map asks for the newest week that has station prices on the phone, and its week button shows that week."
+      }
     },
     "navigation": {
       "android": [
@@ -638,7 +648,12 @@
         "EvCatalog",
         "EvTripPlanning"
       ],
-      "acceptance": "Filtros, conectores, alcance, rota e dados ausentes."
+      "acceptance": "Filtros, conectores, alcance, rota e dados ausentes.",
+      "reviewed": {
+        "change": "85862cf66fc9",
+        "as": "equivalent",
+        "why": "The reference for charging at home says when its flag is of a past month."
+      }
     },
     "charging-community": {
       "android": [
@@ -1300,7 +1315,12 @@
         "DomainAndFeatures",
         "FirstSurveyDownload",
         "AmountHeadline"
-      ]
+      ],
+      "reviewed": {
+        "change": "50d882705dd7",
+        "as": "equivalent",
+        "why": "Files are read by the names of their columns, checked before they are stored, listed by their links and backed by the averages of the server, with the shared cases of contracts/testdata/anp-source."
+      }
     },
     "rules-savings": {
       "android": [
@@ -1375,7 +1395,12 @@
         "VehicleReferences",
         "VehicleBackup",
         "HomeChargingState"
-      ]
+      ],
+      "reviewed": {
+        "change": "dcb0e0425b98",
+        "as": "equivalent",
+        "why": "From the fifth day of a month on, the energy flag of an earlier month is late."
+      }
     },
     "rules-city": {
       "android": [
@@ -1467,7 +1492,12 @@
         "StationPageState",
         "StationRepresentation",
         "StationScreenRules"
-      ]
+      ],
+      "reviewed": {
+        "change": "a6d67dfe918b",
+        "as": "equivalent",
+        "why": "A CNPJ keeps its letters, is proved by its check digits and gets back the zeros that Excel drops."
+      }
     },
     "rules-contribution": {
       "android": [
@@ -1786,7 +1816,12 @@
         "RoadCostRouteMatcher",
         "RoadCostState",
         "RoadCostToll"
-      ]
+      ],
+      "reviewed": {
+        "change": "1e90a374b0cc",
+        "as": "equivalent",
+        "why": "A toll list without a usable toll is refused, the last good one stays, and the operators are renewed all the same."
+      }
     },
     "rules-map": {
       "android": [
@@ -2011,7 +2046,12 @@
       "suites": [
         "DomainAndFeatures",
         "FirstSurveyDownload"
-      ]
+      ],
+      "reviewed": {
+        "change": "4ebad51504d3",
+        "as": "equivalent",
+        "why": "The first download takes the newest week that has averages, and fails with a retry when no week has them."
+      }
     },
     "rules-coins": {
       "android": [
@@ -2309,8 +2349,7 @@
       "map/package-path-vectors-v1.json",
       "map/poi-assertions-v1.json"
     ],
-    "Addresses and old records of the Android app.": [
-      "anp-source/source-v1.json",
+    "Old records of the Android app.": [
       "compat/legacy-deltas.json"
     ]
   },

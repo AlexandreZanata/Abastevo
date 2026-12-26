@@ -21,7 +21,13 @@ targets:
         excludes:
           - Resources/Localizable.xcstrings
           - Resources/PublishedDocuments.json
+          - Resources/layout-survey-v1.json
+          - Resources/vocabulary-v1.json
       - path: Sources/AnpFuelCore/Resources/PublishedDocuments.json
+        buildPhase: resources
+      - path: Sources/AnpFuelCore/Resources/layout-survey-v1.json
+        buildPhase: resources
+      - path: Sources/AnpFuelCore/Resources/vocabulary-v1.json
         buildPhase: resources
       - path: Sources/AnpFuelCore/Resources/Localizable.xcstrings
         buildPhase: resources

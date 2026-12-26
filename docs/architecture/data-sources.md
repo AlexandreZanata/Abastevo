@@ -49,7 +49,9 @@ permanent URL: the listing page is the index.
 
 ### Header rows
 
-Rows 0–5 are metadata. **Row 6** (0-indexed) is the column header. Data starts at row 7.
+Titles come first and the header follows, in row 10 of the files seen so far. Readers find it by the
+[names of its columns](#shared-names), never by its row. `CAPITAIS` has the same names as `MUNICIPIOS`, so the
+app finds the sheet by its name too.
 
 ### MUNICIPIOS sheet columns
 
@@ -82,13 +84,13 @@ Rows 0–5 are metadata. **Row 6** (0-indexed) is the column header. Data starts
 
 ### Header rows
 
-Rows 0–6 are metadata. **Row 7** is the column header. Data starts at row 8.
+The same as in the summary. Every sheet with the header of the station file is read, whatever its name.
 
 ### Columns
 
 | Column | Type | Example |
 |--------|------|---------|
-| CNPJ | string (13 digits, leading zeros lost in Excel) | `61602199002409` |
+| CNPJ | 14 digits or letters, the last two digits; Excel loses the zeros at the start | `61602199002409` |
 | RAZÃO | string | `COMPANHIA ULTRAGAZ S A` |
 | FANTASIA | string | `ULTRAGAZ` |
 | ENDEREÇO | string | `RUA AMARO CASTRO LIMA` |
@@ -126,10 +128,11 @@ beside the address in `contracts/testdata/anp-source/`:
 | [`layout-survey-v1.json`](../../contracts/testdata/anp-source/layout-survey-v1.json) | Known names of each column, per file kind, and which ones are needed |
 | [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json) | Spellings of the fuels and units, per file kind, and the range of a possible price |
 | [`reasons-v1.json`](../../contracts/testdata/anp-source/reasons-v1.json) | Codes and sentences of the reasons that hold a file |
-| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason |
+| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason. [`app-cases-v1.json`](../../contracts/testdata/anp-source/cases/app-cases-v1.json) adds the summary and the limits of the apps |
 
 A program that carries a copy compares it byte by byte in a test
-(`backend/internal/platform/anpsource` does). The files in `cases/` come from
+(`backend/internal/platform/anpsource`, `data/src/main/resources/anp-source`
+and `iosApp/Sources/AnpFuelCore/Resources` do). The files in `cases/` come from
 `scripts/make-anp-source-cases.py`; change the script, never a file.
 
 ## Product name mapping

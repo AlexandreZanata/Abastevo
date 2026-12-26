@@ -29,47 +29,78 @@ public struct AnpSourceFileDigest: Codable, Equatable, Sendable {
     }
 }
 
+/// What is kept of one week: the averages of its summary, the stations of one state, or both.
 public struct AnpWeekManifest: Codable, Equatable, Identifiable, Sendable {
     public let week: AnpSurveyWeekRef
-    public let summarySource: AnpSourceFileDigest
-    public let stationSource: AnpSourceFileDigest?
-    public let stationScope: BrazilianState?
-    public let averageRowCount: Int
-    public let stationRowCount: Int
-    public let quarantinedRowCount: Int
-    public let averagesFileSha256: String
-    public let averagesFileBytes: Int64
-    public let stationsFileSha256: String?
-    public let stationsFileBytes: Int64?
+    public internal(set) var summarySource: AnpSourceFileDigest?
+    public internal(set) var stationSource: AnpSourceFileDigest?
+    public internal(set) var stationScope: BrazilianState?
+    public internal(set) var averageRowCount: Int
+    public internal(set) var stationRowCount: Int
+    public internal(set) var quarantinedRowCount: Int
+    public internal(set) var averagesFileSha256: String?
+    public internal(set) var averagesFileBytes: Int64?
+    public internal(set) var stationsFileSha256: String?
+    public internal(set) var stationsFileBytes: Int64?
     public let downloadedAtEpochSeconds: Int64
-    public let publishedOnIso: String?
-    public let operationalNote: String?
+    public internal(set) var publishedOnIso: String?
+    public internal(set) var operationalNote: String?
 
     // Legacy manifests always use the original file. Write a new state to the
     // other slot before committing its manifest, so an interrupted swap is safe.
     var alternateStationFile: Bool?
     var stationQuarantineCount: Int?
+    /// Rows by fuel of the whole station file, by raw value; the kept rows are of one state.
+    var stationRowsByFuel: [String: Int]?
 
     public var id: String { week.id }
+
+    public var hasAverages: Bool { averageRowCount > 0 && averagesFileSha256 != nil }
 
     public var hasStationData: Bool { stationScope != nil && stationsFileSha256 != nil }
 
     /// Bytes transferred from gov.br for this week.
-    public var downloadedBytes: Int64 { summarySource.bytes + (stationSource?.bytes ?? 0) }
+    public var downloadedBytes: Int64 { (summarySource?.bytes ?? 0) + (stationSource?.bytes ?? 0) }
 
     /// Bytes kept on the device for this week.
-    public var storedBytes: Int64 { averagesFileBytes + (stationsFileBytes ?? 0) }
+    public var storedBytes: Int64 { (averagesFileBytes ?? 0) + (stationsFileBytes ?? 0) }
 
-    func withoutStations() -> AnpWeekManifest {
+    public func hasStations(of state: BrazilianState?) -> Bool { hasStationData && stationScope == state }
+
+    /// A week that has nothing yet.
+    static func empty(_ week: AnpSurveyWeekRef, now: Date) -> AnpWeekManifest {
         AnpWeekManifest(
-            week: week, summarySource: summarySource, stationSource: nil, stationScope: nil,
-            averageRowCount: averageRowCount, stationRowCount: 0,
-            quarantinedRowCount: quarantinedRowCount - (stationQuarantineCount ?? 0),
-            averagesFileSha256: averagesFileSha256, averagesFileBytes: averagesFileBytes,
-            stationsFileSha256: nil, stationsFileBytes: nil,
-            downloadedAtEpochSeconds: downloadedAtEpochSeconds, publishedOnIso: publishedOnIso,
-            operationalNote: operationalNote
+            week: week, summarySource: nil, stationSource: nil, stationScope: nil, averageRowCount: 0, stationRowCount: 0,
+            quarantinedRowCount: 0, averagesFileSha256: nil, averagesFileBytes: nil, stationsFileSha256: nil,
+            stationsFileBytes: nil, downloadedAtEpochSeconds: Int64(now.timeIntervalSince1970), publishedOnIso: nil,
+            operationalNote: nil
         )
+    }
+
+    mutating func removeStations() {
+        stationSource = nil
+        stationScope = nil
+        stationRowCount = 0
+        quarantinedRowCount -= stationQuarantineCount ?? 0
+        stationsFileSha256 = nil
+        stationsFileBytes = nil
+        alternateStationFile = nil
+        stationQuarantineCount = nil
+        stationRowsByFuel = nil
+    }
+}
+
+/// A file that reached the device and could not be used. Its week may still have the other file.
+public struct AnpRefusedFile: Codable, Equatable, Sendable {
+    public let week: AnpSurveyWeekRef
+    public let kind: AnpPriceTableKind
+    /// The link of the page: a corrected file has another one, and is asked for.
+    public let url: String
+
+    public init(week: AnpSurveyWeekRef, kind: AnpPriceTableKind, url: String) {
+        self.week = week
+        self.kind = kind
+        self.url = url
     }
 }
 
@@ -98,6 +129,7 @@ public struct AnpStoreState: Codable, Equatable, Sendable {
     public var verification: AnpManualVerification?
     /// Price-drop alert key -> survey week id already notified (P23-T01 duplicate suppression).
     public var notifiedWeekByAlert: [String: String]
+    public var refusedFiles: [AnpRefusedFile] = []
 
     public init(
         manifests: [AnpWeekManifest] = [],
@@ -116,6 +148,7 @@ public struct AnpStoreState: Codable, Equatable, Sendable {
         case lastCatalogCheckEpochSeconds
         case verification
         case notifiedWeekByAlert
+        case refusedFiles
     }
 
     public init(from decoder: Decoder) throws {
@@ -125,6 +158,7 @@ public struct AnpStoreState: Codable, Equatable, Sendable {
         // A malformed optional timestamp must not invalidate the price index and notification history.
         verification = try? values.decode(AnpManualVerification.self, forKey: .verification)
         notifiedWeekByAlert = try values.decodeIfPresent([String: String].self, forKey: .notifiedWeekByAlert) ?? [:]
+        refusedFiles = (try? values.decode([AnpRefusedFile].self, forKey: .refusedFiles)) ?? []
     }
 }
 
@@ -171,9 +205,7 @@ public final class AnpDownloadStore: @unchecked Sendable {
         var state = readStateLocked()
         guard checkedAt > 0, AnpOfficialRules.latestWeek(state.manifests) == week,
               let manifest = state.manifests.first(where: { $0.week == week }),
-              manifest.averageRowCount > 0,
-              let data = verifiedLocked(averagesUrl(week.id), sha256: manifest.averagesFileSha256,
-                                        bytes: manifest.averagesFileBytes),
+              manifest.averageRowCount > 0, let data = averagesDataLocked(manifest),
               let rows = try? JSONDecoder().decode([AnpMunicipalityAverage].self, from: data),
               rows.count == manifest.averageRowCount else { throw AnpStoreError.writeFailed }
         let check = AnpManualVerification(weekId: week.id, verifiedAtEpochSeconds: checkedAt)
@@ -195,66 +227,26 @@ public final class AnpDownloadStore: @unchecked Sendable {
         loadState().manifests.first { $0.week.id == weekId }
     }
 
-    /// Persists one imported week, replacing any previous download of the same week.
+    /// Persists what came of a week. A file that did not come keeps the copy of it that is already here.
     public func save(
         entry: AnpSurveyCatalogEntry,
-        summary: AnpSummaryImport,
-        summarySource: AnpSourceFileDigest,
+        summary: AnpSummaryImport?,
+        summarySource: AnpSourceFileDigest?,
         stations: AnpStationImport?,
         stationSource: AnpSourceFileDigest?,
         scope: BrazilianState?,
         now: Date = Date()
     ) throws -> AnpWeekManifest {
-        let encoder = JSONEncoder()
-        guard let averagesData = try? encoder.encode(summary.averages) else { throw AnpStoreError.writeFailed }
-        let stationsData: Data?
-        if let stations, stationSource != nil, scope != nil {
-            guard let encoded = try? encoder.encode(stations.stations) else { throw AnpStoreError.writeFailed }
-            stationsData = encoded
-        } else {
-            stationsData = nil
-        }
         lock.lock()
         defer { lock.unlock() }
-        let weekId = entry.week.id
-        removeFilesLocked(weekId: weekId)
-        do {
-            try write(averagesData, to: averagesUrl(weekId))
-            if let stationsData { try write(stationsData, to: stationsUrl(weekId)) }
-        } catch {
-            removeFilesLocked(weekId: weekId)
-            throw AnpStoreError.writeFailed
-        }
-        var manifest = AnpWeekManifest(
-            week: entry.week,
-            summarySource: summarySource,
-            stationSource: stationsData == nil ? nil : stationSource,
-            stationScope: stationsData == nil ? nil : scope,
-            averageRowCount: summary.averages.count,
-            stationRowCount: stationsData == nil ? 0 : (stations?.stations.count ?? 0),
-            quarantinedRowCount: summary.quarantinedRows + (stationsData == nil ? 0 : (stations?.quarantinedRows ?? 0)),
-            averagesFileSha256: AnpDigest.sha256Hex(averagesData),
-            averagesFileBytes: Int64(averagesData.count),
-            stationsFileSha256: stationsData.map { AnpDigest.sha256Hex($0) },
-            stationsFileBytes: stationsData.map { Int64($0.count) },
-            downloadedAtEpochSeconds: Int64(now.timeIntervalSince1970),
-            publishedOnIso: entry.publishedOnIso,
-            operationalNote: entry.operationalNote
-        )
-        manifest.stationQuarantineCount = stationsData == nil ? 0 : stations?.quarantinedRows
         var state = readStateLocked()
-        state.manifests.removeAll { $0.week.id == weekId }
-        state.manifests.append(manifest)
-        if state.verification?.weekId != AnpOfficialRules.latestWeek(state.manifests)?.id {
-            state.verification = nil
-        }
-        do {
-            try write(encoder.encode(state), to: stateUrl())
-        } catch {
-            removeFilesLocked(weekId: weekId)
-            throw AnpStoreError.writeFailed
-        }
-        return manifest
+        var manifest = state.manifests.first { $0.week == entry.week } ?? .empty(entry.week, now: now)
+        manifest.publishedOnIso = entry.publishedOnIso
+        manifest.operationalNote = entry.operationalNote
+        return try commitLocked(
+            manifest, averages: summary.flatMap { rows in summarySource.map { (rows, $0) } },
+            stations: stations.flatMap { rows in stationSource.flatMap { source in scope.map { (rows, source, $0) } } }, in: &state
+        )
     }
 
     /// On first run the state is chosen *after* the national summary. Keep that
@@ -262,49 +254,91 @@ public final class AnpDownloadStore: @unchecked Sendable {
     public func addStationDetail(
         week: AnpSurveyWeekRef, detail: AnpStationImport, source: AnpSourceFileDigest, scope: BrazilianState
     ) throws -> AnpWeekManifest {
-        guard detail.stations.allSatisfy({ $0.state == scope }) else { throw AnpStoreError.writeFailed }
-        let rows = try JSONEncoder().encode(detail.stations)
         lock.lock()
         defer { lock.unlock() }
         var state = readStateLocked()
-        guard let index = state.manifests.firstIndex(where: { $0.week == week }) else { throw AnpStoreError.writeFailed }
-        let current = state.manifests[index]
-        guard verifiedLocked(averagesUrl(week.id), sha256: current.averagesFileSha256, bytes: current.averagesFileBytes) != nil else {
+        guard let current = state.manifests.first(where: { $0.week == week }),
+              !current.hasAverages || averagesDataLocked(current) != nil else { throw AnpStoreError.writeFailed }
+        return try commitLocked(current, averages: nil, stations: (detail, source, scope), in: &state)
+    }
+
+    /// The rows are written before the state that names them, so an interruption leaves what was there.
+    private func commitLocked(
+        _ current: AnpWeekManifest, averages: (rows: AnpSummaryImport, source: AnpSourceFileDigest)?,
+        stations: (rows: AnpStationImport, source: AnpSourceFileDigest, scope: BrazilianState)?, in state: inout AnpStoreState
+    ) throws -> AnpWeekManifest {
+        guard averages != nil || stations != nil,
+              stations.map({ new in new.rows.stations.allSatisfy { $0.state == new.scope } }) ?? true else {
             throw AnpStoreError.writeFailed
         }
-        let alternate = current.alternateStationFile != true
-        let destination = stationsUrl(week.id, alternate: alternate)
-        let previous = stationsUrl(week.id, alternate: !alternate)
-        let summaryQuarantine = current.quarantinedRowCount - (current.stationQuarantineCount ?? 0)
-        var updated = AnpWeekManifest(
-            week: week, summarySource: current.summarySource, stationSource: source, stationScope: scope,
-            averageRowCount: current.averageRowCount, stationRowCount: detail.stations.count,
-            quarantinedRowCount: summaryQuarantine + detail.quarantinedRows,
-            averagesFileSha256: current.averagesFileSha256, averagesFileBytes: current.averagesFileBytes,
-            stationsFileSha256: AnpDigest.sha256Hex(rows), stationsFileBytes: Int64(rows.count),
-            downloadedAtEpochSeconds: current.downloadedAtEpochSeconds, publishedOnIso: current.publishedOnIso,
-            operationalNote: current.operationalNote
-        )
-        updated.alternateStationFile = alternate
-        updated.stationQuarantineCount = detail.quarantinedRows
-        state.manifests[index] = updated
-        try write(rows, to: destination)
+        var manifest = current
+        var written: [URL] = []
+        var replaced: URL?
         do {
+            if let averages {
+                let data = try JSONEncoder().encode(averages.rows.averages)
+                written.append(averagesUrl(current.id))
+                try write(data, to: averagesUrl(current.id))
+                manifest.summarySource = averages.source
+                manifest.averageRowCount = averages.rows.averages.count
+                manifest.quarantinedRowCount = averages.rows.quarantinedRows + (current.stationQuarantineCount ?? 0)
+                manifest.averagesFileSha256 = AnpDigest.sha256Hex(data)
+                manifest.averagesFileBytes = Int64(data.count)
+            }
+            if let stations {
+                let data = try JSONEncoder().encode(stations.rows.stations)
+                let alternate = current.hasStationData && current.alternateStationFile != true
+                if current.hasStationData { replaced = stationsUrl(current.id, alternate: !alternate) }
+                written.append(stationsUrl(current.id, alternate: alternate))
+                try write(data, to: stationsUrl(current.id, alternate: alternate))
+                manifest.removeStations()
+                manifest.stationSource = stations.source
+                manifest.stationScope = stations.scope
+                manifest.stationRowCount = stations.rows.stations.count
+                manifest.quarantinedRowCount += stations.rows.quarantinedRows
+                manifest.stationsFileSha256 = AnpDigest.sha256Hex(data)
+                manifest.stationsFileBytes = Int64(data.count)
+                manifest.alternateStationFile = alternate ? true : nil
+                manifest.stationQuarantineCount = stations.rows.quarantinedRows
+                manifest.stationRowsByFuel = Dictionary(
+                    stations.rows.rowsByFuel.map { ($0.key.rawValue, $0.value) }, uniquingKeysWith: { first, _ in first }
+                )
+            }
+            state.manifests.removeAll { $0.week == current.week }
+            state.manifests.append(manifest)
+            state.refusedFiles.removeAll { file in
+                file.week == current.week && (file.kind == .weeklySummary ? averages != nil : stations != nil)
+            }
+            if state.verification?.weekId != AnpOfficialRules.latestWeek(state.manifests)?.id { state.verification = nil }
             try write(JSONEncoder().encode(state), to: stateUrl())
         } catch {
-            try? FileManager.default.removeItem(at: destination)
+            for file in written { try? FileManager.default.removeItem(at: file) }
             throw AnpStoreError.writeFailed
         }
-        try? FileManager.default.removeItem(at: previous)
-        return updated
+        if let replaced { try? FileManager.default.removeItem(at: replaced) }
+        return manifest
     }
+
+    private static let maxRefusedFiles = 16
+
+    /// Remembers a file that could not be used, so that the home screen can say it and an automatic check knows it.
+    func noteRefused(_ file: AnpRefusedFile) {
+        mutateState { state in
+            state.refusedFiles.removeAll { $0 == file }
+            state.refusedFiles = Array((state.refusedFiles + [file]).suffix(Self.maxRefusedFiles))
+        }
+    }
+
+    public func wasRefused(_ url: String) -> Bool { loadState().refusedFiles.contains { $0.url == url } }
 
     /// Verified municipality averages of a week, or nil when missing or corrupt.
     public func averages(weekId: String) -> [AnpMunicipalityAverage]? {
         lock.lock()
         defer { lock.unlock() }
-        guard let manifest = readStateLocked().manifests.first(where: { $0.week.id == weekId }) else { return nil }
-        guard let data = verifiedLocked(averagesUrl(weekId), sha256: manifest.averagesFileSha256, bytes: manifest.averagesFileBytes),
+        guard let manifest = readStateLocked().manifests.first(where: { $0.week.id == weekId }), manifest.hasAverages else {
+            return nil
+        }
+        guard let data = averagesDataLocked(manifest),
               let rows = try? JSONDecoder().decode([AnpMunicipalityAverage].self, from: data) else {
             dropLocked(weekId: weekId)
             return nil
@@ -327,6 +361,24 @@ public final class AnpDownloadStore: @unchecked Sendable {
         return rows
     }
 
+    /// Rows by fuel of the last kept week with averages, leaving out `week`: the size to compare a new summary with.
+    func averageRowsByFuel(beside week: AnpSurveyWeekRef) -> [FuelProduct: Int] {
+        for other in manifests() where other.week != week {
+            guard let rows = averages(weekId: other.id), !rows.isEmpty else { continue }
+            return Dictionary(rows.map { ($0.product, 1) }, uniquingKeysWith: +)
+        }
+        return [:]
+    }
+
+    /// The same for the station files. A file kept by an older version has no count and compares with nothing.
+    func stationRowsByFuel(beside week: AnpSurveyWeekRef) -> [FuelProduct: Int] {
+        let last = manifests().first { $0.week != week && $0.hasStationData }
+        return Dictionary(
+            (last?.stationRowsByFuel ?? [:]).compactMap { code, rows in FuelProduct(rawValue: code).map { ($0, rows) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
     public func delete(weekId: String) {
         lock.lock()
         defer { lock.unlock() }
@@ -347,7 +399,12 @@ public final class AnpDownloadStore: @unchecked Sendable {
             .map(\.week.id)
             .filter { $0 != displayed }
         guard !expired.isEmpty else { return 0 }
-        state.manifests = state.manifests.map { expired.contains($0.week.id) ? $0.withoutStations() : $0 }
+        state.manifests = state.manifests.compactMap { manifest in
+            guard expired.contains(manifest.id) else { return manifest }
+            var kept = manifest
+            kept.removeStations()
+            return kept.hasAverages ? kept : nil
+        }
         do {
             try write(JSONEncoder().encode(state), to: stateUrl())
         } catch {
@@ -367,6 +424,7 @@ public final class AnpDownloadStore: @unchecked Sendable {
         var state = readStateLocked()
         let weekIds = state.manifests.map(\.week.id)
         state.manifests.removeAll()
+        state.refusedFiles.removeAll()
         state.verification = nil
         do {
             try write(JSONEncoder().encode(state), to: stateUrl())
@@ -393,6 +451,11 @@ public final class AnpDownloadStore: @unchecked Sendable {
     private func writeStateLocked(_ state: AnpStoreState) {
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? write(data, to: stateUrl())
+    }
+
+    private func averagesDataLocked(_ manifest: AnpWeekManifest) -> Data? {
+        guard let sha256 = manifest.averagesFileSha256, let bytes = manifest.averagesFileBytes else { return nil }
+        return verifiedLocked(averagesUrl(manifest.id), sha256: sha256, bytes: bytes)
     }
 
     private func verifiedLocked(_ url: URL, sha256: String, bytes: Int64) -> Data? {

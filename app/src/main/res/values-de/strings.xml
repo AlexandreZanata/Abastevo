@@ -315,6 +315,8 @@
     <string name="week_picker_weekly_summary_line">Wöchentliche Durchschnittspreise: Brasilien, Regionen, Bundesstaaten und Gemeinden</string>
     <string name="week_picker_station_detail_line">Preise pro Tankstelle (Kraftstoffe und LPG P13)</string>
     <string name="week_picker_updated_at">Aktualisiert %1$s</string>
+    <string name="week_picker_only_averages">Vorerst nur die Durchschnittspreise der Städte</string>
+    <string name="week_picker_only_stations">Vorerst nur die Preise pro Tankstelle</string>
     <string name="week_picker_operational_note">Hinweis: %1$s</string>
     <string name="week_picker_operational_note_banner">Betriebshinweis</string>
     <string name="week_picker_operational_note_expand">Betriebshinweis erweitern</string>
@@ -349,6 +351,13 @@
     <string name="sync_failed">Synchronisierung fehlgeschlagen</string>
     <string name="info_sync_up_to_date">Bereits auf dem neuesten Stand.</string>
     <string name="home_stale_verified">Geprüft %1$s — ANP hat noch keine neuere Woche veröffentlicht. Anzeige %2$s (neueste verfügbar).</string>
+    <string name="home_newer_week_unreadable">Die Preise der Woche %1$s ließen sich nicht öffnen. Diese sind aus der Woche %2$s, die neuesten, die wir haben.</string>
+    <string name="home_newer_week_only_stations">Für die Woche %1$s haben wir vorerst nur die Preise pro Tankstelle. Der Durchschnitt der Stadt ist aus der Woche %2$s.</string>
+    <string name="home_newer_week_from_server">Die ANP-Durchschnitte der Woche %1$s ließen sich nicht öffnen. Unten stehen die, die Abastevo aus den ANP-Preisen pro Tankstelle dieser Woche berechnet hat, und die letzten der ANP aus der Woche %2$s.</string>
+    <string name="home_averages_week">Woche %1$s</string>
+    <string name="home_averages_by_server">Durchschnitt, von Abastevo aus den ANP-Preisen pro Tankstelle berechnet</string>
+    <string name="home_averages_by_anp">Von der ANP veröffentlichter Durchschnitt</string>
+    <string name="home_source_server">Abastevo</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">ANP nicht erreichbar. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
@@ -385,6 +394,7 @@
     <string name="stations_sort_by_price">Nach Preis sortiert (niedrigster zuerst)</string>
     <string name="stations_tap_to_navigate_hint">Tankstelle antippen: Details, Preise und Routen.</string>
     <string name="stations_download_prompt">Tankstellenpreise sind auf diesem Gerät noch nicht vorhanden. Laden Sie die ANP-Tankstellendatei für diese Woche herunter, um Preise nach Tankstelle zu vergleichen.</string>
+    <string name="stations_awaited_week">Die Preise pro Tankstelle für die Woche %1$s sind noch nicht da. Diese sind aus der Woche %2$s.</string>
     <string name="stations_download_action">Tankstellenpreise herunterladen</string>
     <string name="stations_empty">Keine Tankstelle hat diesen Kraftstoff in der ausgewählten Stadt für diese Woche gemeldet.</string>
     <string name="stations_brand_label">Marke: %1$s</string>
