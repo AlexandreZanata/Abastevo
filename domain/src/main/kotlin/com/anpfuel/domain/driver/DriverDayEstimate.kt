@@ -1,6 +1,17 @@
 package com.anpfuel.domain.driver
 
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZonedDateTime
+
+/** The editable shift can outlive both of the usual calendar choices. */
+data class EstimateCalendar(private val now: ZonedDateTime) {
+    val today: LocalDate = now.toLocalDate()
+    val millisUntilTomorrow: Long = Duration.between(now, today.plusDays(1).atStartOfDay(now.zone))
+        .toMillis().coerceAtLeast(1)
+
+    fun choices(selected: LocalDate): List<LocalDate> = listOf(today, today.minusDays(1), selected).distinct()
+}
 
 /** A private what-if calculation. No inferred income or distance from the ledger. */
 data class DayInput(

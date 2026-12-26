@@ -1,5 +1,7 @@
 package com.anpfuel.domain.driver
 
+import java.time.LocalDate
+import java.time.ZonedDateTime
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -46,5 +48,20 @@ class DriverDayEstimateTest {
         assertNull(DayInput.decode("broken", start, '.'))
         assertNull(DayInput.decode(null, start, '.'))
         assertNull(input.copy(days = "8").encode(start, ','))
+    }
+
+    @Test fun midnightAndResumeRefreshDatesWithoutChangingTheEditedShift() {
+        val start = ZonedDateTime.parse("2026-12-31T23:59:59.500-03:00[America/Sao_Paulo]")
+        val selected = start.toLocalDate()
+        val before = EstimateCalendar(start)
+        assertEquals(500L, before.millisUntilTomorrow)
+        assertEquals(listOf(selected, selected.minusDays(1)), before.choices(selected))
+        val next = EstimateCalendar(start.plusSeconds(1))
+        assertEquals(listOf(LocalDate.of(2027, 1, 1), selected), next.choices(selected))
+        val resumed = EstimateCalendar(start.plusDays(4))
+        assertEquals(listOf(selected.plusDays(4), selected.plusDays(3), selected), resumed.choices(selected))
+        assertEquals(2, resumed.choices(resumed.today).size)
+        val changedClock = EstimateCalendar(ZonedDateTime.parse("2026-03-08T00:00:00-05:00[America/New_York]"))
+        assertEquals(23 * 3_600_000L, changedClock.millisUntilTomorrow)
     }
 }

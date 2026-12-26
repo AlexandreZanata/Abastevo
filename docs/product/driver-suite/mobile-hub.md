@@ -99,7 +99,9 @@ rounded **up** to the next centavo when necessary. Zero distance gives no rate.
 This estimate neither posts to the ledger nor replaces a shift or saved goal.
 
 Charge an overnight shift entirely to its local start date. Choose today or
-yesterday when entering it. Show that date even across midnight. Save on
+yesterday when entering it. Refresh these choices at local midnight and on resume.
+Keep the selected start date and its input in place until the driver picks
+a different date, even if a long pause moved it outside those two days. Save on
 request only, replacing the last calculation for this owner (or guest) and
 vehicle on this device. A date change starts empty unless that date matches
 the saved calculation. Offer a way to clear it. Never sync or back it up.

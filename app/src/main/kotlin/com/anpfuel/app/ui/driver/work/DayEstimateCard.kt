@@ -16,18 +16,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.data.local.preferences.DriverDayStore
 import com.anpfuel.domain.driver.DayInput
+import com.anpfuel.domain.driver.EstimateCalendar
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -41,11 +46,16 @@ internal fun DayEstimateCard(vehicleId: String, vm: DriverWorkViewModel) {
     }
     val locale = LocalConfiguration.current.locales[0]
     val mark = if (DecimalFormatSymbols.getInstance(locale).decimalSeparator == ',') ',' else '.'
-    val today = remember { LocalDate.now() }
-    var day by remember { mutableStateOf(today) }
+    var calendar by remember { mutableStateOf(EstimateCalendar(ZonedDateTime.now())) }
+    var day by remember { mutableStateOf(calendar.today) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { calendar = EstimateCalendar(ZonedDateTime.now()) }
+    LaunchedEffect(calendar) {
+        delay(calendar.millisUntilTomorrow)
+        calendar = EstimateCalendar(ZonedDateTime.now())
+    }
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     WorkSection(stringResource(R.string.estimate_today), stringResource(R.string.estimate_intro)) {
-        for (date in listOf(today, today.minusDays(1))) {
+        for (date in calendar.choices(day)) {
             FilterChip(selected = day == date, enabled = true, onClick = { day = date }, label = { Text(date.format(format)) })
         }
         key(day, mark) { EstimateFields(requireNotNull(store), day, mark) }
@@ -53,7 +63,7 @@ internal fun DayEstimateCard(vehicleId: String, vm: DriverWorkViewModel) {
 }
 
 @Composable
-private fun EstimateFields(store: DriverDayStore, day: LocalDate, mark: Char) {
+internal fun EstimateFields(store: DriverDayStore, day: LocalDate, mark: Char) {
     var input by remember { mutableStateOf<DayInput?>(null) }
     LaunchedEffect(store) { input = store.load(day, mark) ?: DayInput() }
     val values = input ?: return
