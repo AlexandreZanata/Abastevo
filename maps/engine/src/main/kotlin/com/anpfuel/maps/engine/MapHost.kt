@@ -225,17 +225,9 @@ private fun MapHostContent(
     LaunchedEffect(state.initError) {
         onStartupErrorChanged?.invoke(state.initError != null)
     }
-    LaunchedEffect(state.ready) {
-        if (!state.ready) {
-            onReady?.invoke(false)
-            return@LaunchedEffect
-        }
-        var rendered = vm.isRenderingReady()
-        while (!rendered) {
-            kotlinx.coroutines.delay(120)
-            rendered = vm.isRenderingReady()
-        }
-        onReady?.invoke(true)
+    LaunchedEffect(vm, state.rendered) {
+        // A replaced View may have cleared the last surface during composition.
+        onReady?.invoke(state.rendered && vm.state.value.rendered)
     }
     LaunchedEffect(state.ready, state.camera, active) {
         val cam = state.camera
@@ -296,7 +288,7 @@ private fun MapHostContent(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (state.ready && showRecenterControls) {
+        if (state.rendered && showRecenterControls) {
             Column(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(
                     start = 16.dp,

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.core.view.descendants
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.R
 import com.anpfuel.maps.engine.MapEngineHolder
@@ -53,6 +54,51 @@ class MapRouteInstrumentedTest {
             compose.onNodeWithContentDescription(label, substring = false, useUnmergedTree = true)
                 .assertExists()
         }
+    }
+
+    @Test
+    fun rejectedSurfaceUncoversRetryAndRendersANewViewOnTheSameEngine() {
+        val mapTab = string(R.string.nav_map)
+        waitForContent(15_000) { compose.onNodeWithContentDescription(mapTab).assertIsDisplayed() }
+        compose.onNodeWithContentDescription(mapTab).performClick()
+        waitForRecenter()
+        val engine = MapEngineHolder.engine
+        assertTrue(engine.isRenderingReady())
+        val mapView = Class.forName("app.organicmaps.sdk.MapView")
+        fun attachedSurface() = (compose.activity.window.decorView as android.view.ViewGroup)
+            .descendants.single { mapView.isInstance(it) && it.isAttachedToWindow }
+        val initial = compose.runOnIdle { attachedSurface() }
+        // The pinned SDK exposes a setter only. Inject its actual failure signal,
+        // without shipping test hooks or damaging the emulator's graphics driver.
+        val report = compose.runOnIdle {
+            val map = mapView.getDeclaredMethod("getMap").apply { isAccessible = true }.invoke(initial)!!
+            val field = map.javaClass.getDeclaredField("mCallbackUnsupported").apply { isAccessible = true }
+            val listener = checkNotNull(field.get(map))
+            val method = field.type.getMethod("report")
+            val signal: () -> Unit = { method.invoke(listener) }
+            signal
+        }
+        val retry = string(R.string.map_retry)
+        compose.runOnIdle { report() }
+        waitForContent(10_000) {
+            compose.onNodeWithContentDescription(retry).assertIsDisplayed()
+            compose.onNodeWithTag("map-skeleton").assertDoesNotExist()
+            compose.onNodeWithTag("map-controls-toggle").assertDoesNotExist()
+        }
+        assertTrue(!engine.isRenderingReady())
+        compose.onNodeWithContentDescription(retry).performClick()
+        waitForRecenter()
+        compose.runOnIdle {
+            assertTrue(!initial.isAttachedToWindow)
+            assertTrue(initial !== attachedSurface())
+            report()
+        }
+        compose.waitForIdle()
+        assertSame(engine, MapEngineHolder.engine)
+        assertTrue(engine.isRenderingReady())
+        compose.onNodeWithContentDescription(retry).assertDoesNotExist()
+        compose.onNodeWithTag("map-skeleton").assertDoesNotExist()
+        waitForRecenter()
     }
 
     @Test

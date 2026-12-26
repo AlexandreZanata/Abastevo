@@ -36,7 +36,12 @@ class MapInitTest {
             if (result) onReady() else pending = onReady
             return result
         }
-        override fun newMapView(context: Context): View = throw UnsupportedOperationException()
+        val surfaces = mutableListOf<Pair<() -> Unit, () -> Unit>>()
+        override fun newMapView(context: Context): View = mockk()
+        override fun newMapView(context: Context, onRendered: () -> Unit, onFailure: () -> Unit): View {
+            surfaces.add(onRendered to onFailure)
+            return newMapView(context)
+        }
         override fun setViewport(latitude: Double, longitude: Double, zoom: Int) = Unit
         override fun currentCenter(): MapCenter? = null
         override fun recenter() = false
@@ -61,6 +66,45 @@ class MapInitTest {
         val activity = mockk<Context>()
         every { activity.applicationContext } returns app
         return activity to app
+    }
+
+    @Test fun `rejected submission cannot retry a discarded native queue`() {
+        for (failure in listOf(java.util.concurrent.RejectedExecutionException(), UnsatisfiedLinkError())) {
+            val engine = ComapsMapEngine(startupWorker = java.util.concurrent.Executor { throw failure })
+            val thrown = org.junit.jupiter.api.Assertions.assertThrows(failure.javaClass) {
+                engine.submitStartup(Runnable { error("must not run") })
+            }
+            org.junit.jupiter.api.Assertions.assertSame(failure, thrown)
+            assertFalse(engine.canRetryStartup)
+        }
+    }
+
+    @Test fun `surface failure is retryable and old views cannot affect the replacement`() {
+        val engine = InitFakeEngine()
+        val vm = MapViewModel(engine, FakeStore())
+        val (activity, _) = contexts()
+        vm.ensureInitialized(activity)
+        vm.newMapView(activity)
+        assertEquals(1, engine.surfaces.size)
+        val old = engine.surfaces.single()
+        old.first()
+        old.second()
+        assertFalse(vm.state.value.ready)
+        assertFalse(vm.state.value.rendered)
+        assertEquals("map-surface-failed", vm.state.value.initError)
+        assertTrue(vm.canRetryStartup)
+        vm.retryInit(activity)
+        vm.newMapView(activity)
+        old.first()
+        old.second()
+        assertTrue(vm.state.value.ready)
+        assertFalse(vm.state.value.rendered)
+        engine.surfaces.last().first()
+        assertTrue(vm.state.value.rendered)
+        assertEquals(null, vm.state.value.initError)
+        vm.dispose()
+        engine.surfaces.last().second()
+        assertEquals(null, vm.state.value.initError)
     }
 
     @Test fun `ensureInitialized starts engine once on the application context`() {

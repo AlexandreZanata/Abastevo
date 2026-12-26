@@ -15,6 +15,7 @@ internal const val OVERLAY_LABELS_MIN_ZOOM = 15
 
 data class MapUiState(
     val ready: Boolean = false,
+    val rendered: Boolean = false,
     val hasLocationPermission: Boolean = false,
     val approximateLocation: Boolean = false,
     val deniedForever: Boolean = false,
@@ -33,6 +34,7 @@ class MapViewModel @Inject constructor(
     private var disposed = false
     private var initializing = false
     private var startupAttempt = 0L
+    private var surfaceAttempt = 0L
     private val hostToken = java.lang.ref.WeakReference(this)
     /** Native bookmark labels render above this zoom only; the SDK default is shown. */
     private var overlayLabelsVisible = true
@@ -85,9 +87,23 @@ class MapViewModel @Inject constructor(
         this.defaultCamera = defaultCamera
     }
 
-    fun newMapView(context: Context): View = engine.newMapView(context)
-
-    fun isRenderingReady(): Boolean = _state.value.ready && engine.isRenderingReady()
+    fun newMapView(context: Context): View {
+        val owner = hostToken
+        val attempt = ++surfaceAttempt
+        _state.update { it.copy(rendered = false) }
+        return engine.newMapView(context, onRendered = {
+            val host = owner.get()
+            if (host != null && host.surfaceAttempt == attempt) {
+                host._state.update { it.copy(rendered = it.ready) }
+            }
+        }, onFailure = {
+            val host = owner.get()
+            if (host != null && host.surfaceAttempt == attempt) {
+                host.surfaceAttempt++
+                host._state.update { it.copy(ready = false, rendered = false, initError = "map-surface-failed") }
+            }
+        })
+    }
 
     fun onEngineReady() {
         if (disposed || _state.value.ready) return

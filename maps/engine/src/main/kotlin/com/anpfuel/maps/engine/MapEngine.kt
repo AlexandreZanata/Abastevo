@@ -63,6 +63,10 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
     fun initialize(context: Context, onFailure: () -> Unit, onReady: () -> Unit): Boolean =
         initialize(context, onReady)
     fun newMapView(context: Context): View
+
+    /** Both signals belong to this specific surface. A rejected attachment can be retried. */
+    fun newMapView(context: Context, onRendered: () -> Unit, onFailure: () -> Unit): View =
+        newMapView(context).also { if (isRenderingReady()) onRendered() }
     fun setViewport(latitude: Double, longitude: Double, zoom: Int)
     /** Pan to a search target without resetting the driver's current zoom. */
     fun focusStation(latitude: Double, longitude: Double) {

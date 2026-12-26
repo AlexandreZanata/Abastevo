@@ -143,3 +143,16 @@ Never expose controls that require readiness in this state. A recoverable
 preparation failure offers retry, a terminal failure requires an app restart.
 Run the error scenario in MapScreenInstrumentedTest and the queue and ownership
 checks invoked by the upstream builder. Keep the cold test in its own process.
+
+BUC-NAV-05. A ready framework is distinct from a visible map. On creation
+or reattachment failure the SDK reports an unsupported surface. Stop the
+loading indicator, hide map controls and offer to retry with a new surface
+on the same framework. A detached or replaced surface must never mark its
+replacement ready or failed. A rejected worker submission that aborts the
+JNI queue requires a process restart, including a linkage error.
+
+Run MapRouteInstrumentedTest on an emulator with an offline region. Its
+failure case invokes the pinned SDK's registered rejection callback on an
+attached surface after a real first render. Check that the replacement
+renders, the singleton is retained and a stale callback has no effect.
+This injects the SDK signal, not an actual GPU driver failure.

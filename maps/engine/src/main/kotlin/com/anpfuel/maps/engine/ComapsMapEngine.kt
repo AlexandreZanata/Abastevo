@@ -73,6 +73,7 @@ class ComapsMapEngine(
     @Volatile private var initialized = false
     private var startupFailed = false
     override val canRetryStartup: Boolean get() = !startupFailed
+    private var surfaceGeneration = 0L
     @Volatile private var renderingReady = false
     private var appContext: Context? = null
     private var stationFrame: StationViewport? = null
@@ -201,20 +202,29 @@ class ComapsMapEngine(
             startupFailed = true
             initializing = false
             readyCallbacks.take(success = false).forEach { it() }
-        }, { task ->
-            try {
-                startupWorker.execute(task)
-            } catch (error: RuntimeException) {
-                startupFailed = true
-                throw error
-            }
-        })
+        }, ::submitStartup)
     }
 
+    internal fun submitStartup(task: Runnable) {
+        try {
+            startupWorker.execute(task)
+        } catch (error: RuntimeException) {
+            startupFailed = true
+            throw error
+        } catch (error: LinkageError) {
+            // The SDK aborts the JNI queue for either kind of submission failure.
+            startupFailed = true
+            throw error
+        }
+    }
+
+    override fun newMapView(context: Context): View = newMapView(context, {}, {})
+
     @SuppressLint("ClickableViewAccessibility") // Observes only. MapView handles and announces touches.
-    override fun newMapView(context: Context): View {
+    override fun newMapView(context: Context, onRendered: () -> Unit, onFailure: () -> Unit): View {
         check(initialized) { "Map surface requested before native initialization" }
         renderingReady = false
+        val surface = ++surfaceGeneration
         return MapViewHelper.create(context, checkNotNull(organicMaps).locationHelper, {
             lastViewport?.let { vp ->
                 if (initialized) {
@@ -223,8 +233,14 @@ class ComapsMapEngine(
                 }
             }
         }, {
-            renderingReady = true
-            stationFrame?.let(::applyStationFrame)
+            if (surface == surfaceGeneration) {
+                renderingReady = true
+                stationFrame?.let(::applyStationFrame)
+            }
+            onRendered()
+        }, {
+            if (surface == surfaceGeneration) renderingReady = false
+            onFailure()
         }).also { view ->
             view.setOnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
