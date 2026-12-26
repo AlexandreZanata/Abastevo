@@ -68,6 +68,8 @@ Days before. Nothing in this part changes what is in use.
    says their names.
 6. **Dry run**, on the primary, while the product runs. The Job as it is compares
    and copies nothing. It ends with an error that counts the files still to copy.
+   `a file is outside of the prefixes of the product` means that somebody put one there
+   by hand: find it with `mc ls` (step 7 of the switch) and take it away first.
 
    ```sh
    kubectl create -f storage-copy.json
