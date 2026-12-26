@@ -28,9 +28,9 @@ func statusPortal(t *testing.T, statuses map[string]string, omit ...string) stri
 	t.Helper()
 	snapshot := writeFixtureWith(t, func(stations *[]enterpriseexport.Station, prices *[]enterpriseexport.Price) {
 		for i, row := range []enterpriseexport.Station{
-			{StationID: delistedInCity, DisplayName: "Posto Zeta", CNPJ: "60701190000104", State: "SP", MunicipalityCode: "3550308"},
-			{StationID: delistedAlone, DisplayName: "Posto Kapa", CNPJ: "33000167000101", State: "SP", MunicipalityCode: "3509502"},
-			{StationID: unknownStatus, DisplayName: "Posto Lambda", CNPJ: "00000000000191", State: "SP", MunicipalityCode: "3550308"},
+			{StationID: delistedInCity, DisplayName: "Posto Zeta", CNPJ: "99000001000101", State: "SP", MunicipalityCode: "3550308"},
+			{StationID: delistedAlone, DisplayName: "Posto Kapa", CNPJ: "99000002000148", State: "SP", MunicipalityCode: "3509502"},
+			{StationID: unknownStatus, DisplayName: "Posto Lambda", CNPJ: "99000003000192", State: "SP", MunicipalityCode: "3550308"},
 		} {
 			if slices.Contains(omit, row.StationID) {
 				continue
