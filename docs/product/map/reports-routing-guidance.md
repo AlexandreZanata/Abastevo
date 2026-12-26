@@ -196,3 +196,33 @@ point from the Home estimate is not a verified map selection and cannot enable
 external navigation. Ask for a manual origin when a fresh fix is unavailable.
 For an address alone show the destination query until the driver picks a match.
 Never save a private trip handoff.
+
+## Android vehicle marker and dynamic instructions
+
+B-BR-MAP23-05. Render a single original three-dimensional car on the map's
+own directional position layer. The native renderer owns projection, heading,
+occlusion and transitions between overview, follow and north-up. A position
+without direction retains the engine's point. Never pin a second car to the
+screen. The directional marker also applies to explicit position following
+outside guidance. The map SDK, notices and source offer remain intact.
+
+B-BR-MAP23-06. Use the active offline street geometry for the Abastevo
+navigator. Keep CoMaps responsible for legal turns, avoidances, rerouting
+and arrival. Match in memory. Never substitute a projected point for the
+input position when detecting a departure. Use only fresh, plausible progress
+for the progress bar. Keep travel estimates independent of live traffic.
+When GPS is poor or silent, or the route changes, remove stale maneuvers,
+suspend speech and reopen the updated directions only on explicit request.
+
+BUC-MAP23-VEHICLE. Plan offline, choose Start, see the next instruction,
+street, duration, distance and estimated arrival. Tap the instruction for
+steps, mute, pan away, inspect the overview, recenter, leave the route and
+rejoin it. Lose GPS, receive a new fix, then stop. There must be no leftover
+voice, cached turn list or route geometry from the previous trip.
+
+B-BR-MAP22-ALT. Only compare after an explicit request in the planner. Add one
+avoidance to the current choice, keeping every previous restriction and stop.
+Show the previous estimate alongside the active option. Rank only complete
+offline previews by time then length. Never infer that a requested avoidance
+guarantees free passage. A failed comparison offers the original request for
+a fresh build. Do not let a prior preview start a different route.
