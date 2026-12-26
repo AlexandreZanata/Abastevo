@@ -53,8 +53,10 @@ func TestReviewWeek(t *testing.T) {
 	}{
 		{"the same week", func(*WeekFacts) {}, "", ""},
 		{"gnv disappears", func(f *WeekFacts) { f.lose("CNG", 1) }, HoldProductGone, "CNG: 0 rows, 300 before"},
-		{"gnv keeps 40 percent", func(f *WeekFacts) { f.lose("CNG", 0.6) }, "", ""},
-		{"gnv keeps 39 percent", func(f *WeekFacts) { f.lose("CNG", 0.61) }, HoldProductGone, "CNG: 117 rows, 300 before"},
+		{"gnv keeps 10 percent", func(f *WeekFacts) { f.lose("CNG", 0.9) }, "", ""},
+		{"gnv keeps 9 percent", func(f *WeekFacts) { f.lose("CNG", 0.91) }, HoldProductGone, "CNG: 27 rows, 300 before"},
+		{"ethanol keeps 40 percent", func(f *WeekFacts) { f.lose("ETHANOL", 0.6) }, "", ""},
+		{"ethanol keeps 39 percent", func(f *WeekFacts) { f.lose("ETHANOL", 0.61) }, HoldProductGone, "ETHANOL: 1560 rows, 4000 before"},
 		{"a fuel with few rows disappears", func(f *WeekFacts) { f.lose("DIESEL_S500", 1) }, "", ""},
 		{"a fuel 26 percent dearer", func(f *WeekFacts) { f.price("ETHANOL", 1.26) }, HoldPriceJump, "ETHANOL: +26%"},
 		{"a fuel 26 percent cheaper", func(f *WeekFacts) { f.price("ETHANOL", 0.74) }, HoldPriceJump, "ETHANOL: -26%"},
@@ -70,11 +72,21 @@ func TestReviewWeek(t *testing.T) {
 		{"a state disappears with 15 percent of the rows", func(f *WeekFacts) {
 			f.lose("GASOLINE_REGULAR", 0.2)
 			f.lose("ETHANOL", 0.2)
+			delete(f.Cities.States, "MG")
 			delete(f.Cities.States, "RR")
 			delete(f.Cities.States, "AP")
-		}, HoldStatesMissing, "RR"},
-		{"20 percent fewer cities", func(f *WeekFacts) { f.Cities.Cities = 304 }, "", ""},
-		{"21 percent fewer cities", func(f *WeekFacts) { f.Cities.Cities = 300 }, HoldCitiesDrop, "300 cities, 380 before"},
+		}, HoldStatesMissing, "MG, RR"},
+		{"a small state disappears", func(f *WeekFacts) { delete(f.Cities.States, "RR") }, "", ""},
+		{"two small states with 1 percent of the rows", func(f *WeekFacts) {
+			f.BaseCities.States["AC"] = 83
+			delete(f.Cities.States, "RR")
+		}, "", ""},
+		{"two small states with over 1 percent of the rows", func(f *WeekFacts) {
+			f.BaseCities.States["AC"] = 84
+			delete(f.Cities.States, "RR")
+		}, HoldStatesMissing, "AC, RR"},
+		{"30 percent fewer cities", func(f *WeekFacts) { f.Cities.Cities = 266 }, "", ""},
+		{"31 percent fewer cities", func(f *WeekFacts) { f.Cities.Cities = 262 }, HoldCitiesDrop, "262 cities, 380 before"},
 		{"2 percent of the cities unknown", func(f *WeekFacts) { f.Cities.Rows, f.Cities.UnknownRows = 9800, 200 }, "", ""},
 		{"5 percent of the cities unknown", func(f *WeekFacts) { f.Cities.Rows, f.Cities.UnknownRows = 9500, 500 }, HoldCitiesUnknown, "500 of 10000 rows"},
 		{"the older week has no cities", func(f *WeekFacts) { f.BaseCities = nil }, "", ""},
@@ -113,6 +125,27 @@ func TestReviewWeek(t *testing.T) {
 				t.Errorf("reason %q, detail %q", got.Reason, got.Findings[0].Detail)
 			}
 		})
+	}
+}
+
+// ANP leaves out a small state, or most of the natural gas, in some ordinary
+// weeks. The week is published, and somebody is told.
+func TestReviewWeekTellsWhatAnOrdinaryWeekLeavesOut(t *testing.T) {
+	week := usualWeek()
+	delete(week.Cities.States, "RR")
+	week.lose("CNG", 0.83)
+	got := ReviewWeek(week)
+	if want := (Finding{Code: NoticeLessCoverage, Detail: "CNG: 51 rows, 300 before; no prices in RR"}); !got.Publish || !slices.Equal(got.Notices, []Finding{want}) {
+		t.Errorf("verdict = %+v", got)
+	}
+	if got := ReviewWeek(usualWeek()); len(got.Notices) != 0 {
+		t.Errorf("the usual week tells %+v", got.Notices)
+	}
+	// A held week says the same in its reason, once.
+	week = usualWeek()
+	week.lose("CNG", 1)
+	if got := ReviewWeek(week); got.Publish || len(got.Notices) != 0 {
+		t.Errorf("verdict = %+v", got)
 	}
 }
 

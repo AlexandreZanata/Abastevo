@@ -50,11 +50,13 @@ const SourceSurvey = "anp-survey"
 // Notices are worth telling and hold nothing.
 const (
 	NoticeNewProduct    = "new-product"
+	NoticeLessCoverage  = "less-coverage"
 	NoticeSecondAddress = "known-second-address"
 )
 
 var notices = map[string]string{
 	NoticeNewProduct:    "the week was published without the rows of a fuel that is in no list",
+	NoticeLessCoverage:  "the week was published with no prices in a small state or few prices of a small fuel",
 	NoticeSecondAddress: "ANP uses the second known address",
 }
 
@@ -91,10 +93,10 @@ var holds = map[string]Hold{
 	HoldEmpty:            {"no row of the file could be used", false},
 	HoldQuarantineShare:  {"more than 1% of the rows could not be used", true},
 	HoldRowDrop:          {"the file has over 20% fewer rows than the published one it was compared with", true},
-	HoldProductGone:      {"a fuel disappeared or lost more than 60% of its rows", true},
+	HoldProductGone:      {"a fuel disappeared or lost more than 60% of its rows, or 90% when it has few", true},
 	HoldPriceJump:        {"the price of a fuel moved more than 25% in the same stations", true},
-	HoldStatesMissing:    {"a state that had prices has none", true},
-	HoldCitiesDrop:       {"the file has over 20% fewer cities", true},
+	HoldStatesMissing:    {"states with over 1% of the prices have none", true},
+	HoldCitiesDrop:       {"the file has over 30% fewer cities", true},
 	HoldCitiesUnknown:    {"more than 2% of the rows name a city that is not known", true},
 }
 

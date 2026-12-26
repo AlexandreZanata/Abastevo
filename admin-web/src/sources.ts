@@ -85,10 +85,10 @@ export const SOURCE_REASONS: Record<string, string> = {
   empty: 'Nenhuma linha do arquivo pôde ser usada.',
   'quarantine-share': 'Mais de 1% das linhas não pôde ser usada.',
   'row-drop': 'O arquivo tem mais de 20% menos linhas do que o publicado com que foi comparado.',
-  'product-gone': 'Um combustível sumiu ou perdeu mais de 60% das linhas.',
+  'product-gone': 'Um combustível sumiu ou perdeu mais de 60% das linhas, ou 90% quando tem poucas.',
   'price-jump': 'O preço de um combustível mudou mais de 25% nos mesmos postos.',
-  'states-missing': 'Um estado que tinha preços ficou sem nenhum.',
-  'cities-drop': 'O arquivo tem mais de 20% menos cidades.',
+  'states-missing': 'Estados com mais de 1% dos preços ficaram sem nenhum.',
+  'cities-drop': 'O arquivo tem mais de 30% menos cidades.',
   'cities-unknown': 'Mais de 2% das linhas citam uma cidade desconhecida.',
 };
 

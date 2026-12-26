@@ -88,6 +88,26 @@ func nationalWeek(t *testing.T) []nationalRow {
 	return rows
 }
 
+// wideWeek has 1005 sellers, so that natural gas, with 100 prices, and Amapá, with
+// 10, are as small a part of the week as they are in the real sheets.
+func wideWeek(t *testing.T) []nationalRow {
+	t.Helper()
+	cities := append(citiesOf(t, "SP", 60), citiesOf(t, "AP", 1)...)
+	var rows []nationalRow
+	for i := range 1005 {
+		city, state := cities[i%60], "SAO PAULO"
+		if i >= 1000 {
+			city, state = cities[60], "AMAPA"
+		}
+		rows = append(rows, nationalRow{i + 1, city, state, "78000000", "ETANOL", "R$ / litro", "4,000"},
+			nationalRow{i + 1, city, state, "78000000", "GASOLINA COMUM", "R$ / litro", "6,000"})
+		if i < 100 {
+			rows = append(rows, nationalRow{i + 1, city, state, "78000000", "GNV", "R$ / m³", "4,500"})
+		}
+	}
+	return rows
+}
+
 func nationalWorkbook(t *testing.T, start time.Time, rows []nationalRow) []byte {
 	t.Helper()
 	var sheet strings.Builder
@@ -178,15 +198,15 @@ func TestTheContentOfAWeekIsComparedWithTheWeekBefore(t *testing.T) {
 		"cut after SAO PAULO": {func(rows []nationalRow) []nationalRow {
 			return without(rows, func(_ int, row nationalRow) bool { return row.state > "SAO PAULO" })
 		}, []string{odomain.HoldStatesMissing}, "(SE, TO)"},
-		"a quarter of the cities fewer": {func(rows []nationalRow) []nationalRow {
+		"a third of the cities fewer": {func(rows []nationalRow) []nationalRow {
 			cities := citiesOf(t, "SP", 26)
 			for i, row := range rows {
-				if at := slices.Index(cities, row.city); row.state == "SAO PAULO" && at >= 10 {
-					rows[i].city = cities[at%10]
+				if at := slices.Index(cities, row.city); row.state == "SAO PAULO" && at >= 6 {
+					rows[i].city = cities[at%6]
 				}
 			}
 			return rows
-		}, []string{odomain.HoldCitiesDrop}, "(44 cities, 60 before)"},
+		}, []string{odomain.HoldCitiesDrop}, "(40 cities, 60 before)"},
 		"5% of the cities renamed": {func(rows []nationalRow) []nationalRow {
 			for i := 0; i < len(rows); i += 20 {
 				rows[i].city = "NOVA " + rows[i].city + " DO TESTE"

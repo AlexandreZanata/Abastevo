@@ -62,14 +62,21 @@ fuel AS (
     LEFT JOIN median AS mb ON mb.revision_id = w.base_id AND mb.fuel = l.fuel
     LEFT JOIN pair AS p ON p.revision_id = w.revision_id AND p.fuel = l.fuel
 ),
+base AS (
+    SELECT w.revision_id, sum(s.n) AS n
+    FROM week AS w JOIN size AS s ON s.revision_id = w.base_id
+    GROUP BY w.revision_id
+),
 fuels AS (
-    SELECT revision_id,
+    SELECT f.revision_id,
         string_agg(fuel || to_char(100 * (ratio - 1), 'SG990.0') || '%', ' ' ORDER BY abs(ratio - 1) DESC)
             FILTER (WHERE ratio IS NOT NULL) AS price_changes,
         min(now::float8 / before) FILTER (WHERE before >= 100) AS smallest,
-        bool_or(before >= 100 AND now::float8 / before < 0.40) AS gone,
+        bool_or(before >= 100 AND now::float8 / before
+            < CASE WHEN before::float8 / b.n::float8 < 0.05 THEN 0.10 ELSE 0.40 END) AS gone,
         bool_or(abs(ratio - 1) > 0.25) AS jumped
-    FROM fuel GROUP BY revision_id
+    FROM fuel AS f LEFT JOIN base AS b ON b.revision_id = f.revision_id
+    GROUP BY f.revision_id
 ),
 total AS (
     SELECT revision_id, sum(n) AS n, sum(outside) AS outside FROM size GROUP BY revision_id
@@ -88,7 +95,7 @@ place AS (
     SELECT revision_id, sum(n) AS n, sum(cities) AS cities FROM state GROUP BY revision_id
 ),
 lost AS (
-    SELECT w.revision_id, string_agg(b.state, ' ' ORDER BY b.state) AS states
+    SELECT w.revision_id, string_agg(b.state, ' ' ORDER BY b.state) AS states, sum(b.n) AS n
     FROM week AS w
     JOIN state AS b ON b.revision_id = w.base_id AND b.n >= 10
     LEFT JOIN state AS a ON a.revision_id = w.revision_id AND a.state = b.state
@@ -106,8 +113,8 @@ SELECT w.survey_start AS week, t.n AS rows, b.n AS rows_before, f.price_changes,
         CASE WHEN f.gone THEN 'product-gone' END,
         CASE WHEN f.jumped THEN 'price-jump' END,
         CASE WHEN a.n + w.unknown_city_rows >= 100 AND w.unknown_city_rows::float8 / (a.n + w.unknown_city_rows)::float8 > 0.02 THEN 'cities-unknown' END,
-        CASE WHEN l.states IS NOT NULL THEN 'states-missing' END,
-        CASE WHEN c.cities >= 50 AND (c.cities - a.cities)::float8 / c.cities::float8 > 0.20 THEN 'cities-drop' END
+        CASE WHEN l.n::float8 / c.n::float8 > 0.01 THEN 'states-missing' END,
+        CASE WHEN c.cities >= 50 AND (c.cities - a.cities)::float8 / c.cities::float8 > 0.30 THEN 'cities-drop' END
     ) AS would_be_held
 FROM week AS w
 JOIN total AS t ON t.revision_id = w.revision_id

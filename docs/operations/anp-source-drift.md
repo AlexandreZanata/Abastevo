@@ -82,14 +82,16 @@ the last five weeks enters then without a command. For an older week,
 | `empty` | No row of the file could be used. | Open the file: another sheet, another week or another layout. |
 | `quarantine-share` | Over 1% of the rows could not be used. The most frequent reason is shown. | Read `error_summary` of the run below: the reasons are counted there. |
 | `row-drop` | Over 20% fewer rows than the published sheet. | Compare the file with the week before. ANP usually corrects a file that is cut. |
-| `product-gone` | A fuel disappeared or lost over 60% of its rows. | Look for a notice of ANP. A changed name shows up as unknown labels in `error_summary`. |
+| `product-gone` | A fuel disappeared or lost over 60% of its rows, or over 90% when it is as small as natural gas. | Look for a notice of ANP. A changed name shows up as unknown labels in `error_summary`. |
 | `price-jump` | A fuel moved over 25% in the same stations. The change is shown. | Compare it with the news. A tax or price decision explains all brands at once; a wrong file usually moves every fuel. |
-| `states-missing`, `cities-drop` | States or cities of the older week are not in the file. | Open the end of the file. ANP usually corrects a file that is cut. |
+| `states-missing`, `cities-drop` | States with over 1% of the prices, or over 30% of the cities, of the older week are not in the file. | Open the end of the file. ANP usually corrects a file that is cut. |
 | `cities-unknown` | Over 2% of the rows name a city that the IBGE table does not have. | See whether ANP changed the way it writes the names, or two columns changed places. |
 
 `official.new-product` in the worker log is not a hold: the week was published
 with every known fuel, and the run keeps the label in `error_summary`. Showing
-the new fuel needs a release.
+the new fuel needs a release. `official.less-coverage` names a small state without
+prices, or a small fuel with few of them, in a week that was published: ANP does
+that in some ordinary weeks, and nothing has to be done.
 
 ```sql
 SELECT r.survey_start, r.status, run.source_url, run.row_counts, run.error_summary -> 'findings' AS findings,

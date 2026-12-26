@@ -33,6 +33,13 @@ func TestTheCalibrationSaysWhatTheReviewSays(t *testing.T) {
 		}
 	}
 	same := func(rows []nationalRow) []nationalRow { return rows }
+	wide := func([]nationalRow) []nationalRow { return wideWeek(t) }
+	// less leaves Amapá out, and natural gas with some prices.
+	less := func(gas int) []nationalRow {
+		return without(wideWeek(t), func(_ int, row nationalRow) bool {
+			return row.state == "AMAPA" || row.product == "GNV" && row.seller > gas
+		})
+	}
 	start := pastWeek
 	for _, change := range []func([]nationalRow) []nationalRow{
 		same,
@@ -53,6 +60,10 @@ func TestTheCalibrationSaysWhatTheReviewSays(t *testing.T) {
 			}
 			return without(rows, func(_ int, row nationalRow) bool { return row.seller%2 == 0 })
 		},
+		wide,
+		func([]nationalRow) []nationalRow { return less(20) },
+		wide,
+		func([]nationalRow) []nationalRow { return less(9) },
 	} {
 		body := nationalWorkbook(t, start, change(nationalWeek(t)))
 		if _, err := pool.Exec(t.Context(), `INSERT INTO source_acceptances (id, source, source_checksum, edition, reasons, note, operator_id)
@@ -78,7 +89,7 @@ func TestTheCalibrationSaysWhatTheReviewSays(t *testing.T) {
 		slices.Sort(codes)
 		found[week] = codes
 	}
-	if rows.Err() != nil || len(found) != 9 {
+	if rows.Err() != nil || len(found) != 13 {
 		t.Fatalf("%d weeks were published, %v", len(found), rows.Err())
 	}
 
@@ -108,8 +119,11 @@ func TestTheCalibrationSaysWhatTheReviewSays(t *testing.T) {
 			held[code] = true
 		}
 	}
-	if answer.Err() != nil || lines != 9 {
+	if answer.Err() != nil || lines != 13 {
 		t.Fatalf("%d lines, %v", lines, answer.Err())
+	}
+	if small := pastWeek.AddDate(0, 0, 7*10).Format(time.DateOnly); found[small] == nil || len(found[small]) != 0 {
+		t.Errorf("the week without Amapá and with a fifth of the natural gas is held for %v", found[small])
 	}
 	for _, code := range []string{
 		odomain.HoldPriceJump, odomain.HoldProductGone, odomain.HoldStatesMissing, odomain.HoldRowDrop, odomain.HoldCitiesUnknown,

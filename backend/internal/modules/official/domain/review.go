@@ -8,15 +8,20 @@ import (
 )
 
 // Limits of the content of a week (B-BR-SOURCE-10). A comparison needs enough
-// rows on the older side: with fewer, an ordinary week looks like a change.
+// rows on the older side: with fewer, an ordinary week looks like a change. ANP
+// leaves out one or two of the smallest states, a fifth of the cities or most of
+// the natural gas in some ordinary weeks, so those limits are wider.
 const (
 	MinComparableRows   = 100
 	MinProductShare     = 0.40 // of the rows of the older week
+	SmallFuelShare      = 0.05 // a fuel under this part of the older week is small
+	MinSmallFuelShare   = 0.10 // of the rows of a small fuel
 	UsualProductShare   = 0.80 // under this, a new label may be an old fuel
 	MaxPriceChange      = 0.25
 	MinStateRows        = 10
 	MinComparableCities = 50
-	MaxCityDropShare    = 0.20
+	MaxMissingStates    = 0.01 // of the rows of the older week, all states together
+	MaxCityDropShare    = 0.30
 	MaxUnknownCityShare = 0.02
 )
 
@@ -133,27 +138,38 @@ func ReviewWeek(f WeekFacts) Verdict {
 	if rest := sum(aside); over(rest, total, MaxQuarantineShare) {
 		add(HoldQuarantineShare, "%d of %d rows%s", rest, total, mostly(aside))
 	}
+	var less []string
 	switch {
 	case f.Staged > 0:
-		f.compare(add)
+		less = f.compare(add)
 	case !slices.ContainsFunc(findings, func(found Finding) bool { return !holds[found.Code].Acceptable }):
 		add(HoldEmpty, "") // Otherwise the reason of the empty week is already there.
 	}
 	if len(findings) > 0 {
 		return Verdict{Reason: findings[0].Code, Findings: findings, Notices: verdict.Notices}
 	}
+	if len(less) > 0 {
+		verdict.Notices = append(verdict.Notices, Finding{Code: NoticeLessCoverage, Detail: strings.Join(less, "; ")})
+	}
 	verdict.Publish = true
 	return verdict
 }
 
-func (f WeekFacts) compare(add func(code, detail string, args ...any)) {
+// compare adds the reasons against the week, and returns what the week leaves out
+// within the limits.
+func (f WeekFacts) compare(add func(code, detail string, args ...any)) (less []string) {
 	if f.HasBase && over(f.BaseRows-f.Staged, f.BaseRows, MaxRowDropShare) {
 		add(HoldRowDrop, "%d rows, %d before", f.Staged, f.BaseRows)
 	}
 	var gone, moved []string
 	for _, fuel := range f.Fuels {
 		if fuel.BaseRows >= MinComparableRows && under(fuel.size(), fuel.BaseRows, MinProductShare) {
-			gone = append(gone, fmt.Sprintf("%s: %d rows, %d before", fuel.Product, fuel.size(), fuel.BaseRows))
+			change := fmt.Sprintf("%s: %d rows, %d before", fuel.Product, fuel.size(), fuel.BaseRows)
+			if under(fuel.BaseRows, f.BaseRows, SmallFuelShare) && !under(fuel.size(), fuel.BaseRows, MinSmallFuelShare) {
+				less = append(less, change)
+			} else {
+				gone = append(gone, change)
+			}
 		}
 		if ratio, ok := fuel.ratio(); ok && math.Abs(ratio-1) > MaxPriceChange {
 			moved = append(moved, fmt.Sprintf("%s: %+.0f%%", fuel.Product, 100*(ratio-1)))
@@ -166,27 +182,33 @@ func (f WeekFacts) compare(add func(code, detail string, args ...any)) {
 		add(HoldPriceJump, "%s", strings.Join(moved, ", "))
 	}
 	if f.Cities == nil {
-		return
+		return less
 	}
 	if all := f.Cities.Rows + f.Cities.UnknownRows; all >= MinComparableRows && over(f.Cities.UnknownRows, all, MaxUnknownCityShare) {
 		add(HoldCitiesUnknown, "%d of %d rows", f.Cities.UnknownRows, all)
 	}
 	if f.BaseCities == nil {
-		return
+		return less
 	}
 	var missing []string
+	var lost int64
 	for state, rows := range f.BaseCities.States {
 		if rows >= MinStateRows && f.Cities.States[state] == 0 {
 			missing = append(missing, state)
+			lost += rows
 		}
 	}
-	if len(missing) > 0 {
-		slices.Sort(missing)
-		add(HoldStatesMissing, "%s", strings.Join(missing, ", "))
+	slices.Sort(missing)
+	switch names := strings.Join(missing, ", "); {
+	case over(lost, f.BaseCities.Rows, MaxMissingStates):
+		add(HoldStatesMissing, "%s", names)
+	case lost > 0:
+		less = append(less, "no prices in "+names)
 	}
 	if before := f.BaseCities.Cities; before >= MinComparableCities && over(int64(before-f.Cities.Cities), int64(before), MaxCityDropShare) {
 		add(HoldCitiesDrop, "%d cities, %d before", f.Cities.Cities, before)
 	}
+	return less
 }
 
 // fuelsKeepTheirSize tells whether a new label can only be a new fuel. Without an
