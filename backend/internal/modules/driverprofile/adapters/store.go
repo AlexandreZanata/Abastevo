@@ -14,6 +14,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/driverprofile"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/media"
 )
 
 var (
@@ -50,6 +51,8 @@ type Store struct {
 	Pool     *pgxpool.Pool
 	Photos   Photos
 	OpenCase CaseOpener
+	// StrongCompression stores new photos smaller (B-BR-M08).
+	StrongCompression bool
 }
 
 type Owner struct {
@@ -116,13 +119,20 @@ func (s Store) Publish(ctx context.Context, o Owner, raw []byte) (db.DriverStats
 	if err != nil {
 		return row, err
 	}
+	// Moderation remembers the stored bytes of a removed photo, which depend on
+	// the switch of that day: both copies of the image are looked up, always.
+	small := media.CompactDriverPhoto(photo)
+	copies := [][sha256.Size]byte{sha256.Sum256(photo), sha256.Sum256(small)}
+	if s.StrongCompression {
+		photo = small
+	}
 	digest := sha256.Sum256(photo)
 	var object pgtype.UUID
 	err = s.guarded(ctx, o, func(_ pgx.Tx, q *db.Queries, id pgtype.UUID) error {
 		if err := q.RetireDriverPhotos(ctx, db.RetireDriverPhotosParams{Owner: id, Kind: "pending"}); err != nil {
 			return err
 		}
-		if err := refuseRemoved(ctx, q, id, digest[:]); err != nil {
+		if err := refuseRemoved(ctx, q, id, copies); err != nil {
 			return err
 		}
 		key, err := q.ReserveDriverPhoto(ctx, db.ReserveDriverPhotoParams{Owner: id, Digest: digest[:]})
@@ -147,7 +157,7 @@ func (s Store) Publish(ctx context.Context, o Owner, raw []byte) (db.DriverStats
 		}
 		// Retiring the active photo waited for a removal in flight. Check
 		// again, so the same image cannot return during the transfer.
-		if err := refuseRemoved(ctx, q, id, digest[:]); err != nil {
+		if err := refuseRemoved(ctx, q, id, copies); err != nil {
 			return err
 		}
 		n, err := q.PublishDriverPhoto(ctx, db.PublishDriverPhotoParams{Owner: id, ObjectID: object})
@@ -167,12 +177,17 @@ func (s Store) Publish(ctx context.Context, o Owner, raw []byte) (db.DriverStats
 	return row, err
 }
 
-func refuseRemoved(ctx context.Context, q *db.Queries, owner pgtype.UUID, digest []byte) error {
-	removed, err := q.DriverPhotoWasRemoved(ctx, db.DriverPhotoWasRemovedParams{Owner: owner, Digest: digest})
-	if err == nil && removed {
-		err = ErrRemovedByModeration
+func refuseRemoved(ctx context.Context, q *db.Queries, owner pgtype.UUID, copies [][sha256.Size]byte) error {
+	for _, digest := range copies {
+		removed, err := q.DriverPhotoWasRemoved(ctx, db.DriverPhotoWasRemovedParams{Owner: owner, Digest: digest[:]})
+		if err != nil {
+			return err
+		}
+		if removed {
+			return ErrRemovedByModeration
+		}
 	}
-	return err
+	return nil
 }
 
 func (s Store) Photo(ctx context.Context, alias string) ([]byte, error) {

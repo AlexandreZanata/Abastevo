@@ -22,7 +22,10 @@ results.
 B-BR-DRIVER-PHOTO-01. A signed account owner explicitly publishes, replaces
 or removes their own photo. Accept only bounded upright baseline JPEGs up
 to 512 KiB and 1024 pixels per side. Remove metadata without another lossy
-compression pass. Serve sanitized bytes through the API from private storage.
+compression pass, unless strong compression is on
+([B-BR-M08](../../security/media-location-policy.md)): then the stored and served
+copy is the compressed one. Serve the stored bytes through the API from private
+storage.
 Recheck ownership in both reservation and publication transactions. Removal,
 replacement or account deletion revokes access immediately. A bounded cleanup
 pass retries abandoned uploads and retired originals until storage confirms
@@ -49,7 +52,8 @@ replaced or removed it, the action refuses without changing the newer photo
 and the operator closes the case with `RESOLVE`. `DISMISS` keeps the photo.
 The account stays active and keeps its alias, contributions and ranking.
 The same account cannot publish the removed image again: the server compares
-the SHA-256 of the sanitized bytes and answers
+the SHA-256 of the sanitized bytes and of their compressed copy, whatever the
+compression switch says now, and answers
 `driver-profile.photo-removed` (409). A different image is accepted. An edited
 copy has another digest, so a new report is needed for it.
 

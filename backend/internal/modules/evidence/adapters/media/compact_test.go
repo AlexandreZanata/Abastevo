@@ -2,6 +2,8 @@ package media
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -236,5 +238,23 @@ func TestCompactWeighsEveryPixelTheSame(t *testing.T) {
 		if at(0) != 255 || at(side-1) != 255 {
 			t.Errorf("%s: paper is %d and %d", name, at(0), at(side-1))
 		}
+	}
+}
+
+// Moderation recognizes a removed driver photo by the digest of the stored bytes
+// (B-BR-DRIVER-PHOTO-03). If this fails after a change of the numbers, of the
+// averaging or of the Go version, photos that were removed while the compression
+// was on would be accepted again: settle that before writing the new digest here.
+func TestCompactDriverPhotoWritesTheBytesOfEarlierReleases(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 700, 650))
+	for y := range 650 {
+		for x := range 700 {
+			img.SetRGBA(x, y, color.RGBA{R: uint8(x / 3), G: uint8(y / 3), B: uint8(x * y / 1999), A: 255})
+		}
+	}
+	const want = "f647b83ce20ebe93d8cb701b7f2b735e0ae140e55b7d26f5c888bb89489efdc2"
+	sum := sha256.Sum256(CompactDriverPhoto(jpegOf(t, img, 90)))
+	if got := hex.EncodeToString(sum[:]); got != want {
+		t.Errorf("digest %s, want %s", got, want)
 	}
 }
