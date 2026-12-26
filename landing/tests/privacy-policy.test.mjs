@@ -92,10 +92,14 @@ test('the published legal documents carry one day',()=>{
 test('the policy tells which marks of a sent photo stay',()=>{
  const repo=new URL('../../',import.meta.url);
  const code=name=>fs.readFileSync(new URL(name,repo),'utf8');
- // The retention job deletes only the row with the numeric digest. The upload session and the output registry keep the SHA-256.
- const evidence=code('backend/db/queries/evidence/evidence.sql');
- assert.match(evidence,/DELETE FROM evidence_objects/);
- assert.doesNotMatch(evidence,/DELETE FROM evidence_(?:sessions|final_outputs)/,'with a deletion the policy must give its period');
+ // Two rows end: the one with the numeric digest and the record that refuses the same file again. The sentence of each page
+ // is about the SHA-256 of the upload session, which no job deletes. A page that names the record gives its months.
+ const queries='backend/db/queries/evidence/';
+ const deleted=fs.readdirSync(new URL(queries,repo)).filter(name=>name.endsWith('.sql'))
+  .flatMap(name=>[...code(queries+name).matchAll(/DELETE\s+FROM\s+(\w+)/gi)].map(([,table])=>table)).sort();
+ assert.deepEqual(deleted,['evidence_final_outputs','evidence_objects'],'with another deletion the policy must give its period');
+ const months=code('backend/internal/modules/evidence/application/photo_registry.go').match(/PhotoRegistryMonths = (\d+)/)[1];
+ assert.ok(code('docs/security/privacy-notice.md').includes(`Output registry, and so the refusal: ${months} months after the first submission.`),'the inventory gives the months of the code');
  for(const [route,sentence] of [['privacidade','código calculado a partir do arquivo (hash), sem prazo fixo, inclusive depois da exclusão da conta'],['en/privacy','code calculated from the file (hash), without a fixed period, even after the account is deleted'],['es/privacidad','código calculado a partir del archivo (hash), sin plazo fijo, incluso después de eliminar la cuenta']]) assert.ok(main(read(route)).includes(sentence),route);
  // What a coins visit keeps for the life of the account.
  const forget=code('backend/db/queries/coins/coins.sql').match(/-- name: ForgetVisits[\s\S]*?SET ([\s\S]*?)\nWHERE/)[1];
