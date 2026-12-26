@@ -429,3 +429,21 @@ links in SEO-26. SEO-34–37 and SEO-38 can run independently.
 - Third-party analytics or tag managers.
 - AI-generated articles published without fact-check.
 - Ranking or "posto mais barato" claims.
+
+### SEO-35 social image contract
+
+The landing build generates 1200 × 630 PNGs for editorial guides, sections,
+state hubs and fuel hubs. Use the page-specific file for Open Graph, Twitter
+and article structured data. The portal only links to the stable landing
+files. State and fuel images are independent of the current survey. Keep
+the default image for routes without an individual preview.
+
+Build tool decision: `@resvg/resvg-js` 2.6.2 (MPL-2.0) rasterizes the existing
+brand template and bundled Manrope with no browser, system fonts or CDN.
+Only the output PNGs ship. No library code or font binary goes into the
+published images. This is a pinned development dependency with native
+platform binaries covered by lockfile integrity hashes, no install script
+and no npm audit findings on 2026-12-26. Native code runs with build
+permissions. Review version, licenses and hashes before any upgrade.
+Render only the repository template with escaped titles, never uploaded
+SVG, markup, remote images or arbitrary files.

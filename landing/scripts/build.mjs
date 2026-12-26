@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { writeSocialImages } from './social-images.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
@@ -517,6 +518,7 @@ export function build(options = {}) {
     const shareOrigin = !isPreview && origin === 'https://abastevo.com.br' ? origin : null;
 
     const pages = [];
+    const socialImages = writeSocialImages(root, outDir, site);
     for (const entry of site.registry.values()) {
       const locale = entry.locale ? site.localeByCode.get(entry.locale) : defaultLocale;
       let html;
@@ -546,6 +548,8 @@ export function build(options = {}) {
       } else {
         throw new Error(`Unknown page kind for ${entry.route}: ${entry.kind}`);
       }
+      const preview = socialImages.get(entry.route);
+      if (preview) html = html.replaceAll('/assets/brand/og-image-v1.png', preview);
       html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin);
       // Shared chrome markers: generated pages and "shared" pages take both,
       // locale pages take the localized chrome.

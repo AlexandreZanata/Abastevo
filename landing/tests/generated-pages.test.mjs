@@ -54,7 +54,8 @@ test('every Markdown guide renders the shared article layout', () => {
     assert.equal(article.datePublished, guide.datePublished);
     assert.equal(article.dateModified, guide.dateModified);
     assert.equal(article.mainEntityOfPage, url);
-    assert.equal(article.image, `${ORIGIN}/assets/brand/og-image-v1.png`);
+    assert.equal(article.image, ORIGIN + '/assets/social/' + guide.route.slice(1, -1).replaceAll('/', '-') + '.png');
+    assert.ok(html.includes('<meta property="og:image" content="' + article.image + '">'));
     for (const role of ['author', 'publisher']) {
       assert.equal(article[role]['@type'], 'Organization');
       assert.equal(article[role].name, 'Equipe abastevo');

@@ -167,7 +167,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
 - **B-BR-SEO-05 Head contract.** Every page with a configured site URL carries
   an absolute self `<link rel="canonical">` (trailing slash), Open Graph and
   Twitter tags (`og:site_name` `abastevo`, `og:locale` from the locale
-  registry, landing image `/assets/brand/og-image-v1.png`). Titles use the
+  registry, landing image `/assets/brand/og-image-v1.png`, or for Portuguese
+  state and fuel hubs `/assets/social/precos-{slug}.png`). Titles use the
   survey end date in the locale's format when it fits. Weekly price pages
   use dated survey language. Descriptions are 120–160 characters, carry only
   figures shown on the page and are unique per indexable page. ALL-CAPS
