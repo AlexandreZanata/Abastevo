@@ -406,7 +406,7 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
 
         <section id="delta">
           <h2>How-to: sincronização incremental para ERPs</h2>
-          <p>Evite varrer todo o cadastro repetidamente. Persista o maior <code>created_at</code> processado e consulte <code>GET /v1/data/stations/changes?since=2026-12-01T00:00:00Z</code> paginando via cursor.</p>
+          <p>Evite varrer todo o cadastro repetidamente. Persista o maior <code>created_at</code> processado e consulte <code>GET /v1/data/stations/changes?since=2026-12-01T00:00:00Z</code> paginando via cursor. Um posto suspenso ou revogado que volta às listas aparece de novo, com o <code>created_at</code> original: grave por <code>station_id</code>.</p>
         </section>
 
         <section id="atribuicao">

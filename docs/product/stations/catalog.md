@@ -39,7 +39,7 @@ A station that was put back (B-BR-D14) shows again on every surface that it had 
 | `GET /v1/prices/ranking`, which also feeds the city price radar and the price questions of the apps | Leaves the list, the counts and the city and state means |
 | `GET /v1/map/assertions` and the static map overlay | The assertions of the station leave, named by its id or by its CNPJ; a charger or reference place beside it stays. The overlay follows at its next build |
 | Partner API: `/v1/data/stations`, `/nearby`, `/benchmarks/ranking` and the benchmarks | Leaves the lists and the figures |
-| Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it |
+| Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it. A station that was put back comes again |
 | City samples of Pauta | Leaves, like on the public page of the city; a city with fewer than five listed stations is not offered |
 | Public site: city and state pages, rankings, summaries, search files, CSV downloads, sitemap | Leaves at the next export. Its own page and the page of its city keep answering ([B-BR-SEO-70](../../enterprise/portal-routes.md)) |
 | Regional series of companies | A dataset revision prepared from now on counts the listed stations, like the public summaries; a prepared revision does not change |
