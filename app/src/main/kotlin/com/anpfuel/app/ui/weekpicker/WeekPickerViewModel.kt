@@ -74,9 +74,11 @@ class WeekPickerViewModel @Inject constructor(
                 .getOrDefault(_uiState.value.downloadedWeeks)
             when (val outcome = discoverSurveyWeekCatalogUseCase()) {
                 is DiscoverSurveyWeekCatalogOutcome.Success -> {
+                    // B-BR-APP-SURVEY-04: the first week has averages, because the first screen shows them.
+                    val isFirst = completeOnboardingUseCase?.isPending() == true
                     _uiState.update {
                         it.copy(
-                            catalog = outcome.catalog,
+                            catalog = outcome.catalog.filter { entry -> !isFirst || entry.summaryUrl != null },
                             downloadedWeeks = downloadedWeeks,
                             isLoadingCatalog = false,
                             catalogError = null,
@@ -193,7 +195,7 @@ class WeekPickerViewModel @Inject constructor(
                             val completion = completeOnboardingUseCase?.completeAfterSync(result.syncResult, entry.surveyWeek)
                             ensureActive()
                             if (completion == CompleteOnboardingResult.NotReady || completion == CompleteOnboardingResult.Skipped) {
-                                handleSyncFailed(AppError.SyncNetworkError)
+                                handleSyncFailed(result.syncResult.error ?: AppError.SyncNetworkError)
                                 return@launch
                             }
                             refreshDownloadedWeeks(result.syncResult.outcome)

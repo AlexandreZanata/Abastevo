@@ -64,6 +64,7 @@ class WeekPickerFirstSurveyTest {
         Dispatchers.setMain(dispatcher)
         coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Success(catalog = listOf(latest, older))
         coEvery { downloaded() } returns emptySet()
+        coEvery { complete.isPending() } returns true
         coEvery { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) } returns SelectWeekAndSyncResult.Success(cached)
     }
 
@@ -144,6 +145,28 @@ class WeekPickerFirstSurveyTest {
             assertNull(vm.uiState.value.syncError)
         }
         coVerify(exactly = 2) { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) }
+    }
+
+    @Test
+    fun averagesThatCannotBeReadAreNotAConnectionProblem() = runTest(dispatcher) {
+        val onlyStations = SyncPriceTablesResult(SyncJobOutcome.PARTIAL, AppError.SyncParseError)
+        coEvery { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) } returns SelectWeekAndSyncResult.Success(onlyStations)
+        coEvery { complete.completeAfterSync(onlyStations, older.surveyWeek) } returns CompleteOnboardingResult.NotReady
+        val vm = picker()
+        advanceUntilIdle()
+        vm.onWeekRowTapped(older)
+        advanceUntilIdle()
+        assertEquals(AppError.SyncParseError, vm.uiState.value.syncError)
+    }
+
+    @Test
+    fun theFirstWeekIsChosenAmongTheOnesThatHaveAverages() = runTest(dispatcher) {
+        val stationsOnly = latest.copy(summaryUrl = null)
+        coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Success(catalog = listOf(stationsOnly, older))
+        assertEquals(listOf(older), picker().also { advanceUntilIdle() }.uiState.value.catalog)
+
+        coEvery { complete.isPending() } returns false
+        assertEquals(listOf(stationsOnly, older), picker().also { advanceUntilIdle() }.uiState.value.catalog)
     }
 
     @Test

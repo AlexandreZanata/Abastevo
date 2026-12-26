@@ -165,6 +165,16 @@ class FirstSurveyDownloadTest {
     }
 
     @Test
+    fun averagesThatCannotBeReadAreNotAConnectionProblem() = runTest {
+        val onlyStations = SyncPriceTablesResult(outcome = SyncJobOutcome.PARTIAL, error = AppError.SyncParseError)
+        onImport(latest, LATEST) { OnboardingSelectWeekAndSyncResult.Completed(onlyStations, CompleteOnboardingResult.NotReady) }
+        val download = download()
+        download.start()
+        assertEquals(FirstSurveyPhase.FAILED, download.awaitSettled().phase)
+        assertEquals(AppError.SyncParseError, download.state.value.error)
+    }
+
+    @Test
     fun skippingStopsTheDownloadAndALateResultCannotBringItBack() = runTest {
         var stopped = false
         onImport(latest, LATEST) { try { awaitCancellation() } finally { stopped = true } }

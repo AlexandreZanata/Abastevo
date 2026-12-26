@@ -131,7 +131,7 @@ class FirstSurveyDownload(
 
                     CompleteOnboardingResult.NotReady,
                     CompleteOnboardingResult.Skipped,
-                    -> target.failed(AppError.SyncNetworkError)
+                    -> target.failed(result.syncResult.error ?: AppError.SyncNetworkError)
                 }
             },
         )
