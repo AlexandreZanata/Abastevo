@@ -50,9 +50,10 @@ func stationStatusFor(auth string) (string, bool) {
 
 // ReconcileRun publishes one COMPLETE run's assertions to canonical
 // identities. Incomplete runs are refused (staging never publishes
-// partial snapshots). Only asserted CNPJs are touched: a missing row
-// never closes anything, and no address-only merge or invented
-// price/location is ever created.
+// partial snapshots). Only asserted CNPJs are touched, also those whose
+// row did not change since an earlier run: a missing row never closes
+// anything, and no address-only merge or invented price/location is ever
+// created.
 func ReconcileRun(ctx context.Context, store Store, canon Canonicalizer, source, snapshot string) (ReconReport, error) {
 	// Jobs retain their logical snapshot input; resolve the current parser's
 	// physical identity, while explicit versioned identities remain auditable.
@@ -75,7 +76,7 @@ func ReconcileRun(ctx context.Context, store Store, canon Canonicalizer, source,
 	report := ReconReport{RunID: run.RunID}
 	var firstErr error
 	for _, a := range assertions {
-		if err := reconcileOne(ctx, store, canon, a); err != nil {
+		if err := reconcileOne(ctx, store, canon, a, run.RunID); err != nil {
 			report.Skipped++
 			if firstErr == nil {
 				firstErr = err
@@ -90,13 +91,21 @@ func ReconcileRun(ctx context.Context, store Store, canon Canonicalizer, source,
 	return report, nil
 }
 
-func reconcileOne(ctx context.Context, store Store, canon Canonicalizer, a Assertion) error {
+func reconcileOne(ctx context.Context, store Store, canon Canonicalizer, a Assertion, runID string) error {
 	stationID, err := canon.ResolveStation(ctx, a.SourceKey, a.DisplayName, a.Address)
 	if err != nil {
 		return err
 	}
 	if stationID == "" {
 		return errors.New("registry: empty station id")
+	}
+	// A row that an earlier run brought and published says again only whether the
+	// station is authorised.
+	if a.StationID != "" && a.RunID() != runID {
+		if status, ok := stationStatusFor(a.AuthState); ok {
+			return canon.SetStatus(ctx, stationID, status)
+		}
+		return nil
 	}
 	if err := store.SetAssertionStation(ctx, a.ID, stationID); err != nil {
 		return err

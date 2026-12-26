@@ -1390,6 +1390,34 @@ func (q *Queries) PreparedDanglingSupersedes(ctx context.Context, runID pgtype.U
 	return count, err
 }
 
+const repeatRegistryAssertion = `-- name: RepeatRegistryAssertion :exec
+INSERT INTO registry_run_assertions (run_id, assertion_id)
+SELECT $1::uuid, a.id FROM registry_assertions a
+WHERE a.source = $2 AND a.source_key = $3 AND a.checksum = $4
+  AND a.run_id <> $1::uuid AND (a.auth_state <> 'unknown' OR a.station_id IS NULL)
+ON CONFLICT (run_id, assertion_id) DO NOTHING
+`
+
+type RepeatRegistryAssertionParams struct {
+	RunID     pgtype.UUID `json:"run_id"`
+	Source    string      `json:"source"`
+	SourceKey string      `json:"source_key"`
+	Checksum  string      `json:"checksum"`
+}
+
+// An edition that says word for word what an earlier one said leaves no second
+// assertion. The membership keeps that this edition says it too (B-BR-D14). A
+// published row without a word on the authorisation has nothing to say again.
+func (q *Queries) RepeatRegistryAssertion(ctx context.Context, arg RepeatRegistryAssertionParams) error {
+	_, err := q.db.Exec(ctx, repeatRegistryAssertion,
+		arg.RunID,
+		arg.Source,
+		arg.SourceKey,
+		arg.Checksum,
+	)
+	return err
+}
+
 const restorePreparedAssertions = `-- name: RestorePreparedAssertions :execrows
 UPDATE registry_assertions a SET superseded_by = NULL
 FROM registry_run_assertions m

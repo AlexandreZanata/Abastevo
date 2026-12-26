@@ -37,6 +37,16 @@ INSERT INTO registry_assertions (
 ON CONFLICT (source, source_key, checksum) DO NOTHING
 RETURNING id;
 
+-- name: RepeatRegistryAssertion :exec
+-- An edition that says word for word what an earlier one said leaves no second
+-- assertion. The membership keeps that this edition says it too (B-BR-D14). A
+-- published row without a word on the authorisation has nothing to say again.
+INSERT INTO registry_run_assertions (run_id, assertion_id)
+SELECT @run_id::uuid, a.id FROM registry_assertions a
+WHERE a.source = @source AND a.source_key = @source_key AND a.checksum = @checksum
+  AND a.run_id <> @run_id::uuid AND (a.auth_state <> 'unknown' OR a.station_id IS NULL)
+ON CONFLICT (run_id, assertion_id) DO NOTHING;
+
 -- name: CountRegistryAssertions :one
 SELECT count(*) FROM registry_assertions WHERE run_id = @run_id;
 
