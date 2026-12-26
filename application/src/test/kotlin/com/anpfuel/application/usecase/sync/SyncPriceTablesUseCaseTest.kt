@@ -24,6 +24,7 @@ import com.anpfuel.domain.state.SyncJobState
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -250,6 +251,31 @@ class SyncPriceTablesUseCaseTest {
         coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IllegalStateException("missing-column")
         assertEquals(SyncJobOutcome.PARTIAL, useCase.invoke(SyncRequestSource.SCHEDULED).outcome)
         assertEquals(PriceTableType.entries.toList(), remembered)
+    }
+
+    @Test
+    fun theNewestAveragesAndTheNewestStationsMayBeOfTwoWeeks() = runTest {
+        val older = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
+        val olderTables = PriceTableType.entries.associateWith {
+            PriceTable.create(older, it, "https://example.com/older-${it.name}.xlsx")
+        }
+        val (summary, stations) = latestWeekTables()
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(any()) } returns null
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg() }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+
+        for (alone in listOf(summary, stations)) {
+            val other = PriceTableType.entries.single { it != alone.tableType }
+            coEvery { priceTableSyncGateway.discoverPriceTables() } returns olderTables.values + alone
+
+            assertEquals(SyncJobOutcome.SUCCESS, useCase.invoke(SyncRequestSource.MANUAL).outcome, alone.tableType.name)
+            coVerify(exactly = 1) { priceTableSyncGateway.downloadPriceTable(alone) }
+            coVerify(exactly = 1) { priceTableSyncGateway.downloadPriceTable(olderTables.getValue(other)) }
+            coVerify(exactly = 0) { priceTableSyncGateway.downloadPriceTable(olderTables.getValue(alone.tableType)) }
+            clearMocks(priceTableSyncGateway, answers = false)
+        }
     }
 
     @Test

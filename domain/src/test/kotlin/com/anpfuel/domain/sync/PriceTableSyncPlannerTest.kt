@@ -21,10 +21,21 @@ class PriceTableSyncPlannerTest {
             table(weekB, PriceTableType.STATION_DETAIL, "b-station"),
         )
 
-        val latest = PriceTableSyncPlanner.selectLatestWeekTables(discovered)
+        val latest = PriceTableSyncPlanner.selectLatestTables(discovered)
 
         assertEquals(2, latest.size)
         assertEquals(weekB, latest.first().surveyWeek)
+    }
+
+    @Test
+    fun aWeekWithOneFileLeavesTheOtherOneToTheWeekBeforeIt() {
+        val summary = table(weekA, PriceTableType.WEEKLY_SUMMARY, "a-summary")
+        val stations = table(weekA, PriceTableType.STATION_DETAIL, "a-station")
+        val newerSummary = table(weekB, PriceTableType.WEEKLY_SUMMARY, "b-summary")
+        val newerStations = table(weekB, PriceTableType.STATION_DETAIL, "b-station")
+
+        assertEquals(listOf(summary, newerStations), PriceTableSyncPlanner.selectLatestTables(listOf(summary, stations, newerStations)))
+        assertEquals(listOf(newerSummary, stations), PriceTableSyncPlanner.selectLatestTables(listOf(summary, stations, newerSummary)))
     }
 
     @Test
@@ -98,8 +109,8 @@ class PriceTableSyncPlannerTest {
     }
 
     @Test
-    fun selectLatestWeekTablesReturnsEmptyForEmptyDiscovery() {
-        assertTrue(PriceTableSyncPlanner.selectLatestWeekTables(emptyList()).isEmpty())
+    fun selectLatestTablesReturnsEmptyForEmptyDiscovery() {
+        assertTrue(PriceTableSyncPlanner.selectLatestTables(emptyList()).isEmpty())
     }
 
     @Test

@@ -104,6 +104,41 @@ class AutoDownloadLatestWeekUseCaseTest {
     }
 
     @Test
+    fun aWeekThatStillHasNoAveragesDoesNotHoldTheOnesBeforeIt() = runTest {
+        val stationsOnly = latestEntry.copy(summaryUrl = null)
+        val older = SurveyWeekCatalogEntry.create(
+            surveyWeek = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06"),
+            summaryUrl = "https://example.com/older-summary.xlsx",
+            stationUrl = "https://example.com/older-station.xlsx",
+        )
+        val newestFiles = listOf(older.summaryUrl, latestEntry.stationUrl)
+        val synced = SelectWeekAndSyncResult.Success(SyncPriceTablesResult(outcome = SyncJobOutcome.SUCCESS))
+        coEvery { discoverSurveyWeekCatalogUseCase() } returns
+            DiscoverSurveyWeekCatalogOutcome.Success(listOf(stationsOnly, older))
+        coEvery { priceTableRepository.findPriceSurveyByWeek(any()) } returns null
+        coEvery { priceTableRepository.findPriceTableByUrl(any()) } returns null
+        coEvery { selectWeekAndSyncUseCase(any(), any(), any(), any()) } returns synced
+
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences()
+        assertEquals(AutoDownloadLatestWeekOutcome.Success(synced.syncResult), useCase())
+        coVerify(exactly = 1) {
+            selectWeekAndSyncUseCase(
+                stationsOnly, SurveyWeekSelectionMode.LATEST, any(), match { files -> files.map { it.sourceUrl } == newestFiles },
+            )
+        }
+
+        // The stations are here, and the older averages are still missing.
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(activeSurveyWeek = latestWeek)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(latestWeek) } returns importedSurvey(latestWeek)
+        assertEquals(AutoDownloadLatestWeekOutcome.Success(synced.syncResult), useCase())
+
+        // Without the prices by station the newest week has nothing for this phone yet.
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = false)
+        assertEquals(AutoDownloadLatestWeekOutcome.Success(synced.syncResult), useCase())
+        coVerify(exactly = 1) { selectWeekAndSyncUseCase(older, SurveyWeekSelectionMode.LATEST, any(), null) }
+    }
+
+    @Test
     fun syncsLatestWeekWhenPreferenceEnabledAndDataMissing() = runTest {
         coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(
             autoDownloadLatestWeek = true,

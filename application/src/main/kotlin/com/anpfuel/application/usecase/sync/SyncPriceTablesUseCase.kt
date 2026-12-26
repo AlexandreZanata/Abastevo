@@ -139,7 +139,7 @@ class SyncPriceTablesUseCase(
             }
             return weekTables
         }
-        return PriceTableSyncPlanner.selectLatestWeekTables(discovered)
+        return PriceTableSyncPlanner.selectLatestTables(discovered)
     }
 
     private suspend fun prepareForSync() {

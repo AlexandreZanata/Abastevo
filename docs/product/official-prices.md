@@ -209,7 +209,9 @@ weeks on the phone stay as they are.
 
 - **B-BR-APP-SURVEY-04.** A week needs only one of its two files. The week
   picker says which one it has, and a file that ANP publishes later is downloaded
-  by itself. The averages and the stations each show the newest week that has
+  by itself. An update brings the newest averages and the newest stations that
+  ANP lists, also when they are of two weeks; without the prices by station, only
+  the averages. The averages and the stations each show the newest week that has
   them, with its dates: when the newest averages have no stations yet, the list
   keeps the last stations and says so. An older week that the driver chose stays.
   The first week of a new installation has averages, because the first screen
