@@ -115,6 +115,7 @@ func TestReactivateReports(t *testing.T) {
 		"silent":    {answer: station, err: application.ErrRegistryDiffers, want: "says nothing"},
 		"other":     {answer: application.Reactivation{Status: "in review"}, err: application.ErrStatusUnknown, want: `"in review"; nothing changed`},
 		"unclear":   {err: application.ErrUnclearStation, want: "use --station"},
+		"no CNPJ":   {err: application.ErrStationWithoutCNPJ, want: "has no CNPJ now, so the registry could never take it off the lists again; nothing changed"},
 		"not found": {err: application.ErrUnknownStation, want: "unknown station; nothing changed"},
 		"copy":      {err: application.ErrReadOnlyCopy, want: "run the command on the primary server"},
 	} {

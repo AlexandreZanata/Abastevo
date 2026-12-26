@@ -27,6 +27,7 @@ The initial public catalog accepts records whose identity/address and authorizat
   - An edition or act counts for every station it names, also when it repeats an earlier row word for word: one that says `suspended` or `revoked` delists the station. None lists a delisted station again, also when it says that the station is authorised. An edition that does not name the station, or that says nothing about the authorisation, changes no status (D05).
   - Only an operator puts a delisted station back, with [`ops directory reactivate`](../../operations/registry-runs.md#put-a-station-back). The decision and its audit record are written together: operator, reason, the status before and after, and what the registry said.
   - While the newest word of the registry is `suspended` or `revoked`, the command says so and writes only when the operator names that word.
+  - A station without a CNPJ of its own now stays delisted: no edition could name it, so nothing would take it off the lists again.
   - Being put back is no exemption: the first edition or act that ends after what the operator read, and refuses the station, delists it again. What the operator had read is settled: a run of that time that is read later, or once more, changes nothing.
 
 ## Delisted stations by surface (B-BR-D13)

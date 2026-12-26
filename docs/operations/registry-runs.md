@@ -66,6 +66,8 @@ audit record.
 
    `--cnpj <cnpj>` works in place of `--station`. It refuses a CNPJ that
    more than one station has had, or that its station no longer has.
+   A station that has no CNPJ now is refused by its id too: the registry
+   could never take it off the lists again.
 2. Read the answer: the station, its status, the newest word of the
    registry with its source and date, and an earlier time that it was put
    back.

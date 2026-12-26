@@ -15,6 +15,8 @@ var (
 	ErrRegistryRefuses = errors.New("directory: the registry does not authorise the station")
 	ErrRegistryDiffers = errors.New("directory: the registry says something else")
 	ErrReadOnlyCopy    = errors.New("directory: this server has a read-only copy of the database; run the command on the primary server")
+	// The registry names a station by its CNPJ.
+	ErrStationWithoutCNPJ = errors.New("directory: the station has no CNPJ now, so the registry could never take it off the lists again")
 )
 
 const (
@@ -43,21 +45,24 @@ func (w RegistryWord) Refuses() bool { return w.Says == statusSuspended || w.Say
 type Reactivation struct {
 	StationID, Name, MunicipalityCode, State, Status string
 
+	HasCNPJ  bool // the registry can name it
 	Registry RegistryWord
 	// LastAt and LastReason are of the last time that an operator put it back.
 	LastAt     time.Time
 	LastReason string
 }
 
-// Check refuses a station that is not delisted, and a registry that the operator
-// did not read as it is: against is the word that the operator decides against,
-// empty for none.
+// Check refuses a station that is not delisted or that the registry can no longer
+// name, and a registry that the operator did not read as it is: against is the
+// word that the operator decides against, empty for none.
 func (r Reactivation) Check(against string) error {
 	switch {
 	case r.Status == statusActive:
 		return ErrStationListed
 	case r.Status != statusSuspended && r.Status != statusRevoked:
 		return ErrStatusUnknown
+	case !r.HasCNPJ:
+		return ErrStationWithoutCNPJ
 	case against == "" && r.Registry.Refuses():
 		return ErrRegistryRefuses
 	case against != "" && (!r.Registry.Refuses() || against != r.Registry.Says):

@@ -189,9 +189,26 @@ func TestReactivationRefusals(t *testing.T) {
 		t.Errorf("stations %s and %s audit records after refusals", got, r.audits())
 	}
 
-	// Its own registry says nothing of a station without a CNPJ.
-	if got, err := r.reactivate(ReactivationRequest{StationID: station, Reason: reactivationReason, Apply: true}); err != nil || got.Registry.Says != "" {
-		t.Errorf("by id: %+v, %v", got, err)
+	// No edition can name the station that lost its CNPJ, so nothing would take it
+	// off the lists again. The first answer says it too.
+	refused("a station without a CNPJ", ReactivationRequest{StationID: station}, application.ErrStationWithoutCNPJ)
+	if _, err := r.reactivate(ReactivationRequest{StationID: station, Reason: reactivationReason}); !errors.Is(err, application.ErrStationWithoutCNPJ) {
+		t.Errorf("the first answer on a station without a CNPJ: %v", err)
+	}
+	if got := r.text("SELECT status FROM directory_stations WHERE id = $1", station); got != "revoked" || r.audits() != "0" {
+		t.Errorf("status %s and %s audit records of the station without a CNPJ", got, r.audits())
+	}
+}
+
+// A registry that never said a word on the authorisation leaves nothing to settle.
+func TestReactivationWithoutAWordOfTheRegistry(t *testing.T) {
+	r := newStatusRegistry(t)
+	r.refresh("day-1", "")
+	if _, err := r.pool.Exec(t.Context(), "UPDATE directory_stations SET status = 'suspended'"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.reactivate(r.request("")); err != nil || got.Registry.Says != "" {
+		t.Errorf("%+v, %v", got, err)
 	}
 	if got := r.text("SELECT after::text FROM admin_audit_events"); got != `{"status": "active"}` {
 		t.Errorf("audit record %s", got)

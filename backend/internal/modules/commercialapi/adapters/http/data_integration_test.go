@@ -495,6 +495,7 @@ func TestAStationThatWasPutBackComesAgain(t *testing.T) {
 		"/v1/data/benchmarks/ranking?fuel_product=GASOLINE_REGULAR",
 	}
 	back := ids[2]
+	a.exec(`INSERT INTO directory_identifiers (id, station_id, kind, normalized_value) VALUES ($1, $1, 'CNPJ', '55881177000136')`, back)
 	for range 2 { // the registry delists it again, and the operator puts it back again
 		a.exec(`UPDATE directory_stations SET status = 'revoked' WHERE id = $1`, back)
 		a.now = a.now.Add(3 * time.Minute) // longer than an answer is kept

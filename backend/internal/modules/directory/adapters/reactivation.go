@@ -106,6 +106,7 @@ func readDelisted(ctx context.Context, q *directory.Queries, out *application.Re
 	out.StationID = uuidString(id)
 	out.Name = kernel.PublicStationName(station.DisplayName, station.Cnpj)
 	out.MunicipalityCode, out.State, out.Status = station.MunicipalityCode.String, station.State.String, station.Status
+	out.HasCNPJ = station.Cnpj != ""
 	word, err := q.NewestRegistryWord(ctx, id)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
