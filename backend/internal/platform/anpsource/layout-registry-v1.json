@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "about": "Form of the ANP station registry, a text file with one station in each line and the names of the columns in the first one. Find a column by its exact name, never by its position. Before comparing, make the name upper case, remove the accents and turn every run of spaces into one space. The names below are already in that form. Every column here is needed: one that is missing, or that two columns match, holds the file. Every other column is ignored. The separator is the one of the list that gives the most known columns. A file that is not UTF-8 is read as Windows-1252 only when no part of it is an accent written in UTF-8.",
+  "separators": [";", ",", "\t"],
+  "encodings": ["utf-8", "windows-1252"],
+  "columns": [
+    { "key": "CODIGOISIMP", "names": ["CODIGOISIMP", "CODIGO ISIMP", "CODIGOSIMP", "CODIGO SIMP"] },
+    { "key": "AUTORIZACAO", "names": ["AUTORIZACAO", "NUMERO DA AUTORIZACAO"] },
+    { "key": "DATAPUBLICACAO", "names": ["DATAPUBLICACAO", "DATA PUBLICACAO", "DATA DA PUBLICACAO", "DATA DE PUBLICACAO"] },
+    { "key": "RAZAOSOCIAL", "names": ["RAZAOSOCIAL", "RAZAO SOCIAL"] },
+    { "key": "CNPJ", "names": ["CNPJ", "CNPJ DA REVENDA", "CNPJ DO POSTO"] },
+    { "key": "ENDERECO", "names": ["ENDERECO"] },
+    { "key": "COMPLEMENTO", "names": ["COMPLEMENTO"] },
+    { "key": "BAIRRO", "names": ["BAIRRO"] },
+    { "key": "CEP", "names": ["CEP"] },
+    { "key": "UF", "names": ["UF", "ESTADO", "ESTADO - SIGLA"] },
+    { "key": "MUNICIPIO", "names": ["MUNICIPIO", "CIDADE"] },
+    { "key": "BANDEIRA", "names": ["BANDEIRA"] },
+    { "key": "DATAVINCULACAO", "names": ["DATAVINCULACAO", "DATA VINCULACAO", "DATA DA VINCULACAO", "DATA DE VINCULACAO"] }
+  ]
+}

@@ -1,9 +1,9 @@
 //! `station-prep`: offline preparation of official fuel-station records
 //! into validated, deterministic batches for the Go-owned staging loader.
 //!
-//! RST-02 implements the pure local-file parser only: `;`-delimited
+//! RST-02 implements the pure local-file parser only: delimited
 //! streaming CSV to typed rows with bounded memory, UTF-8/BOM handling,
-//! frozen header matching, full CNPJ text validation (numeric and
+//! header matching by known names, full CNPJ text validation (numeric and
 //! alphanumeric vectors, leading zeroes preserved) and municipality
 //! resolution through a versioned alias table. Every input row is
 //! accepted, counted as a within-run duplicate, or quarantined with a
@@ -39,6 +39,7 @@ pub mod pmqc;
 pub mod quality;
 pub mod registry;
 pub mod registry_addresses;
+pub mod registry_layout;
 pub mod registry_names;
 pub mod replay;
 pub mod road;

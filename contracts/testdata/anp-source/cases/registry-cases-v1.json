@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "about": "Synthetic files made by scripts/make-anp-source-cases.py. A file without a hold gives exactly these stations; the others are held with that code of sources-v1.json or reasons-v1.json.",
+  "files": [
+    {
+      "file": "registry-original.csv"
+    },
+    {
+      "file": "registry-columns-shuffled.csv"
+    },
+    {
+      "file": "registry-comma.csv"
+    },
+    {
+      "file": "registry-tab.csv"
+    },
+    {
+      "file": "registry-windows-1252.csv"
+    },
+    {
+      "file": "registry-byte-order-mark.csv"
+    },
+    {
+      "file": "registry-names-other.csv"
+    },
+    {
+      "file": "registry-columns-more.csv"
+    },
+    {
+      "file": "registry-column-missing.csv",
+      "hold": "missing-column"
+    },
+    {
+      "file": "registry-column-twice.csv",
+      "hold": "ambiguous-column"
+    },
+    {
+      "file": "registry-mixed-encoding.csv",
+      "hold": "unreadable-csv"
+    },
+    {
+      "file": "registry-cut.csv",
+      "hold": "unreadable-csv"
+    },
+    {
+      "file": "registry-page.csv",
+      "hold": "unreadable-csv"
+    },
+    {
+      "file": "registry-header-alone.csv",
+      "hold": "empty"
+    }
+  ],
+  "cities": [
+    {
+      "uf": "PR",
+      "ibge": "4106902",
+      "aliases": [
+        "CURITIBA"
+      ]
+    },
+    {
+      "uf": "SP",
+      "ibge": "3550308",
+      "aliases": [
+        "SÃO PAULO"
+      ]
+    },
+    {
+      "uf": "MT",
+      "ibge": "5103403",
+      "aliases": [
+        "CUIABÁ"
+      ]
+    }
+  ],
+  "stations": [
+    {
+      "CODIGOISIMP": "1001",
+      "AUTORIZACAO": "PR/0001",
+      "DATAPUBLICACAO": "01/03/2024",
+      "RAZAOSOCIAL": "POSTO ALFA LTDA",
+      "CNPJ": "04218406000104",
+      "ENDERECO": "RUA UM 10",
+      "COMPLEMENTO": "",
+      "BAIRRO": "CENTRO",
+      "CEP": "80000000",
+      "UF": "PR",
+      "MUNICIPIO": "CURITIBA",
+      "BANDEIRA": "BRANCA",
+      "DATAVINCULACAO": "10/03/2024"
+    },
+    {
+      "CODIGOISIMP": "1002",
+      "AUTORIZACAO": "SP/0002",
+      "DATAPUBLICACAO": "02/03/2024",
+      "RAZAOSOCIAL": "POSTO SÃO JOÃO; FILIAL",
+      "CNPJ": "11222333000181",
+      "ENDERECO": "AVENIDA DOIS, 20",
+      "COMPLEMENTO": "LOJA 1",
+      "BAIRRO": "JARDIM AMÉRICA",
+      "CEP": "01000000",
+      "UF": "SP",
+      "MUNICIPIO": "SÃO PAULO",
+      "BANDEIRA": "BRANCA",
+      "DATAVINCULACAO": "11/03/2024"
+    },
+    {
+      "CODIGOISIMP": "1003",
+      "AUTORIZACAO": "MT/0003",
+      "DATAPUBLICACAO": "03/03/2024",
+      "RAZAOSOCIAL": "POSTO TRÊS LTDA",
+      "CNPJ": "12ABC34501DE35",
+      "ENDERECO": "RODOVIA 364 KM 3",
+      "COMPLEMENTO": "",
+      "BAIRRO": "ZONA RURAL",
+      "CEP": "78000000",
+      "UF": "MT",
+      "MUNICIPIO": "CUIABÁ",
+      "BANDEIRA": "",
+      "DATAVINCULACAO": "12/03/2024"
+    }
+  ]
+}

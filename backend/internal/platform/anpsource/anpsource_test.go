@@ -13,7 +13,9 @@ import (
 const contracts = "../../../../contracts/testdata/anp-source/"
 
 func TestTheEmbeddedTablesAreTheContract(t *testing.T) {
-	for name, embedded := range map[string][]byte{"layout-survey-v1.json": layoutJSON, "vocabulary-v1.json": vocabularyJSON} {
+	for name, embedded := range map[string][]byte{
+		"layout-survey-v1.json": layoutJSON, "vocabulary-v1.json": vocabularyJSON, "layout-registry-v1.json": registryJSON,
+	} {
 		contract, err := os.ReadFile(contracts + name)
 		if err != nil {
 			t.Fatal(err)
@@ -157,5 +159,24 @@ func decode(t *testing.T, raw []byte, into any) {
 	t.Helper()
 	if err := json.Unmarshal(raw, into); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// One name for two columns would hold every file, and a separator is one byte.
+func TestTheRegistryLayoutIsClear(t *testing.T) {
+	seen := map[string]string{}
+	for _, column := range RegistryColumns() {
+		if len(column.Names) == 0 || column.Names[0] != column.Key {
+			t.Errorf("%s does not start with the name that ANP uses", column.Key)
+		}
+		for _, name := range column.Names {
+			if Fold(name) != name || seen[name] != "" {
+				t.Errorf("column %s: %q is not folded or is also %q", column.Key, name, seen[name])
+			}
+			seen[name] = column.Key
+		}
+	}
+	if len(RegistryColumns()) != 13 || string(RegistrySeparators()) != ";,\t" {
+		t.Errorf("%d columns, separators %q", len(RegistryColumns()), string(RegistrySeparators()))
 	}
 }

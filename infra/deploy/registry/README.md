@@ -64,10 +64,11 @@ Both cache roots are locked during reads/writes, hashes/counts and minimized
 fields are checked, and conflicting projections fail closed. Pending jobs reuse
 their frozen bytes, including the edition comparison report, after a crash.
 
-The national CSV must be nonempty, bounded and structurally complete with
-unique CNPJs. A drop greater than the existing documented 20% source threshold
-requires operator review. Rust owns format/check-digit/address/name-policy
-admission. The documented quarantine threshold is at most 1%; the manifest's
+The national CSV must be nonempty, bounded and structurally complete, in a form
+that `contracts/testdata/anp-source/layout-registry-v1.json` knows. A drop greater
+than the existing documented 20% source threshold requires operator review. Rust
+owns check-digit/city/address/name-policy admission. Lines set aside and repeated
+lines may be at most 1% of the file; the manifest's
 accepted/duplicate/quarantine accounting must cover its input before any DB
 load. Invalid or interrupted editions never advance last success.
 

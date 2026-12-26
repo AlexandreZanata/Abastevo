@@ -6,6 +6,12 @@ use station_prep::{
 };
 use std::io::Read;
 
+/// Tells the supervisor why the whole file is held: a code, never source text.
+fn refuse(code: &str) -> Box<dyn std::error::Error> {
+    println!("refused={code}");
+    format!("registry held: {code}").into()
+}
+
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 8 || !(args.len() - 8).is_multiple_of(2) || args.len() > 12 {
@@ -55,7 +61,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         parse_registry(source_name, raw, &Limits::default(), &table)
     }
-    .map_err(|e| format!("registry parse refused: {e:?}"))?;
+    .map_err(|e| refuse(e.refused()))?;
+    if let Some(code) = batch.refused {
+        return Err(refuse(code));
+    }
     if let Some(names) = names {
         station_prep::registry_names::enrich_registry_names(&mut batch, &names)?;
     }

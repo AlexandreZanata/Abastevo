@@ -1,8 +1,8 @@
 //! Raw 13-column ANP registry reader: local-file streaming CSV to typed
-//! rows. Header matches by name, never position; a changed header
-//! quarantines the whole run. Membership in the snapshot is recorded as
-//! evidence (`auth_state: unknown`, `eligibility: pending`); it never
-//! mints an authorization grant.
+//! rows. Columns are found by their known names, never by position; a header
+//! without one of them quarantines the whole run. Membership in the snapshot
+//! is recorded as evidence (`auth_state: unknown`, `eligibility: pending`); it
+//! never mints an authorization grant.
 
 use crate::cnpj::normalize_cnpj;
 use crate::municipality::{AliasTable, MunicipalityError};
@@ -13,7 +13,8 @@ use std::collections::{HashMap, HashSet};
 /// Row source label for `station-assertion-v1` output.
 pub const REGISTRY_SOURCE: &str = "registry-13col";
 
-/// Frozen raw header, in observed order. Matching is by name.
+/// Columns of the registry, in observed order. Their known names are in the
+/// shared layout.
 const RAW_HEADER: [&str; 13] = [
     "CODIGOISIMP",
     "AUTORIZACAO",
@@ -40,8 +41,15 @@ pub enum RegistryError {
     RowCap,
     /// CSV decoding broke mid-file (truncation included).
     Truncated(String),
-    /// Input is not valid UTF-8.
+    /// Input is neither UTF-8 nor Windows-1252, or mixes them.
     Encoding,
+}
+
+impl RegistryError {
+    /// Code of the reason that holds the file.
+    pub fn refused(&self) -> &'static str {
+        crate::registry_layout::UNREADABLE
+    }
 }
 
 /// Best-effort street/number split of the preserved combined address.
@@ -203,6 +211,8 @@ pub struct RegistryBatch {
     pub address_metadata: Option<crate::registry_addresses::AddressMetadata>,
     pub state: RunState,
     pub error_code: String,
+    /// Code of the reason that holds the whole file.
+    pub refused: Option<&'static str>,
     pub counts: Counts,
     pub accepted: Vec<RegistryRow>,
     pub duplicates: Vec<RegistryRow>,
@@ -223,6 +233,32 @@ fn quarantine_row(
         reason,
         detail,
         source_key,
+    }
+}
+
+fn held_by_header(
+    file: &str,
+    named: bool,
+    refused: crate::registry_layout::Refused,
+) -> RegistryBatch {
+    RegistryBatch {
+        name_profile: named,
+        name_inputs: Vec::new(),
+        address_metadata: None,
+        state: RunState::Quarantined,
+        error_code: "header_mismatch".to_string(),
+        refused: Some(refused.code),
+        counts: Counts::default(),
+        accepted: Vec::new(),
+        duplicates: Vec::new(),
+        quarantine: vec![QuarantineRow {
+            schema_version: "station-quarantine-v1",
+            source: REGISTRY_SOURCE,
+            row_locator: format!("{file}:header"),
+            reason: reason::HEADER_MISMATCH,
+            detail: format!("{} {:?}; run quarantined", refused.code, refused.columns),
+            source_key: None,
+        }],
     }
 }
 
@@ -257,8 +293,7 @@ fn parse_registry_profile(
     if raw.len() as u64 > limits.max_bytes {
         return Err(RegistryError::Oversize);
     }
-    let text = std::str::from_utf8(&raw).map_err(|_| RegistryError::Encoding)?;
-    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    let text = crate::registry_layout::decode(&raw).ok_or(RegistryError::Encoding)?;
     // Framing rule: a complete snapshot ends with a record terminator.
     // A cut mid-row or mid-quote is otherwise indistinguishable from a
     // shorter valid file here; residual boundary cuts are caught later by
@@ -269,67 +304,32 @@ fn parse_registry_profile(
         ));
     }
 
+    let layout = match crate::registry_layout::header(&text) {
+        Ok(layout) => layout,
+        Err(refused) => return Ok(held_by_header(file, named, refused)),
+    };
+    let index = layout.index;
     let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b';')
+        .delimiter(layout.separator)
         .flexible(true)
         .from_reader(text.as_bytes());
-
-    let header = reader
+    let width = reader
         .headers()
         .map_err(|err| RegistryError::Truncated(err.to_string()))?
-        .clone();
-    let names: Vec<String> = header
-        .iter()
-        .map(|name| name.trim().to_uppercase())
-        .collect();
-    let position = |wanted: &str| names.iter().position(|name| name == wanted);
-    let index: HashMap<&str, usize> = RAW_HEADER
-        .iter()
-        .filter_map(|wanted| position(wanted).map(|at| (*wanted, at)))
-        .collect();
-    let missing: Vec<&str> = RAW_HEADER
-        .iter()
-        .filter(|wanted| !index.contains_key(**wanted))
-        .copied()
-        .collect();
-    let unknown: Vec<String> = names
-        .iter()
-        .filter(|name| !RAW_HEADER.contains(&name.as_str()))
-        .cloned()
-        .collect();
-    let unique_names: HashSet<&str> = names.iter().map(String::as_str).collect();
-    if !missing.is_empty() || !unknown.is_empty() || unique_names.len() != names.len() {
-        return Ok(RegistryBatch {
-            name_profile: named,
-            name_inputs: Vec::new(),
-            address_metadata: None,
-            state: RunState::Quarantined,
-            error_code: "header_mismatch".to_string(),
-            counts: Counts::default(),
-            accepted: Vec::new(),
-            duplicates: Vec::new(),
-            quarantine: vec![QuarantineRow {
-                schema_version: "station-quarantine-v1",
-                source: REGISTRY_SOURCE,
-                row_locator: format!("{file}:header"),
-                reason: reason::HEADER_MISMATCH,
-                detail: format!("missing {missing:?}; unknown {unknown:?}; run quarantined"),
-                source_key: None,
-            }],
-        });
-    }
+        .len();
     let at = |record: &csv::StringRecord, wanted: &str| -> String {
         record.get(index[wanted]).unwrap_or("").trim().to_string()
     };
 
     let mut counts = Counts::default();
-    let mut accepted = Vec::new();
+    let mut accepted: Vec<RegistryRow> = Vec::new();
+    let mut lines: Vec<usize> = Vec::new(); // logical row of each accepted one
     let mut quarantine = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-    // Checksums of exact repeats, in repeat order; resolved to
+    // Checksum and logical row of exact repeats, in repeat order; resolved to
     // byte-identical accepted twins after succession linking so the
     // emitted multiset stays order-independent.
-    let mut dup_checksums: Vec<String> = Vec::new();
+    let mut repeats: Vec<(String, usize)> = Vec::new();
 
     for (offset, next) in reader.records().enumerate() {
         // Logical record number: the header is record 1.
@@ -339,17 +339,13 @@ fn parse_registry_profile(
         }
         counts.input += 1;
         let record = next.map_err(|err| RegistryError::Truncated(err.to_string()))?;
-        if record.len() != header.len() {
+        if record.len() != width {
             counts.quarantined += 1;
             quarantine.push(quarantine_row(
                 file,
                 logical_row,
                 reason::INVALID_FIELD,
-                format!(
-                    "expected {} fields, received {}",
-                    header.len(),
-                    record.len()
-                ),
+                format!("expected {width} fields, received {}", record.len()),
                 None,
             ));
             continue;
@@ -508,11 +504,12 @@ fn parse_registry_profile(
         };
         if !seen.insert(checksum.clone()) {
             counts.duplicates += 1;
-            dup_checksums.push(checksum);
+            repeats.push((checksum, logical_row));
             continue;
         }
         let (street, number) = split_street_number(&address_raw);
         counts.accepted += 1;
+        lines.push(logical_row);
         accepted.push(RegistryRow {
             schema_version: if named {
                 "station-assertion-v3"
@@ -565,7 +562,9 @@ fn parse_registry_profile(
 
     // Succession: same establishment, several snapshots. The newest
     // publication wins the projection; older evidence stays accepted as
-    // history linked to its superseding checksum, never overwritten.
+    // history linked to its superseding checksum, never overwritten. Two
+    // different rows of the newest day do not say which one is right, so every
+    // row of that establishment is set aside.
     let mut by_cnpj: HashMap<String, Vec<usize>> = HashMap::new();
     for (position, row) in accepted.iter().enumerate() {
         by_cnpj
@@ -573,22 +572,50 @@ fn parse_registry_profile(
             .or_default()
             .push(position);
     }
-    for positions in by_cnpj.values() {
-        if positions.len() < 2 {
+    let mut uncertain: HashSet<usize> = HashSet::new();
+    for positions in by_cnpj.values_mut().filter(|rows| rows.len() > 1) {
+        positions.sort_by(|a, b| accepted[*a].published_at.cmp(&accepted[*b].published_at));
+        let newest = positions[positions.len() - 1];
+        if accepted[positions[positions.len() - 2]].published_at == accepted[newest].published_at {
+            uncertain.extend(positions.iter());
             continue;
         }
-        let mut ordered = positions.clone();
-        ordered.sort_by(|a, b| {
-            accepted[*a]
-                .published_at
-                .cmp(&accepted[*b].published_at)
-                .then_with(|| accepted[*a].checksum.cmp(&accepted[*b].checksum))
-        });
-        let newest = accepted[*ordered.last().expect("non-empty")]
-            .checksum
-            .clone();
-        for position in &ordered[..ordered.len() - 1] {
+        let newest = accepted[newest].checksum.clone();
+        for position in &positions[..positions.len() - 1] {
             accepted[*position].supersedes = Some(newest.clone());
+        }
+    }
+    if !uncertain.is_empty() {
+        let mut kept = Vec::with_capacity(accepted.len());
+        let mut aside: HashMap<String, String> = HashMap::new(); // checksum to CNPJ
+        let mut rows = Vec::new();
+        for (position, row) in accepted.into_iter().enumerate() {
+            if uncertain.contains(&position) {
+                rows.push((lines[position], row.source_key.clone()));
+                aside.insert(row.checksum, row.source_key);
+            } else {
+                kept.push(row);
+            }
+        }
+        accepted = kept;
+        repeats.retain(|(checksum, logical_row)| match aside.get(checksum) {
+            Some(cnpj) => {
+                rows.push((*logical_row, cnpj.clone()));
+                false
+            }
+            None => true,
+        });
+        counts.accepted = accepted.len();
+        counts.duplicates = repeats.len();
+        counts.quarantined += rows.len();
+        for (logical_row, cnpj) in rows {
+            quarantine.push(quarantine_row(
+                file,
+                logical_row,
+                reason::OLDER_CONFLICTING_EVIDENCE,
+                "the establishment has different rows of its newest day".to_string(),
+                Some(cnpj),
+            ));
         }
     }
 
@@ -606,8 +633,8 @@ fn parse_registry_profile(
     for row in &accepted {
         by_checksum.entry(row.checksum.as_str()).or_insert(row);
     }
-    let mut duplicates = Vec::with_capacity(dup_checksums.len());
-    for checksum in &dup_checksums {
+    let mut duplicates = Vec::with_capacity(repeats.len());
+    for (checksum, _) in &repeats {
         duplicates.push(
             (*by_checksum
                 .get(checksum.as_str())
@@ -622,6 +649,7 @@ fn parse_registry_profile(
         address_metadata: None,
         state: RunState::Complete,
         error_code: String::new(),
+        refused: None,
         counts,
         accepted,
         duplicates,

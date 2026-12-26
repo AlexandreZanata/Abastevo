@@ -121,8 +121,9 @@ Rows 0–6 are metadata. **Row 7** is the column header. Data starts at row 8.
 
 ## Shared names
 
-The exact names of the columns, fuels and units of both files, the plausible
-prices and the reasons that hold a file are tables that every reader can use,
+The exact names of the columns, fuels and units of both survey files, the plausible
+prices, the reasons that hold a file and the form of the station registry are tables
+that every reader can use,
 beside the address in `contracts/testdata/anp-source/`:
 
 | File | Holds |
@@ -130,7 +131,8 @@ beside the address in `contracts/testdata/anp-source/`:
 | [`layout-survey-v1.json`](../../contracts/testdata/anp-source/layout-survey-v1.json) | Known names of each column, per file kind, and which ones are needed |
 | [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json) | Spellings of the fuels and units, per file kind, and the range of a possible price |
 | [`reasons-v1.json`](../../contracts/testdata/anp-source/reasons-v1.json) | Codes and sentences of the reasons that hold a file |
-| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason |
+| [`layout-registry-v1.json`](../../contracts/testdata/anp-source/layout-registry-v1.json) | The station registry: known names of its columns, separators and encodings |
+| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason. The [`registry-` files](../../contracts/testdata/anp-source/cases/registry-cases-v1.json) are the same for the station registry |
 
 A program that carries a copy compares it byte by byte in a test
 (`backend/internal/platform/anpsource` does). The files in `cases/` come from
