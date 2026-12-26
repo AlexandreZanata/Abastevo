@@ -3,6 +3,7 @@
 // generation, the sitemap, llms.txt, hubs, "Leia também" and the footer.
 
 import fs from 'node:fs';
+import { addReadings } from './readings.mjs';
 import path from 'node:path';
 import { parseFrontMatter, renderMarkdown } from './markdown.mjs';
 import { isPortalRoute, portalRouteLabel, TOOL_ORDER } from './data.mjs';
@@ -443,6 +444,16 @@ export function loadSite(root, options = {}) {
   const toolEntries = [...registry.values()].filter((e) => e.kind === 'tool');
   add({ route: '/ferramentas/', kind: 'tools-hub', ...manifest.hubs.ferramentas, summary: manifest.hubs.ferramentas.intro, lastmod: maxDate(toolEntries) });
 
+  let drafts = [];
+  try {
+    drafts = addReadings({
+      dir: options.readingsDir || path.join(contentDir, 'leituras'),
+      registry, add, categories: categorySlugs, validDate: isValidDate, today: options.today,
+    });
+  } catch (err) {
+    errors.push(err.message);
+  }
+
   // SEO-26: reviewed translations. Drafts and disabled locales are validated
   // but never added to the registry, so they cannot reach dist/.
   const translationsDir = path.resolve(root, options.translationsDir || path.join('content', 'translations'));
@@ -698,7 +709,7 @@ export function loadSite(root, options = {}) {
   // SEO-20 keyword map: one URL per query, compared without case or accents,
   // scoped by locale so translations in different languages never collide.
   const queryOwners = new Map();
-  for (const entry of registry.values()) {
+  for (const entry of [...registry.values(), ...drafts]) {
     if (!entry.primaryQuery) continue;
     const key = `${entry.locale || defaultLocale.code}|${normalizeQuery(entry.primaryQuery)}`;
     const owner = queryOwners.get(key);

@@ -1,0 +1,54 @@
+{
+  "comp": {
+    "name": "ANP — composição dos preços",
+    "url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/composicao-e-estruturas-de-formacao-dos-precos"
+  },
+  "faq": {
+    "name": "ANP — perguntas frequentes",
+    "url": "https://www.gov.br/anp/pt-br/acesso-a-informacao/perguntas-frequentes"
+  },
+  "survey": {
+    "name": "ANP — levantamento semanal por localidade e posto",
+    "url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas"
+  },
+  "complaint": {
+    "name": "ANP — denúncias contra postos e outros agentes",
+    "url": "https://www.gov.br/anp/pt-br/canais_atendimento/reclamacoes-e-denuncias-contra-postos-de-combustiveis-revendas-de-glp-inclusive-programa-gas-do-povo-e-outros-agentes-regulados"
+  },
+  "premium": {
+    "name": "ANP — especificação da gasolina",
+    "url": "https://www.gov.br/anp/pt-br/assuntos/producao-de-derivados-de-petroleo-e-processamento-de-gas-natural/producao-de-derivados-de-petroleo-e-processamento-de-gas-natural/gasolina"
+  },
+  "series": {
+    "name": "ANP — séries semanais e mensais",
+    "url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos"
+  },
+  "csv": {
+    "name": "ANP — arquivos CSV de preços",
+    "url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis"
+  },
+  "arla": {
+    "name": "Ibama — agente redutor líquido automotivo",
+    "url": "https://www.gov.br/ibama/pt-br/assuntos/emissoes-e-residuos/emissoes/agente-redutor-liquido-automotivo-arla-32"
+  },
+  "flex": {
+    "name": "Ministério de Minas e Energia — relatório Sinec, p. 53",
+    "url": "https://www.gov.br/mme/pt-br/assuntos/secretarias/petroleo-gas-natural-e-biocombustiveis/publicacoes-1/sistema-nacional-de-estoques-de-combustiveis-sinec/relatorio-final-gtp-sinec-2017.pdf#page=53"
+  },
+  "eth": {
+    "name": "ANP — boletim anual de preços de 2016, p. 60",
+    "url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-boletim-anual-de-precos/boletim-2016.pdf#page=60"
+  },
+  "freight": {
+    "name": "ANTT — metodologia de cálculo do piso mínimo",
+    "url": "https://www.gov.br/antt/pt-br/assuntos/cargas/politica-nacional-de-pisos-minimos-de-frete/perguntas-frequentes-pmf/7-metodologia-de-calculo-2014-custos-fixos-variaveis-insumos-de-referencia-e-itens-nao-previstos/7-1-como-e-estruturada-a"
+  },
+  "card": {
+    "name": "ANP — dez orientações ao consumidor",
+    "url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/cartilhas-e-guias/arq/combustiveis-liquidos-10-orientacoes/combustiveis-liquidos-10-orientacoes-2024.pdf#page=2"
+  },
+  "drive": {
+    "name": "Agência Nacional de Águas e Saneamento Básico — uso de combustível",
+    "url": "https://www.gov.br/ana/pt-br/todos-os-documentos-do-portal/documentos-gab/cosus/dicas-ambientais-da-a3p-evitamento-desperdicio-de-energia.pdf#page=3"
+  }
+}

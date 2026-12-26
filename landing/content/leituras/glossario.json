@@ -1,0 +1,1139 @@
+[
+  {
+    "slug": "amostra",
+    "title": "Amostra de postos: quem entra na pesquisa",
+    "description": "A amostra reúne os estabelecimentos observados em uma pesquisa, dentro de um lugar, de um intervalo e de um recorte de produto.",
+    "primaryQuery": "o que é amostra de postos",
+    "guide": "/guias/pesquisa-anp/",
+    "data": "/precos/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "A amostra de postos é o conjunto de estabelecimentos cujas observações entram em um resultado de preço. Para entender uma média, procure a semana da pesquisa, a cidade, o produto e a quantidade de postos considerados. Esses quatro elementos permitem identificar o grupo representado.",
+      "Uma cidade pode ter um conjunto de postos pesquisados para gasolina e outro para etanol. Mesmo dentro de um produto, a composição pode mudar de uma semana para outra. Por isso, ao observar uma alta na média, confira quais estabelecimentos têm registro nos dois períodos. Essa segunda comparação ajuda a investigar se houve alteração nos mesmos locais ou se a entrada e a saída de postos influenciaram o resultado."
+    ]
+  },
+  {
+    "slug": "preco-de-revenda",
+    "title": "Preço de revenda: o valor na etapa do posto",
+    "description": "O preço de revenda é o valor cobrado ao consumidor na etapa final da cadeia de comercialização. Veja onde identificá-lo em uma tabela.",
+    "primaryQuery": "o que é preço de revenda",
+    "guide": "/guias/como-e-formado-o-preco-da-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "comp"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Preço de revenda é o valor pelo qual o estabelecimento vende o produto ao consumidor. Para combustíveis líquidos, a comparação costuma ser em reais por litro. Ao consultar uma tabela, identifique essa unidade antes de comparar os valores com o total do comprovante.",
+      "O preço que o posto pagou para receber o combustível pertence a outra etapa. Há custos de operação e uma margem de revenda entre os dois valores. A diferença bruta entre compra e venda, sozinha, não informa o lucro do negócio.",
+      "Em uma pesquisa semanal, procure o local e a data da observação. Para saber quanto você pagou por litro depois de um desconto imediato, divida o total efetivamente pago pelos litros fornecidos."
+    ]
+  },
+  {
+    "slug": "media-ponderada",
+    "title": "Média ponderada dos preços semanais",
+    "description": "Uma média ponderada atribui a cada grupo um peso. Na série mensal do Abastevo, esse peso depende de quantas observações a semana reúne.",
+    "primaryQuery": "o que é média ponderada dos preços semanais",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/metodologia/",
+    "sources": [
+      "series"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Média ponderada é uma forma de combinar valores quando os grupos têm tamanhos diferentes. No histórico mensal de um combustível, uma semana com muitos postos pode representar uma parcela maior das observações do que uma semana com poucos.",
+      "Para reproduzir a conta, some os preços individuais de cada semana elegível do mês. Depois divida a soma pelo total de observações dessas semanas. Se você dispõe apenas das médias semanais, multiplique cada uma pelo número correspondente de postos antes de somar. O resultado pode diferir ligeiramente quando as médias publicadas já foram arredondadas.",
+      "Essa escolha dá a cada observação o mesmo peso. Ela não considera o volume que cada posto vendeu aos consumidores."
+    ]
+  },
+  {
+    "slug": "gasolina-a",
+    "title": "Gasolina A: antes da mistura com etanol",
+    "description": "A gasolina A é a gasolina sem a adição de etanol anidro. É importante reconhecê-la ao comparar notícias de produção com o preço do posto.",
+    "primaryQuery": "o que é gasolina a",
+    "guide": "/guias/como-e-formado-o-preco-da-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "premium"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Gasolina A é a denominação da gasolina antes da adição do etanol anidro. É uma referência útil para acompanhar a etapa de fornecimento às distribuidoras. Ao chegar ao consumidor na forma de gasolina C, o produto já incorpora outro componente com custo próprio.",
+      "Se você ler que o preço da gasolina A mudou, verifique de qual produtor se trata e a partir de qual data a alteração vale. Em seguida, procure na pesquisa de revenda o período em que deseja conferir o efeito na bomba.",
+      "Aplicar a mesma variação percentual diretamente ao total do seu abastecimento ignora a participação dos demais componentes e etapas no preço final."
+    ]
+  },
+  {
+    "slug": "gasolina-c",
+    "title": "Gasolina C: a mistura vendida no posto",
+    "description": "A gasolina C contém etanol anidro. A letra identifica uma etapa da composição e aparece em planilhas, publicações técnicas e notícias de preços.",
+    "primaryQuery": "o que é gasolina c",
+    "guide": "/guias/gasolina-comum-ou-aditivada/",
+    "data": "/precos/",
+    "sources": [
+      "premium"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Gasolina C é a denominação da gasolina que já recebeu etanol anidro conforme a especificação aplicável. Ao procurar o valor que interessa a quem abastece, localize a etapa de revenda e verifique se a tabela distingue os diferentes produtos disponíveis.",
+      "A letra C, por si só, não revela se a gasolina é comum ou premium nem se recebeu aditivos. Esses detalhes importam ao comparar uma linha de pesquisa com a descrição de um comprovante.",
+      "Para investigar a composição em uma data passada, consulte a regra correspondente ao período da compra. Mudanças na mistura ao longo do tempo tornam arriscado usar uma referência atual em toda a série histórica."
+    ]
+  },
+  {
+    "slug": "octanagem",
+    "title": "Octanagem da gasolina: como ler a indicação",
+    "description": "A octanagem caracteriza a resistência da gasolina à detonação. A indicação no manual ajuda a escolher uma opção adequada para o motor.",
+    "primaryQuery": "o que é octanagem da gasolina",
+    "guide": "/guias/gasolina-comum-ou-aditivada/",
+    "data": "/precos/",
+    "sources": [
+      "premium"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "A octanagem indica a resistência da gasolina à detonação no motor. A ANP usa a medida RON ao explicar a diferença entre gasolina comum e premium. A premium apresenta valor mais alto nessa escala.",
+      "Para identificar a opção adequada, procure no manual a recomendação para a versão exata do veículo. Confira qual escala aparece junto do número e compare com informações do fornecedor na mesma escala. A palavra aditivada, sozinha, não informa a octanagem do produto oferecido.",
+      "Se o fabricante autoriza diferentes opções, acompanhe o gasto por quilômetro para avaliar a diferença de preço. Uma octanagem maior não permite calcular diretamente quanto o seu veículo vai render em um percurso específico."
+    ]
+  },
+  {
+    "slug": "semana-da-pesquisa",
+    "title": "Semana da pesquisa: qual período comparar",
+    "description": "A semana da pesquisa delimita o intervalo de referência de uma edição do levantamento de preços. Veja como localizar essa informação.",
+    "primaryQuery": "o que é semana da pesquisa",
+    "guide": "/guias/pesquisa-anp/",
+    "data": "/precos/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "A semana da pesquisa é o período ao qual uma edição do levantamento se refere. Numa tabela municipal, o intervalo indica quando as observações consideradas foram reunidas. A data em que a planilha apareceu para o público pode ser posterior ao fim desse período.",
+      "Em uma comparação entre cidades, confira o início e o fim do intervalo nas duas tabelas. Se a cidade de destino só aparece em uma edição anterior, mantenha a diferença de datas visível. Um preço de outra semana pode ser uma referência útil para montar o orçamento de viagem, mas tem menos força para escolher entre duas ofertas vistas na mesma data."
+    ]
+  },
+  {
+    "slug": "data-de-coleta",
+    "title": "Data de coleta: quando o preço foi observado",
+    "description": "A data de coleta identifica o dia da observação. Ela ajuda a distinguir o registro feito em um posto da atualização posterior de uma página.",
+    "primaryQuery": "o que é data de coleta",
+    "guide": "/guias/pesquisa-anp/",
+    "data": "/dados/",
+    "sources": [
+      "csv"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Data de coleta é o dia em que o preço foi observado no estabelecimento. Essa informação acompanha a leitura individual e pode variar entre os postos de uma mesma edição semanal. Ao conferir um comprovante, procure a data da compra e a data de coleta antes de examinar a diferença entre os valores.",
+      "Um comunicado publicado no meio da semana pode ter saído depois de algumas visitas e antes de outras. Para investigar uma mudança, organize os registros por dia, mantendo a identificação do produto e do local. Guarde também a data em que baixou o arquivo. Ela ajuda outra pessoa a localizar a versão usada na análise."
+    ]
+  },
+  {
+    "slug": "serie-historica",
+    "title": "Série histórica de preços: como ler a sequência",
+    "description": "Uma série histórica reúne observações comparáveis em ordem cronológica. A escolha da frequência determina quais mudanças ficam visíveis.",
+    "primaryQuery": "o que é série histórica de preços",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/dados/",
+    "sources": [
+      "series"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Série histórica é uma sequência de valores ao longo do tempo para uma medida definida. Um exemplo é o preço médio semanal de revenda da gasolina comum em um município. Para manter a leitura coerente, preserve o produto, a unidade, a área e a frequência das observações.",
+      "Uma série mensal facilita enxergar movimentos de prazo maior. Já a semanal permite examinar alterações que ficam escondidas quando se reúne um mês inteiro. Antes de passar de uma para outra, confira como foram agrupadas as semanas e quais tiveram dados disponíveis.",
+      "Quando faltar uma observação, identifique o intervalo vazio. Representar esse ponto como preço zero produziria uma queda artificial no gráfico."
+    ]
+  },
+  {
+    "slug": "preco-minimo",
+    "title": "Preço mínimo observado: o menor da amostra",
+    "description": "O preço mínimo é o menor valor encontrado entre os registros válidos de um recorte. Ele depende das coletas disponíveis para o produto escolhido.",
+    "primaryQuery": "o que é preço mínimo observado",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/precos/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Preço mínimo observado é o menor valor de um conjunto de registros para o mesmo produto, lugar e período. Pode ter sido encontrado em um único estabelecimento ou em vários. Quando há empate, a posição na lista não indica qual opção fica mais perto.",
+      "Ao usar o mínimo para planejar uma parada, confira a data da coleta, a localização e a condição de pagamento disponível na visita. Uma oferta isolada pode ter mudado desde a pesquisa.",
+      "Para comparar municípios, olhe a média e o tamanho da amostra ao lado do mínimo. Uma diferença concentrada em apenas um posto pode alterar bastante o extremo sem mudar muito a experiência no restante da cidade."
+    ]
+  },
+  {
+    "slug": "preco-maximo",
+    "title": "Preço máximo observado: o limite da amostra",
+    "description": "O preço máximo é o maior valor registrado no grupo de observações analisado. Entenda como interpretar essa medida ao escolher onde abastecer.",
+    "primaryQuery": "o que é preço máximo observado",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/precos/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Preço máximo observado é o valor mais alto entre as observações válidas de um recorte. Em uma tabela semanal, ele representa um resultado da coleta. Não estabelece um teto legal nem garante que nenhum estabelecimento fora da amostra pratique valor superior.",
+      "Um modo de usar essa referência é simular o custo de uma parada no extremo mais caro conhecido. Multiplique o valor por litro pela quantidade que pretende comprar e repita a conta com a média. A diferença mostra a sensibilidade daquela compra ao preço escolhido.",
+      "Se o máximo subir muito entre duas pesquisas, procure o registro correspondente. A entrada de um posto diferente pode alterar esse número."
+    ]
+  },
+  {
+    "slug": "amplitude",
+    "title": "Amplitude de preços: a distância entre os extremos",
+    "description": "A amplitude mostra quantos reais por unidade separam a observação mais cara da mais barata. Veja como interpretar esse intervalo na pesquisa.",
+    "primaryQuery": "o que é amplitude de preços",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/precos/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Amplitude de preços é a diferença entre o maior e o menor preço observados em um conjunto. Para calculá-la no levantamento, escolha o combustível, a unidade de medida, o período e a área. Subtraia o mínimo do máximo, mantendo a unidade original.",
+      "Se a amplitude for grande, confira como os demais registros se distribuem. Um único valor afastado dos outros pode responder por quase todo o intervalo. Esse número sozinho não diz se é comum encontrar o preço mais baixo.",
+      "Para estimar o impacto no tanque, multiplique a amplitude pelo volume planejado. Trate o resultado como diferença entre os extremos observados. A economia possível no seu trajeto pode ser menor."
+    ]
+  },
+  {
+    "slug": "media-aritmetica",
+    "title": "Média aritmética de preços: a conta por observação",
+    "description": "A média aritmética soma os preços do recorte e divide pelo número de registros considerados. Confira quando os valores podem ser reunidos.",
+    "primaryQuery": "o que é média aritmética de preços",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/metodologia/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "A média aritmética é a soma de um conjunto de valores dividida pela quantidade de valores. Aplicada ao preço de um combustível, exige que todas as observações estejam na mesma unidade e correspondam ao produto que você quer analisar.",
+      "Se um estabelecimento aparece várias vezes na lista, descubra o motivo. Dar o mesmo peso a cada registro pode dar mais peso a um posto visitado repetidamente. Para calcular uma média por posto, defina antes como tratar essas visitas.",
+      "Uma média pode cair entre dois preços sem coincidir com nenhum deles. Para localizar uma oferta real, consulte os registros individuais da mesma semana e depois confirme a condição na bomba."
+    ]
+  },
+  {
+    "slug": "variacao-percentual",
+    "title": "Variação percentual do preço: qual é a base?",
+    "description": "A variação percentual relaciona uma diferença ao preço inicial. Entenda por que inverter a ordem dos períodos altera o resultado da conta.",
+    "primaryQuery": "o que é variação percentual do preço",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/precos/",
+    "sources": [
+      "series"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Variação percentual é a diferença entre o valor final e o inicial, dividida pelo valor inicial e multiplicada por cem. O sinal mostra a direção da mudança. O tamanho depende da base de comparação.",
+      "Ao analisar uma série de preços, anote primeiro o intervalo e o produto. Verifique se há um valor inicial válido e positivo. Se faltar a pesquisa de referência, mantenha a variação em aberto. Usar a semana vizinha muda a pergunta.",
+      "Uma alta seguida de uma queda com o mesmo percentual pode terminar abaixo do preço original. Isso acontece porque a queda incide sobre uma base maior. Para conferir, refaça a conta em reais por litro."
+    ]
+  },
+  {
+    "slug": "cobertura",
+    "title": "Cobertura da pesquisa de preços: onde há registros",
+    "description": "A cobertura descreve os lugares, produtos e períodos representados no levantamento. Ela ajuda a interpretar ausências em uma tabela municipal.",
+    "primaryQuery": "o que é cobertura da pesquisa de preços",
+    "guide": "/guias/pesquisa-anp/",
+    "data": "/metodologia/",
+    "sources": [
+      "series"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Cobertura é o alcance da pesquisa em relação ao que se deseja conhecer. Uma tabela pode trazer observações em muitos municípios para gasolina comum e ter um conjunto bem menor de localidades com dados de outro combustível.",
+      "Ao investigar uma região, monte uma lista dos municípios de interesse e marque em quais semanas cada produto aparece. Essa verificação permite perceber se uma queda no total de registros coincide com a ausência de uma cidade inteira.",
+      "Um estabelecimento ou produto fora da planilha pode existir normalmente. Para informar a cobertura de uma análise, descreva o que entrou, o que ficou de fora e a razão conhecida para cada exclusão."
+    ]
+  },
+  {
+    "slug": "csv",
+    "title": "Arquivo CSV de preços: campos e registros",
+    "description": "O CSV é um arquivo de texto que organiza informações em linhas e colunas. Saiba conferir a importação dos preços antes de começar a análise.",
+    "primaryQuery": "o que é arquivo csv de preços",
+    "guide": "/guias/pesquisa-anp/",
+    "data": "/dados/",
+    "sources": [
+      "csv"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "CSV é uma forma de guardar dados tabulares em texto. As linhas representam registros e um separador divide os campos. A série de preços da ANP oferece arquivos nesse formato para análise em planilhas e programas de tratamento de dados.",
+      "Antes de importar tudo, confira a primeira linha e algumas observações na prévia. Se o nome do município aparecer junto de outras informações em uma única coluna, ajuste o separador. Se um valor monetário aparecer como texto, verifique a configuração decimal.",
+      "Preserve os identificadores como texto para evitar a perda de zeros à esquerda. Mantenha o arquivo original em separado e registre as etapas usadas para preparar a tabela final."
+    ]
+  },
+  {
+    "slug": "etanol-anidro",
+    "title": "Etanol anidro: a parcela da gasolina C",
+    "description": "O etanol anidro integra a composição da gasolina C. Sua identificação ajuda a separar dados de produção dos preços de etanol na bomba.",
+    "primaryQuery": "o que é etanol anidro",
+    "guide": "/guias/como-e-formado-o-preco-da-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "premium"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Etanol anidro é o componente de origem renovável adicionado à gasolina A para formar a gasolina C. A palavra anidro identifica uma especificação distinta daquela do etanol hidratado que o motorista escolhe na bomba para abastecer um veículo compatível.",
+      "Em uma planilha de composição de preços, o custo do anidro aparece associado à parcela incorporada à mistura. Para estimar essa contribuição, é preciso conhecer a participação no volume e o custo correspondente na mesma etapa comercial.",
+      "Usar o preço de varejo do etanol hidratado no lugar desse componente confunde produtos e etapas diferentes. Procure a indicação completa da linha antes de comparar uma tabela de produção com outra de revenda."
+    ]
+  },
+  {
+    "slug": "etanol-hidratado",
+    "title": "Etanol hidratado: o produto escolhido na bomba",
+    "description": "O etanol hidratado é uma das opções de abastecimento dos veículos flex. Identifique a linha correta ao comparar preços de etanol e gasolina.",
+    "primaryQuery": "o que é etanol hidratado",
+    "guide": "/guias/etanol-ou-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "flex"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Etanol hidratado é o combustível comercializado para uso direto em motores compatíveis, como os de veículos flex preparados para essa opção. Em uma pesquisa de preços, procure o produto destinado à revenda ao consumidor. O etanol anidro usado na preparação da gasolina C pertence a outra comparação.",
+      "Para decidir entre etanol hidratado e gasolina, divida o preço por litro de cada produto pelo rendimento obtido com ele no mesmo tipo de percurso. A distância que o carro percorre com um litro interfere no resultado.",
+      "Se houve troca recente de combustível, identifique a transição nos registros. A sobra no tanque pode influenciar a primeira medição de rendimento."
+    ]
+  },
+  {
+    "slug": "gasolina-premium",
+    "title": "Gasolina premium: a classificação pela octanagem",
+    "description": "A gasolina premium tem octanagem superior à da comum. Confira por que o termo premium e a presença de aditivos descrevem características distintas.",
+    "primaryQuery": "o que é gasolina premium",
+    "guide": "/guias/gasolina-comum-ou-aditivada/",
+    "data": "/precos/",
+    "sources": [
+      "premium"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Gasolina premium é uma categoria de gasolina com octanagem superior à da comum, conforme explica a ANP. Essa característica importa para motores que precisam de maior resistência à detonação. A recomendação do fabricante do veículo orienta a escolha.",
+      "Na bomba, leia o nome completo do produto. Uma oferta de gasolina aditivada pode se referir a gasolina comum com aditivos. Procure a indicação da categoria antes de comparar o preço anunciado com a gasolina premium de outro estabelecimento.",
+      "Nas tabelas semanais, confira se existe uma linha correspondente ao produto desejado. Quando só houver preço da comum, evite atribuir esse valor à premium no planejamento de uma viagem."
+    ]
+  },
+  {
+    "slug": "aditivo",
+    "title": "Aditivo na gasolina: o que a palavra identifica",
+    "description": "Um aditivo é incorporado à gasolina para conferir uma característica específica. Entenda quais informações procurar ao comparar duas ofertas.",
+    "primaryQuery": "o que é aditivo na gasolina",
+    "guide": "/guias/gasolina-comum-ou-aditivada/",
+    "data": "/consultar/",
+    "sources": [
+      "premium"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Aditivo é uma substância ou combinação de substâncias incorporada ao combustível em pequena proporção para conferir determinadas propriedades. A ANP distingue essa adição da classificação pela octanagem. Por isso, a presença de aditivos não basta para concluir que o produto atende à exigência de gasolina premium de um motor.",
+      "Para comparar ofertas, identifique primeiro a categoria da gasolina. Depois procure nas informações do fornecedor a finalidade dos aditivos e confira as orientações do fabricante do veículo.",
+      "Se a diferença de preço fizer parte da decisão, multiplique o adicional por litro pelo volume da compra. Esse resultado quantifica o gasto extra, mas não mede o benefício anunciado."
+    ]
+  },
+  {
+    "slug": "veiculo-flex",
+    "title": "Veículo flex: quais combustíveis entram na comparação",
+    "description": "Um veículo flex admite o uso de mais de um combustível. Entenda como registrar uma troca de produto sem perder a referência de rendimento.",
+    "primaryQuery": "o que é veículo flex",
+    "guide": "/guias/etanol-ou-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "flex"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Veículo flex é o veículo preparado para funcionar com diferentes proporções dos combustíveis previstos pelo fabricante. No caso descrito pelo Ministério de Minas e Energia, o motorista pode abastecer com gasolina C e etanol hidratado em diferentes combinações.",
+      "Se parte do tanque ainda contém gasolina e você completa com etanol, o percurso seguinte reflete a mistura. Anote o momento da mudança para evitar atribuir todo aquele rendimento a um produto isolado.",
+      "Para comparar os custos, mantenha registros separados de trajetos semelhantes feitos com predominância de cada opção. Um veículo da mesma família pode ter motor diferente. Consulte o manual da versão em uso antes de escolher o combustível."
+    ]
+  },
+  {
+    "slug": "diesel-b",
+    "title": "Diesel B: a mistura que chega ao consumidor",
+    "description": "O diesel B combina óleo diesel e biodiesel. A letra ajuda a identificar a etapa do produto em tabelas de composição e notas de abastecimento.",
+    "primaryQuery": "o que é diesel b",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/precos/",
+    "sources": [
+      "comp"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Diesel B é a mistura de óleo diesel com biodiesel destinada à comercialização ao consumidor. Na estrutura de preços da ANP, os componentes aparecem separadamente nas etapas anteriores à mistura e voltam a compor um produto na distribuição.",
+      "A participação do biodiesel depende da regra aplicável ao produto e ao período. Ao conferir uma tabela antiga, procure a referência válida na data do levantamento em vez de aplicar automaticamente uma indicação posterior.",
+      "Para escolher o combustível do caminhão, confira ainda a identificação completa exigida pelo fabricante. Saber que existe biodiesel na mistura não resolve sozinho qual versão de diesel é apropriada ao veículo nem quanto ela custa no posto."
+    ]
+  },
+  {
+    "slug": "biodiesel",
+    "title": "Biodiesel: participação na composição do diesel",
+    "description": "O biodiesel participa da mistura vendida nas bombas de diesel. Saiba onde aparece o custo desse componente na cadeia de distribuição.",
+    "primaryQuery": "o que é biodiesel",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/metodologia/",
+    "sources": [
+      "comp"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Biodiesel é o biocombustível que integra a mistura de diesel comercializada nos postos. A estrutura divulgada pela ANP identifica o preço de aquisição do biodiesel pela distribuidora e o frete desde a usina até a base onde a mistura é preparada.",
+      "Essa separação é útil ao investigar por que o preço final se moveu de forma diferente do valor informado pelo produtor de óleo diesel. O componente renovável também tem custos próprios.",
+      "Ao comparar tabelas, confirme se a linha representa o biodiesel antes da mistura ou o diesel pronto para revenda. A participação de cada componente precisa ser considerada para calcular o custo de um litro do produto final."
+    ]
+  },
+  {
+    "slug": "arla",
+    "title": "Arla 32: a função no tratamento dos gases",
+    "description": "O Arla 32 é utilizado no tratamento dos gases de escapamento de veículos com sistema SCR. Entenda por que a reposição tem controle próprio.",
+    "primaryQuery": "o que é arla 32",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/consultar/",
+    "sources": [
+      "arla"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Arla 32 é a sigla usada para o agente redutor líquido automotivo. O Ibama o descreve como uma solução de ureia em água desmineralizada empregada para controlar emissões de óxidos de nitrogênio no escapamento de veículos com o sistema correspondente.",
+      "A reposição ocorre em reservatório próprio, separado do combustível. Para identificar o local correto e interpretar avisos de nível, consulte o manual do veículo antes de autorizar o serviço.",
+      "No controle das despesas, registre o valor da compra e a quilometragem. Somar os litros de Arla aos litros de diesel reduziria artificialmente o rendimento calculado para o motor. As duas compras podem entrar em linhas distintas do orçamento da viagem."
+    ]
+  },
+  {
+    "slug": "scr",
+    "title": "Sistema SCR: redução catalítica seletiva",
+    "description": "O sistema SCR atua sobre os gases de escapamento. Veja a relação com o Arla 32 e como organizar o controle de reposições do veículo.",
+    "primaryQuery": "o que é sistema scr",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/consultar/",
+    "sources": [
+      "arla"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "SCR é a sigla de redução catalítica seletiva. Trata-se de um sistema destinado a reduzir a emissão de óxidos de nitrogênio presentes nos gases de escapamento. O Ibama explica a participação do agente redutor Arla 32 nesse processo.",
+      "Para saber se um veículo usa essa tecnologia, procure a identificação da versão e a seção de controle de emissões no manual. Consulte as instruções para interpretar as luzes do painel e planejar a reposição do agente.",
+      "Na comparação de custos entre veículos, mantenha transporte, combustível e reposição do agente em registros próprios. Uma diferença de consumo de diesel não descreve por inteiro a diferença de despesa entre operações."
+    ]
+  },
+  {
+    "slug": "entressafra",
+    "title": "Entressafra da cana: como acompanhar o etanol",
+    "description": "A entressafra é o intervalo entre períodos de colheita. Veja como a sazonalidade pode aparecer na série de preços do etanol hidratado.",
+    "primaryQuery": "o que é entressafra da cana",
+    "guide": "/guias/etanol-ou-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "eth"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Entressafra é o intervalo entre períodos de colheita de uma cultura. No caso da cana, a mudança no ritmo de produção pode aparecer nos preços do etanol. Em seu boletim anual de 2016, a ANP examinou esse comportamento em séries de anos anteriores.",
+      "Para investigar o efeito na sua região, compare preços mensais do mesmo produto em um município por mais de um ano. Observe em quais meses as variações se repetem e confira o número de coletas disponível em cada período.",
+      "O calendário agrícola é apenas uma parte da explicação. Uma tendência observada em um ano não estabelece a data em que o preço vai cair na próxima safra."
+    ]
+  },
+  {
+    "slug": "preco-produtor",
+    "title": "Preço do produtor: a origem da cotação",
+    "description": "O preço do produtor descreve a etapa em que o fornecedor vende o combustível. Veja como interpretar um anúncio antes de estimar o efeito na bomba.",
+    "primaryQuery": "o que é preço do produtor",
+    "guide": "/guias/como-e-formado-o-preco-da-gasolina/",
+    "data": "/metodologia/",
+    "sources": [
+      "comp"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Preço do produtor é uma referência da etapa em que o combustível produzido é vendido ao próximo participante da cadeia. Em uma notícia sobre mudança de preço, identifique o fornecedor, o produto, a unidade e a data em que a alteração passa a valer.",
+      "Na estrutura da ANP, a descrição de cada linha indica quais valores já estão incluídos. Um montante sem frete ou sem determinado tributo não pode ser comparado diretamente a outro que já incluía essas parcelas.",
+      "Para investigar o efeito no varejo, consulte as semanas seguintes do levantamento local e confira também os outros componentes do preço. Um anúncio isolado não determina a variação de cada posto."
+    ]
+  },
+  {
+    "slug": "distribuicao",
+    "title": "Distribuição de combustíveis: da base ao posto",
+    "description": "A distribuição conecta produtores, importadores e revendedores. Entenda em que etapa entram a preparação das misturas e os custos de transporte.",
+    "primaryQuery": "o que é distribuição de combustíveis",
+    "guide": "/guias/como-e-formado-o-preco-da-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "comp"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Distribuição é a etapa comercial e logística que liga o fornecimento de combustíveis à rede de revenda. Na composição apresentada pela ANP, a distribuidora adquire componentes, considera o transporte até a base e prepara a mistura destinada aos postos.",
+      "O preço dessa etapa varia com o produto e com as condições de entrega. Antes de comparar duas cotações, confira se o frete até o estabelecimento já foi incorporado ao valor ou se aparece em linha própria.",
+      "O motorista observa o preço da etapa seguinte ao abastecer. Para investigar diferenças entre cidades, é útil separar o que a documentação mostra sobre distribuição do que ainda precisaria ser verificado na revenda."
+    ]
+  },
+  {
+    "slug": "margem-revenda",
+    "title": "Margem de revenda: o que fica entre compra e venda",
+    "description": "A margem de revenda relaciona o valor de aquisição e o preço de venda na etapa do posto. Veja por que despesas operacionais também importam.",
+    "primaryQuery": "o que é margem de revenda",
+    "guide": "/guias/como-e-formado-o-preco-da-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "comp"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Margem de revenda é a parcela que separa o preço de aquisição considerado na estrutura de custos do valor cobrado na venda ao consumidor. Ao ler uma tabela, verifique se os valores correspondem ao mesmo produto e se o transporte até o posto já foi incluído.",
+      "A operação de uma revenda envolve despesas próprias. Para chegar ao resultado líquido do negócio seriam necessárias informações sobre esses gastos, o volume vendido e o período em análise.",
+      "Uma média de preços de revenda de uma cidade e uma cotação nacional de produtor não bastam para calcular a margem de um posto. Entre os dois valores ainda existem outras etapas da cadeia."
+    ]
+  },
+  {
+    "slug": "frete-combustivel",
+    "title": "Frete do combustível: o custo de levar o produto",
+    "description": "Frete é o valor associado ao transporte da carga. Na cadeia do combustível, pode aparecer em mais de um trecho antes de o produto chegar à bomba.",
+    "primaryQuery": "o que é frete do combustível",
+    "guide": "/guias/precos-diferentes-entre-cidades/",
+    "data": "/precos/",
+    "sources": [
+      "comp"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Frete é o valor cobrado pelo transporte de uma carga entre pontos definidos. Na composição de um combustível, pode haver uma cobrança para levar cada componente à base e outra para entregar o produto preparado ao estabelecimento revendedor.",
+      "Uma cotação por viagem precisa ser convertida para a unidade adequada antes de entrar no cálculo do custo por litro. Para isso, divida a parcela atribuída àquela carga pelo volume correspondente. Confira antes se o preço informado pelo fornecedor já inclui a entrega.",
+      "A distância entre cidades, sozinha, não permite calcular o frete pago por dois postos. A origem de cada carga e as condições da contratação também importam."
+    ]
+  },
+  {
+    "slug": "preco-por-litro",
+    "title": "Preço por litro: a unidade da compra na bomba",
+    "description": "O preço por litro indica quanto custa uma unidade de volume de combustível líquido. Use a mesma base para comparar ofertas e conferir o total.",
+    "primaryQuery": "o que é preço por litro",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/precos/",
+    "sources": [
+      "card"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Preço por litro é o valor em reais atribuído a cada litro do combustível líquido escolhido. Para estimar o total de uma compra, multiplique o preço unitário pelo volume que pretende abastecer. Para fazer o caminho inverso, divida o total pago pelo volume de combustível recebido.",
+      "Quando o comprovante reúne outros produtos, separe primeiro a parcela correspondente ao combustível. Se houver desconto imediato, verifique se aparece no valor unitário ou se foi aplicado depois, no caixa.",
+      "Ao comparar com uma tabela da ANP, procure o mesmo produto, a mesma unidade e a data da coleta. Essas informações ajudam a entender diferenças entre a pesquisa e o valor da compra."
+    ]
+  },
+  {
+    "slug": "condicao-de-pagamento",
+    "title": "Condição de pagamento: qual preço vale na compra",
+    "description": "A condição de pagamento especifica como obter o valor anunciado. Compare dinheiro, cartão e aplicativo antes de calcular o custo do abastecimento.",
+    "primaryQuery": "o que é condição de pagamento",
+    "guide": "/guias/direitos-do-consumidor-no-posto/",
+    "data": "/consultar/",
+    "sources": [
+      "card"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Condição de pagamento é o conjunto de requisitos para obter determinado valor na compra. No posto, a oferta pode depender do uso de dinheiro, cartão ou aplicativo. A ANP orienta o consumidor a verificar a sinalização dessas diferenças.",
+      "Antes de autorizar o abastecimento, confirme o produto, a forma de pagamento e a existência de requisitos adicionais. Pergunte se o valor anunciado já considera algum benefício e em qual momento ele será aplicado.",
+      "Para conferir a compra, separe o preço por litro exibido na bomba, o desconto imediato e o valor registrado no comprovante. Um benefício para uso futuro deve ser anotado separadamente até que você consiga utilizá-lo."
+    ]
+  },
+  {
+    "slug": "bandeira-branca",
+    "title": "Bandeira branca: como identificar o fornecedor",
+    "description": "Um posto de bandeira branca não exibe marca comercial de distribuidora. Veja onde procurar a identificação de quem forneceu o combustível.",
+    "primaryQuery": "o que é bandeira branca",
+    "guide": "/guias/direitos-do-consumidor-no-posto/",
+    "data": "/consultar/",
+    "sources": [
+      "card"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Bandeira branca é a expressão usada para o posto que não exibe marca de distribuidora. A cartilha da ANP orienta o consumidor a consultar na bomba a informação sobre quem forneceu o combustível.",
+      "Para fazer essa conferência, identifique o produto que pretende comprar e procure a sinalização junto ao equipamento correspondente. O nome da loja de conveniência ou a aparência da cobertura não substituem essa informação.",
+      "Se você mantém um histórico de compras, registre separadamente o estabelecimento identificado pelo comprovante e o fornecedor indicado na bomba. São informações com funções diferentes. Uma ajuda a localizar onde a compra ocorreu e a outra descreve a origem comercial do combustível oferecido."
+    ]
+  },
+  {
+    "slug": "medida-padrao",
+    "title": "Medida-padrão de vinte litros: conferência na bomba",
+    "description": "A medida-padrão é o recipiente usado pelo posto para conferir o volume entregue pela bomba. Entenda o que observar ao acompanhar o procedimento.",
+    "primaryQuery": "o que é medida-padrão de vinte litros",
+    "guide": "/guias/direitos-do-consumidor-no-posto/",
+    "data": "/fiscalizacao/",
+    "sources": [
+      "card"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "A medida-padrão de vinte litros é o recipiente usado na conferência do volume fornecido pela bomba de combustível líquido. A cartilha da ANP descreve a identificação metrológica do recipiente e orienta o consumidor a pedir o teste ao posto quando houver dúvida.",
+      "O funcionário realiza a operação e o consumidor pode acompanhar a indicação da bomba e a leitura da escala do recipiente. Para esclarecer a interpretação do resultado, peça que o responsável identifique a unidade e a referência de leitura.",
+      "A conferência de volume responde a uma dúvida sobre quantidade. Uma suspeita relativa à composição da gasolina exige outro procedimento, como o teste da proveta."
+    ]
+  },
+  {
+    "slug": "teste-proveta",
+    "title": "Teste da proveta: qual característica ele mede",
+    "description": "O teste da proveta verifica o teor de etanol anidro na gasolina. Entenda o papel da escala e a importância de identificar o produto analisado.",
+    "primaryQuery": "o que é teste da proveta",
+    "guide": "/guias/combustivel-adulterado/",
+    "data": "/fiscalizacao/",
+    "sources": [
+      "card"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Teste da proveta é a verificação usada no posto para avaliar a proporção de etanol anidro presente em uma amostra de gasolina. A proveta é um recipiente graduado. Sua escala permite ao funcionário interpretar o volume observado durante o procedimento.",
+      "Segundo as orientações da ANP, o consumidor pode solicitar a verificação no estabelecimento. Confira qual produto foi comprado e peça que o funcionário explique a especificação válida para essa gasolina na data do teste.",
+      "O resultado tem alcance definido. Uma leitura dentro da referência para o teor de etanol não responde a todas as dúvidas sobre qualidade e tampouco verifica o volume entregue ao tanque."
+    ]
+  },
+  {
+    "slug": "termodensimetro",
+    "title": "Termodensímetro: o indicador na bomba de etanol",
+    "description": "O termodensímetro é um equipamento associado à verificação do etanol hidratado no posto. Saiba onde encontrá-lo e o que perguntar ao atendente.",
+    "primaryQuery": "o que é termodensímetro",
+    "guide": "/guias/combustivel-adulterado/",
+    "data": "/consultar/",
+    "sources": [
+      "card"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Termodensímetro é o equipamento que permite acompanhar uma indicação relacionada à qualidade do etanol hidratado durante o abastecimento. A cartilha da ANP mostra onde fica o instrumento na bomba e como observar a coluna indicadora em relação ao nível do líquido.",
+      "Se você tiver dúvida, peça que o responsável identifique o instrumento e explique a leitura durante a passagem do produto. Anote a identificação da bomba e o momento da compra para conseguir localizar a operação em uma consulta posterior.",
+      "Esse indicador se refere ao etanol. Para verificar o teor de etanol anidro adicionado à gasolina, a orientação da agência trata de um procedimento diferente, o teste da proveta."
+    ]
+  },
+  {
+    "slug": "rendimento",
+    "title": "Rendimento em quilômetros por litro",
+    "description": "O rendimento indica a distância percorrida por unidade de combustível. Veja como combinar litros e quilômetros registrados entre abastecimentos.",
+    "primaryQuery": "o que é rendimento em quilômetros por litro",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/precos/",
+    "sources": [
+      "drive"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Rendimento em quilômetros por litro é a distância percorrida dividida pelo volume consumido no mesmo intervalo. Um valor maior indica que foi possível rodar mais com cada litro nas condições observadas.",
+      "Para estimar o rendimento entre abastecimentos, comece com o tanque cheio e anote a quilometragem. Na próxima vez que completar o tanque, divida a distância rodada pelos litros repostos. Se houver abastecimentos parciais no meio do caminho, inclua também esses volumes.",
+      "Para reunir vários períodos, some as distâncias e divida pela soma dos litros. Essa conta evita que um trecho muito curto tenha o mesmo peso de uma viagem longa na média final."
+    ]
+  },
+  {
+    "slug": "litros-por-cem",
+    "title": "Litros por cem quilômetros: a leitura do consumo",
+    "description": "O consumo em litros por cem quilômetros indica o volume necessário para uma distância fixa. Veja como converter a medida para quilômetros por litro.",
+    "primaryQuery": "o que é litros por cem quilômetros",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/precos/",
+    "sources": [
+      "drive"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Litros por cem quilômetros é uma forma de expressar o consumo mantendo fixa a distância. Nessa unidade, quanto menor o número, menos combustível o veículo utiliza para o mesmo percurso. O sentido da comparação é o inverso do rendimento em quilômetros por litro.",
+      "Para calcular a medida a partir dos seus registros, divida os litros consumidos pelos quilômetros rodados e multiplique por cem. Se o painel já informa quilômetros por litro, divida cem por esse rendimento positivo.",
+      "A unidade também facilita um orçamento. Multiplique o consumo pela distância planejada e divida por cem para obter os litros estimados. Use percursos semelhantes como referência para reduzir a incerteza."
+    ]
+  },
+  {
+    "slug": "custo-por-quilometro",
+    "title": "Custo por quilômetro: o que entra na conta",
+    "description": "O custo por quilômetro distribui uma despesa pela distância percorrida. Confira como separar combustível, manutenção e gastos fixos em uma viagem.",
+    "primaryQuery": "o que é custo por quilômetro",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Custo por quilômetro é a despesa de um período dividida pela distância percorrida nesse intervalo. A definição do que entra na despesa acompanha o resultado. O custo de combustível é uma parte do custo total de operação.",
+      "Para estimar apenas o combustível, divida o preço por litro pelo rendimento em quilômetros por litro. Para incluir manutenção, use uma distância que represente o período atendido pelo serviço. Uma troca de pneus, por exemplo, beneficia mais de uma viagem.",
+      "Se o veículo ficou parado, registre as despesas daquele período e deixe o valor por quilômetro em aberto. Sem distância positiva, não existe uma divisão válida para essa medida."
+    ]
+  },
+  {
+    "slug": "quilometragem-paga",
+    "title": "Quilometragem paga: o percurso que gera receita",
+    "description": "A quilometragem paga inclui os trechos considerados na remuneração de um serviço. Aprenda a compará-la com a distância total de trabalho.",
+    "primaryQuery": "o que é quilometragem paga",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Quilometragem paga é a distância que o contrato ou o registro da corrida considera para remunerar o serviço. O veículo pode rodar também para buscar uma carga, chegar ao passageiro ou retornar à área de trabalho.",
+      "Para avaliar o resultado do dia, registre a quilometragem total dedicada ao trabalho e, em outra coluna, a distância remunerada. Dividir a despesa total pela primeira medida mostra o custo de rodar. Usar a segunda como divisor indica quanto cada quilômetro pago precisa recuperar.",
+      "Se a remuneração ocorrer por entrega ou por viagem, identifique essa diferença ao comparar propostas. O valor recebido por quilômetro será um cálculo seu para aquele percurso."
+    ]
+  },
+  {
+    "slug": "autonomia",
+    "title": "Autonomia estimada: até onde o combustível pode levar",
+    "description": "Autonomia é a distância estimada com o combustível disponível. Veja por que a projeção muda quando o veículo sai da estrada para o trânsito urbano.",
+    "primaryQuery": "o que é autonomia estimada",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/consultar/",
+    "sources": [
+      "drive"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Autonomia estimada é a distância projetada com o combustível disponível no veículo. Para calcular uma referência simples, multiplique o volume utilizável pelo rendimento esperado em quilômetros por litro.",
+      "A escolha do rendimento é importante. Se o carro vinha de uma rodovia e agora vai circular por ruas congestionadas, a média da viagem anterior pode representar mal o trecho seguinte. A leitura do volume restante também tem limites de precisão.",
+      "Ao planejar uma parada, considere alternativas no caminho e mantenha margem para desvios ou imprevistos. A pesquisa de preços pode ajudar a selecionar pontos de interesse, mas convém confirmar o funcionamento do estabelecimento antes de depender dele."
+    ]
+  },
+  {
+    "slug": "abastecimento-parcial",
+    "title": "Abastecimento parcial: como registrar os litros",
+    "description": "Um abastecimento parcial acrescenta combustível sem completar o tanque. Veja como aproveitar esse registro na medição do consumo entre dois tanques cheios.",
+    "primaryQuery": "o que é abastecimento parcial",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/consultar/",
+    "sources": [
+      "card"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Abastecimento parcial é a compra em que se acrescenta combustível sem completar o tanque. Ela registra uma entrada de volume, enquanto o combustível consumido desde a compra anterior depende também de quanto havia no tanque em cada momento.",
+      "Para aproveitar o comprovante na medição do rendimento, comece com um tanque cheio e anote a quilometragem. Some os volumes de todas as compras parciais seguintes e da reposição que voltar a completar o tanque. Compare essa soma com a distância total do intervalo.",
+      "Se faltar um dos comprovantes, marque a medição como incompleta. Dividir os quilômetros por um volume menor que o real faria o rendimento parecer melhor."
+    ]
+  },
+  {
+    "slug": "paridade",
+    "title": "Paridade entre etanol e gasolina: o ponto de empate",
+    "description": "A paridade indica quando dois combustíveis têm o mesmo custo por quilômetro para um veículo. Veja como encontrar a referência com os seus registros.",
+    "primaryQuery": "o que é paridade entre etanol e gasolina",
+    "guide": "/guias/etanol-ou-gasolina/",
+    "data": "/precos/",
+    "sources": [
+      "flex"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Paridade é o ponto em que duas opções de combustível têm o mesmo custo por quilômetro. Para estimar esse limite em um flex, divida o rendimento com etanol pelo rendimento com gasolina. Use a mesma unidade e percursos comparáveis.",
+      "Multiplique a razão encontrada pelo preço da gasolina. O resultado é o valor por litro de etanol que produziria empate nas condições medidas. Um preço de etanol abaixo desse limite favorece o etanol na conta de combustível.",
+      "Se você ainda não mediu um dos rendimentos, anote essa limitação. Uma proporção tirada de outro veículo pode levar a uma escolha diferente daquela indicada pela sua rotina."
+    ]
+  },
+  {
+    "slug": "custo-desvio",
+    "title": "Custo do desvio: quanto custa sair da rota",
+    "description": "O custo do desvio mede o gasto adicional para chegar a uma parada e voltar ao trajeto. Veja como comparar esse valor com um desconto por litro.",
+    "primaryQuery": "o que é custo do desvio",
+    "guide": "/guias/como-economizar-combustivel/",
+    "data": "/consultar/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Custo do desvio é a despesa adicional causada por uma mudança de trajeto. Para comparar duas paradas, calcule a distância da rota completa com cada uma e considere a diferença. Medir apenas o trecho de ida pode deixar de fora o retorno ao caminho original.",
+      "Divida os quilômetros extras pelo rendimento esperado e multiplique pelo preço do combustível usado. Acrescente cobranças adicionais de passagem, quando existirem. Em seguida, compare esse gasto com o desconto por litro multiplicado pelo volume que pretende comprar.",
+      "Se o valor ficar perto do empate, confira a condição de pagamento e a data do preço consultado. Uma mudança pequena pode inverter a escolha."
+    ]
+  },
+  {
+    "slug": "calibragem",
+    "title": "Calibragem de pneus e controle do consumo",
+    "description": "Calibragem é o ajuste da pressão dos pneus à referência indicada para o veículo. Entenda como registrar essa condição ao acompanhar os gastos.",
+    "primaryQuery": "o que é calibragem de pneus e controle do consumo",
+    "guide": "/guias/como-economizar-combustivel/",
+    "data": "/precos/",
+    "sources": [
+      "drive"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Calibragem é o ajuste da pressão dos pneus conforme as orientações do fabricante do veículo. A cartilha de economia da Agência Nacional de Águas aponta a pressão baixa como um dos fatores que podem elevar o consumo.",
+      "Ao consultar a recomendação, confira a medida dos pneus, a posição no veículo e a condição de carga. Observe a unidade indicada no equipamento e siga as condições de medição descritas no manual.",
+      "Se você acompanha o rendimento, registre a data da conferência junto da quilometragem. Uma mudança posterior pode coincidir com alterações de trânsito, carga ou percurso. Examinar vários abastecimentos semelhantes ajuda a interpretar melhor a diferença no consumo."
+    ]
+  },
+  {
+    "slug": "velocidade-media",
+    "title": "Velocidade média: qual tempo foi considerado?",
+    "description": "A velocidade média divide uma distância pelo tempo correspondente. Compare os efeitos das paradas e das variações de ritmo no planejamento da viagem.",
+    "primaryQuery": "o que é velocidade média",
+    "guide": "/guias/como-economizar-combustivel/",
+    "data": "/precos/",
+    "sources": [
+      "drive"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Velocidade média é a distância percorrida dividida pelo tempo considerado. Se a distância estiver em quilômetros e o tempo em horas, o resultado sai em quilômetros por hora. Identifique se a duração usada inclui o período em que o veículo ficou parado.",
+      "Para planejar a chegada, faça a conta com o tempo total desde a saída, incluindo as pausas. Para estudar o movimento do veículo, pode ser útil separar o tempo em deslocamento.",
+      "Duas viagens com a mesma média podem ter quantidades diferentes de acelerações e frenagens. O consumo precisa ser medido também em litros. A média calculada para o percurso não determina a velocidade adequada em cada trecho."
+    ]
+  },
+  {
+    "slug": "piso-minimo",
+    "title": "Piso mínimo de frete: como interpretar a referência",
+    "description": "O piso mínimo de frete é uma referência regulatória para a operação de transporte. Confira os elementos da metodologia publicada pela ANTT.",
+    "primaryQuery": "o que é piso mínimo de frete",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Piso mínimo de frete é a referência de remuneração mínima estabelecida para uma operação de transporte abrangida pela regra aplicável. A ANTT descreve uma metodologia que combina distância e coeficientes vinculados aos custos de deslocamento e de carga e descarga.",
+      "Antes de fazer uma simulação, identifique a operação, a edição vigente da tabela e os dados correspondentes ao veículo e à carga. Consulte a orientação atual da agência para confirmar o enquadramento.",
+      "O orçamento do transportador tem outra finalidade. Ele reúne os gastos previstos para executar aquele serviço em condições específicas. Conservar os dois cálculos separados facilita comparar a proposta comercial com as despesas e a referência regulatória."
+    ]
+  },
+  {
+    "slug": "coeficiente-deslocamento",
+    "title": "CCD: coeficiente de custo de deslocamento",
+    "description": "O CCD é o componente por quilômetro na metodologia do piso de frete da ANTT. Entenda como relacionar o coeficiente à distância da operação.",
+    "primaryQuery": "o que é ccd",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "CCD é a sigla de coeficiente de custo de deslocamento. Na metodologia do piso mínimo de frete da ANTT, a unidade desse coeficiente é o real por quilômetro. Sua participação no cálculo cresce com a distância considerada.",
+      "Para usar o coeficiente, escolha a linha correspondente à operação na tabela aplicável e multiplique o valor pela distância em quilômetros. O resultado representa a parcela de deslocamento em reais. A fórmula também considera uma parcela de carga e descarga.",
+      "Evite substituir o CCD pelo custo de diesel medido em uma viagem. Embora ambos possam ser expressos por quilômetro, o coeficiente da agência deriva de uma composição mais ampla de custos operacionais."
+    ]
+  },
+  {
+    "slug": "coeficiente-carga",
+    "title": "CC: coeficiente de custo de carga e descarga",
+    "description": "O CC representa a parcela de carga e descarga na fórmula da ANTT. Confira por que esse valor entra uma vez no cálculo por viagem.",
+    "primaryQuery": "o que é cc",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "CC significa coeficiente de custo de carga e descarga na metodologia divulgada pela ANTT para o piso mínimo de frete. A unidade é o real. Por isso, a fórmula soma essa parcela ao valor encontrado para o deslocamento.",
+      "Ao montar uma planilha, coloque o coeficiente em coluna separada daquele que é informado em reais por quilômetro. Multiplicar a soma dos dois pela distância faria a parcela de carga e descarga crescer indevidamente com os quilômetros.",
+      "Quando comparar duas propostas, registre a edição da tabela e a operação escolhida. Diferenças na linha utilizada podem explicar resultados distintos mesmo quando a origem e o destino coincidem."
+    ]
+  },
+  {
+    "slug": "custo-fixo",
+    "title": "Custo fixo na operação de um veículo",
+    "description": "Custo fixo é uma despesa que permanece no período mesmo com mudanças na distância percorrida. Aprenda a distribuí-la pelos dias de trabalho.",
+    "primaryQuery": "o que é custo fixo na operação de um veículo",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Custo fixo é uma despesa que permanece no intervalo analisado mesmo quando a distância rodada muda. O aluguel semanal de um veículo pode funcionar dessa maneira se o contrato mantiver o valor dentro das condições de uso.",
+      "Para estimar a parcela diária, divida o aluguel da semana pelo número de dias em que pretende trabalhar. Se trabalhar menos dias, refaça a divisão com a quantidade efetiva. A despesa da semana será distribuída por menos jornadas.",
+      "Quando o veículo passar todo o período parado, registre o valor integral no orçamento. O fato de não haver quilômetros para repartir a despesa não elimina a obrigação de pagamento."
+    ]
+  },
+  {
+    "slug": "custo-variavel",
+    "title": "Custo variável: como a distância afeta a despesa",
+    "description": "Um custo variável acompanha a atividade do veículo. Veja como combustível e despesas ligadas ao uso entram em um orçamento de viagem.",
+    "primaryQuery": "o que é custo variável",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Custo variável é uma despesa cujo valor acompanha a atividade considerada. O combustível é um exemplo. Para o mesmo rendimento e preço por litro, um percurso mais longo requer mais litros e aumenta a despesa de viagem.",
+      "Para calcular uma estimativa, escolha a unidade de atividade adequada. O combustível pode ser orçado por quilômetro. Uma cobrança por passagem em determinada praça depende de quantas vezes a rota atravessa aquele ponto.",
+      "Ao revisar o orçamento, identifique se a distância mudou, se o consumo foi diferente do esperado ou se o preço unitário variou. Essa separação mostra qual parte da estimativa precisa de ajuste na próxima saída."
+    ]
+  },
+  {
+    "slug": "retorno-vazio",
+    "title": "Retorno vazio: a volta sem carga na conta do frete",
+    "description": "Retorno vazio é o deslocamento do veículo sem uma nova carga após a entrega. Saiba como estimar o combustível e distribuir a despesa do percurso.",
+    "primaryQuery": "o que é retorno vazio",
+    "guide": "/guias/diesel-s10-ou-s500/",
+    "data": "/precos/",
+    "sources": [
+      "freight"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Retorno vazio é o deslocamento que o caminhão faz após a entrega sem levar uma nova carga. Esse trajeto ainda consome combustível e tempo, mesmo quando não há receita específica para a volta.",
+      "No orçamento da operação, calcule a distância de retorno pela rota prevista e use o rendimento observado em condições semelhantes de carga. Some os litros estimados aos da ida e confira as despesas de passagem nos dois sentidos.",
+      "Ao comparar trabalhos, verifique se há uma carga de retorno confirmada ou apenas uma possibilidade. Mantenha a receita incerta separada da previsão principal. Essa distinção ajuda a avaliar o custo de aceitar o serviço sem outra contratação."
+    ]
+  },
+  {
+    "slug": "rateio",
+    "title": "Rateio de combustível entre viajantes",
+    "description": "Rateio é a divisão de uma despesa entre quem participa da viagem. Defina o período, as compras e os trechos compartilhados antes de fazer a conta.",
+    "primaryQuery": "o que é rateio de combustível entre viajantes",
+    "guide": "/guias/como-calcular-consumo-medio/",
+    "data": "/precos/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Rateio é a divisão de uma despesa segundo um critério combinado entre os participantes. Em uma viagem de carro, o grupo pode repartir em partes iguais as compras relacionadas ao trecho que todos percorreram juntos.",
+      "Para separar o combustível consumido durante a viagem daquele que já havia no tanque, uma opção é sair com o tanque cheio e completar novamente no fim. Some as compras posteriores à saída, incluindo a última reposição. Desconte os valores já adiantados por cada pessoa.",
+      "Quando alguém entrar ou sair no meio do caminho, separe os trechos antes da divisão. Registre também se pedágios e estacionamento fazem parte do acordo."
+    ]
+  },
+  {
+    "slug": "orcamento-viagem",
+    "title": "Orçamento de viagem: despesas previstas e realizadas",
+    "description": "O orçamento de viagem reúne os custos estimados para um itinerário. Compare combustível e cobranças de passagem em cada trecho de ida e volta.",
+    "primaryQuery": "o que é orçamento de viagem",
+    "guide": "/guias/como-economizar-combustivel/",
+    "data": "/precos/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Orçamento de viagem é a previsão dos gastos de um percurso definido. Para montar a parte de combustível, separe distância e rendimento esperado por trecho. Divida os quilômetros pelo rendimento para obter o volume necessário e use os preços previstos nas paradas.",
+      "Registre a semana de cada referência de preço. Deixar o período visível facilita revisar o orçamento quando a viagem ocorre muito depois da pesquisa. Acrescente as demais despesas da rota, como pedágios e estacionamento, em linhas próprias.",
+      "No retorno, compare a previsão com o valor efetivamente pago. Separar litros, preços e quilômetros permite identificar se a diferença veio da rota escolhida ou do custo de abastecer."
+    ]
+  },
+  {
+    "slug": "lacuna",
+    "title": "Lacuna na série: quando falta uma observação",
+    "description": "Uma lacuna aparece quando não há um valor utilizável em uma data esperada da série. Veja como indicar a ausência sem alterar a média.",
+    "primaryQuery": "o que é lacuna na série",
+    "guide": "/guias/pesquisa-anp/",
+    "data": "/dados/",
+    "sources": [
+      "series"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Lacuna é o intervalo em que uma série não apresenta uma observação utilizável para a medida escolhida. Pode faltar a pesquisa do período ou haver poucos registros para mostrar um resultado confiável naquela cidade e naquele produto.",
+      "Ao calcular uma média, mantenha separado o número de períodos com dados e o total de períodos previstos. Atribuir preço zero à lacuna reduziria a média e criaria uma queda que não foi observada.",
+      "Para comparar dois meses com coberturas diferentes, informe quantas semanas contribuíram para cada resultado. Em um gráfico, uma interrupção entre os pontos ajuda a mostrar ao leitor onde termina a informação efetivamente disponível."
+    ]
+  },
+  {
+    "slug": "unidade-medida",
+    "title": "Unidade de medida na pesquisa de preços",
+    "description": "A unidade de medida informa a quantidade de produto a que o valor se refere. Confira a unidade antes de comparar combustíveis ou períodos.",
+    "primaryQuery": "o que é unidade de medida na pesquisa de preços",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/dados/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Unidade de medida é a referência usada para expressar uma quantidade. Em uma tabela de preços, a unidade identifica o volume ou a apresentação comercial a que o valor em reais corresponde. Para gasolina e etanol, a referência usual na revenda é o litro.",
+      "Ao reunir arquivos de produtos diferentes, preserve a coluna de unidade. Somar ou calcular uma média de preços por litro e por outra unidade sem conversão gera um número difícil de interpretar.",
+      "Se o objetivo for comparar o gasto de veículos que usam combustíveis diferentes, use o rendimento medido para cada unidade. Assim é possível converter as despesas em uma referência comum de reais por quilômetro."
+    ]
+  },
+  {
+    "slug": "preco-nominal",
+    "title": "Preço nominal: o valor registrado na época",
+    "description": "O preço nominal mantém o valor em reais do período original. Veja qual pergunta uma série histórica permite responder sem ajuste pela inflação.",
+    "primaryQuery": "o que é preço nominal",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/dados/",
+    "sources": [
+      "series"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Preço nominal é o valor expresso na moeda do período em que foi registrado, sem atualização para o poder de compra de outra data. Uma série histórica em reais por litro permite acompanhar a trajetória desses valores quando a fonte mantém a unidade ao longo do tempo.",
+      "Para calcular quanto teria custado um volume fixo em cada mês, multiplique os litros pelo preço correspondente. Esse exercício mostra a despesa em reais de cada época.",
+      "Se a pergunta envolver o peso do abastecimento na renda, será preciso conhecer também a renda do período ou adotar uma referência de atualização adequada. Identifique qualquer ajuste feito antes de publicar uma comparação."
+    ]
+  },
+  {
+    "slug": "postos-em-comum",
+    "title": "Postos em comum: comparação entre duas pesquisas",
+    "description": "Postos em comum são estabelecimentos identificados em dois períodos para o mesmo combustível. Veja como esse recorte muda a leitura das médias.",
+    "primaryQuery": "o que é postos em comum",
+    "guide": "/guias/pesquisa-anp/",
+    "data": "/metodologia/",
+    "sources": [
+      "csv"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Postos em comum são os estabelecimentos que têm observações comparáveis em dois períodos escolhidos. Esse recorte ajuda a perguntar como os valores mudaram nos locais acompanhados nas duas pesquisas.",
+      "Para montar a comparação, selecione o mesmo produto e a mesma unidade. Confira o identificador de cada estabelecimento e resolva registros repetidos antes de unir as tabelas. Em seguida, conte quantos postos ficaram de fora por aparecerem em apenas uma das semanas.",
+      "Uma lista pequena de postos em comum pode ter comportamento diferente do restante da cidade. Ao apresentar o resultado, informe o tamanho desse grupo e mantenha separada a média geral de cada edição."
+    ]
+  },
+  {
+    "slug": "arredondamento",
+    "title": "Arredondamento de preços: quando reduzir as casas",
+    "description": "O arredondamento ajusta um valor ao número de casas escolhido para exibição. Entenda por que a etapa da conta pode mudar o resultado final.",
+    "primaryQuery": "o que é arredondamento de preços",
+    "guide": "/guias/como-ler-precos/",
+    "data": "/metodologia/",
+    "sources": [
+      "survey"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Arredondamento é o ajuste de um número à precisão escolhida para apresentá-lo. Uma média de preços pode ter mais casas decimais do que cada observação usada no cálculo. A redução dessas casas muda ligeiramente o valor disponível para contas posteriores.",
+      "Ao calcular uma média mensal, preserve os valores originais até concluir a soma e a divisão. Se você usar médias semanais já arredondadas, mesmo aplicando os pesos corretos, pode encontrar uma pequena diferença em relação ao cálculo com os registros individuais.",
+      "Para conferir uma divergência, compare primeiro os períodos e a quantidade de observações. Depois verifique quantas casas foram mantidas e em qual etapa ocorreu o arredondamento."
+    ]
+  },
+  {
+    "slug": "identificacao-posto",
+    "title": "Identificação do posto em uma reclamação",
+    "description": "A identificação do estabelecimento permite localizar a unidade em que ocorreu a compra. Confira o que procurar no documento fiscal antes do registro.",
+    "primaryQuery": "o que é identificação do posto em uma reclamação",
+    "guide": "/guias/direitos-do-consumidor-no-posto/",
+    "data": "/fiscalizacao/",
+    "sources": [
+      "complaint"
+    ],
+    "checkedOn": "2026-12-26",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "paragraphs": [
+      "Identificar o posto é reunir as informações que distinguem o estabelecimento visitado de outros com nome ou aparência semelhante. Para reclamações sobre agentes regulados, a ANP orienta localizar o CNPJ do estabelecimento e indica uma exceção para atividade clandestina.",
+      "O documento fiscal e as placas de identificação no local estão entre as referências sugeridas pela agência. Confira se a identificação corresponde à compra de combustível, especialmente quando houve outra despesa na loja de conveniência.",
+      "Guarde também o endereço, o dia, o horário aproximado e a identificação do produto. Use o canal oficial para encaminhar o relato. Evite publicar imagens de comprovantes com informações pessoais em espaços abertos."
+    ]
+  }
+]
