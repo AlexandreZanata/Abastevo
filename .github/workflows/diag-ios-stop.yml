@@ -17,7 +17,7 @@ jobs:
         copy: [1, 2]
         include:
           - tree: main
-            sha: 491952335
+            sha: 491952335e53990e2738cb0299b13fc63e596052
           - tree: release
             sha: 5de7ee742cb78d463e704ba458cf31b8609dcfa2
     env:
