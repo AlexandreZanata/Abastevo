@@ -48,6 +48,9 @@ Attachment safety is decided in
   deleted and shown as refused, with the message kept.
 - A stored picture is rewritten and at most 3 MiB: one that grows is encoded
   with less quality, and refused if it still does not fit.
+- With strong compression on, the rewritten picture is stored smaller
+  ([B-BR-M08](../security/media-location-policy.md)). Its size in pixels and
+  bytes is then the one of the stored picture.
 - A stored recording keeps the tracks that play and blanks the rest; every time
   it declares stays within the duration bound.
 - A processing job that used every attempt runs again when the owner sends the

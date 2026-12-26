@@ -22,6 +22,39 @@ M05: On-device encrypted ephemeral cache, expiry checks on launch/resume/read an
 
 M06: Retain only necessary price facts and minimized validation outcomes after photos expire. Separate hash/privacy retention review; no indefinite cross-user photo fingerprint store: the perceptual hash ends after 90 days and the SHA-256 that refuses repeated bytes (B-BR-C03) 12 calendar months after the first submission ([retention](retention.md#per-category-behavior)). Expired evidence cannot be advertised as still available for audit; explicit confidence/explanation rules must be tested. Rights deletion purges sooner. Freeze notice and policies before public pilot.
 
+M08: Strong compression of stored photos is a switch, `ANPFUEL_PHOTO_STRONG_COMPRESSION`, off by default. Off, the stored bytes are exactly the sanitized ones. On, it changes only the copy that the server keeps, after every check, and only for these kinds:
+
+| Stored copy | Longest side | JPEG quality |
+|---|---|---|
+| Price photo, sanitized copy (`f/`) | 1600 px | 20 |
+| Driver photo (`driver-photos/`) | 512 px | 20 |
+| Help report picture (`helpdesk/`) | 2048 px | 20 |
+
+- The claimed digest, the duplicate signals, the key and the recorded pixel size of a price photo come from the photo as it was sent, and the small copy of a help report picture from its full pixels.
+- It never makes a file larger, never encodes again a photo that is already within the side and as coarse, and never refuses a photo: one that it cannot make smaller is stored as sanitized.
+- It never touches the bytes a phone sent (`q/`, help report parts), recordings, small copies, documents, exports or files stored before. Switching it off does not bring detail back.
+- API and worker need the same value, on both servers. The sizes and qualities are constants of the code: the digest of a stored driver photo also recognizes a photo removed by moderation ([B-BR-DRIVER-PHOTO-03](../product/community/public-drivers.md)). A release from before this rule compares only the sanitized bytes: after a rollback to one, a driver photo that was removed while the switch was on can be published again.
+
+Measured with synthetic pictures through the whole chain (first JPEG at the qualities of the app, sanitized copy, strong compression). The Go encoder stands in for the one of the phone. `compact_measure_test.go` says how to repeat it and leaves samples to judge by eye. The height is the smallest from which a program that knows the place of each digit reads at least 99 of 100, on every kind of board or page, so a person needs larger ones:
+
+| Picture | Setting | KiB | Digits read from |
+|---|---|---|---|
+| Price board, 1600 px | sanitized copy | 270 | 10 px |
+| | **1600 px, quality 20** | 61 | 12 px |
+| | 1600 px, quality 15 | 54 | 16 px |
+| | 1600 px, quality 10 | 44 | 18 px |
+| | 1280 px, quality 20 | 41 | 16 px |
+| | 1024 px, quality 20 | 28 | 24 px |
+| Phone screen, 1080x2400 | rewritten picture | 95 | 8 px |
+| | 2400 px, quality 20 | 56 | 8 px |
+| | **2048 px, quality 20** | 40 | 10 px |
+| | 2048 px, quality 10 | 36 | 12 px |
+| | 1600 px, quality 20 | 27 | 12 px |
+
+A drawn face of 512 px goes from 38 KiB to 8.8 KiB at quality 30, 7.7 at 20, 6.7 at 15 and 5.9 at 10, with a block similarity of 0.91, 0.90, 0.88 and 0.87 (0.95 as sent). The similarity does not show the loss of colour: at 20 the darkest skin already has red and green patches, at 10 every skin has them, and at 30 none is visible. No real photo was measured, and digits on real boards can be harder to read.
+
+WebP and AVIF are not used. The Go standard library encodes neither, so they need a new dependency with its security and licence review, and the sanitizing code, the API and the apps handle these stored copies only as JPEG.
+
 BUC-M01 capture/encode/upload, M02 revalidate/sanitize, M03 expiry/delete/read refusal, M04 restore/reconcile. Contract and device/backend fixtures precede implementation.
 
 ## B-BR-L01…L04: location integrity

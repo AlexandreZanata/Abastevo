@@ -208,6 +208,9 @@ type Config struct {
 	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
 	// zero keeps the default.
 	HelpdeskStorageBudgetBytes int64
+	// PhotoStrongCompression stores new photos in far fewer bytes, with a loss
+	// that shows (B-BR-M08). Default off; API and worker need the same value.
+	PhotoStrongCompression bool
 	// SourceHealthEnabled runs the daily check of the sources in the worker, and
 	// SourceAlertsEnabled lets the alert evaluator tell about it. Both default off.
 	SourceHealthEnabled bool
@@ -360,6 +363,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("account_export_enabled", c.AccountExportEnabled),
 		slog.Bool("coins_enabled", c.CoinsEnabled),
 		slog.Bool("helpdesk_enabled", c.HelpdeskEnabled),
+		slog.Bool("photo_strong_compression", c.PhotoStrongCompression),
 		slog.Bool("source_health_enabled", c.SourceHealthEnabled),
 		slog.Bool("source_alerts_enabled", c.SourceAlertsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
@@ -573,6 +577,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 
 	if err := loadHelpdesk(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+
+	if err := loadPhotos(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 
