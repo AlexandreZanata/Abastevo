@@ -3211,13 +3211,6 @@
       "since": "2bdf342df"
     },
     {
-      "unit": "rules-road-costs",
-      "state": "pending",
-      "what": "A toll list without a usable toll is refused and the last good one stays, or the shipped one; a refused toll list does not hold the operators back (B-BR-ROAD-01).",
-      "risk": "medium",
-      "since": "f38baf431"
-    },
-    {
       "unit": "rules-notifications",
       "state": "pending",
       "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
