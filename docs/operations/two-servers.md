@@ -112,7 +112,9 @@ The follower leaves the reads by itself when its copy is more than ten minutes
 old or lacks a migration. The generated pages (search, prices, stations, forum,
 enforcement; the folder is `enterprise/portal`) are about 180,000 files, so a timer
 run never reads them: `COPY_PORTAL=yes` copies each new release, `sync.sh --all`
-copies the present one.
+copies the present one. The optional [cold archive](portal-releases.md#install-the-archive-copy-on-a-pair)
+instead transfers a single compressed file and receipt per observed release.
+It is off by default and never serves pages on a follower.
 
 ## Planned change of the primary
 
@@ -149,13 +151,18 @@ instant, a window of about 40 ms.
 
 ## The primary died
 
+If the primary has been isolated and its final portal state is independently
+available, a follower with the cold copy enabled can [restore the generated
+pages](portal-releases.md#use-the-cold-copy-during-takeover) before takeover.
+When the final state cannot be proven, leave the portal to the worker.
+
 On the follower:
 
 ```sh
 abastevo-replica takeover
 ```
 
-It refuses while the other server answers. Then point the DNS records here. The
+It refuses while the other server answers. Then point the DNS records here. Without a verified copy the
 worker builds the generated pages again from the database, about 25 minutes:
 until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 503 with
 `Retry-After`, so that search engines and the CDN keep what they have, and the
