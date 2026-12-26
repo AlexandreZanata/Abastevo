@@ -68373,6 +68373,112 @@
         }
       }
     },
+    "android.home_newer_week_only_stations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For the week of %1$@ we only have the prices by station for now. The city average is from the week of %2$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da semana de %1$@, por enquanto só temos os preços por posto. A média da cidade é da semana de %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De la semana %1$@, por ahora solo tenemos los precios por estación. El promedio de la ciudad es de la semana %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für die Woche %1$@ haben wir vorerst nur die Preise pro Tankstelle. Der Durchschnitt der Stadt ist aus der Woche %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour la semaine %1$@, nous n'avons pour l'instant que les prix par station. La moyenne de la ville date de la semaine %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週は、現時点ではスタンド別の価格しかありません。都市の平均は %2$@ の週のものです。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За неделю %1$@ пока есть только цены по АЗС. Средняя цена по городу — за неделю %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 这一周目前只有各加油站价格。城市平均价来自 %2$@ 这一周。"
+          }
+        }
+      }
+    },
+    "android.home_newer_week_unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We could not open the prices for the week of %1$@. These are from the week of %2$@, the latest we have."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos abrir os preços da semana de %1$@. Estes são da semana de %2$@, os últimos que temos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos abrir los precios de la semana %1$@. Estos son de la semana %2$@, los últimos que tenemos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Preise der Woche %1$@ ließen sich nicht öffnen. Diese sind aus der Woche %2$@, die neuesten, die wir haben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nous n'avons pas pu ouvrir les prix de la semaine %1$@. Ceux-ci datent de la semaine %2$@, les derniers que nous avons."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週の価格を開けませんでした。表示しているのは %2$@ の週の価格で、現在ある最新のものです。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть цены за неделю %1$@. Показаны цены за неделю %2$@ — последние, что у нас есть."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开 %1$@ 这一周的价格。当前显示的是 %2$@ 这一周的价格，也是我们现有的最新价格。"
+          }
+        }
+      }
+    },
     "android.home_no_location_hint": {
       "extractionState": "manual",
       "localizations": {
@@ -109408,6 +109514,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用最新周"
+          }
+        }
+      }
+    },
+    "android.week_picker_only_averages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For now, only the city averages"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enquanto, só a média da cidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora, solo el promedio de la ciudad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorerst nur die Durchschnittspreise der Städte"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour l'instant, seulement la moyenne de la ville"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現時点では都市の平均のみ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока только средние цены по городу"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前只有城市平均价"
+          }
+        }
+      }
+    },
+    "android.week_picker_only_stations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For now, only the prices by station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enquanto, só os preços por posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora, solo los precios por estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorerst nur die Preise pro Tankstelle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour l'instant, seulement les prix par station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現時点ではスタンド別の価格のみ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока только цены по АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前只有各加油站价格"
           }
         }
       }
@@ -155915,6 +156127,59 @@
         }
       },
       "comment": "Android resource: station_tab_source"
+    },
+    "android.stations_awaited_week": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices by station for the week of %1$@ have not arrived yet. These are from the week of %2$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os preços por posto da semana de %1$@ ainda não chegaram. Estes são da semana de %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los precios por estación de la semana %1$@ aún no llegaron. Estos son de la semana %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Preise pro Tankstelle für die Woche %1$@ sind noch nicht da. Diese sind aus der Woche %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les prix par station de la semaine %1$@ ne sont pas encore arrivés. Ceux-ci datent de la semaine %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週のスタンド別価格はまだ届いていません。表示しているのは %2$@ の週の価格です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цены по АЗС за неделю %1$@ ещё не пришли. Показаны цены за неделю %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 这一周的各加油站价格尚未到达。当前显示的是 %2$@ 这一周的价格。"
+          }
+        }
+      }
     },
     "android.map_sheet_anp_no_tariff": {
       "extractionState": "manual",

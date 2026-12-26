@@ -27,7 +27,7 @@ private struct ExploreHome: View {
     private var communitySelected: Bool { viewModel.exploreShowsCommunity }
 
     private var needsSetup: Bool {
-        !communitySelected && (anp.manifests.isEmpty || viewModel.selectedMunicipality == nil)
+        !communitySelected && (anp.displayWeek == nil || viewModel.selectedMunicipality == nil)
     }
 
     private var hasVehicle: Bool {
@@ -39,9 +39,14 @@ private struct ExploreHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     // Without a survey the content itself says what is happening.
-                    if !communitySelected, anp.hasHomeStatus, !anp.manifests.isEmpty { AnpSyncStatusView(anp: anp) }
-                    if !connection.isOnline, communitySelected || !anp.manifests.isEmpty {
+                    if !communitySelected, anp.hasHomeStatus, anp.displayWeek != nil {
+                        AnpSyncStatusView(anp: anp, saysNewerWeek: anp.newerWeek != nil)
+                    }
+                    if !connection.isOnline, communitySelected || anp.displayWeek != nil {
                         StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+                    }
+                    if !communitySelected, let newer = anp.newerWeek, let shown = anp.displayWeek {
+                        SurveyWeekNotice(text: SurveyWeekNotice.text(newer, shown: shown))
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         if hasVehicle || !needsSetup { highlights }
@@ -173,7 +178,7 @@ private struct ExploreHome: View {
 
     @ViewBuilder
     private var officialPrices: some View {
-        if anp.manifests.isEmpty {
+        if anp.displayWeek == nil {
             FirstSurveyCard(anp: anp) { viewModel.activeSheet = .weekPicker }
         } else if viewModel.selectedMunicipality == nil {
             EmptyStateCard(

@@ -323,12 +323,12 @@ struct StationMapPanel: View {
         return FuelProduct.allCases.compactMap { product in
             switch source {
             case .anp:
-                if let week = survey.displayWeek,
+                if let week = survey.stationWeek, week == survey.mapWeek,
                    let price = MapStationPrice.downloaded(local, product: product, week: week) {
                     return Row(product: product, price: price, cached: nil, downloaded: true)
                 }
                 guard let official = dossier.officialRead,
-                      let price = MapStationPrice.official(official.prices, product: product, week: survey.displayWeek)
+                      let price = MapStationPrice.official(official.prices, product: product, week: survey.mapWeek)
                 else { return nil }
                 switch official.source {
                 case .live: return Row(product: product, price: price, cached: nil, downloaded: false)

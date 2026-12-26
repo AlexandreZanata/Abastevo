@@ -84,8 +84,11 @@ public final class FirstSurveyDownload {
     /// Finds the newest survey and downloads it. Drops whatever an earlier first run left.
     public func start() {
         replace(with: FirstSurveyState(phase: .discovering)) { [source] publish in
-            let catalog = try await source.discover()
-            guard let newest = catalog.first else { throw AnpSurveyClientError.emptyCatalog }
+            let listed = try await source.discover()
+            guard !listed.isEmpty else { throw AnpSurveyClientError.emptyCatalog }
+            // The first screen shows averages, so a week that has only the stations cannot be the first one.
+            let catalog = listed.filter { $0.summaryUrl != nil }
+            guard let newest = catalog.first else { throw AnpSurveyRefusal.empty }
             let found = FirstSurveyState(phase: .needsChoice, catalog: catalog)
             guard source.startsAlone() else { return publish(found) }
             try await Self.bring(newest, from: source, into: found, publish)

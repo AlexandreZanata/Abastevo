@@ -91,7 +91,7 @@ final class AnpSurveyCatalogTests: XCTestCase {
         XCTAssertEqual(asked.retry(in: list), .checkLatest, "A kept week that ANP no longer lists cannot be downloaded")
     }
 
-    func testListingGroupsCompleteWeekBlocksNewestFirst() throws {
+    func testListingGroupsWeekBlocksNewestFirstAlsoWithOneFile() throws {
         let html = """
         <html><body><h3>Levantamento</h3>
         <p><strong>02/11/2026 a 08/11/2026</strong></p>
@@ -110,12 +110,14 @@ final class AnpSurveyCatalogTests: XCTestCase {
         </body></html>
         """
         let catalog = AnpListingParser.parseCatalog(html: html)
-        XCTAssertEqual(catalog.map(\.week.id), ["2026-11-09_2026-11-15", "2026-11-02_2026-11-08"])
-        let newest = try XCTUnwrap(catalog.first)
+        XCTAssertEqual(catalog.map(\.week.id), ["2026-11-16_2026-11-22", "2026-11-09_2026-11-15", "2026-11-02_2026-11-08"])
+        XCTAssertNotNil(catalog.first?.summaryUrl)
+        XCTAssertNil(catalog.first?.stationUrl, "ANP may publish the stations later")
+        let newest = try XCTUnwrap(catalog.dropFirst().first)
         XCTAssertEqual(newest.publishedOnIso, "2026-11-18")
         XCTAssertEqual(newest.operationalNote, "Coleta parcial em um estado.")
-        XCTAssertTrue(newest.stationUrl.hasPrefix("https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas"))
-        XCTAssertTrue(AnpEndpoints.isApprovedUrl(newest.summaryUrl))
+        XCTAssertTrue(try XCTUnwrap(newest.stationUrl).hasPrefix("https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas"))
+        XCTAssertTrue(AnpEndpoints.isApprovedUrl(try XCTUnwrap(newest.summaryUrl)))
         XCTAssertEqual(catalog.last?.publishedOnIso, "2026-11-10")
         XCTAssertNil(catalog.last?.operationalNote)
         XCTAssertTrue(AnpListingParser.parseCatalog(html: "<html><body>sem semanas</body></html>").isEmpty)

@@ -39,6 +39,35 @@ extension AnpSurveyModel {
     }
 }
 
+/// Which week is on the screen while a newer one is not (B-BR-APP-SURVEY-04 and 05).
+struct SurveyWeekNotice: View {
+    @Environment(\.colorScheme) private var scheme
+    let text: String
+
+    /// What happened with the averages of a newer week.
+    static func text(_ newer: NewerSurveyWeek, shown: AnpSurveyWeekRef) -> String {
+        let format: String
+        switch newer.reason {
+        case .unreadable: format = String(localized: "android.home_newer_week_unreadable")
+        case .onlyStations: format = String(localized: "android.home_newer_week_only_stations")
+        }
+        return String(format: format, AnpWeekText.compact(newer.week), AnpWeekText.compact(shown))
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            AbIcon("calendar_month_outlined", size: 20)
+            Text(text).font(.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Official weekly average of one fuel in the chosen city.
 struct AnpReferencePriceCard: View {
     let average: AnpMunicipalityAverage
@@ -72,6 +101,8 @@ struct AnpSyncStatusView: View {
     @ObservedObject var anp: AnpSurveyModel
     /// Settings also say when the week was last confirmed, what was downloaded and whether an older week is shown.
     var showVerification = false
+    /// The page already says that a newer week could not be used.
+    var saysNewerWeek = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -79,7 +110,7 @@ struct AnpSyncStatusView: View {
                 running
             } else {
                 readiness
-                if let error = anp.syncError { failure(error) }
+                if let error = anp.syncError { failure(saysNewerWeek && anp.syncErrorIsRefusal ? nil : error) }
                 if anp.needsManualCheck, anp.syncError == nil {
                     Button(String(localized: "android.onboarding_action_sync_now"), action: check).buttonStyle(.abastevoWideText)
                 }
@@ -107,19 +138,21 @@ struct AnpSyncStatusView: View {
         if anp.syncError != nil, anp.displayWeek != nil {
             StatusBanner(text: String(localized: "android.banner_sync_error"), tone: .error)
         } else if anp.needsManualCheck {
-            StatusBanner(text: String(localized: "android.banner_stale_data"), tone: .warning)
+            if !saysNewerWeek { StatusBanner(text: String(localized: "android.banner_stale_data"), tone: .warning) }
         } else if anp.readiness == .partial {
             StatusBanner(text: String(localized: "android.banner_partial_data"))
         }
     }
 
     @ViewBuilder
-    private func failure(_ error: String) -> some View {
-        Text(error)
-            .font(.bodySmall)
-            .foregroundStyle(AbastevoTheme.error(scheme))
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
+    private func failure(_ error: String?) -> some View {
+        if let error {
+            Text(error)
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.error(scheme))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+        }
         if anp.manualSyncNeedsRetry && anp.displayWeek != nil {
             Button(String(localized: "android.onboarding_action_sync_now"), action: check)
                 .buttonStyle(.abastevoWideText)
@@ -162,18 +195,20 @@ struct AnpSyncStatusView: View {
 struct PageWeekChip: View {
     @Environment(\.horizontalSizeClass) private var width
     @ObservedObject var anp: AnpSurveyModel
+    /// The week of what the page shows, which may not be the one of the averages.
+    let week: AnpSurveyWeekRef?
     let action: () -> Void
 
     var body: some View {
-        if anp.displayWeek != nil { chip }
+        if let week { chip(week) }
     }
 
-    private var chip: some View {
+    private func chip(_ week: AnpSurveyWeekRef) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 AbIcon("calendar_month_outlined", size: 18)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(anp.weekLabel).font(.labelLarge)
+                    Text(AnpWeekText.compact(week)).font(.labelLarge)
                     if let suffix { Text(suffix).font(.labelSmall) }
                 }
                 .lineLimit(1)
@@ -189,13 +224,13 @@ struct PageWeekChip: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel(anp.weekAccessibilityLabel)
+        .accessibilityLabel(anp.accessibilityLabel(week: week))
     }
 
     /// "· Atual" on the newest week. The longer note about an old one would push the page title out of a phone's bar;
     /// VoiceOver always reads it.
     private var suffix: String? {
-        guard anp.isDisplayingLatest else { return nil }
+        guard week == anp.displayWeek, anp.isDisplayingLatest else { return nil }
         guard anp.isStale || anp.latestIsStale else { return String(localized: "android.survey_week_chip_latest_suffix") }
         return width == .regular ? String(localized: "android.survey_week_chip_stale_suffix") : nil
     }

@@ -347,17 +347,18 @@ public enum AnpPriceTableUrl {
     }
 }
 
-/// One listing week block with both downloads (Android `SurveyWeekCatalogEntry`).
+/// One week of the ANP page. The averages (summary) and the stations are two files, and ANP may publish one before the
+/// other, so a week needs only one of them (B-BR-APP-SURVEY-04; Android `SurveyWeekCatalogEntry`).
 public struct AnpSurveyCatalogEntry: Codable, Equatable, Identifiable, Sendable {
     public let week: AnpSurveyWeekRef
-    public let summaryUrl: String
-    public let stationUrl: String
+    public let summaryUrl: String?
+    public let stationUrl: String?
     public let publishedOnIso: String?
     public let operationalNote: String?
 
     public var id: String { week.id }
 
-    public init(week: AnpSurveyWeekRef, summaryUrl: String, stationUrl: String, publishedOnIso: String? = nil, operationalNote: String? = nil) {
+    public init(week: AnpSurveyWeekRef, summaryUrl: String?, stationUrl: String?, publishedOnIso: String? = nil, operationalNote: String? = nil) {
         self.week = week
         self.summaryUrl = summaryUrl
         self.stationUrl = stationUrl
@@ -553,11 +554,11 @@ public enum AnpListingParser {
                 }
             }
         }
-        guard let summary = summaryUrl, let station = stationUrl else { return nil }
+        guard summaryUrl != nil || stationUrl != nil else { return nil }
         return AnpSurveyCatalogEntry(
             week: week,
-            summaryUrl: summary,
-            stationUrl: station,
+            summaryUrl: summaryUrl,
+            stationUrl: stationUrl,
             publishedOnIso: [summaryPublished, stationPublished].compactMap { $0 }.max(),
             operationalNote: operationalNote(section)
         )

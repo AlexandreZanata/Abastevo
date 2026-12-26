@@ -294,9 +294,9 @@ final class AnpXlsxImportTests: XCTestCase {
         let manifest = try store.save(
             entry: entry,
             summary: AnpSummaryImport(week: entry.week, averages: [average], quarantinedRows: 1),
-            summarySource: AnpSourceFileDigest(url: entry.summaryUrl, sha256: String(repeating: "a", count: 64), bytes: 1_000),
+            summarySource: AnpSourceFileDigest(url: "https://www.gov.br/anp/s.xlsx", sha256: String(repeating: "a", count: 64), bytes: 1_000),
             stations: AnpStationImport(stations: [station], quarantinedRows: 0),
-            stationSource: AnpSourceFileDigest(url: entry.stationUrl, sha256: String(repeating: "b", count: 64), bytes: 5_000),
+            stationSource: AnpSourceFileDigest(url: "https://www.gov.br/anp/r.xlsx", sha256: String(repeating: "b", count: 64), bytes: 5_000),
             scope: .MT,
             now: Date(timeIntervalSince1970: 1_800_000_000)
         )

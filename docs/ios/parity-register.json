@@ -2424,16 +2424,14 @@
     {
       "unit": "home",
       "state": "pending",
-      "what": "The home page says which week it shows when a newer one failed or has only the station prices, and shows the averages of the server for that week, under their own dates and source.",
+      "what": "The home page shows the averages of the server for a newer week whose file of ANP was refused, above the last good week, under their own dates and source.",
       "risk": "medium",
       "since": "f38baf431",
       "texts": [
         "home_averages_by_anp",
         "home_averages_by_server",
         "home_averages_week",
-        "home_newer_week_from_server",
-        "home_newer_week_only_stations",
-        "home_newer_week_unreadable"
+        "home_newer_week_from_server"
       ]
     },
     {
@@ -2450,16 +2448,6 @@
       "state": "different",
       "what": "The price sort opens Android's choice sheet",
       "why": "iOS keeps its native picker"
-    },
-    {
-      "unit": "stations",
-      "state": "pending",
-      "what": "The list of stations says for which week the station prices have not come yet and which week it shows.",
-      "risk": "medium",
-      "since": "f38baf431",
-      "texts": [
-        "stations_awaited_week"
-      ]
     },
     {
       "unit": "stations",
@@ -2509,17 +2497,6 @@
       "state": "different",
       "what": "A city chosen from a page returns to that page; Android goes to Explore.",
       "why": "iOS navigation: a page returns to the one that opened it"
-    },
-    {
-      "unit": "weeks",
-      "state": "pending",
-      "what": "The list of weeks says when a week has only the averages or only the station prices, and the week button shows the week of the prices on the screen.",
-      "risk": "medium",
-      "since": "f38baf431",
-      "texts": [
-        "week_picker_only_averages",
-        "week_picker_only_stations"
-      ]
     },
     {
       "unit": "weeks",
@@ -2651,13 +2628,6 @@
       "texts": [
         "forum_topic_*"
       ]
-    },
-    {
-      "unit": "map",
-      "state": "pending",
-      "what": "The map asks for the newest week that has station prices on the phone, and its week button shows that week.",
-      "risk": "medium",
-      "since": "f38baf431"
     },
     {
       "unit": "map",
@@ -3236,13 +3206,6 @@
     {
       "unit": "rules-official-prices",
       "state": "pending",
-      "what": "A survey week with only one of its two files is offered, stored and used: the averages without the station prices, or the station prices without the averages (B-BR-APP-SURVEY-04).",
-      "risk": "medium",
-      "since": "f38baf431"
-    },
-    {
-      "unit": "rules-official-prices",
-      "state": "pending",
       "what": "The file of a week is the one that the page links under its dates, whatever its name, with the pages of listing-v1.json; after 404 or 410 the page below the second root of source-v1.json is read (B-BR-APP-SURVEY-06).",
       "risk": "medium",
       "since": "f38baf431",
@@ -3291,13 +3254,6 @@
       "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
       "risk": "medium",
       "since": "2bdf342df"
-    },
-    {
-      "unit": "rules-settings",
-      "state": "pending",
-      "what": "The first download takes the newest week that has averages, and fails with a retry when no week has them.",
-      "risk": "low",
-      "since": "f38baf431"
     }
   ],
   "look": {

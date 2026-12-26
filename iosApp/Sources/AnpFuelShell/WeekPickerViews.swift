@@ -56,7 +56,7 @@ struct AnpWeekPickerContent: View {
     /// The person chose a week and the app shows it now.
     let chosen: () -> Void
     /// Chosen while it still has to be downloaded.
-    @State private var awaited: String?
+    @State private var awaited: AnpSurveyWeekRef?
     @State private var asked = SurveyWeekRequest()
 
     var body: some View {
@@ -93,7 +93,7 @@ struct AnpWeekPickerContent: View {
         .onChange(of: anp.isSyncing) { _, running in
             guard !running else { return }
             asked.finished(failed: anp.syncError != nil)
-            if let awaited, anp.displayWeek?.id == awaited { chosen() }
+            if let awaited, anp.activeWeekId == awaited.id, anp.isInUse(awaited) { chosen() }
             awaited = nil
         }
     }
@@ -150,7 +150,7 @@ struct AnpWeekPickerContent: View {
 
     private func card(_ row: WeekRow) -> some View {
         WeekCard(
-            row: row, isLatest: row.entry != nil && row.entry == anp.catalog.first, isShown: row.week == anp.displayWeek,
+            row: row, isLatest: row.entry != nil && row.entry == anp.catalog.first, isShown: anp.isInUse(row.week),
             canDownload: !app.isOfflineSimulation, use: { use(row) },
             download: { if let entry = row.entry { request(entry, onlyDownload: true) } }
         )
@@ -185,13 +185,14 @@ struct AnpWeekPickerContent: View {
 
     private func select(_ entry: AnpSurveyCatalogEntry) {
         asked.ask(entry, downloadOnly: false)
-        awaited = entry.week.id
+        awaited = entry.week
         anp.select(entry)
         closeIfShown(entry.week)
     }
 
     private func use(_ row: WeekRow) {
-        if let manifest = row.manifest {
+        // Averages that were published after the stations are still to be downloaded.
+        if let manifest = row.manifest, manifest.hasAverages || row.entry?.summaryUrl == nil || app.isOfflineSimulation {
             asked.ask(row.entry, downloadOnly: false)
             anp.useStoredWeek(manifest.week)
             closeIfShown(manifest.week)
@@ -202,7 +203,7 @@ struct AnpWeekPickerContent: View {
 
     /// A week that is already here changes at once, or was the shown one all along.
     private func closeIfShown(_ week: AnpSurveyWeekRef) {
-        guard !anp.isSyncing, anp.displayWeek == week else { return }
+        guard !anp.isSyncing, anp.isInUse(week) else { return }
         awaited = nil
         chosen()
     }
@@ -216,7 +217,7 @@ private struct WeekRow: Identifiable {
     var id: String { week.id }
 }
 
-/// Every week holds the same two datasets: said once above the list, not on each row.
+/// What a week can have: said once above the list. A row only says when one of the two is not out yet.
 private struct WeekContentsCard: View {
     @Environment(\.colorScheme) private var scheme
 
@@ -254,6 +255,13 @@ private struct WeekCard: View {
 
     private var kept: Bool { row.manifest != nil }
 
+    /// What the week has when ANP lists only one of its two files.
+    private var onlyFile: String? {
+        guard let entry = row.entry else { return nil }
+        if entry.stationUrl == nil { return String(localized: "android.week_picker_only_averages") }
+        return entry.summaryUrl == nil ? String(localized: "android.week_picker_only_stations") : nil
+    }
+
     var body: some View {
         let line = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
@@ -265,6 +273,9 @@ private struct WeekCard: View {
                     .accessibilityAddTraits(isShown ? [.isButton, .isSelected] : .isButton)
                     .accessibilityHint(String(localized: "anp.week.use"))
                 tag
+            }
+            if let onlyFile {
+                Text(onlyFile).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
             }
             if let note = row.entry?.operationalNote { OperationalNoteBanner(note: note) }
         }
