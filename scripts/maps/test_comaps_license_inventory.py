@@ -1,5 +1,7 @@
 import importlib.util
+import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 import zipfile
@@ -11,6 +13,28 @@ spec.loader.exec_module(audit)
 
 
 class LicenseInventoryTest(unittest.TestCase):
+    def test_sbom_lists_every_patch_in_the_build_and_source_offer(self):
+        vendor = audit.REPO_ROOT / 'maps/engine/vendor'
+        builder = script.with_name('build-comaps-aar.sh').read_text()
+        expected = re.findall(r'\$repo_root/(maps/engine/upstream/[\w-]+\.patch)', builder)
+        self.assertTrue(expected)
+        offer = (vendor / 'SOURCE_OFFER.md').read_text()
+        for patch in expected:
+            self.assertTrue((audit.REPO_ROOT / patch).is_file(), patch)
+            self.assertIn(f'](../upstream/{Path(patch).name})', offer)
+
+        pinned = json.loads((vendor / 'sbom.cdx.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            out = Path(temporary) / 'sbom.json'
+            audit.write_sbom(out, {'upstream_sha': pinned['metadata']['component']['version'],
+                                   'components': [], 'artifacts': {}})
+            generated = json.loads(out.read_text())
+        for source, sbom in [('generator', generated), ('vendor', pinned)]:
+            with self.subTest(source=source):
+                core, = [c for c in sbom['components'] if c['name'] == 'comaps/comaps']
+                patches = [p['value'] for p in core['properties'] if p['name'] == 'abastevo:patch']
+                self.assertEqual(expected, patches)
+
     def test_compressed_java_runtime_constants_are_scanned(self):
         with tempfile.TemporaryDirectory() as temporary:
             jar = Path(temporary) / 'classes.jar'
