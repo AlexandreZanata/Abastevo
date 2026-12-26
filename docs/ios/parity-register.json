@@ -3275,13 +3275,6 @@
       "since": "f38baf431"
     },
     {
-      "unit": "rules-stations",
-      "state": "pending",
-      "what": "A CNPJ keeps its letters, is proved by its check digits and gets back the zeros that Excel drops; today the iPhone drops the letters and gives the station a number that belongs to nobody.",
-      "risk": "high",
-      "since": "f38baf431"
-    },
-    {
       "unit": "rules-account",
       "state": "pending",
       "risk": "high",

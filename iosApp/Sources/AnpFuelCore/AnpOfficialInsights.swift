@@ -234,11 +234,9 @@ public enum AnpOfficialRules {
 
     /// Official station prices for a directory station from a downloaded week, matched by CNPJ.
     public static func stationPrices(rows: AnpWeekRows, cnpj: String) -> [AnpStationWeekPrice] {
-        let digits = AnpTextNormalizer.cnpjDigits(cnpj)
-        guard !cnpj.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              digits != String(repeating: "0", count: 14) else { return [] }
+        guard let station = AnpTextNormalizer.cnpj(cnpj) else { return [] }
         return rows.stations
-            .filter { $0.cnpj == digits }
+            .filter { $0.cnpj == station }
             .sorted { productOrder($0.product) < productOrder($1.product) }
     }
 }

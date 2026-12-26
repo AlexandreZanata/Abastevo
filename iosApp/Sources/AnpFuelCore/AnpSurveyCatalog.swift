@@ -624,17 +624,19 @@ public enum AnpTextNormalizer {
             .uppercased()
     }
 
-    /// Android `AnpCnpjMapper.normalizeDigits`: numeric cells regain leading zeros.
-    public static func cnpjDigits(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        var source = trimmed
-        if trimmed.lowercased().contains("e"), let decimal = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) {
-            source = "\(decimal)"
+    /// A number with its power of ten, such as 4.218406000104E12. A CNPJ with an E has neither point nor sign.
+    private static let scientific = AnpPattern("^\\d\\.\\d+E\\+?\\d{1,2}$")
+
+    /// Android `AnpCnpjMapper.provenOrNull`: the CNPJ of a cell when its check digits prove it, also after giving back
+    /// the zeros that a numeric cell lost at the start. Letters stay.
+    public static func cnpj(_ raw: String) -> String? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if scientific.contains(text), let number = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) {
+            text = "\(number)"
         }
-        let digits = String(source.unicodeScalars.filter { $0.value >= 48 && $0.value <= 57 }.map(Character.init))
-        if digits.count == 14 { return digits }
-        if digits.count < 14 { return String(repeating: "0", count: 14 - digits.count) + digits }
-        return String(digits.suffix(14))
+        let plain = String(text.unicodeScalars.filter { (48...57).contains($0.value) || (65...90).contains($0.value) }.map(Character.init))
+        guard plain.contains(where: { $0 != "0" }) else { return nil }
+        return BrazilianCNPJ.normalized(String(repeating: "0", count: max(0, 14 - plain.count)) + plain)
     }
 }
 

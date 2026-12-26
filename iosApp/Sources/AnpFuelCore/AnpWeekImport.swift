@@ -283,12 +283,12 @@ public enum AnpWeekImporter {
         guard let state = AnpTextNormalizer.state(anpLabel: row.text("state") ?? "") else { return .quarantined }
         guard state == scope else { return .outOfScope }
         guard let product = AnpTextNormalizer.fuelProduct(anpLabel: row.text("product") ?? ""),
-              let price = AnpPriceRounding.milli(fromCell: row.text("price")) else {
+              let price = AnpPriceRounding.milli(fromCell: row.text("price")),
+              let cnpj = AnpTextNormalizer.cnpj(row.text("cnpj") ?? "") else {
             return .quarantined
         }
-        let cnpj = AnpTextNormalizer.cnpjDigits(row.text("cnpj") ?? "")
         let municipality = (row.text("city") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard cnpj != String(repeating: "0", count: 14), !municipality.isEmpty else { return .quarantined }
+        guard !municipality.isEmpty else { return .quarantined }
         return .price(AnpStationWeekPrice(
             cnpj: cnpj,
             tradeName: trimmedOrNil(row.text("trade_name")),

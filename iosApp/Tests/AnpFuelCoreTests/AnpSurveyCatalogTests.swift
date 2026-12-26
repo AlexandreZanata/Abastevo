@@ -175,15 +175,25 @@ final class AnpSurveyCatalogTests: XCTestCase {
         XCTAssertEqual(AnpPriceRounding.formatBrl(milli: 1_109_900), "R$ 1.109,90")
     }
 
-    func testMunicipalityStateAndCnpjNormalizersMatchTheCatalog() throws {
+    /// The CNPJs of Android's `AnpCnpjMapperTest`, all synthetic.
+    func testACnpjKeepsItsLettersAndGetsBackTheZerosThatExcelDrops() {
+        for raw in ["4218406000104", "04218406000104", "04.218.406/0001-04", "4.218406000104E12", " 4218406000104 "] {
+            XCTAssertEqual(AnpTextNormalizer.cnpj(raw), "04218406000104", raw)
+        }
+        for raw in ["12ABC34501DE35", "12.abc.345/01de-35"] {
+            XCTAssertEqual(AnpTextNormalizer.cnpj(raw), "12ABC34501DE35", raw)
+        }
+        for raw in ["4218406000105", "12ABC34501DE36", "994218406000104", "CENTRO", "0", ""] {
+            XCTAssertNil(AnpTextNormalizer.cnpj(raw), "the check digits of \(raw) prove nothing")
+        }
+    }
+
+    func testMunicipalityAndStateNormalizersMatchTheCatalog() throws {
         XCTAssertEqual(AnpTextNormalizer.municipality("  São João  d'Aliança "), "SAO JOAO DALIANCA")
         XCTAssertEqual(AnpTextNormalizer.municipality("Embu-Guaçu"), "EMBU GUACU")
         XCTAssertEqual(AnpTextNormalizer.state(anpLabel: "SÃO PAULO"), .SP)
         XCTAssertEqual(AnpTextNormalizer.state(anpLabel: "mt"), .MT)
         XCTAssertNil(AnpTextNormalizer.state(anpLabel: "Atlântida"))
-        XCTAssertEqual(AnpTextNormalizer.cnpjDigits("04.218.406/0001-04"), "04218406000104")
-        XCTAssertEqual(AnpTextNormalizer.cnpjDigits("4218406000104"), "04218406000104")
-        XCTAssertEqual(AnpTextNormalizer.cnpjDigits("4.218406000104E12"), "04218406000104")
 
         let catalogData = try Data(contentsOf: repoFile("data/src/main/assets/ibge_municipalities.json"))
         let rows = try XCTUnwrap(try JSONSerialization.jsonObject(with: catalogData) as? [[String: String]])
