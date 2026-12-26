@@ -39,7 +39,8 @@ Days before. Nothing in this part changes what is in use.
    owner accepted the contract about personal data.
 2. **Release and manifests.** Both servers run a release with `ops storage`, and have
    [`storage-networkpolicy.yaml` and `api-deployment.yaml`](../../infra/k8s/staging/README.md#render-and-compare)
-   of it. Applying them changes nothing without the Secret.
+   of it. Applying them restarts the API once and changes nothing else without the
+   Secret.
 3. **Bucket, rules and key**, by the owner: [infra/object-storage](../../infra/object-storage/README.md).
 4. **Candidate**, as root on **both** servers. `candidate.env` has the five lines
    `NAME=value`, is typed on the server and leaves at once:
@@ -65,9 +66,8 @@ Days before. Nothing in this part changes what is in use.
    `look` is a thing that the service does not show and a person confirms in its
    console. The check leaves nothing behind; if it could not delete its two files, it
    says their names.
-6. **Dry run**, on the primary, with the service in use. The Job as it is compares and
-   copies nothing. It ends with an error that counts what is missing; that is the size
-   of the copy.
+6. **Dry run**, on the primary, while the product runs. The Job as it is compares
+   and copies nothing. It ends with an error that counts the files still to copy.
 
    ```sh
    kubectl create -f storage-copy.json
