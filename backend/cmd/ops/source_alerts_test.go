@@ -14,13 +14,12 @@ import (
 // sourceWatch evaluates the three rules as the CronJob does, with one ledger.
 type sourceWatch struct {
 	*testing.T
-	at      time.Time
-	checks  map[string]sourcehealth.Check
-	off     bool
-	reads   int
-	fault   error
-	ledger  *alerts.Ledger
-	notices []alerts.Alert
+	at     time.Time
+	checks map[string]sourcehealth.Check
+	off    bool
+	reads  int
+	fault  error
+	ledger *alerts.Ledger
 }
 
 func newSourceWatch(t *testing.T) *sourceWatch {

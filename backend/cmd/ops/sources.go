@@ -25,7 +25,7 @@ import (
 
 const (
 	sourcesUsage = "usage: ops sources [--weeks <1..52>] | ops sources accept --source " + domain.SourceSurvey +
-		" --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>] | ops sources check <workbook.xlsx>..."
+		" --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>] | ops sources check <workbook.xlsx> [<workbook.xlsx>...]"
 	// The current prices of a station go twelve weeks back. An acceptance looks at
 	// all the weeks that the list can show.
 	defaultHeldWeeks = 12
