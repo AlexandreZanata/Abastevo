@@ -76,9 +76,9 @@
         "AnpFuelShell/CoinsStyle"
       ],
       "reviewed": {
-        "change": "ab9eb06d6a53",
+        "change": "ee7e211d3503",
         "as": "different",
-        "why": "Choice lists open in Android's own white bottom sheet, and its sheets and dialogs are fitted around the Android system bars"
+        "why": "Choice lists and short forms open in Android's own white bottom sheets, fitted around the Android system bars"
       }
     },
     "shared-parts": {
@@ -174,7 +174,12 @@
         "StationPageState",
         "StationFeedbackJourney"
       ],
-      "acceptance": "Fontes ANP e comunidade, preço vencido, avaliação e resposta."
+      "acceptance": "Fontes ANP e comunidade, preço vencido, avaliação e resposta.",
+      "reviewed": {
+        "change": "3f22a6136232",
+        "as": "pending",
+        "why": "Suggesting a correction is a sheet with one row per choice, a label for the new value and a confirmation before reporting a closure"
+      }
     },
     "station-profile": {
       "android": [
@@ -392,7 +397,12 @@
         "PortableOcrAndFraming",
         "PortablePhotoFlow"
       ],
-      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio."
+      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
+      "reviewed": {
+        "change": "5d5eba44bd15",
+        "as": "pending",
+        "why": "The no-station-nearby notice is a tinted card with a title and a line of help"
+      }
     },
     "my-contributions": {
       "android": [
@@ -463,7 +473,12 @@
         "ForumJourneys",
         "ForumLive"
       ],
-      "acceptance": "Paginação, busca, escopo regional e reconexão."
+      "acceptance": "Paginação, busca, escopo regional e reconexão.",
+      "reviewed": {
+        "change": "4aa34d6d1262",
+        "as": "pending",
+        "why": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft"
+      }
     },
     "forum-topic": {
       "android": [
@@ -483,7 +498,12 @@
         "ForumJourneys",
         "ForumLive"
       ],
-      "acceptance": "Respostas, reações, edição e exclusão pelo titular."
+      "acceptance": "Respostas, reações, edição e exclusão pelo titular.",
+      "reviewed": {
+        "change": "06188ca83bcf",
+        "as": "pending",
+        "why": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft"
+      }
     },
     "forum-form": {
       "android": [
@@ -1444,7 +1464,12 @@
         "PortableLocation",
         "PortableLocationRecovery",
         "LocationSignals"
-      ]
+      ],
+      "reviewed": {
+        "change": "9c6847b708e2",
+        "as": "pending",
+        "why": "City and station names are found by a typed part without regard to case or accents, for the forum filter"
+      }
     },
     "rules-stations": {
       "android": [
@@ -1628,7 +1653,12 @@
         "ForumLive",
         "ForumSending",
         "ForumTopicCheck"
-      ]
+      ],
+      "reviewed": {
+        "change": "a31243b3e2e3",
+        "as": "pending",
+        "why": "Another state drops the city and station of the forum filter, and another city drops the station"
+      }
     },
     "rules-safety": {
       "android": [
@@ -2385,12 +2415,6 @@
       "texts": [
         "map_unavailable"
       ]
-    },
-    {
-      "unit": "design",
-      "state": "different",
-      "what": "Choice lists open in Android's own white bottom sheet, and its sheets and dialogs are fitted around the Android system bars",
-      "why": "iOS uses native menus and system sheets, which handle their own insets"
     },
     {
       "unit": "shared-parts",
@@ -3199,6 +3223,79 @@
       "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
       "risk": "medium",
       "since": "2bdf342df"
+    },
+    {
+      "unit": "design",
+      "state": "different",
+      "what": "Choice lists and short forms open in Android's own white bottom sheets, fitted around the Android system bars",
+      "why": "iOS uses native menus and system sheets, which handle their own insets"
+    },
+    {
+      "unit": "station-page",
+      "state": "pending",
+      "what": "Suggesting a correction is a sheet with one row per choice, a label for the new value and a confirmation before reporting a closure",
+      "risk": "low",
+      "since": "7fd9af7df",
+      "texts": [
+        "station_correction_address_field",
+        "station_correction_closed_confirm",
+        "station_correction_name_field"
+      ]
+    },
+    {
+      "unit": "contribution",
+      "state": "pending",
+      "what": "The no-station-nearby notice is a tinted card with a title and a line of help",
+      "risk": "low",
+      "since": "7fd9af7df",
+      "ios_texts": [
+        "android.capture_station_none"
+      ]
+    },
+    {
+      "unit": "forum",
+      "state": "pending",
+      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
+      "risk": "medium",
+      "since": "0fc0cb962"
+    },
+    {
+      "unit": "forum-topic",
+      "state": "pending",
+      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
+      "risk": "medium",
+      "since": "f434b1176",
+      "texts": [
+        "forum_filter_all_cities",
+        "forum_filter_all_stations",
+        "forum_filter_apply_all",
+        "forum_filter_city_first",
+        "forum_filter_clear_all",
+        "forum_filter_no_results",
+        "forum_filter_search_city"
+      ],
+      "ios_texts": [
+        "android.forum_filter_apply",
+        "android.forum_filter_cancel",
+        "android.forum_filter_ibge",
+        "android.forum_filter_invalid_ibge",
+        "android.forum_filter_invalid_station",
+        "android.forum_filter_station"
+      ]
+    },
+    {
+      "unit": "rules-city",
+      "state": "pending",
+      "what": "City and station names are found by a typed part without regard to case or accents, for the forum filter",
+      "risk": "low",
+      "since": "7fd9af7df"
+    },
+    {
+      "unit": "rules-forum",
+      "state": "pending",
+      "what": "Another state drops the city and station of the forum filter, and another city drops the station",
+      "risk": "low",
+      "since": "7fd9af7df"
     }
   ],
   "look": {

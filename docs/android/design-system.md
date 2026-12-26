@@ -332,6 +332,11 @@ both buttons when text wraps.
 - A choice out of a short list (fuel, sort order) is a `ChoiceSheet`: white,
   title with a close button, the current option on the accent container with a
   check. Choosing applies at once. No radio buttons in a tinted dialog.
+- A short form (suggest a correction, filter the forum) is a `FormSheet`:
+  title and close button on top, 24dp corners, 20dp margins, rows of at least
+  56dp over quiet dividers, and a footer that stays above the keyboard. Nothing
+  is sent or applied until its footer button. It cannot be closed while a send
+  is in flight.
 
 ## Bundled fonts
 

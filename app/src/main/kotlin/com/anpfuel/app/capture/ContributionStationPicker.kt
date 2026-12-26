@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -387,6 +389,38 @@ internal fun ContributionSheet(title: String, onClose: () -> Unit, content: @Com
     }
 }
 
+/** The honest miss: nothing within range, and what to do instead. */
+@Composable
+internal fun NoStationNearbyNotice() {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        color = colors.secondaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().testTag("no-station-nearby").semantics(mergeDescendants = true) {},
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Outlined.LocationOff, null, Modifier.size(28.dp), tint = colors.secondary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.capture_station_none_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSecondaryContainer,
+                )
+                Text(
+                    stringResource(R.string.capture_station_none_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** Location help while no station is selected: progress, permission offer or an honest miss. */
 @Composable
 private fun LocationAssistNotice(
@@ -427,11 +461,7 @@ private fun LocationAssistNotice(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.liveRegionSemantics(),
         )
-        StationLocationAssist.NoneNearby -> Text(
-            text = stringResource(R.string.capture_station_none),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        StationLocationAssist.NoneNearby -> NoStationNearbyNotice()
         // After a typed search or a rejected station, going back to the location is the driver's move.
         StationLocationAssist.Dismissed -> OutlinedButton(onReturnToLocation, Modifier.fillMaxWidth(), enabled = enabled) {
             Icon(Icons.Default.MyLocation, null, Modifier.padding(end = 8.dp).size(20.dp))

@@ -100083,43 +100083,43 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logradouro e número"
+            "value": "Endereço"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calle y número"
+            "value": "Dirección"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Straße und Hausnummer"
+            "value": "Adresse"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rue et numéro"
+            "value": "Adresse"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "町名・番地"
+            "value": "住所"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Улица и номер дома"
+            "value": "Адрес"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "街道和门牌号"
+            "value": "地址"
           }
         }
       }
@@ -100130,49 +100130,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report permanent closure"
+            "value": "Permanently closed"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informar fechamento definitivo"
+            "value": "Fechado permanentemente"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informar de un cierre definitivo"
+            "value": "Cerrado permanentemente"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dauerhafte Schließung melden"
+            "value": "Dauerhaft geschlossen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signaler une fermeture définitive"
+            "value": "Fermé définitivement"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "閉店を報告"
+            "value": "閉業"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сообщить об окончательном закрытии"
+            "value": "Закрыто навсегда"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "报告永久关闭"
+            "value": "永久关闭"
           }
         }
       }
@@ -100236,49 +100236,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your suggestion will be reviewed before it changes the map."
+            "value": "We'll review your suggestion before updating the map."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua sugestão será analisada antes de alterar o mapa."
+            "value": "Sua sugestão será analisada antes de atualizar o mapa."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu sugerencia se revisará antes de cambiar el mapa."
+            "value": "Revisaremos tu sugerencia antes de actualizar el mapa."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein Vorschlag wird vor einer Änderung der Karte geprüft."
+            "value": "Wir prüfen deinen Vorschlag, bevor die Karte aktualisiert wird."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre suggestion sera examinée avant toute modification de la carte."
+            "value": "Nous examinerons votre suggestion avant de mettre à jour la carte."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "地図を変更する前に提案内容を確認します。"
+            "value": "地図を更新する前に提案内容を確認します。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Предложение проверят перед изменением карты."
+            "value": "Мы проверим предложение перед обновлением карты."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "建议经审核后才会反映在地图上。"
+            "value": "我们会在更新地图前审核您的建议。"
           }
         }
       }
@@ -100348,7 +100348,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sugerir correção"
+            "value": "Sugerir uma correção"
           }
         },
         "es": {

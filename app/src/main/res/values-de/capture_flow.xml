@@ -13,5 +13,6 @@
     <string name="capture_gps_live">Der Standort wird während der Auswahl aktualisiert.</string>
     <string name="capture_search_short">Mindestens 2 Zeichen eingeben.</string>
     <string name="capture_retry_shot">Verbindung prüfen und erneut auslösen.</string>
-    <string name="capture_station_none">Keine Tankstelle in der Nähe. Suche nach Namen oder wähle aus der Stadtliste.</string>
+    <string name="capture_station_none_title">Keine Tankstelle in der Nähe</string>
+    <string name="capture_station_none_body">Suche nach Namen oder wähle unten eine Tankstelle aus.</string>
 </resources>

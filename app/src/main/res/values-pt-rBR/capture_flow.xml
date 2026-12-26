@@ -13,5 +13,6 @@
     <string name="capture_gps_live">A localização é atualizada enquanto você escolhe.</string>
     <string name="capture_search_short">Digite pelo menos 2 caracteres.</string>
     <string name="capture_retry_shot">Confira a conexão e toque de novo para fotografar.</string>
-    <string name="capture_station_none">Nenhum posto no raio de busca. Procure pelo nome ou escolha na lista da cidade.</string>
+    <string name="capture_station_none_title">Nenhum posto por perto</string>
+    <string name="capture_station_none_body">Busque pelo nome ou escolha um posto na lista abaixo.</string>
 </resources>
