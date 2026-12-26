@@ -171,3 +171,28 @@ func TestDeleteConfirmedRequiresPrivateAbsence(t *testing.T) {
 		})
 	}
 }
+
+func TestDeletionThatLeavesAnOlderVersionIsAFailure(t *testing.T) {
+	// A bucket with versioning answers a deletion with a marker and then says
+	// that the file is absent, while its bytes stay stored.
+	for name, markers := range map[string][2]bool{"marker on both": {true, true}, "marker on DELETE": {true, false}, "marker on HEAD": {false, true}} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				status, marked := http.StatusNoContent, markers[0]
+				if r.Method == http.MethodHead {
+					status, marked = http.StatusNotFound, markers[1]
+				}
+				if marked {
+					w.Header().Set("x-amz-delete-marker", "true")
+				}
+				w.WriteHeader(status)
+			}))
+			defer server.Close()
+			in := PresignInput{Endpoint: server.URL, Bucket: "synthetic-private", Key: "f/test", Namespace: "f/", TTL: DefaultURLTTL}
+			err := DeleteConfirmed(context.Background(), server.Client(), in, Credentials{AccessKeyID: "fixture", SecretAccessKey: "synthetic-only"})
+			if !errors.Is(err, ErrVersioned) {
+				t.Fatalf("a file that is still stored counts as deleted: %v", err)
+			}
+		})
+	}
+}
