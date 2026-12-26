@@ -60,6 +60,9 @@ Held survey weeks have [their own commands](anp-source-drift.md#accept-a-held-we
 Only the owner and an admin accept one; the record keeps the operator, the reasons
 and the text, and nobody can change it.
 
+A station that was suspended or revoked by mistake has
+[its own command](registry-runs.md#put-a-station-back) too.
+
 ## Appeal and recovery
 
 - A disputed decision is appealed by recording a new action (e.g.

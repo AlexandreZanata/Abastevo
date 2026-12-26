@@ -66,6 +66,19 @@ func idstr(id pgtype.UUID) string {
 	return raw[0:8] + "-" + raw[8:12] + "-" + raw[12:16] + "-" + raw[16:20] + "-" + raw[20:32]
 }
 
+// RecordOperatorAudit writes, in the caller's transaction, what an ops command
+// changed in another module (ADM-10). It has no session, so the reason names the
+// operator.
+func RecordOperatorAudit(ctx context.Context, tx pgx.Tx, event app.AuditEvent) error {
+	if event.Action == "" || event.TargetType == "" || event.TargetID == "" || !domain.ValidReason(event.Reason) {
+		return domain.ErrInvalid
+	}
+	return qadmin.New(tx).InsertAudit(ctx, qadmin.InsertAuditParams{
+		Action: event.Action, TargetType: event.TargetType, TargetID: event.TargetID,
+		Reason: event.Reason, Before: event.Before, After: event.After,
+	})
+}
+
 func stamp(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t.UTC(), Valid: !t.IsZero()}
 }

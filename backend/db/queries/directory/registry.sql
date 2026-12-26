@@ -76,13 +76,18 @@ SET station_id = @station_id
 WHERE id = @id AND station_id IS NULL;
 
 -- name: UpdateStationStatus :execrows
-UPDATE directory_stations
+UPDATE directory_stations AS s
 SET status = @status
-WHERE id = @id AND status <> @status
-  -- Revocation sticks: a sourced suspended/revoked status is never
-  -- cleared back to active by a later snapshot; reactivation is an
-  -- audited operator decision, not an import side effect.
-  AND NOT (status IN ('suspended', 'revoked') AND @status = 'active');
+WHERE s.id = @id AND s.status <> @status
+  -- Revocation sticks: a sourced suspended/revoked status is never cleared back
+  -- to active by a later snapshot; an operator does it (ReactivateStation).
+  AND NOT (s.status IN ('suspended', 'revoked') AND @status = 'active')
+  -- What the registry had already said by then is settled (B-BR-D14).
+  AND NOT EXISTS (
+    SELECT 1 FROM admin_audit_events AS e
+    JOIN registry_source_runs AS r ON r.id = @run_id
+    WHERE e.action = 'admin.station.reactivate' AND e.target_type = 'station' AND e.target_id = s.id::text
+      AND (e.after->>'registry_read_until')::timestamptz >= r.finished_at);
 
 -- name: LastCompleteRegistryRun :one
 SELECT id, source, snapshot_identity, checksum, parser_version, state,

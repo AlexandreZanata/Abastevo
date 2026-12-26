@@ -17,7 +17,8 @@ type Canonicalizer interface {
 	ProjectSourceFacts(context.Context, string, string) error
 	ResolveStation(ctx context.Context, cnpj, display string, address map[string]string) (string, error)
 	RecordReviewedPoint(ctx context.Context, stationID string, lat, lon float64, sourceRef string) error
-	SetStatus(ctx context.Context, stationID, status string) error
+	// SetStatus projects what the run says of the authorisation.
+	SetStatus(ctx context.Context, stationID, status, runID string) error
 }
 
 // ReconReport accounts every staged assertion of the run: reconciled
@@ -103,7 +104,7 @@ func reconcileOne(ctx context.Context, store Store, canon Canonicalizer, a Asser
 	// station is authorised.
 	if a.StationID != "" && a.RunID() != runID {
 		if status, ok := stationStatusFor(a.AuthState); ok {
-			return canon.SetStatus(ctx, stationID, status)
+			return canon.SetStatus(ctx, stationID, status, runID)
 		}
 		return nil
 	}
@@ -116,7 +117,7 @@ func reconcileOne(ctx context.Context, store Store, canon Canonicalizer, a Asser
 		}
 	}
 	if status, ok := stationStatusFor(a.AuthState); ok {
-		if err := canon.SetStatus(ctx, stationID, status); err != nil {
+		if err := canon.SetStatus(ctx, stationID, status, runID); err != nil {
 			return err
 		}
 	}

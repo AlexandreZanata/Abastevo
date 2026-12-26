@@ -34,8 +34,11 @@ func parseDirectoryFactArgs(args []string, mutation bool) (directoryFactArgs, er
 	return a, nil
 }
 func runDirectory(args []string, getenv func(string) string) error {
+	if len(args) > 0 && args[0] == "reactivate" {
+		return runStationReactivation(args[1:], getenv, os.Stdout)
+	}
 	if len(args) == 0 || (args[0] != "reproject-facts" && args[0] != "facts-status") {
-		return errors.New("usage: ops directory reproject-facts|facts-status --campaign UUID [--reason TEXT] [--operator ID]")
+		return errors.New("usage: ops directory reproject-facts|facts-status --campaign UUID [--reason TEXT] [--operator ID]\n" + strings.TrimPrefix(reactivateUsage, "usage: "))
 	}
 	mutation := args[0] == "reproject-facts"
 	a, err := parseDirectoryFactArgs(args[1:], mutation)
