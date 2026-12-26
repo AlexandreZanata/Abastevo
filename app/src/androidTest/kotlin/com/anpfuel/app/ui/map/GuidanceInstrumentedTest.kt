@@ -1,6 +1,8 @@
 package com.anpfuel.app.ui.map
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.test.core.app.ActivityScenario
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +89,13 @@ class GuidanceInstrumentedTest {
     }
 
     @Test fun localVoiceSpeaksOfflineWhenInstalledEngineAvailable() {
+        // Android 15 requires foreground ownership to request navigation audio focus.
+        ActivityScenario.launch(ComponentActivity::class.java).use {
+            checkLocalVoice()
+        }
+    }
+
+    private fun checkLocalVoice() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val voice = LocalGuidanceVoice(context)
         try {
@@ -101,6 +110,7 @@ class GuidanceInstrumentedTest {
                 }
             }
             assertTrue("voice initialization must report availability", completed.await(10, TimeUnit.SECONDS))
+            android.util.Log.i("GuidanceVoiceTest", "offlineAvailable=" + (result.get() == true))
             if (result.get() != true) {
                 assertFalse(voice.available)
                 return
