@@ -75,6 +75,14 @@ func TestFineListingReadsANewYearAndNamesUnknownFiles(t *testing.T) {
 		t.Fatalf("unknown files:\n%s\nwant:\n%s", got, want)
 	}
 
+	// The site also links a file through its page or its download address.
+	listing, e = ParseFineListingPage(FineListingPage, []byte(link(fineResource)+link(fineResource+"/view")+
+		link(next+"/view")+link(strings.Replace(next, "2026", "2027", 1)+"/@@download/file")+
+		link(FineResourcePrefix+"metadados-multas.pdf/view")+link(FineListingPage+"/view")))
+	if want := next + "/view\n" + strings.Replace(next, "2026", "2027", 1) + "/@@download/file"; e != nil || len(listing.Refs) != 1 || strings.Join(listing.Unknown, "\n") != want {
+		t.Fatal("file behind another address not told", listing, e)
+	}
+
 	// Every file renamed: nothing to read, and still the names are told.
 	listing, e = ParseFineListingPage(FineListingPage, []byte(link(FineResourcePrefix+"multas-sicom.csv")))
 	if e == nil || len(listing.Refs) != 0 || len(listing.Unknown) != 1 {

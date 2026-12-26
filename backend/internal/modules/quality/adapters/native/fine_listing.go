@@ -30,6 +30,10 @@ var fineHref = regexp.MustCompile(`(?i)\bhref\s*=\s*(?:"([^"<>]{1,1000})"|'([^'<
 // fineData names a file with rows. Documents and pages have nothing to read.
 var fineData = regexp.MustCompile(`(?i)\.(csv|xls|xlsx|ods|zip)$`)
 
+// fineEnding is what the site adds to the address of a file to show it on a page
+// or to download it.
+var fineEnding = regexp.MustCompile(`/(view|@@download(/.*)?)$`)
+
 // ParseFineListingPage returns the hrefs of the verified source resources.
 // Grouped periods stay grouped; the misnamed2021 CSV keeps its actual filename.
 // Unverified formats/URLs never invent coverage, and labels are not evidence:
@@ -67,7 +71,7 @@ func ParseFineListingPage(page string, body []byte) (FineListing, error) {
 	}
 	for address := range unknown {
 		// Another form of the link of a file that is read is not another file.
-		if !seen[address] {
+		if !seen[fineEnding.ReplaceAllString(address, "")] {
 			out.Unknown = append(out.Unknown, address)
 		}
 	}
@@ -82,7 +86,7 @@ func ParseFineListingPage(page string, body []byte) (FineListing, error) {
 // fineFile says whether a link is a file of data about fines: it is in the
 // folder of the fines, or its name says so.
 func fineFile(u *url.URL) bool {
-	name := strings.ToLower(path.Base(u.Path))
+	name := strings.ToLower(path.Base(fineEnding.ReplaceAllString(u.Path, "")))
 	return fineData.MatchString(name) &&
 		(strings.HasPrefix(name, "multas") || u.Host == "www.gov.br" && strings.HasPrefix(u.Path, FineResourcePrefix))
 }
