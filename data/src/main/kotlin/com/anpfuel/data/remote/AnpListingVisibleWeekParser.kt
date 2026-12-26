@@ -40,7 +40,8 @@ internal object AnpListingVisibleWeekParser {
         }
 
         return headers.indices.count { index ->
-            sectionHasSummaryAndStation(sectionHtml(bodyHtml, headers, index), baseUrl)
+            val week = AnpListingWeekHeaderParser.parseWeekHeader(headers[index].value) ?: return@count false
+            sectionHasSummaryAndStation(sectionHtml(bodyHtml, headers, index), baseUrl, week)
         }
     }
 
@@ -79,15 +80,16 @@ internal object AnpListingVisibleWeekParser {
         return bodyHtml.substring(sectionStart, sectionEnd)
     }
 
-    private fun sectionHasSummaryAndStation(sectionHtml: String, baseUrl: String): Boolean {
+    private fun sectionHasSummaryAndStation(sectionHtml: String, baseUrl: String, surveyWeek: SurveyWeek): Boolean {
         val section = Jsoup.parseBodyFragment(sectionHtml, baseUrl)
         var hasSummary = false
         var hasStation = false
 
-        section.select("a[href]").forEach { anchor ->
+        AnpListingWeekHeaderParser.sectionLinks(section).forEach { anchor ->
             val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
             if (!AnpPriceTableUrlParser.isPriceTableUrl(href)) return@forEach
             val priceTable = AnpPriceTableUrlParser.toPriceTable(href)
+            if (priceTable != null && priceTable.surveyWeek != surveyWeek) return@forEach
             val tableType = priceTable?.tableType
                 ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text())
                 ?: return@forEach

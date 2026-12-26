@@ -53,10 +53,11 @@ internal object AnpListingWeekCatalogParser {
         var summaryPublishedAt: LocalDate? = null
         var stationPublishedAt: LocalDate? = null
 
-        section.select("a[href]").forEach { anchor ->
+        AnpListingWeekHeaderParser.sectionLinks(section).forEach { anchor ->
             val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
             if (!AnpPriceTableUrlParser.isPriceTableUrl(href)) return@forEach
             val priceTable = AnpPriceTableUrlParser.toPriceTable(href)
+            if (priceTable != null && priceTable.surveyWeek != surveyWeek) return@forEach
             val tableType = priceTable?.tableType
                 ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text())
                 ?: return@forEach

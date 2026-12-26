@@ -30,6 +30,44 @@ class AnpListingVisibleWeekParserTest {
         assertEquals(WeekCatalogComparison(2, 0, 0), AnpListingWeekCatalogComparator.compare(split + summary + next + stations))
     }
 
+    @Test
+    fun anotherWeeksWorkbookCannotCompleteAFragmentedHeading() {
+        val heading = "<p><b>2</b><b>5/10/2026 a 31/10/2026</b></p>"
+        val linked = """<h3><a href="/notice">01</a>/11/2026 a 07/11/2026</h3>"""
+        val wrong = stations.replace("2026_10_25-2026_10_31", "2026_11_01-2026_11_07")
+            .replace("Stations", "Preços por posto revendedor")
+        val incomplete = heading + summary + linked + wrong
+        assertEquals(WeekCatalogComparison(1, 0, 0), AnpListingWeekCatalogComparator.compare(incomplete))
+        assertEquals(WeekCatalogComparison(1, 0, 0), AnpListingWeekCatalogComparator.compare(heading + summary + wrong))
+        val entry = AnpListingWeekCatalogParser.parse(
+            heading + summary + wrong + stations,
+            AnpEndpoints.LISTING_PAGE_URL,
+        ).single()
+        assertTrue(entry.stationUrl.endsWith("revendas_lpc_2026_10_25-2026_10_31.xlsx"))
+    }
+
+    @Test
+    fun formattingInsideHiddenOrLinkedHeadingsIsNotJoined() {
+        val parts = "<strong>2</strong><strong>5/10/2026 a 31/10/2026</strong>"
+        val headings = listOf(
+            "<p hidden>$parts</p>",
+            "<div hidden><p>$parts</p></div>",
+            """<a href="/notice"><p>$parts</p></a>""",
+        )
+        for (heading in headings) {
+            assertEquals(WeekCatalogComparison(0, 0, 0), AnpListingWeekCatalogComparator.compare(heading + summary + stations))
+        }
+    }
+
+    @Test
+    fun irregularWorkbookNamesStillUseTheLinkLabel() {
+        val heading = "<h3><span>2</span><em>5/10/2026 a 31/10/2026</em></h3>"
+        val legacy = stations.replace("revendas_lpc_2026_10_25-2026_10_31", "irregular")
+            .replace("Stations", "Preços por posto revendedor")
+        assertEquals(WeekCatalogComparison(1, 1, 1), AnpListingWeekCatalogComparator.compare(heading + summary + legacy))
+        val next = """<h3><a href="/notice">01</a>/11/2026 a 07/11/2026</h3>"""
+        assertEquals(WeekCatalogComparison(1, 0, 0), AnpListingWeekCatalogComparator.compare(heading + summary + next + legacy))
+    }
 
     @Test
     fun countsWeekHeadersInMinimalFixture() {

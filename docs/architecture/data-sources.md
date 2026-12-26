@@ -39,7 +39,12 @@ Preserve block boundaries, both file roles and the seven-day limit.
 BUC-ANP-DATE-01. When the first and second digits of a day appear in separate
 bold spans, include the week once, with the correct start date. Dropping a
 link or separating the fragments into different paragraphs must not create
-a complete week.
+a complete week. Do not join fragments in a hidden container or a link.
+When a workbook filename identifies a valid survey week, it must match
+the heading even if a later heading has unrecognized markup. Retain
+the existing link-text fallback for irregular historical filenames within
+the same section. A date range split by a link still ends the preceding
+section even when the new heading cannot be joined.
 
 1. Fetch the ANP listing page HTML.
 2. Extract all `href` links matching `arquivos-lpc/{year}/(resumo_semanal|revendas)_lpc_*.xlsx`

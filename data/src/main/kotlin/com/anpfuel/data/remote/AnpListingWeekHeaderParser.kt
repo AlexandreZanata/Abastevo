@@ -14,19 +14,27 @@ internal object AnpListingWeekHeaderParser {
         RegexOption.IGNORE_CASE,
     )
 
+    private const val HEADINGS = "p, h1, h2, h3, h4, h5, h6"
     private val formatting = setOf("b", "strong", "em", "i", "u", "span")
 
     /** A single displayed day can straddle two bold spans. Never join separate blocks or rewrite links. */
     fun joinFormattedDates(body: Element): Element {
-        for (heading in body.select("p, h1, h2, h3, h4, h5, h6")) {
-            if (heading.childrenSize() == 0) continue
+        for (heading in body.select(HEADINGS)) {
+            if (heading.childrenSize() == 0 || heading.hasAttr("hidden")) continue
             val text = heading.wholeText().trim()
             if (!WEEK_HEADER_PATTERN.matches(text)) continue
+            if (heading.parents().any { it.tagName() == "a" || it.hasAttr("hidden") }) continue
             if (heading.getAllElements().any { it !== heading && (it.tagName() !in formatting || it.hasAttr("hidden")) }) continue
             heading.text(text)
         }
         return body
     }
+
+    /** A date split by a link is a section boundary even when it cannot become a trusted heading. */
+    fun sectionLinks(section: Element): Sequence<Element> =
+        section.select("$HEADINGS, a[href]").asSequence()
+            .takeWhile { it.tagName() == "a" || !WEEK_HEADER_PATTERN.matches(it.wholeText().trim()) }
+            .filter { it.tagName() == "a" }
 
     fun parseWeekHeader(text: String): SurveyWeek? {
         val match = WEEK_HEADER_PATTERN.find(text.trim()) ?: return null
