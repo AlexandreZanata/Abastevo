@@ -12,7 +12,7 @@ PALETTE = {
     'tire': '102038', 'glass': '143552', 'glint': '547e99', 'mirror': 'd4fbff',
     'blue': '006be5', 'sky': '31baff', 'edge': '0046b9', 'roof': '088fff',
     'lamp': 'ffffec', 'tail': 'ff4050', 'chrome': '9ed5ef', 'grill': '142031',
-    'sun': 'ffcb45', 'mark': 'ffffff', 'seam': '163b74', 'trim': '0b2847',
+    'shadow': '122542', 'mark': 'ffffff', 'seam': '163b74', 'trim': '0b2847',
 }
 
 
@@ -20,7 +20,8 @@ def texture():
     """One column per color with a wide gutter for linear sampling."""
     def chunk(kind, body):
         return pack('>I', len(body)) + kind + body + pack('>I', crc32(kind + body))
-    row = b'\0' + b''.join(bytes.fromhex(c + 'ff') * 4 for c in PALETTE.values())
+    row = b'\0' + b''.join(bytes.fromhex(c + ('82' if name == 'shadow' else 'ff')) * 4
+                          for name, c in PALETTE.items())
     pixels = row * 8
     # A small stored DEFLATE block makes the asset identical across zlib releases.
     body = b'\x78\x01\x01' + pack('<HH', len(pixels), 65535 - len(pixels)) + pixels + pack('>I', adler32(pixels))
@@ -38,7 +39,7 @@ class Mesh:
         ids = []
         for xyz, key in points:
             index = self.vertices.setdefault(xyz, len(self.vertices) + 1)
-            ids.append(f'{index}/{list(self.uv).index(key) + 1}')
+            ids.append(f'{index}/{list(self.uv).index(key) + 1}' if self.uv else str(index))
         for i in range(1, len(ids) - 1):
             self.faces.append(f'f {ids[0]} {ids[i]} {ids[i + 1]}')
 
@@ -52,8 +53,21 @@ class Mesh:
         return ('\n'.join(lines + self.faces) + '\n').encode()
 
 
+def footprint(mesh):
+    left = [(-.62, -1.69), (-.88, -1.46), (-.90, 1.35), (-.74, 1.60), (-.51, 1.73)]
+    ring = left + [(-x, y) for x, y in reversed(left)]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        def rim(v, x, y):
+            return (v[0] * x, v[1] * y, 0)
+        mesh.panel('shadow', (0, 0, 0), rim(a, 1.22, 1.12), rim(b, 1.22, 1.12))
+        mesh.panel('mark', rim(a, 1.02, 1.01), rim(a, 1.12, 1.055),
+                   rim(b, 1.12, 1.055), rim(b, 1.02, 1.01))
+
+
 def vehicle():
     car = Mesh({color: (i + .5) / len(PALETTE) for i, color in enumerate(PALETTE)})
+    # Draw the contact shadow and white rim with the same textured material.
+    footprint(car)
     # Stations through the tailgate, rear glass, pillars, windshield and hood.
     # y, half beam, half cabin, shoulder height, cabin height, leading materials
     rows = [
@@ -113,13 +127,11 @@ def vehicle():
 
 
 def shadow():
-    mesh = Mesh({'solid': 1, 'edge': 0})
-    left = [(-.62, -1.69), (-.88, -1.46), (-.90, 1.35), (-.74, 1.60), (-.51, 1.73)]
-    ring = left + [(-x, y) for x, y in reversed(left)]
-    for a, b in zip(ring, ring[1:] + ring[:1]):
-        mesh.panel('solid', (0, 0, 0), (*a, 0), (*b, 0))
-        mesh.face(((*a, 0), 'solid'), ((a[0]*1.23, a[1]*1.13, 0), 'edge'),
-                  ((b[0]*1.23, b[1]*1.13, 0), 'edge'), ((*b, 0), 'solid'))
+    # Suppress the extra draw calls in Arrow3d::PreloadMesh. The pinned SDK
+    # shares a textured state with sampler-free shadow and outline shaders.
+    # A valid position-only silhouette selects the single-pass path.
+    mesh = Mesh({})
+    footprint(mesh)
     return mesh.export()
 
 

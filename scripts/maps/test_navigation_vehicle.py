@@ -23,11 +23,21 @@ class NavigationVehicleTest(unittest.TestCase):
                 self.assertEqual(len(face), 3)
                 self.assertEqual(len(set(face)), 3)
                 for item in face:
-                    v, t = map(int, item.split('/'))
-                    self.assertTrue(1 <= v <= len(vertices) and 1 <= t <= len(uv))
+                    if name == 'arrow.obj':
+                        v, t = map(int, item.split('/'))
+                        self.assertTrue(1 <= v <= len(vertices) and 1 <= t <= len(uv))
+                    else:
+                        self.assertNotIn('/', item)
+                        self.assertTrue(1 <= int(item) <= len(vertices))
             if name == 'arrow.obj':
                 self.assertGreater(max(v[2] for v in vertices) - min(v[2] for v in vertices), .5)
                 self.assertGreaterEqual(len(uv), 8)
+                self.assertTrue(any(v[2] == 0 and abs(v[0]) > 1 for v in vertices))
+            else:
+                # CoMaps 4587b8ad reuses the textured render state in the
+                # Vulkan shadow/outline shaders, which have no sampler.
+                self.assertEqual(uv, [])
+                self.assertTrue(all(v[2] == 0 for v in vertices))
         self.assertEqual((ASSETS / 'arrow-texture.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
     def test_vehicle_assets_are_reproducible(self):
