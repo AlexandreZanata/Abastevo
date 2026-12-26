@@ -520,11 +520,12 @@ class HomeViewModel @Inject constructor(
                 }
                 hasPresentedContent = true
                 val unplaced = uiTankFillEstimates.mapNotNull { it.stationCnpj } - storedPins.keys
-                val foundPins = stationPins(unplaced) { invoke(it) }
+                // A running sync reloads every few seconds; the server is asked at once and when it ends.
+                val foundPins = if (syncing && syncChecks > 0) emptyMap() else stationPins(unplaced) { invoke(it) }
                 if (ticket == loadGeneration && foundPins.isNotEmpty()) {
                     _uiState.update { it.copy(tankFillCostEstimates = it.tankFillCostEstimates.routedTo(foundPins)) }
                 }
-                // A running sync reloads every few seconds; the server is asked when it ends.
+                // The averages of the server can wait for the sync: it may bring the ones of ANP.
                 if (asked != null && !syncing && answerTo(asked, locale).isEmpty()) {
                     serverAnswer = asked to serverAverages?.of(asked.week, asked.state, asked.municipality).orEmpty()
                     if (ticket == loadGeneration) _uiState.update { it.copy(serverPrices = answerTo(asked, locale)) }
