@@ -56011,6 +56011,59 @@
         }
       }
     },
+    "android.error_station_detail_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station prices are not downloaded for this city yet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os preços por posto ainda não foram baixados para esta cidade."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los precios por estación aún no se han descargado para esta ciudad."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstellenpreise für diese Stadt wurden noch nicht heruntergeladen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les prix par station ne sont pas encore téléchargés pour cette ville."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この都市のスタンド価格はまだダウンロードされていません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цены по АЗС для этого города ещё не загружены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此城市的加油站价格尚未下载。"
+          }
+        }
+      }
+    },
     "android.error_sync_parse": {
       "extractionState": "manual",
       "localizations": {

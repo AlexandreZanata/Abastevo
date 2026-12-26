@@ -647,6 +647,9 @@ public final class AnpSurveyModel: ObservableObject {
                     } else {
                         self.notice = outcome.failures.isEmpty ? .updated(label) : .partial(label)
                     }
+                } else if !automatic, outcome.manifest == nil, outcome.failures.isEmpty {
+                    // Only its stations are out and they are not wanted here: nothing came, so say why (B-BR-APP-SURVEY-04).
+                    self.report(String(localized: "android.error_station_detail_missing"))
                 }
                 await self.evaluatePriceDrops()
                 if let city = self.host?.selectedMunicipality, city.state != scope {
