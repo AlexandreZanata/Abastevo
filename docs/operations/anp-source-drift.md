@@ -9,8 +9,8 @@ no redirect, after the file names had changed from ISO dates
 survey back to `.../precos/` and `.../arquivos-precos/` began answering 404.
 Whenever the root drifts without a contract update, the Android app can no
 longer list weeks, and the worker's discovery job stops finding new weeks. A
-new file name alone stops only the app: the worker follows the links of the
-page ([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)).
+new file name alone stops only the older apps: the worker and the Android app
+follow the links of the page ([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)).
 
 ## What guards it
 
@@ -105,8 +105,9 @@ Acknowledge the dead job once the cause is known.
 page. It is not a problem while the week is found.
 
 `official.known-second-address` says that the page is gone and the run read the
-one below `second_root` of the contract. The server goes on alone, but the
-installed apps find no new week: follow [When it fires](#when-it-fires) at once.
+one below `second_root` of the contract. The server and the newest Android app go
+on alone, but the [other apps](#what-the-installed-apps-do) find no new week:
+follow [When it fires](#when-it-fires) at once.
 
 ### Accept a held week
 
@@ -198,8 +199,8 @@ from the server, such as the ranking and the price radar, follow the server colu
 
 | ANP changes | Server | Android now | Android before | iPhone |
 |-------------|--------|-------------|----------------|--------|
-| Address of the page | Uses the second root; another one is held | No new week | No new week | No new week |
-| Name of a file under its week | Follows the link | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | The same | Needs the usual link text, or a name of before October 2026 |
+| Address of the page | Uses the second root; another one is held | Uses the second root; another one: no new week | No new week | No new week |
+| Name of a file under its week | Follows the link | Follows the link when its text or name says which file it is | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | Needs the usual link text, or a name of before October 2026 |
 | Only one of the two files is there | Needs only the station file | Shows what the file has, and says what is missing | The week does not appear | The week does not appear |
 | Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
 | A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Reads by position: may show a wrong number |

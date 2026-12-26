@@ -10,7 +10,8 @@ import java.time.LocalDate
 /**
  * Groups ANP listing links under week section headers (Phase 12.2.1–12.2.5).
  * Uses gov.br week-block boundaries (date-range header → next header) for reliable grouping.
- * A week appears also when only one of its two files is listed (B-BR-APP-SURVEY-04).
+ * A week appears also when only one of its two files is listed (B-BR-APP-SURVEY-04), and the file is the one that
+ * the page links under the week, whatever its name (B-BR-APP-SURVEY-06).
  */
 internal object AnpListingWeekCatalogParser {
 
@@ -56,10 +57,11 @@ internal object AnpListingWeekCatalogParser {
 
         section.select("a[href]").forEach { anchor ->
             val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
-            if (!AnpPriceTableUrlParser.isPriceTableUrl(href)) return@forEach
+            // Another address is ANP's to explain: nothing is asked there.
+            if (!AnpEndpoints.isApprovedUrl(href) || !AnpPriceTableUrlParser.isPriceTableUrl(href)) return@forEach
             val priceTable = AnpPriceTableUrlParser.toPriceTable(href)
             val tableType = priceTable?.tableType
-                ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text())
+                ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text(), href)
                 ?: return@forEach
             val sourceUrl = priceTable?.sourceUrl ?: href
             val updatedAt = AnpListingUpdatedAtParser.parseUpdatedAt(anchorContextText(anchor))

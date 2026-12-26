@@ -222,9 +222,18 @@ weeks on the phone stay as they are.
   or when the driver went back to an older week. With the automatic update on, a
   refused summary is asked for again at every start of the app and once a day; a
   refused station file only when the driver updates by hand.
+- **B-BR-APP-SURVEY-06.** The file of a week is the one that the ANP page links
+  under its dates, whatever its name, inside the survey folder. The text of the
+  link and the name of the file say which of the two files it is; a link that
+  says neither is left out, and nothing outside that folder is asked for. When
+  the page answers 404 or 410, and only then, the app reads the same page below
+  the second root of the
+  [contract](../../contracts/testdata/anp-source/source-v1.json), and stays there
+  while that page has the files of a week.
 
 The names, the limits and the reason codes are the ones of the server. Both apps
-prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`.
+prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`
+and the pages of `contracts/testdata/anp-source/listing-v1.json`.
 
 ---
 
