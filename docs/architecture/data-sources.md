@@ -132,6 +132,7 @@ beside the address in `contracts/testdata/anp-source/`:
 | [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json) | Spellings of the fuels and units, per file kind, and the range of a possible price |
 | [`reasons-v1.json`](../../contracts/testdata/anp-source/reasons-v1.json) | Codes and sentences of the reasons that hold a file |
 | [`layout-registry-v1.json`](../../contracts/testdata/anp-source/layout-registry-v1.json) | The station registry: known names of its columns, separators and encodings |
+| [`city-names-v1.json`](../../contracts/testdata/anp-source/city-names-v1.json) | Old names and second spellings of cities, each with its IBGE code |
 | [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason. The [`registry-` files](../../contracts/testdata/anp-source/cases/registry-cases-v1.json) are the same for the station registry |
 
 A program that carries a copy compares it byte by byte in a test

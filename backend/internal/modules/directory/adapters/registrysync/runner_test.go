@@ -25,7 +25,7 @@ func fixture(t *testing.T) (*Runner, *int, *int, *int) {
 			fetches++
 			body := "source snapshot"
 			if req.URL.Host == "servicodados.ibge.gov.br" {
-				body = `[{"id":3550308,"nome":"TEST CITY","microrregiao":{"mesorregiao":{"UF":{"sigla":"SP"}}}}]`
+				body = wholeCountry()
 			}
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 		})},

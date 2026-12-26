@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
 const contracts = "../../../../contracts/testdata/anp-source/"
@@ -15,6 +16,7 @@ const contracts = "../../../../contracts/testdata/anp-source/"
 func TestTheEmbeddedTablesAreTheContract(t *testing.T) {
 	for name, embedded := range map[string][]byte{
 		"layout-survey-v1.json": layoutJSON, "vocabulary-v1.json": vocabularyJSON, "layout-registry-v1.json": registryJSON,
+		"city-names-v1.json": citiesJSON,
 	} {
 		contract, err := os.ReadFile(contracts + name)
 		if err != nil {
@@ -178,5 +180,32 @@ func TestTheRegistryLayoutIsClear(t *testing.T) {
 	}
 	if len(RegistryColumns()) != 13 || string(RegistrySeparators()) != ";,\t" {
 		t.Errorf("%d columns, separators %q", len(RegistryColumns()), string(RegistrySeparators()))
+	}
+}
+
+// A name in this table sends a station to a city, so it must be of one city only.
+func TestEveryOtherNameOfACityIsCertain(t *testing.T) {
+	listed := map[string]bool{}
+	for _, city := range Cities() {
+		entry, known := municipalities.ByCode(city.IBGE)
+		if !known || entry.UF != city.UF || listed[city.IBGE] || len(city.Names) < 2 {
+			t.Errorf("%s: unknown, repeated or without another name", city.IBGE)
+		}
+		listed[city.IBGE] = true
+		current, names := false, map[string]bool{}
+		for _, name := range city.Names {
+			code, found := municipalities.Code(city.UF, name)
+			if found && code != city.IBGE {
+				t.Errorf("%s is the name of %s, not of %s", name, code, city.IBGE)
+			}
+			current = current || found
+			if names[Fold(name)] {
+				t.Errorf("%s: %s is there twice", city.IBGE, name)
+			}
+			names[Fold(name)] = true
+		}
+		if !current {
+			t.Errorf("%s: the name of IBGE is not there", city.IBGE)
+		}
 	}
 }

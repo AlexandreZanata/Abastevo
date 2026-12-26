@@ -78,10 +78,7 @@ func (r *Runner) refresh(ctx context.Context, s *state) error {
 	if e = r.download(ctx, ANPURL, filepath.Join(temp, "registry.csv"), SourceCap); e != nil {
 		return e
 	}
-	if e = r.download(ctx, IBGEURL, filepath.Join(temp, "ibge.json"), ReferenceCap); e != nil {
-		return e
-	}
-	if e = WriteAliases(temp); e != nil {
+	if e = r.fetchCities(ctx, s, temp); e != nil {
 		return e
 	}
 	source, e := fileHash(filepath.Join(temp, "registry.csv"), SourceCap)

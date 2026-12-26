@@ -15,7 +15,8 @@ hash replacement is needed on later signed landing deployments.
 ## Sources and ownership
 
 ANP's complete authorized-reseller CSV is checked daily at 03:17 America/Cuiaba.
-IBGE supplies municipality aliases. The monthly RFB/OpenCNPJ source is checked
+IBGE supplies municipality aliases; when its list is short, strange or away, the
+one of the last good edition is used. The monthly RFB/OpenCNPJ source is checked
 daily at 01:17 with a two-minute jitter, allowing the previous verified month
 to remain available while a new complete month is built. The user explicitly
 selected a VPS-local monthly snapshot. This schedule checks availability;

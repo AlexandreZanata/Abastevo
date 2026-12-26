@@ -76,7 +76,9 @@ fn row(cnpj: &str, published: &str, street: &str, city: &str) -> String {
 
 fn parse(rows: &[String]) -> station_prep::RegistryBatch {
     let table = AliasTable::from_json(
-        r#"{"entries":[{"uf":"SP","ibge":"3549904","aliases":["São José dos Campos"]}]}"#,
+        r#"{"entries":[{"uf":"SP","ibge":"3549904","aliases":["São José dos Campos"]},
+            {"uf":"SP","ibge":"3515103","aliases":["Embu-Guaçu","Embu Guaçu"]},
+            {"uf":"SP","ibge":"3545803","aliases":["Santa Bárbara d'Oeste","Santa Bárbara d Oeste"]}]}"#,
     )
     .unwrap();
     let raw = (HEADER.to_string() + &rows.concat()).into_bytes();
@@ -118,6 +120,23 @@ fn two_lines_of_one_station_and_day_are_both_set_aside() {
     ]);
     assert_eq!((batch.counts.accepted, batch.counts.duplicates), (2, 1));
     assert_eq!(batch.counts.quarantined, 0);
+}
+
+#[test]
+fn a_hyphen_or_an_apostrophe_does_not_hide_a_city() {
+    for (city, code) in [
+        ("EMBU GUACU", "3515103"),
+        ("EMBU-GUACU", "3515103"),
+        ("SAO-JOSE DOS CAMPOS", "3549904"),
+        ("SANTA BARBARA D OESTE", "3545803"),
+        ("SANTA BARBARA D’OESTE", "3545803"),
+    ] {
+        let batch = parse(&[row("04218406000104", "01/03/2024", "RUA UM 1", city)]);
+        assert_eq!(batch.accepted.len(), 1, "{city}");
+        assert_eq!(batch.accepted[0].municipality_ibge, code, "{city}");
+    }
+    let batch = parse(&[row("04218406000104", "01/03/2024", "RUA UM 1", "EMBU")]);
+    assert_eq!(batch.quarantine[0].reason, "unknown_city");
 }
 
 // The supervisor of the refresh reads the code from the output of the program.

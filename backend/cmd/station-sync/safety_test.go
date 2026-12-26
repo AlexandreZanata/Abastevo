@@ -78,7 +78,7 @@ func TestChildRefusalIsAllowlisted(t *testing.T) {
 
 // What the refresh records is a code that the list of the sources explains.
 func TestEveryRecordedReasonHasASentence(t *testing.T) {
-	codes := append(syncer.HoldReasons(), refusals...)
+	codes := append(syncer.Reasons(), refusals...)
 	for _, args := range [][]string{
 		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource}, 0),
 		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource}, 2),
@@ -94,8 +94,10 @@ func TestEveryRecordedReasonHasASentence(t *testing.T) {
 			t.Errorf("%s has no sentence", code)
 		}
 	}
-	if !slices.ContainsFunc(sourcehealth.Sources(), func(s sourcehealth.Source) bool { return s.ID == syncer.RegistrySource }) {
-		t.Error("the registry is in no list")
+	for _, id := range []string{syncer.RegistrySource, syncer.CitiesSource} {
+		if !slices.ContainsFunc(sourcehealth.Sources(), func(s sourcehealth.Source) bool { return s.ID == id }) {
+			t.Errorf("%s is in no list", id)
+		}
 	}
 }
 

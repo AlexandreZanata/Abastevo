@@ -29,9 +29,9 @@ const (
 	columnEmptied   = "column-emptied"
 )
 
-// HoldReasons lists the codes with which this package holds an edition.
-func HoldReasons() []string {
-	return []string{unreadableCSV, missingColumn, ambiguousColumn, emptyFile, quarantineShare, rowDrop, stationsChanged, columnEmptied}
+// Reasons lists the codes that this package puts in a verdict by itself.
+func Reasons() []string {
+	return []string{unreadableCSV, missingColumn, ambiguousColumn, emptyFile, quarantineShare, rowDrop, stationsChanged, columnEmptied, citiesMissing, storedList}
 }
 
 const (

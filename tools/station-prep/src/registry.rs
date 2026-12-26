@@ -425,7 +425,17 @@ fn parse_registry_profile(
             ));
             continue;
         }
-        let ibge = match aliases.resolve(&municipality_raw, &uf) {
+        // The reference has the names with a hyphen or an apostrophe also with a
+        // space there, so a file that writes the other way finds them.
+        let city = aliases
+            .resolve(&municipality_raw, &uf)
+            .or_else(|error| match error {
+                MunicipalityError::Unknown => {
+                    aliases.resolve(&municipality_raw.replace(['-', '\'', '’', '`'], " "), &uf)
+                }
+                MunicipalityError::Ambiguous => Err(error),
+            });
+        let ibge = match city {
             Ok(ibge) => ibge,
             Err(MunicipalityError::Unknown) => {
                 counts.quarantined += 1;
