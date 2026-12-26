@@ -6,6 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/usage"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
@@ -41,6 +44,29 @@ func (s Store) CrashGroups(ctx context.Context) ([]domain.CrashGroup, error) {
 	return groups, nil
 }
 
-func (s Store) PurgeCrashes(ctx context.Context, limit int32) (int64, error) {
-	return usage.New(s.Pool).PurgeAndroidCrashes(ctx, limit)
+// PurgeCrashes drains the expired days in separate bounded transactions.
+// New reports are counted in the current UTC day, outside this sweep.
+func (s Store) PurgeCrashes(ctx context.Context, limit int32) (int64, time.Time, error) {
+	if limit <= 0 {
+		return 0, time.Time{}, errCrash
+	}
+	q := usage.New(s.Pool)
+	oldest, err := q.OldestOverdueCrash(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, time.Time{}, nil
+	}
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	var total int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return total, oldest.Time, err
+		}
+		count, err := q.PurgeAndroidCrashes(ctx, limit)
+		total += count
+		if err != nil || count < int64(limit) {
+			return total, oldest.Time, err
+		}
+	}
 }

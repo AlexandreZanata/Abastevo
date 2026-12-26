@@ -2,8 +2,10 @@
 
 B-BR-CRASH-01. Both switches default off. With the Android switch on, keep
 one sanitized crash in app-private, non-backed-up storage until the next
-launch (maximum age one day). On Android 11+ check ApplicationExitInfo for
-a crash of this process; never open raw traces. Native exits without a
+launch (maximum age one day). Delete expired or disabled files on the first
+launch after expiry or deactivation, before consent UI, even when terms are
+declined. An OS-only exit must be from the current installation or update.
+On Android 11+ check ApplicationExitInfo for a crash of this process; never open raw traces. Native exits without a
 managed stack have no frames. On older versions use the local recorder.
 Consume before prompting. Suppress a second prompt within 24 hours, including
 startup loops. Keep the platform uncaught handler. Only an explicit Send
@@ -17,7 +19,9 @@ Reject unknown fields, invalid formats and bodies over 8 KiB. Spend a separate
 client budget (six per hour) before recording. Count identical reports by
 server-derived signature and UTC day. Show at most 100 groups from the last
 90 UTC calendar days exclusively to the owner or crashes.read. Sweep expired
-buckets even when collection is disabled.
+buckets even when collection is disabled. Drain overdue groups oldest first
+in transactions of at most 500 rows, respecting cancellation and reporting
+the oldest overdue instant to the retention worker.
 
 BUC-CRASH-01. Launch after a crash, inspect the disclosure and decline or
 send. On another crash before a stable launch the next process must still

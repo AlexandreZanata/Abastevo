@@ -3,9 +3,12 @@
 package adapters
 
 import (
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
+	"context"
+	"errors"
 	"sync"
 	"testing"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
 )
 
 func TestCrashConcurrentCountsAndRetention(t *testing.T) {
@@ -28,12 +31,32 @@ func TestCrashConcurrentCountsAndRetention(t *testing.T) {
 		t.Fatalf("groups=%v err=%v", groups, err)
 	}
 	for _, want := range []int64{1, 0} {
-		if got, err := e.store.PurgeCrashes(ctx, 10); err != nil || got != want {
+		if got, oldest, err := e.store.PurgeCrashes(ctx, 10); err != nil || got != want || oldest.IsZero() != (want == 0) {
 			t.Fatalf("purged=%d err=%v", got, err)
 		}
 	}
 	c.Frames = []string{"input@example.invalid"}
 	if e.store.RecordCrash(ctx, c) == nil {
 		t.Fatal("invalid report accepted")
+	}
+}
+
+func TestCrashSweepDrainsMoreThanOneBatch(t *testing.T) {
+	e := newEnv(t)
+	e.exec(t, `INSERT INTO android_crash_counts(day, signature, report)
+        SELECT (now() AT TIME ZONE 'UTC')::date-91, lpad(to_hex(i),64,'0'), '{}'::jsonb
+        FROM generate_series(1, 501) i`)
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, _, err := e.store.PurgeCrashes(cancelled, 500); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled sweep: %v", err)
+	}
+	if _, _, err := e.store.PurgeCrashes(t.Context(), 0); err == nil {
+		t.Fatal("invalid batch accepted")
+	}
+	for _, want := range []int64{501, 0} {
+		if got, oldest, err := e.store.PurgeCrashes(t.Context(), 500); err != nil || got != want || oldest.IsZero() != (want == 0) {
+			t.Fatalf("purged=%d want=%d err=%v", got, want, err)
+		}
 	}
 }

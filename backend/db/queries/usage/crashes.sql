@@ -17,10 +17,16 @@ SELECT totals.signature, totals.total, c.report
 FROM totals JOIN android_crash_counts c ON c.signature = totals.signature AND c.day = totals.latest
 ORDER BY totals.total DESC, totals.signature;
 
+-- name: OldestOverdueCrash :one
+SELECT ((day + 90)::timestamp AT TIME ZONE 'UTC')::timestamptz AS overdue
+FROM android_crash_counts
+WHERE day < (now() AT TIME ZONE 'UTC')::date - 89
+ORDER BY day, signature LIMIT 1;
+
 -- name: PurgeAndroidCrashes :execrows
 DELETE FROM android_crash_counts
 WHERE (day, signature) IN (
     SELECT day, signature FROM android_crash_counts
     WHERE day < (now() AT TIME ZONE 'UTC')::date - 89
-    ORDER BY day, signature LIMIT $1 FOR UPDATE SKIP LOCKED
+    ORDER BY day, signature LIMIT $1 FOR UPDATE
 );

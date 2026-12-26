@@ -7,6 +7,8 @@ package usage
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countAndroidCrash = `-- name: CountAndroidCrash :exec
@@ -26,12 +28,26 @@ func (q *Queries) CountAndroidCrash(ctx context.Context, arg CountAndroidCrashPa
 	return err
 }
 
+const oldestOverdueCrash = `-- name: OldestOverdueCrash :one
+SELECT ((day + 90)::timestamp AT TIME ZONE 'UTC')::timestamptz AS overdue
+FROM android_crash_counts
+WHERE day < (now() AT TIME ZONE 'UTC')::date - 89
+ORDER BY day, signature LIMIT 1
+`
+
+func (q *Queries) OldestOverdueCrash(ctx context.Context) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, oldestOverdueCrash)
+	var overdue pgtype.Timestamptz
+	err := row.Scan(&overdue)
+	return overdue, err
+}
+
 const purgeAndroidCrashes = `-- name: PurgeAndroidCrashes :execrows
 DELETE FROM android_crash_counts
 WHERE (day, signature) IN (
     SELECT day, signature FROM android_crash_counts
     WHERE day < (now() AT TIME ZONE 'UTC')::date - 89
-    ORDER BY day, signature LIMIT $1 FOR UPDATE SKIP LOCKED
+    ORDER BY day, signature LIMIT $1 FOR UPDATE
 )
 `
 

@@ -498,8 +498,8 @@ func run() error {
 	// on its hourly sweeper.
 	retentionPurges := []privacyapp.NamedPurge{
 		{Name: "android-crash-counts", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
-			count, err := (usageadapters.Store{Pool: raw}).PurgeCrashes(ctx, privacyapp.RetentionBatch)
-			return privacyapp.CategoryReport{Purged: count}, err
+			count, oldest, err := (usageadapters.Store{Pool: raw}).PurgeCrashes(ctx, privacyapp.RetentionBatch)
+			return privacyapp.CategoryReport{Purged: count, OldestOverdue: oldest}, err
 		}},
 		{Name: "company-web-sessions", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			count, oldest, err := (&companysession.Store{Pool: raw}).PurgeExpired(ctx, time.Now(), privacyapp.RetentionBatch)
