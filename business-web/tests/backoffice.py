@@ -232,6 +232,24 @@ def exercise(origin, dsn, key):
         assert len(names) > 10 and min(names) >= 140, names  # A name reads as words also on a phone.
         assert owner.locator("#view-sources thead").evaluate("head => head.offsetHeight") < 90, "a heading breaks inside its words"
         print("PASS: the owner reads the state of every data source, also on a phone")
+
+        # What the search opens stays below the black bar, which has two lines here.
+        # Where the page rests: on its way a smooth scroll passes good places.
+        rest = """async title => {
+          for (let still = 0, last = -1; still < 20; still = scrollY === last ? still + 1 : 0) { last = scrollY; await new Promise(requestAnimationFrame); }
+          const box = title.getBoundingClientRect();
+          return [document.querySelector('.portal-bar').getBoundingClientRect().bottom, box.top, box.bottom, innerHeight];
+        }"""
+        for words, title in (("Últimas ações", "Últimas ações"), ("Conceder benefício", "Contas")):
+            owner.keyboard.press("/")
+            owner.locator("#portal-query").fill(words)
+            owner.keyboard.press("Enter")
+            heading = owner.locator("main :is(h1, h2, h3):visible", has_text=re.compile("^" + title + "$")).first
+            expect(heading).to_be_focused()
+            edges = heading.evaluate(rest)
+            assert edges == sorted(edges), (words, edges)
+        expect(owner.locator(".portal-note")).to_contain_text("aparece aqui depois que você abre um registro")
+        print("PASS: on a phone the search brings a title into view and says when a record must be opened first")
         assert not errors, errors
         browser.close()
 
