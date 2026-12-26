@@ -54,7 +54,23 @@ verifyCandidateSha256("jni/armeabi-v7a/liborganicmaps.so", "7d61b573c6a15bcb1bd7
 android {
     namespace = "app.organicmaps.sdk"
     compileSdk = libs.versions.compileSdk.get().toInt()
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     defaultConfig {
+        ndk.abiFilters += sdkRoot.resolve("jni").listFiles().orEmpty()
+            .filter { it.resolve("liborganicmaps.so").isFile }
+            .map { it.name }
+            .toSet()
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DANDROID_STL=c++_static")
+            }
+        }
         minSdk = libs.versions.minSdk.get().toInt()
         consumerProguardFiles("consumer-rules.pro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

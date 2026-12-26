@@ -1,0 +1,177 @@
+#include "navigator.hpp"
+
+#include <cassert>
+#include <chrono>
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <vector>
+
+namespace {
+using namespace road;
+constexpr int64_t second = 1000000000;
+constexpr double degree = 111195.08;
+constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+Point point(double east, double north = 0) { return {north / degree, east / degree}; }
+bool close(double a, double b) { return std::abs(a - b) < 0.1; }
+
+Frame feed(Navigator& n, int time, Point p, double speed = 10, double bearing = 90) {
+    auto frame = n.update({p, 5, speed, bearing, time * second}, time * second);
+    assert(frame);
+    return *frame;
+}
+
+void graph() {
+    const std::vector<Leg> legs{{0, 1, 20, 100}, {0, 2, 9, 120}, {2, 1, 6, 80}, {0, 2, 9, 100},
+                                {2, 0, 2, 90}, {1, 3, 8, 100}};
+    assert((fastest(4, 0, 3, legs) == std::vector<int>{3, 2, 5}));
+    const std::vector<Leg> alternatives{{0, 1, 20, 100}, {0, 1, 20, 99}, {0, 1, 20, 99}};
+    assert(fastest(2, 0, 1, alternatives) == std::vector<int>{1});
+    assert(fastest(2, 1, 0, alternatives).empty());
+    assert(fastest(4, 3, 0, legs).empty());
+    assert(fastest(4, 0, 0, legs).empty());
+    assert(fastest(4, 0, 4, legs).empty());
+    for (Leg invalid : std::vector<Leg>{{0, 4, 3, 2}, {0, 1, -1, 1}, {0, 0, 5, 1}, {0, 2, 2, nan}}) {
+        auto bad = legs;
+        bad.push_back(invalid);
+        assert(fastest(4, 0, 1, bad).empty());
+    }
+    assert(fastest(maxStops + 1, 0, 1, legs).empty());
+}
+
+void validation() {
+    Navigator n;
+    assert(!n.bind({}, 0));
+    assert(!n.bind({point(1), point(1)}, 12));
+    assert(!n.bind({point(1), {nan, 0}}, 20));
+    assert(!n.bind({point(1), point(2)}, nan));
+    assert(!n.bind({point(1), point(2)}, 0));
+    assert(!n.bind(std::vector<Point>(maxPoints + 1), 1));
+    assert(!n.update({point(100), 5, 1, 0, second}, second));
+    assert(n.bind({point(0), point(2000)}, 2000));
+    auto a = feed(n, 1, point(10));
+    assert(a.snapped && close(a.traveled, 10));
+    for (auto bad : std::vector<Fix>{
+        {point(20), 5, 10, 0, second}, {point(10), 5, 10, 0, 0},
+        {point(20), 5, 10, 0, 3 * second}, {point(500), 5, 10, 0, 2 * second},
+        {{91, 0}, 5, 10, 0, 2 * second}, {{0, nan}, 5, 10, 0, 2 * second},
+        {point(20), 51, 10, 0, 2 * second}, {point(20), 0, 10, 0, 2 * second},
+        {point(20), nan, 10, 0, 2 * second}, {point(20), 5, 91, 0, 2 * second},
+        {point(20), 5, 10, nan, 2 * second}, {point(20), 5, 10, 361, 2 * second}}) {
+        assert(!n.update(bad, 2 * second));
+    }
+    assert(!n.update({point(20), 5, 10, 0, 2 * second}, 18 * second));
+    assert(close(feed(n, 2, point(20)).traveled, 20));
+    assert(!n.bind({point(0)}, 20));
+    assert(!n.update({point(20), 5, 1, 0, 3 * second}, 3 * second));
+}
+
+void progress() {
+    Navigator n;
+    assert(n.bind({point(0), point(0), point(100), point(100), point(100, 100)}, 220));
+    auto a = feed(n, 1, point(10, 3));
+    assert(a.snapped && a.segment == 1 && close(a.traveled, 11) && close(a.remaining, 209));
+    assert(close(a.percent, 5) && close(a.lateral, 3) && close(a.position.lat * degree, 0));
+    assert(close(a.bearing, 90) && a.camera.lon > a.position.lon);
+    assert(close(feed(n, 2, point(13), 0).traveled, 11));
+    assert(close(feed(n, 3, point(4)).traveled, 11));
+    auto fast = feed(n, 6, point(80), 29);
+    assert(fast.speed > a.speed && fast.zoom < a.zoom && fast.lookAhead > a.lookAhead);
+    assert(fast.camera.lat > 0 && close(fast.camera.lon * degree, 100));
+    auto turn = feed(n, 7, point(100, 5), 20);
+    assert(turn.segment == 3 && turn.bearing > 0 && turn.bearing < 90);
+    auto finish = feed(n, 13, point(100, 100), 15);
+    assert(close(finish.percent, 100) && close(finish.remaining, 0) && close(finish.lookAhead, 0));
+}
+
+void crossings() {
+    Navigator n;
+    assert(n.bind({point(0), point(100), point(0), point(0, 100)}, 300));
+    assert(close(feed(n, 1, point(0)).traveled, 0));
+    for (int t = 2; t <= 11; ++t) {
+        auto f = feed(n, t, point(10 * (t - 1)));
+        assert(close(f.traveled, (t - 1) * 10));
+    }
+    for (int t = 12; t <= 21; ++t) {
+        auto f = feed(n, t, point(100 - 10 * (t - 11)), 10, 270);
+        assert(close(f.traveled, (t - 1) * 10));
+    }
+    assert(close(feed(n, 22, point(0, 10), 10, 0).traveled, 210));
+    assert(n.bind({point(0), point(0, 80), point(80, 80), point(80), point(0), point(0, -100)}, 420));
+    assert(close(feed(n, 1, point(0)).traveled, 0));
+    assert(feed(n, 2, point(0, -5)).traveled < 10);
+    // The angle crosses true north and the road crosses the longitude seam.
+    assert(n.bind({point(2), point(0, 30), point(2, 60)}, 60));
+    assert(feed(n, 1, point(2), 10, 358).bearing > 350);
+    auto north = feed(n, 4, point(0, 31), 10, 2);
+    assert(north.bearing < 10 || north.bearing > 350);
+    // At first acquisition choose the earliest traversal of overlapping geometry.
+    for (int x = 1; x < 100; ++x) {
+        assert(n.bind({point(0), point(100), point(0)}, 200));
+        assert(close(feed(n, 1, point(x)).traveled, x));
+    }
+    assert(n.bind({{0, 179.999}, {0, -179.999}}, 220));
+    auto seam = feed(n, 1, {0, 180});
+    assert(close(seam.percent, 50) && seam.camera.lon < -179);
+}
+
+void hysteresis() {
+    Navigator n;
+    assert(n.bind({point(0), point(500)}, 500));
+    auto start = feed(n, 1, point(20));
+    assert(!feed(n, 2, point(20, 48)).offRoute);
+    assert(feed(n, 3, point(20)).snapped);
+    assert(!feed(n, 4, point(20, 50)).offRoute);
+    assert(!feed(n, 5, point(25, 50)).offRoute);
+    auto far = feed(n, 6, point(30, 50));
+    assert(far.offRoute && !far.snapped && close(far.traveled, start.traveled));
+    assert(close(far.position.lat * degree, 50));
+    auto near = feed(n, 7, point(35));
+    assert(near.offRoute && !near.snapped);
+    auto back = feed(n, 8, point(40));
+    assert(!back.offRoute && back.snapped && close(back.traveled, 40));
+    assert(n.bind({point(0), point(500)}, 500));
+    auto outside = feed(n, 1, point(300, 60));
+    assert(!outside.snapped && close(outside.traveled, 0));
+    assert(close(feed(n, 2, point(300)).traveled, 300));
+    // A burst of fast samples must not count as a sustained deviation.
+    for (int i = 1; i <= 10; ++i) {
+        const int64_t tick = 3 * second + i * second / 20;
+        const auto frame = n.update({point(300, 50), 5, 0, 0, tick}, tick);
+        assert(frame && !frame->snapped && !frame->offRoute);
+    }
+    assert(feed(n, 5, point(300, 50)).offRoute);
+    assert(feed(n, 6, point(300)).offRoute);
+    assert(!feed(n, 7, point(300)).offRoute);
+
+}
+
+void benchmark() {
+    Navigator n;
+    std::vector<Point> road;
+    for (int i = 0; i < 50000; ++i) road.push_back(point(i * 5));
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    assert(n.bind(road, 249995));
+    const auto indexed = Clock::now();
+    double last = 0;
+    for (int i = 1; i <= 20000; ++i) {
+        auto f = feed(n, i, point(i * 10, (i % 5) - 2));
+        assert(f.snapped && f.traveled > last);
+        last = f.traveled;
+    }
+    auto elapsed = [](auto t) { return std::chrono::duration<double, std::milli>(t).count(); };
+    std::cout << "synthetic points=50000 fixes=20000 bind_ms=" << elapsed(indexed - start)
+              << " update_total_ms=" << elapsed(Clock::now() - indexed) << '\n';
+}
+} // namespace
+
+int main(int argc, char**) {
+    graph();
+    validation();
+    progress();
+    crossings();
+    hysteresis();
+    if (argc > 1) benchmark();
+    std::cout << "Road navigation contracts passed\n";
+}
