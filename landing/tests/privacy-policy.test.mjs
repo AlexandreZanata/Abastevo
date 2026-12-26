@@ -92,11 +92,18 @@ test('the published legal documents carry one day',()=>{
 test('the policy tells which marks of a sent photo stay',()=>{
  const repo=new URL('../../',import.meta.url);
  const code=name=>fs.readFileSync(new URL(name,repo),'utf8');
- // The retention job deletes only the row with the numeric digest. The upload session and the output registry keep the SHA-256.
- const evidence=code('backend/db/queries/evidence/evidence.sql');
- assert.match(evidence,/DELETE FROM evidence_objects/);
- assert.doesNotMatch(evidence,/DELETE FROM evidence_(?:sessions|final_outputs)/,'with a deletion the policy must give its period');
- for(const [route,sentence] of [['privacidade','código calculado a partir do arquivo (hash), por 12 meses a partir do primeiro envio, inclusive depois da exclusão da conta'],['en/privacy','code calculated from the file (hash), for 12 months from the first time it was sent, even after the account is deleted'],['es/privacidad','código calculado a partir del archivo (hash), durante 12 meses desde el primer envío, incluso después de eliminar la cuenta']]) assert.ok(main(read(route)).includes(sentence),route);
+ // Two rows end: the one with the numeric digest and the record that refuses the same file again. The upload record stays and
+ // loses the SHA-256 after the same months. The pages and the inventory give the months of the code.
+ const queries='backend/db/queries/evidence/';
+ const sql=fs.readdirSync(new URL(queries,repo)).filter(name=>name.endsWith('.sql')).map(name=>code(queries+name)).join('\n');
+ const deleted=[...sql.matchAll(/DELETE\s+FROM\s+(\w+)/gi)].map(([,table])=>table).sort();
+ assert.deepEqual(deleted,['evidence_final_outputs','evidence_objects'],'with another deletion the policy must give its period');
+ assert.match(sql,/-- name: ClearPhotoClaims :one[\s\S]*?UPDATE evidence_sessions s SET claimed_sha256 = ''/);
+ const worker=code('backend/cmd/worker/main.go');
+ for(const job of ['PurgePhotoRegistry','ClearPhotoClaims']) assert.ok(worker.includes(`evidenceStore.${job})`),`${job} runs every day`);
+ const months=code('backend/internal/modules/evidence/application/photo_registry.go').match(/PhotoRegistryMonths = (\d+)/)[1];
+ assert.ok(code('docs/security/privacy-notice.md').includes(`| ${months} months after the first submission, in the output registry (and so the refusal) and in the upload record |`),'the inventory gives the months of the code');
+ for(const [route,sentence] of [['privacidade',`código calculado a partir do arquivo (hash), por ${months} meses a partir do primeiro envio, inclusive depois da exclusão da conta`],['en/privacy',`code calculated from the file (hash), for ${months} months from the first time it was sent, even after the account is deleted`],['es/privacidad',`código calculado a partir del archivo (hash), durante ${months} meses desde el primer envío, incluso después de eliminar la cuenta`]]) assert.ok(main(read(route)).includes(sentence),route);
  // What a coins visit keeps for the life of the account.
  const forget=code('backend/db/queries/coins/coins.sql').match(/-- name: ForgetVisits[\s\S]*?SET ([\s\S]*?)\nWHERE/)[1];
  assert.deepEqual([...forget.matchAll(/(\w+) = NULL/g)].map(([,column])=>column).sort(),['capture_id','station_id']);

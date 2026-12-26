@@ -11,7 +11,7 @@ periods.
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
 | `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
-| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo after the closing), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
+| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo after the closing), records of repeated photos and the photo code in upload records (12 mo after the first submission), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
 | `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
 
@@ -158,12 +158,25 @@ counts, timestamps and failure flags without account or address identifiers.
   of a stopped process after 1 day (30 days for the last one of a server, so that
   its silence is seen), and the daily spending per AI provider after
   400 days. None of these rows holds an address, an account or a text.
-- Repeated photo (`evidence_final_outputs`): the registry keeps the SHA-256 of
-  each valid photo and the session that sent it first. The same bytes from another
-  session are refused while that record exists (B-BR-C03): after the 24 h of the
-  first copy, after the 90 d of the perceptual hash and after an account erasure.
-  No job deletes the record, so today the refusal has no end. Without the record
-  the bytes are accepted as a new photo.
+- Repeated photos (`photo-registry`): `evidence_final_outputs` keeps the SHA-256
+  of each valid photo and the session that sent it first. The same bytes from
+  another session are refused while that record exists (B-BR-C03): after the 24 h
+  of the first copy, after the 90 d of the perceptual hash and after an account
+  erasure. The daily job removes the record 12 calendar months, in UTC, after the
+  first submission (`created_at`, which no retry moves), and from then on the same
+  bytes are a new photo. Only a record in state `PURGED` with its deletion date
+  leaves, and only after its row in `evidence_objects`: the 90-day purge and the
+  review of a coins visit read both. A record whose bytes are being verified at
+  that moment waits for the next day. Coins visits, their ledger and the panel
+  answer the same without the record. 500 per batch and at most 100 batches a
+  day.
+- Code in the upload record (`photo-claims`): `evidence_sessions` keeps the
+  SHA-256 that its own upload is checked against. It is cleared, and the row
+  stays, with the registry record of the same bytes or 12 calendar months after
+  the upload was reserved, whichever comes first. A repeated or refused photo has
+  no record of its own, so the second limit covers it. An upload still open or
+  being verified keeps its code until it ends. A replay of a request whose code
+  left is refused as a conflict.
 - Moderation closed cases: only `RESOLVED`/`REJECTED`, 12 months after the
   closing, whatever the date of the opening. A closed case takes no further
   action, so the instant of its last action is the closing; a closed case
