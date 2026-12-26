@@ -3,15 +3,18 @@ package com.anpfuel.app.ui.map
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.maps.engine.MapOverlayMarker
 import com.anpfuel.maps.engine.MapStationLocationQuality
@@ -90,12 +93,22 @@ class MapAssistantInstrumentedTest {
         assertEquals(listOf(AssistantTarget.CHATGPT to reviewed), transfers)
         assertTrue(copies.isEmpty())
         tap("assistant-copy")
-        compose.onNodeWithTag("assistant-reply").performScrollTo().performTextReplacement("geo:0,0")
+        fun enterAndSearch(text: String) {
+            val input = compose.onNodeWithTag("assistant-reply")
+            input.performScrollTo().performTextReplacement(text)
+            assertEquals(text, input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            // Request the field change first and synchronize with the UI before
+            // tapping the moving sheet. Check both feedback states independently.
+            compose.waitForIdle()
+            compose.onNodeWithTag("assistant-lookup").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        enterAndSearch("geo:0,0")
         assertEquals(listOf(anonymous), copies)
-        tap("assistant-lookup")
+        val rejected = compose.onNodeWithText(compose.activity.getString(R.string.map_assistant_invalid))
+        rejected.assertExists()
         compose.onNodeWithTag("assistant-match-0").assertDoesNotExist()
-        compose.onNodeWithTag("assistant-reply").performTextReplacement("ABAST: Posto Aurora")
-        tap("assistant-lookup")
+        enterAndSearch("ABAST: Posto Aurora")
+        rejected.assertDoesNotExist()
         compose.onNodeWithTag("assistant-match-0").assertExists()
         assertTrue(selections.isEmpty())
         tap("assistant-match-0")
