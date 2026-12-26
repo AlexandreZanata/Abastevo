@@ -33,7 +33,7 @@ M08: Strong compression of stored photos is a switch, `ANPFUEL_PHOTO_STRONG_COMP
 - It never touches the bytes a phone sent (`q/`, help report parts), recordings, small copies, documents, exports or files stored before. Switching it off does not bring detail back.
 - API and worker need the same value, on both servers. The sizes and qualities are constants of the code: the digest of a stored driver photo also recognizes a photo removed by moderation ([B-BR-DRIVER-PHOTO-03](../product/community/public-drivers.md)). A release from before this rule compares only the sanitized bytes: after a rollback to one, a driver photo that was removed while the switch was on can be published again.
 
-Measured with synthetic pictures through the whole chain (encoder of the phone, sanitized copy, strong compression). `compact_measure_test.go` says how to repeat it and leaves samples to judge by eye. The height is the smallest from which a program that knows the place of each digit reads at least 99 of 100, on every kind of board or page, so a person needs larger ones:
+Measured with synthetic pictures through the whole chain (first JPEG at the qualities of the app, sanitized copy, strong compression). The Go encoder stands in for the one of the phone. `compact_measure_test.go` says how to repeat it and leaves samples to judge by eye. The height is the smallest from which a program that knows the place of each digit reads at least 99 of 100, on every kind of board or page, so a person needs larger ones:
 
 | Picture | Setting | KiB | Digits read from |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Measured with synthetic pictures through the whole chain (encoder of the phone, 
 | | 2048 px, quality 10 | 36 | 12 px |
 | | 1600 px, quality 20 | 27 | 12 px |
 
-A drawn face of 512 px goes from 38 KiB to 7.7 KiB at quality 20, 6.7 at 15 and 5.9 at 10, with a block similarity of 0.90, 0.88 and 0.87 (0.95 as sent). Below 20 the skin and the background show patches of colour. No real photo was measured, and digits on real boards can be harder to read.
+A drawn face of 512 px goes from 38 KiB to 8.8 KiB at quality 30, 7.7 at 20, 6.7 at 15 and 5.9 at 10, with a block similarity of 0.91, 0.90, 0.88 and 0.87 (0.95 as sent). The similarity does not show the loss of colour: at 20 the darkest skin already has red and green patches, at 10 every skin has them, and at 30 none is visible. No real photo was measured, and digits on real boards can be harder to read.
 
 WebP and AVIF are not used. The Go standard library encodes neither, so they need a new dependency with its security and licence review, and the sanitizing code, the API and the apps handle these stored copies only as JPEG.
 

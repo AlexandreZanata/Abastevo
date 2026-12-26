@@ -15,9 +15,10 @@ import (
 )
 
 // The numbers of B-BR-M08 come from this measurement. It draws synthetic
-// pictures, takes them through the real chain (the encoder of the phone, the
-// sanitized copy, Compact) and lets a program read every digit: it compares what
-// is left with the ten digits drawn in the same place and takes the most alike.
+// pictures, takes them through the real chain (a first JPEG at the qualities of
+// the app, the sanitized copy, Compact) and lets a program read every digit: it
+// compares what is left with the ten digits drawn in the same place and takes the
+// most alike. The first JPEG comes from the Go encoder, not from the phone's.
 // The result is the smallest height from which the digits are still read, a best
 // case that a person does not reach, so compare the rows with the first one.
 //
