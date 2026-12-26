@@ -112,7 +112,9 @@ installed apps find no new week: follow [When it fires](#when-it-fires) at once.
 
 These jobs end dead in the same way ([rules](../backend/anp-ingestion.md#fuel-quality-archives)).
 The published data stays in every case, and nobody can accept a refusal by hand:
-it waits for a corrected file or a release.
+it waits for a corrected file or a release. A release that learned the form reads
+the refused file once more by itself, when discovery comes to it again: the next day
+for the workbook, and after the other files of the page for the archives and the fines.
 
 | Job | `last_error` | What to do |
 |-----|--------------|------------|

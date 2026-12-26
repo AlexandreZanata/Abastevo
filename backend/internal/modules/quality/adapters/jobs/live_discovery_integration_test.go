@@ -323,6 +323,72 @@ func importQueued(t *testing.T, pool *pgxpool.Pool) {
 	}
 }
 
+// B-BR-QUALITY-01: a dead import keeps its key for ever, so without a new key a
+// file that was refused would stay out also after the release that can read it. A
+// newer reader reads it once more, and only once.
+func TestANewReaderReadsRefusedFilesOnceMore(t *testing.T) {
+	file := strings.Repeat("7", 64)
+	month := member(monthly202603, "2026-03", "7")
+	fine := native.FineRef{URL: "https://www.gov.br" + native.FineResourcePrefix + "multas-aplicadas-2026.csv", Period: "2026"}
+	type enqueue func(context.Context, ImportPayload, string) (platformjobs.EnqueueResult, error)
+	for _, tc := range []struct {
+		kind, before string // The key as the release before this rule wrote it.
+		discovery    func(*pgxpool.Pool, enqueue) platformjobs.Handler
+	}{
+		{"quality-import", "pmqc\x1fpmqc-assay-v1\x1f2026-03\x1f" + file + "\x1f" + month.Member, func(p *pgxpool.Pool, queue enqueue) platformjobs.Handler {
+			d := liveDiscovery(p, []native.ArchiveRef{{URL: monthly202603, Year: "2026", Month: "03"}},
+				func(native.ArchiveRef) []application.InventoryEntry { return []application.InventoryEntry{month} }, nil)
+			d.Enqueue = queue
+			return d
+		}},
+		{NativeFineImportKind, "sanctions\x1fsanction-v1\x1f2026\x1f" + file, func(p *pgxpool.Pool, queue enqueue) platformjobs.Handler {
+			return FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: listFines(&[]native.FineRef{fine}), Enqueue: queue,
+				Inspect: func(context.Context, native.FineRef) (application.InventoryEntry, error) {
+					return application.InventoryEntry{URL: fine.URL, Label: fine.Period, SHA256: file, Bytes: 100}, nil
+				}}
+		}},
+		{EnforcementImportKind, "enforcement\x1fenforcement-v1\x1f" + application.EnforcementSourceEdition + "\x1f" + file, func(p *pgxpool.Pool, queue enqueue) platformjobs.Handler {
+			return EnforcementDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: func(context.Context) error { return nil }, Enqueue: queue,
+				Inspect: func(context.Context) (application.InventoryEntry, error) {
+					return application.InventoryEntry{URL: native.EnforcementResourceURL, Label: application.EnforcementSourceEdition, SHA256: file, Bytes: 100}, nil
+				}}
+		}},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			p := freshJobsDB(t)
+			ctx := t.Context()
+			queue := func(ctx context.Context, payload ImportPayload, key string) (platformjobs.EnqueueResult, error) {
+				raw, e := json.Marshal(payload)
+				if e != nil {
+					return platformjobs.EnqueueResult{}, e
+				}
+				return platformjobs.Enqueue(ctx, p, tc.kind, raw, key, 3, time.Time{})
+			}
+			discover := func(want string) {
+				t.Helper()
+				if _, e := p.Exec(ctx, "UPDATE job_queue SET status = 'dead', attempts = 3 WHERE kind = $1", tc.kind); e != nil {
+					t.Fatal(e)
+				}
+				d := tc.discovery(p, queue)
+				for range 2 {
+					if e := d.Handle(ctx, platformjobs.Job{}); e != nil {
+						t.Fatal(e)
+					}
+				}
+				var got string
+				if e := p.QueryRow(ctx, "SELECT string_agg(status, ',' ORDER BY status) FROM job_queue WHERE kind = $1", tc.kind).Scan(&got); e != nil || got != want {
+					t.Fatalf("import jobs %q, want %q: %v", got, want, e)
+				}
+			}
+			if _, e := queue(ctx, ImportPayload{Version: 1}, tc.before); e != nil {
+				t.Fatal(e)
+			}
+			discover("dead,queued")
+			discover("dead,dead") // The same reader refused it: no new budget.
+		})
+	}
+}
+
 func seedMemberEdition(t *testing.T, pool *pgxpool.Pool, label, archive, hash, member string) {
 	t.Helper()
 	in := application.Input{

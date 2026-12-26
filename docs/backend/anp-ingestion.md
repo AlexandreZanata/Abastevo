@@ -46,6 +46,7 @@ The quality programme (PMQC) publishes one ZIP for each year or month, with one 
 - **B-BR-PMQC-02 (documents).** A PDF, text or word processor file inside the archive is counted and left alone; the log says how many (`quality.archive-documents`). Any other unknown member refuses the archive, because it may be data under a new name.
 - **B-BR-PMQC-03 (bad archive).** An archive that cannot be downloaded or read fails the job with its name and the reason, and holds no other one back: the same run plans the next readable archive, after at most three downloads. Each attempt of the job asks for the bad one again. The last attempt leaves it behind, so the job ends dead and the next day goes on from there; the walk comes back to it after the whole page.
 - **B-BR-PMQC-04 (one preference).** A month that has its own file on the page belongs to that file. The annual archive only fills such a month while nothing of it is recorded, so a new version of the year never replaces it. A month without its own file follows the annual archive.
+- **B-BR-QUALITY-01 (reading again).** It holds for the fines and the enforcement workbook too. A file that is published is never queued again. One that was refused is read once more by a newer reader, when discovery comes to it again: every release that accepts a form refused before raises `readerVersion`, because a job that ended dead is never queued a second time under the same key.
 
 ## Fines
 

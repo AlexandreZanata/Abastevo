@@ -183,6 +183,13 @@ func uniqueRefs(refs []native.ArchiveRef) ([]native.ArchiveRef, error) {
 	return out, nil
 }
 
+// readerVersion counts the forms that the readers of the three sources learned.
+// Raise it with every change that accepts a file refused before: discovery then
+// queues the refused files once more, because a dead import keeps its key for ever
+// and the same bytes would never be read again (B-BR-QUALITY-01). A published file
+// is not queued again, whatever this number is.
+const readerVersion = "reader-2"
+
 func discoveryDedupe(source, stream, label string, entry application.InventoryEntry) string {
-	return strings.Join([]string{source, stream, label, application.ResourceIdentity(entry.SHA256, entry.Member)}, "\x1f")
+	return strings.Join([]string{source, stream, label, application.ResourceIdentity(entry.SHA256, entry.Member), readerVersion}, "\x1f")
 }
