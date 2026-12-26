@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -124,6 +125,25 @@ func TestReactivationReadsTheNewestWord(t *testing.T) {
 	}
 	r.stage("day-5", "ATIVA")
 	r.putBack("")
+}
+
+// Two rows of one edition on the same station: the refresh delists it, so the
+// operator reads the word that refuses. The ids of the rows are random, so one
+// edition alone could give that answer by chance.
+func TestReactivationReadsTheRefusalOfAnEditionWithBothWords(t *testing.T) {
+	r := newStatusRegistry(t)
+	for i := range 8 {
+		edition, row := fmt.Sprintf("day-%d", i), fmt.Sprintf("%s;POSTO SINTETICO %d LTDA;3550308;SP;", statusCNPJ, i)
+		csv := "CNPJ;RAZAO_SOCIAL;COD_IBGE;UF;SITUACAO\n" + row + "CANCELADA\n" + row + "ATIVA\n"
+		if report, err := registry.StageCSV(t.Context(), r.store, edition, strings.NewReader(csv), registry.Limits{MaxBytes: 1 << 20, MaxRows: 10, BatchSize: 10}); err != nil || report.Accepted != 2 {
+			t.Fatalf("stage: %+v, %v", report, err)
+		}
+		r.reconcile(edition)
+		if got, err := r.reactivate(r.request("")); !errors.Is(err, application.ErrRegistryRefuses) || got.Registry.Says != "revoked" {
+			t.Fatalf("%+v, %v", got, err)
+		}
+		r.putBack("revoked")
+	}
 }
 
 // act stages one act of the official gazette on the station.
