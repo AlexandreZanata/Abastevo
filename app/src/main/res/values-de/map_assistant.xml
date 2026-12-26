@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_assistant_title">KI fragen</string>
+    <string name="map_assistant_ask">Frage</string>
+    <string name="map_assistant_find">Auf Karte finden</string>
+    <string name="map_assistant_open">Jetzt geöffnet</string>
+    <string name="map_assistant_break">Rast</string>
+    <string name="map_assistant_city">Kartenort einmal mitgeben · %1$s</string>
+    <string name="map_assistant_gas">Empfiehl eine Tankstelle.</string>
+    <string name="map_assistant_ev">Empfiehl eine Ladestation für Elektroautos.</string>
+    <string name="map_assistant_when">Prüfe, ob sie jetzt geöffnet ist.</string>
+    <string name="map_assistant_amenities">Suche einen Ort mit Toiletten und einem Laden.</string>
+    <string name="map_assistant_location">Ort: %1$s, Brasilien.</string>
+    <string name="map_assistant_no_location">Frag mich zuerst nach dem Ort.</string>
+    <string name="map_assistant_format">Nutze verlässliche Quellen. Antworte mit genau einer Zeile im Format ABAST: Ortsname</string>
+    <string name="map_assistant_preview">Nachrichtenvorschau</string>
+    <string name="map_assistant_privacy">Nur dieser Text wird geteilt. Die Ziel-App kann ihn speichern. Andere Apps können kopierten Text lesen.</string>
+    <string name="map_assistant_other">Andere App</string>
+    <string name="map_assistant_share">Teilen</string>
+    <string name="map_assistant_copy">Kopieren</string>
+    <string name="map_assistant_failed">Die App konnte die Nachricht nicht öffnen. Wähle eine andere oder kopiere den Text.</string>
+    <string name="map_assistant_copied">Kopiert</string>
+    <string name="map_assistant_copy_failed">Kopieren fehlgeschlagen. Versuche es mit Teilen.</string>
+    <string name="map_assistant_reply">Füge die ABAST-Zeile ein oder gib einen Namen ein. Prüfe die Adresse vor der Routenplanung. KI kann sich irren.</string>
+    <string name="map_assistant_name">Name des Standorts</string>
+    <string name="map_assistant_lookup">Geladene Kartenpunkte durchsuchen</string>
+    <string name="map_assistant_invalid">Nur Name oder ABAST: Name in einer Zeile mit bis zu 80 Zeichen. Keine Links oder Koordinaten.</string>
+    <string name="map_assistant_empty">Kein Treffer. Prüfe Namen, Filter oder Kartenausschnitt.</string>
+    <string name="map_assistant_show">Auf Karte zeigen</string>
+    <string name="map_assistant_chatgpt">ChatGPT</string>
+    <string name="map_assistant_gemini">Gemini</string>
+    <string name="map_assistant_claude">Claude</string>
+</resources>

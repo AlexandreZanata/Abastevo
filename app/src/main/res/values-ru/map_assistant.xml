@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_assistant_title">Спросить ИИ</string>
+    <string name="map_assistant_ask">Вопрос</string>
+    <string name="map_assistant_find">Найти на карте</string>
+    <string name="map_assistant_open">Открыто сейчас</string>
+    <string name="map_assistant_break">Остановка для отдыха</string>
+    <string name="map_assistant_city">Указать город на карте один раз · %1$s</string>
+    <string name="map_assistant_gas">Предложи одну АЗС.</string>
+    <string name="map_assistant_ev">Предложи одну зарядную станцию для электромобилей.</string>
+    <string name="map_assistant_when">Проверь, работает ли она сейчас.</string>
+    <string name="map_assistant_amenities">Найди место с туалетом и магазином.</string>
+    <string name="map_assistant_location">Город: %1$s, Бразилия.</string>
+    <string name="map_assistant_no_location">Сначала спроси меня о городе.</string>
+    <string name="map_assistant_format">Используй надёжные источники. Ответь одной строкой в формате ABAST: название места</string>
+    <string name="map_assistant_preview">Предпросмотр сообщения</string>
+    <string name="map_assistant_privacy">Отправляется только этот текст. Приложение может его сохранить. Другие приложения могут прочитать скопированный текст.</string>
+    <string name="map_assistant_other">Другое приложение</string>
+    <string name="map_assistant_share">Поделиться</string>
+    <string name="map_assistant_copy">Копировать</string>
+    <string name="map_assistant_failed">Приложение не открыло сообщение. Выберите другое или скопируйте текст.</string>
+    <string name="map_assistant_copied">Скопировано</string>
+    <string name="map_assistant_copy_failed">Не удалось скопировать. Попробуйте поделиться.</string>
+    <string name="map_assistant_reply">Вставьте строку ABAST или введите название. Проверьте адрес до построения маршрута. ИИ может ошибаться.</string>
+    <string name="map_assistant_name">Название места</string>
+    <string name="map_assistant_lookup">Искать среди точек на карте</string>
+    <string name="map_assistant_invalid">Укажите название или ABAST: название в одной строке до 80 символов. Без ссылок и координат.</string>
+    <string name="map_assistant_empty">Совпадений нет. Проверьте название, фильтры или область карты.</string>
+    <string name="map_assistant_show">На карту</string>
+    <string name="map_assistant_chatgpt">ChatGPT</string>
+    <string name="map_assistant_gemini">Gemini</string>
+    <string name="map_assistant_claude">Claude</string>
+</resources>

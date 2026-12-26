@@ -545,6 +545,9 @@ fun MapScreen(
                     onOpenCity = { onOpenCity?.invoke() ?: run { showFilters = true } },
                     onSelectSource = viewModel::selectSource,
                     searchQuery = searchText,
+                    assistantAction = if (discovery != null && discUi != null) {
+                        { MapAssistantAction(discovery = discovery, ui = discUi) }
+                    } else null,
                     onSearchQueryChanged = { value ->
                         searchText = value
                         val submitted = discovery?.ui?.value?.searchQuery.orEmpty()
