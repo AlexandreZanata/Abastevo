@@ -172,9 +172,11 @@ func TestCityHistoryUsesImportedWeeksUnderExistingFuelRoute(t *testing.T) {
 		if strings.Contains(pages["precos/gasolina-comum/mt/index.html"], "Preços por mês") {
 			t.Error("leaked city history into state page")
 		}
-		if _, err := Verify(out, VerifyOptions{SiteURL: seoSite}); err != nil {
+		report, err := Verify(out, VerifyOptions{SiteURL: seoSite})
+		if err != nil {
 			t.Fatal(err)
 		}
+		t.Logf("weeks=%d, pages=%d, portal bytes=%d, city fuel bytes=%d", n, report.Pages, report.Bytes, len(pages[city]))
 		if _, err := VerifyLinkGraph(out, LinkGraphOptions{SiteURL: seoSite}); err != nil {
 			t.Fatal(err)
 		}
