@@ -1,0 +1,20 @@
+<resources>
+    <string name="discount_open">Comparar mis descuentos</string>
+    <string name="discount_help">Solo precios ANP cargados. Confirma en el surtidor. Los descuentos se guardan en este dispositivo. Indica el desvío de cada estación para ordenarlas.</string>
+    <string name="discount_payment">Forma de pago</string>
+    <string name="discount_here">Esta estación</string>
+    <string name="discount_brand">Marca %1$s</string>
+    <string name="discount_flat">Centavos por litro</string>
+    <string name="discount_percent">Porcentaje</string>
+    <string name="discount_expiry">Válido hasta (AAAA-MM-DD)</string>
+    <string name="discount_add">Guardar descuento</string>
+    <string name="discount_remove">Eliminar %1$s · %2$s · %3$s</string>
+    <string name="discount_price">Con tu descuento · %1$s</string>
+    <string name="discount_net">Tras el desvío · %1$s</string>
+    <string name="discount_edit">Descuentos y desvío</string>
+    <string name="discount_invalid">Revisa el valor y la fecha</string>
+    <string name="discount_apply">Usar esta distancia</string>
+    <string name="discount_agreement">Convenio</string>
+    <string name="discount_bad_distance">Introduce una distancia válida o borra el campo</string>
+    <string name="discount_distance">Distancia extra · %1$s km</string>
+</resources>

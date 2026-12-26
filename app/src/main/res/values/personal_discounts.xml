@@ -1,0 +1,20 @@
+<resources>
+    <string name="discount_open">Compare my discounts</string>
+    <string name="discount_help">Only loaded ANP prices. Confirm at the pump. Discounts stay on this device. Enter a detour for each station you want to rank.</string>
+    <string name="discount_payment">Payment method</string>
+    <string name="discount_here">This station</string>
+    <string name="discount_brand">Brand %1$s</string>
+    <string name="discount_flat">Centavos per litre</string>
+    <string name="discount_percent">Percentage</string>
+    <string name="discount_expiry">Valid until (YYYY-MM-DD)</string>
+    <string name="discount_add">Save discount</string>
+    <string name="discount_remove">Remove %1$s · %2$s · %3$s</string>
+    <string name="discount_price">With your discount · %1$s</string>
+    <string name="discount_net">After detour · %1$s</string>
+    <string name="discount_edit">Discounts and detour</string>
+    <string name="discount_invalid">Check amount and expiry</string>
+    <string name="discount_apply">Use this distance</string>
+    <string name="discount_agreement">Partner agreement</string>
+    <string name="discount_bad_distance">Enter a valid distance or clear it</string>
+    <string name="discount_distance">Extra distance · %1$s km</string>
+</resources>

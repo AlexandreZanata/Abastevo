@@ -1,0 +1,20 @@
+<resources>
+    <string name="discount_open">Сравнить мои скидки</string>
+    <string name="discount_help">Только загруженные цены ANP. Проверьте на АЗС. Скидки хранятся на этом устройстве. Для сравнения укажите объезд до каждой АЗС.</string>
+    <string name="discount_payment">Способ оплаты</string>
+    <string name="discount_here">Эта АЗС</string>
+    <string name="discount_brand">Сеть %1$s</string>
+    <string name="discount_flat">Сентаво за литр</string>
+    <string name="discount_percent">Процент</string>
+    <string name="discount_expiry">Действует до (ГГГГ-ММ-ДД)</string>
+    <string name="discount_add">Сохранить скидку</string>
+    <string name="discount_remove">Удалить %1$s · %2$s · %3$s</string>
+    <string name="discount_price">С вашей скидкой · %1$s</string>
+    <string name="discount_net">С учётом объезда · %1$s</string>
+    <string name="discount_edit">Скидки и объезд</string>
+    <string name="discount_invalid">Проверьте сумму и срок</string>
+    <string name="discount_apply">Применить расстояние</string>
+    <string name="discount_agreement">Партнёрское соглашение</string>
+    <string name="discount_bad_distance">Введите расстояние или очистите поле</string>
+    <string name="discount_distance">Лишний путь · %1$s км</string>
+</resources>

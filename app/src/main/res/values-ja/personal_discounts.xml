@@ -1,0 +1,20 @@
+<resources>
+    <string name="discount_open">自分の割引を比較</string>
+    <string name="discount_help">読み込み済みのANP価格のみです。給油前にご確認ください。割引はこの端末に保存されます。比較する各店の迂回距離を入力してください。</string>
+    <string name="discount_payment">支払方法</string>
+    <string name="discount_here">この店舗</string>
+    <string name="discount_brand">ブランド %1$s</string>
+    <string name="discount_flat">1 L 当たりのセンターボ</string>
+    <string name="discount_percent">割引率</string>
+    <string name="discount_expiry">有効期限（年4桁-月2桁-日2桁）</string>
+    <string name="discount_add">割引を保存</string>
+    <string name="discount_remove">削除 %1$s · %2$s · %3$s</string>
+    <string name="discount_price">割引適用後 · %1$s</string>
+    <string name="discount_net">迂回費差引後 · %1$s</string>
+    <string name="discount_edit">割引と迂回</string>
+    <string name="discount_invalid">金額と有効期限をご確認ください</string>
+    <string name="discount_apply">この距離を使う</string>
+    <string name="discount_agreement">提携契約</string>
+    <string name="discount_bad_distance">有効な距離を入力するか空欄にしてください</string>
+    <string name="discount_distance">迂回距離 · %1$s km</string>
+</resources>

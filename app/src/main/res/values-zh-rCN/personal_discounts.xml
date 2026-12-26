@@ -1,0 +1,20 @@
+<resources>
+    <string name="discount_open">比较我的优惠</string>
+    <string name="discount_help">仅比较已加载的 ANP 价格。请在加油前确认。优惠保存在本机。请输入各站绕行距离以进行排序。</string>
+    <string name="discount_payment">支付方式</string>
+    <string name="discount_here">此加油站</string>
+    <string name="discount_brand">品牌 %1$s</string>
+    <string name="discount_flat">分/升</string>
+    <string name="discount_percent">百分比</string>
+    <string name="discount_expiry">有效期至（年-月-日）</string>
+    <string name="discount_add">保存优惠</string>
+    <string name="discount_remove">删除 %1$s · %2$s · %3$s</string>
+    <string name="discount_price">优惠价 · %1$s</string>
+    <string name="discount_net">扣除绕行成本后 · %1$s</string>
+    <string name="discount_edit">优惠与绕行</string>
+    <string name="discount_invalid">请检查金额和有效期</string>
+    <string name="discount_apply">使用此距离</string>
+    <string name="discount_agreement">合作协议</string>
+    <string name="discount_bad_distance">请输入有效距离或清空此项</string>
+    <string name="discount_distance">绕行距离 · %1$s km</string>
+</resources>
