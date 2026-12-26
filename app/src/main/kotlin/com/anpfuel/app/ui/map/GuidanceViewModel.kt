@@ -25,7 +25,7 @@ class GuidanceViewModel @Inject constructor(
         return try {
             sessions.load()?.accountId ?: "anonymous"
         } catch (_: Exception) {
-            "anonymous"
+            ""
         }
     }
 
@@ -43,12 +43,15 @@ class GuidanceViewModel @Inject constructor(
         GuidanceServiceState.update { it.copy(resumeAvailable = mutableResume.value != null) }
     }
 
-    fun start(request: NativeRouteRequest): Boolean {
+    fun start(request: NativeRouteRequest): Boolean = startFor(currentOwner(), request)
+
+    private fun startFor(owner: String, request: NativeRouteRequest): Boolean {
+        if (!guidanceOwnerReady(owner, currentOwner())) return false
         if (GuidanceServiceState.current().let { it.active || it.starting }) return false
         return try {
             request.validate()
             GuidanceServiceState.update { GuidanceUiState(starting = true, destinationLabel = request.points.last().label) }
-            val intent = GuidanceService.startIntent(appContext, currentOwner(), request)
+            val intent = GuidanceService.startIntent(appContext, owner, request)
             ContextCompat.startForegroundService(appContext, intent)
             refreshResume()
             true
@@ -64,8 +67,7 @@ class GuidanceViewModel @Inject constructor(
 
     fun resumeSaved(): Boolean {
         val saved = mutableResume.value ?: return false
-        if (saved.owner != currentOwner()) return false
-        return start(saved.request)
+        return startFor(saved.owner, saved.request)
     }
 
     fun setVoiceMuted(muted: Boolean) {

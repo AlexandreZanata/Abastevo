@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var enterpriseFence: com.anpfuel.application.enterprise.EnterpriseSessionFence
     @Inject lateinit var storeRecovery: com.anpfuel.application.usecase.premium.RecoverStorePurchasesUseCase
     @Inject lateinit var premiumStatusCache: com.anpfuel.app.ui.premium.PremiumStatusCache
+    @Inject lateinit var crashUpload: dagger.Lazy<com.anpfuel.data.diagnostics.CrashUpload>
 
     override fun onStop() {
         // A rotation recreates the activity without leaving the app; it keeps enterprise handles.
@@ -141,6 +142,7 @@ class MainActivity : ComponentActivity() {
                         // B-BR-TA01: nothing of the app is composed before the
                         // current terms were accepted on this device.
                         TermsGate(onDecline = { finish() }) {
+                            com.anpfuel.app.diagnostics.CrashConsent(navController, crashUpload)
                             AnpAppNavHost(
                                 navController = navController,
                                 darkTheme = darkTheme,

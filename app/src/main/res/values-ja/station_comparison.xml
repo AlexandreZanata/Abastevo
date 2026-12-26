@@ -1,0 +1,17 @@
+<resources>
+    <string name="anp_comparison_compare">市内と比較</string>
+    <string name="anp_comparison_source">出典：ANP</string>
+    <string name="anp_comparison_missing">過去1年間、この燃料のANP調査はありません。</string>
+    <string name="anp_comparison_few">データ不足</string>
+    <string name="anp_comparison_locked">分析にはPremiumが必要です。価格履歴は無料です。</string>
+    <string name="anp_comparison_offline">読み込めません。接続を確認してください。</string>
+    <string name="anp_comparison_low">最低</string>
+    <string name="anp_comparison_high">最高</string>
+    <string name="anp_comparison_mean">市内平均</string>
+    <string name="anp_comparison_station">給油所</string>
+    <string name="anp_comparison_week">調査週の開始日</string>
+    <string name="anp_comparison_weeks">週間</string>
+    <string name="anp_comparison_difference">給油所と市平均の差の平均</string>
+    <string name="anp_comparison_trend">市内の変化</string>
+    <string name="anp_comparison_sample">市内の調査対象数</string>
+</resources>

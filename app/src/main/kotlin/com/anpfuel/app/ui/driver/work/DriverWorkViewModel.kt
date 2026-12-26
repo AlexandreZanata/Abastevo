@@ -16,6 +16,7 @@ import com.anpfuel.data.local.entity.DriverReconciliationEntity
 import com.anpfuel.data.local.entity.DriverPayoutEntity
 import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.local.entity.DriverShiftGapEntity
+import com.anpfuel.data.local.preferences.DriverDayStore
 import com.anpfuel.data.repository.DriverLocalStore
 import com.anpfuel.domain.driver.DriverClock
 import com.anpfuel.domain.driver.DriverDayEarnings
@@ -71,6 +72,8 @@ class DriverWorkViewModel @Inject constructor(
     private val origin = "android"
     private val owner: String get() = sessions.load()?.accountId ?: "local"
 
+    internal var estimateScope = Any()
+        private set
     private var initializedOwner: String? = null
     private var loadedVehicleId: String? = null
     private var loadJob: Job? = null
@@ -80,7 +83,10 @@ class DriverWorkViewModel @Inject constructor(
     fun load(vehicleId: String) {
         val ownerAtStart = owner
         loadJob?.cancel()
-        if (vehicleId != loadedVehicleId || initializedOwner != ownerAtStart) state.value = DriverWorkState()
+        if (vehicleId != loadedVehicleId || initializedOwner != ownerAtStart) {
+            estimateScope = Any()
+            state.value = DriverWorkState()
+        }
         loadedVehicleId = vehicleId
         loadJob = viewModelScope.launch {
             try {
@@ -175,6 +181,12 @@ class DriverWorkViewModel @Inject constructor(
     private fun canRecord(vehicleId: String, account: String): Boolean =
         !state.value.loading && !state.value.shiftBlocked && !state.value.vehicleRemoved &&
             loadedVehicleId == vehicleId && initializedOwner == account && owner == account
+
+    internal fun openEstimate(vehicleId: String): DriverDayStore? {
+        val account = initializedOwner ?: return null
+        if (!canRecord(vehicleId, account)) return null
+        return DriverDayStore(context, account, vehicleId) { canRecord(vehicleId, account) }
+    }
 
     private fun clock(): DriverClock = DriverClock(
         "boot-" + Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),

@@ -43,6 +43,13 @@ data class GuidanceFeed(
     val notifications: List<String> = emptyList(),
     val rerouteRecoverable: Boolean = false,
     val arrived: Boolean = false,
+    val directionAfterTurn: String? = null,
+    val streetAfterTurn: String? = null,
+    val routeRevision: Long = 0,
+    val matchingRoad: Boolean = false,
+    val cameraZoom: Int? = null,
+    val deviation: Boolean = false,
+    val unreliableFix: Boolean = false,
 )
 
 /** Narrow Abastevo-owned surface over the pinned native map core. */

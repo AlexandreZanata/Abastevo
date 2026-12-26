@@ -10,8 +10,12 @@
 # the script never goes back by itself: OLD could miss new writes.
 # docs/operations/two-servers.md explains every step and what to do afterwards.
 set -euo pipefail
-[ $# -ge 2 ] || { sed -n '2,13p' "$0" >&2; exit 2; }
+[[ $# == 2 || ( $# == 3 && ${3:-} == --check ) ]] || { sed -n '2,13p' "$0" >&2; exit 2; }
 OLD=$1 NEW=$2
+[[ -n $OLD && -n $NEW && $OLD != "$NEW" && $OLD != -* && $NEW != -* ]] || {
+  echo "Provide two distinct server names." >&2
+  exit 2
+}
 REPLICA=${REPLICA:-/usr/local/sbin/abastevo-replica}
 # Another settings file of both servers, for a rehearsal on test copies.
 SETTINGS=${SETTINGS:-/etc/abastevo-replica.env}
@@ -47,24 +51,42 @@ back() {
 trap back EXIT
 
 say "check both servers"
-old=$(replica "$OLD" status) new=$(replica "$NEW" status)
+old=$(replica "$OLD" status)
+new=$(replica "$NEW" status)
 [ "$(field .role <<<"$old")" = primary ] || fail "$OLD is not the primary"
 [ "$(field '.role + " " + (.streaming|tostring)' <<<"$new")" = "standby true" ] || fail "$NEW is not a live standby: $new"
 [ "$(field '[.copies[].behind_bytes] | max // 1e12 | . < 1048576' <<<"$old")" = true ] || fail "the standby is late: $old"
+old_identity=$(replica "$OLD" identity)
+new_identity=$(replica "$NEW" identity)
+jq -en --argjson old "$old_identity" --argjson new "$new_identity" '
+  ($old.system_id | test("^[0-9]+$")) and $old.system_id == $new.system_id and
+  ($old.server | test("^[a-z0-9_]+$")) and ($new.server | test("^[a-z0-9_]+$")) and
+  $old.server != $new.server and $old.peer == $new.server and $new.peer == $old.server and
+  $old.receiver == null and $new.receiver == $new.server and
+  ($old.senders | type == "array" and index($new.server) != null)
+' >/dev/null || fail "the databases are not a matching primary and streaming standby"
 # shellcheck disable=SC2016 # evaluated on the server
 image='k get "$API" -o json | jq -c "[.spec.template.spec.containers[].image]"'
-[ "$(on "$OLD" "$image")" = "$(on "$NEW" "$image")" ] || fail "the servers run different releases"
-different=$(LC_ALL=C comm -3 <(replica "$OLD" settings) <(replica "$NEW" settings) | awk '{ print $1 }' | sort -u | tr '\n' ' ')
+old_image=$(on "$OLD" "$image")
+new_image=$(on "$NEW" "$image")
+[[ -n $old_image && $old_image != '[]' && $old_image == "$new_image" ]] || fail "cannot confirm matching releases"
+old_settings=$(replica "$OLD" settings)
+new_settings=$(replica "$NEW" settings)
+[[ -n $old_settings && -n $new_settings ]] || fail "no settings to compare"
+different=$(LC_ALL=C comm -3 <(printf '%s\n' "$old_settings") <(printf '%s\n' "$new_settings") | awk '{ print $1 }' | sort -u | tr '\n' ' ')
 [ -z "$different" ] || fail "not equal on both servers: $different"
 # shellcheck disable=SC2016
 on "$NEW" 'curl -fsS -m 5 "$LOCAL_URL/health/ready"' >/dev/null || fail "the API of $NEW is not ready"
 # shellcheck disable=SC2016
 jobs=$(on "$OLD" 'k get jobs -o json | jq -r "[.items[]|select((.status.active//0)>0)|.metadata.name]|join(\" \")"')
 [ -z "$jobs" ] || fail "jobs are running on $OLD: $jobs"
-[[ "$(replica "$OLD" last-position 2>&1 || true)" == *"state is: in production" ]] || fail "the end position of $OLD cannot be read"
-replica "$NEW" media
+# last-position intentionally exits 1 when the primary is still running.
+position_status=0
+position_check=$(replica "$OLD" last-position 2>&1) || position_status=$?
+[[ $position_status == 1 && $position_check == *"the database state is: in production" ]] || fail "the end position of $OLD cannot be read"
 say "ready: $old"
 [ "${3:-}" = --check ] && exit 0
+replica "$NEW" media
 
 changed=true held_at=$(date +%s)
 say "1 stop schedules and release agents"

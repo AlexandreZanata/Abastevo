@@ -268,15 +268,19 @@ const historyTemplate = `{{define "priceHistory"}}{{template "head" .}}{{templat
     <thead><tr><th scope="col">Comparação</th><th scope="col">Semana</th><th scope="col" class="num">Média</th><th scope="col" class="num">Diferença até a mais recente</th></tr></thead>
     <tbody>{{range .Changes}}<tr><td>{{.Label}}</td><td>{{.Date}}</td><td class="num">{{.Mean}}</td><td class="num">{{.Delta}}</td></tr>{{end}}</tbody>
   </table></div>
-  {{range .Years}}<h2>Preços por mês em {{.Year}}</h2>
+  {{template "historyMonths" .Years}}
+  {{template "modules" .}}
+  <div class="source"><p>{{template "anpPriceSource"}}. Cálculo Abastevo para médias, menores e maiores preços e variações.</p></div>
+  <div class="links"><a href="/precos/">Preços no Brasil</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
+</main>
+{{template "foot" .}}{{end}}
+
+{{define "historyMonths"}}
+  {{range .}}<h2>Preços por mês em {{.Year}}</h2>
   <div class="table-wrap"><table>
     <caption>Cada semana conta no mês em que a pesquisa começa; um mês sem dado não é preço zero</caption>
     <thead><tr><th scope="col">Mês</th><th scope="col" class="num">Semanas com dado</th><th scope="col" class="num">Menor preço</th><th scope="col" class="num">Média</th><th scope="col" class="num">Maior preço</th></tr></thead>
     <tbody>{{range .Months}}<tr><td>{{.Name}}</td>{{if .Weeks}}<td class="num">{{.Weeks}}</td><td class="num">{{.Low}}</td><td class="num">{{.Mean}}</td><td class="num">{{.Top}}</td>{{else}}<td colspan="4">Sem dado neste mês</td>{{end}}</tr>{{end}}</tbody>
   </table></div>{{end}}
   <p class="muted">Média: soma dos preços dividida pelo número de postos. Só entram semanas, lugares e combustíveis com pelo menos 5 postos.</p>
-  {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}. Cálculo Abastevo para médias, menores e maiores preços e variações.</p></div>
-  <div class="links"><a href="/precos/">Preços no Brasil</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
-</main>
-{{template "foot" .}}{{end}}`
+{{end}}`

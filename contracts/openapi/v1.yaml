@@ -14217,6 +14217,54 @@ paths:
           description: Body exceeds the administrative 16 KiB cap.
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/diagnostics/crashes:
+    post:
+      tags: [usage]
+      operationId: submitAndroidCrash
+      summary: Submit one consented anonymous Android crash (disabled by default)
+      description: 8192 bytes maximum. Six per client per hour. No account headers or exception text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AndroidCrash'}
+      responses:
+        '204': {description: Counted.}
+        '400': {description: Invalid report.}
+        '404': {description: Disabled.}
+        '413': {description: Oversized report.}
+        '429': {description: Budget exhausted.}
+        '503': {description: Unavailable.}
+  /v1/admin/crashes:
+    get:
+      tags: [admin]
+      operationId: adminCrashGroups
+      summary: Read up to 100 groups for 90 UTC days with crashes.read
+      responses:
+        '200':
+          description: Most frequent signatures first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                additionalProperties: false
+                properties:
+                  groups:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [signature, count, report]
+                      additionalProperties: false
+                      properties:
+                        signature: {type: string, pattern: '^[0-9a-f]{64}$'}
+                        count: {type: integer, format: int64, minimum: 1}
+                        report: {$ref: '#/components/schemas/AndroidCrash'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Disabled.}
+        '503': {description: Unavailable.}
   /v1/usage/web:
     post:
       tags: [usage]
@@ -59115,7 +59163,20 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, audit.read]}
+    AndroidCrash:
+      type: object
+      required: [version, android, model, screen, frames]
+      additionalProperties: false
+      properties:
+        version: {type: string, maxLength: 24, pattern: '^[0-9]+([.][0-9]+){1,3}$'}
+        android: {type: integer, minimum: 26, maximum: 100}
+        model: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9 _.()+-]{0,47}$'}
+        screen: {type: string, enum: [startup, home, map, stations, other]}
+        frames:
+          type: array
+          maxItems: 24
+          items: {type: string, pattern: '^[A-Za-z_$][A-Za-z0-9_$.]{0,127}\.([A-Za-z_$][A-Za-z0-9_$-]{0,79}|<init>|<clinit>):[0-9]{1,6}$'}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, crashes.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false

@@ -20,6 +20,7 @@ enum AccountAccessCopy {
         case .suspended: return String(localized: "android.auth_error_suspended")
         case .deleted: return String(localized: "android.auth_error_deleted")
         case .offline: return String(localized: "android.auth_error_offline")
+        case .serviceUnavailable: return String(localized: "identity.unavailable")
         case .providerDenied: return String(localized: "android.auth_error_provider")
         case .providerUnavailable: return String(localized: "auth.apple.serverUnavailable")
         case .secureStorage: return String(localized: "android.auth_error_secure_storage")

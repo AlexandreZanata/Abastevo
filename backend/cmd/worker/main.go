@@ -20,6 +20,7 @@ import (
 	"time"
 
 	revendas "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/revendas/adapters"
+	usageadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/claimdocuments"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/driverphotos"
@@ -496,6 +497,10 @@ func run() error {
 	// check only replaces its own subject's window. Evidence media purges
 	// on its hourly sweeper.
 	retentionPurges := []privacyapp.NamedPurge{
+		{Name: "android-crash-counts", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
+			count, oldest, err := (usageadapters.Store{Pool: raw}).PurgeCrashes(ctx, privacyapp.RetentionBatch)
+			return privacyapp.CategoryReport{Purged: count, OldestOverdue: oldest}, err
+		}},
 		{Name: "company-web-sessions", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			count, oldest, err := (&companysession.Store{Pool: raw}).PurgeExpired(ctx, time.Now(), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: count, OldestOverdue: oldest}, err

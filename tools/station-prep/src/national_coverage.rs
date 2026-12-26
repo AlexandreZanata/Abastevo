@@ -8,7 +8,7 @@
 //! are recorded as enabled. It never writes to the database or deploys.
 
 use crate::map_contract::{self, ASSERTION_FORMAT, VERSION as MAP_VERSION};
-use crate::national_match::{load_registry, MatchError, RegistryInput};
+use crate::national_match::{load_registry, national_envelope, MatchError, RegistryInput};
 use crate::types::sha256_hex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -58,11 +58,20 @@ struct SummaryDoc {
     format: String,
     generation: String,
     inputs: SummaryHashes,
+    outputs: Option<SummaryEvidence>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct SummaryEvidence {
+    decisions_ndjson: FileDigest,
+    reviews_ndjson: Option<FileDigest>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 struct SummaryHashes {
     registry_sha256: String,
+    #[serde(default)]
+    malha_sha256: String,
     #[serde(default)]
     decisions_sha256: String,
 }
@@ -156,6 +165,7 @@ struct LocationRow {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InputHashes {
+    pub malha_sha256: String,
     pub registry_sha256: String,
     pub a2_generation: String,
     pub b2_generation: String,
@@ -409,6 +419,23 @@ fn load_a2(dir: &Path) -> Result<A2Input, MatchError> {
     let (decisions, decisions_sha256) = load_decisions(&dir.join("decisions.ndjson"))?;
     let (reviews, reviews_sha256, _manifest, manifest_sha256) =
         load_reviews(&dir.join("reviews.ndjson"), &dir.join("manifest.json"))?;
+    let malha = &summary.inputs.malha_sha256;
+    if malha.len() != 64 || !malha.bytes().all(|ch| ch.is_ascii_hexdigit()) {
+        return profile(
+            "A2 predates municipal validation or lacks the IBGE boundary digest. Rebuild A2 and B2",
+        );
+    }
+    let Some(outputs) = &summary.outputs else {
+        return profile("A2 has no output digests");
+    };
+    if outputs.decisions_ndjson.sha256 != decisions_sha256
+        || outputs
+            .reviews_ndjson
+            .as_ref()
+            .is_none_or(|file| file.sha256 != reviews_sha256)
+    {
+        return profile("A2 decisions or reviews differ from the municipality-validated summary");
+    }
     let assertions_path = dir.join("map-assertions.json");
     let (assertions, assertions_sha256, assertions_path) = match load_assertions(&assertions_path)?
     {
@@ -601,14 +628,7 @@ fn brazil_point(cnpj: &str, latitude: &str, longitude: &str) -> Result<(), Match
         .ok()
         .zip(longitude.trim().parse::<f64>().ok());
     match parsed {
-        Some((lat, lon))
-            if lat.is_finite()
-                && lon.is_finite()
-                && (-34.0..=6.0).contains(&lat)
-                && (-74.0..=-28.0).contains(&lon) =>
-        {
-            Ok(())
-        }
+        Some((lat, lon)) if national_envelope(lat, lon) => Ok(()),
         _ => profile(format!("location for {cnpj} is not a point inside Brazil")),
     }
 }
@@ -1381,6 +1401,7 @@ pub fn run(
     let combine_ms = elapsed_ms(combine_start);
 
     let inputs = InputHashes {
+        malha_sha256: a2.summary.inputs.malha_sha256.clone(),
         registry_sha256: registry.sha256.clone(),
         a2_generation: a2.summary.generation.clone(),
         b2_generation: b2.summary.generation.clone(),
@@ -1647,6 +1668,7 @@ mod tests {
             },
             api_only: 0,
             inputs: InputHashes {
+                malha_sha256: "f".repeat(64),
                 registry_sha256: "a".repeat(64),
                 a2_generation: "a2".to_string(),
                 b2_generation: "b2".to_string(),
@@ -1736,7 +1758,11 @@ mod tests {
         let summary = json!({
             "format": A2_SUMMARY_FORMAT,
             "generation": "a2-test",
-            "inputs": {"registry_sha256": registry_sha256}
+            "inputs": {"registry_sha256": registry_sha256,"malha_sha256":"f".repeat(64)},
+            "outputs":{
+                "decisions_ndjson":{"bytes":decisions.len(),"sha256":decisions_sha256},
+                "reviews_ndjson":{"bytes":reviews.len(),"sha256":sha256_hex(reviews.as_bytes())}
+            }
         });
         fs::write(
             dir.join("summary.json"),
@@ -1761,7 +1787,6 @@ mod tests {
             )
             .unwrap();
         }
-        let _ = decisions_sha256;
         dir
     }
 
@@ -1786,6 +1811,25 @@ mod tests {
         fs::write(dir.join("candidates.ndjson"), b"").unwrap();
         fs::write(dir.join("map-assertions.ndjson"), b"").unwrap();
         dir
+    }
+
+    #[test]
+    fn municipality_evidence_must_cover_the_decisions_used_for_loading() {
+        let root = temp_dir("malha");
+        let a2 = write_a2(&root, &"a".repeat(64), false);
+        let path = a2.join("summary.json");
+        let summary = fs::read(&path).unwrap();
+        let mut stale: serde_json::Value = serde_json::from_slice(&summary).unwrap();
+        stale["inputs"]
+            .as_object_mut()
+            .unwrap()
+            .remove("malha_sha256");
+        fs::write(&path, serde_json::to_vec(&stale).unwrap()).unwrap();
+        assert!(load_a2(&a2).is_err());
+        fs::write(&path, summary).unwrap();
+        fs::write(a2.join("decisions.ndjson"), b"").unwrap();
+        assert!(load_a2(&a2).is_err());
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

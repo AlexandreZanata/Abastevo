@@ -30,6 +30,7 @@ const GROUPS = [
   { label: 'Números', links: [
     link('indicators', 'Indicadores', 'chart', { find: 'gráfico relatório métricas' }),
     link('usage', 'Uso do app', 'pulse', { find: 'funil' }),
+    link('crashes', 'Travamentos', 'pulse', { find: 'Android falhas' }),
   ] },
   { label: 'Administração', links: [
     link('team', 'Equipe', 'team', { find: 'funcionário acesso cargo convite chave convidar pessoa' }),

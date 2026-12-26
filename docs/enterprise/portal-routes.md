@@ -167,7 +167,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
 - **B-BR-SEO-05 Head contract.** Every page with a configured site URL carries
   an absolute self `<link rel="canonical">` (trailing slash), Open Graph and
   Twitter tags (`og:site_name` `abastevo`, `og:locale` from the locale
-  registry, landing image `/assets/brand/og-image-v1.png`). Titles use the
+  registry, landing image `/assets/brand/og-image-v1.png`, or for Portuguese
+  state and fuel hubs `/assets/social/precos-{slug}.png`). Titles use the
   survey end date in the locale's format when it fits. Weekly price pages
   use dated survey language. Descriptions are 120–160 characters, carry only
   figures shown on the page and are unique per indexable page. ALL-CAPS
@@ -554,3 +555,12 @@ continue the weekly price history rules of
 The prototype is isolated under `landing/prototype/` and is not part of
 `landing/scripts/build.mjs` or `dist/`. Removing it leaves the existing landing,
 guides, legal pages and store state untouched.
+
+### City history on fuel pages (B-BR-HIST-20)
+
+The existing Portuguese fuel × city URL also shows the monthly table of
+B-BR-HIST-19 when the export has at least 26 eligible weeks for that pair.
+Use the same weighted monthly calculation and explicit gaps, up to the
+104-week export limit. No new city URL, indexing exception or extra history
+source is introduced. The current survey gate and the shorter chart remain
+independent of this table.

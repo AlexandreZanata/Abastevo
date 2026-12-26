@@ -30,16 +30,28 @@ class MapRouteInstrumentedTest {
 
     private fun string(id: Int): String = compose.activity.getString(id)
 
-    private fun waitForRecenter(timeout: Long = 45_000) {
-        val label = string(R.string.map_recenter)
+    private fun waitForContent(timeout: Long, assertions: () -> Unit) {
+        // The activity may briefly have no Compose root while a replacement
+        // window attaches. An empty root is never evidence that a tab left.
         compose.waitUntil(timeoutMillis = timeout) {
             try {
-                compose.onNodeWithContentDescription(label, substring = false, useUnmergedTree = true)
-                    .assertExists()
+                assertions()
                 true
             } catch (_: AssertionError) {
                 false
+            } catch (e: IllegalStateException) {
+                if (e.message?.startsWith("No compose hierarchies found") != true) throw e
+                false
             }
+        }
+        assertions()
+    }
+
+    private fun waitForRecenter(timeout: Long = 45_000) {
+        val label = string(R.string.map_recenter)
+        waitForContent(timeout) {
+            compose.onNodeWithContentDescription(label, substring = false, useUnmergedTree = true)
+                .assertExists()
         }
     }
 
@@ -50,14 +62,9 @@ class MapRouteInstrumentedTest {
         ).setPackage(compose.activity.packageName)
         assertTrue("Android must resolve the external map link", externalMapIntent.resolveActivity(compose.activity.packageManager) != null)
         val mapTab = string(R.string.nav_map)
-        compose.waitUntil(timeoutMillis = 15_000) {
-            try {
-                compose.onNodeWithContentDescription(mapTab, substring = false, useUnmergedTree = true)
-                    .assertIsDisplayed()
-                true
-            } catch (_: AssertionError) {
-                false
-            }
+        waitForContent(15_000) {
+            compose.onNodeWithContentDescription(mapTab, substring = false, useUnmergedTree = true)
+                .assertIsDisplayed()
         }
 
         // Open Mapa through the real bottom bar: no manual engine start.
@@ -74,13 +81,10 @@ class MapRouteInstrumentedTest {
         val exploreTab = string(R.string.nav_explore)
         compose.onNodeWithContentDescription(exploreTab, substring = false, useUnmergedTree = true)
             .performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
-            try {
-                compose.onNodeWithTag("map-controls-card").assertDoesNotExist()
-                true
-            } catch (_: AssertionError) {
-                false
-            }
+        waitForContent(10_000) {
+            compose.onNodeWithContentDescription(mapTab, substring = false, useUnmergedTree = true)
+                .assertIsDisplayed()
+            compose.onNodeWithTag("map-controls-card").assertDoesNotExist()
         }
         compose.onNodeWithContentDescription(mapTab, substring = false, useUnmergedTree = true)
             .performClick()

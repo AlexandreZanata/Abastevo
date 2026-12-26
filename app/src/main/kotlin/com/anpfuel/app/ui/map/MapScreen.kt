@@ -170,7 +170,8 @@ fun MapScreen(
     var routeOnMap by rememberSaveable { mutableStateOf(false) }
     var requestOrigin by rememberSaveable { mutableStateOf(false) }
     // Kept with showRoute: a recreated screen would reopen the sheet without its destination.
-    var destinationQuery by rememberSaveable { mutableStateOf("") }
+    var addressTarget by rememberSaveable(stateSaver = pendingStationSaver) { mutableStateOf<MapRouteTarget?>(null) }
+    val destinationQuery = (addressTarget as? MapRouteTarget.Address)?.query.orEmpty()
     var searchText by rememberSaveable { mutableStateOf("") }
     var pendingStart by remember { mutableStateOf<NativeRouteRequest?>(null) }
     var showFilters by remember { mutableStateOf(false) }
@@ -257,7 +258,13 @@ fun MapScreen(
     fun openPoint(point: RoutePoint, tripAvoid: Set<RoadAvoidance>? = null, stationUuid: String? = null) {
         val activePlanner = planner ?: return
         guidance.clearInactiveStatus()
-        activePlanner.prepareDestination(point, tripAvoid, stationUuid, community = ui.source == MapPriceSource.COMMUNITY)
+        val privateAddress = (addressTarget as? MapRouteTarget.Address)?.publicStation == false
+        addressTarget = null
+        activePlanner.prepareDestination(
+            point, tripAvoid, stationUuid,
+            community = ui.source == MapPriceSource.COMMUNITY,
+            transientAddress = privateAddress,
+        )
         discovery?.clearSelection()
         sheet?.clear()
         routeError = false
@@ -287,7 +294,7 @@ fun MapScreen(
                     planner.prepareDestination(null)
                     discovery?.clearSelection()
                     sheet?.clear()
-                    destinationQuery = routeTarget.query
+                    addressTarget = routeTarget
                     routeOnMap = false
                     showRoute = true
                 }
@@ -331,7 +338,7 @@ fun MapScreen(
         planner,
         onDismiss = {
             showRoute = false
-            destinationQuery = ""
+            addressTarget = null
             if (planner.ui.value.preview != null) routeOnMap = true
         },
         onDownloads = { showRoute = false; onOpenDownloads() },
@@ -511,7 +518,7 @@ fun MapScreen(
                 onCurrentOrigin = ::chooseCurrentOrigin,
                 onEdit = {
                     planner?.cancelOriginLookup()
-                    destinationQuery = ""
+                    addressTarget = null
                     showRoute = true
                 },
                 onDownloads = onOpenDownloads,
@@ -538,6 +545,9 @@ fun MapScreen(
                     onOpenCity = { onOpenCity?.invoke() ?: run { showFilters = true } },
                     onSelectSource = viewModel::selectSource,
                     searchQuery = searchText,
+                    assistantAction = if (discovery != null && discUi != null) {
+                        { MapAssistantAction(discovery = discovery, ui = discUi) }
+                    } else null,
                     onSearchQueryChanged = { value ->
                         searchText = value
                         val submitted = discovery?.ui?.value?.searchQuery.orEmpty()
@@ -566,7 +576,7 @@ fun MapScreen(
                     },
                     onRetry = viewModel::retry,
                     onOpenDownloads = onOpenDownloads,
-                    onOpenRoute = if (planner != null) { { destinationQuery = ""; showRoute = true } } else null,
+                    onOpenRoute = if (planner != null) { { addressTarget = null; showRoute = true } } else null,
                     periodContent = { periodContent { viewModel.refreshAvailability() } },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )

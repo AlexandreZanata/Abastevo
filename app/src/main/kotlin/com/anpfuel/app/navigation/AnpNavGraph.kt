@@ -144,7 +144,9 @@ fun AnpNavGraph(
     val returnToCommunity: () -> Unit = navController::returnToCommunity
     val toNextMission: (String) -> Unit = navController::openNextMission
     val mapDiscovery: com.anpfuel.app.ui.map.MapDiscoveryViewModel = hiltViewModel()
-    var pendingRouteTarget by remember { mutableStateOf<com.anpfuel.app.ui.map.MapRouteTarget?>(null) }
+    var pendingRouteTarget by rememberSaveable(
+        stateSaver = com.anpfuel.app.ui.map.pendingStationSaver,
+    ) { mutableStateOf<com.anpfuel.app.ui.map.MapRouteTarget?>(null) }
     val guidance by com.anpfuel.app.ui.map.GuidanceServiceState.flow.collectAsStateWithLifecycle()
     val followingRoute = guidance.active || guidance.starting
     val onRouteToStation: (String, String) -> Unit = { query, label ->

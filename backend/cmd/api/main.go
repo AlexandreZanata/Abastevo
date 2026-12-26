@@ -713,6 +713,13 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// action through the account service; the proof value itself never
 	// leaves this closure.
 	payments.Billing.Proof = accountOwnerProof{validate: accountService.ValidateAccess}
+	// Diagnostics spend a dedicated allowance, independent of accounts.
+	crashBudget, err := clientbudget.New(rawPool, cfg.CursorSecret, trustedProxies, "android-crash.v1", 6, time.Hour)
+	if err != nil {
+		return err
+	}
+	crashes := usagehttp.CrashHandler{Enabled: cfg.CrashReportsEnabled, Store: usageStore, Spend: crashBudget.Spend}
+	router.Post("/v1/diagnostics/crashes", crashes.Submit)
 	// Per-client allowances on anonymous account creation and email codes,
 	// billed to the trusted-proxy client address before the shared hourly
 	// budgets, so one client cannot drain sign-up or mail for everyone.
@@ -1316,6 +1323,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		router.Group(func(g chi.Router) {
 			g.Use(adminSurface.AdminMiddleware()...)
 			pautaadmin.Admin{Guard: adminSurface, Enabled: cfg.Pauta.Affiliates}.RegisterRoutes(g)
+			g.Get("/v1/admin/crashes", crashes.Groups)
 			usagehttp.AdminHandler{Service: &usageapp.Service{Store: usageStore, Now: time.Now}}.RegisterRoutes(g)
 			g.Get(usagehttp.OwnerOverviewPath, usagehttp.Overview(usageapp.Dashboard{Store: usageStore, Now: time.Now, Schema: func(ctx context.Context) bool { return schemaChecker.Check(ctx, rawPool) == nil }}))
 			contributorAdmin.RegisterRoutes(g)

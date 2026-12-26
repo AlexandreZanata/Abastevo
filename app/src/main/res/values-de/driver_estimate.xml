@@ -1,0 +1,19 @@
+<resources>
+    <string name="estimate_today">Geschätzter Tagesüberschuss</string>
+    <string name="estimate_intro">Schichtbeginn wählen. Bei keinem Betrag null eingeben. Nur die letzte Schätzung bleibt auf diesem Gerät.</string>
+    <string name="estimate_earned">Nach Gebühren (R$)</string>
+    <string name="estimate_fuel">Kraftstoff (R$)</string>
+    <string name="estimate_rent">Wochenmiete (R$)</string>
+    <string name="estimate_days">Arbeitstage pro Woche (1–7)</string>
+    <string name="estimate_distance">Gesamtstrecke (km)</string>
+    <string name="estimate_cost">Weitere Kosten (R$/km)</string>
+    <string name="estimate_goal">Tagesziel netto (R$)</string>
+    <string name="estimate_rate">Kostendeckung pro km · %1$s</string>
+    <string name="estimate_parts">Tagesmiete %1$s · Streckenkosten %2$s</string>
+    <string name="estimate_progress">Zielfortschritt · %1$d%%</string>
+    <string name="estimate_invalid">Beträge, Strecke und Arbeitstage prüfen.</string>
+    <string name="estimate_save">Schätzung speichern</string>
+    <string name="estimate_clear">Gespeicherte Schätzung löschen</string>
+    <string name="estimate_saved">Auf diesem Gerät gespeichert</string>
+    <string name="estimate_failed">Änderungen nicht gespeichert</string>
+</resources>

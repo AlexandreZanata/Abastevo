@@ -6,6 +6,7 @@
 #   replica.sh close           primary: the other server left for good
 #   replica.sh copy            standby: take the first copy into the empty volume
 #   replica.sh status          both: role, position and delay, as JSON
+#   replica.sh identity        read the database identity and live replication slots
 #   replica.sh follow          a primary that was stopped cleanly becomes standby
 #   replica.sh promote         standby: become the primary
 #   replica.sh media           copy the private photos from the other server
@@ -134,6 +135,22 @@ select case when pg_is_in_recovery() then json_build_object(
 SQL
 }
 
+# Keep the 64-bit identifier as text. The sender must own the live physical
+# slot named by the receiver, as configured in copy and follow.
+identity() {
+  sql <<'SQL' | jq -ce --arg server "$SERVER" --arg peer "$PEER_SERVER" '. + {server: $server, peer: $peer}'
+select json_build_object(
+  'system_id', system_identifier::text,
+  'receiver', (select slot_name from pg_stat_wal_receiver where status = 'streaming'),
+  'senders', (select coalesce(json_agg(r.application_name), '[]')
+    from pg_stat_replication r
+    join pg_replication_slots s on s.active_pid = r.pid and s.slot_name = r.application_name
+    where s.active and s.slot_type = 'physical' and r.state = 'streaming'
+      and r.usename = 'abastevo_replica'))
+from pg_control_system();
+SQL
+}
+
 follow() {
   [ "$(scaled "$DB")" = 0 ] || die "scale $DB to 0 first"
   [ -s "$DATA_DIR/PG_VERSION" ] || die "no database in $DATA_DIR"
@@ -242,7 +259,7 @@ last-position() {
 }
 
 case "${1:-}" in
-  last-position|settings|open|close|copy|status|follow|promote|takeover|media) "$1" ;;
+  last-position|settings|open|close|copy|status|identity|follow|promote|takeover|media) "$1" ;;
   hold) mkdir -p "$(dirname "$hold")"; touch "$hold"; echo "replica: writes are held" ;;
   unhold) rm -f "$hold"; echo "replica: writes are allowed" ;;
   edge|schedules|role) [ $# = 2 ] || die "$1 needs a value"; "$1" "$2" ;;

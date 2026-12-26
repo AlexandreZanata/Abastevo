@@ -106,6 +106,43 @@ final class AccountAccessTests: XCTestCase {
         #"{"error":{"code":"\#(code)","message":"safe text","trace_id":"req-1"}}"#
     }
 
+    func testOfflineRenewalAndServerFailureHaveSeparateResultsAndKeepTheKey() throws {
+        let flow = makeFlow()
+        let path = "/v1/accounts/sessions/refresh"
+        let live = Self.liveSession
+        let expired = PortableAuth.Session(
+            familyId: live.familyId, accountId: live.accountId, accessToken: live.accessToken, refreshToken: live.refreshToken,
+            accessExpiresAt: live.accessExpiresAt - 900, absoluteExpiresAt: live.absoluteExpiresAt
+        )
+        try store.save(expired)
+        try store.saveKey(AuthKeyBackup(username: "example", accountKey: Self.key))
+        XCTAssertEqual(flow.refreshSession(), .err(PortableAuth.unavailable))
+        exchange.reply(path, status: 503, Self.error("service.unavailable"))
+        XCTAssertEqual(flow.refreshSession(), .err("renewal-unavailable"))
+        XCTAssertEqual(exchange.paths, [path, path])
+        XCTAssertNotNil(store.loadKey())
+        XCTAssertEqual(store.load(), expired)
+    }
+
+    func testSignedRenewalPreservesTheDifferenceBetweenOfflineAndRefused() async throws {
+        let source = AuthFlowSessionSource(flow: makeFlow())
+        let path = "/v1/accounts/sessions/refresh"
+        try store.save(Self.liveSession)
+        for expected in [SignedTransportError.offline, .originUnavailable] {
+            if expected == .originUnavailable {
+                exchange.reply(path, status: 503, Self.error("account.session-expired"))
+            }
+            do {
+                _ = try await source.renewedSession(rejectedAccess: Self.liveSession.accessToken)
+                XCTFail("unavailable renewal became a sign-out")
+            } catch {
+                XCTAssertEqual(error as? SignedTransportError, expected)
+            }
+            XCTAssertEqual(store.load(), Self.liveSession)
+        }
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.renewalUnavailable), .serviceUnavailable)
+    }
+
     // MARK: - Wire bodies
 
     func testAProductRenewalOnlyAppliesToADeletionConflict() {

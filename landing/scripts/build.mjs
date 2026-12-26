@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { writeSocialImages } from './social-images.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
@@ -123,9 +124,9 @@ function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
   }
   let family;
   let before = '</article>';
-  if (['guide', 'html-guide', 'guides-hub', 'category'].includes(entry.kind)) {
+  if (['guide', 'article', 'html-guide', 'guides-hub', 'category'].includes(entry.kind)) {
     family = 'guide';
-    if (entry.kind === 'guide') before = '<section class="article-section" aria-labelledby="continue-explorando">';
+    if (entry.kind === 'guide' || entry.kind === 'article') before = '<section class="article-section" aria-labelledby="continue-explorando">';
   } else if (['tool', 'tools-hub'].includes(entry.kind)) {
     family = 'calculator';
     // The hub holds a calculator too; keep the actions next to its result.
@@ -136,7 +137,7 @@ function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
   } else {
     return html;
   }
-  const share = shareOrigin && ['guide', 'html-guide', 'tool'].includes(entry.kind)
+  const share = shareOrigin && ['guide', 'article', 'html-guide', 'tool'].includes(entry.kind)
     ? renderShareActions(entry, locale, shareOrigin) : '';
   if (!storeUrl && !share) return html;
   if (!html.includes(before)) throw new Error(`Missing action placement for ${entry.route}`);
@@ -231,6 +232,8 @@ export function build(options = {}) {
   // Validate the content manifest and Markdown sources before touching outDir.
   const site = loadSite(root, {
     enableLocales: options.enableLocales,
+    readingsDir: options.readingsDir,
+    today: options.today,
     translationsDir: options.translationsDir,
     messagesDir: options.messagesDir,
     enforceReviewGates: options.enforceReviewGates,
@@ -517,6 +520,7 @@ export function build(options = {}) {
     const shareOrigin = !isPreview && origin === 'https://abastevo.com.br' ? origin : null;
 
     const pages = [];
+    const socialImages = writeSocialImages(root, outDir, site);
     for (const entry of site.registry.values()) {
       const locale = entry.locale ? site.localeByCode.get(entry.locale) : defaultLocale;
       let html;
@@ -527,7 +531,7 @@ export function build(options = {}) {
         if (lesson && html.includes('<ol class="lesson-steps">')) html = renderPortugueseLesson(root, lesson, html);
       } else if (entry.kind === 'locale-home') {
         html = renderLocaleHome(origin, locale, renderHomeMain(mainTemplate, site, locale, storeState), appSchema);
-      } else if (entry.kind === 'guide') {
+      } else if (entry.kind === 'guide' || entry.kind === 'article') {
         html = renderGuide(site, entry, origin, locale);
       } else if (entry.kind === 'category') {
         html = renderCategory(site, entry, origin, locale);
@@ -537,7 +541,7 @@ export function build(options = {}) {
         html = renderToolsHub(site, origin, locale);
       } else if (entry.kind === 'tool') {
         html = renderTool(site, entry, origin, locale);
-      } else if (entry.kind === 'page') {
+      } else if (['page', 'term', 'reading-hub'].includes(entry.kind)) {
         html = renderPage(site, entry, origin, locale);
       } else if (entry.kind === 'road' || entry.kind === 'road-area') {
         html = renderRoad(site, entry, origin, locale);
@@ -546,6 +550,8 @@ export function build(options = {}) {
       } else {
         throw new Error(`Unknown page kind for ${entry.route}: ${entry.kind}`);
       }
+      const preview = socialImages.get(entry.route);
+      if (preview) html = html.replaceAll('/assets/brand/og-image-v1.png', preview);
       html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin);
       // Shared chrome markers: generated pages and "shared" pages take both,
       // locale pages take the localized chrome.

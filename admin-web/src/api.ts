@@ -411,6 +411,10 @@ export class AdminApi {
     return this.request<OwnerOverview>('GET', `/v1/admin/owner-overview?days=${days}`);
   }
 
+  async crashes(): Promise<{ groups: CrashGroup[] }> {
+    return this.request("GET", "/v1/admin/crashes");
+  }
+
   async usage(days: number): Promise<UsageReport> {
     return this.request<UsageReport>('GET', `/v1/admin/usage?days=${days}`);
   }
@@ -1026,4 +1030,10 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
 
 export function extraErrorMessage(code: string): string | null {
   return EXTRA_ERROR_MESSAGES[code] ?? null;
+}
+
+export interface CrashGroup {
+  signature: string;
+  count: number;
+  report: { version: string; android: number; model: string; screen: string; frames: string[] };
 }

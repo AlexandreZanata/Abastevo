@@ -62,6 +62,16 @@ class ApiEnvironmentTest {
     }
 
     @Test
+    fun `offline instrumentation uses HTTPS loopback and release ignores both switches`() {
+        val local = ApiEnvironment.forBuild(debug = true, tlsProof = true, mapProof = true)
+        assertEquals("https://127.0.0.1:18443", local.origin)
+        assertEquals(local.origin, com.anpfuel.domain.enterprise.EnterprisePartition.canonicalOrigin(local.origin))
+        assertEquals(ApiEnvironment.STAGING, ApiEnvironment.forBuild(false, true, true))
+        assertEquals(ApiEnvironment.STAGING, ApiEnvironment.forBuild(true, false, false))
+        assertEquals(ApiEnvironment.LOCAL_PROOF, ApiEnvironment.forBuild(true, false, true))
+    }
+
+    @Test
     fun `local proof origin is fixed loopback http`() {
         assertEquals("http://127.0.0.1:18080", ApiEnvironment.LOCAL_PROOF.origin)
         assertEquals("http://127.0.0.1:18080/v1/stations", ApiEnvironment.LOCAL_PROOF.join("/v1/stations"))

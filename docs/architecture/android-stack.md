@@ -198,14 +198,20 @@ dependencies {
 - Constraints: `NetworkType.UNMETERED` when `autoSyncOnWifi` (BR-014)
 - Periodic sync: weekly (ANP publishes weekly)
 - OkHttp: download XLSX with progress and connection timeouts
-- `RetryInterceptor` repeats only GET and HEAD, always after an exponential wait
-  with a random part plus the server's `Retry-After` (more than 5 s ends the
-  attempts). The ANP site gets three more attempts. The Abastevo API gets one
-  (`OkHttpClientFactory.createForApiReads`), after 502, 503, 504 or a lost
-  connection, and none after 429 or 500; the other API clients repeat nothing. The
-  live forum conversation leaves the wait to its screen. A write is sent once, also
-  when a reused connection breaks. A phone without network fails at once, so stored
-  data shows without delay
+- **B-BR-NET-01 / BUC-NET-01.** On the first action after idle, retire pooled
+  API connections after 30 seconds of inactivity, ahead of a one-minute server
+  cutoff. If the peer still closes a connection before response headers arrive,
+  the factory may repeat an unsigned GET or HEAD once on EOF or a broken socket.
+  This transport allowance applies even to clients with zero status retries.
+  It never adds to an existing read retry budget or resumes a partial body.
+  Signed reads, capability downloads, the live forum stream, writes, purchases
+  and uploads have no such allowance. A lost reply is an unknown outcome.
+  The caller owns any recovery with a fresh proof and a stable operation ID.
+- `RetryInterceptor` waits before retrying, with exponential backoff, jitter
+  and the server's `Retry-After` (more than 5 s ends the attempts). The ANP
+  site gets three more attempts. `OkHttpClientFactory.createForApiReads`
+  permits one more after 502, 503, 504 or a lost connection, and none after
+  429 or 500. Cancellation and an offline DNS lookup stop the call immediately.
 - A refused refresh (429, 5xx, no network) keeps data on the home, station list, city
   feed and station pages: station and price reads fall back to the last stored answer,
   the station page marks what it keeps as old and offers "try again". Station, official

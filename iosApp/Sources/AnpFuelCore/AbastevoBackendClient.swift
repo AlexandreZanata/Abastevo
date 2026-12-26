@@ -408,12 +408,12 @@ public final class AbastevoHttpClient: AuthAccountApi {
             guard let sessionDict = json["session"] as? [String: Any],
                   let parsed = parseSession(sessionDict),
                   let accountDict = json["account"] as? [String: Any] else {
-                return .err(PortableAuth.unavailable)
+                return .err(PortableAuth.renewalUnavailable)
             }
             let publicName = accountDict["public_name"] as? String ?? ""
             let username = publicName.isEmpty ? accountDict["public_alias"] as? String ?? "" : publicName
             guard !username.isEmpty else {
-                return .err(PortableAuth.unavailable)
+                return .err(PortableAuth.renewalUnavailable)
             }
             return .ok(AuthKeyLogin(session: parsed, username: username))
         }
@@ -429,7 +429,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
         case .ok(let json):
             guard let sessionDict = json["session"] as? [String: Any],
                   let parsed = parseSession(sessionDict) else {
-                return .err(PortableAuth.unavailable)
+                return .err(PortableAuth.renewalUnavailable)
             }
             return .ok(parsed)
         }
@@ -787,19 +787,25 @@ public final class AbastevoHttpClient: AuthAccountApi {
             received = sendOverSession(request)
 #endif
         }
-        guard let reply = received, reply.body.count <= Self.maxResponseBytes else {
-            return .err(PortableAuth.unavailable)
+        guard let reply = received else { return .err(PortableAuth.unavailable) }
+        // A connection failure delivered no answer. A malformed reply or a temporary
+        // server failure during renewal (including its key fallback) is different.
+        let renewing = path == "/v1/accounts/sessions/refresh" || path == "/v1/accounts/keys/login"
+        let unavailable = renewing ? PortableAuth.renewalUnavailable : PortableAuth.unavailable
+        guard reply.body.count <= Self.maxResponseBytes, !renewing || reply.status < 500 else {
+            return .err(unavailable)
         }
         if reply.status < 200 || reply.status >= 300 {
             let code = parseErrorCode(reply.body) ?? ""
-            let verdict = code.hasPrefix("account.") ? String(code.dropFirst("account.".count)) : PortableAuth.unavailable
+            let verdict = code.hasPrefix("account.") ? String(code.dropFirst("account.".count)) : unavailable
+            if verdict == PortableAuth.unavailable { return .err(unavailable) }
             if ["revendas_renewal", "pauta_renewal"].contains(verdict), path != "/v1/accounts/deletion" || reply.status != 409 {
-                return .err(PortableAuth.unavailable)
+                return .err(unavailable)
             }
             return .err(verdict)
         }
         guard let json = try? JSONSerialization.jsonObject(with: reply.body) as? [String: Any] else {
-            return .err(PortableAuth.unavailable)
+            return .err(unavailable)
         }
         return .ok(json)
     }

@@ -1,0 +1,6 @@
+<resources>
+    <string name="crash_consent">O app fechou de repente. Enviar ao Abastevo a versão do app e do Android, modelo do aparelho, tipo de tela e pilha de execução (classes, métodos e linhas) para investigar? Sem mensagens ou texto digitado. Retenção de 90 dias.</string>
+    <string name="crash_send">Enviar</string>
+    <string name="crash_discard">Descartar</string>
+    <string name="crash_not_sent">Relatório não enviado.</string>
+</resources>

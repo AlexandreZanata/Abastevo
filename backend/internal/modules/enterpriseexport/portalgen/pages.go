@@ -52,6 +52,9 @@ func (g *generator) newBase(spec pageSpec) pageBase {
 	if g.siteURL != "" && spec.Route != "" {
 		base.Canonical = g.siteURL + spec.Route
 		base.OGImage = g.siteURL + ogImagePath
+		if spec.Facts.Family == familyState || spec.Facts.Family == familyFuel {
+			base.OGImage = g.siteURL + "/assets/social/precos-" + strings.TrimSuffix(strings.TrimPrefix(spec.Route, "/precos/"), "/") + ".png"
+		}
 	}
 	// Marshalling maps of strings and numbers cannot fail; a page without a
 	// canonical simply carries no structured data.

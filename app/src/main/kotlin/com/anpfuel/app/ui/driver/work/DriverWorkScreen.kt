@@ -111,6 +111,7 @@ fun DriverWorkScreen(
                 }
                 ShiftCard(state, vehicleId, viewModel, startGps, viewModel::stopGps)
                 if (state.vehicleRemoved) return@Column
+                DayEstimateCard(vehicleId, viewModel)
                 EarningsCard(vehicleId, viewModel)
                 PayoutCard(vehicleId, viewModel)
                 WorkHeading("Conferir resultados")
@@ -137,7 +138,7 @@ private fun WorkHeading(title: String) {
 }
 
 @Composable
-private fun WorkSection(
+internal fun WorkSection(
     title: String,
     description: String? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -173,7 +174,7 @@ private fun WorkChoice(title: String, words: List<Pair<String, String>>, chosen:
 }
 
 @Composable
-private fun WorkField(
+internal fun WorkField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

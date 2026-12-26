@@ -422,3 +422,31 @@ and the extra fuel (extra km × alternative BRL/L ÷ km/L) half up to cents.
 Show the signed difference after fuel, including loss and tie. No recommendation
 with invalid input. Exclude time, tolls and any guarantee about today's prices.
 Use the same rule on the web. Never include private inputs in public links.
+
+## B-BR-HOME-SAVINGS-03 / BUC-HOME-SAVINGS-03 — Personal discounts
+
+In the ANP station list, a free optional local comparison uses the loaded
+survey rows for one liquid fuel. It assumes the payment method selected by
+the driver for the simulation. Check eligibility and today's price at the
+pump. Never change the source row or mix in community prices. No discount,
+payment selection or route estimate enters a public price, report, share,
+analytics event or backup. Saved offers are device preferences, available
+without an account and removable by the driver.
+
+Enter integer centavos per litre or a percentage with up to two decimals,
+for a full station identity or an exact trimmed case-insensitive brand, a
+fuel, payment method and inclusive local expiry date. ANP labels BRANCA
+and BANDEIRA BRANCA identify independent sellers. Suppress the brand
+option for these labels and ignore previously saved brand offers for them.
+A discount attached to the individual station still applies. An undated quote
+cannot win. Display collection dates even when sorting by savings. Invalid,
+expired or nonmatching offers do not apply. Round the final price per litre
+half up to centavos and use the lowest positive result without stacking.
+A reduction leaving zero or less is invalid for a pump-price comparison.
+
+Use the same reference, volume, actual efficiency and payment condition
+for all stations, plus the round-trip detour the driver enters separately
+for each. Compare with B-BR-HOME-SAVINGS-02, including negative results.
+Order comparable rows by descending net savings, then most recent survey
+date and stable station identity. Keep incomplete rows visible after these
+without inventing zero detours. Show both posted and personal prices.

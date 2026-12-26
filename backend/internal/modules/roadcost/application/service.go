@@ -63,6 +63,8 @@ type pathKey struct {
 // Service is immutable after New, apart from the bounded path cache.
 type Service struct {
 	documents   map[string]Document
+	nextEnergy  Document
+	flagFrom    time.Time
 	graphBytes  Document
 	generatedOn string
 	tolls       []domain.Toll
@@ -113,7 +115,12 @@ func New(files fs.FS) (*Service, error) {
 		paths: &pathCache{paths: map[pathKey]domain.Path{}},
 	}
 	bodies := map[string][]byte{}
-	for _, name := range []string{CatalogTolls + ".json", CatalogOperators + ".json", CatalogVehicles + ".json", CatalogEnergy + ".json", CatalogMotorOils + ".json", CatalogFreightFloor + ".json", graphFile} {
+	filesToCheck := []string{CatalogTolls + ".json", CatalogOperators + ".json", CatalogVehicles + ".json", CatalogEnergy + ".json", CatalogMotorOils + ".json", CatalogFreightFloor + ".json", graphFile}
+	const announcement = "energy-next.json"
+	if _, present := listed.Files[announcement]; present {
+		filesToCheck = append(filesToCheck, announcement)
+	}
+	for _, name := range filesToCheck {
 		body, err := fs.ReadFile(files, name)
 		if err != nil {
 			return nil, fmt.Errorf("road-costs %s: %w", name, err)
@@ -126,6 +133,11 @@ func New(files fs.FS) (*Service, error) {
 	}
 	for _, name := range []string{CatalogTolls, CatalogOperators, CatalogVehicles, CatalogEnergy, CatalogMotorOils, CatalogFreightFloor} {
 		s.documents[name] = document(bodies[name+".json"])
+	}
+	if next, present := bodies[announcement]; present {
+		if err := s.prepareEnergy(next); err != nil {
+			return nil, fmt.Errorf("road-costs: %w", err)
+		}
 	}
 	s.graphBytes = document(bodies[graphFile])
 	var catalog struct {
@@ -174,6 +186,9 @@ func document(body []byte) Document {
 
 // Document returns one catalog.
 func (s *Service) Document(name string) (Document, bool) {
+	if name == CatalogEnergy {
+		return s.energyAt(time.Now()), true
+	}
 	found, ok := s.documents[name]
 	return found, ok
 }

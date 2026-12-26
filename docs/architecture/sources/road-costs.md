@@ -60,3 +60,18 @@ The file is the text `abrg1` and a line feed, then unsigned LEB128 numbers:
 3. Vertices: count, then for each vertex its number of edges. Each edge is the
    target (zigzag difference from the vertex), metres, tenths of a second, road
    index, state index (255 is unknown), toll count and toll indexes.
+
+## B-BR-ROAD-10 / BUC-ROAD-10 — Announced electricity flag
+
+[ANEEL announced January 2027](https://www.gov.br/aneel/pt-br/assuntos/noticias/2026/ano-novo-comeca-com-bandeira-tarifaria-verde-em-janeiro)
+on 23 December. Green continues at zero surcharge. The announcement changes
+the flag month only. It does not renew a distributor tariff or any other
+catalog. Keep the December edition until midnight in Brasília on 1 January.
+The API selects the reviewed flag for each request. Rebuild the static pages
+after the boundary. Cached copies may still show the previous dated flag.
+
+For an early announcement, put just the next monthly flag in
+`energy-next.json`, add its byte count and SHA-256 to the snapshot manifest
+and review the source here. When refreshing the ANEEL tables, include the
+current flag in `energy.json` and retire the announcement and its manifest
+entry together. Never infer a new flag from the absence of a publication.

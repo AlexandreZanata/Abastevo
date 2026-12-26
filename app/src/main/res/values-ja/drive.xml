@@ -1,0 +1,20 @@
+<resources>
+    <string name="drive_arrival">到着予定 %1$s</string>
+    <string name="drive_then">次は %1$s</string>
+    <string name="drive_previous">前のルート · %1$s · %2$s</string>
+    <string name="drive_same">どちらも同じ道を通ります</string>
+    <string name="drive_prefer_previous">前のルートがおすすめです</string>
+    <string name="drive_prefer_current">現在のルートがおすすめです</string>
+    <string name="drive_restore">前のルートに戻る</string>
+    <string name="drive_avoid_toll">有料道路を避けて比較</string>
+    <string name="drive_avoid_motorway">高速道路を避けて比較</string>
+    <string name="drive_now">今すぐ</string>
+    <string name="drive_follow">ルートに沿って進む</string>
+    <string name="drive_left">左折</string>
+    <string name="drive_right">右折</string>
+    <string name="drive_uturn">Uターン</string>
+    <string name="drive_roundabout">ラウンドアバウトで</string>
+    <string name="drive_exit_left">左側の出口へ</string>
+    <string name="drive_exit_right">右側の出口へ</string>
+    <string name="drive_straight">直進</string>
+</resources>

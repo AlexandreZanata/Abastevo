@@ -1,6 +1,7 @@
 package com.anpfuel.application.parity
 
 import com.anpfuel.application.format.BrlPriceFormatter
+import com.anpfuel.application.portable.reusesAccessToken
 import com.anpfuel.domain.driver.DriverDayEarnings
 import com.anpfuel.domain.driver.DriverWorkInput
 import com.anpfuel.domain.enterprise.EnterpriseInvitationContract
@@ -49,7 +50,7 @@ import org.junit.jupiter.api.TestFactory
 class SharedRulesTest {
     private val files = listOf(
         "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "premium-coins-v1", "limits-v1",
-        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1", "driver-work-v1",
+        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1", "driver-work-v1", "session-arrival-v1",
     )
 
     @TestFactory
@@ -85,6 +86,7 @@ class SharedRulesTest {
             "premium" -> premium(parts).let { "${it.canUsePaidCapabilities};${it.onlyEarned}" }
             "limit" -> limits.getValue(input).toString()
             "brl" -> BrlPriceFormatter.format(price(input)).replace('\u00A0', ' ')
+            "session-fresh" -> reusesAccessToken(parts[0].toLong(), parts[1].toLong()).toString()
             "email" -> AccountInput.isEmail(typed(input)).toString()
             "account-key" -> AccountInput.isAccountKey(typed(input)).toString()
             "invitation" -> EnterpriseInvitationContract.run { "${looksComplete(typed(input))};${normalizeCode(typed(input))}" }

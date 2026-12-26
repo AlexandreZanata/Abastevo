@@ -112,9 +112,23 @@ The follower leaves the reads by itself when its copy is more than ten minutes
 old or lacks a migration. The generated pages (search, prices, stations, forum,
 enforcement; the folder is `enterprise/portal`) are about 180,000 files, so a timer
 run never reads them: `COPY_PORTAL=yes` copies each new release, `sync.sh --all`
-copies the present one.
+copies the present one. The optional [cold archive](portal-releases.md#install-the-archive-copy-on-a-pair)
+instead transfers a single compressed file and receipt per observed release.
+It is off by default and never serves pages on a follower.
 
 ## Planned change of the primary
+
+Use two distinct SSH names. The only third argument is `--check`. This
+preflight never copies media, holds writes or changes roles. It must receive
+both settings inventories and both release images before allowing the change.
+Install the matching `replica.sh` on both hosts first. Its read-only
+`identity` command requires access to PostgreSQL control information. Both
+system identifiers must match. Each server must name the other as its peer,
+and the standby must receive on its own physical slot with a corresponding
+streaming sender on the primary. Missing evidence stops the preflight
+before media transfer. Never infer a shared cluster from log positions alone.
+Rehearse the order and both failure paths with
+`python3 infra/deploy/replica/tests/test_switchover.py` (local fakes only).
 
 Reads go on. Writes wait about 25 seconds: the edge answers 503 with
 `Retry-After`, and the app sends its contributions again.
@@ -137,13 +151,18 @@ instant, a window of about 40 ms.
 
 ## The primary died
 
+If the primary has been isolated and its final portal state is independently
+available, a follower with the cold copy enabled can [restore the generated
+pages](portal-releases.md#use-the-cold-copy-during-takeover) before takeover.
+When the final state cannot be proven, leave the portal to the worker.
+
 On the follower:
 
 ```sh
 abastevo-replica takeover
 ```
 
-It refuses while the other server answers. Then point the DNS records here. The
+It refuses while the other server answers. Then point the DNS records here. Without a verified copy the
 worker builds the generated pages again from the database, about 25 minutes:
 until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 503 with
 `Retry-After`, so that search engines and the CDN keep what they have, and the

@@ -319,7 +319,8 @@ func (s *Service) Refresh(ctx context.Context, familyID, refreshToken string) (S
 		return Session{}, err
 	}
 	if !found {
-		return Session{}, domain.ErrCodeUnknown
+		// A removed family is expired. Clients must retain their sign-in key.
+		return Session{}, domain.ErrSessionExpired
 	}
 	// Status leads: suspended and deleted accounts refuse before token
 	// checks, so moderation/erasure takes effect with stable verdicts.
@@ -392,7 +393,7 @@ func (s *Service) ValidateAccess(ctx context.Context, familyID, accessToken stri
 		return "", err
 	}
 	if !found {
-		return "", domain.ErrCodeUnknown
+		return "", domain.ErrSessionExpired
 	}
 	// Status leads here as well, covering every session-authenticated
 	// transport (revoke, link, unlink, list, delete) in one place.

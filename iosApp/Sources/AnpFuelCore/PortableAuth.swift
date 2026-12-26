@@ -26,6 +26,8 @@ public enum PortableAuth {
     public static let callbackPath = "/callback"
 
     public static let unavailable = "unavailable"
+    /// The server replied but could not provide a usable renewal.
+    public static let renewalUnavailable = "renewal-unavailable"
 
     public enum Verdict {
         public static let ok = "ok"

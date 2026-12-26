@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_assistant_title">向 AI 提问</string>
+    <string name="map_assistant_ask">问题</string>
+    <string name="map_assistant_find">在地图上查找</string>
+    <string name="map_assistant_open">正在营业</string>
+    <string name="map_assistant_break">中途休息</string>
+    <string name="map_assistant_city">仅本次包含地图上的城市 · %1$s</string>
+    <string name="map_assistant_gas">请推荐一个加油站。</string>
+    <string name="map_assistant_ev">请推荐一个电动汽车充电站。</string>
+    <string name="map_assistant_when">请确认现在是否营业。</string>
+    <string name="map_assistant_amenities">请找一个有洗手间和商店的地方。</string>
+    <string name="map_assistant_location">城市为巴西的 %1$s。</string>
+    <string name="map_assistant_no_location">请先问我所在的城市。</string>
+    <string name="map_assistant_format">请使用可靠的信息来源，仅按以下格式回复一行。ABAST: 地点名称</string>
+    <string name="map_assistant_preview">消息预览</string>
+    <string name="map_assistant_privacy">仅分享这段文字。接收应用可能会保存它。其他应用可能会读取复制的文字。</string>
+    <string name="map_assistant_other">其他应用</string>
+    <string name="map_assistant_share">分享</string>
+    <string name="map_assistant_copy">复制</string>
+    <string name="map_assistant_failed">此应用无法打开消息。请选择其他应用或复制文字。</string>
+    <string name="map_assistant_copied">已复制</string>
+    <string name="map_assistant_copy_failed">无法复制。请尝试分享。</string>
+    <string name="map_assistant_reply">粘贴 ABAST 所在行或输入名称。AI 可能会出错，请在规划路线前核实地址。</string>
+    <string name="map_assistant_name">地点名称</string>
+    <string name="map_assistant_lookup">搜索已加载的地图标记</string>
+    <string name="map_assistant_invalid">仅输入名称或 ABAST: 地点名称，限一行，最多 80 个字符。请勿输入链接或坐标。</string>
+    <string name="map_assistant_empty">未找到匹配地点。请检查名称、筛选条件或地图范围。</string>
+    <string name="map_assistant_show">在地图上查看</string>
+    <string name="map_assistant_chatgpt">ChatGPT</string>
+    <string name="map_assistant_gemini">Gemini</string>
+    <string name="map_assistant_claude">Claude</string>
+</resources>

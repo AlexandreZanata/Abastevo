@@ -59,7 +59,32 @@ class GuidanceService : Service() {
     private var locationManager: LocationManager? = null
     private var listener: LocationListenerCompat? = null
     private var lastFixNanos: Long = 0L
-    private var gpsLostPosted = false
+    // A provider can stay enabled while emitting no data (e.g. in a tunnel).
+    private val watchSignal = object : Runnable {
+        override fun run() {
+            val current = this@GuidanceService.run ?: return
+            if (!current.checkOwner()) {
+                stopGuidance("owner-changed")
+                stopSelf()
+                return
+            }
+            if (!isChannelVisible()) {
+                stopGuidance("notification-blocked")
+                stopSelf()
+                return
+            }
+            if (SystemClock.elapsedRealtimeNanos() - lastFixNanos > NavigationFixPolicy.MAX_AGE_NANOS) {
+                signalLost()
+            }
+            mainHandler.postDelayed(this, 2_000L)
+        }
+    }
+
+    private fun signalLost() {
+        if (run == null || GuidanceServiceState.current().gpsLost) return
+        voice.pause()
+        GuidanceServiceState.update { it.copy(gpsLost = true, notifications = emptyList(), etaEpochMillis = null) }
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
@@ -88,7 +113,13 @@ class GuidanceService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                if (run != null) return START_NOT_STICKY
                 val owner = currentOwner()
+                if (!guidanceOwnerReady(intent.getStringExtra("owner"), owner)) {
+                    GuidanceServiceState.update { GuidanceUiState(error = "start-refused") }
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 val request = intent.toRouteRequest() ?: run {
                     GuidanceServiceState.update { it.copy(active = false, starting = false, error = "invalid") }
                     stopSelf()
@@ -108,13 +139,13 @@ class GuidanceService : Service() {
         return try {
             sessions.load()?.accountId ?: "anonymous"
         } catch (_: Exception) {
-            "anonymous"
+            ""
         }
     }
 
     private fun startGuidance(owner: String, request: NativeRouteRequest) {
         // Foreground must be entered immediately; failures below stop explicitly.
-        runCatching { startForegroundWithAction(request) }
+        val foreground = runCatching { startForegroundWithAction(request) }.isSuccess
         // Fence 1: precise foreground location, enabled GPS, visible notifications.
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             GuidanceServiceState.update { it.copy(active = false, starting = false, error = "no-permission") }
@@ -142,7 +173,7 @@ class GuidanceService : Service() {
                 return
             }
         }
-        if (!isChannelVisible()) {
+        if (!foreground || !isChannelVisible()) {
             GuidanceServiceState.update { it.copy(active = false, starting = false, error = "notification-blocked") }
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
@@ -206,8 +237,7 @@ class GuidanceService : Service() {
         run = next
         activeOwner = owner
         activeRequest = request
-        lastFixNanos = 0L
-        gpsLostPosted = false
+        lastFixNanos = SystemClock.elapsedRealtimeNanos()
         // Hold the active map generation while navigating: deletion/update must
         // refuse or postpone instead of unmapping files under native readers.
         val epoch = leaseEpoch.incrementAndGet()
@@ -215,23 +245,31 @@ class GuidanceService : Service() {
             try {
                 val active = mapStore.activeGeneration()?.generation
                 if (active != null) {
-                    mapRepository.acquireGenerationLease(active)
-                    // A stop that raced this lookup must not leave the lease behind.
-                    if (leaseEpoch.get() == epoch) leasedGeneration = active
-                    else mapRepository.releaseGenerationLease(active)
+                    // Acquire, attach and release on Main. A late lookup cannot
+                    // strand a generation lease after Stop or an owner change.
+                    mainHandler.post {
+                        if (run === next && leaseEpoch.get() == epoch) {
+                            mapRepository.acquireGenerationLease(active)
+                            leasedGeneration = active
+                        }
+                    }
                 }
             } catch (_: Exception) {
             }
         }
+        if (!next.checkOwner()) {
+            stopGuidance("owner-changed")
+            stopSelf()
+            return
+        }
         if (!recovery.save(owner, request)) {
-            next.stop()
-            run = null
-            leaseEpoch.incrementAndGet()
+            stopGuidance("storage-failed")
             GuidanceServiceState.update { it.copy(active = false, starting = false, error = "storage-failed") }
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
             return
         }
+        mainHandler.postDelayed(watchSignal, 2_000L)
         GuidanceServiceState.update {
             it.copy(
                 active = true, starting = false, arrived = false, owner = owner,
@@ -241,16 +279,10 @@ class GuidanceService : Service() {
         }
     }
 
-    private fun isChannelVisible(): Boolean {
-        return try {
-            val manager = getSystemService(NotificationManager::class.java) ?: return true
-            if (Build.VERSION.SDK_INT < 26) return true
-            val channel = manager.getNotificationChannel(CHANNEL_ID)
-            channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
-        } catch (_: Exception) {
-            true
-        }
-    }
+    private fun isChannelVisible(): Boolean = runCatching {
+        val manager = getSystemService(NotificationManager::class.java) ?: return false
+        guidanceVisible(manager.areNotificationsEnabled(), manager.getNotificationChannel(CHANNEL_ID)?.importance)
+    }.getOrDefault(false)
 
     private fun startForegroundWithAction(request: NativeRouteRequest) {
         val manager = getSystemService(NotificationManager::class.java)
@@ -283,11 +315,10 @@ class GuidanceService : Service() {
         val active = object : LocationListenerCompat {
             override fun onLocationChanged(location: Location) = onFix(location)
             override fun onProviderDisabled(provider: String) {
-                GuidanceServiceState.update { it.copy(gpsLost = true) }
+                signalLost()
             }
-            override fun onProviderEnabled(provider: String) {
-                GuidanceServiceState.update { it.copy(gpsLost = false) }
-            }
+            // Only a fresh sample may end the lost state.
+            override fun onProviderEnabled(provider: String) = Unit
         }
         val request = LocationRequestCompat.Builder(1_000L)
             .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
@@ -321,7 +352,6 @@ class GuidanceService : Service() {
             return
         }
         val nowNanos = SystemClock.elapsedRealtimeNanos()
-        val ageNanos = nowNanos - location.elapsedRealtimeNanos
         val fix = NavigationFix(
             latitude = location.latitude,
             longitude = location.longitude,
@@ -335,46 +365,34 @@ class GuidanceService : Service() {
         val accepted = current.accept(fix, nowNanos)
         if (!accepted) {
             val poor = !NavigationFixPolicy.accepts(fix, nowNanos)
-            GuidanceServiceState.update { it.copy(gpsPoor = poor, progress = it.progress) }
+            GuidanceServiceState.update { it.copy(gpsPoor = poor, notifications = emptyList(), etaEpochMillis = null) }
             return
         }
-        lastFixNanos = nowNanos
-        gpsLostPosted = false
-        GuidanceServiceState.update { it.copy(gpsPoor = false, gpsLost = false) }
-        // Feed on Main: the pinned core requires it and recalculates internally.
-        mainHandler.post {
-            if (run !== current) return@post
-            val feed = try {
-                engine.feedGuidanceFix(fix, nowNanos)
-            } catch (_: Exception) {
-                null
-            } ?: return@post
-            GuidanceServiceState.update { state ->
-                state.copy(
-                    progress = feed.progress ?: state.progress,
-                    notifications = feed.notifications,
-                    recalculating = feed.progress?.nativeState == "RouteRebuilding" ||
-                        feed.progress?.nativeState == "OffRoute" ||
-                        feed.progress?.nativeState == "RouteNeedsRebuild",
-                    rerouteFailed = feed.rerouteRecoverable,
-                    gpsPoor = false,
-                )
-            }
-            val first = feed.notifications.firstOrNull()
-            if (first != null && !feed.rerouteRecoverable && !GuidanceServiceState.current().voiceMuted) {
-                val locale = GuidancePolicy.nativeLocaleFor(activeRequest?.language ?: "en")
-                if (locale != null) voice.speak(first)
-            }
-            if (feed.arrived) {
-                stopGuidance("arrived")
-                stopSelf()
-            } else if (feed.rerouteRecoverable) {
-                GuidanceServiceState.update { it.copy(recalculating = false) }
-            }
+        // LocationManagerCompat delivers this listener on Main. Do not queue
+        // a second callback behind a more recent fix or a stop request.
+        val feed = runCatching { engine.feedGuidanceFix(fix, nowNanos) }.getOrNull()
+        if (feed == null || feed.unreliableFix) {
+            voice.pause()
+            GuidanceServiceState.update { it.copy(gpsPoor = true, notifications = emptyList(), etaEpochMillis = null) }
+            return
+        }
+        lastFixNanos = fix.elapsedRealtimeNanos
+        if (feed.arrived) {
+            stopGuidance("arrived")
+            stopSelf()
+            return
+        }
+        val previous = GuidanceServiceState.current()
+        val next = previous.advance(feed, System.currentTimeMillis())
+        if (next.instructionsPaused || next.routeRevision != previous.routeRevision) voice.pause()
+        GuidanceServiceState.update { next }
+        if (!next.instructionsPaused && !next.voiceMuted && GuidancePolicy.nativeLocaleFor(activeRequest?.language ?: "en") != null) {
+            next.notifications.firstOrNull()?.let(voice::speak)
         }
     }
 
     private fun stopGuidance(reason: String) {
+        mainHandler.removeCallbacks(watchSignal)
         val destination = activeRequest?.points?.lastOrNull()?.label.orEmpty()
         runCatching { voice.stop() }
         runCatching { stopLocationUpdates() }
@@ -401,6 +419,7 @@ class GuidanceService : Service() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(watchSignal)
         // Process death never restarts GPS: keep saved recovery for explicit resume.
         runCatching { voice.stop() }
         runCatching { stopLocationUpdates() }

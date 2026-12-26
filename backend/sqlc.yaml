@@ -1342,6 +1342,7 @@ sql:
       - db/migrations/000320_usage_daily_counts.sql
       - db/migrations/000360_pauta_billing.sql
       - db/migrations/000365_owner_overview.sql
+      - db/migrations/000520_crash_counts.sql
     gen:
       go:
         package: usage

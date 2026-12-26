@@ -297,6 +297,44 @@ final class CoinsClientTests: XCTestCase {
         XCTAssertEqual(CoinsFailure(SignedTransportError.signingUnavailable), .unavailable)
     }
 
+    func testOnlyARefusedReadCanRotateAndTryOnce() async throws {
+        final class Rotating: SignedSessionSource, @unchecked Sendable {
+            let store: StaticSessions
+            init(_ session: PortableAuth.Session) { store = StaticSessions(session: session) }
+            func currentAccountId() -> String? { store.currentAccountId() }
+            func liveSession() async -> PortableAuth.Session? { await store.liveSession() }
+            func renewedSession(rejectedAccess: String?) async throws -> PortableAuth.Session? {
+                let before = await store.liveSession()
+                if let before, before.accessToken == rejectedAccess {
+                    store.set(PortableAuth.Session(
+                        familyId: before.familyId, accountId: before.accountId, accessToken: "next", refreshToken: "rotated",
+                        accessExpiresAt: before.accessExpiresAt, absoluteExpiresAt: before.absoluteExpiresAt
+                    ))
+                }
+                return await store.liveSession()
+            }
+        }
+        let sessions = Rotating(PortableAuth.Session(
+            familyId: Self.family, accountId: Self.account, accessToken: "first", refreshToken: "example",
+            accessExpiresAt: 4_000_000_000, absoluteExpiresAt: 4_100_000_000
+        ))
+        let server = Server()
+        server.refuse(401, "coins.auth-required")
+        let exchange = ScriptedExchange { FakeIdentityBackend.reply($0) { server.reply($0) } }
+        let transport = SignedRequestTransport(
+            origin: "https://portal.example", signer: Signer(), identityStore: IosDeviceIdentityKeychainStore(useMemoryOnly: true),
+            exchange: exchange, sessions: sessions, nowEpochSeconds: { 1_763_892_000 }
+        )
+        let writer = CommunityWriteClient(transport: transport, exchange: exchange, sessions: sessions, photoBytes: { _ in nil })
+        let client = CoinsClient(client: writer, exchange: exchange)
+        let result = await client.wallet(owner: Self.account)
+        XCTAssertEqual(result, .failure(.sessionRequired))
+        let asks = exchange.requests.filter { $0.url?.path == "/v1/coins/wallet" }
+        XCTAssertEqual(asks.map { FakeIdentityBackend.json($0)["access_token"] as? String }, ["first", "next"])
+        _ = await client.redeem(owner: Self.account, offer: "premium-7d", operation: "op")
+        XCTAssertEqual(exchange.requests.filter { $0.url?.path == "/v1/coins/redeem" }.count, 1)
+    }
+
     func testNothingIsAskedForAnAccountThatLeft() async throws {
         let phone = try phone()
         phone.server.answer(try example("coins-wallet-valid"))

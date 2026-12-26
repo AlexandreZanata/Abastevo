@@ -93,6 +93,14 @@ python3 -m unittest discover -s "$ROOT/scripts/app_tutorial" -p 'test_*.py'
 python3 "$ROOT/scripts/app_tutorial/tutorial_contract.py" validate
 python3 "$ROOT/scripts/app_tutorial/tutorial_contract.py" stale --report-only
 
+echo "== offline road navigation and vehicle marker =="
+bash "$ROOT/maps/engine/test-navigation.sh"
+python3 -B -m unittest discover -s "$ROOT/scripts/maps" -p 'test_navigation_vehicle.py'
+
+echo "== local visual library =="
+python3 -B -m unittest discover -s "$ROOT/scripts/visual_library" -p 'test_*.py'
+python3 -B "$ROOT/scripts/visual_library" check
+
 echo "== documentation links =="
 python3 "$ROOT/scripts/check-doc-links.py" --self-test
 python3 "$ROOT/scripts/check-doc-links.py"
@@ -338,6 +346,10 @@ else
             echo "WARNING: host Caddy check not run locally: Docker unavailable" >&2
         fi
     fi
+    if grep -Eq '^(infra/scripts/recovery-secrets\.py|scripts/tests/test-recovery-secrets\.sh)$' <<< "$CHANGED_ALL" && runs web; then
+        echo "== offline recovery inventory =="
+        bash scripts/tests/test-recovery-secrets.sh
+    fi
     # The tools of the second server: syntax, the copier between two folders and
     # the comparison of the settings.
     if grep -q '^infra/deploy/replica/' <<< "$CHANGED_ALL" && runs web; then
@@ -345,6 +357,7 @@ else
         for f in infra/deploy/replica/*.sh; do bash -n "$f"; done
         python3 infra/deploy/replica/tests/test_sync.py
         python3 infra/deploy/replica/tests/test_settings.py
+        python3 infra/deploy/replica/tests/test_switchover.py
     fi
     # Bounded Rust selection (RST-04): tools-area changes run the frozen
     # Rust gate (fmt, clippy, locked tests). Quick verification itself is

@@ -14,12 +14,19 @@
       "android": [
         "app/src/main/kotlin/com/anpfuel/app/AnpFuelApplication.kt",
         "app/src/main/kotlin/com/anpfuel/app/MainActivity.kt",
-        "app/src/main/kotlin/com/anpfuel/app/viewmodel/**"
+        "app/src/main/kotlin/com/anpfuel/app/viewmodel/**",
+        "app/src/main/kotlin/com/anpfuel/app/diagnostics/**",
+        "data/src/main/kotlin/com/anpfuel/data/diagnostics/**"
       ],
       "ios": [
         "AnpFuelShell/AnpFuelApp",
         "AnpFuelShell/AppStateViewModel"
-      ]
+      ],
+      "reviewed": {
+        "change": "2a6871b700c7",
+        "as": "pending",
+        "why": "Implement optional local crash capture, one-time consent, sanitized delivery and expiry on iOS. Keep collection disabled until privacy approval."
+      }
     },
     "terms": {
       "android": [
@@ -96,7 +103,12 @@
         "AnpFuelShell/AppNotice",
         "AnpFuelShell/HomeStatusViews",
         "AnpFuelShell/StationListViews"
-      ]
+      ],
+      "reviewed": {
+        "change": "83b87bee08ce",
+        "as": "pending",
+        "why": "Provide the original dated ANP quote and exact station and brand identifiers to the personal discount view without changing public prices."
+      }
     },
     "home": {
       "android": [
@@ -126,7 +138,8 @@
       "android": [
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsViewModel.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsListSummary.kt"
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsListSummary.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/PersonalDiscounts.kt"
       ],
       "screens": [
         "Stations"
@@ -139,7 +152,12 @@
         "AnpOfficialRules",
         "DomainAndFeatures"
       ],
-      "acceptance": "Pesquisa, distância, falta de sinal e ordenação."
+      "acceptance": "Pesquisa, distância, falta de sinal e ordenação.",
+      "reviewed": {
+        "change": "f317e0b58041",
+        "as": "pending",
+        "why": "Add the personal discount editor, payment and expiry selection, the detour inputs and the ranked list alongside original dated ANP prices."
+      }
     },
     "station-page": {
       "android": [
@@ -153,7 +171,8 @@
         "AnpFuelShell/StationFeedbackCard",
         "AnpFuelShell/StationDossierModel",
         "AnpFuelShell/StationDossierViews",
-        "AnpFuelShell/StationGuardianRow"
+        "AnpFuelShell/StationGuardianRow",
+        "AnpFuelShell/StationComparisonSheet"
       ],
       "suites": [
         "StationPageState",
@@ -546,7 +565,12 @@
         "SavedMapStore",
         "EvTripPlanning"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
+      "reviewed": {
+        "change": "4011e7408db7",
+        "as": "pending",
+        "why": "Match the vehicle marker, alternative comparison, updated guidance screen and opt-in city assistant handoff."
+      }
     },
     "navigation": {
       "android": [
@@ -559,7 +583,12 @@
         "AnpFuelShell/ActiveNavigationLocation",
         "AnpFuelShell/ActiveDriveView",
         "AnpFuelShell/NavigationCoordinator"
-      ]
+      ],
+      "reviewed": {
+        "change": "8bdd301bd5df",
+        "as": "pending",
+        "why": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance."
+      }
     },
     "map-downloads": {
       "android": [
@@ -793,9 +822,9 @@
       ],
       "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada.",
       "reviewed": {
-        "change": "284d688e769e",
+        "change": "40c1e9d4bc25",
         "as": "pending",
-        "why": "The name of another platform or service: Android takes a typed one, the iPhone stores only Other"
+        "why": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls."
       }
     },
     "profile": {
@@ -1269,7 +1298,8 @@
         "data/src/main/kotlin/com/anpfuel/data/worker/WeeklyImportEventPublisher.kt",
         "data/src/main/kotlin/com/anpfuel/data/mapper/Anp*",
         "data/src/main/kotlin/com/anpfuel/data/repository/**",
-        "data/src/main/kotlin/com/anpfuel/data/mapper/**"
+        "data/src/main/kotlin/com/anpfuel/data/mapper/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/comparison/**"
       ],
       "ios": [
         "AnpFuelCore/AnpDownloadStore",
@@ -1281,7 +1311,8 @@
         "AnpFuelCore/DomainModels",
         "AnpFuelCore/FirstSurveyDownload",
         "AnpFuelCore/AmountHeadline",
-        "AnpFuelShell/AnpSurveyModel"
+        "AnpFuelShell/AnpSurveyModel",
+        "AnpFuelCore/StationComparison"
       ],
       "suites": [
         "AnpOfficialRules",
@@ -1289,7 +1320,8 @@
         "AnpXlsxImport",
         "DomainAndFeatures",
         "FirstSurveyDownload",
-        "AmountHeadline"
+        "AmountHeadline",
+        "StationComparison"
       ],
       "reviewed": {
         "change": "92a9b5e36f65",
@@ -1302,7 +1334,8 @@
         "domain/src/main/kotlin/com/anpfuel/domain/rule/CitySavingsRule.kt",
         "domain/src/main/kotlin/com/anpfuel/domain/rule/DetourSavings.kt",
         "domain/src/main/kotlin/com/anpfuel/domain/rule/NearestBestPriceStationRule.kt",
-        "application/src/main/kotlin/com/anpfuel/application/usecase/station/**"
+        "application/src/main/kotlin/com/anpfuel/application/usecase/station/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/PersonalDiscount.kt"
       ],
       "ios": [
         "AnpFuelCore/CitySavingsRule",
@@ -1311,7 +1344,12 @@
       "suites": [
         "CitySavingsRule",
         "DetourSavings"
-      ]
+      ],
+      "reviewed": {
+        "change": "edb778b0def1",
+        "as": "pending",
+        "why": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour."
+      }
     },
     "rules-engagement": {
       "android": [
@@ -1647,12 +1685,7 @@
         "PortableIdTime",
         "PublicName",
         "SignedRequestTransport"
-      ],
-      "reviewed": {
-        "change": "82b27d5ab2a6",
-        "as": "pending",
-        "why": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them."
-      }
+      ]
     },
     "rules-privacy": {
       "android": [
@@ -1762,7 +1795,12 @@
         "DriverShiftClock",
         "DriverWorkLog",
         "OwnerDriverStore"
-      ]
+      ],
+      "reviewed": {
+        "change": "ebbd60ce6787",
+        "as": "pending",
+        "why": "Match integer-cent daily estimates, weekly rent allocation, overnight shifts, zero-distance handling and break-even rounding in Swift."
+      }
     },
     "rules-motor-oil": {
       "android": [
@@ -1825,7 +1863,12 @@
         "NavigationGuidance",
         "SavedMapFile",
         "SavedMapStore"
-      ]
+      ],
+      "reviewed": {
+        "change": "8a1924e73e13",
+        "as": "pending",
+        "why": "Verify time and distance ordering, dynamic tracking and local assistant pin lookup on iOS."
+      }
     },
     "rules-charging": {
       "android": [
@@ -2026,7 +2069,12 @@
       "suites": [
         "DomainAndFeatures",
         "FirstSurveyDownload"
-      ]
+      ],
+      "reviewed": {
+        "change": "4c5f11dd2d1e",
+        "as": "pending",
+        "why": "Store one estimate per vehicle and owner or guest, and device-local discount preferences. Support removal, concurrent edits and storage failures without backup or sync."
+      }
     },
     "rules-coins": {
       "android": [
@@ -2331,6 +2379,18 @@
   },
   "items": [
     {
+      "unit": "app-start",
+      "state": "pending",
+      "what": "Implement optional local crash capture, one-time consent, sanitized delivery and expiry on iOS. Keep collection disabled until privacy approval.",
+      "risk": "medium",
+      "since": "db7740dec",
+      "texts": [
+        "crash_consent",
+        "crash_not_sent",
+        "crash_send"
+      ]
+    },
+    {
       "unit": "terms",
       "state": "different",
       "what": "Who refuses the terms stays on the page of the terms.",
@@ -2364,6 +2424,13 @@
     },
     {
       "unit": "shared-parts",
+      "state": "pending",
+      "what": "Provide the original dated ANP quote and exact station and brand identifiers to the personal discount view without changing public prices.",
+      "risk": "medium",
+      "since": "9a26d7fc2"
+    },
+    {
+      "unit": "shared-parts",
       "state": "different",
       "what": "Names of the states come from the list in the code; errors of a download come from the page of the week.",
       "why": "The names are the same words in all eight languages; the download of iOS has its own steps",
@@ -2391,6 +2458,32 @@
       "why": "VoiceOver reads the visible texts",
       "ios_texts": [
         "android.home_savings_action"
+      ]
+    },
+    {
+      "unit": "stations",
+      "state": "pending",
+      "what": "Add the personal discount editor, payment and expiry selection, the detour inputs and the ranked list alongside original dated ANP prices.",
+      "risk": "medium",
+      "since": "9a26d7fc2",
+      "texts": [
+        "discount_add",
+        "discount_agreement",
+        "discount_apply",
+        "discount_bad_distance",
+        "discount_brand",
+        "discount_distance",
+        "discount_edit",
+        "discount_expiry",
+        "discount_flat",
+        "discount_help",
+        "discount_here",
+        "discount_invalid",
+        "discount_net",
+        "discount_open",
+        "discount_percent",
+        "discount_price",
+        "discount_remove"
       ]
     },
     {
@@ -2569,6 +2662,38 @@
     },
     {
       "unit": "map",
+      "state": "pending",
+      "what": "Restore the public station destination across map startup and backgrounding. Prompt for an origin when location is unavailable and exclude private trip handoffs.",
+      "risk": "medium",
+      "since": "7292e59ad"
+    },
+    {
+      "unit": "map",
+      "state": "pending",
+      "what": "Match the vehicle marker, alternative comparison, updated guidance screen and opt-in city assistant handoff.",
+      "risk": "medium",
+      "since": "18f2a0efc",
+      "texts": [
+        "drive_arrival",
+        "drive_avoid_motorway",
+        "drive_avoid_toll",
+        "drive_exit_left",
+        "drive_exit_right",
+        "drive_follow",
+        "drive_left",
+        "drive_prefer_current",
+        "drive_prefer_previous",
+        "drive_previous",
+        "drive_restore",
+        "drive_right",
+        "drive_roundabout",
+        "drive_same",
+        "drive_straight",
+        "drive_uturn"
+      ]
+    },
+    {
+      "unit": "map",
       "state": "different",
       "what": "Apple Maps draws the map and computes the routes: no packages to download, no way around ferries or unpaved roads, no warnings of the engine, and at most 400 pins at once.",
       "why": "The iPhone uses MapKit instead of the CoMaps engine, so there is nothing to download and fewer route options",
@@ -2598,6 +2723,13 @@
       "differs": [
         "map_cluster_title"
       ]
+    },
+    {
+      "unit": "navigation",
+      "state": "pending",
+      "what": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance.",
+      "risk": "high",
+      "since": "18f2a0efc"
     },
     {
       "unit": "navigation",
@@ -2711,6 +2843,31 @@
       "what": "The name of another platform or service: Android takes a typed one, the iPhone stores only Other",
       "risk": "low",
       "since": "3691028cf"
+    },
+    {
+      "unit": "driver-work",
+      "state": "pending",
+      "what": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls.",
+      "risk": "medium",
+      "since": "8ef87b846",
+      "texts": [
+        "estimate_clear",
+        "estimate_cost",
+        "estimate_days",
+        "estimate_distance",
+        "estimate_earned",
+        "estimate_failed",
+        "estimate_fuel",
+        "estimate_goal",
+        "estimate_intro",
+        "estimate_invalid",
+        "estimate_parts",
+        "estimate_progress",
+        "estimate_rate",
+        "estimate_rent",
+        "estimate_save",
+        "estimate_today"
+      ]
     },
     {
       "unit": "profile",
@@ -3105,11 +3262,11 @@
       ]
     },
     {
-      "unit": "rules-account",
+      "unit": "rules-savings",
       "state": "pending",
-      "risk": "high",
-      "since": "d1c5b0d69",
-      "what": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
+      "what": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour.",
+      "risk": "medium",
+      "since": "9a26d7fc2"
     },
     {
       "unit": "rules-account",
@@ -3119,11 +3276,32 @@
       "since": "2bdf342df"
     },
     {
+      "unit": "rules-driver",
+      "state": "pending",
+      "what": "Match integer-cent daily estimates, weekly rent allocation, overnight shifts, zero-distance handling and break-even rounding in Swift.",
+      "risk": "medium",
+      "since": "8ef87b846"
+    },
+    {
+      "unit": "rules-map",
+      "state": "pending",
+      "what": "Verify time and distance ordering, dynamic tracking and local assistant pin lookup on iOS.",
+      "risk": "medium",
+      "since": "18f2a0efc"
+    },
+    {
       "unit": "rules-notifications",
       "state": "pending",
       "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
       "risk": "medium",
       "since": "2bdf342df"
+    },
+    {
+      "unit": "rules-settings",
+      "state": "pending",
+      "what": "Store one estimate per vehicle and owner or guest, and device-local discount preferences. Support removal, concurrent edits and storage failures without backup or sync.",
+      "risk": "medium",
+      "since": "8ef87b846"
     }
   ],
   "look": {

@@ -80,3 +80,28 @@ The personal hub offers signed-out manual shifts and account-scoped hosted accou
 Hosted earnings require an explicitly selected platform, interval, IANA time zone and exact centavos. The person declares either an inclusive net or every item in the breakdown. An absent value stays absent. The hub can enroll the selected vehicle after vehicle-dataset consent and device verification. It submits the earnings with the original operation ID through the protected signed queue. A conflict parks the immutable entry and prompts review.
 
 Retained earnings and signed report reads continue when paid access lapses. Building a new report requires the server's current `professional.report` capability. See the [revisioned reports contract](reports.md) for coverage and signed route requirements.
+
+## B-BR-DRV-DAY / BUC-DRV-DAY — Today's take-home estimate
+
+A local calculator in Work is free for each accessible vehicle, including
+signed-out use. Vehicle limits and hosted Premium reports keep their own
+access rules. A driver enters one day of net earnings after platform fees,
+fuel, weekly rent, days worked per week (1–7), kilometres including empty
+travel, other cost per km excluding rent and fuel, and a take-home goal.
+An explicit zero is valid. No reads from other apps or the hosted service.
+
+Allocate rent by working days and round this daily share and the distance
+cost separately to centavos, half up. Subtract these two estimates and fuel
+from earnings. Losses keep their sign. The goal percentage counts positive
+take-home only, rounded down and capped at 100. A zero goal has no percentage.
+The break-even rate per km covers all three costs over the distance entered,
+rounded **up** to the next centavo when necessary. Zero distance gives no rate.
+This estimate neither posts to the ledger nor replaces a shift or saved goal.
+
+Charge an overnight shift entirely to its local start date. Choose today or
+yesterday when entering it. Refresh these choices at local midnight and on resume.
+Keep the selected start date and its input in place until the driver picks
+a different date, even if a long pause moved it outside those two days. Save on
+request only, replacing the last calculation for this owner (or guest) and
+vehicle on this device. A date change starts empty unless that date matches
+the saved calculation. Offer a way to clear it. Never sync or back it up.

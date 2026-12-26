@@ -67,9 +67,11 @@ class AnpFuelApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        com.anpfuel.app.diagnostics.CrashRecorder.install(this)
         // B-BR-HELP-10: screenshots and recordings of a report that an earlier run never sent.
         helpdeskFiles.removeLeftovers()
         runBlocking(Dispatchers.IO) {
+            com.anpfuel.app.diagnostics.CrashRecorder.cleanBeforeConsent(this@AnpFuelApplication)
             val preferences = userPreferencesRepository.getPreferences()
             val resolvedTag = if (!preferences.localeUserSelected) {
                 val deviceTag = AppLocales.resolveDeviceLocaleTag(this@AnpFuelApplication)

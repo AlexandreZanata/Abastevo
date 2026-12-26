@@ -55,7 +55,7 @@ type trendData struct {
 	newest time.Time
 	series map[trendKey][]trendPoint
 	// weeks is the calendar that the points of years index, and years keeps
-	// every shown week of Brazil and the states (B-BR-HIST-19).
+	// every shown week for monthly tables (B-BR-HIST-19/20).
 	weeks []time.Time
 	years map[trendKey][]enterpriseexport.PriceHistoryPoint
 }
@@ -87,7 +87,8 @@ func (g *generator) trendPlace(series enterpriseexport.PriceHistorySeries) strin
 }
 
 // loadTrends keeps the newest 52 weeks of the series that have a page, and all
-// the weeks of Brazil and the states. A snapshot without the section gives none; a section that does not match the
+// the weeks of eligible monthly tables. A snapshot without the section gives
+// none. A section that does not match the
 // manifest stops the build.
 func (g *generator) loadTrends(manifest enterpriseexport.Manifest) (trendData, error) {
 	data := trendData{series: map[trendKey][]trendPoint{}, years: map[trendKey][]enterpriseexport.PriceHistoryPoint{}}
@@ -134,7 +135,11 @@ func (g *generator) loadTrends(manifest enterpriseexport.Manifest) (trendData, e
 		if len(points) >= trendMinimumWeeks {
 			data.series[trendKey{place, series.Fuel}] = points
 		}
-		if series.Level != officialapp.SeriesCity && len(years) >= trendMinimumWeeks {
+		minimum := trendMinimumWeeks
+		if series.Level == officialapp.SeriesCity {
+			minimum = historyIndexableWeeks
+		}
+		if len(years) >= minimum {
 			data.years[trendKey{place, series.Fuel}] = years
 		}
 		return nil

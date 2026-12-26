@@ -92,11 +92,19 @@ public final class AuthFlowSessionSource: SignedSessionSource, @unchecked Sendab
     }
 
     public func liveSession() async -> PortableAuth.Session? {
+        try? await renewedSession(rejectedAccess: nil)
+    }
+
+    public func renewedSession(rejectedAccess: String?) async throws -> PortableAuth.Session? {
         let flow = self.flow
-        let result = await AuthBlockingWork.run { flow.refreshSession() }
+        let result = await AuthBlockingWork.run { flow.refreshSession(rejectedAccess: rejectedAccess) }
         switch result {
         case .ok(let session):
             return session
+        case .err(PortableAuth.unavailable):
+            throw SignedTransportError.offline
+        case .err(PortableAuth.renewalUnavailable):
+            throw SignedTransportError.originUnavailable
         case .err:
             return nil
         }

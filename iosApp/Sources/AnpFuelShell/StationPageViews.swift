@@ -136,7 +136,7 @@ public struct StationDetailSheetView: View {
         if page.directory != .notFound || dossier.officialRead != nil {
             StationFuelChips(selected: $fuel)
             StationCommunityPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel, retry: retry)
-            StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel)
+            StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel, canonicalId: canonicalId)
             if let canonicalId { StationOfficialHistoryCard(viewModel: viewModel, stationId: canonicalId, fuel: fuel) }
             if let canonicalId, viewModel.coins.community.tab != nil {
                 StationGuardianRow(host: viewModel, stationId: canonicalId, attempt: readAttempt)
@@ -547,6 +547,7 @@ struct StationOfficialPriceCard: View {
     @ObservedObject var dossier: StationDossierModel
     let page: StationPageState
     let fuel: FuelProduct
+    let canonicalId: String?
 
     var body: some View {
         StationSectionCard(title: String(localized: "android.station_detail_anp_title")) {
@@ -563,6 +564,10 @@ struct StationOfficialPriceCard: View {
                 Text(String(localized: "android.community_official_empty")).font(.bodyLarge)
             }
             if page.isOfficialOld { Text(String(localized: "android.community_stale_label")).font(.bodyLarge) }
+            if let canonicalId {
+                StationComparisonButton(viewModel: viewModel, stationId: canonicalId, fuel: fuel)
+                    .id(canonicalId + fuel.wireCode + (viewModel.privateAccountScope?.sessionFamilyId ?? ""))
+            }
         }
     }
 

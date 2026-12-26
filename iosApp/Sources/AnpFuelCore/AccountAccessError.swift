@@ -18,6 +18,7 @@ public enum AccountAccessError: Equatable, Sendable {
     case suspended
     case deleted
     case offline
+    case serviceUnavailable
     case providerDenied
     case providerUnavailable
     case secureStorage
@@ -96,6 +97,8 @@ public enum AccountAccessError: Equatable, Sendable {
             self = .pautaRenewal
         case PortableAuth.Verdict.providerUnavailable, "oidc-unavailable":
             self = .providerUnavailable
+        case PortableAuth.renewalUnavailable:
+            self = .serviceUnavailable
         case PortableAuth.unavailable:
             self = .offline
         case let other where other.hasPrefix("oidc-") || other.hasPrefix("link-"):

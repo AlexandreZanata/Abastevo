@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.map
 
 import com.anpfuel.domain.routing.NavigationProgress
+import com.anpfuel.maps.engine.GuidanceFeed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +22,15 @@ data class GuidanceUiState(
     val voiceMuted: Boolean = false,
     val error: String? = null,
     val resumeAvailable: Boolean = false,
-)
+    val directionAfterTurn: String? = null,
+    val streetAfterTurn: String? = null,
+    val routeRevision: Long = 0,
+    val etaEpochMillis: Long? = null,
+    val matchingRoad: Boolean = false,
+    val cameraZoom: Int = 15,
+) {
+    val instructionsPaused: Boolean get() = gpsLost || gpsPoor || recalculating || rerouteFailed
+}
 
 /** Process-visible guidance state; the service is the single owner. */
 object GuidanceServiceState {
@@ -31,4 +40,25 @@ object GuidanceServiceState {
         mutable.value = transform(mutable.value)
     }
     fun current(): GuidanceUiState = mutable.value
+}
+
+internal fun GuidanceUiState.advance(feed: GuidanceFeed, nowMillis: Long): GuidanceUiState {
+    val rebuilding = feed.deviation || feed.progress?.nativeState in setOf(
+        "RouteRebuilding", "OffRoute", "RouteNeedsRebuild", "RouteBuilding", "NoValidRoute",
+    )
+    val pause = rebuilding || feed.rerouteRecoverable || feed.unreliableFix || feed.progress == null
+    return copy(
+        progress = feed.progress,
+        notifications = if (pause) emptyList() else feed.notifications,
+        recalculating = rebuilding && !feed.rerouteRecoverable,
+        rerouteFailed = feed.rerouteRecoverable,
+        gpsPoor = feed.unreliableFix || (feed.progress == null && !rebuilding && !feed.rerouteRecoverable),
+        gpsLost = false,
+        routeRevision = feed.routeRevision,
+        directionAfterTurn = feed.directionAfterTurn.takeUnless { pause },
+        streetAfterTurn = feed.streetAfterTurn.takeUnless { pause },
+        etaEpochMillis = feed.progress?.seconds?.takeIf { !pause && it >= 0 }?.let { nowMillis + it * 1_000L },
+        matchingRoad = !pause && feed.matchingRoad,
+        cameraZoom = feed.cameraZoom ?: cameraZoom,
+    )
 }

@@ -12,10 +12,11 @@
 //! - L2: OSM fuel POI with the station CNPJ tag, or a unique OSM fuel POI with
 //!   equal normalized street+number, equal municipality and compatible
 //!   name/brand. L2 rows are emitted as `osm-mapped` map assertions.
-//! - L3: a valid ANP API point without OSM confirmation. It is recorded as a
-//!   decision only while owner decision D1 is open.
+//! - L3: a municipality-validated ANP point without OSM confirmation.
+//!   Only coverage preparation with D1 enabled may emit the point as a pin.
 //! - L5: no proven point. No pin is emitted.
 
+use crate::anp_validation::MunicipalityPolygons;
 use crate::cnpj::normalize_cnpj;
 use crate::location_review::{
     brand_match_text, haversine_m, normalize_number, normalize_street, split_address, AnpEvidence,
@@ -205,6 +206,7 @@ pub struct InputFile {
 
 #[derive(Debug, Clone)]
 pub struct InputSet {
+    polygons: MunicipalityPolygons,
     pub api_records: Vec<ApiRecord>,
     pub api_files: Vec<InputFile>,
     pub api_sha256: String,
@@ -408,6 +410,7 @@ enum PointStatus {
     MissingCoordinates,
     SridInvalid,
     OutOfBrazil,
+    Rejected(&'static str),
 }
 
 impl PointStatus {
@@ -417,6 +420,7 @@ impl PointStatus {
             PointStatus::MissingCoordinates => "missing_coordinates",
             PointStatus::SridInvalid => "srid_invalid",
             PointStatus::OutOfBrazil => "out_of_brazil",
+            PointStatus::Rejected(reason) => reason,
         }
     }
 }
@@ -455,6 +459,7 @@ struct ReviewManifest {
 
 #[derive(Debug, Clone, Serialize)]
 struct SummaryInputs {
+    malha_sha256: String,
     api_sha256: String,
     api_records: u64,
     api_files: Vec<InputFile>,
@@ -541,10 +546,16 @@ pub fn load_inputs(
     api_dir: &Path,
     osm_path: &Path,
     registry_path: &Path,
+    malha_path: &Path,
 ) -> Result<InputSet, MatchError> {
     if !api_dir.is_dir() {
         return profile(format!("API directory missing: {}", api_dir.display()));
     }
+    let polygons = MunicipalityPolygons::parse(&read_bounded(
+        malha_path,
+        crate::ev_geography::MAX_BOUNDARY_BYTES as u64,
+    )?)
+    .map_err(MatchError::Profile)?;
     let mut api_records = Vec::new();
     let mut api_files = Vec::new();
     let mut api_seed = Vec::new();
@@ -575,6 +586,7 @@ pub fn load_inputs(
     let registry_input = load_registry(registry_path)?;
 
     Ok(InputSet {
+        polygons,
         api_records,
         api_files,
         api_sha256: sha256_hex(&api_seed),
@@ -716,6 +728,12 @@ fn address_label(address: Option<&(String, String)>) -> String {
     }
 }
 
+// Keep the same coarse bounds as national coverage. A mainland-only
+// longitude cutoff would reject island municipalities before the IBGE test.
+pub(crate) fn national_envelope(lat: f64, lon: f64) -> bool {
+    (-34.0..=6.0).contains(&lat) && (-74.0..=-28.0).contains(&lon)
+}
+
 fn api_point(record: &ApiRecord) -> PointStatus {
     let latitude = record
         .latitude
@@ -736,7 +754,10 @@ fn api_point(record: &ApiRecord) -> PointStatus {
     let Ok(longitude) = longitude.parse::<f64>() else {
         return PointStatus::MissingCoordinates;
     };
-    if !(-34.0..=6.0).contains(&latitude) || !(-74.0..=-28.0).contains(&longitude) {
+    if !national_envelope(latitude, longitude) {
+        if national_envelope(longitude, latitude) {
+            return PointStatus::Rejected("lat_lon_swapped");
+        }
         return PointStatus::OutOfBrazil;
     }
     let srid = record.srid.trim();
@@ -1147,7 +1168,21 @@ fn match_stations(
     for cnpj in registry_cnpjs {
         let registry = &inputs.registry[cnpj];
         let api = api_by_cnpj.get(cnpj).copied();
-        let point_status = api.map(api_point);
+        let point_status = api.map(|record| match api_point(record) {
+            PointStatus::Valid(_, _) if !api_context_matches(registry, record) => {
+                PointStatus::Rejected("registry_context_mismatch")
+            }
+            PointStatus::Valid(lat, lon) => {
+                match inputs
+                    .polygons
+                    .check(&registry.municipality_ibge, &registry.uf, lat, lon)
+                {
+                    Ok(()) => PointStatus::Valid(lat, lon),
+                    Err(reason) => PointStatus::Rejected(reason),
+                }
+            }
+            status => status,
+        });
         let point = match point_status {
             Some(PointStatus::Valid(lat, lon)) => Some((lat, lon)),
             _ => None,
@@ -1156,20 +1191,8 @@ fn match_stations(
         let mut reasons: BTreeSet<&'static str> = BTreeSet::new();
         let mut emitted = false;
 
-        let context_ok = match (api, point) {
-            (Some(api), Some(_)) => {
-                if api_context_matches(registry, api) {
-                    true
-                } else {
-                    reasons.insert("registry_context_mismatch");
-                    false
-                }
-            }
-            _ => false,
-        };
-
         if !emitted {
-            if let (Some(api), Some(point), true) = (api, point, context_ok) {
+            if let (Some(api), Some(point)) = (api, point) {
                 let candidates = cnpj_candidates(index, cnpj);
                 if candidates.len() == 1 {
                     let place_index = candidates[0];
@@ -1219,7 +1242,7 @@ fn match_stations(
         }
 
         if !emitted {
-            if let (Some(api), Some(point), true) = (api, point, context_ok) {
+            if let (Some(api), Some(point)) = (api, point) {
                 let api_addr = api_address(api);
                 let address_ok = match (&api_addr, &registry_address) {
                     (Some(left), Some(right)) if left == right => true,
@@ -1309,8 +1332,8 @@ fn match_stations(
                     Ok(assertion) => {
                         let reason = if reasons.contains("distance_exceeded") {
                             "distance_exceeded"
-                        } else if reasons.contains("registry_context_mismatch") {
-                            "registry_context_mismatch"
+                        } else if let Some(PointStatus::Rejected(reason)) = point_status {
+                            reason
                         } else {
                             "cnpj_tag"
                         };
@@ -1421,17 +1444,22 @@ fn match_stations(
             }
         }
 
+        // Keep the ANP rejection even when an independent OSM point won L2.
+        let mut reject = match point_status {
+            Some(PointStatus::Rejected(reason)) => Some(reason),
+            _ => None,
+        };
         if !emitted {
-            let reason = reasons.iter().next().copied().unwrap_or_else(|| {
-                if point.is_some() {
-                    "missing_osm"
-                } else {
-                    match point_status {
-                        Some(status) => status.reason(),
-                        None => "no_api_point",
-                    }
-                }
-            });
+            let reason = reject
+                .or_else(|| reasons.iter().next().copied())
+                .unwrap_or_else(|| match point_status {
+                    Some(PointStatus::Valid(_, _)) => "missing_osm",
+                    Some(status) => status.reason(),
+                    None => "no_api_point",
+                });
+            if api.is_some() {
+                reject = Some(reason);
+            }
             let tier = if point.is_some() { "L3_ANP" } else { "L5" };
             result.decisions.push(decision(
                 registry,
@@ -1447,14 +1475,14 @@ fn match_stations(
                 None,
             ));
             record_tier(&mut counts, &mut per_uf, &registry.uf, tier, reason);
-            if api.is_some() {
-                result.rejects.push(RejectRow {
-                    schema_version: "station-location-reject-v1",
-                    cnpj: Some(registry.source_key.clone()),
-                    reason,
-                    detail: format!("national matcher: {reason}"),
-                });
-            }
+        }
+        if let Some(reason) = reject {
+            result.rejects.push(RejectRow {
+                schema_version: "station-location-reject-v1",
+                cnpj: Some(registry.source_key.clone()),
+                reason,
+                detail: format!("national matcher: {reason}"),
+            });
         }
     }
 
@@ -1569,6 +1597,7 @@ fn default_generation(inputs: &InputSet) -> String {
     seed.extend_from_slice(inputs.api_sha256.as_bytes());
     seed.extend_from_slice(inputs.osm_sha256.as_bytes());
     seed.extend_from_slice(inputs.registry_sha256.as_bytes());
+    seed.extend_from_slice(inputs.polygons.sha256.as_bytes());
     format!("national-{}", &sha256_hex(&seed)[..16])
 }
 
@@ -1584,6 +1613,7 @@ fn summary_bytes(
         format: SUMMARY_FORMAT,
         generation: generation.to_string(),
         inputs: SummaryInputs {
+            malha_sha256: inputs.polygons.sha256.clone(),
             api_sha256: inputs.api_sha256.clone(),
             api_records: inputs.api_records.len() as u64,
             api_files: inputs.api_files.clone(),
@@ -1755,6 +1785,7 @@ pub fn run(
     api_dir: &Path,
     osm_path: &Path,
     registry_path: &Path,
+    malha_path: &Path,
     output: &Path,
     options: &RunOptions,
 ) -> Result<RunOutput, MatchError> {
@@ -1782,7 +1813,7 @@ pub fn run(
 
     let total_start = Instant::now();
     let load_start = Instant::now();
-    let inputs = load_inputs(api_dir, osm_path, registry_path)?;
+    let inputs = load_inputs(api_dir, osm_path, registry_path, malha_path)?;
     let load_ms = elapsed_ms(load_start);
     let index_start = Instant::now();
     let index = build_index(&inputs.osm);
@@ -1940,6 +1971,13 @@ mod tests {
             .map(|row| (row.source_key.clone(), row))
             .collect();
         InputSet {
+            polygons: MunicipalityPolygons::parse(
+                br#"{"type":"FeatureCollection","features":[
+                {"properties":{"codarea":"4106902"},"geometry":{"type":"Polygon","coordinates":[
+                [[-49.3,-25.5],[-49.1,-25.5],[-49.1,-25.3],[-49.3,-25.3],[-49.3,-25.5]]]}}
+            ]}"#,
+            )
+            .unwrap(),
             api_records,
             api_files: Vec::new(),
             api_sha256: "a".repeat(64),
@@ -2153,6 +2191,114 @@ mod tests {
             result.decisions[0].api_longitude_deg.as_deref(),
             Some("-49.2")
         );
+    }
+
+    #[test]
+    fn municipal_gate_preserves_station_and_withholds_rejected_api_coordinates() {
+        let cnpj = "01122233300000";
+        for (lat, lon, code, reason) in [
+            ("-25.4", "-49.2", "4106902", "missing_osm"),
+            ("-25.5", "-49.2", "4106902", "missing_osm"),
+            ("-25.5045", "-49.2", "4106902", "missing_osm"),
+            ("-25.5046", "-49.2", "4106902", "outside_municipality"),
+            ("-25.4", "-49.2", "4100103", "municipality_polygon_missing"),
+            ("-25.4", "-49.2", "", "municipality_unknown"),
+            ("-49.2", "-25.4", "4106902", "lat_lon_swapped"),
+        ] {
+            let mut row = registry(cnpj, "RUA TESTE", "100", "CURITIBA");
+            row.municipality_ibge = code.to_string();
+            let result = run_match(&inputs(
+                vec![api(cnpj, "RUA TESTE, 100", lat, lon, "4326", "WGS84")],
+                vec![],
+                vec![row],
+            ));
+            let accepted = reason == "missing_osm";
+            assert_eq!(result.decisions.len(), 1);
+            let decision = &result.decisions[0];
+            assert_eq!(decision.cnpj, cnpj);
+            assert_eq!(decision.reason, reason, "case {lat}, {lon}, {code}");
+            assert_eq!(decision.tier, if accepted { "L3_ANP" } else { "L5" });
+            assert_eq!(decision.api_point, accepted);
+            assert_eq!(
+                decision.api_latitude_deg.as_deref(),
+                accepted.then_some(lat)
+            );
+            assert_eq!(
+                decision.api_longitude_deg.as_deref(),
+                accepted.then_some(lon)
+            );
+            assert_eq!(result.per_uf["PR"].reasons[reason], 1);
+            assert_eq!(result.rejects[0].reason, reason);
+            assert!(result.reviews.is_empty() && result.map_assertions.is_empty());
+        }
+    }
+
+    #[test]
+    fn municipal_gate_keeps_an_island_with_its_own_polygon() {
+        let cnpj = "01122233300000";
+        let mut registry = registry(cnpj, "RUA TESTE", "100", "ILHA");
+        registry.municipality_ibge = "2605459".into();
+        registry.uf = "PE".into();
+        let mut record = api(cnpj, "RUA TESTE, 100", "-3.8", "-32.4", "4326", "WGS84");
+        record.municipio = registry.municipality_name_raw.clone();
+        record.uf = registry.uf.clone();
+        let mut batch = inputs(vec![record], vec![], vec![registry]);
+        let original = default_generation(&batch);
+        batch.polygons = MunicipalityPolygons::parse(
+            br#"{"type":"FeatureCollection","features":[
+            {"properties":{"codarea":"2605459"},"geometry":{"type":"Polygon","coordinates":[
+            [[-32.5,-3.9],[-32.3,-3.9],[-32.3,-3.7],[-32.5,-3.7],[-32.5,-3.9]]]}}
+        ]}"#,
+        )
+        .unwrap();
+        assert_ne!(original, default_generation(&batch));
+        assert_eq!(run_match(&batch).decisions[0].tier, "L3_ANP");
+    }
+
+    #[test]
+    fn municipal_gate_rejects_wrong_api_municipality_even_inside_registry_polygon() {
+        let cnpj = "01122233300000";
+        let mut record = api(cnpj, "RUA TESTE, 100", "-25.4", "-49.2", "4326", "WGS84");
+        record.municipio = "OUTRA CIDADE".into();
+        let result = run_match(&inputs(
+            vec![record],
+            vec![],
+            vec![registry(cnpj, "RUA TESTE", "100", "CURITIBA")],
+        ));
+        assert_eq!(result.decisions[0].reason, "registry_context_mismatch");
+        assert_eq!(result.decisions[0].tier, "L5");
+        assert!(!result.decisions[0].api_point);
+    }
+
+    #[test]
+    fn municipal_gate_prevents_an_invalid_point_from_becoming_an_l1_review() {
+        let cnpj = "01122233300000";
+        let result = run_match(&inputs(
+            vec![api(
+                cnpj,
+                "RUA TESTE, 100",
+                "-25.505",
+                "-49.2",
+                "4326",
+                "WGS84",
+            )],
+            vec![osm(
+                1,
+                Some(cnpj),
+                "RUA TESTE",
+                "100",
+                "CURITIBA",
+                "-25.504",
+                "-49.2",
+                "Posto Teste",
+            )],
+            vec![registry(cnpj, "RUA TESTE", "100", "CURITIBA")],
+        ));
+        assert!(result.reviews.is_empty());
+        assert_eq!(result.decisions[0].tier, "L2_CNPJ");
+        assert!(!result.decisions[0].api_point);
+        assert_eq!(result.rejects[0].reason, "outside_municipality");
+        assert_eq!(result.map_assertions.len(), 1);
     }
 
     #[test]

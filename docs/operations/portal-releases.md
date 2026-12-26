@@ -197,3 +197,110 @@ The command refuses when:
 
 The next refresh repairs the second case; `portalrelease verify` shows when it
 is done. Never edit `state.json` by hand.
+
+## B-BR-ESP-REL-02 — One cold copy of the current portal
+
+An opt-in copy is a **cache**, never an authority to publish. Only the files of
+one promoted release travel in the compressed archive. Its receipt identifies
+the deployment, the portal content, the release state and the compressed bytes.
+A follower must keep it outside the serving paths. An incomplete copy, a bad
+digest, an unexpected file, an incompatible deployment or a missing or
+withdrawn release must leave the portal offline.
+
+Before activation, fence the original writer and obtain independent evidence of
+its final `state.json` and `current` pointer. A previous timer run cannot attest
+that no withdrawal occurred after the copy. Keep all withdrawal marks and
+revoked identities. Rebuild the retained current assets and publish only a
+fully verified tree with the usual atomic switch. If that evidence is absent,
+use the ordinary worker rebuild. Never try a previous archive.
+
+### Install the archive copy on a pair
+
+This host tool is **off** by default. A release does not install the host
+binary or change the timer settings. On a build host, from the reviewed
+commit, build for the server architecture and record the hashes.
+
+```sh
+(cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../portalrelease ./cmd/portalrelease)
+sha256sum portalrelease infra/deploy/replica/sync.sh
+```
+
+1. Check the regular [replica settings](two-servers.md#settings-of-each-server)
+   and matching installed deploy SHAs. Both hosts need space for a temporary
+   and a final archive. The cold follower also needs space and inodes for one
+   expanded release. Check with `df -h` and `df -i`. The primary's worker must
+   own the portal root. The follower must start without a served portal or old
+   release trees. Keep the map folders. Never discard withdrawal history from
+   a former primary to force a restore.
+2. Transfer both files to a private staging folder on each host. Compare
+   `sha256sum portalrelease sync.sh` with the build host. As root, install
+   `install -m 0755 portalrelease /usr/local/sbin/portalrelease` and
+   `install -m 0755 sync.sh /usr/local/sbin/abastevo-sync`. Keep the existing
+   read-only sync key and the same `FILES_ROOT` mapping. Confirm the web tier
+   does not serve the private `follower/` directory.
+3. In `/etc/abastevo-replica.env` set `COPY_PORTAL=no` and
+   `COPY_PORTAL_ARCHIVE=yes` on the primary first. Start the existing
+   `systemctl start abastevo-sync.service`. Check that the service journal
+   records the current content hash, archive SHA-256 and compressed size.
+   Repeat on the follower, then enable `systemctl enable --now
+   abastevo-sync.timer` on both. Confirm matching receipts and run the
+   following on each host.
+
+```sh
+. /etc/abastevo-replica.env
+cd "$FILES_ROOT/enterprise/portal/follower"
+jq -er '.archive_sha256 | sub("^sha256:";"") + "  release.tar.gz"' receipt.json | sha256sum -c -
+```
+
+The two-minute timer packs the release that is current when it runs. Rapid
+intermediate releases can be superseded before a tick. The publisher streams
+one gzip member at the fastest compression setting, checks each file while
+reading and takes the release lock only for the final comparison and rename.
+An unchanged receipt avoids another scan and transfer. A second release
+replaces the one stored archive. An interrupted copy or a withdrawal can
+leave bytes without a valid receipt. The follower only receives private files.
+The planned `abastevo-sync --all` still prepares the full tree including the
+previous release. Do not restore an archive on top of it.
+
+### Use the cold copy during takeover
+
+Use only after isolating the failed primary and **before** starting the
+[usual takeover](two-servers.md#the-primary-died). Stop both the timer and
+any running copy on the follower and keep deploys paused. Confirm that no
+portal writer is running. Obtain a read-only view of the isolated primary's
+final portal root, for example from its detached disk. Set `FROZEN` to that
+directory outside the follower root, or to an independent copy of the final
+`state.json` and the actual `current` symlink taken after fencing. Make both
+readable by uid 65532. Do not use a timer snapshot, an earlier backup, or a
+manually recreated pointer. Confirm the two installed deployments match.
+
+```sh
+systemctl stop abastevo-sync.timer abastevo-sync.service
+. /etc/abastevo-replica.env
+ROOT=$FILES_ROOT/enterprise/portal
+SHA=$(jq -er .sha /var/lib/abastevo-deploy/current.json)
+setpriv --reuid=65532 --regid=65532 --clear-groups /usr/local/sbin/portalrelease \
+  restore-archive --root "$ROOT" --deployment "$SHA" --authority "${FROZEN:?}"
+```
+
+The tool refuses a nonempty serving root, a changed pointer, state digest or
+deployment, an invalid package and any withdrawn or revoked target. Only
+regular files with exactly the paths, sizes and digests of the original
+promoted manifest are placed. The tool preserves the withdrawal ledger,
+prepares the current assets and switches `current` last under the release
+lock. There is no local rollback target until the next release. Check
+`portalrelease verify --root "$ROOT" --site-url "$PORTAL_ORIGIN"` with the
+worker's configured site URL and mode. Continue the takeover and resume the
+timers once roles are correct. Confirm portal responses at the local edge.
+
+If the primary disk is unavailable or freshness is uncertain, skip the
+archive. Let the worker rebuild. On a refusal, keep the cold root offline,
+inspect the cause and use the ordinary rebuild. Do not switch links by hand.
+To stop copying, set `COPY_PORTAL_ARCHIVE=no` on both hosts and return the
+timers to their prior settings. This does not withdraw a live release.
+
+Rehearse in isolation with `make test-portal-release`, `make test-deploy-agent`
+and, from `backend/`, `go test -count=1 -v -run TestPortalArchiveTakeover
+./internal/modules/enterpriseexport/portalgen`. The latter prints the generated
+fixture's file count, sizes and timings. A national run needs separate disk and
+time measurements on representative hardware.

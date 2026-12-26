@@ -1,0 +1,20 @@
+<resources>
+    <string name="drive_arrival">Прибытие около %1$s</string>
+    <string name="drive_then">Затем %1$s</string>
+    <string name="drive_previous">Прошлый маршрут · %1$s · %2$s</string>
+    <string name="drive_same">Оба маршрута идут по тем же улицам</string>
+    <string name="drive_prefer_previous">Рекомендуется прошлый маршрут</string>
+    <string name="drive_prefer_current">Рекомендуется текущий маршрут</string>
+    <string name="drive_restore">Вернуться к прошлому маршруту</string>
+    <string name="drive_avoid_toll">Сравнить без платных дорог</string>
+    <string name="drive_avoid_motorway">Сравнить без автомагистралей</string>
+    <string name="drive_now">Сейчас</string>
+    <string name="drive_follow">Следуйте по маршруту</string>
+    <string name="drive_left">Поверните налево</string>
+    <string name="drive_right">Поверните направо</string>
+    <string name="drive_uturn">Развернитесь</string>
+    <string name="drive_roundabout">На круговом движении</string>
+    <string name="drive_exit_left">На съезд слева</string>
+    <string name="drive_exit_right">На съезд справа</string>
+    <string name="drive_straight">Прямо</string>
+</resources>

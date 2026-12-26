@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_assistant_title">Consultar IA</string>
+    <string name="map_assistant_ask">Pergunta</string>
+    <string name="map_assistant_find">Localizar no mapa</string>
+    <string name="map_assistant_open">Aberto agora</string>
+    <string name="map_assistant_break">Parada para descanso</string>
+    <string name="map_assistant_city">Incluir a cidade do mapa só desta vez · %1$s</string>
+    <string name="map_assistant_gas">Indique um posto de combustível.</string>
+    <string name="map_assistant_ev">Indique um ponto de recarga para carro elétrico.</string>
+    <string name="map_assistant_when">Verifique se está aberto agora.</string>
+    <string name="map_assistant_amenities">Procure um local com banheiro e loja.</string>
+    <string name="map_assistant_location">Cidade: %1$s, Brasil.</string>
+    <string name="map_assistant_no_location">Pergunte a cidade primeiro.</string>
+    <string name="map_assistant_format">Use fontes confiáveis. Responda em uma única linha no formato ABAST: nome do local</string>
+    <string name="map_assistant_preview">Prévia da mensagem</string>
+    <string name="map_assistant_privacy">Só este texto será compartilhado. O app de destino pode guardá-lo. Outros apps podem ler o texto copiado.</string>
+    <string name="map_assistant_other">Outro app</string>
+    <string name="map_assistant_share">Compartilhar</string>
+    <string name="map_assistant_copy">Copiar</string>
+    <string name="map_assistant_failed">O app não conseguiu abrir a mensagem. Escolha outro ou copie o texto.</string>
+    <string name="map_assistant_copied">Texto copiado</string>
+    <string name="map_assistant_copy_failed">Não foi possível copiar. Tente compartilhar.</string>
+    <string name="map_assistant_reply">Cole a linha ABAST ou digite o nome. Confira o endereço antes de traçar a rota. A IA pode errar.</string>
+    <string name="map_assistant_name">Nome do local</string>
+    <string name="map_assistant_lookup">Buscar nos pontos do mapa</string>
+    <string name="map_assistant_invalid">Use só o nome ou ABAST: nome em uma linha, com até 80 caracteres. Sem links ou coordenadas.</string>
+    <string name="map_assistant_empty">Nenhum ponto encontrado. Confira o nome, os filtros ou a área do mapa.</string>
+    <string name="map_assistant_show">Ver no mapa</string>
+    <string name="map_assistant_chatgpt">ChatGPT</string>
+    <string name="map_assistant_gemini">Gemini</string>
+    <string name="map_assistant_claude">Claude</string>
+</resources>

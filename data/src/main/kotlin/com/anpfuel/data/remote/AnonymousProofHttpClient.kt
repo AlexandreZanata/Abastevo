@@ -2,7 +2,6 @@ package com.anpfuel.data.remote
 
 import com.anpfuel.domain.portable.PortableAnonymousProof
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -181,10 +180,7 @@ class AnonymousProofHttpClient(
     }
 
     companion object {
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(10L, TimeUnit.SECONDS)
-            .readTimeout(10L, TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(): OkHttpClient = OkHttpClientFactory.createForPrivateApi()
     }
 }
 

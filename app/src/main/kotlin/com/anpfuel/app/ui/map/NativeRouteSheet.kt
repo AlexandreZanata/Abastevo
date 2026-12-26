@@ -38,7 +38,12 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
     guidance: @Composable (NativeRoutePreview, NativeRouteRequest) -> Unit = { _,_ -> }) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val context=LocalContext.current
-    var target by remember { mutableStateOf(RouteInputSlot.DESTINATION) }
+    var target by remember(initialDestinationQuery) {
+        mutableStateOf(
+            if (state.destination != null && state.origin == null) RouteInputSlot.ORIGIN
+            else RouteInputSlot.DESTINATION,
+        )
+    }
     var query by remember(initialDestinationQuery) { mutableStateOf(initialDestinationQuery) }
     LaunchedEffect(initialDestinationQuery) {
         if (initialDestinationQuery.isNotBlank()) viewModel.search(context, initialDestinationQuery)
@@ -111,7 +116,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                     TextButton(onClick={viewModel.removeStop(index)}) { Text(stringResource(R.string.action_cancel)) }
                 }
             }
-            Text("${stringResource(R.string.map22_destination)}: ${state.destination?.label ?: stringResource(R.string.map22_unselected)}")
+            Text("${stringResource(R.string.map22_destination)}: ${state.destination?.label ?: initialDestinationQuery.ifBlank { stringResource(R.string.map22_unselected) }}")
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 RouteInputSlot.entries.forEach { slot -> FilterChip(selected=target==slot,onClick={cancelPosition();target=slot},label={Text(stringResource(when(slot){
                     RouteInputSlot.ORIGIN->R.string.map22_origin;RouteInputSlot.DESTINATION->R.string.map22_destination;RouteInputSlot.STOP->R.string.map22_stop
@@ -148,6 +153,37 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 Button(onClick={viewModel.build(java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language)},enabled=!state.building,modifier=Modifier.testTag("native-route-build")) {Text(stringResource(R.string.map22_preview))}
                 OutlinedButton(onClick=viewModel::cancel) {Text(stringResource(R.string.map_cancel))}
             }
+            val language = java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language
+            if (!state.building) {
+                state.previousRoute?.let { previous ->
+                    Text(
+                        stringResource(
+                            R.string.drive_previous,
+                            timeLabel(previous.preview.seconds), distanceLabel(previous.preview.distanceMeters),
+                        ),
+                        modifier = Modifier.testTag("route-previous-estimate"),
+                    )
+                    val current = state.preview
+                    if (current != null) {
+                        val recommendation = when {
+                            previous.preview.geometry == current.geometry -> R.string.drive_same
+                            current.seconds == previous.preview.seconds && current.distanceMeters == previous.preview.distanceMeters -> null
+                            state.suggestedRoute == 0 -> R.string.drive_prefer_previous
+                            state.suggestedRoute == 1 -> R.string.drive_prefer_current
+                            else -> null
+                        }
+                        recommendation?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
+                    }
+                    OutlinedButton(onClick = { viewModel.restorePrevious(language) }, modifier = Modifier.testTag("route-restore")) {
+                        Text(stringResource(R.string.drive_restore))
+                    }
+                }
+                state.extraAvoidance?.let { extra ->
+                    OutlinedButton(onClick = { viewModel.compareRoute(language) }, modifier = Modifier.testTag("route-compare")) {
+                        Text(stringResource(if (extra == RoadAvoidance.TOLL) R.string.drive_avoid_toll else R.string.drive_avoid_motorway))
+                    }
+                }
+            }
             val evOrigin = state.origin
             val evDestination = state.destination
             if (evOrigin != null && evDestination != null) {
@@ -163,7 +199,10 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 )
             }
             state.preview?.let { preview ->
-                Text(stringResource(R.string.map22_estimate,java.text.NumberFormat.getNumberInstance().format(preview.distanceMeters),preview.seconds),modifier=Modifier.testTag("native-route-preview"))
+                Text(
+                    stringResource(R.string.map_route_estimate, timeLabel(preview.seconds), distanceLabel(preview.distanceMeters)),
+                    style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("native-route-preview"),
+                )
                 if(preview.warnings) Text(stringResource(R.string.map22_warnings))
                 tolls()
                 preview.maneuvers.forEach { step -> Text(step.instruction) }

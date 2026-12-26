@@ -77,6 +77,7 @@ internal fun MapControlsCard(
     onOpenRoute: (() -> Unit)?,
     periodContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    assistantAction: (@Composable () -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -112,7 +113,7 @@ internal fun MapControlsCard(
                     }
                 }
             } else {
-                null
+                assistantAction
             },
             shape = CircleShape,
             singleLine = true,

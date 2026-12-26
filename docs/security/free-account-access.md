@@ -373,3 +373,13 @@ The signed contributor export of BUC-007
 ## Native iOS account data export
 
 The account export uses the active owner, session family and API origin. It gathers the available owner-scoped cloud, subscription, ledger, community, station, privacy and other private projections in one shareable JSON document. Each paginated route uses its server cursor. When a route is unavailable, incomplete or bounded before the end of the data, the export names that section and explains the limit. Fields are allowlisted and authentication credentials, proof material and precise capture data are excluded. The existing local JSON export remains available. The native share interface only receives data after the user requests the export.
+
+### B-BR-A04 / BUC-A04 — Returning after session cleanup
+
+After an expired family leaves storage, access and refresh both refuse with
+`account.session-expired`. Neither grants access. A client can then sign in
+with its saved key, even when that is the only credential. A wrong proof for
+an existing family, a revoked session and a storage error keep their distinct
+verdicts. Before rolling back to an older API, exercise both checks and a
+key-only sign-in against a restored database with a removed family. If the
+older release fails this contract, keep the compatible API and fix forward.

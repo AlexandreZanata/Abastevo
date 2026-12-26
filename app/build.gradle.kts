@@ -130,6 +130,8 @@ android {
         resourceConfigurations += setOf("en", "pt-rBR", "es", "fr", "de", "ja", "ru", "zh-rCN", "zh-rTW")
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
         buildConfigField("boolean", "PLAY_STORE_BUILD", (androidDistribution == "play").toString())
+        buildConfigField("boolean", "CRASH_REPORTS_ENABLED",
+            (providers.gradleProperty("crashReportsEnabled").orNull == "true").toString())
         buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")

@@ -180,6 +180,15 @@ extension IosDeviceProofSigner: DeviceProofSigning, @unchecked Sendable {}
 public protocol SignedSessionSource: Sendable {
     func currentAccountId() -> String?
     func liveSession() async -> PortableAuth.Session?
+    /// Preserve renewal failures for private operations. Nil means a sign-in is needed.
+    func renewedSession(rejectedAccess: String?) async throws -> PortableAuth.Session?
+}
+
+extension SignedSessionSource {
+    public func renewedSession(rejectedAccess: String?) async throws -> PortableAuth.Session? {
+        guard rejectedAccess == nil else { return nil }
+        return await liveSession()
+    }
 }
 
 /// One HTTP exchange. Implementations never follow redirects for signed requests.

@@ -22,6 +22,7 @@ import com.anpfuel.data.local.auth.SerializedAuthOperations
 import com.anpfuel.data.local.auth.SessionKeyProvider
 import com.anpfuel.data.radar.RadarSessionStore
 import com.anpfuel.data.remote.ApiEnvironment
+import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.domain.map.saved.SavedOwner
 import com.anpfuel.domain.radar.PriceRadarStore
 import dagger.Lazy
@@ -31,11 +32,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 
 /**
  * FREE-account Hilt bindings (P13-T05B, origin shared in P34-T02).
@@ -106,10 +105,7 @@ object AuthModule {
         sessions: AuthSessionStore,
         erasure: EnterpriseVaultErasure,
     ): AuthAccountApi {
-        val client = OkHttpClient.Builder()
-            .connectTimeout(10L, TimeUnit.SECONDS)
-            .readTimeout(10L, TimeUnit.SECONDS)
-            .build()
+        val client = OkHttpClientFactory.createForPrivateApi()
         return EnterpriseRevokingAccountApi(AccountHttpApi(client, environment.origin), sessions, environment.origin, erasure)
     }
 
