@@ -216,7 +216,8 @@ weeks on the phone stay as they are.
   keeps the last stations and says so. An older week that the driver chose stays.
   A chosen week that has only its stations opens the home screen too, with the
   last averages. When the driver left the prices by station out, a week that has
-  only them brings nothing, so it does not replace the week chosen before.
+  only them brings nothing, so it does not replace the week chosen before. On
+  Android its download says so.
   The first week of a new installation has averages, because the first screen
   shows them.
 - **B-BR-APP-SURVEY-05.** The last good week stays on the screen with its dates,
