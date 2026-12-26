@@ -27,7 +27,10 @@ func editionText(day time.Time, hash string) string {
 	return day.UTC().Format(time.DateOnly) + " " + hash[:12]
 }
 
-func (s Snapshot) edition() string {
-	day, _ := time.Parse(time.RFC3339Nano, s.FetchedAt) // checked when the state was read
-	return editionText(day, s.SourceHash)
+func (s Snapshot) edition() string { return editionText(s.fetched(), s.SourceHash) }
+
+// fetched is the zero time for a text that is none.
+func (s Snapshot) fetched() time.Time {
+	at, _ := time.Parse(time.RFC3339Nano, s.FetchedAt)
+	return at
 }

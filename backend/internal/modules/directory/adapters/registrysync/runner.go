@@ -149,7 +149,11 @@ func (r *Runner) refresh(ctx context.Context, s *state) error {
 		if e = r.validateFiles(dir, *s.Success); e != nil {
 			return e
 		}
-		if e = r.Verify(ctx, filepath.Join(dir, "prepared")); e != nil {
+		e = r.Verify(ctx, filepath.Join(dir, "prepared"))
+		if refusal, held := errors.AsType[Refusal](e); held {
+			r.record(ctx, Verdict{RegistrySource, true, refusal.Reason, s.Success.edition()})
+		}
+		if e != nil {
 			return e
 		}
 		s.CheckedAt = r.Now().UTC().Format(time.RFC3339Nano)

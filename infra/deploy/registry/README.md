@@ -104,7 +104,18 @@ release directory. Render `__REVISION__` in the service with that exact tested
 revision and verify the unit before enabling the timer. No release replaces
 these tools: `station-load` writes the station tables with the SQL it was built
 with, so a release that changes how stations are published needs a new revision
-folder in the CronJob and in the service, on both servers. The host needs a
+folder in the CronJob and in the service, on both servers.
+
+The programs of one folder belong together, and the folder and the database image
+may be of different releases. Without the table `source_reports` only the last word
+of the refresh is lost, and an older panel shows the code of a reason it does not
+know. Keep the folder before the new one: to return, point the CronJob and the
+service to it. The state and the database stay as they are. A folder from before
+`kept_cities` stops again at a city corrected by hand, ignores the `refused-`
+folders, and cannot compare with a last good edition of another form or with
+repeated lines; the published data stays meanwhile.
+
+The host needs a
 UID/GID 1000 account (`abastevo-sync`, no login shell, no home): systemd
 resolves `User=1000` through the account database, and without the account the
 oneshot fails with status 217/USER before it starts. Provision a mode-700
@@ -195,8 +206,8 @@ receipt; the next ANP run creates a new hash-bound publication.
 
 `ops sources` and the page of the data sources in the administration panel show the
 last word of the refresh: published, or held with its reason.
-`station-load --record-verdict` writes it. After a return to a release folder that
-does not write it, delete the rows, or the sources turn late after two days:
+`station-load --record-verdict` writes it. After a return to a folder that does not
+write it, delete the rows, or the sources turn late after two days:
 `DELETE FROM source_reports WHERE source IN ('anp-registry', 'ibge-cities', 'rfb-names');`
 
 A DB load interruption resumes the frozen pending edition; do not edit its

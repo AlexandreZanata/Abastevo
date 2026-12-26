@@ -55,6 +55,13 @@ func TestEveryDayLeavesAVerdict(t *testing.T) {
 	want("interrupted", r.Run(ctx))
 	r.Apply = apply
 	want("resumed", r.Run(ctx), Verdict{Source: "anp-registry", Edition: hash(next)})
+	verify := r.Verify
+	r.Verify = func(context.Context, string) error { return Refusal{"city-conflicts"} }
+	want("refused on a day without news", r.Run(ctx), Verdict{Source: "anp-registry", Held: true, Reason: "city-conflicts", Edition: hash(next)})
+	if state, _ := readState(r.Root); state.Success == nil || state.Pending != nil {
+		t.Error("the published edition was set aside", state)
+	}
+	r.Verify = verify
 	r.Client = &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
 	})}

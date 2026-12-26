@@ -56,7 +56,7 @@ func (r *Runner) setPendingAside(s *state, refusal Refusal) error {
 // takeUpRefused makes the refused edition pending again when ANP still publishes
 // it and it was already loaded. What the database refuses can be right after a
 // correction, and another edition of the same content would add a row for every
-// station.
+// station. After a newer good edition its facts would count as old ones.
 func (r *Runner) takeUpRefused(s *state, fingerprint string) (bool, error) {
 	entries, err := os.ReadDir(r.Root)
 	if err != nil {
@@ -71,6 +71,9 @@ func (r *Runner) takeUpRefused(s *state, fingerprint string) (bool, error) {
 		raw, err := smallFile(filepath.Join(dir, "snapshot.json"), 4096)
 		if err != nil || json.Unmarshal(raw, &refused) != nil || refused.Fingerprint != fingerprint ||
 			!validHash(refused.Key) || !validHash(refused.ManifestHash) || r.validateFiles(dir, refused) != nil {
+			continue
+		}
+		if s.Success != nil && !refused.fetched().After(s.Success.fetched()) {
 			continue
 		}
 		if err := os.Rename(dir, filepath.Join(r.Root, refused.Key)); err != nil {

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // serve makes the runner download these editions of the registry, one after the
@@ -141,6 +142,36 @@ func TestAnEditionRefusedByTheDatabaseIsNotLoadedTwice(t *testing.T) {
 	}
 	if len(loaded) != 3 || loaded[0] != loaded[1] || loaded[1] != loaded[2] || len(setAside(t, r)) != 0 {
 		t.Fatal("another edition with the same content", loaded, setAside(t, r))
+	}
+}
+
+// Facts of the refused load would be older than the ones published since then, and
+// the publication would leave them out without a word.
+func TestARefusedEditionOlderThanTheGoodOneIsLoadedAgain(t *testing.T) {
+	r, _, _, _ := fixture(t)
+	clock := r.Now()
+	r.Now = func() time.Time { clock = clock.Add(24 * time.Hour); return clock }
+	refused, good := writeEdition(t, 200, nil), writeEdition(t, 201, nil)
+	serve(t, r, refused, good, refused)
+	var loaded []string
+	r.Apply = func(_ context.Context, dir string) error {
+		loaded = append(loaded, dir)
+		if len(loaded) == 1 {
+			return Refusal{"city-conflicts"}
+		}
+		return nil
+	}
+	ctx := context.Background()
+	if err := r.Run(ctx); !isHeld(err, "city-conflicts") {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := r.Run(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(loaded) != 3 || loaded[2] == loaded[0] {
+		t.Fatal("the old load came back", loaded)
 	}
 }
 
