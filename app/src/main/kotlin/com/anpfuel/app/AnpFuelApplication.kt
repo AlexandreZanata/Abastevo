@@ -67,6 +67,7 @@ class AnpFuelApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        com.anpfuel.app.diagnostics.CrashRecorder.install(this)
         // B-BR-HELP-10: screenshots and recordings of a report that an earlier run never sent.
         helpdeskFiles.removeLeftovers()
         runBlocking(Dispatchers.IO) {

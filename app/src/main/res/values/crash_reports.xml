@@ -1,0 +1,6 @@
+<resources>
+    <string name="crash_consent">The app stopped unexpectedly. Send the app version, Android version, device model, screen category and stack (classes, methods and line numbers) to Abastevo to investigate? No messages or typed text. Kept for 90 days.</string>
+    <string name="crash_send">Send</string>
+    <string name="crash_discard">Discard</string>
+    <string name="crash_not_sent">Report not sent.</string>
+</resources>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="crash_consent">La aplicación se cerró. ¿Enviar a Abastevo las versiones de la aplicación y Android, modelo, tipo de pantalla y pila (clases, métodos y líneas) para investigar? Sin mensajes ni texto escrito. Se conserva 90 días.</string>
+    <string name="crash_send">Enviar</string>
+    <string name="crash_discard">Descartar</string>
+    <string name="crash_not_sent">Informe no enviado.</string>
+</resources>
