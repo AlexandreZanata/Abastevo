@@ -12,7 +12,7 @@ API and worker accept every schema from `schema_min_supported` on.
 
 | Going back to | Possible until | Why it ends |
 |---|---|---|
-| A release whose last migration is before `000470` | **2027-01-01 00:00 UTC**, the date in `accountRetentionSince` ([`account_retention.go`](../../backend/cmd/worker/account_retention.go)) | The worker then starts to remove [expired sessions](../security/retention.md#history-of-erased-identities). For a removed session the present API answers `account.session-expired`, and the apps sign in again with the account key that they saved. The API of an earlier release answers `account.code-unknown`, and the apps erase that key. An account without a Google or Apple login or a recovery address would be lost with it |
+| A release whose last migration is before `000470` | **2027-01-10 00:00 UTC**, the date in `accountRetentionSince` ([`account_retention.go`](../../backend/cmd/worker/account_retention.go)) | The worker then starts to remove [expired sessions](../security/retention.md#history-of-erased-identities). For a removed session the present API answers `account.session-expired`, and the apps sign in again with the account key that they saved. The API of an earlier release answers `account.code-unknown`, and the apps erase that key. An account without a Google or Apple login or a recovery address would be lost with it |
 
 After that moment only a fix goes forward, also when it takes back the rest of the
 release: it keeps the answer of `Refresh` and `ValidateAccess` in
