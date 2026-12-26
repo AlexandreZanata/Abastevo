@@ -26,7 +26,7 @@ func Compact(clean []byte, side, quality int) (out []byte) {
 		if !readable {
 			return clean
 		}
-		img = Shrink(pixels, side)
+		img = average(pixels, side)
 	} else if asCoarse(clean, quality) {
 		return clean
 	}
@@ -104,28 +104,51 @@ func luminance(clean []byte) (table [64]uint16, ok bool) {
 	return table, false
 }
 
-// Shrink averages the pixels that each point of the copy covers, so that the
-// longest side is at most side. A picture within it keeps its size.
-func Shrink(src image.RGBA64Image, side int) *image.RGBA {
+// average shrinks a picture until its longest side is side. Every point of the
+// copy takes each pixel by the exact part of it that it covers, because small
+// text breaks when some strokes weigh more than others. It counts in whole
+// numbers, so the same photo gives the same bytes on every machine, and it holds
+// one row at a time.
+func average(src image.RGBA64Image, side int) *image.RGBA {
 	bounds := src.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
-	w, h := width, height
-	if longest := max(width, height); longest > side {
-		w, h = max(1, width*side/longest), max(1, height*side/longest)
-	}
+	longest := max(width, height)
+	w, h := max(1, width*side/longest), max(1, height*side/longest)
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		top, bottom := bounds.Min.Y+y*height/h, bounds.Min.Y+(y+1)*height/h
-		for x := range w {
-			left, right := bounds.Min.X+x*width/w, bounds.Min.X+(x+1)*width/w
-			var r, g, b, n uint64
-			for sy := top; sy < bottom; sy++ {
-				for sx := left; sx < right; sx++ {
-					c := src.RGBA64At(sx, sy)
-					r, g, b, n = r+uint64(c.R), g+uint64(c.G), b+uint64(c.B), n+1
+	line, total := make([]uint64, 3*w), make([]uint64, 3*w)
+	// Lengths are in parts of a pixel: one pixel has w parts across and h parts
+	// down, and one point of the copy has width and height of them.
+	row := 0
+	for y := range height {
+		clear(line)
+		column := 0
+		for x := range width {
+			c := src.RGBA64At(bounds.Min.X+x, bounds.Min.Y+y)
+			for from, end := x*w, (x+1)*w; from < end; {
+				until := min(end, (column+1)*width)
+				share := uint64(until - from)
+				line[3*column] += share * uint64(c.R)
+				line[3*column+1] += share * uint64(c.G)
+				line[3*column+2] += share * uint64(c.B)
+				if from = until; from == (column+1)*width {
+					column++
 				}
 			}
-			dst.SetRGBA(x, y, color.RGBA{R: uint8(r / n >> 8), G: uint8(g / n >> 8), B: uint8(b / n >> 8), A: 0xff})
+		}
+		for from, end := y*h, (y+1)*h; from < end; {
+			until := min(end, (row+1)*height)
+			for i, sum := range line {
+				total[i] += uint64(until-from) * sum
+			}
+			if from = until; from == (row+1)*height {
+				whole := uint64(width) * uint64(height) * 0xffff
+				level := func(i int) uint8 { return uint8((total[i]*0xff + whole/2) / whole) }
+				for x := range w {
+					dst.SetRGBA(x, row, color.RGBA{R: level(3 * x), G: level(3*x + 1), B: level(3*x + 2), A: 0xff})
+				}
+				clear(total)
+				row++
+			}
 		}
 	}
 	return dst

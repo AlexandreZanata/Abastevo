@@ -196,3 +196,45 @@ func TestLuminanceFollowsTheTableOfTheFrame(t *testing.T) {
 		}
 	}
 }
+
+// Thin strokes are what small text is made of. Each keeps its weight when the
+// picture shrinks a little, wherever it lies, and white paper stays white.
+func TestCompactWeighsEveryPixelTheSame(t *testing.T) {
+	const width, side, pitch = 1200, 1024, 20
+	img := image.NewGray(image.Rect(0, 0, width, 40))
+	for i := range img.Pix {
+		img.Pix[i] = 255
+		if i%width%pitch == pitch/2 {
+			img.Pix[i] = 0
+		}
+	}
+	for name, turned := range map[string]bool{"lines across": false, "lines down": true} {
+		src := image.Image(img)
+		if turned {
+			flipped := image.NewGray(image.Rect(0, 0, 40, width))
+			for i, level := range img.Pix {
+				flipped.SetGray(i/width, i%width, color.Gray{Y: level})
+			}
+			src = flipped
+		}
+		small := average(src.(image.RGBA64Image), side)
+		at := func(i int) int {
+			if turned {
+				return int(small.RGBAAt(10, i).R)
+			}
+			return int(small.RGBAAt(i, 10).R)
+		}
+		for line := range width / pitch {
+			middle, ink := (line*pitch+pitch/2)*side/width, 0
+			for i := middle - 3; i <= middle+4; i++ {
+				ink += 255 - at(i)
+			}
+			if want := 255 * side / width; ink < want-3 || ink > want+3 {
+				t.Fatalf("%s: line %d weighs %d, want %d", name, line, ink, want)
+			}
+		}
+		if at(0) != 255 || at(side-1) != 255 {
+			t.Errorf("%s: paper is %d and %d", name, at(0), at(side-1))
+		}
+	}
+}
