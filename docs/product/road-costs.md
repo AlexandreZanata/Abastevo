@@ -33,6 +33,9 @@ served by the API. Sources and rights are in the
 - Tolls marked inactive or carrying an inactivation date are excluded, and so
   are ferries, town entry fees, points outside Brazil and booths with neither
   operator nor price (private gates).
+- A list without a single usable toll is a failure of the source. The Android
+  app refuses it and keeps the last good list, or the one shipped with it; the
+  list of operators is renewed all the same.
 
 ## B-BR-ROAD-02 Toll price and its status
 
