@@ -14,6 +14,33 @@ import org.junit.jupiter.api.Assertions.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NativeRouteViewModelTest {
+    @Test fun `home card keeps the destination when location is denied or granted across restoration`() = runTest {
+        for (granted in listOf(false, true)) for (recreate in listOf(false, true)) {
+            val engine = mockk<MapEngine>(relaxed = true)
+            every { engine.buildRoute(any(), any()) } returns true
+            val saved = SavedStateHandle()
+            val query = MapRouteTarget.pointQuery(
+                com.anpfuel.domain.valueobject.GeoCoordinates.of(end.latitude, end.longitude),
+            )
+            val target = MapRouteTarget.fromStationQuery(query, end.label) as MapRouteTarget.Point
+            val initial = NativeRouteViewModel(engine, saved)
+            initial.prepareDestination(target.point)
+            if (!granted) initial.fail("no-permission")
+            val vm = if (recreate) NativeRouteViewModel(engine, saved) else initial
+            assertEquals(end, vm.ui.value.destination, "granted=$granted recreate=$recreate")
+            assertNull(vm.ui.value.externalStationUri())
+            assertNull(vm.ui.value.origin)
+            if (granted) {
+                vm.buildFromCurrentLocation("pt") { start }
+                runCurrent()
+            } else {
+                vm.point(RouteInputSlot.ORIGIN, start)
+                verify(exactly = 0) { engine.buildRoute(any(), any()) }
+            }
+            assertEquals(listOf(start, end), vm.request("pt")?.points)
+            vm.cancel()
+        }
+    }
     private val dispatcher=StandardTestDispatcher()
     private val start=RoutePoint(-25.43,-49.27,"Origin")
     private val end=RoutePoint(-25.42,-49.26,"Destination")
@@ -127,7 +154,21 @@ class NativeRouteViewModelTest {
         assertEquals(MapRouteTarget.Point(end), MapRouteTarget.fromStationQuery("-25.42,-49.26", "Destination"))
         assertNull(MapRouteTarget.fromStationQuery("NaN,-49.26", "Invalid"))
         assertNull(MapRouteTarget.fromStationQuery("91,-49.26", "Invalid"))
-        assertEquals(MapRouteTarget.Address("Rua XV, 100"), MapRouteTarget.fromStationQuery("Rua XV, 100", "Station"))
+        assertEquals(MapRouteTarget.Address("Rua XV, 100", publicStation = true), MapRouteTarget.fromStationQuery("Rua XV, 100", "Station"))
+    }
+
+    @Test fun `private address point cannot become a saved Home handoff`() {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val saved = SavedStateHandle()
+        val vm = NativeRouteViewModel(engine, saved)
+        vm.prepareDestination(end, transientAddress = true)
+        assertNull(NativeRouteViewModel(engine, saved).ui.value.destination)
+        vm.point(RouteInputSlot.ORIGIN, start)
+        assertNull(NativeRouteViewModel(engine, saved).ui.value.destination)
+        vm.cancel()
+        assertNull(vm.ui.value.destination)
+        vm.restorePlan(listOf(start, end), emptySet())
+        assertEquals(end, NativeRouteViewModel(engine, saved).ui.value.destination)
     }
 
     @Test fun `a trip preview uses its own options and never persists private points`() = runTest {

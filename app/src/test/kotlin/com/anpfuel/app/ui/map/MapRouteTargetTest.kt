@@ -8,6 +8,21 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class MapRouteTargetTest {
+    @Test fun `map startup retains only public points and addresses and excludes private route handoffs`() {
+        val point = MapRouteTarget.Point(requireNotNull(marker.stationRoutePoint()))
+        val scope = object : androidx.compose.runtime.saveable.SaverScope {
+            override fun canBeSaved(value: Any) = true
+        }
+        with(pendingStationSaver) {
+            assertEquals(point, restore(requireNotNull(scope.save(point))))
+            val address = MapRouteTarget.fromStationQuery("Avenue, 100", "Station")
+            assertEquals(address, restore(requireNotNull(scope.save(address))))
+            assertNull(scope.save(MapRouteTarget.Address("Private stop")))
+            assertNull(scope.save(MapRouteTarget.TripStop(point.point, emptySet())))
+            assertNull(restore(listOf("point", "91,0", "Invalid")))
+        }
+    }
+
     private val marker = MapOverlayMarker(
         "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", -15.6, -56.1, "Public station",
         locationQuality = MapStationLocationQuality.ANP_REPORTED,

@@ -257,6 +257,11 @@ internal fun MapRouteOverlay(
                                     .semantics { liveRegion = LiveRegionMode.Polite },
                             )
                         }
+                        if (route.destination != null && route.origin == null && !waiting &&
+                            !guidance.active && !route.tripPreview && failure == null
+                        ) {
+                            Text(stringResource(R.string.map_route_choose_origin))
+                        }
                         if (route.missingMaps.isNotEmpty()) {
                             Text(route.missingMaps.joinToString("\n", transform = MapRegionCatalog::displayName))
                         }

@@ -7,4 +7,5 @@
     <string name="map_route_denied">位置情報の権限がありません。経路を編集して出発地を選択してください。</string>
     <string name="map_route_invalid">有効な出発地と異なる目的地を選択してください。</string>
     <string name="map_route_missing">この経路には他のオフライン地図が必要です。接続してダウンロードしてください。</string>
+    <string name="map_route_choose_origin">ルートを編集して出発地を選択するか、現在地を使用してください。</string>
 </resources>

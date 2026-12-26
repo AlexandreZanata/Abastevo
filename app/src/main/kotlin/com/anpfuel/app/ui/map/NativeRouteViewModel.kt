@@ -45,6 +45,7 @@ class NativeRouteViewModel @Inject constructor(
     val ui = state.asStateFlow()
     private var generation = 0L
     private var searchGeneration = 0L
+    private var transientAddress = false
     private var deadline: Job? = null
     private var originJob: Job? = null
     private var entranceJob: Job? = null
@@ -60,9 +61,9 @@ class NativeRouteViewModel @Inject constructor(
         val station = saved.get<Boolean>("route-station") == true
         val target = points.lastOrNull()?.copy(approximateEntrance = saved.get<Boolean>("route-approximate") != false)
         if (target != null && points.size == coordinates.size && avoid.size == rawAvoid.size) {
-            if (station && points.size == 1 && target.hasValidPosition() && target.label.length <= 512) {
-                // Returning from another navigator after process death with location denied.
-                state.value = NativeRouteUi(destination = target, stationSelected = true, avoid = avoid.toSet())
+            if (points.size == 1 && target.hasValidPosition() && target.label.length <= 512) {
+                // The Home handoff can predate the first fix. Do not grant external navigation.
+                state.value = NativeRouteUi(destination = target, stationSelected = station, avoid = avoid.toSet())
             } else if (points.size >= 2 && runCatching { NativeRouteRequest(points).validate() }.isSuccess) {
                 state.value = NativeRouteUi(
                     origin = points.first(), destination = target, stops = points.drop(1).dropLast(1),
@@ -82,7 +83,9 @@ class NativeRouteViewModel @Inject constructor(
         tripAvoid: Set<RoadAvoidance>? = null,
         stationUuid: String? = null,
         community: Boolean = false,
+        transientAddress: Boolean = false,
     ) {
+        this.transientAddress = transientAddress
         invalidate()
         stopSearch()
         val target = destination?.takeIf { it.hasValidPosition() }
@@ -223,6 +226,7 @@ class NativeRouteViewModel @Inject constructor(
     fun restorePlan(points: List<RoutePoint>, avoid: Set<RoadAvoidance>) {
         val cleaned = points.distinctBy { it.latitude to it.longitude }
         if (cleaned.size < 2) return
+        transientAddress = false
         invalidate()
         state.value = NativeRouteUi(
             origin = cleaned.first(),
@@ -241,7 +245,8 @@ class NativeRouteViewModel @Inject constructor(
     fun cancel() {
         invalidate()
         stopSearch()
-        if (state.value.tripPreview) state.value = NativeRouteUi()
+        if (state.value.tripPreview || transientAddress) state.value = NativeRouteUi()
+        transientAddress = false
     }
     private fun invalidate(keepEntrance: Boolean = false) {
         ++generation
@@ -262,10 +267,10 @@ class NativeRouteViewModel @Inject constructor(
     }
     private fun persist() {
         val s=state.value
-        if (s.tripPreview) return
+        if (s.tripPreview || transientAddress) return
         val points = when {
             s.origin != null && s.destination != null -> listOf(s.origin) + s.stops + s.destination
-            s.stationSelected -> listOfNotNull(s.destination)
+            s.destination != null -> listOf(s.destination)
             else -> emptyList()
         }
         saved["route-station"] = s.stationSelected

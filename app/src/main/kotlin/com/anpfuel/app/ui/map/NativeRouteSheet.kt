@@ -38,7 +38,12 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
     guidance: @Composable (NativeRoutePreview, NativeRouteRequest) -> Unit = { _,_ -> }) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val context=LocalContext.current
-    var target by remember { mutableStateOf(RouteInputSlot.DESTINATION) }
+    var target by remember(initialDestinationQuery) {
+        mutableStateOf(
+            if (state.destination != null && state.origin == null) RouteInputSlot.ORIGIN
+            else RouteInputSlot.DESTINATION,
+        )
+    }
     var query by remember(initialDestinationQuery) { mutableStateOf(initialDestinationQuery) }
     LaunchedEffect(initialDestinationQuery) {
         if (initialDestinationQuery.isNotBlank()) viewModel.search(context, initialDestinationQuery)
@@ -111,7 +116,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                     TextButton(onClick={viewModel.removeStop(index)}) { Text(stringResource(R.string.action_cancel)) }
                 }
             }
-            Text("${stringResource(R.string.map22_destination)}: ${state.destination?.label ?: stringResource(R.string.map22_unselected)}")
+            Text("${stringResource(R.string.map22_destination)}: ${state.destination?.label ?: initialDestinationQuery.ifBlank { stringResource(R.string.map22_unselected) }}")
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 RouteInputSlot.entries.forEach { slot -> FilterChip(selected=target==slot,onClick={cancelPosition();target=slot},label={Text(stringResource(when(slot){
                     RouteInputSlot.ORIGIN->R.string.map22_origin;RouteInputSlot.DESTINATION->R.string.map22_destination;RouteInputSlot.STOP->R.string.map22_stop
