@@ -70,8 +70,13 @@
   row-gap: 0;
 }
 
-.admin-grid > :is(.admin-view-heading, .portal-tabs) {
+.admin-grid > :is(.admin-view-heading, .admin-answers, .portal-tabs) {
   grid-column: 1 / -1;
+}
+
+/* The answers of the server stay in view whatever tab is open. */
+.admin-answers:has(> :not(:empty, [hidden])) {
+  margin-bottom: 1.25rem;
 }
 
 .admin-grid:not([data-tabs]) > .admin-view-heading {

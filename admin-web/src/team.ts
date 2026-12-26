@@ -62,6 +62,7 @@ export class TeamView {
   private team: Team = { permissions: [], roles: [], members: [] };
   private state: 'unread' | 'reading' | 'ready' = 'unread';
   private wanted: (() => void) | null = null;
+  private form = 0;
   private readonly commands = new Commands('team-status', 'team-error');
   private readonly creating = new Map<string, string>();
 
@@ -177,7 +178,7 @@ export class TeamView {
     void this.commands.run(`${TEAM}/roles`, role, async () => {
       await this.create(role);
       if (ticket === this.generation) await this.load('Cargo criado. Use “Mudar cargos” em Pessoas para dar a alguém.');
-    });
+    }).then(() => this.reveal());
   }
 
   // One box for each role, the ready ones included.
@@ -203,6 +204,7 @@ export class TeamView {
   }
 
   private closeEditor(): void {
+    ++this.form;
     node('team-editor').hidden = true;
     clear(node('team-form'));
     node('team-form-error').textContent = '';
@@ -214,6 +216,8 @@ export class TeamView {
     this.hideInvitation();
     node('team-editor-title').textContent = title;
     node('team-editor').hidden = false;
+    // On a phone the form is below the whole list.
+    node('team-editor-title').focus();
     return node('team-form');
   }
 
@@ -284,9 +288,21 @@ export class TeamView {
     return { ...body, role_ids: ids };
   }
 
+  // A failure shows beside the button of its form while that form is open.
+  private send(path: string, body: Record<string, unknown>, ready: ReadyRole[], send: (operation: string) => Promise<void>): void {
+    const form = this.form;
+    void this.commands.run(path, { ...body, ready }, send, () => (form === this.form ? 'team-form-error' : 'team-error')).then(() => this.reveal());
+  }
+
+  // The answer may be far from the button that asked for it.
+  private reveal(): void {
+    const answer = ['team-form-error', 'team-error', 'team-status'].map((id) => node(id)).find((line) => line.textContent !== '') ?? node('team-invited').querySelector('p');
+    answer?.scrollIntoView({ block: 'nearest' });
+  }
+
   private command(path: string, body: Record<string, unknown>, done: string, ready: ReadyRole[] = []): void {
     const ticket = this.generation;
-    void this.commands.run(path, { ...body, ready }, async (operation) => {
+    this.send(path, body, ready, async (operation) => {
       await this.api.send(path, await this.withReady(body, ready), operation);
       if (ticket !== this.generation) return;
       this.closeEditor();
@@ -296,7 +312,7 @@ export class TeamView {
 
   private invite(path: string, body: Record<string, unknown>, ready: ReadyRole[] = []): void {
     const ticket = this.generation;
-    void this.commands.run(path, { ...body, ready }, async (operation) => {
+    this.send(path, body, ready, async (operation) => {
       const invited = await this.api.send<{ invitation?: string; expires_at: string }>(path, await this.withReady(body, ready), operation);
       if (ticket !== this.generation) return;
       this.closeEditor();

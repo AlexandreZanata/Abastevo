@@ -298,7 +298,7 @@ test('a new person gets the ready role in the same form, and a lost answer makes
   box('Revisor de fotos').checked = true;
   reason('Vai conferir as fotos todo dia');
   await press(form, 'Criar convite');
-  assert.match(page.byId('team-error').textContent, /Falha de rede/);
+  assert.match(page.byId('team-form-error').textContent, /Falha de rede/);
   await press(form, 'Criar convite');
   const paths = sent.map(([path]) => path.replace('/v1/admin/team/', ''));
   assert.deepEqual(paths, ['roles', 'members', 'members'], 'the role is created once');
@@ -330,6 +330,23 @@ test('the roles of a person who already works here change in one short form and 
   await press(form, 'Salvar cargos');
   assert.deepEqual(sent[2][1], { ...same, role_ids: [usage.id], reason: 'Outra pessoa assumiu as fotos', revision: 3 });
   assert.equal(sent.length, 3);
+});
+
+test('a refused change says why in words, beside the button of its form', async () => {
+  const answers = [['team.name-taken', /Já existe um cargo com este nome/], ['team.stale', /Atualize a página/], ['team.limit', /200 pessoas.*50 cargos/]];
+  let code = '';
+  const { page, form, reason } = await openTeam({ refuse: () => jsonResponse(409, { error: { code, message: 'x' } }) });
+  await press(page.byId('team-roles'), 'Editar');
+  assert.equal(page.document.activeElement, page.byId('team-editor-title'), 'the form opens in view');
+  reason('O nome do cargo mudou');
+  for (const [refusal, words] of answers) {
+    code = refusal;
+    await press(form, 'Salvar cargo');
+    assert.match(page.byId('team-form-error').textContent, words);
+    assert.equal(page.byId('team-editor').hidden, false, 'what was typed stays');
+  }
+  await press(form, 'Cancelar');
+  assert.equal(page.byId('team-form-error').textContent, '');
 });
 
 // The answers of the server wait until the test lets them go.
