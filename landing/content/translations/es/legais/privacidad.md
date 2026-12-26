@@ -3,15 +3,15 @@ title: "Política de Privacidad de Abastevo"
 description: "Consulta qué datos usa Abastevo en el sitio y la aplicación, cómo funcionan los permisos y la retención, y cómo pedir acceso, corrección o eliminación en privado."
 slug: privacidad
 datePublished: 2026-11-22
-dateModified: 2026-12-25
+dateModified: 2026-12-26
 translationOf: /privacidade/
-sourceRevision: 2026-12-25
+sourceRevision: 2026-12-26
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-25
+reviewedAt: 2026-12-26
 ---
 
-**Versión 1.5 · Actualizada el 25 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Versión 1.6 · Actualizada el 26 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 Esta política explica qué datos se usan en el sitio y la aplicación, cuáles permanecen en tu dispositivo, cuándo se envía información al servicio y cómo ejercer tus derechos.
 
@@ -78,7 +78,7 @@ Abastevo puede procesar una foto enviada como comprobación para extraer y verif
 
 Las copias temporales de captura en el dispositivo tienen su propia vigencia. Un dispositivo apagado no puede limpiar archivos. Se revisan y se eliminan cuando la aplicación vuelve a ejecutarse. Esto no amplía el acceso en el servidor. Esa regla no fija el plazo de una foto del vehículo, un trayecto guardado o un documento de autorización. Consulta [los criterios de conservación](#8-cuanto-tiempo-conservamos-los-datos).
 
-**Foto repetida.** Para reconocer la misma foto enviada otra vez, guardamos hasta 90 días un resumen numérico de la imagen. El registro del envío guarda también un código calculado a partir del archivo (hash), sin plazo fijo, incluso después de eliminar la cuenta. Ninguno de los dos permite ver la foto.
+**Foto repetida.** Para reconocer la misma foto enviada otra vez, guardamos hasta 90 días un resumen numérico de la imagen. El registro del envío guarda también un código calculado a partir del archivo (hash), durante 12 meses desde el primer envío, incluso después de eliminar la cuenta. Ninguno de los dos permite ver la foto.
 
 **Google ML Kit.** El reconocimiento de texto de Android se realiza en el dispositivo. Según la documentación de Google, el SDK no envía a Google la imagen ni el texto reconocido para ese procesamiento. Puede comunicarse con Google para descargar o actualizar modelos y enviar datos técnicos, como características del dispositivo, sistema y aplicación, identificadores de instalación o dispositivo, eventos de uso, errores, configuración y rendimiento. Esto es distinto del envío de la foto que decidas adjuntar a un aporte de Abastevo. Consulta [los términos y la privacidad de ML Kit](https://developers.google.com/ml-kit/terms) y [la Política de Privacidad de Google](https://policies.google.com/privacy?hl=pt-BR).
 

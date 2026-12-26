@@ -3,15 +3,15 @@ title: "Abastevo Privacy Policy"
 description: "Learn what Abastevo processes on the site and in the app, how permissions and retention work, and how to request access, correction or deletion in private."
 slug: privacy
 datePublished: 2026-11-22
-dateModified: 2026-12-25
+dateModified: 2026-12-26
 translationOf: /privacidade/
-sourceRevision: 2026-12-25
+sourceRevision: 2026-12-26
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-25
+reviewedAt: 2026-12-26
 ---
 
-**Version 1.5 · Updated December 25, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.6 · Updated December 26, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
@@ -78,7 +78,7 @@ Abastevo may process a photo submitted as evidence to extract and verify prices 
 
 Temporary capture copies on the device have their own validity. A powered-off device cannot clean up files. The check and removal take place when the app runs again. This does not extend access on the server. Temporary evidence rules do not determine retention for vehicle photos, saved trips or authorization documents. See [retention criteria](#8-how-long-we-keep-data).
 
-**Repeated photo.** To recognize the same photo sent again, we keep a numeric digest of the image for up to 90 days. The record of the submission also keeps a code calculated from the file (hash), without a fixed period, even after the account is deleted. Neither can show the photo.
+**Repeated photo.** To recognize the same photo sent again, we keep a numeric digest of the image for up to 90 days. The record of the submission also keeps a code calculated from the file (hash), for 12 months from the first time it was sent, even after the account is deleted. Neither can show the photo.
 
 **Google ML Kit.** Android text recognition runs on your device. According to Google's documentation, the SDK does not send the image or recognized text to Google for this processing. It may still connect to Google to download or update models and send technical data, such as device, system and app characteristics, installation or device identifiers, usage events, errors, configuration and performance. This differs from the photo you choose to attach to an Abastevo contribution. See the [ML Kit terms and privacy information](https://developers.google.com/ml-kit/terms) and [Google Privacy Policy](https://policies.google.com/privacy?hl=pt-BR).
 

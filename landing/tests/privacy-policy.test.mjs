@@ -18,7 +18,7 @@ test('privacy remains public static HTML with controller identity, actual rights
  assert.match(body,/9631-4240/);
  assert.match(body,/href="https:\/\/wa\.me\/556696314240(?:\?[^"<>]*)?"/);
  assert.match(body,/href="tel:\+556696314240"/);
- assert.match(body,/data-policy-version="2026-12-25-v1.5"/);
+ assert.match(body,/data-policy-version="2026-12-26-v1.6"/);
  assert.match(body,/id="privacidade-pauta"/);
  assert.match(body,/cookie de indicação/);
  assert.match(body,/id="anuncios-recompensados"/);
@@ -96,7 +96,7 @@ test('the policy tells which marks of a sent photo stay',()=>{
  const evidence=code('backend/db/queries/evidence/evidence.sql');
  assert.match(evidence,/DELETE FROM evidence_objects/);
  assert.doesNotMatch(evidence,/DELETE FROM evidence_(?:sessions|final_outputs)/,'with a deletion the policy must give its period');
- for(const [route,sentence] of [['privacidade','código calculado a partir do arquivo (hash), sem prazo fixo, inclusive depois da exclusão da conta'],['en/privacy','code calculated from the file (hash), without a fixed period, even after the account is deleted'],['es/privacidad','código calculado a partir del archivo (hash), sin plazo fijo, incluso después de eliminar la cuenta']]) assert.ok(main(read(route)).includes(sentence),route);
+ for(const [route,sentence] of [['privacidade','código calculado a partir do arquivo (hash), por 12 meses a partir do primeiro envio, inclusive depois da exclusão da conta'],['en/privacy','code calculated from the file (hash), for 12 months from the first time it was sent, even after the account is deleted'],['es/privacidad','código calculado a partir del archivo (hash), durante 12 meses desde el primer envío, incluso después de eliminar la cuenta']]) assert.ok(main(read(route)).includes(sentence),route);
  // What a coins visit keeps for the life of the account.
  const forget=code('backend/db/queries/coins/coins.sql').match(/-- name: ForgetVisits[\s\S]*?SET ([\s\S]*?)\nWHERE/)[1];
  assert.deepEqual([...forget.matchAll(/(\w+) = NULL/g)].map(([,column])=>column).sort(),['capture_id','station_id']);

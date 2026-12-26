@@ -32,8 +32,9 @@ its confirmation step is refined here.
   on the public documents: the Terms of Use "Última atualização" month
   (`2026-12` for Revendas, the pilot and Abastevo Pauta, previously `2026-11`
   since the 2026-11-15 objectionable-content and report/block update,
-  B-BR-SAFE-09; `2026-10` before) and the Privacy Policy version (`1.5` for
-  the city price radar, B-BR-NOTIF-11, and help reports and their files,
+  B-BR-SAFE-09; `2026-10` before) and the Privacy Policy version (`1.6` for
+  the 12 months of the repeated-photo record and what the auditor of a company
+  sees, previously `1.5` for the city price radar, B-BR-NOTIF-11, and help reports and their files,
   previously `1.4` for Abastevo Coins, `1.3` for Pauta billing and the regional
   aggregates, `1.2` for Revendas and the pilot, `1.1` since the 2026-12-19
   rewarded-ads disclosure, B-BR-ADS-08; `1.0` before). The help reports section

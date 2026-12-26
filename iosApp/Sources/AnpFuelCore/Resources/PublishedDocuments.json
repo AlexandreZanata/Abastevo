@@ -305,7 +305,7 @@
     ]
   },
   "privacy": {
-    "version": "1.5",
+    "version": "1.6",
     "website": "https://abastevo.com.br/privacidade/",
     "blocks": [
       {
@@ -325,7 +325,7 @@
       },
       {
         "kind": "p",
-        "text": "Versão 1.5 · Atualizada em 25 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
+        "text": "Versão 1.6 · Atualizada em 26 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
         "links": []
       },
       {
@@ -644,7 +644,7 @@
       },
       {
         "kind": "p",
-        "text": "Foto repetida: para reconhecer a mesma foto enviada de novo, guardamos por até 90 dias um resumo numérico da imagem. O registro do envio guarda também um código calculado a partir do arquivo (hash), sem prazo fixo, inclusive depois da exclusão da conta. Nenhum dos dois permite ver a foto.",
+        "text": "Foto repetida: para reconhecer a mesma foto enviada de novo, guardamos por até 90 dias um resumo numérico da imagem. O registro do envio guarda também um código calculado a partir do arquivo (hash), por 12 meses a partir do primeiro envio, inclusive depois da exclusão da conta. Nenhum dos dois permite ver a foto.",
         "links": []
       },
       {
