@@ -274,6 +274,8 @@ def summary_cases():
     yield "summary-city-unknown.xlsx", summary_book(base, named("MUNICÍPIO", "LOCALIDADE")), "missing-column"
     yield "summary-new-fuel.xlsx", summary_book(
         base + summary_table([("PARANÁ", "CURITIBA", "HIDROGÊNIO", *SUMMARY_ROWS[0][3:])])), None
+    cents = [row[:7] + [Number(f"{float(v) * 100:g}") for v in row[7:11]] + row[11:] for row in base[:1]]
+    yield "summary-price-in-cents.xlsx", summary_book(cents + base[1:]), "price-range"
     before = (WEEK[0] - dt.timedelta(7), WEEK[1] - dt.timedelta(7))
     yield "summary-other-week.xlsx", summary_book(summary_table(week=before), week=before), "other-week"
 
@@ -281,6 +283,10 @@ def summary_cases():
 def station_cases():
     """Yield the station files that the apps judge in another way than the server."""
     yield "stations-new-fuel.xlsx", workbook(lines(table(ROWS + [("A", "HIDROGÊNIO", LITRE, "6.19", 8)]))), None
+    yield "stations-price-in-cents.xlsx", workbook(lines(
+        changed(table(), "PREÇO DE REVENDA", lambda v: Number("619") if v == "6.19" else v))), "price-range"
+    yield "stations-cnpj-wrong.xlsx", workbook(lines(
+        changed(table(), "CNPJ", lambda v: "11222333000182" if v == STATIONS["B"][0] else v))), "quarantine-share"
 
 
 # Rows kept and set aside, by reason, what the file is then held with, and whether the known fuels keep their size.

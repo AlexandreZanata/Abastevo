@@ -11,13 +11,16 @@
     {"file": "summary-average-twice.xlsx", "hold": "ambiguous-column"},
     {"file": "summary-city-unknown.xlsx", "hold": "missing-column"},
     {"file": "summary-new-fuel.xlsx"},
+    {"file": "summary-price-in-cents.xlsx", "hold": "price-range"},
     {"file": "summary-other-week.xlsx", "hold": "other-week"},
     {"file": "summary.xlsx", "hold": "missing-column"},
     {"file": "original.xlsx", "hold": "missing-column"},
     {"file": "format-html.bin", "hold": "unreadable-format"}
   ],
   "station_files": [
-    {"file": "stations-new-fuel.xlsx"}
+    {"file": "stations-new-fuel.xlsx"},
+    {"file": "stations-price-in-cents.xlsx", "hold": "price-range"},
+    {"file": "stations-cnpj-wrong.xlsx", "hold": "quarantine-share"}
   ],
   "summary_rows": [
     {"state": "PR", "city": "CURITIBA", "product": "ETHANOL", "unit": "L", "stations": 12, "average_thousandths": 4350, "minimum_thousandths": 4190, "maximum_thousandths": 4590},
