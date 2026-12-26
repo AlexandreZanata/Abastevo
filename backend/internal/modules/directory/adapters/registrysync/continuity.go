@@ -45,14 +45,20 @@ func AnalyzeRegistryEdition(previous, current string) (EditionReport, error) {
 			return report, err
 		}
 	}
+	described := 0 // stations that say something else of themselves
 	for id, hash := range now.rows {
 		old, ok := before.rows[id]
 		if !ok {
 			report.Added++
-		} else if old != hash {
+			continue
+		}
+		if old.cells != hash.cells {
 			report.Changed++
 		} else {
 			report.Unchanged++
+		}
+		if old.words != hash.words {
+			described++
 		}
 	}
 	for id := range before.rows {
@@ -67,6 +73,10 @@ func AnalyzeRegistryEdition(previous, current string) (EditionReport, error) {
 		return report, Refusal{quarantineShare}
 	case len(now.rows)*100 < len(before.rows)*80:
 		return report, Refusal{rowDrop}
+	case len(before.rows) >= comparableStations && now.emptied(before):
+		return report, Refusal{columnEmptied}
+	case len(before.rows) >= comparableStations && described*100 > len(before.rows)*20:
+		return report, Refusal{stationsChanged}
 	}
 	raw, _ := json.Marshal(report)
 	err = atomicFile(current, "edition-report.json", append(raw, '\n'))

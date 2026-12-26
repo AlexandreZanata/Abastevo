@@ -66,7 +66,9 @@ their frozen bytes, including the edition comparison report, after a crash.
 
 The national CSV must be nonempty, bounded and structurally complete, in a form
 that `contracts/testdata/anp-source/layout-registry-v1.json` knows. A drop greater
-than the existing documented 20% source threshold requires operator review. Rust
+than the existing documented 20% source threshold, a change of the name, address,
+city or brand of more than 20% of the stations, or a column that lost all its
+values holds the edition. Rust
 owns check-digit/city/address/name-policy admission. Lines set aside and repeated
 lines may be at most 1% of the file; the manifest's
 accepted/duplicate/quarantine accounting must cover its input before any DB

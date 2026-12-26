@@ -146,3 +146,64 @@ func TestSetAsideAndRepeatedLinesShareOneLimit(t *testing.T) {
 		}
 	}
 }
+
+// An edition of good form that says something else of too many stations is held,
+// and another way to write the same words is no change.
+func TestAnEditionThatSaysSomethingElseIsHeld(t *testing.T) {
+	first := func(count, column int, value string) func(int, []string) [][]string {
+		return func(i int, station []string) [][]string {
+			if i < count {
+				station[column] = value
+			}
+			return [][]string{station}
+		}
+	}
+	for name, test := range map[string]struct {
+		change func(i int, station []string) [][]string
+		want   string
+	}{
+		"the same":                              {nil, ""},
+		"one in five has another street":        {first(200, streetColumn, "Rua Quatro 4"), ""},
+		"one in four has another street":        {first(250, streetColumn, "Rua Quatro 4"), "stations-changed"},
+		"one in four has another name":          {first(250, nameColumn, "Posto Azul"), "stations-changed"},
+		"every brand is empty":                  {first(1000, brandColumn, ""), "column-emptied"},
+		"every authorization is empty":          {first(1000, 1, " "), "column-emptied"},
+		"a column that was always empty is so":  {first(1000, 6, ""), ""},
+		"one in four has another authorization": {first(250, 1, "SP/0002"), ""},
+		"one station in five is missing": {func(i int, station []string) [][]string {
+			if i < 200 {
+				return nil
+			}
+			return [][]string{station}
+		}, ""},
+		"more than one station in five is missing": {func(i int, station []string) [][]string {
+			if i < 201 {
+				return nil
+			}
+			return [][]string{station}
+		}, "row-drop"},
+		"all in lower case and without accents": {func(_ int, station []string) [][]string {
+			for i, cell := range station {
+				if i != cnpjColumn {
+					station[i] = strings.NewReplacer("ã", "a", "ê", "e", "-", "").Replace(strings.ToLower(cell))
+				}
+			}
+			return [][]string{station}
+		}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			current := writeEdition(t, 1000, test.change)
+			_, err := AnalyzeRegistryEdition(writeEdition(t, 1000, nil), current)
+			if got := held(t, err); got != test.want {
+				t.Fatalf("held with %q, want %q", got, test.want)
+			}
+			if _, err := os.Stat(filepath.Join(current, "edition-report.json")); (err == nil) != (test.want == "") {
+				t.Error("only an accepted edition has a report", err)
+			}
+		})
+	}
+	// A few stations say nothing about a whole edition.
+	if _, err := AnalyzeRegistryEdition(writeEdition(t, 99, nil), writeEdition(t, 99, first(99, brandColumn, ""))); err != nil {
+		t.Error(err)
+	}
+}

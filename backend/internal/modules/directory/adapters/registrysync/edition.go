@@ -25,22 +25,36 @@ const (
 	emptyFile       = "empty"
 	quarantineShare = "quarantine-share"
 	rowDrop         = "row-drop"
+	stationsChanged = "stations-changed"
+	columnEmptied   = "column-emptied"
 )
 
-const maxRegistryRows = 500000
+const (
+	maxRegistryRows = 500000
+	// comparableStations is the smallest edition whose shares mean something.
+	comparableStations = 100
+)
+
+// describing are the columns that say which station it is and where.
+var describing = []string{"RAZAOSOCIAL", "ENDERECO", "COMPLEMENTO", "BAIRRO", "CEP", "UF", "MUNICIPIO", "BANDEIRA"}
 
 var fullRegistryCNPJ = regexp.MustCompile(`^[A-Z0-9]{12}[0-9]{2}$`)
 
 // edition is one registry file. It keeps hashes, never a company field. The
 // check digits, the cities and the dates belong to the preparer.
 type edition struct {
-	// rows maps the CNPJ of each station to the hash of its cells.
-	rows map[string][sha256.Size]byte
+	rows map[string]stationHash // by CNPJ
+	// filled counts the stations that have something in each column.
+	filled map[string]int
 	// input counts the lines, and aside the ones that name no station or repeat one.
 	input, aside int
 	// header is the code that holds the file because of its columns.
 	header string
 }
+
+// stationHash tells whether a line is the same: cells as they are written, words only
+// what the describing columns say, without case, accents and repeated spaces.
+type stationHash struct{ cells, words [sha256.Size]byte }
 
 // readEdition reads a file in any form that the shared layout knows.
 func readEdition(path string) (edition, error) {
@@ -62,7 +76,7 @@ func readEdition(path string) (edition, error) {
 	if cutInQuotes(text, byte(separator)) {
 		return edition{}, Refusal{unreadableCSV}
 	}
-	read := edition{rows: map[string][sha256.Size]byte{}, header: refused}
+	read := edition{rows: map[string]stationHash{}, filled: map[string]int{}, header: refused}
 	reader := csvReader(text, separator)
 	if _, err := reader.Read(); err != nil {
 		return edition{}, Refusal{unreadableCSV}
@@ -94,16 +108,41 @@ func readEdition(path string) (edition, error) {
 }
 
 func (e *edition) add(cnpj string, line []string, columns map[string]int) {
-	cells := make([]string, 0, len(columns))
+	var cells, words []string
 	for _, column := range anpsource.RegistryColumns() {
 		value := ""
 		if at := columns[column.Key]; at >= 0 {
 			value = strings.TrimSpace(line[at])
 		}
 		cells = append(cells, value)
+		if value != "" {
+			e.filled[column.Key]++
+		}
+		if slices.Contains(describing, column.Key) {
+			value = anpsource.Fold(value)
+			if column.Key == "CEP" {
+				value = strings.NewReplacer(".", "", "-", "", " ", "").Replace(value)
+			}
+			words = append(words, value)
+		}
 	}
+	e.rows[cnpj] = stationHash{hashOf(cells), hashOf(words)}
+}
+
+func hashOf(cells []string) [sha256.Size]byte {
 	encoded, _ := json.Marshal(cells)
-	e.rows[cnpj] = sha256.Sum256(encoded)
+	return sha256.Sum256(encoded)
+}
+
+// emptied tells whether a column that at least 1% of the stations of the edition
+// before had filled is now empty in all of them.
+func (e *edition) emptied(before edition) bool {
+	for column, filled := range before.filled {
+		if filled*100 >= len(before.rows) && e.filled[column] == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // registryText returns the file as UTF-8. Without valid UTF-8 it is Windows-1252,
