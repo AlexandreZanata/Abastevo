@@ -345,6 +345,7 @@ else
         for f in infra/deploy/replica/*.sh; do bash -n "$f"; done
         python3 infra/deploy/replica/tests/test_sync.py
         python3 infra/deploy/replica/tests/test_settings.py
+        python3 infra/deploy/replica/tests/test_switchover.py
     fi
     # Bounded Rust selection (RST-04): tools-area changes run the frozen
     # Rust gate (fmt, clippy, locked tests). Quick verification itself is

@@ -116,6 +116,12 @@ copies the present one.
 
 ## Planned change of the primary
 
+Use two distinct SSH names. The only third argument is `--check`. This
+preflight never copies media, holds writes or changes roles. It must receive
+both settings inventories and both release images before allowing the change.
+Rehearse the order and both failure paths with
+`python3 infra/deploy/replica/tests/test_switchover.py` (local fakes only).
+
 Reads go on. Writes wait about 25 seconds: the edge answers 503 with
 `Retry-After`, and the app sends its contributions again.
 
