@@ -114,6 +114,7 @@ private struct AccountKeyLoginView: View {
                     .autocorrectionDisabled()
                     .submitLabel(.go)
                     .onSubmit(signIn)
+                AuthProgress(viewModel: viewModel, access: access)
                 Button(String(localized: "android.auth_key_login"), action: signIn)
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -123,7 +124,6 @@ private struct AccountKeyLoginView: View {
                     IconLabel(title: String(localized: "android.auth_lost_key"), icon: "lock_reset")
                 }
                 .buttonStyle(.abastevoWideOutlined)
-                AuthProgress(viewModel: viewModel, access: access)
                 if !viewModel.isAuthWorking {
                     Button(String(localized: "android.action_back")) { dismiss() }.buttonStyle(.abastevoWideOutlined)
                 }
@@ -137,8 +137,11 @@ private struct AccountKeyLoginView: View {
         .disabled(viewModel.isAuthWorking)
         .pageTitle(String(localized: "android.auth_title"))
         .onChange(of: key) { _, _ in access.clearError() }
-        // A refused key is not said again on the first page.
-        .onDisappear { access.clearError() }
+        // A failed connection leaves the secure field untouched until this page closes.
+        .onDisappear {
+            key = ""
+            access.clearError()
+        }
     }
 
     private func signIn() {
@@ -152,7 +155,10 @@ private struct AuthProgress: View {
     @ObservedObject var access: AccountAccessModel
 
     var body: some View {
-        if viewModel.isAuthWorking { DownloadBar(fraction: nil) }
+        if viewModel.isAuthWorking {
+            DownloadBar(fraction: nil)
+            Text(String(localized: "android.auth_working")).font(.bodySmall)
+        }
         AccountAccessErrorSection(error: access.error) { access.clearError() }
         if let message = viewModel.authStatusMessage {
             AccountAccessProblem(text: message) { viewModel.authStatusMessage = nil }

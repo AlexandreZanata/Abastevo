@@ -18,9 +18,15 @@ struct ActiveNavigationSheetView: View {
     @State private var isEditing: Bool
     @State private var showsSteps = false
 
+    private let automaticOrigin: Bool
+
     /// `region` is what the map showed, for a route that has no point yet.
-    init(viewModel: AppStateViewModel, destination: NavigationDestination?, region: MKCoordinateRegion? = nil) {
+    init(
+        viewModel: AppStateViewModel, destination: NavigationDestination?,
+        region: MKCoordinateRegion? = nil, automaticOrigin: Bool = true
+    ) {
         self.viewModel = viewModel
+        self.automaticOrigin = automaticOrigin
         let shown = viewModel.navigation
         _coordinator = ObservedObject(wrappedValue: shown)
         _target = State(initialValue: destination)
@@ -98,7 +104,7 @@ struct ActiveNavigationSheetView: View {
         let otherSession = coordinator.hasSession && coordinator.destination?.id != target.id
         coordinator.prepare(destination: target)
         coordinator.voiceEnabled = viewModel.isVoiceGuidanceEnabled
-        if !otherSession && coordinator.phase == .idle && target.isRoutable { plan() }
+        if automaticOrigin && !otherSession && coordinator.phase == .idle && target.isRoutable { plan() }
         showWholeRoute()
     }
 
@@ -436,6 +442,9 @@ struct RouteStatus: View {
             failure(String(localized: "map.route.destination_unverified"))
         } else if isCurrent {
             phase
+            if destination != nil, coordinator.needsOrigin {
+                note(String(localized: "android.map_route_choose_origin"))
+            }
             if coordinator.recoveryFailed, destination?.staysInApp == false {
                 failure(String(localized: "map.active.recovery_failed"))
             }

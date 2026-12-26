@@ -309,6 +309,7 @@ public struct SavedPlacesSheetView: View {
                 message = String(localized: "android.map25_msg_import_done")
             }
         } catch SavedMapError.restoreConfirmationRequired {
+            message = SavedMapError.restoreConfirmationRequired.savedMessage
             pendingImport = (scope, content)
             confirmRestore = true
         } catch {
@@ -390,9 +391,10 @@ extension SavedMapError {
             return String(localized: "map.saved.owner_changed")
         case .fileTooLarge, .fileEmpty, .noRecords, .tooManyRecords, .tooManyPoints, .xmlTooDeep, .xmlTooLarge, .archiveRefused,
              .unsupportedFormat, .xmlMalformed, .xmlEncodingUnsupported, .xmlPIRefused, .xmlDoctypeRefused,
-             .xmlEntityRefused, .coordinateMalformed, .coordinateOutOfRange, .invalidRecord, .duplicateRecordID,
-             .restoreConfirmationRequired:
+             .xmlEntityRefused, .coordinateMalformed, .coordinateOutOfRange, .invalidRecord, .duplicateRecordID:
             return String(localized: "android.map25_msg_file_refused")
+        case .restoreConfirmationRequired:
+            return String(localized: "android.map25_msg_deleted_present")
         }
     }
 }

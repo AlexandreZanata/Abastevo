@@ -68,7 +68,7 @@ public final class EnterpriseCoordinator: ObservableObject {
     @Published public private(set) var invitationResult: EnterpriseInvitationAcknowledgement?
     @Published public private(set) var invitationError: EnterpriseAccessError?
     @Published public private(set) var invitationBusy = false
-    @Published public private(set) var invitationRetryAccept: Bool?
+    public var invitationRetryAccept: Bool? { invitationDecision?.accept }
 
     /// Set by the owning view model; an offline simulation pauses network work.
     public var isOfflineProbe: @MainActor () -> Bool = { false }
@@ -100,7 +100,17 @@ public final class EnterpriseCoordinator: ObservableObject {
     private var heldDelivery: EnterprisePartition?
     private var wakeTask: Task<Void, Never>?
     private var invitationCode: String?
-    private var invitationDecision: (accept: Bool, operationId: String)?
+    @Published private var invitationDecision: EnterpriseInvitationDecision?
+    private struct InvitationOwner: Equatable {
+        let account: String
+        let family: String
+        let origin: String
+    }
+    private var invitationOwner: InvitationOwner?
+    private var currentInvitationOwner: InvitationOwner? {
+        guard let account = accountId, let family = sessions.currentFamilyId() else { return nil }
+        return InvitationOwner(account: account, family: family, origin: origin)
+    }
     /// Renewed at every restart, so a late answer never shows on another visit.
     private var invitationVisit = UUID()
 
@@ -160,6 +170,7 @@ public final class EnterpriseCoordinator: ObservableObject {
 
     /// Withdraws the selection when the account or origin changed under it.
     public func revalidate() {
+        if let invitationOwner, invitationOwner != currentInvitationOwner { restartInvitation() }
         guard let current = active else { return }
         if accountId != current.partition.accountId || origin != current.partition.origin {
             leaveCompany()
@@ -1123,7 +1134,7 @@ public final class EnterpriseCoordinator: ObservableObject {
     func submitFueling(
         partition: EnterprisePartition, membershipId: String, assetId: String, form: EnterpriseFuelingFormInput,
         evidence: EnterpriseMeterEvidence, receipt: Data?, linkedTripId: String? = nil
-    ) -> Result<Void, AppValidationError> {
+    ) -> Result<EnterpriseFuelingSave, AppValidationError> {
         do {
             let current = try writableCompany()
             guard current.partition == partition, current.summary.membershipId == membershipId,
@@ -1140,24 +1151,19 @@ public final class EnterpriseCoordinator: ObservableObject {
             let operation = try EnterpriseFuelingOperations.build(
                 envelope: makeEnvelope(current, now: now), fuelingId: id, input: input, linkedTripId: linkedTripId
             )
-            guard receipt == nil || allowsCompanyPhotos else { throw EnterpriseAccessError.accessDenied }
-            let attachment = try receipt.map {
-                try prepareReceipt($0, partition: partition, operation: operation, targetKind: "FUELING", targetId: operation.entityId)
-            }
             let label = Self.assetLabel(asset)
-            do {
+            let saved = try EnterpriseFuelingSave.persist(receipt: receipt, save: {
                 try enqueue(EnterpriseQueueItem(
                     operation: operation, kind: .fueling,
                     summary: String(localized: "enterprise.fueling.queue_title", defaultValue: "Fueling · \(label)"),
                     createdAtMillis: now
-                ), partition: current.partition) { snapshot in
-                    if let attachment { snapshot.attachments.append(attachment) }
-                }
-            } catch {
-                if let attachment { store.deleteReceipt(partition: partition, documentId: attachment.documentId) }
-                throw error
-            }
-            return .success(())
+                ), partition: current.partition) { _ in }
+            }, attach: { photo in
+                // This second write rechecks ownership and permission against the just-committed operation.
+                try attachCostReceipt(photo, kind: .fueling, operationId: operation.operationId,
+                                      partition: partition, membershipId: membershipId).get()
+            })
+            return .success(saved)
         } catch is EnterpriseOperationError {
             return .failure(AppValidationError(String(localized: "android.enterprise_fuelings_capture_invalid")))
         } catch {
@@ -1538,7 +1544,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             }
         }
         if error is EnterpriseAccessError { return AppValidationError(Self.accessMessage(Self.accessError(error))) }
-        return Self.validation(error)
+        return AppValidationError(String(localized: "android.enterprise_checklists_refusal_other"))
     }
 
     func enqueue(_ item: EnterpriseQueueItem, partition: EnterprisePartition,
@@ -1928,7 +1934,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             invitationError = .invalidCode
             return
         }
-        guard accountId != nil else {
+        guard let owner = currentInvitationOwner else {
             invitationError = .signInRequired
             return
         }
@@ -1937,8 +1943,8 @@ public final class EnterpriseCoordinator: ObservableObject {
             return
         }
         let client = companyClient()
-        let token = generation
         let visit = invitationVisit
+        invitationOwner = owner
         invitationBusy = true
         Task { [weak self] in
             let result: Result<EnterpriseInvitationPreview, Error>
@@ -1947,7 +1953,8 @@ public final class EnterpriseCoordinator: ObservableObject {
             } catch {
                 result = .failure(error)
             }
-            guard let self, self.generation == token, self.invitationVisit == visit else { return }
+            guard let self, self.invitationVisit == visit else { return }
+            guard self.currentInvitationOwner == owner else { return self.restartInvitation() }
             self.invitationBusy = false
             switch result {
             case .success(let preview):
@@ -1962,18 +1969,17 @@ public final class EnterpriseCoordinator: ObservableObject {
     /// One operation id per decision; a retry repeats the same decision with the same id.
     public func decideInvitation(accept: Bool) {
         guard !invitationBusy, let code = invitationCode, let preview = invitationPreview, invitationResult == nil else { return }
-        if let pending = invitationDecision, pending.accept != accept { return }
+        guard let owner = invitationOwner, owner == currentInvitationOwner else { return restartInvitation() }
         guard !isOfflineProbe() else {
             invitationError = .offline
             return
         }
-        let operationId = invitationDecision?.operationId ?? EnterpriseValues.newId()
-        invitationDecision = (accept, operationId)
-        invitationRetryAccept = accept
+        guard let decision = EnterpriseInvitationDecision(accept: accept, retrying: invitationDecision) else { return }
+        let operationId = decision.operationId
+        invitationDecision = decision
         invitationError = nil
         invitationBusy = true
         let client = companyClient()
-        let token = generation
         let visit = invitationVisit
         Task { [weak self] in
             let result: Result<EnterpriseInvitationAcknowledgement, Error>
@@ -1987,12 +1993,13 @@ public final class EnterpriseCoordinator: ObservableObject {
             } catch {
                 result = .failure(error)
             }
-            guard let self, self.generation == token else { return }
+            guard let self else { return }
             guard self.invitationVisit == visit else {
                 // The page was left, but the company may already be there: the list is read again.
-                if accept { self.contextsLoaded = false }
+                if accept, self.currentInvitationOwner == owner { self.contextsLoaded = false }
                 return
             }
+            guard self.currentInvitationOwner == owner else { return self.restartInvitation() }
             self.invitationBusy = false
             switch result {
             case .success(let ack):
@@ -2002,7 +2009,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                 }
                 self.invitationResult = ack
                 self.invitationDecision = nil
-                self.invitationRetryAccept = nil
+                self.invitationCode = nil
                 self.contextsLoaded = false
                 if ack.isActive, let account = self.accountId {
                     self.entryHints.record(true, accountId: account, origin: self.origin)
@@ -2012,7 +2019,6 @@ public final class EnterpriseCoordinator: ObservableObject {
                 self.invitationError = failure
                 if failure == .invalidCode || failure == .alreadyMember || failure == .conflict {
                     self.invitationDecision = nil
-                    self.invitationRetryAccept = nil
                 }
             }
         }
@@ -2025,7 +2031,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         invitationResult = nil
         invitationError = nil
         invitationDecision = nil
-        invitationRetryAccept = nil
+        invitationOwner = nil
         invitationBusy = false
     }
 

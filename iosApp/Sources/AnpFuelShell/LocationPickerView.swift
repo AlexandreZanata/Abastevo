@@ -40,6 +40,7 @@ private struct LocationPicker: View {
     @State private var needsWeek: Municipality?
     @State private var showWeeks = false
     @State private var withoutPrices: Set<String> = []
+    @State private var emptyPriceState: BrazilianState?
 
     var body: some View {
         NavigationStack {
@@ -65,8 +66,12 @@ private struct LocationPicker: View {
         .onChange(of: anp.firstSurvey.phase) { _, _ in surveyChanged() }
         .task(id: "\(state?.rawValue ?? "")|\(anp.displayWeek?.id ?? "")") {
             withoutPrices = []
+            emptyPriceState = nil
             guard let state, form == nil else { return }
-            withoutPrices = await anp.citiesWithoutPrices(in: state)
+            let coverage = await anp.citiesWithoutPrices(in: state)
+            guard !Task.isCancelled else { return }
+            withoutPrices = coverage.missing
+            emptyPriceState = coverage.emptyState ? state : nil
         }
     }
 
@@ -172,7 +177,10 @@ private struct LocationPicker: View {
     @ViewBuilder
     private func cities(of state: BrazilianState) -> some View {
         let sections = CityListSection.group(viewModel.municipalityCatalog.search(query: query, state: state))
-        if sections.isEmpty {
+        let unfiltered = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if form == nil, unfiltered, emptyPriceState == state || sections.isEmpty {
+            EmptyStateCard(message: String(localized: "android.location_empty_state")).padding(16)
+        } else if sections.isEmpty {
             EmptyStateCard(message: String(localized: "android.location_search_no_matches")).padding(16)
         }
         ForEach(sections, id: \.letter) { section in

@@ -518,7 +518,9 @@ private struct VehicleTankCarousel: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.locale) private var locale
     @State private var loaded: (input: VehicleTankInput, cards: [VehicleTankRow])?
-    @State private var routeTarget: StationRecord?
+    @SceneStorage("abastevo.home.publicStation") private var homeStationKey = ""
+    @State private var routeTarget: VehicleTankEstimate.HomeRoute?
+    @State private var restoring = false
     @State private var pendingRouteID: String?
     @State private var failedRouteID: String?
 
@@ -564,10 +566,47 @@ private struct VehicleTankCarousel: View {
             let cards = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
             guard !Task.isCancelled, input == request else { return }
             loaded = (request, cards)
+            restoreHomeStation(request, cards: cards)
         }
         .task(id: pendingRouteID) { await resolvePendingRoute() }
-        .pageCover(item: $routeTarget) { target in
-            NativeRouteSheetView(viewModel: app, station: target, source: .anp)
+        .onChange(of: request.owner) { _, _ in forgetHomeStation() }
+        .pageCover(item: $routeTarget, onDismiss: forgetHomeStation) { route in
+            StationRouteCover(
+                viewModel: app, station: route.station, target: route.target,
+                home: restoring ? .restored : .tapped
+            )
+        }
+    }
+
+    private func forgetHomeStation() {
+        homeStationKey = ""
+        pendingRouteID = nil
+        routeTarget = nil
+        restoring = false
+    }
+
+    private func restoreHomeStation(_ request: VehicleTankInput, cards: [VehicleTankRow]) {
+        guard !homeStationKey.isEmpty, routeTarget == nil, let city = request.city, let week = request.week,
+              !request.stations.isEmpty else { return }
+        guard !app.navigation.hasSession, let index = VehicleTankEstimate.restoredHomeIndex(
+            for: homeStationKey, offers: cards.map(\.estimate), scope: request.owner.scope, city: city, week: week
+        ), let estimate = cards[index].estimate else {
+            forgetHomeStation()
+            return
+        }
+        restoring = true
+        openStation(cards[index], estimate: estimate, city: city)
+    }
+
+    private func openStation(_ row: VehicleTankRow, estimate: VehicleTankEstimate, city: Municipality) {
+        failedRouteID = nil
+        if let target = estimate.homeRoute(in: app.stations, city: city) {
+            routeTarget = target
+        } else if !app.isOfflineSimulation, estimate.needsDirectoryLookup(in: app.stations, city: city) {
+            pendingRouteID = row.id
+        } else {
+            failedRouteID = row.id
+            forgetHomeStation()
         }
     }
 
@@ -670,16 +709,15 @@ private struct VehicleTankCarousel: View {
 
     @ViewBuilder
     private func routeControl(_ row: VehicleTankRow, estimate: VehicleTankEstimate, city: Municipality) -> some View {
-        let local = estimate.routeStation(in: app.stations, city: city)
+        let local = estimate.homeRoute(in: app.stations, city: city)
         if local != nil || (!app.isOfflineSimulation && estimate.needsDirectoryLookup(in: app.stations, city: city)) {
             Button {
-                guard input == loaded?.input else { return }
-                failedRouteID = nil
-                if let target = estimate.routeStation(in: app.stations, city: city) {
-                    routeTarget = target
-                } else if estimate.needsDirectoryLookup(in: app.stations, city: city) {
-                    pendingRouteID = row.id
-                }
+                let request = input
+                guard request == loaded?.input, let week = request.week,
+                      let key = estimate.homeRouteKey(scope: request.owner.scope, city: city, week: week) else { return }
+                homeStationKey = key
+                restoring = false
+                openStation(row, estimate: estimate, city: city)
             } label: {
                 HStack(spacing: 8) {
                     if pendingRouteID == row.id { ProgressView().tint(AbastevoTheme.ink) }
@@ -697,23 +735,28 @@ private struct VehicleTankCarousel: View {
         }
     }
 
-    /// A page can omit the selected public CNPJ. Resolve only on a tap, with no vehicle or GPS data.
+    /// A page can omit the selected public CNPJ. Resume only that selection, with no vehicle or GPS data.
     private func resolvePendingRoute() async {
         guard let id = pendingRouteID else { return }
         defer {
             if !Task.isCancelled, pendingRouteID == id { pendingRouteID = nil }
         }
         guard let loaded, input == loaded.input, let city = loaded.input.city,
-              let estimate = loaded.cards.first(where: { $0.id == id })?.estimate,
+              let row = loaded.cards.first(where: { $0.id == id }), let estimate = row.estimate,
               let station = estimate.station, let cnpj = BrazilianCNPJ.normalized(station.cnpj),
-              estimate.needsDirectoryLookup(in: app.stations, city: city), !app.isOfflineSimulation else { return }
+              !app.isOfflineSimulation else { return }
+        if !estimate.needsDirectoryLookup(in: app.stations, city: city) {
+            openStation(row, estimate: estimate, city: city)
+            return
+        }
         let dossier = try? await app.socialReadClient().fetchStationDossier(.legacyCNPJ(cnpj))
         guard !Task.isCancelled, pendingRouteID == id, input == loaded.input, !app.isOfflineSimulation else { return }
         guard let dossier, dossier.state == nil || dossier.state == city.state,
-              let target = estimate.routeStation(in: [dossier.station], city: city),
+              let target = estimate.homeRoute(in: [dossier.station], city: city),
               estimate.needsDirectoryLookup(in: app.stations, city: city) ||
-                estimate.routeStation(in: app.stations, city: city)?.id == target.id else {
+                estimate.homeRoute(in: app.stations, city: city)?.id == target.id else {
             failedRouteID = id
+            forgetHomeStation()
             return
         }
         routeTarget = target

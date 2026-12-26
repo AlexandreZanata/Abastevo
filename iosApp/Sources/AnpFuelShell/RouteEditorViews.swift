@@ -37,8 +37,12 @@ struct RouteEditorSheet: View {
         var draft = RouteDraft(
             origin: origin.wrappedValue, stops: stops, destination: place?.point, maximumStops: NavigationCoordinator.maximumStops
         )
-        // The company chose the destination of its trip. The driver chooses the rest.
-        if place?.staysInApp == true { draft.slot = .stop }
+        // Keep the destination when a fresh location is unavailable, including a fixed Home or company target.
+        if isPlanned, draft.origin == nil, coordinator.needsOrigin {
+            draft.slot = .origin
+        } else if place?.staysInApp == true {
+            draft.slot = .stop
+        }
         _draft = State(initialValue: draft)
         _roads = State(initialValue: isPlanned ? coordinator.roads : place?.roads ?? NavigationRoadChoices())
     }

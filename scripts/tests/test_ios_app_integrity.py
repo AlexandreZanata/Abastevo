@@ -14,6 +14,59 @@ IOS_ROOT = ROOT / "iosApp"
 
 
 class IosAppIntegrityTests(unittest.TestCase):
+    def test_home_handoff_never_serializes_private_trips_and_keeps_manual_origin_accessible(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        files = {path.name: path.read_text(encoding="utf-8") for path in shell.glob("*.swift")}
+        storage_key = 'SceneStorage("abastevo.home.publicStation")'
+        self.assertEqual([k for k, v in files.items() if storage_key in v], ["ExploreTabViews.swift"])
+        carousel = files["ExploreTabViews.swift"].split("struct VehicleTankCarousel:", 1)[1].split("struct TankSkeleton:", 1)[0]
+        writes = re.findall(r"^ *homeStationKey = (.+)$", carousel, flags=re.M)
+        self.assertEqual(set(writes), {'""', 'key'})
+        for expected in ("estimate.homeRouteKey(", "restoreHomeStation(", "onDismiss: forgetHomeStation",
+                         ".onChange(of: request.owner)", "home: restoring ? .restored : .tapped"):
+            self.assertIn(expected, carousel)
+        for screen in ("MapTabViews.swift", "StationPageViews.swift"):
+            self.assertIn("staysInApp: home != nil", files[screen])
+            self.assertIn("automaticOrigin: home != .restored", files[screen])
+        preview = files["ActiveNavigationViews.swift"]
+        self.assertIn("automaticOrigin && !otherSession", preview)
+        self.assertIn("!destination.staysInApp", preview)
+        self.assertIn("android.map_route_choose_origin", preview)
+        self.assertIn("draft.slot = .origin", files["RouteEditorViews.swift"])
+
+    def test_refusals_and_empty_states_are_visible_where_the_action_started(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        for file, keys in {
+            "EnterpriseHubViews": ["enterprise_checklists_unanswered"],
+            "EnterpriseCoordinator": ["enterprise_checklists_refusal_other"],
+            "EnterpriseFuelingsView": ["enterprise_fuelings_saved_receipt_not_saved"],
+            "EnterpriseChecklistsView": ["enterprise_checklists_refusal_photo", "enterprise_checklists_refresh_failed",
+                                         "enterprise_checklists_refusal_in_progress"],
+            "LocationPickerView": ["location_empty_state", "location_search_no_matches"],
+            "ForumTopicForm": ["forum_topic_title_counter", "forum_topic_body_counter"],
+            "ForumDiscussionModel": ["forum_topic_not_found"],
+            "AppStateViewModel": ["map25_msg_favorite_saved", "map25_msg_favorite_removed",
+                                  "capture_submit_failed", "capture_retry_guidance"],
+            "SavedPlacesSheetView": ["map25_msg_deleted_present"],
+            "ContributionFlowModel": ["capture_pick_station", "capture_policy_unavailable", "capture_disabled",
+                                      "capture_cancelled"],
+            "AccountAccessViews": ["auth_error_too_many_minutes", "auth_error_other_account", "auth_error_server"],
+        }.items():
+            source = (shell / (file + ".swift")).read_text()
+            for key in keys:
+                with self.subTest(file=file, key=key):
+                    self.assertTrue(f'"android.{key}"' in source)
+        login = (shell / "ProfileTabViews.swift").read_text().split("struct AccountKeyLoginView", 1)[1]
+        self.assertLess(login.index("AuthProgress("), login.index("Button("))
+        submit = login.split("private func signIn()", 1)[1].split("private struct AuthProgress", 1)[0]
+        self.assertIn("loginWithAccountKey(key)", submit)
+        self.assertNotIn('key = ""', submit)
+        invitation = (shell / "EnterpriseInvitationView.swift").read_text()
+        self.assertIn("text: $code, isSecure: true", invitation)
+        self.assertNotIn(".onChange(of: isConnected)", invitation)
+        self.assertIn("retry == false", invitation)
+        self.assertIn("retry == true", invitation)
+
     def test_optional_ads_project_does_not_change_the_default_target(self):
         from scripts.ios_ads import BASE, SAMPLE_APP, SAMPLE_UNIT, generate
         import shutil
@@ -1048,8 +1101,9 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("MapStationRoute.target(for: shown,", page)
         self.assertIn(".disabled(!hasRoute)", page)
         self.assertNotIn("shown.latitude", page)
-        cover = page.split("private struct StationRouteCover", 1)[1].split("// MARK:", 1)[0]
-        self.assertIn("case .pin:\n            NativeRouteSheetView(viewModel: viewModel, station: station)", cover)
+        cover = page.split("struct StationRouteCover: View", 1)[1].split("// MARK:", 1)[0]
+        self.assertIn("case .pin:\n            NativeRouteSheetView(viewModel: viewModel, station: station, home: home)", cover)
+        self.assertIn("var home: HomeSelection? = nil", cover)
         self.assertIn("guard let point = result.coordinate else { return }", cover)
         self.assertNotIn("station.latitude", cover)
         self.assertIn("MapStationRoute.pin(for: station)", maps)

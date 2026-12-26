@@ -217,6 +217,17 @@ final class EnterpriseAccessWireTests: XCTestCase {
         }
     }
 
+    func testInterruptedAnswerKeepsTheSameOperationAndCannotBeReversed() throws {
+        for accept in [true, false] {
+            let first = try XCTUnwrap(EnterpriseInvitationDecision(accept: accept, retrying: nil))
+            XCTAssertTrue(CommunityWire.isUuid(first.operationId))
+            XCTAssertEqual(EnterpriseInvitationDecision(accept: accept, retrying: first), first)
+            XCTAssertNil(EnterpriseInvitationDecision(accept: !accept, retrying: first))
+            let fresh = try XCTUnwrap(EnterpriseInvitationDecision(accept: accept, retrying: nil))
+            XCTAssertNotEqual(fresh.operationId, first.operationId)
+        }
+    }
+
     func testInvitationPreviewAndAcknowledgementFollowTheReviewedContract() throws {
         let digest = String(repeating: "c", count: 64)
         let preview = try json(#"{"organization":{"name":"Transportes A","legal_entity_verified":true},"grants":[{"role":"DRIVER","scope":"SELF"}],"confirmation_required":false,"consent_digest":"\#(digest)","notice":{"version":"enterprise-invitation-v1","text":"\#(EnterpriseCompanyWire.noticeText)"},"data_mode":"SYNTHETIC"}"#)

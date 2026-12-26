@@ -170,10 +170,13 @@ struct TextCounter: View {
     @Environment(\.colorScheme) private var scheme
     let text: String
     let limit: Int
+    /// Topic fields mirror Android's raw UTF-16 count. Other forms keep their trimmed scalar count.
+    var topicFormat: String?
 
     var body: some View {
-        let used = text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
-        Text(verbatim: "\(used.formatted())/\(limit.formatted())")
+        let used = topicFormat == nil ? text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count : text.utf16.count
+        let counter = topicFormat.map { String(format: $0, Int64(used)) } ?? "\(used.formatted())/\(limit.formatted())"
+        Text(verbatim: counter)
             .font(.bodySmall)
             .foregroundStyle(used > limit ? AbastevoTheme.errorRed : AbastevoTheme.muted(scheme))
             .frame(maxWidth: .infinity, alignment: .trailing)

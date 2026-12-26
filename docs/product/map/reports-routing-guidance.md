@@ -197,6 +197,14 @@ external navigation. Ask for a manual origin when a fresh fix is unavailable.
 For an address alone show the destination query until the driver picks a match.
 Never save a private trip handoff.
 
+BUC-MAP-ROUTE-HOME (iPhone). Tap the station on the tank estimate, background
+the app while the directory or the entrance is loading, then resume without
+location access. Keep the station and offer manual origin selection. Restore
+only a matching public offer in the same account, API origin, city and survey
+week. The scene keeps an opaque comparison key, never a route, origin, stops
+or search text. A restored offer requires a new action before requesting GPS.
+Closing the preview or switching owners discards the handoff.
+
 ## Android vehicle marker and dynamic instructions
 
 B-BR-MAP23-05. Render a single original three-dimensional car on the map's

@@ -34,6 +34,11 @@ public struct EnterpriseChecklistRun: Codable, Equatable, Sendable, Identifiable
     /// A departure with a blocking result stops the start of a trip.
     public var blocksStart: Bool { outcome == .blocking }
 
+    /// Show the same requirement as the completion check while the member is still answering.
+    public var needsPhoto: Bool {
+        zip(applicable.items, answers).contains { $0.photoOnNotOk && $1 == .notOk }
+    }
+
     /// A critical fault under a policy that only warns must be acknowledged before the end.
     public var needsAcknowledgement: Bool {
         applicable.policyMode == "WARN" && zip(applicable.items, answers).contains { $0.critical && $1 == .notOk }
@@ -123,6 +128,11 @@ public struct EnterpriseChecklistRunBook: Codable, Equatable, Sendable {
 
     public func matches(membershipId: String, enrollmentId: String) -> Bool {
         self.membershipId == membershipId && self.enrollmentId == enrollmentId
+    }
+
+    public func canResume(assetId: String, context: String, nowMillis: Int64) -> Bool {
+        guard let run = open(assetId: assetId, context: context) else { return false }
+        return !run.isExpired(nowMillis: nowMillis)
     }
 
     public func open(assetId: String, context: String) -> EnterpriseChecklistRun? {

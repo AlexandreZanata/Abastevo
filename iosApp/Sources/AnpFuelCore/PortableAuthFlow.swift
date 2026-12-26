@@ -204,6 +204,7 @@ protocol NativeGoogleLinkAPI {
 /// Every mutation runs under `ports.lock`; the shell calls it off the main actor through `AuthBlockingWork`.
 public final class AuthFlow: @unchecked Sendable {
     public static let clientInvalid = "client-invalid"
+    public static let otherAccount = "other-account"
     public static let secureStorageUnavailable = "secure-storage-unavailable"
     public static let maxProofChars = 8192
 
@@ -326,7 +327,7 @@ public final class AuthFlow: @unchecked Sendable {
             case .ok(let res):
                 spentNonces.insert(proofKey)
                 if let expected = expectedAccountId, res.session.accountId != expected {
-                    return .err(Self.clientInvalid)
+                    return .err(Self.otherAccount)
                 }
                 if persistSession(res.session) {
                     return .ok(AuthLoginOutcome(session: res.session, created: res.created, profileComplete: res.profileComplete))
@@ -387,7 +388,7 @@ public final class AuthFlow: @unchecked Sendable {
                 return .err(verdict)
             case .ok(let res):
                 if let expected = expectedAccountId, res.session.accountId != expected {
-                    return .err(Self.clientInvalid)
+                    return .err(Self.otherAccount)
                 }
                 let backup = AuthKeyBackup(username: res.username, accountKey: trimmedKey)
                 let previousBackup = ports.keys.loadKey()

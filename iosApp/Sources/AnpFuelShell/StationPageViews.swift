@@ -197,19 +197,22 @@ struct StationSectionCard<Content: View>: View {
 
 /// A verified position routes at once. An address opens the place search, where the driver confirms the match first.
 @MainActor
-private struct StationRouteCover: View {
+struct StationRouteCover: View {
+    enum HomeSelection { case tapped, restored }
+
     @ObservedObject var viewModel: AppStateViewModel
     let station: StationRecord
     let target: MapStationRoute.Target
+    var home: HomeSelection? = nil
     @State private var destination: NavigationDestination?
 
     var body: some View {
         switch target {
         case .pin:
-            NativeRouteSheetView(viewModel: viewModel, station: station)
+            NativeRouteSheetView(viewModel: viewModel, station: station, home: home)
         case .search(let text):
             if let destination {
-                ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
+                ActiveNavigationSheetView(viewModel: viewModel, destination: destination, automaticOrigin: home != .restored)
             } else {
                 MapDiscoverySearchSheet(
                     viewModel: viewModel, showStations: false, showCharging: false, onFocus: { _ in },
@@ -223,7 +226,7 @@ private struct StationRouteCover: View {
         guard let point = result.coordinate else { return }
         destination = NavigationDestination(
             title: StationText.display(station.name), latitude: point.latitude, longitude: point.longitude,
-            allowsWaze: true, approximateEntrance: true
+            allowsWaze: home == nil, approximateEntrance: true, staysInApp: home != nil
         )
     }
 }

@@ -692,16 +692,22 @@ public struct NativeRouteSheetView: View {
     let source: MapStationSource
     @State private var destination: NavigationDestination?
 
-    init(viewModel: AppStateViewModel, station: StationRecord, source: MapStationSource = .anp) {
+    let home: StationRouteCover.HomeSelection?
+
+    init(
+        viewModel: AppStateViewModel, station: StationRecord, source: MapStationSource = .anp,
+        home: StationRouteCover.HomeSelection? = nil
+    ) {
         self.viewModel = viewModel
         self.station = station
         self.source = source
+        self.home = home
     }
 
     public var body: some View {
         Group {
             if let destination {
-                ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
+                ActiveNavigationSheetView(viewModel: viewModel, destination: destination, automaticOrigin: home != .restored)
             } else {
                 RouteCheckView(
                     title: StationText.display(station.name),
@@ -721,7 +727,7 @@ public struct NativeRouteSheetView: View {
             let point = entrance ?? pin
             destination = NavigationDestination(
                 title: StationText.display(station.name), latitude: point.latitude, longitude: point.longitude,
-                allowsWaze: true, approximateEntrance: entrance == nil
+                allowsWaze: home == nil, approximateEntrance: entrance == nil, staysInApp: home != nil
             )
         }
         .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in dismiss() }

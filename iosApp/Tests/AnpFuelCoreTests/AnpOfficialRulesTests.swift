@@ -138,6 +138,15 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertNil(city([]))
     }
 
+    func testNoPriceCitiesOnlyAfterReadingTheWeekAndOnlyInTheChosenState() {
+        let valid = average(.gasolineRegular, avg: 6_100)
+        let missing = average(.ethanol, avg: nil)
+        XCTAssertNil(AnpOfficialRules.pricedCities(in: .MT, rows: nil))
+        XCTAssertEqual(AnpOfficialRules.pricedCities(in: .MT, rows: [missing]), [])
+        XCTAssertEqual(AnpOfficialRules.pricedCities(in: .SP, rows: [valid]), [])
+        XCTAssertEqual(AnpOfficialRules.pricedCities(in: .MT, rows: [valid, valid, missing]), ["SORRISO"])
+    }
+
     private func average(_ product: FuelProduct, avg: Int64?, min: Int64? = nil, municipality: String = "SORRISO") -> AnpMunicipalityAverage {
         AnpMunicipalityAverage(state: .MT, municipality: municipality, product: product, stationCount: 5, unit: "R$/l", averageMilli: avg, minimumMilli: min, maximumMilli: nil)
     }

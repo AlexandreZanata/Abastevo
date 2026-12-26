@@ -272,6 +272,9 @@ struct EnterpriseChecklistQuestion: View {
             if item.optional {
                 Text(String(localized: "android.enterprise_checklists_optional"))
             }
+            if answer == nil {
+                Text(String(localized: "android.enterprise_checklists_unanswered")).font(.bodySmall)
+            }
             VStack(spacing: 8) {
                 choice(.ok, title: String(localized: "android.enterprise_checklists_answer_ok"))
                 choice(.notOk, title: String(localized: "android.enterprise_checklists_answer_not_ok"))
