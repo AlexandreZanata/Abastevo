@@ -147,7 +147,7 @@ GRANT SELECT ON TABLE public.enterprise_regional_datasets TO :"runtime_role";
 GRANT SELECT ON TABLE public.enterprise_regional_series TO :"runtime_role";
 GRANT SELECT ON TABLE public.enterprise_regional_series_samples TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.entitlement_grants TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.evidence_final_outputs TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.evidence_final_outputs TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.evidence_objects TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.evidence_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.evidence_sweep_observation TO :"runtime_role";
