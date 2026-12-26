@@ -181,7 +181,7 @@ Each rule compares one count of a sliding window with the private policy.
 | `guessing_spread` | Refused proofs in total, from several clients | high | no |
 | `signup_burst` | New accounts and requests for e-mail codes in total | medium | no |
 | `webhook_forgery` | Refused calls to the webhooks | medium | no |
-| `admin_attempt` | Refused entries to the backoffice from inside its fence | high | no |
+| `admin_attempt` | Refused entries to the backoffice from inside its fence; a right key that still needs its [code](../product/backoffice.md) does not count | high | no |
 | `failures` | Server errors, all clients. Lack of room and a part that is switched off (`503`) are not errors | medium | no |
 
 One rule has at most one open incident in each process. New clients join it, so an

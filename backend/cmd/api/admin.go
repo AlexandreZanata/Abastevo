@@ -8,6 +8,7 @@ import (
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	defensehttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/defense/adapters/http"
 	entitlementadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/adapters"
 	identityhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
@@ -50,6 +51,7 @@ func newAdminHandler(cfg config.Config, pool *pgxpool.Pool, trusted []netip.Pref
 		AllowedCIDRs: cfg.AdminAllowedCIDRs,
 		ClientIP:     resolver.ClientIP,
 		CursorSecret: cfg.CursorSecret,
+		CodeAsked:    defensehttp.CodeAsked,
 	}
 	return handler, true
 }
