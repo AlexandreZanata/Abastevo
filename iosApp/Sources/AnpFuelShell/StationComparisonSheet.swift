@@ -28,12 +28,11 @@ private struct StationComparisonSheet: View {
 
     private var week: String { String(localized: "android.anp_comparison_week") }
     private var few: String { String(localized: "android.anp_comparison_few") }
-    private var unit: String { fuel == .cng ? "m³" : fuel == .lpgP13 ? "13 kg" : "L" }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(fuel.localizedName + " · R$ / " + unit).font(.titleLarge)
+                Text(fuel.localizedName + " · " + PersonalNoticeText.unitPrice("R$", fuel)).font(.titleLarge)
                 Text(String(localized: "android.anp_comparison_source"))
                 switch state {
                 case .loading:
