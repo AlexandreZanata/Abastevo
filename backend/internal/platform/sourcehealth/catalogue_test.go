@@ -95,6 +95,8 @@ func TestEveryReasonHasOneSentenceAndAState(t *testing.T) {
 		ReasonNotRecorded: Held, ReasonOff: Off, ReasonImportOff: Late, ReasonNever: Late, ReasonOld: Late, ReasonNotChecked: Late, ReasonDiesel: Late,
 		ReasonNewer: Late, ReasonSecond: Healthy, ReasonMoved: Changed, ReasonForm: Changed, ReasonNoWeeks: Changed,
 		ReasonUnknownPlace: Changed, ReasonAlerts: Changed, ReasonGone: Unreachable, ReasonSilent: Unreachable,
+		// Of the programs that write source_reports.
+		"unreadable-csv": Held, "stations-changed": Held, "column-emptied": Held, "city-conflicts": Held, "kept-cities": Healthy,
 	} {
 		if states[code] != state {
 			t.Errorf("%s leads to %q, want %q", code, states[code], state)

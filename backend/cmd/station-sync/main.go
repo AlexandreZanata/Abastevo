@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -147,11 +148,21 @@ func run() error {
 		}
 		return child(ctx, "prepare", *preparer, args, false)
 	}
+	var keptCities uint64
 	r.Apply = func(ctx context.Context, dir string) error {
-		return child(ctx, "load_publish", *loader, []string{"--emit-dir", dir, "--publish", "--attempts", "3", "--timeout", "14m"}, true)
+		counts, err := childCounts(ctx, "load_publish", *loader, []string{"--emit-dir", dir, "--publish", "--attempts", "3", "--timeout", "14m"}, true)
+		keptCities = counts["kept_cities"]
+		return err
 	}
 	r.Verify = func(ctx context.Context, dir string) error {
-		return child(ctx, "verify", *loader, []string{"--emit-dir", dir, "--verify", "--timeout", "1m"}, true)
+		counts, err := childCounts(ctx, "verify", *loader, []string{"--emit-dir", dir, "--verify", "--timeout", "1m"}, true)
+		keptCities = counts["kept_cities"]
+		return err
+	}
+	// A database without the table of the verdicts, or one that only reads, fails
+	// this stage and nothing else.
+	r.Record = func(ctx context.Context, v syncer.Verdict) {
+		_ = child(ctx, "record_verdict", *loader, verdictArgs(v, keptCities), true)
 	}
 	started := time.Now()
 	err := r.Run(ctx)
@@ -168,7 +179,23 @@ func run() error {
 	event("refresh_complete", map[string]any{"seconds": time.Since(started).Seconds(), "container_memory_peak_bytes": memoryPeak()})
 	return nil
 }
+
+func verdictArgs(v syncer.Verdict, keptCities uint64) []string {
+	outcome := "ok"
+	if v.Held {
+		outcome = "held"
+	} else if v.Source == syncer.RegistrySource && keptCities > 0 {
+		v.Reason = "kept-cities"
+	}
+	return []string{"--record-verdict", v.Source, "--outcome", outcome, "--reason", v.Reason, "--edition", v.Edition, "--timeout", "30s"}
+}
+
 func child(ctx context.Context, stage, binary string, args []string, db bool) error {
+	_, err := childCounts(ctx, stage, binary, args, db)
+	return err
+}
+
+func childCounts(ctx context.Context, stage, binary string, args []string, db bool) (map[string]uint64, error) {
 	started := time.Now()
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Env = []string{"LANG=C.UTF-8", "TZ=UTC", "GOMAXPROCS=1", "GOMEMLIMIT=64MiB"}
@@ -187,17 +214,18 @@ func child(ctx context.Context, stage, binary string, args []string, db bool) er
 		fields["child_max_rss_kib"] = usage.Maxrss
 		fields["child_cpu_seconds"] = cmd.ProcessState.UserTime().Seconds() + cmd.ProcessState.SystemTime().Seconds()
 	}
-	fields["counts"] = output.counts()
+	counts := output.counts()
+	fields["counts"] = counts
 	if code := output.refused(); err != nil && code != "" {
 		fields["refused"] = code
 		event("stage_complete", fields)
-		return syncer.Refusal{Reason: code}
+		return counts, syncer.Refusal{Reason: code}
 	}
 	event("stage_complete", fields)
 	if err != nil {
-		return fmt.Errorf("refresh stage %s failed", stage)
+		return counts, fmt.Errorf("refresh stage %s failed", stage)
 	}
-	return nil
+	return counts, nil
 }
 
 // At most4KiB of known numeric CLI counters are retained. Other child output
@@ -229,13 +257,15 @@ func (b *countsBuffer) counts() map[string]uint64 {
 	return result
 }
 
+// refusals are the reasons for which the preparer or the loader holds an edition.
+var refusals = []string{"unreadable-csv", "missing-column", "ambiguous-column", "city-conflicts"}
+
 // refused is the code with which a program held the whole edition, "" when it
 // said none that is known here.
 func (b *countsBuffer) refused() string {
 	for _, token := range strings.Fields(b.String()) {
 		if code, ok := strings.CutPrefix(token, "refused="); ok {
-			switch code {
-			case "unreadable-csv", "missing-column", "ambiguous-column", "city-conflicts":
+			if slices.Contains(refusals, code) {
 				return code
 			}
 		}

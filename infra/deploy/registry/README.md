@@ -190,6 +190,12 @@ oneshot, acquire the exclusive source lock, verify `previous` and its sidecar,
 and atomically exchange the published pointers. Retain a private incident
 receipt; the next ANP run creates a new hash-bound publication.
 
+`ops sources` and the page of the data sources in the administration panel show the
+last word of the refresh: published, or held with its reason.
+`station-load --record-verdict` writes it. After a return to a release folder that
+does not write it, delete the rows, or the sources turn late after two days:
+`DELETE FROM source_reports WHERE source IN ('anp-registry', 'ibge-cities', 'rfb-names');`
+
 A DB load interruption resumes the frozen pending edition; do not edit its
 files, CNPJ rows, name descriptor or report. An edition that is held gives way
 by itself: the newest one stays in `refused-REASON-HASH` in the state directory,

@@ -26,8 +26,10 @@ reads that list, so a change of a limit is a change of that file and of its copy
 | B-BR-HEALTH-10 | The administration panel shows the same states to the owner and to whom the owner gave `sources.read`. No other permission opens the list, `audit.read` included, and the page only reads. It says which source was not checked with the others, and that the check stopped when none was made for 30 hours. |
 
 A source that a program outside of the worker loads can leave its last word in
-`source_reports`: `held` with the code of the reason, or `ok`. A program that wrote
-there once and is silent for two days makes the source late with `not-checked`.
+`source_reports`: `held` with the code of the reason, or `ok`, with a note or none. A
+program that wrote there once and is silent for two days makes the source late with
+`not-checked`. The [daily refresh of the station registry](registry-daily-sync.md)
+writes there on every day that ends with a published, unchanged or held edition.
 
 ## Look at it
 
@@ -43,6 +45,9 @@ has the same states in Portuguese, without the details of a held file.
 | Reason | What to do |
 |--------|------------|
 | a code of a held file | [Codes](anp-source-drift.md#codes); `ops sources` prints the command to accept the week when that is allowed |
+| `unreadable-csv`, `missing-column`, `ambiguous-column`, `empty`, `quarantine-share`, `row-drop`, `stations-changed`, `column-emptied` of the station registry | The last good edition stays, and no command accepts this one. Look at the file in the `refused-` folder of the [refresh](../../infra/deploy/registry/README.md#monitoring-recovery-and-evidence). The next good edition enters by itself; a new form or limit needs a release |
+| `city-conflicts` | Many stations were corrected by hand to another city than the one of ANP. Decide for each one, and the next run takes the same edition up again |
+| `kept-cities` | A note: a few stations keep the city corrected here by hand, and their name and address wait too |
 | `no-week-links`, `unknown-address`, `moved-away`, `other-form` | Open the address of the source in a browser. If it changed for good, the address or the marker in `sources-v1.json` and the program that loads the source need a release |
 | `address-gone`, `not-answering` | Open it in a browser. A source that answers there blocks this server or was away for some days: wait. Otherwise look for its new address |
 | `older-than-limit` | A source with an import: look at the page of the source, then at the log of its job. A hand-made table: make it again ([road costs](../architecture/sources/road-costs.md)) |

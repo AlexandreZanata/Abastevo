@@ -1429,3 +1429,14 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/sourcereport
+    schema:
+      - db/migrations/000501_source_health.sql
+    gen:
+      go:
+        package: sourcereport
+        out: db/queries/sourcereport
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

@@ -30,6 +30,8 @@ type Runner struct {
 	Apply            func(context.Context, string) error
 	Verify           func(context.Context, string) error
 	Observe          func(string)
+	// Record keeps the last word about a source. It never stops the refresh.
+	Record func(context.Context, Verdict)
 }
 
 func (r *Runner) Run(ctx context.Context) error {
@@ -102,6 +104,7 @@ func (r *Runner) refresh(ctx context.Context, s *state) error {
 		}
 		e = r.Analyze(previous, temp)
 		if refusal, held := errors.AsType[Refusal](e); held {
+			r.record(ctx, Verdict{RegistrySource, true, refusal.Reason, editionText(r.Now(), source)})
 			return r.setAside(temp, refusal, source)
 		}
 		if e != nil {
@@ -153,6 +156,7 @@ func (r *Runner) refresh(ctx context.Context, s *state) error {
 			return e
 		}
 		r.event("unchanged_verified")
+		r.record(ctx, Verdict{Source: RegistrySource, Edition: s.Success.edition()})
 		return nil
 	}
 	if again, e := r.takeUpRefused(s, fingerprint); e != nil {
@@ -193,9 +197,14 @@ func (r *Runner) refresh(ctx context.Context, s *state) error {
 
 // publish completes the pending edition, or sets it aside when it is refused.
 func (r *Runner) publish(ctx context.Context, s *state) error {
+	edition := s.Pending.edition()
 	e := r.complete(ctx, s)
 	if refusal, held := errors.AsType[Refusal](e); held {
+		r.record(ctx, Verdict{RegistrySource, true, refusal.Reason, edition})
 		return r.setPendingAside(s, refusal)
+	}
+	if e == nil {
+		r.record(ctx, Verdict{Source: RegistrySource, Edition: edition})
 	}
 	return e
 }

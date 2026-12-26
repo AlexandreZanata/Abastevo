@@ -42,6 +42,10 @@ const ORDER = [...ATTENTION, 'HEALTHY', '', 'OFF'];
 
 export const SOURCE_REASONS: Record<string, string> = {
   'not-recorded': 'Uma versão anterior reteve o arquivo sem guardar o motivo.',
+  'unreadable-csv': 'O arquivo não pode ser lido como a tabela conhecida: está cortado, mistura duas codificações ou é outra coisa.',
+  'stations-changed': 'Mais de 20% dos postos têm outro nome, endereço, cidade ou bandeira do que na edição anterior.',
+  'column-emptied': 'Uma coluna que tinha valores está vazia no arquivo inteiro.',
+  'city-conflicts': 'Mais de 1% dos postos está em uma cidade diferente da que foi corrigida aqui à mão.',
   'no-week-links': 'A página da ANP responde sem os arquivos de nenhuma semana.',
   'unknown-address': 'A ANP aponta para um endereço que não conhecemos, e nada foi baixado.',
   'moved-away': 'O endereço conhecido leva a outro, que não foi seguido.',
@@ -56,6 +60,7 @@ export const SOURCE_REASONS: Record<string, string> = {
   'newer-edition': 'A fonte tem uma edição mais nova do que a que as pessoas veem.',
   'import-off': 'A importação está desligada, e as pessoas ainda veem o que foi carregado antes.',
   'known-second-address': 'A ANP usa o segundo endereço conhecido.',
+  'kept-cities': 'Alguns postos mantêm a cidade corrigida aqui à mão, e o resto foi publicado.',
   'switched-off': 'Está desligada, e ninguém vê nada dela.',
   'unreadable-format': 'O arquivo não é uma planilha XLSX.',
   'period-changed': 'O período não vai de domingo a sábado.',

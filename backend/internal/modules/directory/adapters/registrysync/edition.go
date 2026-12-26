@@ -29,6 +29,11 @@ const (
 	columnEmptied   = "column-emptied"
 )
 
+// HoldReasons lists the codes with which this package holds an edition.
+func HoldReasons() []string {
+	return []string{unreadableCSV, missingColumn, ambiguousColumn, emptyFile, quarantineShare, rowDrop, stationsChanged, columnEmptied}
+}
+
 const (
 	maxRegistryRows = 500000
 	// comparableStations is the smallest edition whose shares mean something.

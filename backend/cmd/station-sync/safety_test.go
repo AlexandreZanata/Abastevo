@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	syncer "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registrysync"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 )
 
 func TestSafetyReserveBoundaries(t *testing.T) {
@@ -71,6 +73,29 @@ func TestChildRefusalIsAllowlisted(t *testing.T) {
 	}
 	if err := child(context.Background(), "synthetic", "/bin/sh", []string{"-c", "echo refused=missing-column"}, false); err != nil {
 		t.Error("a program that ended well refused nothing", err)
+	}
+}
+
+// What the refresh records is a code that the list of the sources explains.
+func TestEveryRecordedReasonHasASentence(t *testing.T) {
+	codes := append(syncer.HoldReasons(), refusals...)
+	for _, args := range [][]string{
+		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource}, 0),
+		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource}, 2),
+		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource, Held: true, Reason: "row-drop"}, 2),
+	} {
+		codes = append(codes, args[5])
+	}
+	if got := codes[len(codes)-3:]; !slices.Equal(got, []string{"", "kept-cities", "row-drop"}) {
+		t.Errorf("recorded with %q", got)
+	}
+	for _, code := range codes {
+		if code != "" && sourcehealth.Sentence(code) == code {
+			t.Errorf("%s has no sentence", code)
+		}
+	}
+	if !slices.ContainsFunc(sourcehealth.Sources(), func(s sourcehealth.Source) bool { return s.ID == syncer.RegistrySource }) {
+		t.Error("the registry is in no list")
 	}
 }
 

@@ -115,6 +115,10 @@
   ],
   "reasons": [
     {"code": "not-recorded", "state": "HELD", "sentence": "an older release held the file without recording why"},
+    {"code": "unreadable-csv", "state": "HELD", "sentence": "the file cannot be read as the known table: it is cut, mixes two encodings or is something else"},
+    {"code": "stations-changed", "state": "HELD", "sentence": "more than 20% of the stations have another name, address, city or brand than in the edition before"},
+    {"code": "column-emptied", "state": "HELD", "sentence": "a column that had values is empty in the whole file"},
+    {"code": "city-conflicts", "state": "HELD", "sentence": "more than 1% of the stations are in another city than the one corrected here by hand"},
     {"code": "no-week-links", "state": "CHANGED", "sentence": "the ANP page answers without the files of any week"},
     {"code": "unknown-address", "state": "CHANGED", "sentence": "ANP points to an address that is not in the contract, and nothing was downloaded"},
     {"code": "moved-away", "state": "CHANGED", "sentence": "the known address sends the reader to another one, which was not followed"},
@@ -129,6 +133,7 @@
     {"code": "newer-edition", "state": "LATE", "sentence": "the source has a newer edition than the one that people see"},
     {"code": "import-off", "state": "LATE", "sentence": "the import is switched off, and people still see what was loaded before"},
     {"code": "known-second-address", "state": "HEALTHY", "sentence": "ANP uses the second known address"},
+    {"code": "kept-cities", "state": "HEALTHY", "sentence": "a few stations keep the city that was corrected here by hand, and the rest was published"},
     {"code": "switched-off", "state": "OFF", "sentence": "it is switched off, and people see nothing of it"}
   ]
 }
