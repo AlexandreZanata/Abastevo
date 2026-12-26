@@ -19,8 +19,6 @@ public enum AnpXlsxError: Error, Equatable {
     case invalidWorkbook(String)
     case limitExceeded(String)
     case inflateUnavailable
-    case weekMismatch
-    case noDataRows
 }
 
 public enum AnpXlsxLimits {

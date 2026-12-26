@@ -205,11 +205,11 @@ from the server, such as the ranking and the price radar, follow the server colu
 | Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Same prices |
 | A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Refused |
 | Header on another row | Same prices | Same prices | Lower: refuses the station file. Higher: loses rows | Same prices |
-| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Leaves a new fuel out, without a message; known spellings enter | Refuses the whole week | Leaves the rows out and counts them |
-| Another unit | Held | Refused | Shows the number as it is | Shows the number as it is |
-| File of another week | Held | Refused | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
-| Prices in cents | Held | Refused | Shown | Shown |
-| Averages under the name of the minimum | Does not read the averages of the file | Refused | Shown | Shown |
+| A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Leaves a new fuel out, without a message; known spellings enter | Refuses the whole week | Leaves a new fuel out, without a message; known spellings enter |
+| Another unit | Held | Refused | Shows the number as it is | Refused |
+| File of another week | Held | Refused | Summary: stored under its own week. Stations: stored under the week asked for | Refused |
+| Prices in cents | Held | Refused | Shown | Refused |
+| Averages under the name of the minimum | Does not read the averages of the file | Refused | Shown | Refused |
 | A file that is cut | Held | Shows the rows that came | Shows the rows that came | Shows the rows that came |
 | A corrected file of a week | Replaces the prices | Keeps the first file | Keeps the first file | Keeps the first file |
 

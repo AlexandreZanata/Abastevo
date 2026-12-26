@@ -267,11 +267,6 @@ private struct WeekCard: View {
                 tag
             }
             if let note = row.entry?.operationalNote { OperationalNoteBanner(note: note) }
-            if let skipped = row.manifest?.quarantinedRowCount, skipped > 0 {
-                Text(String(localized: "anp.week.quarantined_rows", defaultValue: "Rows skipped due to unknown labels: \(skipped.formatted())"))
-                    .font(.bodySmall)
-                    .foregroundStyle(AbastevoTheme.muted(scheme))
-            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

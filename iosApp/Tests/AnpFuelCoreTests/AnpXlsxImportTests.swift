@@ -139,28 +139,38 @@ final class AnpXlsxImportTests: XCTestCase {
     private let week = AnpSurveyWeekRef(startIso: "2026-11-09", endIso: "2026-11-15")
 
     /// Columns: start, end, state, municipality, product, stations, unit, average, sd, min, max, cv.
-    private func summaryRow(_ state: String, _ city: String, _ product: String, average: String, start: String = "46335", end: String = "46341") -> [String?] {
-        [start, end, state, city, product, "12", "R$/l", average, "0.1", "5.99", "6.49", "0.02"]
+    private func summaryRow(
+        _ state: String, _ city: String, _ product: String, average: String, prices: (low: String, high: String) = ("5.99", "7.49")
+    ) -> [String?] {
+        ["46335", "46341", state, city, product, "12", product == "GNV" ? "R$/m3" : "R$/l", average, "0.1", prices.low, prices.high, "0.02"]
     }
 
-    func testWeeklySummaryImportMapsRowsAndQuarantinesUnknownLabels() throws {
+    func testWeeklySummaryImportMapsRowsAndLeavesOutTheDoubtfulOnes() throws {
         let expected = try XCTUnwrap(week)
-        let xlsx = TestWorkbook.xlsx(
-            sheetName: "MUNICIPIOS", header: TestWorkbook.summary,
-            rows: [
+        func workbook(_ doubtful: [[String?]]) -> Data {
+            let rows = [
                 summaryRow("SAO PAULO", "#s0", "GASOLINA COMUM", average: "6.385"),
-                summaryRow("SP", "SAO PAULO", "ETANOL HIDRATADO", average: "4.1899999999999995"),
+                summaryRow("SP", "SAO PAULO", "ETANOL HIDRATADO", average: "4.1899999999999995", prices: ("3.99", "4.49")),
                 summaryRow("MATO GROSSO", "SORRISO", "OLEO DIESEL S10", average: "6.29"),
-                summaryRow("SAO PAULO", "SAO PAULO", "GASOLINA PODIUM", average: "7.00"),
-                summaryRow("ATLANTIDA", "X", "GNV", average: "4.00"),
-                [nil, nil, "SP", "SAO PAULO", "", nil, nil, nil, nil, nil, nil, nil],
-            ],
-            sharedStrings: ["SÃO PAULO"]
-        )
-        let imported = try AnpWeekImporter.importSummary(xlsx: xlsx, expectedWeek: expected)
+            ] + (0..<297).map { summaryRow("SP", "CIDADE \($0)", "GASOLINA COMUM", average: "6.10") }
+            return TestWorkbook.xlsx(
+                sheetName: "MUNICIPIOS", header: TestWorkbook.summary, rows: rows + doubtful, sharedStrings: ["SÃO PAULO"]
+            )
+        }
+        // An empty row counts for nothing.
+        let doubtful = [
+            summaryRow("SAO PAULO", "SAO PAULO", "GASOLINA PODIUM", average: "7.00"),
+            summaryRow("ATLANTIDA", "X", "GNV", average: "6.00"),
+            Array(repeating: nil, count: 12),
+        ]
+        let imported = try AnpWeekImporter.importSummary(xlsx: workbook(doubtful), week: expected)
         XCTAssertEqual(imported.week, expected)
-        XCTAssertEqual(imported.averages.count, 3)
+        XCTAssertEqual(imported.averages.count, 300)
         XCTAssertEqual(imported.quarantinedRows, 2)
+        // More than one row in a hundred is no longer a mistake here and there.
+        XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: workbook(doubtful + doubtful), week: expected)) { error in
+            XCTAssertEqual(error as? AnpSurveyRefusal, .tooManyLeftOut)
+        }
         let city = Municipality(ibgeCode: "3550308", name: "SÃO PAULO", state: .SP)
         let saoPaulo = AnpOfficialRules.cityAverages(imported.averages, city: city)
         XCTAssertEqual(saoPaulo.map(\.product), [.ethanol, .gasolineRegular])
@@ -173,15 +183,15 @@ final class AnpXlsxImportTests: XCTestCase {
     func testSummaryForAnotherWeekIsRefused() throws {
         let other = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-11-02", endIso: "2026-11-08"))
         let xlsx = TestWorkbook.xlsx(sheetName: "MUNICIPIOS", header: TestWorkbook.summary, rows: [summaryRow("SP", "SAO PAULO", "GASOLINA COMUM", average: "6.1")])
-        XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: xlsx, expectedWeek: other)) { error in
-            XCTAssertEqual(error as? AnpXlsxError, .weekMismatch)
+        XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: xlsx, week: other)) { error in
+            XCTAssertEqual(error as? AnpSurveyRefusal, .otherWeek)
         }
         let empty = TestWorkbook.xlsx(sheetName: "MUNICIPIOS", header: TestWorkbook.summary, rows: [])
-        XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: empty, expectedWeek: other)) { error in
-            XCTAssertEqual(error as? AnpXlsxError, .noDataRows)
+        XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: empty, week: other)) { error in
+            XCTAssertEqual(error as? AnpSurveyRefusal, .empty)
         }
         let wrongSheet = TestWorkbook.xlsx(sheetName: "RESUMO", header: TestWorkbook.summary, rows: [summaryRow("SP", "SAO PAULO", "GASOLINA COMUM", average: "6.1")])
-        XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: wrongSheet, expectedWeek: other)) { error in
+        XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: wrongSheet, week: other)) { error in
             XCTAssertEqual(error as? AnpSurveyRefusal, .missingColumn)
         }
     }
@@ -194,8 +204,11 @@ final class AnpXlsxImportTests: XCTestCase {
         let week = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-06-07", endIso: "2026-06-13"))
         let table = try Data(contentsOf: root.appendingPathComponent("resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx"))
         let prices = try Data(contentsOf: root.appendingPathComponent("revendas_lpc_2026-06-07_2026-06-13.xlsx"))
-        let summary = try AnpWeekImporter.importSummary(xlsx: table, expectedWeek: week)
-        let detail = try AnpWeekImporter.importStations(xlsx: prices, scope: .MT)
+        let summary = try AnpWeekImporter.importSummary(xlsx: table, week: week)
+        let detail = try AnpWeekImporter.importStations(xlsx: prices, week: week, scope: .MT)
+        XCTAssertEqual(summary.averages.count, 2_344, "an ordinary file loses no row")
+        XCTAssertEqual(detail.rowsByFuel.values.reduce(0, +), 19_676)
+        XCTAssertEqual(summary.quarantinedRows + detail.quarantinedRows, 0)
         let city = AnpTextNormalizer.municipality("Cuiabá")
         let row = try XCTUnwrap(summary.averages.first {
             $0.state == .MT && $0.normalizedMunicipality == city && $0.product == .gasolineRegular
@@ -219,10 +232,11 @@ final class AnpXlsxImportTests: XCTestCase {
             row("11222333000181", "MATO GROSSO", "SORRISO", "ETANOL", "4.49"),
             row("11222333000181", "SAO PAULO", "SAO PAULO", "ETANOL", "3.99"),
             row("11222333000181", "MATO GROSSO", "SORRISO", "GASOLINA PODIUM", "7.00"),
-        ])
-        let imported = try AnpWeekImporter.importStations(xlsx: xlsx, scope: .MT)
+        ] + Array(repeating: row("11222333000181", "SAO PAULO", "SAO PAULO", "ETANOL", "3.99"), count: 95))
+        let imported = try AnpWeekImporter.importStations(xlsx: xlsx, week: XCTUnwrap(week), scope: .MT)
         XCTAssertEqual(imported.stations.count, 2, "duplicate station and product keeps the last row")
         XCTAssertEqual(imported.quarantinedRows, 1)
+        XCTAssertEqual(imported.rowsByFuel, [.gasolineRegular: 2, .ethanol: 97])
         let gasoline = try XCTUnwrap(imported.stations.first { $0.product == .gasolineRegular })
         XCTAssertEqual(gasoline.cnpj, "04218406000104")
         XCTAssertEqual(gasoline.priceMilli, 6_290)
@@ -250,8 +264,6 @@ final class AnpXlsxImportTests: XCTestCase {
         XCTAssertThrowsError(try AnpInflate.raw(TestZip.deflate(body), maxBytes: 100)) { error in
             XCTAssertEqual(error as? AnpXlsxError, .limitExceeded("inflated entry"))
         }
-        XCTAssertFalse(AnpSurveyClient.looksLikeSpreadsheet(Data("<html>".utf8)))
-        XCTAssertTrue(AnpSurveyClient.looksLikeSpreadsheet(good))
         XCTAssertTrue(AnpSurveyClient.isAcceptedContentType(nil))
         XCTAssertTrue(AnpSurveyClient.isAcceptedContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; charset=binary"))
         XCTAssertFalse(AnpSurveyClient.isAcceptedContentType("text/html"))

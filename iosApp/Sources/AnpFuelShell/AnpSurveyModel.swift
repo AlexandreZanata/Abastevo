@@ -729,18 +729,12 @@ public final class AnpSurveyModel: ObservableObject {
             case .refusedUrl: return String(localized: "anp.error.url")
             case .httpStatus(let code): return String(localized: "anp.error.http", defaultValue: "The ANP website returned an error (\(String(code))). Try again later.")
             case .tooLarge: return String(localized: "anp.error.size")
-            case .empty, .notSpreadsheet, .unsupportedContentType: return String(localized: "anp.error.file")
+            case .empty, .unsupportedContentType: return String(localized: "anp.error.file")
             case .transport: return String(localized: "anp.error.connect")
             case .emptyCatalog: return String(localized: "anp.error.empty")
             }
         }
-        if let xlsx = error as? AnpXlsxError {
-            switch xlsx {
-            case .weekMismatch: return String(localized: "anp.error.week")
-            case .limitExceeded, .entryTooLarge: return String(localized: "anp.error.read_limit")
-            default: return String(localized: "anp.error.read")
-            }
-        }
+        if error is AnpSurveyRefusal { return String(localized: "android.error_sync_parse") }
         if error is AnpStoreError { return String(localized: "anp.error.save") }
         return String(localized: "anp.error.download")
     }

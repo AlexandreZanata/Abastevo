@@ -131,16 +131,42 @@ public enum AnpCalendar {
         return isoDay(date)
     }
 
+    private static let excelSerial = AnpPattern("^([0-9]{1,7})(?:\\.[0-9]+)?$")
+
     /// Excel serial day to ISO (Android `AnpDateMapper`: epoch 1899-12-30, fraction truncated). An old Mac workbook
     /// counts its days from 1904.
     public static func excelSerialToIso(_ text: String?, from1904: Bool = false) -> String? {
-        guard let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
-              let value = Double(raw), value.isFinite, value > -1_000_000, value < 3_000_000,
+        guard let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let serial = excelSerial.firstGroups(in: raw)?[1].flatMap({ Int($0) }),
               let epoch = day(year: 1899, month: 12, day: 30),
-              let date = utc.date(byAdding: .day, value: Int(value) + (from1904 ? 1_462 : 0), to: epoch) else {
+              let date = utc.date(byAdding: .day, value: serial + (from1904 ? 1_462 : 0), to: epoch) else {
             return nil
         }
         return isoDay(date)
+    }
+
+    private static let writtenIsoDay = AnpPattern("^([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[T ].*)?$")
+    private static let writtenDay = AnpPattern("^([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})(?: .*)?$")
+
+    /// The day of a survey cell: an Excel day, with or without the hour, an ISO day or a day/month/year text.
+    static func surveyDay(_ text: String?, from1904: Bool = false) -> String? {
+        let text = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let day = excelSerialToIso(text, from1904: from1904) { return day }
+        if let day = writtenIsoDay.firstGroups(in: text)?[1] { return parseIsoDay(day).map(isoDay) }
+        return writtenDay.firstGroups(in: text).flatMap { isoDay(year: $0[3], month: $0[2], day: $0[1]) }
+    }
+
+    /// The other reading of a date written as text. It is never the date: it only tells that a file has the month first.
+    static func monthFirstDay(_ text: String?) -> String? {
+        writtenDay.firstGroups(in: (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+            .flatMap { isoDay(year: $0[3], month: $0[1], day: $0[2]) }
+    }
+
+    private static func isoDay(year: String?, month: String?, day: String?) -> String? {
+        guard let year = year.flatMap({ Int($0) }), let month = month.flatMap({ Int($0) }), let day = day.flatMap({ Int($0) }) else {
+            return nil
+        }
+        return self.day(year: year, month: month, day: day).map(isoDay)
     }
 
     static func pad(_ value: Int, _ width: Int) -> String {
@@ -161,6 +187,8 @@ public struct AnpSurveyWeekRef: Codable, Hashable, Comparable, Identifiable, Sen
     public var id: String { "\(startIso)_\(endIso)" }
 
     public var endYear: Int { Int(endIso.prefix(4)) ?? 0 }
+
+    func contains(_ isoDay: String) -> Bool { startIso <= isoDay && isoDay <= endIso }
 
     public init?(startIso: String, endIso: String) {
         guard AnpCalendar.parseIsoDay(startIso) != nil, AnpCalendar.parseIsoDay(endIso) != nil,
@@ -622,6 +650,7 @@ public enum AnpTextNormalizer {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.diacriticInsensitive], locale: portuguese)
             .uppercased()
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     /// A number with its power of ten, such as 4.218406000104E12. A CNPJ with an E has neither point nor sign.

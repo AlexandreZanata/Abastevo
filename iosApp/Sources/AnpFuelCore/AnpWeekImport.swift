@@ -1,8 +1,8 @@
 import Foundation
 
 /// Imported ANP week rows. Swift port of Android `WeeklySummarySheetParser`,
-/// `StationDetailSheetParser` and `EntityDomainMapper` row mapping.
-/// Unknown product or state labels are quarantined (counted, never guessed);
+/// `StationDetailSheetParser`, `SurveyFileReader` and `EntityDomainMapper` row mapping.
+/// A row that is not certain is left out and counted, never guessed;
 /// prices use Android `PriceAmount` half-up centavo rounding in integer milli-BRL.
 /// Zero postfix unwrap operators anywhere in this file.
 
@@ -104,11 +104,15 @@ public struct AnpSummaryImport: Equatable, Sendable {
     public let week: AnpSurveyWeekRef
     public let averages: [AnpMunicipalityAverage]
     public let quarantinedRows: Int
+    /// Rows of the whole file that could be used: the size that the next file is compared with.
+    public var rowsByFuel: [FuelProduct: Int] = [:]
 }
 
 public struct AnpStationImport: Equatable, Sendable {
     public let stations: [AnpStationWeekPrice]
     public let quarantinedRows: Int
+    /// Rows of the whole file, with every state, that could be used.
+    public var rowsByFuel: [FuelProduct: Int] = [:]
 }
 
 public enum AnpWeekImporter {
@@ -178,133 +182,141 @@ public enum AnpWeekImporter {
         }
     }
 
-    /// Imports the weekly summary. The first data row fixes the survey week and must
-    /// match the catalog week the file was downloaded for.
-    public static func importSummary(xlsx: Data, expectedWeek: AnpSurveyWeekRef) throws -> AnpSummaryImport {
-        var week: AnpSurveyWeekRef?
-        var mismatch = false
-        var quarantined = 0
-        var byKey: [String: AnpMunicipalityAverage] = [:]
-        var order: [String] = []
+    /// The averages of the week that the file was downloaded for. The whole file is judged with the rows by fuel of the
+    /// last `stored` week, and a file that cannot be trusted throws `AnpSurveyRefusal` (B-BR-APP-SURVEY-02 and 03).
+    public static func importSummary(
+        xlsx: Data, week: AnpSurveyWeekRef, stored: [FuelProduct: Int] = [:]
+    ) throws -> AnpSummaryImport {
+        var judged = AnpJudgedRows<AnpMunicipalityAverage>()
         try readSummary(xlsx: xlsx) { row in
-            switch summaryRow(row) {
-            case .skipped:
-                return true
-            case .quarantined:
-                quarantined += 1
-                return true
-            case .average(let rowWeek, let average):
-                if week == nil {
-                    week = rowWeek
-                    if rowWeek != expectedWeek {
-                        mismatch = true
-                        return false
-                    }
-                }
-                guard rowWeek == week else {
-                    quarantined += 1
-                    return true
-                }
-                let key = "\(average.state.rawValue)|\(average.normalizedMunicipality)|\(average.product.rawValue)"
-                if byKey[key] == nil { order.append(key) }
-                byKey[key] = average
-                return true
+            switch summaryRow(row, week: week) {
+            case .leftOut(let doubt):
+                judged.leaveOut(doubt)
+            case .row(let average):
+                judged.count(average.product)
+                judged.keep(average, key: "\(average.state.rawValue)|\(average.normalizedMunicipality)|\(average.product.rawValue)")
             }
+            return true
         }
-        if mismatch { throw AnpXlsxError.weekMismatch }
-        guard let importedWeek = week, !order.isEmpty else { throw AnpXlsxError.noDataRows }
+        try judged.review(stored: stored)
         return AnpSummaryImport(
-            week: importedWeek,
-            averages: order.compactMap { byKey[$0] },
-            quarantinedRows: quarantined
+            week: week, averages: judged.rows, quarantinedRows: judged.leftOutCount, rowsByFuel: judged.rowsByFuel
         )
     }
 
-    /// Imports station prices of one state only (the downloaded scope).
-    public static func importStations(xlsx: Data, scope: BrazilianState) throws -> AnpStationImport {
-        var quarantined = 0
-        var byKey: [String: AnpStationWeekPrice] = [:]
-        var order: [String] = []
+    /// The station prices of one state. The whole file is judged, as in `importSummary`: the rows of the other states
+    /// count too, but are not kept.
+    public static func importStations(
+        xlsx: Data, week: AnpSurveyWeekRef, scope: BrazilianState, stored: [FuelProduct: Int] = [:]
+    ) throws -> AnpStationImport {
+        var judged = AnpJudgedRows<AnpStationWeekPrice>()
         try readStations(xlsx: xlsx) { row in
-            switch stationRow(row, scope: scope) {
-            case .outOfScope:
-                return true
-            case .quarantined:
-                quarantined += 1
-                return true
-            case .price(let price):
-                let key = "\(price.cnpj)|\(price.product.rawValue)"
-                if byKey[key] == nil { order.append(key) }
-                byKey[key] = price
-                return true
+            switch stationRow(row, week: week) {
+            case .leftOut(let doubt):
+                judged.leaveOut(doubt)
+            case .row(let price):
+                judged.count(price.product)
+                if price.state == scope { judged.keep(price, key: "\(price.cnpj)|\(price.product.rawValue)") }
             }
+            return true
         }
-        return AnpStationImport(stations: order.compactMap { byKey[$0] }, quarantinedRows: quarantined)
-    }
-
-    enum SummaryRowOutcome: Equatable {
-        case skipped
-        case quarantined
-        case average(AnpSurveyWeekRef, AnpMunicipalityAverage)
-    }
-
-    static func summaryRow(_ row: AnpSurveyRow) -> SummaryRowOutcome {
-        guard let label = row.text("product"), let start = row.day("first_day"), let end = row.day("last_day") else {
-            return .skipped
-        }
-        guard let week = AnpSurveyWeekRef(startIso: start, endIso: end),
-              let state = AnpTextNormalizer.state(anpLabel: row.text("state") ?? ""),
-              let product = AnpTextNormalizer.fuelProduct(anpLabel: label) else {
-            return .quarantined
-        }
-        let municipality = (row.text("city") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !municipality.isEmpty else { return .quarantined }
-        let unit = row.text("unit")?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let average = AnpMunicipalityAverage(
-            state: state,
-            municipality: municipality,
-            product: product,
-            stationCount: row.text("stations").flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) },
-            unit: unit?.isEmpty == true ? nil : unit,
-            averageMilli: AnpPriceRounding.milli(fromCell: row.text("average")),
-            minimumMilli: AnpPriceRounding.milli(fromCell: row.text("minimum")),
-            maximumMilli: AnpPriceRounding.milli(fromCell: row.text("maximum"))
+        try judged.review(stored: stored)
+        return AnpStationImport(
+            stations: judged.rows, quarantinedRows: judged.leftOutCount, rowsByFuel: judged.rowsByFuel
         )
-        return .average(week, average)
     }
 
-    enum StationRowOutcome: Equatable {
-        case outOfScope
-        case quarantined
-        case price(AnpStationWeekPrice)
+    private enum Reading<Row> {
+        case leftOut(AnpSurveyFileReview.Doubt)
+        case row(Row)
     }
 
-    static func stationRow(_ row: AnpSurveyRow, scope: BrazilianState) -> StationRowOutcome {
-        guard let state = AnpTextNormalizer.state(anpLabel: row.text("state") ?? "") else { return .quarantined }
-        guard state == scope else { return .outOfScope }
-        guard let product = AnpTextNormalizer.fuelProduct(anpLabel: row.text("product") ?? ""),
-              let price = AnpPriceRounding.milli(fromCell: row.text("price")),
-              let cnpj = AnpTextNormalizer.cnpj(row.text("cnpj") ?? "") else {
-            return .quarantined
+    /// The needed price of a row, and the others that it may have.
+    private struct Prices {
+        let fuel: FuelProduct
+        let needed: Decimal
+        let others: [Decimal?]
+    }
+
+    private static func summaryRow(_ row: AnpSurveyRow, week: AnpSurveyWeekRef) -> Reading<AnpMunicipalityAverage> {
+        let prices: Prices
+        switch readPrices(.weeklySummary, row, needed: "average", others: ["minimum", "maximum"]) {
+        case .leftOut(let doubt): return .leftOut(doubt)
+        case .row(let read): prices = read
         }
-        let municipality = (row.text("city") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !municipality.isEmpty else { return .quarantined }
-        return .price(AnpStationWeekPrice(
-            cnpj: cnpj,
-            tradeName: trimmedOrNil(row.text("trade_name")),
-            legalName: trimmedOrNil(row.text("legal_name")),
-            brand: trimmedOrNil(row.text("brand")),
-            address: formatAddress(
-                street: row.text("address"), number: row.text("number"), complement: row.text("complement"),
-                neighborhood: row.text("district")
-            ),
-            municipality: municipality,
-            state: state,
-            product: product,
-            priceMilli: price,
-            collectedOnIso: row.day("collected_on")
-        ))
+        let minimum = prices.others[0], maximum = prices.others[1]
+        if minimum.map({ $0 > prices.needed }) == true || maximum.map({ $0 < prices.needed }) == true {
+            return .leftOut(.priceOrder)
+        }
+        guard let start = row.day("first_day"), let end = row.day("last_day") else { return .leftOut(.missingDate) }
+        guard start == week.startIso, end == week.endIso else { return .leftOut(.outsideWeek) }
+        return place(of: row) { state, city in
+            AnpMunicipalityAverage(
+                state: state, municipality: city, product: prices.fuel,
+                stationCount: row.number("stations").map { NSDecimalNumber(decimal: $0).intValue },
+                unit: trimmedOrNil(row.text("unit")), averageMilli: milli(prices.needed),
+                minimumMilli: minimum.flatMap(milli), maximumMilli: maximum.flatMap(milli)
+            )
+        }
     }
+
+    private static func stationRow(_ row: AnpSurveyRow, week: AnpSurveyWeekRef) -> Reading<AnpStationWeekPrice> {
+        let prices: Prices
+        switch readPrices(.stationDetail, row, needed: "price", others: []) {
+        case .leftOut(let doubt): return .leftOut(doubt)
+        case .row(let read): prices = read
+        }
+        guard let cnpj = AnpTextNormalizer.cnpj(row.text("cnpj") ?? "") else { return .leftOut(.unprovenCnpj) }
+        guard let price = milli(prices.needed) else { return .leftOut(.missingPrice) }
+        let day = row.day("collected_on")
+        guard let day, week.contains(day) else {
+            if AnpCalendar.monthFirstDay(row.text("collected_on")).map(week.contains) == true { return .leftOut(.dateOrder) }
+            return .leftOut(day == nil ? .missingDate : .outsideWeek)
+        }
+        return place(of: row) { state, city in
+            AnpStationWeekPrice(
+                cnpj: cnpj,
+                tradeName: trimmedOrNil(row.text("trade_name")),
+                legalName: trimmedOrNil(row.text("legal_name")),
+                brand: trimmedOrNil(row.text("brand")),
+                address: formatAddress(
+                    street: row.text("address"), number: row.text("number"), complement: row.text("complement"),
+                    neighborhood: row.text("district")
+                ),
+                municipality: city, state: state, product: prices.fuel, priceMilli: price, collectedOnIso: day
+            )
+        }
+    }
+
+    /// The fuel and its prices, only in the unit of the fuel and inside the limits that are possible for it.
+    private static func readPrices(
+        _ kind: AnpPriceTableKind, _ row: AnpSurveyRow, needed: String, others: [String]
+    ) -> Reading<Prices> {
+        let label = row.text("product") ?? ""
+        let fuel: FuelProduct
+        switch AnpSurveyNames.fuel(kind, label: label) {
+        case .ambiguous: return .leftOut(.ambiguousFuel)
+        case .new: return .leftOut(trimmedOrNil(label) == nil ? .missingFuel : .newFuel)
+        case .known(let known): fuel = known
+        }
+        guard let limits = AnpSurveyNames.limits(fuel), AnpSurveyNames.unit(row.text("unit") ?? "") == limits.unit else {
+            return .leftOut(.unitMismatch)
+        }
+        guard let price = row.number(needed) else { return .leftOut(.missingPrice) }
+        let rest = others.map(row.number)
+        guard limits.possible.contains(price), rest.allSatisfy({ $0.map(limits.possible.contains) ?? true }) else {
+            return .leftOut(.implausiblePrice)
+        }
+        return .row(Prices(fuel: fuel, needed: price, others: rest))
+    }
+
+    private static func place<Row>(of row: AnpSurveyRow, _ read: (BrazilianState, String) -> Row) -> Reading<Row> {
+        guard let state = AnpTextNormalizer.state(anpLabel: row.text("state") ?? "") else { return .leftOut(.unknownState) }
+        guard let city = trimmedOrNil(row.text("city")) else { return .leftOut(.missingCity) }
+        return .row(read(state, city))
+    }
+
+    private static func milli(_ price: Decimal) -> Int64? { AnpPriceRounding.milli(fromCell: "\(price)") }
 
     /// Android `EntityDomainMapper.formatStationAddress`.
     static func formatAddress(street: String?, number: String?, complement: String?, neighborhood: String?) -> String {

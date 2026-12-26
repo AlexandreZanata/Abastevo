@@ -49,6 +49,8 @@ public struct AnpWeekManifest: Codable, Equatable, Identifiable, Sendable {
     // other slot before committing its manifest, so an interrupted swap is safe.
     var alternateStationFile: Bool?
     var stationQuarantineCount: Int?
+    /// Rows by fuel of the whole station file, by raw value; the kept rows are of one state.
+    var stationRowsByFuel: [String: Int]?
 
     public var id: String { week.id }
 
@@ -242,6 +244,7 @@ public final class AnpDownloadStore: @unchecked Sendable {
             operationalNote: entry.operationalNote
         )
         manifest.stationQuarantineCount = stationsData == nil ? 0 : stations?.quarantinedRows
+        manifest.stationRowsByFuel = stationsData == nil ? nil : stations.map(Self.fuelCounts)
         var state = readStateLocked()
         state.manifests.removeAll { $0.week.id == weekId }
         state.manifests.append(manifest)
@@ -287,6 +290,7 @@ public final class AnpDownloadStore: @unchecked Sendable {
         )
         updated.alternateStationFile = alternate
         updated.stationQuarantineCount = detail.quarantinedRows
+        updated.stationRowsByFuel = Self.fuelCounts(detail)
         state.manifests[index] = updated
         try write(rows, to: destination)
         do {
@@ -325,6 +329,28 @@ public final class AnpDownloadStore: @unchecked Sendable {
             return nil
         }
         return rows
+    }
+
+    /// Rows by fuel of the last kept week with averages, leaving out `week`: the size to compare a new summary with.
+    func averageRowsByFuel(beside week: AnpSurveyWeekRef) -> [FuelProduct: Int] {
+        for other in manifests() where other.week != week {
+            guard let rows = averages(weekId: other.id), !rows.isEmpty else { continue }
+            return Dictionary(rows.map { ($0.product, 1) }, uniquingKeysWith: +)
+        }
+        return [:]
+    }
+
+    /// The same for the station files. A file kept by an older version has no count and compares with nothing.
+    func stationRowsByFuel(beside week: AnpSurveyWeekRef) -> [FuelProduct: Int] {
+        let last = manifests().first { $0.week != week && $0.hasStationData }
+        return Dictionary(
+            (last?.stationRowsByFuel ?? [:]).compactMap { code, rows in FuelProduct(rawValue: code).map { ($0, rows) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    private static func fuelCounts(_ detail: AnpStationImport) -> [String: Int] {
+        Dictionary(detail.rowsByFuel.map { ($0.key.rawValue, $0.value) }, uniquingKeysWith: { first, _ in first })
     }
 
     public func delete(weekId: String) {

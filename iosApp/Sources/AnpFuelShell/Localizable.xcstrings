@@ -56011,6 +56011,59 @@
         }
       }
     },
+    "android.error_sync_parse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the downloaded file. Try again later."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o arquivo baixado. Tente novamente mais tarde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el archivo descargado. Inténtelo más tarde."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die heruntergeladene Datei konnte nicht gelesen werden. Versuchen Sie es später erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire le fichier téléchargé. Réessayez plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたファイルを読み取れませんでした。後でもう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать загруженный файл. Повторите попытку позже."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取已下载的文件。请稍后重试。"
+          }
+        }
+      }
+    },
     "android.ev_access_unknown": {
       "extractionState": "manual",
       "localizations": {
@@ -110210,59 +110263,6 @@
         }
       }
     },
-    "anp.error.read_limit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The spreadsheet exceeds the safe reading limits."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A planilha excede os limites de leitura seguros."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La hoja de cálculo supera los límites de lectura segura."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Tabelle überschreitet die Grenzwerte für sicheres Einlesen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La feuille de calcul dépasse les limites de lecture sécurisée."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スプレッドシートが安全に読み込める上限を超えています。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Таблица превышает допустимые пределы чтения."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "电子表格超出安全读取限制。"
-          }
-        }
-      }
-    },
     "anp.error.save": {
       "extractionState": "manual",
       "localizations": {
@@ -111425,59 +111425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已下载 %1$@ 数据，但不含各加油站价格。请稍后重试。"
-          }
-        }
-      }
-    },
-    "anp.week.quarantined_rows": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rows skipped due to unknown labels: %1$@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linhas ignoradas por rótulo desconhecido: %1$@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filas omitidas por etiquetas desconocidas: %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeilen wegen unbekannter Kennzeichnung übersprungen: %1$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lignes ignorées en raison d’un libellé inconnu : %1$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不明なラベルのため除外した行：%1$@件"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пропущено строк с неизвестной меткой: %1$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "因标签未知而跳过的行数：%1$@"
           }
         }
       }

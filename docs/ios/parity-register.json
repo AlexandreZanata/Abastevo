@@ -3258,16 +3258,6 @@
       "since": "f38baf431"
     },
     {
-      "unit": "rules-official-prices",
-      "state": "pending",
-      "what": "A file of ANP is stored only when its rows can be trusted: another week, another unit, prices out of the limits or an average outside the minimum and the maximum refuse the file; a row of an unknown fuel or state is left out (B-BR-APP-SURVEY-02 and 03).",
-      "risk": "high",
-      "since": "f38baf431",
-      "fixtures": [
-        "anp-source/vocabulary-v1.json"
-      ]
-    },
-    {
       "unit": "rules-vehicles",
       "state": "pending",
       "what": "From the fifth day of a month on, the energy flag of an earlier month is late (B-BR-ROAD-10).",

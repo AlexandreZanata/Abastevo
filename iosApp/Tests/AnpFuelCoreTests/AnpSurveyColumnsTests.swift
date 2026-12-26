@@ -46,7 +46,7 @@ final class AnpSurveyColumnsTests: XCTestCase {
     ]
 
     func testTheAppCarriesAnExactCopyOfTheSharedNames() throws {
-        for name in ["layout-survey-v1.json"] {
+        for name in ["layout-survey-v1.json", "vocabulary-v1.json"] {
             let copy = SharedSurveyCases.repository.appendingPathComponent("iosApp/Sources/AnpFuelCore/Resources/" + name)
             XCTAssertEqual(try Data(contentsOf: copy), try SharedSurveyCases.contract(name),
                            "copy contracts/testdata/anp-source/\(name) to iosApp/Sources/AnpFuelCore/Resources")

@@ -18,7 +18,6 @@ public enum AnpSurveyClientError: Error, Equatable {
     case tooLarge
     case empty
     case unsupportedContentType
-    case notSpreadsheet
     case transport
     case emptyCatalog
 }
@@ -62,11 +61,6 @@ public final class AnpSurveyClient: @unchecked Sendable {
         return acceptedContentTypes.contains(mime)
     }
 
-    /// True when the bytes start with a ZIP local file header (every XLSX does).
-    public static func looksLikeSpreadsheet(_ data: Data) -> Bool {
-        data.starts(with: [0x50, 0x4B, 0x03, 0x04])
-    }
-
     public func fetchListingHtml(automatic: Bool) async throws -> String {
         guard AnpEndpoints.isApprovedUrl(AnpEndpoints.listingPageUrl), let url = URL(string: AnpEndpoints.listingPageUrl) else {
             throw AnpSurveyClientError.refusedUrl
@@ -89,7 +83,6 @@ public final class AnpSurveyClient: @unchecked Sendable {
         let fetched = try await fetch(url, cap: Self.maxDownloadBytes, automatic: automatic, progress: progress)
         guard !fetched.data.isEmpty else { throw AnpSurveyClientError.empty }
         guard Self.isAcceptedContentType(fetched.contentType) else { throw AnpSurveyClientError.unsupportedContentType }
-        guard Self.looksLikeSpreadsheet(fetched.data) else { throw AnpSurveyClientError.notSpreadsheet }
         return AnpDownloadedFile(
             data: fetched.data,
             finalUrl: fetched.finalUrl,
@@ -244,8 +237,9 @@ public final class AnpSurveyService: @unchecked Sendable {
         }
         try Task.checkCancellation()
         progress(AnpDownloadProgress(stage: .importing, receivedBytes: Int64(file.data.count)))
+        let store = store, week = entry.week
         let detail = try await Task.detached(priority: .utility) {
-            try AnpWeekImporter.importStations(xlsx: file.data, scope: scope)
+            try AnpWeekImporter.importStations(xlsx: file.data, week: week, scope: scope, stored: store.stationRowsByFuel(beside: week))
         }.value
         try Task.checkCancellation()
         return (detail, file.digest)
@@ -287,10 +281,10 @@ public final class AnpSurveyService: @unchecked Sendable {
         }
         try Task.checkCancellation()
         progress(AnpDownloadProgress(stage: .importing, receivedBytes: Int64(summaryFile.data.count)))
-        let week = entry.week
+        let store = store, week = entry.week
         let summaryData = summaryFile.data
         let summary = try await Task.detached(priority: .utility) {
-            try AnpWeekImporter.importSummary(xlsx: summaryData, expectedWeek: week)
+            try AnpWeekImporter.importSummary(xlsx: summaryData, week: week, stored: store.averageRowsByFuel(beside: week))
         }.value
         var stationImport: AnpStationImport?
         var stationDigest: AnpSourceFileDigest?
