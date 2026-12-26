@@ -67,6 +67,7 @@
     <string name="home_charging_from_bill">您电费单上的单价。</string>
     <string name="home_charging_reference">不含税参考值，请核对您的电费单。</string>
     <string name="home_charging_tariff">ANEEL 电价（TUSD + TE），含 %2$s 的 %1$s 旗附加费（每 kWh %3$s）。</string>
+    <string name="home_charging_old_flag">该旗标属于已过去的月份。本月的旗标可能不同，价格也会随之变化。</string>
     <string name="home_charging_validity">有效期 %1$s 至 %2$s</string>
     <string name="home_charging_expired">该电价已过期，当前价格可能不同。</string>
     <string name="home_charging_full">充满电池（%1$s kWh）</string>

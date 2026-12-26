@@ -152,6 +152,10 @@ Cost per kWh = (TUSD + TE + flag surcharge) of the distributor the person
 picks, before taxes. The screen says "referência sem impostos; confira sua
 conta" and lets the person type the value on the bill, which wins.
 
+From the fifth day of a month on, the flag of an earlier month is late. The
+value stays, and the Android app says that the flag is of a past month and that
+the one of this month may change the price.
+
 ## B-BR-ROAD-11 Motor oil quality
 
 Results of ANP's lubricant monitoring (PML), by brand and year, with the
