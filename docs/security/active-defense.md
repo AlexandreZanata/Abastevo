@@ -155,7 +155,7 @@ policy says so.
 | Forged payment or store webhooks | Signature, replay window, provider query | Refused webhooks | None | Check the provider, rotate the secret | New secret |
 | Stolen session or owner key | Short sessions, network fence, audit | Refused entries inside the fence, notice of each change of mode | None | End sessions, new key | New key |
 | Search for weak points | Strict input, no debug routes | Unknown routes of one client, server errors | None | Read the logs, fix | None needed |
-| Compromised dependency or release | Pinned and signed releases, scans, review | Alerts of the repository, unexpected digest | None | Stop the release agent, go back one release | [Recovery](../operations/recovery.md) |
+| Compromised dependency or release | Pinned and signed releases, scans, review | Alerts of the repository, unexpected digest | None | Stop the release agent, go back one release | [Going back](../operations/rollback.md) |
 | Compromised server | Least privilege, isolated containers, no public database | Host check, unknown process or login | None | Cut it off, promote the other, rebuild | [Two servers](../operations/two-servers.md) |
 | Taken domain or CDN account | Second factor at the provider | Outside check, notice of the provider | None | Recover the account at the provider, check records and rules | Restore the saved [rules](../operations/edge-cache.md#cdn-rules) |
 | Leaked secret | Secret scans, encrypted copy | Alert of a provider, unknown use | None | Rotate, list what it opened | New secret |

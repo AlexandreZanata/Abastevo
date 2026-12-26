@@ -1,0 +1,98 @@
+# Going back one release
+
+The [deploy agent](../../infra/deploy/agent/README.md) goes back alone when a
+release fails while it is installed. This page is for a release that was accepted
+and turned out wrong. A fix on `main` comes first; go back when the damage cannot
+wait for it.
+
+Migrations stay in both cases. The release before serves on the newer schema: the
+API and worker accept every schema from `schema_min_supported` on.
+
+## Until when
+
+| Going back to | Possible until | Why it ends |
+|---|---|---|
+| A release whose last migration is before `000470` | **2027-01-01 00:00 UTC**, the date in `accountRetentionSince` ([`account_retention.go`](../../backend/cmd/worker/account_retention.go)) | The worker then starts to remove [expired sessions](../security/retention.md#history-of-erased-identities). For a removed session the present API answers `account.session-expired`, and the apps sign in again with the account key that they saved. The API of an earlier release answers `account.code-unknown`, and the apps erase that key. An account without a Google or Apple login or a recovery address would be lost with it |
+
+After that moment only a fix goes forward, also when it takes back the rest of the
+release: it keeps the answer of `Refresh` and `ValidateAccess` in
+[`accounts.go`](../../backend/internal/modules/account/application/accounts.go).
+
+A release with these rules that is installed on or after that date has no safe way
+back at all: its worker removes the sessions in the first daily cleaning, also when
+the agent returns to the older images by itself. Move the date before publishing it.
+
+## By hand
+
+Do it on the primary, then on the follower ([two servers](two-servers.md)), as root.
+No command prints a secret.
+
+1. Hold the agent, so no release arrives in the middle:
+
+   ```sh
+   NS=abastevo-temp DEPLOY=abastevo-temp-api DBPOD=abastevo-temp-db-0
+   exec 9>/var/lib/abastevo-deploy/apply.lock
+   flock -n 9 || echo "deploy agent busy: wait and retry"
+   ```
+
+2. Read the release before from the receipt of the last installation. The images
+   are named by digest and are still on the server or in the registry:
+
+   ```sh
+   RECEIPTS="$(sed -n 's/^ABASTEVO_RECEIPT_DIR=//p' /etc/abastevo-deploy/agent.env)"
+   LANDING="$(sed -n 's/^ABASTEVO_LANDING_ROOT=//p' /etc/abastevo-deploy/agent.env)"
+   RECEIPT="$(find "$RECEIPTS" -maxdepth 1 -name 'deploy-*.json' | sort | tail -n 1)"
+   jq '{installed: .target.sha, before: .current}' "$RECEIPT"
+   OLD="$(jq -r .current.sha "$RECEIPT")"
+   API="$(jq -r .current.images.api "$RECEIPT")" WORKER="$(jq -r .current.images.worker "$RECEIPT")"
+   test -d "$LANDING/releases/$OLD" && echo "landing of $OLD is here"
+   ```
+
+3. On the primary, only if the complete `infra/db/runtime-role.sql` was applied
+   after the installation. It took away what the present release does not use. Give
+   it back with the list of the release before, which only grants. Its complete
+   script refuses the newer schema. `CHECKOUT`, `OWNER_USER` and `DB_NAME` are those
+   of the [activation runbook](enterprise-activation.md#1-pre-flight-read-only):
+
+   ```sh
+   git -C "$CHECKOUT" show "$OLD:backend/db/roles/runtime-grants.sql" \
+     | kubectl -n "$NS" exec -i "$DBPOD" -- psql -U "$OWNER_USER" -d "$DB_NAME" \
+         -v ON_ERROR_STOP=1 -v runtime_role=abastevo_runtime --single-transaction -f -
+   ```
+
+4. Change only the images. `rollout undo` would also take back the variables that
+   were set by hand since:
+
+   ```sh
+   kubectl -n "$NS" set image "deploy/$DEPLOY" "api=$API" "worker=$WORKER"
+   kubectl -n "$NS" rollout status "deploy/$DEPLOY" --timeout=300s
+   ```
+
+5. Change the landing, look at the site and let the agent go:
+
+   ```sh
+   ln -sfn "releases/$OLD" "$LANDING/.current.back" && mv -Tf "$LANDING/.current.back" "$LANDING/current"
+   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/health/ready   # 200
+   exec 9>&-
+   ```
+
+The agent goes on naming the release that left in `current.json`, sees no change and
+touches nothing until `main` has a newer one, which it installs as always. That one
+brings the fault back unless it holds the fix, so merge nothing else before.
+
+Then:
+
+- Work of the newer release that the older worker does not know ends dead:
+  [what to acknowledge](monitoring.md#dead-job-review).
+- A release before `000490` asks for no
+  [second factor](backoffice-second-factor.md): the key alone opens the panel.
+- The Android and iPhone apps do not go back with the server. Those of the release
+  with `000502` ask for no route that the one before it lacks.
+
+## Through `main`
+
+A revert is a new release. It must keep every file of `backend/db/migrations` and
+have the grants generated again for that schema (the command is in the header of
+[`runtime-role.sql`](../../infra/db/runtime-role.sql)): the migration Job of a release
+made for an older schema refuses the newer database, and the agent then refuses the
+release. Mind the [date](#until-when).

@@ -13,7 +13,8 @@ import (
 // accountRetentionSince is when expired sessions and the history of erased
 // identities start to end. An erasure completed before it is left as it is:
 // cleaning it cannot be undone and is the owner's decision. The date must be
-// later than the release that brings these rules.
+// later than the release that brings these rules, and from it on that release
+// cannot be taken back (docs/operations/rollback.md).
 var accountRetentionSince = time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 // accountPurges is the daily retention of sessions, sign-in nonces and the

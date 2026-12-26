@@ -1,7 +1,9 @@
 package main
 
 import (
+	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,5 +31,17 @@ func TestSessionsStayUntilTheRetentionStarts(t *testing.T) {
 	sessions := accountPurges(accountadapters.NewPGStore(nil), accountadapters.NewPGNonces(nil), privacyadapters.NewStore(nil))[0]
 	if report, err := sessions.Purge(t.Context()); err != nil || report.Purged != 0 || !report.OldestOverdue.IsZero() {
 		t.Fatal(report, err)
+	}
+}
+
+// Once sessions are removed the release before this one must not come back, so
+// the runbook tells the operator the date that the program uses.
+func TestTheRunbookNamesTheDateThatClosesTheWayBack(t *testing.T) {
+	text, err := os.ReadFile("../../../docs/operations/rollback.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if date := accountRetentionSince.Format("2006-01-02 15:04 UTC"); !strings.Contains(string(text), date) {
+		t.Fatalf("docs/operations/rollback.md does not name %s, the date in accountRetentionSince", date)
 	}
 }
