@@ -58,6 +58,11 @@ class SyncPriceTablesUseCase(
         )
     }
 
+    /** The stations of [week] are on the phone, or a sync downloads them: the driver can leave them out. */
+    suspend fun mayHaveStations(week: SurveyWeek): Boolean =
+        userPreferencesRepository.getPreferences().syncStationDetail ||
+            priceTableRepository.findPriceSurveyByWeek(week)?.hasStationData == true
+
     private suspend fun invokeInternal(
         source: SyncRequestSource,
         targetSurveyWeek: SurveyWeek?,
