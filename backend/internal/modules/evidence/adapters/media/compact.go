@@ -6,6 +6,17 @@ import (
 	"image/color"
 )
 
+// What strong compression does to each kind of stored photo (B-BR-M08): the
+// longest side in pixels and the JPEG quality. compact_measure_test.go measures
+// them. The digest of a stored driver photo is also how a photo removed by
+// moderation is recognized, so another number for that kind would let the ones
+// removed until then come back.
+const (
+	PricePhotoSide, PricePhotoQuality   = 1600, 20
+	DriverPhotoSide, DriverPhotoQuality = 512, 20
+	HelpPictureSide, HelpPictureQuality = 2048, 20
+)
+
 // Compact makes the stored copy of a photo smaller (B-BR-M08): the longest side
 // is at most side, and the picture is encoded once with quality. It reads a JPEG
 // that was already sanitized, never the bytes of a sender. It answers the photo
