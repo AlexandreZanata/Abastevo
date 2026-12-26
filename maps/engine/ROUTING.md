@@ -73,3 +73,49 @@ and replays generated positions on the direct route without opening a map
 surface. The `RoadNavigatorTest` tag reports counts and elapsed microseconds.
 The test requires regional files and is separate from the empty-emulator CI
 selection. Never include the fixtures in a release APK.
+
+## BUC-NAV-02 · Follow a trip
+
+Download the whole region first. Plan a drive and check the endpoint and
+approximate entrances. Use the route editor to compare avoiding a toll or
+motorway with the current preview. Identical results can occur. The time
+estimate uses the installed road data without live traffic. Confirm the
+choice before starting. A regional update uses the existing map download
+manager outside navigation. Keep the previous generation until readers exit.
+
+During guidance, the turn banner opens the written directions. Camera controls
+offer zoom, orientation, overview and recenter. The footer contains progress,
+arrival, voice and Stop. A lost signal or a detour invalidates the last list
+and arrival estimate. Verify that no old voice cue plays on recovery. Stop
+from the foreground notification as well as from the app. Without an
+available local voice, follow the visual instructions. For an optional
+[assistant search](../../docs/android/map-assistant.md), finish guidance first.
+
+### Repeatable comparison
+
+[Google Maps guidance](https://support.google.com/maps/answer/3273406?hl=pt-BR)
+describes voice, alternatives and traffic. Check its
+[offline limits](https://support.google.com/maps/answer/6291838?hl=pt-BR)
+separately. Waze documents a
+[vehicle marker](https://support.google.com/waze/answer/13775134?hl=pt-BR)
+and [one tap to open steps](https://support.google.com/waze/answer/6273629?co=GENIE.Platform%3DAndroid&hl=pt-BR).
+Use these behaviors as references. No third-party assets, traffic,
+directions or map data are imported from those products.
+
+- On the disposable emulator above, run `VehicleReplayTest` in a separate
+  instrumentation process. It uses the actual map surface and a generated
+  sequence of fixes on the Curitiba route. Inspect the vehicle, turn, road
+  and control overlap in the test-only cache image `vehicle-replay.png`.
+  Compare with `LiveDirectionsTest` at double font size in dark mode.
+  Keep timings for route building separate from replay time and UI latency.
+- For an authorized field study, use the same public endpoints, day, device,
+  time window, avoidances and navigation language. Repeat in each direction.
+  Record app and map version, cold and warm start, distance, estimated versus
+  elapsed time, number of touches to see steps and mute, missed or late
+  turns, time to a usable route after a deviation and frame delays. Compare
+  median and worst run for each scenario. Split online and airplane mode.
+  Mark unavailable features explicitly. Have a passenger record aggregate
+  results without locations, personal destinations or identifiers.
+- A synthetic replay cannot certify live traffic, road legality, audibility,
+  accessibility, battery consumption or safety. Leave the field row open
+  until an independent observer checks these on target hardware.
