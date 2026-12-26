@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/sourcereport"
 	dbprofile "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/stationprofile"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registry"
@@ -62,18 +64,26 @@ func anpFile(separator string, cells func(i int, station map[string]string)) str
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// Five days of the refresh with the real preparer and the real publication. Each
-// one leaves its last word in the database.
-func TestEveryDayOfTheRefreshLeavesItsWordInTheDatabase(t *testing.T) {
+// refreshDays is the refresh with the real preparer and the real publication, on a
+// database of its own. A test gives what ANP and IBGE answer on each day.
+type refreshDays struct {
+	t      *testing.T
+	pool   *pgxpool.Pool
+	runner syncer.Runner
+	// today is the file of ANP, and cities the answer of IBGE, "" for none.
+	today, cities string
+	kept          int64
+}
+
+func newRefreshDays(t *testing.T) *refreshDays {
+	t.Helper()
 	preparer := os.Getenv("ANPFUEL_TEST_PREPARER_PATH")
 	if preparer == "" {
 		t.Fatal("ANPFUEL_TEST_PREPARER_PATH required for selected full pipeline")
 	}
 	pool, store, canon := freshRegistryDB(t)
-	ctx := context.Background()
+	days := &refreshDays{t: t, pool: pool, cities: ibgeCountry()}
 	ports := registry.PreparedPublicationPorts{Canonical: canon, Locality: canon.SetInitialLocality, EnsureProfile: profile.Store{Q: dbprofile.New(pool)}.EnsureUnclaimed}
-	today, cities := "", ibgeCountry()
-	var kept int64
 	manifestOf := func(dir string) []byte {
 		raw, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 		if err != nil {
@@ -82,18 +92,18 @@ func TestEveryDayOfTheRefreshLeavesItsWordInTheDatabase(t *testing.T) {
 		return raw
 	}
 	counted := func(report registry.ReconReport, err error) error {
-		kept = report.KeptCities
+		days.kept = report.KeptCities
 		if errors.Is(err, registry.ErrCityConflicts) {
 			return syncer.Refusal{Reason: "city-conflicts"}
 		}
 		return err
 	}
-	r := syncer.Runner{
+	days.runner = syncer.Runner{
 		Root: t.TempDir(), Now: time.Now,
 		Client: &http.Client{Transport: syncTransport(func(req *http.Request) (*http.Response, error) {
-			body, status := today, 200
+			body, status := days.today, 200
 			if req.URL.String() == syncer.IBGEURL {
-				if body = cities; body == "" {
+				if body = days.cities; body == "" {
 					status = 503
 				}
 			}
@@ -129,36 +139,60 @@ func TestEveryDayOfTheRefreshLeavesItsWordInTheDatabase(t *testing.T) {
 			}
 		},
 	}
-	said := func(source string) string {
-		t.Helper()
-		var outcome, reason string
-		if err := pool.QueryRow(ctx, "SELECT outcome, reason FROM source_reports WHERE source=$1", source).Scan(&outcome, &reason); err != nil {
-			t.Fatal(err)
-		}
-		return strings.TrimSpace(outcome + " " + reason)
-	}
-	station := func(i int) (name, city string) {
-		t.Helper()
-		if err := pool.QueryRow(ctx, "SELECT s.display_name, s.municipality_code FROM directory_stations s JOIN directory_identifiers i ON i.station_id=s.id WHERE i.normalized_value=$1", syntheticCNPJ(i)).Scan(&name, &city); err != nil {
-			t.Fatal(err)
-		}
-		return name, city
-	}
+	return days
+}
 
-	today = anpFile(";", nil)
-	if err := r.Run(ctx); err != nil {
+// run is one day.
+func (d *refreshDays) run() error { return d.runner.Run(d.t.Context()) }
+
+// said is the last word about a source.
+func (d *refreshDays) said(source string) string {
+	d.t.Helper()
+	var outcome, reason string
+	if err := d.pool.QueryRow(d.t.Context(), "SELECT outcome, reason FROM source_reports WHERE source=$1", source).Scan(&outcome, &reason); err != nil {
+		d.t.Fatal(err)
+	}
+	return strings.TrimSpace(outcome + " " + reason)
+}
+
+// station is what people see of an invented station.
+func (d *refreshDays) station(i int) (name, city string) {
+	d.t.Helper()
+	if err := d.pool.QueryRow(d.t.Context(), "SELECT s.display_name, s.municipality_code FROM directory_stations s JOIN directory_identifiers i ON i.station_id=s.id WHERE i.normalized_value=$1", syntheticCNPJ(i)).Scan(&name, &city); err != nil {
+		d.t.Fatal(err)
+	}
+	return name, city
+}
+
+// correct moves stations by hand to another city.
+func (d *refreshDays) correct(city string, stations ...int) {
+	d.t.Helper()
+	var numbers []string
+	for _, i := range stations {
+		numbers = append(numbers, syntheticCNPJ(i))
+	}
+	tag, err := d.pool.Exec(d.t.Context(), "UPDATE directory_stations SET municipality_code=$2 WHERE id IN (SELECT station_id FROM directory_identifiers WHERE normalized_value=ANY($1))", numbers, city)
+	if err != nil || tag.RowsAffected() != int64(len(stations)) {
+		d.t.Fatal(tag, err)
+	}
+}
+
+// Five days of the refresh with the real preparer and the real publication. Each
+// one leaves its last word in the database.
+func TestEveryDayOfTheRefreshLeavesItsWordInTheDatabase(t *testing.T) {
+	days := newRefreshDays(t)
+	days.today = anpFile(";", nil)
+	if err := days.run(); err != nil {
 		t.Fatal("first day", err)
 	}
-	if _, city := station(7); city != "3515004" || said("anp-registry") != "ok" || said("ibge-cities") != "ok" {
-		t.Fatalf("first day: the old name of Embu das Artes is %s, %s, %s", city, said("anp-registry"), said("ibge-cities"))
+	if _, city := days.station(7); city != "3515004" || days.said("anp-registry") != "ok" || days.said("ibge-cities") != "ok" {
+		t.Fatalf("first day: the old name of Embu das Artes is %s, %s, %s", city, days.said("anp-registry"), days.said("ibge-cities"))
 	}
 
 	// Another form, one line that is no station, a city corrected here by hand, and
 	// no answer of IBGE.
-	if _, err := pool.Exec(ctx, "UPDATE directory_stations SET municipality_code='3509502' WHERE id=(SELECT station_id FROM directory_identifiers WHERE normalized_value=$1)", syntheticCNPJ(7)); err != nil {
-		t.Fatal(err)
-	}
-	cities = ""
+	days.correct("3509502", 7)
+	days.cities = ""
 	good := anpFile(",", func(i int, station map[string]string) {
 		if i == 9 {
 			station["RAZAOSOCIAL"] = "POSTO NOVO"
@@ -167,46 +201,70 @@ func TestEveryDayOfTheRefreshLeavesItsWordInTheDatabase(t *testing.T) {
 			station["CNPJ"] = "SEM CNPJ"
 		}
 	})
-	today = good
-	if err := r.Run(ctx); err != nil {
+	days.today = good
+	if err := days.run(); err != nil {
 		t.Fatal("second day", err)
 	}
-	name, _ := station(9)
-	_, city := station(7)
-	if name != "POSTO NOVO" || city != "3509502" || kept != 1 || said("anp-registry") != "ok" || said("ibge-cities") != "ok stored-list" {
-		t.Fatalf("second day: %s, %s, %d, %s, %s", name, city, kept, said("anp-registry"), said("ibge-cities"))
+	name, _ := days.station(9)
+	_, city := days.station(7)
+	if name != "POSTO NOVO" || city != "3509502" || days.kept != 1 || days.said("anp-registry") != "ok" || days.said("ibge-cities") != "ok stored-list" {
+		t.Fatalf("second day: %s, %s, %d, %s, %s", name, city, days.kept, days.said("anp-registry"), days.said("ibge-cities"))
 	}
 
 	// Every brand is gone: held before the load.
-	today = anpFile(";", func(i int, station map[string]string) {
+	days.today = anpFile(";", func(i int, station map[string]string) {
 		station["BANDEIRA"], station["RAZAOSOCIAL"] = "", "POSTO VAZIO"
 	})
-	if err := r.Run(ctx); err == nil || said("anp-registry") != "held column-emptied" {
-		t.Fatalf("third day: %v, %s", err, said("anp-registry"))
+	if err := days.run(); err == nil || days.said("anp-registry") != "held column-emptied" {
+		t.Fatalf("third day: %v, %s", err, days.said("anp-registry"))
 	}
-	if name, _ := station(9); name != "POSTO NOVO" {
+	if name, _ := days.station(9); name != "POSTO NOVO" {
 		t.Error("a held edition was published:", name)
 	}
 
 	// The good edition is back and has nothing new.
-	today, cities, kept = good, ibgeCountry(), 0
-	if err := r.Run(ctx); err != nil || kept != 1 || said("anp-registry") != "ok" || said("ibge-cities") != "ok" {
-		t.Fatalf("fourth day: %v, %d, %s, %s", err, kept, said("anp-registry"), said("ibge-cities"))
+	days.today, days.cities, days.kept = good, ibgeCountry(), 0
+	if err := days.run(); err != nil || days.kept != 1 || days.said("anp-registry") != "ok" || days.said("ibge-cities") != "ok" {
+		t.Fatalf("fourth day: %v, %d, %s, %s", err, days.kept, days.said("anp-registry"), days.said("ibge-cities"))
 	}
 
 	// Too many cities corrected by hand: held by the database.
-	if _, err := pool.Exec(ctx, "UPDATE directory_stations SET municipality_code='3509502' WHERE id IN (SELECT station_id FROM directory_identifiers WHERE normalized_value=ANY($1))", []string{syntheticCNPJ(10), syntheticCNPJ(11)}); err != nil {
-		t.Fatal(err)
-	}
-	today = anpFile(";", func(i int, station map[string]string) {
+	days.correct("3509502", 10, 11)
+	days.today = anpFile(";", func(i int, station map[string]string) {
 		if i == 9 {
 			station["RAZAOSOCIAL"] = "POSTO TARDIO"
 		}
 	})
-	if err := r.Run(ctx); err == nil || said("anp-registry") != "held city-conflicts" {
-		t.Fatalf("fifth day: %v, %s", err, said("anp-registry"))
+	if err := days.run(); err == nil || days.said("anp-registry") != "held city-conflicts" {
+		t.Fatalf("fifth day: %v, %s", err, days.said("anp-registry"))
 	}
-	if name, _ := station(9); name != "POSTO NOVO" {
+	if name, _ := days.station(9); name != "POSTO NOVO" {
 		t.Error("a held edition was published:", name)
+	}
+}
+
+// A station may have an older line beside its newest one, and each edition may bring
+// another newest one, or none.
+func TestAStationFollowsTheNewestOfItsLines(t *testing.T) {
+	days := newRefreshDays(t)
+	file := anpFile(";", nil)
+	line := func(date, name string) string {
+		return strings.NewReplacer("01/03/2024", date, "POSTO 5;", name+";").Replace(strings.Split(file, "\n")[6]) + "\n"
+	}
+	for i, day := range []struct{ more, name string }{
+		{"", "POSTO 5"},
+		{line("01/05/2024", "POSTO DE MAIO"), "POSTO DE MAIO"},
+		{line("01/07/2024", "POSTO DE JULHO"), "POSTO DE JULHO"},
+		{line("01/05/2024", "POSTO DE MAIO") + line("01/09/2024", "POSTO DE SETEMBRO"), "POSTO DE SETEMBRO"},
+		{line("01/07/2024", "POSTO DE JULHO"), "POSTO DE JULHO"},
+		{"", "POSTO 5"},
+	} {
+		days.today = file + day.more
+		if err := days.run(); err != nil {
+			t.Fatalf("day %d: %v", i+1, err)
+		}
+		if name, _ := days.station(5); name != day.name || days.said("anp-registry") != "ok" {
+			t.Errorf("day %d: the station is %s, want %s (%s)", i+1, name, day.name, days.said("anp-registry"))
+		}
 	}
 }

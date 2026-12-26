@@ -134,8 +134,9 @@ func TestAFewBadLinesAreSetAside(t *testing.T) {
 // The preparer also sets aside what only it can judge, and both kinds count together.
 func TestSetAsideAndRepeatedLinesShareOneLimit(t *testing.T) {
 	for counts, want := range map[string]string{
-		`{"input":1000,"accepted":990,"duplicates":5,"quarantined":5}`: "",
-		`{"input":1000,"accepted":989,"duplicates":6,"quarantined":5}`: "quarantine-share",
+		`{"input":1000,"accepted":990,"duplicates":5,"quarantined":5}`:  "",
+		`{"input":1000,"accepted":989,"duplicates":6,"quarantined":5}`:  "quarantine-share",
+		`{"input":1000,"accepted":0,"duplicates":0,"quarantined":1000}`: "quarantine-share",
 	} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(`{"counts":{"registry-13col":`+counts+`}}`), 0600); err != nil {

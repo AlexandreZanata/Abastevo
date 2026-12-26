@@ -84,7 +84,9 @@ func AnalyzeRegistryEdition(previous, current string) (EditionReport, error) {
 }
 
 // ValidateRegistryAdmission lets a prepared edition go to the database when at
-// most 1% of its lines were set aside: the wrong ones and the repeated ones.
+// most 1% of its lines were set aside: the wrong ones and the repeated ones. With
+// more, up to all of them, the edition is refused; without a true count of them the
+// preparation failed.
 func ValidateRegistryAdmission(dir string) error {
 	raw, err := smallFile(filepath.Join(dir, "manifest.json"), 1<<20)
 	if err != nil {
@@ -97,7 +99,7 @@ func ValidateRegistryAdmission(dir string) error {
 		return fmt.Errorf("registry admission manifest invalid")
 	}
 	counts, ok := manifest.Counts["registry-13col"]
-	if !ok || counts.Input <= 0 || counts.Input > 500000 || counts.Accepted <= 0 || counts.Accepted > counts.Input || counts.Duplicates < 0 || counts.Duplicates > counts.Input || counts.Quarantined < 0 || counts.Quarantined > counts.Input ||
+	if !ok || counts.Input <= 0 || counts.Input > 500000 || counts.Accepted < 0 || counts.Accepted > counts.Input || counts.Duplicates < 0 || counts.Duplicates > counts.Input || counts.Quarantined < 0 || counts.Quarantined > counts.Input ||
 		counts.Accepted+counts.Duplicates+counts.Quarantined != counts.Input {
 		return fmt.Errorf("registry quarantine/completeness requires review")
 	}

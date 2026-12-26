@@ -978,9 +978,11 @@ FROM registry_run_assertions m, registry_assertions newer, registry_run_assertio
 WHERE m.run_id = $1 AND m.assertion_id = older.id
   AND m.supersedes_checksum <> '' AND newer.checksum = m.supersedes_checksum
   AND newer.source_key = older.source_key AND n.run_id = m.run_id AND n.assertion_id = newer.id
-  AND older.superseded_by IS NULL AND older.id <> newer.id
+  AND older.superseded_by IS DISTINCT FROM newer.id AND older.id <> newer.id
 `
 
+// The newest edition says which line of a station is the current one, so the link
+// of an earlier edition gives way. Every edition keeps its own in the membership.
 func (q *Queries) LinkPreparedSupersedes(ctx context.Context, runID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, linkPreparedSupersedes, runID)
 	if err != nil {
@@ -1377,7 +1379,6 @@ WHERE m.run_id = $1 AND m.supersedes_checksum <> '' AND NOT EXISTS (
  WHERE newer_membership.run_id = m.run_id AND newer.source_key = older.source_key
    AND newer.checksum = m.supersedes_checksum
    AND newer.id <> older.id
-   AND (older.superseded_by IS NULL OR older.superseded_by = newer.id)
 )
 `
 
@@ -1386,6 +1387,22 @@ func (q *Queries) PreparedDanglingSupersedes(ctx context.Context, runID pgtype.U
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const restorePreparedAssertions = `-- name: RestorePreparedAssertions :execrows
+UPDATE registry_assertions a SET superseded_by = NULL
+FROM registry_run_assertions m
+WHERE m.run_id = $1 AND m.assertion_id = a.id
+  AND m.supersedes_checksum = '' AND a.superseded_by IS NOT NULL
+`
+
+// A line that no other one of this edition replaces is a current one again.
+func (q *Queries) RestorePreparedAssertions(ctx context.Context, runID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restorePreparedAssertions, runID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const resumePreparedRun = `-- name: ResumePreparedRun :execrows

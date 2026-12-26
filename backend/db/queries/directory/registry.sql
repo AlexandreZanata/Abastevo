@@ -232,16 +232,24 @@ WHERE m.run_id = @run_id AND m.supersedes_checksum <> '' AND NOT EXISTS (
  WHERE newer_membership.run_id = m.run_id AND newer.source_key = older.source_key
    AND newer.checksum = m.supersedes_checksum
    AND newer.id <> older.id
-   AND (older.superseded_by IS NULL OR older.superseded_by = newer.id)
 );
 
 -- name: LinkPreparedSupersedes :execrows
+-- The newest edition says which line of a station is the current one, so the link
+-- of an earlier edition gives way. Every edition keeps its own in the membership.
 UPDATE registry_assertions older SET superseded_by = newer.id
 FROM registry_run_assertions m, registry_assertions newer, registry_run_assertions n
 WHERE m.run_id = @run_id AND m.assertion_id = older.id
   AND m.supersedes_checksum <> '' AND newer.checksum = m.supersedes_checksum
   AND newer.source_key = older.source_key AND n.run_id = m.run_id AND n.assertion_id = newer.id
-  AND older.superseded_by IS NULL AND older.id <> newer.id;
+  AND older.superseded_by IS DISTINCT FROM newer.id AND older.id <> newer.id;
+
+-- name: RestorePreparedAssertions :execrows
+-- A line that no other one of this edition replaces is a current one again.
+UPDATE registry_assertions a SET superseded_by = NULL
+FROM registry_run_assertions m
+WHERE m.run_id = @run_id AND m.assertion_id = a.id
+  AND m.supersedes_checksum = '' AND a.superseded_by IS NOT NULL;
 
 -- name: GetPreparedRunBinding :one
 SELECT prepared_manifest_sha256 FROM registry_source_runs
