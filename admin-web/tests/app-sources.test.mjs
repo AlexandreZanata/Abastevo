@@ -63,6 +63,27 @@ test('the sources with a problem come first, each with its state and reason in w
   assert.match(page.byId('sources-status').textContent, /^3 fontes precisam de atenção\. Última verificação: 25\/12\/2026/);
 });
 
+// The check of one source, or the whole check, can stop on our side. The old state
+// stays on the page, so the page says how old it is.
+test('an old state is never shown as the one of today', async () => {
+  const ago = (hours) => new Date(Date.now() - hours * 3600e3).toISOString();
+  const shown = async (items) => {
+    const page = await openSources(() => jsonResponse(200, { items }));
+    return [page.byId('sources-status').textContent, rows(page).map((row) => row[2])];
+  };
+  const [today, yesterday] = [ago(1), ago(25)];
+  const [lead, reasons] = await shown([
+    source('anp-survey', { checked_at: today }), source('anp-registry', { checked_at: yesterday }),
+    source('road-tolls', { state: null, since: null, checked_at: null }),
+  ]);
+  assert.deepEqual(reasons, ['', `Verificada pela última vez em ${yesterday.slice(0, 10).split('-').reverse().join('/')}.`, '']);
+  assert.match(lead, /^Nenhuma fonte precisa de atenção\. Última verificação: .+\. 1 fonte está sem verificação\.$/);
+  const two = ['anp-fines', 'road-tolls'].map((id) => source(id, { state: null, since: null, checked_at: null }));
+  assert.match((await shown([source('anp-survey', { checked_at: ago(29) }), ...two]))[0], / 2 fontes estão sem verificação\.$/);
+  assert.match((await shown([source('anp-survey', { checked_at: ago(31) })]))[0], /A verificação diária parou, e os estados podem ter mudado desde então\.$/);
+  assert.doesNotMatch((await shown([source('anp-survey', { checked_at: ago(29) })]))[0], /parou|sem verificação/);
+});
+
 test('without a check the page says so, and a failure clears the old list', async () => {
   let fail = false;
   const page = await openSources(() => (fail

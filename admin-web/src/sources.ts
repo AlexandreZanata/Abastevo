@@ -85,12 +85,29 @@ export const SOURCE_REASONS: Record<string, string> = {
 };
 
 const day = (date: string | null): string => (date === null ? '—' : date.split('-').reverse().join('/'));
+// The check runs once a day, so six hours are left for a late one, as in the alert.
+const STOPPED_MS = 30 * 3600e3;
 const place = (item: DataSource): number => ORDER.indexOf(item.state ?? '');
 
-function words(item: DataSource): string {
+function words(item: DataSource, last: string): string {
   const parts = item.reason === '' ? [] : [SOURCE_REASONS[item.reason] ?? item.reason];
   if (item.state === 'LATE' && item.hand_made) parts.push('Esta tabela é renovada à mão.');
   if (item.failed_days > 0 && item.state !== 'UNREACHABLE') parts.push(`Sem resposta há ${item.failed_days} ${item.failed_days === 1 ? 'dia' : 'dias'}.`);
+  // The check of this source failed on our side since then.
+  const checked = item.checked_at?.slice(0, 10) ?? null;
+  if (checked !== null && checked !== last.slice(0, 10)) parts.push(`Verificada pela última vez em ${day(checked)}.`);
+  return parts.join(' ');
+}
+
+// What the page says above the list. An old state never passes as the one of today.
+function summary(items: DataSource[], last: string): string {
+  if (last === '') return 'Nenhuma verificação ainda. A verificação diária pode estar desligada.';
+  const waiting = items.filter((item) => ATTENTION.includes(item.state ?? '')).length;
+  const unchecked = items.filter((item) => item.state === null).length;
+  const parts = [waiting === 0 ? 'Nenhuma fonte precisa de atenção.' : waiting === 1 ? '1 fonte precisa de atenção.' : `${waiting} fontes precisam de atenção.`];
+  parts.push(`Última verificação: ${when(last)}.`);
+  if (unchecked > 0) parts.push(unchecked === 1 ? '1 fonte está sem verificação.' : `${unchecked} fontes estão sem verificação.`);
+  if (Date.now() - Date.parse(last) > STOPPED_MS) parts.push('A verificação diária parou, e os estados podem ter mudado desde então.');
   return parts.join(' ');
 }
 
@@ -117,15 +134,13 @@ export class SourcesView {
 
   private render(items: DataSource[]): void {
     const last = items.map((item) => item.checked_at ?? '').sort().at(-1) ?? '';
-    const waiting = items.filter((item) => ATTENTION.includes(item.state ?? '')).length;
-    const lead = waiting === 0 ? 'Nenhuma fonte precisa de atenção.' : waiting === 1 ? '1 fonte precisa de atenção.' : `${waiting} fontes precisam de atenção.`;
-    node('sources-status').textContent = last === '' ? 'Nenhuma verificação ainda. A verificação diária pode estar desligada.' : `${lead} Última verificação: ${when(last)}.`;
+    node('sources-status').textContent = summary(items, last);
     for (const item of [...items].sort((a, b) => place(a) - place(b))) {
       const row = add(node('sources-rows'), 'tr');
       add(row, 'th', SOURCE_NAMES[item.source] ?? item.source, { scope: 'row' });
       const [label, tone] = item.state === null ? ['Sem verificação', ''] : SOURCE_STATES[item.state] ?? [item.state, ''];
       add(add(row, 'td'), 'span', label, { class: 'portal-chip', 'data-tone': tone });
-      add(row, 'td', words(item));
+      add(row, 'td', words(item, last));
       add(row, 'td', day(item.data_on));
       add(row, 'td', day(item.since));
     }
