@@ -154,9 +154,8 @@ func run() error {
 		keptCities = counts["kept_cities"]
 		return err
 	}
-	r.Verify = func(ctx context.Context, dir string) error {
-		counts, err := childCounts(ctx, "verify", *loader, []string{"--emit-dir", dir, "--verify", "--timeout", "1m"}, true)
-		keptCities = counts["kept_cities"]
+	r.Verify = func(ctx context.Context, dir string) (err error) {
+		keptCities, err = verifyPublication(ctx, *loader, dir)
 		return err
 	}
 	// A database without the table of the verdicts, or one that only reads, fails
@@ -188,6 +187,15 @@ func verdictArgs(v syncer.Verdict, keptCities uint64) []string {
 		v.Reason = "kept-cities"
 	}
 	return []string{"--record-verdict", v.Source, "--outcome", outcome, "--reason", v.Reason, "--edition", v.Edition, "--timeout", "30s"}
+}
+
+// verifyPublication asks the loader, which writes nothing, for the kept cities.
+func verifyPublication(ctx context.Context, loader, dir string) (uint64, error) {
+	counts, err := childCounts(ctx, "verify", loader, []string{"--emit-dir", dir, "--verify", "--timeout", "1m"}, true)
+	if err != nil && counts["unpublished"] > 0 {
+		err = syncer.ErrUnpublished
+	}
+	return counts["kept_cities"], err
 }
 
 func child(ctx context.Context, stage, binary string, args []string, db bool) error {
@@ -245,7 +253,7 @@ func (b *countsBuffer) Write(p []byte) (int, error) {
 }
 func (b *countsBuffer) counts() map[string]uint64 {
 	result := map[string]uint64{}
-	allowed := map[string]bool{"input": true, "accepted": true, "duplicates": true, "quarantined": true, "rejected": true, "registry_assertions": true, "preserved_curated": true, "kept_cities": true}
+	allowed := map[string]bool{"input": true, "accepted": true, "duplicates": true, "quarantined": true, "rejected": true, "registry_assertions": true, "preserved_curated": true, "kept_cities": true, "unpublished": true}
 	for _, token := range strings.Fields(b.String()) {
 		key, value, ok := strings.Cut(token, "=")
 		if ok && allowed[key] {

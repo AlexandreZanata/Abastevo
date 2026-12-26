@@ -35,6 +35,9 @@ func main() {
 			// The supervisor of the daily refresh reads the reason from here.
 			fmt.Println("refused=city-conflicts")
 		}
+		if errors.Is(err, registry.ErrUnpublished) {
+			fmt.Println("unpublished=1")
+		}
 		fmt.Fprintln(os.Stderr, "station-load:", err)
 		os.Exit(1)
 	}

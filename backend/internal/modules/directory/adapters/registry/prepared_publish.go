@@ -20,6 +20,10 @@ var ErrLocalityConflict = errors.New("registry: locality projection conflict")
 // another city here, corrected by hand.
 var ErrCityConflicts = fmt.Errorf("%w in more than 1%% of the stations", ErrLocalityConflict)
 
+// ErrUnpublished is the answer of a verification that finds stations without the
+// facts of the edition. Publishing the same files again completes them.
+var ErrUnpublished = errors.New("registry: unpublished prepared rows")
+
 // PreparedPublicationPorts keeps Directory and StationProfile ownership explicit.
 // Composition roots supply these ports; registry never imports either adapter.
 type PreparedPublicationPorts struct {
@@ -105,7 +109,7 @@ func VerifyPreparedPublication(ctx context.Context, store *PGStore, raw []byte) 
 		return ReconReport{}, err
 	}
 	if missing != kept {
-		return ReconReport{}, fmt.Errorf("registry: unpublished prepared rows: %d", missing-kept)
+		return ReconReport{}, fmt.Errorf("%w: %d", ErrUnpublished, missing-kept)
 	}
 	count, err := store.Q.CountPreparedPublicationRows(ctx, uid)
 	if err != nil {

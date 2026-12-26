@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -73,6 +74,26 @@ func TestChildRefusalIsAllowlisted(t *testing.T) {
 	}
 	if err := child(context.Background(), "synthetic", "/bin/sh", []string{"-c", "echo refused=missing-column"}, false); err != nil {
 		t.Error("a program that ended well refused nothing", err)
+	}
+}
+
+// Stations that wait are told apart from every other failure of the verification.
+func TestVerificationTellsWhatWaits(t *testing.T) {
+	loader := filepath.Join(t.TempDir(), "loader")
+	for said, want := range map[string]error{"echo unpublished=1; exit 1": syncer.ErrUnpublished, "echo unpublished=0; exit 1": nil, "exit 1": nil} {
+		if err := os.WriteFile(loader, []byte("#!/bin/sh\n"+said+"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		_, err := verifyPublication(t.Context(), loader, "/synthetic")
+		if err == nil || errors.Is(err, syncer.ErrUnpublished) != (want != nil) {
+			t.Errorf("%s: %v", said, err)
+		}
+	}
+	if err := os.WriteFile(loader, []byte("#!/bin/sh\necho kept_cities=2\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := verifyPublication(t.Context(), loader, "/synthetic"); err != nil || kept != 2 {
+		t.Error(kept, err)
 	}
 }
 

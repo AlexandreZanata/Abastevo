@@ -96,6 +96,9 @@ func newRefreshDays(t *testing.T) *refreshDays {
 		if errors.Is(err, registry.ErrCityConflicts) {
 			return syncer.Refusal{Reason: "city-conflicts"}
 		}
+		if errors.Is(err, registry.ErrUnpublished) {
+			return syncer.ErrUnpublished
+		}
 		return err
 	}
 	days.runner = syncer.Runner{
@@ -292,6 +295,37 @@ func TestAnEditionWithoutOneUsefulLineGivesWay(t *testing.T) {
 		}
 		if name, _ := days.station(9); name != "POSTO DEPOIS DE "+column {
 			t.Errorf("the edition after %s left %s", column, name)
+		}
+	}
+}
+
+// A person who accepts the city of ANP writes it in the station. The rest of its
+// facts comes on the next day, also when ANP has nothing new.
+func TestACityAcceptedByHandBringsTheRestOfTheStation(t *testing.T) {
+	days := newRefreshDays(t)
+	days.today = anpFile(";", nil)
+	if err := days.run(); err != nil {
+		t.Fatal(err)
+	}
+	days.correct("3509502", 7)
+	days.today = anpFile(";", func(i int, station map[string]string) {
+		if i == 7 {
+			station["RAZAOSOCIAL"] = "POSTO SETE"
+		}
+	})
+	if err := days.run(); err != nil || days.kept != 1 {
+		t.Fatal(err, days.kept)
+	}
+	if name, city := days.station(7); name != "POSTO 7" || city != "3509502" {
+		t.Fatalf("the station did not wait: %s, %s", name, city)
+	}
+	days.correct("3515004", 7)
+	for day := range 2 {
+		if err := days.run(); err != nil || days.kept != 0 || days.said("anp-registry") != "ok" {
+			t.Fatalf("day %d after the decision: %v, %d, %s", day+1, err, days.kept, days.said("anp-registry"))
+		}
+		if name, city := days.station(7); name != "POSTO SETE" || city != "3515004" {
+			t.Errorf("day %d after the decision: %s, %s", day+1, name, city)
 		}
 	}
 }

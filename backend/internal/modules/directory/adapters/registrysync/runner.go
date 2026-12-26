@@ -18,6 +18,10 @@ import (
 
 const Pipeline = "station-prep-v0.3.1-policy-v2-sync-v2"
 
+// ErrUnpublished is what Verify answers when stations wait for the facts of an
+// edition that was already published.
+var ErrUnpublished = errors.New("stations wait for the published edition")
+
 type Runner struct {
 	Root             string
 	NameInputs       string
@@ -149,7 +153,12 @@ func (r *Runner) refresh(ctx context.Context, s *state) error {
 		if e = r.validateFiles(dir, *s.Success); e != nil {
 			return e
 		}
-		e = r.Verify(ctx, filepath.Join(dir, "prepared"))
+		prepared := filepath.Join(dir, "prepared")
+		e = r.Verify(ctx, prepared)
+		if errors.Is(e, ErrUnpublished) {
+			// Somebody accepted the city of ANP here after the publication.
+			e = r.Apply(ctx, prepared)
+		}
 		if refusal, held := errors.AsType[Refusal](e); held {
 			r.record(ctx, Verdict{RegistrySource, true, refusal.Reason, s.Success.edition()})
 		}

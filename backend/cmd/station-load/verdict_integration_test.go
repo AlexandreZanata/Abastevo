@@ -83,6 +83,19 @@ func TestTheProgramAnswersTheSupervisor(t *testing.T) {
 	if said, ok := program(append(edition, "--verify")...); !ok || !strings.Contains(said, " kept_cities=0 ") {
 		t.Fatal(said, ok)
 	}
+	// A station that waits for its facts is said, and publishing completes it.
+	if _, err := f.Admin.Exec(t.Context(), "UPDATE directory_stations SET facts_source_clock=facts_source_clock - interval '1 day' WHERE id=(SELECT station_id FROM registry_assertions WHERE source='station-prep' AND station_id IS NOT NULL LIMIT 1)"); err != nil {
+		t.Fatal(err)
+	}
+	if said, ok := program(append(edition, "--verify")...); ok || said != "unpublished=1\n" {
+		t.Fatal(said, ok)
+	}
+	if said, ok := program(append(edition, "--publish")...); !ok {
+		t.Fatal(said, ok)
+	}
+	if said, ok := program(append(edition, "--verify")...); !ok {
+		t.Fatal(said, ok)
+	}
 	// One of a few stations is more than 1%.
 	if _, err := f.Admin.Exec(t.Context(), "UPDATE directory_stations SET municipality_code='9999999' WHERE id=(SELECT station_id FROM registry_assertions WHERE source='station-prep' AND station_id IS NOT NULL LIMIT 1)"); err != nil {
 		t.Fatal(err)
