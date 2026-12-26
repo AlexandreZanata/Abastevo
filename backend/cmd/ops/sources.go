@@ -26,10 +26,8 @@ import (
 const (
 	sourcesUsage = "usage: ops sources [--weeks <1..52>] | ops sources accept --source " + domain.SourceSurvey +
 		" --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>] | ops sources check <workbook.xlsx> [<workbook.xlsx>...]"
-	// The current prices of a station go twelve weeks back. An acceptance looks at
-	// all the weeks that the list can show.
-	defaultHeldWeeks = 12
-	maxHeldWeeks     = 52
+	// An acceptance looks at all the weeks that the list can show.
+	maxHeldWeeks = 52
 )
 
 var (
@@ -46,7 +44,7 @@ type sourceArgs struct {
 func parseSourcesArgs(args []string, getenv func(string) string) (sourceArgs, error) {
 	fs := flag.NewFlagSet("sources", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	weeks := fs.Int("weeks", defaultHeldWeeks, "survey weeks to look at, newest backwards")
+	weeks := fs.Int("weeks", adapters.WaitingWeeks, "survey weeks to look at, newest backwards")
 	if len(args) == 0 || args[0] != "accept" {
 		if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *weeks < 1 || *weeks > maxHeldWeeks {
 			return sourceArgs{}, errSources
@@ -58,7 +56,7 @@ func parseSourcesArgs(args []string, getenv func(string) string) (sourceArgs, er
 	reasons := fs.String("reasons", "", "every reason that was shown")
 	text := fs.String("text", "", "why the file is right")
 	operator := fs.String("operator", "", "restricted operator identity")
-	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || *weeks != defaultHeldWeeks {
+	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || *weeks != adapters.WaitingWeeks {
 		return sourceArgs{}, errSources
 	}
 	if *source != domain.SourceSurvey {

@@ -266,6 +266,23 @@ func TestAHeldWeekWaitsForAPerson(t *testing.T) {
 	w.want(w.nextDay(), sourcehealth.Survey, sourcehealth.Healthy, "")
 }
 
+// The weeks after it do not decide for a person: the reminder lasts as long as the week
+// is shown by "ops sources", also when discovery no longer looks for its file.
+func TestAHeldWeekIsToldWhileItIsShown(t *testing.T) {
+	w := newHealthWorld(t, "2026-12-23")
+	for _, sunday := range []string{"2026-11-29", "2026-12-06", "2026-12-13"} {
+		w.week(sunday, weekFile(sunday), 6000)
+	}
+	w.hold("2026-09-20", "sha256:"+strings.Repeat("cd", 32), "row-drop")
+	w.want(w.check(), sourcehealth.Survey, sourcehealth.Healthy, "")
+	w.hold("2026-09-27", "sha256:"+strings.Repeat("ab", 32), "price-jump")
+	checks := w.nextDay()
+	w.want(checks, sourcehealth.Survey, sourcehealth.Held, "price-jump")
+	if got := checks[sourcehealth.Survey].Detail; got != "2026-09-27 price-jump" {
+		t.Errorf("detail %q", got)
+	}
+}
+
 // ANP kept the survey for two days in another known place: nobody is called, and the
 // check follows it there and back with one request a day.
 func TestTheSecondKnownAddressIsNoFault(t *testing.T) {

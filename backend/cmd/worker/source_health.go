@@ -29,8 +29,6 @@ import (
 const (
 	// sourceCheckHour is 11:00 UTC: the import of the night has ended by then.
 	sourceCheckHour = 11 * time.Hour
-	// heldWeeks is how far back discovery can still look for a corrected file.
-	heldWeeks = 5
 	// dieselTolerance is the part of the reference price of S10 past which the law
 	// asks ANTT for a new freight table.
 	dieselTolerance = 0.05
@@ -138,7 +136,7 @@ func surveySignal(ctx context.Context, survey *official.Importer, off bool, now 
 		signal.At = []string{second.ListingURL, source.ANPListingURL}
 		signal.Note = sourcehealth.ReasonSecond
 	}
-	weeks, err := survey.HeldWeeks(ctx, officialjobs.WeekStart(now).AddDate(0, 0, -7*heldWeeks))
+	weeks, err := survey.HeldWeeks(ctx, officialjobs.WeekStart(now).AddDate(0, 0, -7*official.WaitingWeeks))
 	if err != nil {
 		return sourcehealth.Signal{}, err
 	}
