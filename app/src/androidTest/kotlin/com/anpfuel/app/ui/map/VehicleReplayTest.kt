@@ -71,6 +71,9 @@ class VehicleReplayTest {
             }
         }
         compose.waitUntil(60_000) { engine.isInitialized() && engine.isRenderingReady() }
+        // A surface can exist while the initial camera is still travelling
+        // from a world view. Wait for the actual street view before planning.
+        waitForStreets(origin)
         val result = AtomicReference<NativeRouteResult>()
         val done = CountDownLatch(1)
         val start = SystemClock.elapsedRealtime()
@@ -88,8 +91,8 @@ class VehicleReplayTest {
                 state.value = GuidanceUiState(active = true, destinationLabel = destination.label)
             }
             compose.waitForIdle()
-            val base = SystemClock.elapsedRealtimeNanos() - 12_000_000_000L
-            val utc = System.currentTimeMillis() - 12_000L
+            val base = SystemClock.elapsedRealtime()
+            val utc = System.currentTimeMillis()
             var count = 0
             var matches = 0
             loop@ for ((a, b) in preview.geometry.zipWithNext()) {
@@ -97,7 +100,9 @@ class VehicleReplayTest {
                 val dx = b.longitude - a.longitude
                 val n = ceil(hypot(dx, dy) * 111_320 / 8).toInt().coerceAtLeast(1)
                 for (index in 0 until n) {
-                    val timestamp = base + count * 1_000_000_000L
+                    val due = base + count * 1_000L
+                    Thread.sleep((due - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                    val timestamp = SystemClock.elapsedRealtimeNanos()
                     val fix = NavigationFix(
                         a.latitude + dy * index / n, a.longitude + dx * index / n,
                         4f, utc + count * 1_000L, timestamp, speedMetersPerSecond = 8f,
@@ -115,8 +120,9 @@ class VehicleReplayTest {
             compose.onNodeWithTag("guidance-recenter").performClick()
             compose.onNodeWithTag("guidance-arrival").assertIsDisplayed()
             compose.onNodeWithTag("guidance-progress-bar").assertIsDisplayed()
-            // Allow the native renderer to finish the camera animation.
-            Thread.sleep(2500)
+            waitForStreets(origin)
+            // The SDK reports camera position before the last map tiles arrive.
+            Thread.sleep(5000)
             val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
             File(app.cacheDir, "vehicle-replay.png").outputStream().use { out ->
                 assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out))
@@ -137,5 +143,23 @@ class VehicleReplayTest {
                 engine.cancelRoute()
             }
         }
+    }
+
+    private fun waitForStreets(origin: RoutePoint) {
+        var scale = 0
+        var centered = false
+        val until = SystemClock.elapsedRealtime() + 60_000L
+        do {
+            instrumentation.runOnMainSync {
+                engine.liveView()?.let { frame ->
+                    scale = frame.drawScale
+                    centered = hypot(frame.center.latitude - origin.latitude, frame.center.longitude - origin.longitude) < 0.02
+                }
+            }
+            if (centered && scale >= 14) break
+            Thread.sleep(250)
+        } while (SystemClock.elapsedRealtime() < until)
+        android.util.Log.i("VehicleReplay", "streetScale=$scale centered=$centered")
+        assertTrue("expected a street-level view around the route, scale=$scale", centered && scale >= 14)
     }
 }

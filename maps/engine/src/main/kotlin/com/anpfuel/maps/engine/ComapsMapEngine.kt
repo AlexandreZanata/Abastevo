@@ -121,6 +121,7 @@ class ComapsMapEngine(
     private var lastProgress: NavigationProgress? = null
     private var receivedGuidanceFix = false
     private var recenterAfterFirstFix = false
+    private val driveCamera = DriveCamera()
     private var guidanceSurfaceSize: IntSize? = null
 
     @Synchronized
@@ -195,7 +196,10 @@ class ComapsMapEngine(
             stationFrame?.let(::applyStationFrame)
         }).also { view ->
             view.setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) cameraKeeper.release()
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    cameraKeeper.release()
+                    if (guiding) driveCamera.manual()
+                }
                 surfaceTouchObserver?.let { observer -> event.toSurfaceTouch()?.let(observer) }
                 false
             }
@@ -576,6 +580,7 @@ class ComapsMapEngine(
             reroute.reset()
             lastProgress = null
             receivedGuidanceFix = false
+            driveCamera.clear()
             recenterAfterFirstFix = false
             true
         } catch (_: Exception) {
@@ -615,6 +620,11 @@ class ComapsMapEngine(
                 fix.speedMetersPerSecond,
                 heading,
             )
+            val snapped = match?.takeIf { it.snapped && !it.offRoute }
+            val frame = if (snapped == null) MapCamera(fix.latitude, fix.longitude, 16)
+                        else MapCamera(snapped.cameraLatitude, snapped.cameraLongitude, snapped.zoom)
+            val align = driveCamera.update(frame, runCatching { Framework.nativeGetDrawScale() }.getOrDefault(0))
+            if (align) alignGuidanceCamera()
             receivedGuidanceFix = true
             if (recenterAfterFirstFix) {
                 recenterAfterFirstFix = false
@@ -695,9 +705,14 @@ class ComapsMapEngine(
     override fun controlGuidanceCamera(action: GuidanceCameraAction) {
         cameraEpoch++
         if (!guiding || !renderingReady) return
+        if (action != GuidanceCameraAction.RECENTER) driveCamera.manual()
         when (action) {
             GuidanceCameraAction.RECENTER -> {
-                if (receivedGuidanceFix) resumeGuidanceFollow() else recenterAfterFirstFix = true
+                driveCamera.recenter()
+                if (receivedGuidanceFix) {
+                    resumeGuidanceFollow()
+                    alignGuidanceCamera()
+                } else recenterAfterFirstFix = true
             }
             GuidanceCameraAction.ORIENTATION -> if (receivedGuidanceFix) {
                 val mode = LocationState.getMode()
@@ -711,6 +726,14 @@ class ComapsMapEngine(
             GuidanceCameraAction.ZOOM_IN -> app.organicmaps.sdk.Map.zoomIn()
             GuidanceCameraAction.ZOOM_OUT -> app.organicmaps.sdk.Map.zoomOut()
         }
+    }
+
+    private fun alignGuidanceCamera() {
+        // Use a non-animated street view to end an in-flight route overview.
+        // Keep the browse camera and search viewport separate from guidance.
+        val frame = driveCamera.latest ?: return
+        cameraEpoch++
+        Framework.nativeZoomToPoint(frame.latitude, frame.longitude, frame.zoom, false)
     }
 
     private fun resumeGuidanceFollow() {
@@ -759,6 +782,7 @@ class ComapsMapEngine(
         reroute.reset()
         lastProgress = null
         receivedGuidanceFix = false
+        driveCamera.clear()
         recenterAfterFirstFix = false
         if (!initialized) return
         if (Looper.myLooper() == Looper.getMainLooper()) {
