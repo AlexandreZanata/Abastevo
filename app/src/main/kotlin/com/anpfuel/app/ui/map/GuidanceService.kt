@@ -68,6 +68,11 @@ class GuidanceService : Service() {
                 stopSelf()
                 return
             }
+            if (!isChannelVisible()) {
+                stopGuidance("notification-blocked")
+                stopSelf()
+                return
+            }
             if (SystemClock.elapsedRealtimeNanos() - lastFixNanos > NavigationFixPolicy.MAX_AGE_NANOS) {
                 signalLost()
             }
@@ -108,7 +113,13 @@ class GuidanceService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                if (run != null) return START_NOT_STICKY
                 val owner = currentOwner()
+                if (!guidanceOwnerReady(intent.getStringExtra("owner"), owner)) {
+                    GuidanceServiceState.update { GuidanceUiState(error = "start-refused") }
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 val request = intent.toRouteRequest() ?: run {
                     GuidanceServiceState.update { it.copy(active = false, starting = false, error = "invalid") }
                     stopSelf()
@@ -128,7 +139,7 @@ class GuidanceService : Service() {
         return try {
             sessions.load()?.accountId ?: "anonymous"
         } catch (_: Exception) {
-            "anonymous"
+            ""
         }
     }
 
@@ -246,6 +257,11 @@ class GuidanceService : Service() {
             } catch (_: Exception) {
             }
         }
+        if (!next.checkOwner()) {
+            stopGuidance("owner-changed")
+            stopSelf()
+            return
+        }
         if (!recovery.save(owner, request)) {
             stopGuidance("storage-failed")
             GuidanceServiceState.update { it.copy(active = false, starting = false, error = "storage-failed") }
@@ -263,16 +279,10 @@ class GuidanceService : Service() {
         }
     }
 
-    private fun isChannelVisible(): Boolean {
-        return try {
-            val manager = getSystemService(NotificationManager::class.java) ?: return true
-            if (Build.VERSION.SDK_INT < 26) return true
-            val channel = manager.getNotificationChannel(CHANNEL_ID)
-            channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
-        } catch (_: Exception) {
-            true
-        }
-    }
+    private fun isChannelVisible(): Boolean = runCatching {
+        val manager = getSystemService(NotificationManager::class.java) ?: return false
+        guidanceVisible(manager.areNotificationsEnabled(), manager.getNotificationChannel(CHANNEL_ID)?.importance)
+    }.getOrDefault(false)
 
     private fun startForegroundWithAction(request: NativeRouteRequest) {
         val manager = getSystemService(NotificationManager::class.java)
