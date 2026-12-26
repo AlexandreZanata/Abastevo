@@ -19,6 +19,7 @@ import java.net.URI
 enum class ApiEnvironment(val origin: String, private val localProof: Boolean = false) {
     PREVIEW("https://api.anpfuel.example.invalid"),
     STAGING("https://abastevo.com.br"),
+    LOCAL_TLS_PROOF("https://127.0.0.1:18443"),
     // Debug-build loopback proof only. Release network security forbids
     // cleartext, so an accidental release selection still fails closed.
     LOCAL_PROOF("http://127.0.0.1:18080", localProof = true);
@@ -33,6 +34,13 @@ enum class ApiEnvironment(val origin: String, private val localProof: Boolean = 
     }
 
     companion object {
+        internal fun forBuild(debug: Boolean, tlsProof: Boolean, mapProof: Boolean) = when {
+            !debug -> STAGING
+            tlsProof -> LOCAL_TLS_PROOF
+            mapProof -> LOCAL_PROOF
+            else -> STAGING
+        }
+
         fun requireValidOrigin(value: String): String = validateOrigin(value)
     }
 }

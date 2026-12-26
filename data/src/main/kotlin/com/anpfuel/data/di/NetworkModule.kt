@@ -38,11 +38,7 @@ object NetworkModule {
     @Singleton
     @Named("apiOrigin")
     fun provideApiEnvironment(): ApiEnvironment =
-        if (BuildConfig.DEBUG && BuildConfig.MAP_API_LOCAL_PROOF) {
-            ApiEnvironment.LOCAL_PROOF
-        } else {
-            ApiEnvironment.STAGING
-        }
+        ApiEnvironment.forBuild(BuildConfig.DEBUG, BuildConfig.API_LOCAL_TLS_PROOF, BuildConfig.MAP_API_LOCAL_PROOF)
 
     @Provides
     @Singleton

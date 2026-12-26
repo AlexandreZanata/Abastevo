@@ -19,6 +19,7 @@ android {
         // Debug-only loopback proof origin switch. Release builds and
         // default debug builds keep the explicit staging origin.
         buildConfigField("boolean", "MAP_API_LOCAL_PROOF", providers.gradleProperty("mapApiLocalProof").orElse("false").get().toBooleanStrict().toString())
+        buildConfigField("boolean", "API_LOCAL_TLS_PROOF", providers.gradleProperty("apiLocalTlsProof").orElse("false").get().toBooleanStrict().toString())
         // Map distribution origin/keys are build-time operational config;
         // empty means "not configured" (UI shows the pending state, never a
         // fake download). Keys are public verification keys only. The region

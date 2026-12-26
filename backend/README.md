@@ -65,6 +65,13 @@ ANPFUEL_ENV=development ANPFUEL_HTTP_ADDR=127.0.0.1:18080 \
 ANPFUEL_CANONICAL_HOST=127.0.0.1:18080 ANPFUEL_FORUM_ENABLED=true go run ./cmd/api
 ```
 
+For offline Android UI instrumentation, compile both debug APKs with
+`-PapiLocalTlsProof=true` and run them in an isolated emulator. This selects
+`https://127.0.0.1:18443` for the shared API origin, including clients which
+require HTTPS at startup. No listener is needed to exercise local screens.
+It takes precedence over the HTTP map probe in debug only. Certificate checks
+are unchanged. Default builds and release builds retain the configured origin.
+
 Images: `docker build -f infra/docker/Dockerfile --target <api|worker|migrate|station-load> .`
 from the repository root (static binaries on distroless, user 65532; the worker
 image also carries the Rust preparers).
