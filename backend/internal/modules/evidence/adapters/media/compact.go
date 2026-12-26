@@ -17,6 +17,21 @@ const (
 	HelpPictureSide, HelpPictureQuality = 2048, 20
 )
 
+// CompactPricePhoto is Compact for the sanitized copy of a price photo.
+func CompactPricePhoto(clean []byte) []byte {
+	return Compact(clean, PricePhotoSide, PricePhotoQuality)
+}
+
+// CompactDriverPhoto is Compact for the public photo of a driver.
+func CompactDriverPhoto(clean []byte) []byte {
+	return Compact(clean, DriverPhotoSide, DriverPhotoQuality)
+}
+
+// CompactHelpPicture is Compact for a picture of a help report.
+func CompactHelpPicture(clean []byte) []byte {
+	return Compact(clean, HelpPictureSide, HelpPictureQuality)
+}
+
 // Compact makes the stored copy of a photo smaller (B-BR-M08): the longest side
 // is at most side, and the picture is encoded once with quality. It reads a JPEG
 // that was already sanitized, never the bytes of a sender. It answers the photo
