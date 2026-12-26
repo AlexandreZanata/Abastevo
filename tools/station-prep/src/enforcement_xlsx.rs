@@ -1016,6 +1016,11 @@ mod tests {
         held(&[&data, &[renamed, action("36754752000195", "2")]]);
         // Rows that go on without a header.
         held(&[&data, &[action("36754752000195", "2")]]);
+        // A title above rows that the notes of a workbook never have.
+        held(&[
+            &data,
+            &[cells(&["Ações de 2027"]), action("36754752000195", "2")],
+        ]);
         // A part of the known table.
         held(&[&data, &[cells(&["UF", "Resultado"]), cells(&["SP", "x"])]]);
     }
