@@ -568,6 +568,14 @@ write(
       <h1>Changelog</h1>
       <p class="muted">Formato baseado em <a href="https://keepachangelog.com/pt-BR/1.1.0/">Keep a Changelog 1.1.0</a> e SemVer.</p>
       <div class="card">
+        <h2>[1.2.1] — 2026-12-26</h2>
+        <h3>Alterado</h3>
+        <ul>
+          <li>Um posto suspenso ou revogado (<code>status</code>) não aparece mais em <code>/v1/data/stations</code>, <code>/v1/data/stations/nearby</code> e nos rankings. As rotas do próprio posto continuam respondendo.</li>
+          <li><code>/v1/data/stations/changes</code> continua com todos os postos, também os suspensos e revogados. Um posto que volta a ser ativo aparece de novo na lista, no lugar do momento em que voltou, e mantém o seu <code>created_at</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
         <h2>[1.2.0] — 2026-12-22</h2>
         <h3>Adicionado</h3>
         <ul>

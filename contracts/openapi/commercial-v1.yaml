@@ -7,7 +7,7 @@
 openapi: 3.1.0
 info:
   title: Abastevo Data API
-  version: 1.2.0
+  version: 1.2.1
   summary: Managed infrastructure for Brazilian fuel station and official price data
   description: 'Programmatic access to normalized Brazilian fuel stations, current official
 
