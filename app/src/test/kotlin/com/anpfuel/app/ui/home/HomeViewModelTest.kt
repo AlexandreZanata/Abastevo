@@ -1413,6 +1413,21 @@ class HomeViewModelTest {
         assertEquals("-12.565,-55.7217", routeQuery())
     }
 
+    @Test fun `a running sync does not ask the server for the same position every few seconds`() = runTest(dispatcher) {
+        val pin = cheapestStationHome()
+        coEvery { pin.stored(STATION_CNPJ) } returns null
+        coEvery { pin(STATION_CNPJ) } returns null
+        val idle = getDataReadinessUseCase()
+        val running = idle.copy(readiness = DataReadinessState.SYNCING)
+        coEvery { getDataReadinessUseCase.invoke() } returnsMany listOf(running, running, running, running, idle)
+        viewModel = homeViewModel(FakeEngagement().store, pin)
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+
+        // At once, and again when the sync ends: its week may bring another station.
+        coVerify(exactly = 2) { pin(STATION_CNPJ) }
+    }
+
     @Test fun `a station without a position keeps the address`() = runTest(dispatcher) {
         val pin = cheapestStationHome()
         coEvery { pin.stored(STATION_CNPJ) } returns null

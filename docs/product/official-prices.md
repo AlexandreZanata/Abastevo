@@ -214,6 +214,9 @@ weeks on the phone stay as they are.
   the averages. The averages and the stations each show the newest week that has
   them, with its dates: when the newest averages have no stations yet, the list
   keeps the last stations and says so. An older week that the driver chose stays.
+  A chosen week that has only its stations opens the home screen too, with the
+  last averages. When the driver left the prices by station out, a week that has
+  only them brings nothing, so it does not replace the week chosen before.
   The first week of a new installation has averages, because the first screen
   shows them.
 - **B-BR-APP-SURVEY-05.** The last good week stays on the screen with its dates,

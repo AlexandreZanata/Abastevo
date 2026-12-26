@@ -35,6 +35,11 @@ class SelectWeekAndSyncUseCase(
         /** The newest files, when they are not all of this week. Only for the automatic update. */
         files: List<PriceTable>? = null,
     ): SelectWeekAndSyncResult {
+        // B-BR-APP-SURVEY-04: a week that brings nothing to the phone does not replace the choice of the driver.
+        if (files == null && catalogEntry.summaryUrl == null && !syncPriceTablesUseCase.mayHaveStations(catalogEntry.surveyWeek)) {
+            return SelectWeekAndSyncResult.Failed(AppError.StationDetailNotSynced)
+        }
+
         return try {
             selectSurveyWeekUseCase(
                 surveyWeek = catalogEntry.surveyWeek,
