@@ -225,11 +225,12 @@ unsafe combinations; staging and production require an explicit DSN.
   (all or nothing; unset disables upload issuance; HTTPS when enterprise is on),
   `ANPFUEL_R2_INTERNAL_ENDPOINT` (optional: `http://<service>[:port]` in the same
   namespace, or https; API and worker connect there while URLs stay signed for
-  the public endpoint; `cmd/ops` keeps using the public one),
+  the public endpoint; of `cmd/ops` only `storage copy` does too),
   `ANPFUEL_STORAGE_{ENDPOINT,BUCKET,REGION,ACCESS_KEY_ID,SECRET_ACCESS_KEY}`
   (off while unset; an external S3-compatible service such as AWS S3. All five
   or a startup error. They replace the whole `ANPFUEL_R2_*` block, internal
-  endpoint included; same values for API and worker, on both servers),
+  endpoint included; same values for API and worker, on both servers; check, copy
+  and way back: [photo storage](../docs/operations/photo-storage.md)),
   `ANPFUEL_DEV_STORAGE_SERVICE`, `ANPFUEL_DEV_PHOTO_PREVIEW_UNTIL`,
   `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (stored photos waiting for deletion;
   default 0 = intake closed, 1–2000 = 2000, at most 3840; same value on every

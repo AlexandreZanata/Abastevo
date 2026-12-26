@@ -1,5 +1,7 @@
 # ADR-010: Private object storage and frozen validated evidence
 
+> [ADR-037](037-external-photo-storage.md) replaces the direct upload: clients send and read photos through the API.
+
 ## Context
 
 Photos can be large, private and hostile; a presigned upload URL can be reused before expiry.

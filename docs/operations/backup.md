@@ -236,6 +236,14 @@ them: the daily tar and the [follower](two-servers.md) leave out the storage
 prefixes `helpdesk/` and `helpdesk-q/`. After a restore or a change of the
 primary, a report keeps its text and its attachments answer "not found".
 
+### Photos in an external storage
+
+The copies take the files from the disk of the primary. If the files are ever
+[moved to an external service](photo-storage.md), no copy has the driver photos any
+more: the service protects against a broken disk, not against a deletion by mistake
+or a lost account. After a restore the photos are where they were, and one that was
+deleted since the backup answers "unavailable" until the person sends another.
+
 ### Before turning help reports on
 
 A release changes images, not manifests or scripts. The help reports ship off:

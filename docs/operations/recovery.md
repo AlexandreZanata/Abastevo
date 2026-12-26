@@ -67,7 +67,7 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
 | Public edge | [`infra/caddy/host`](edge-cache.md#host-edge); certificates and other sites are not in Git |
 | Namespace objects | [`infra/k8s/staging`](../../infra/k8s/staging/README.md), rendered with the release manifest as `STAGING_RELEASE_STATE`; Secrets and the ConfigMaps `abastevo-regions` and `abastevo-backup-key` ([key](backup.md#install-the-key)) are not in Git |
 | Agent, host check and timers | [`infra/deploy/agent`](../../infra/deploy/agent/README.md#install-and-rbac) and [`infra/deploy/registry`](../../infra/deploy/registry/README.md) |
-| Database and private media | [backup.md](backup.md#restore-a-copy), opened by the owner |
+| Database and private media | [backup.md](backup.md#restore-a-copy), opened by the owner. With an [external storage](photo-storage.md) in use, the media are there and the new host needs only the Secret `abastevo-object-storage` |
 
 ## Guarantees and limits
 

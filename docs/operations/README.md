@@ -46,6 +46,7 @@
 | Topic | Runbook |
 |-------|---------|
 | Backups | [backup.md](backup.md) |
+| Photo storage: move it to an external service and back (off) | [photo-storage.md](photo-storage.md) |
 | Restore and recovery | [recovery.md](recovery.md) |
 | Monitoring, host check and outside check | [monitoring.md](monitoring.md) |
 | Cloudflare: DNS, cache rules, TLS settings as adopted | [cloudflare.md](cloudflare.md) |
