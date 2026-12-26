@@ -726,6 +726,18 @@ def agenda(origin, dsn, key):
         tab(owner, "Rascunhos")
         expect(owner.locator("#agenda-drafts > li")).to_have_count(1)
         viewports(owner, "agenda-drafts")
+        # The search leaves a text that is being written, and a draft opens the desk again.
+        owner.get_by_role("button", name="Escrever post").click()
+        owner.locator("#portal-query").fill("Rascunhos sem data")
+        owner.keyboard.press("Enter")
+        expect(owner.locator("#agenda-drafts-title")).to_be_visible()
+        expect(desk).to_be_hidden()
+        # By the keyboard: the page still scrolls to what the search opened.
+        owner.get_by_role("button", name="Continuar: Como uma frota").press("Enter")
+        expect(desk.get_by_label("Título", exact=True)).to_be_visible()
+        expect(desk.get_by_label("Título", exact=True)).to_have_value("Como uma frota controla o gasto com diesel")
+        owner.get_by_role("button", name="Voltar para a agenda").click()
+        expect(desk).to_be_hidden()
         tab(owner, "Agendados")
         days.locator(".agenda-post", has_text="Relatório:").get_by_role("button", name="Publicar agora").click()
         expect(status).to_contain_text("já está no app")

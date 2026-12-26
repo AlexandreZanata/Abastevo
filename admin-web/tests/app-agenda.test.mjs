@@ -1,7 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
+import { compileApp, jsonResponse, openings, settle } from './support/fake-dom.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const POST = '00000000-0000-4000-8000-000000000001';
@@ -249,6 +249,19 @@ test('every draft without a date is listed, also behind a page of scheduled ones
   }, { waiting: [entry()] });
   assert.match(page.text('drafts'), /Rascunho antigo/);
   assert.equal(page.text('drafts-status'), '');
+});
+
+test('the desk opens its tab again when the search left it open behind another one', async () => {
+  const page = await open(undefined, { waiting: [entry()] });
+  const opened = openings(page.byId('agenda-write'));
+  for (const press of [() => page.byId('agenda-new').click(), () => line(page, 'Editar ou mudar a data').click()]) {
+    for (const time of ['first', 'second']) {
+      const before = opened();
+      press();
+      await settle();
+      assert.ok(opened() > before, time);
+    }
+  }
 });
 
 test('a text that arrives late never replaces what the person started to write', async () => {

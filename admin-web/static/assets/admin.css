@@ -855,9 +855,9 @@
   font-weight: 600;
 }
 
-/* Writing takes the whole page; the list comes back after it. */
-#view-agenda:has(> #agenda-write:not([hidden])) > :not(.agenda-heading, #agenda-write),
-#view-agenda:has(> #agenda-write:not([hidden])) #agenda-new {
+/* Writing takes the whole page of its tab; the list comes back after it. */
+#view-agenda:has(> #agenda-write:not([hidden], [data-off])) > :not(.agenda-heading, #agenda-write),
+#view-agenda:has(> #agenda-write:not([hidden], [data-off])) #agenda-new {
   display: none !important;
 }
 
