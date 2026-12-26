@@ -1,0 +1,5 @@
+<resources>
+    <string name="map_pins_edition">給油所マップ · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_offline">オフライン給油所マップ · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_unavailable">この州の給油所マップは利用できません。</string>
+</resources>

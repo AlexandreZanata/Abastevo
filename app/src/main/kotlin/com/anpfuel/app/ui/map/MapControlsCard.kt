@@ -78,6 +78,8 @@ internal fun MapControlsCard(
     periodContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     assistantAction: (@Composable () -> Unit)? = null,
+    pinDate: java.time.LocalDate? = null,
+    pinFailure: Boolean = false,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -159,10 +161,19 @@ internal fun MapControlsCard(
                 Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(20.dp))
             }
         }
+        val snapshotLabel = when {
+            pinFailure -> stringResource(R.string.map_pins_unavailable)
+            pinDate != null -> stringResource(
+                if (offlineCached) R.string.map_pins_offline else R.string.map_pins_edition,
+                pinDate.toString(),
+            )
+            offlineCached -> stringResource(R.string.server_station_cached)
+            else -> null
+        }
         val statusText = when {
             ui.error != null -> stringResource(R.string.map_unavailable)
             expanded -> null
-            offlineCached -> stringResource(R.string.server_station_cached)
+            snapshotLabel != null && (offlineCached || pinFailure) -> snapshotLabel
             ui.noPackage -> stringResource(R.string.map_no_package)
             cityLocationUnknown -> stringResource(R.string.map_location_unknown)
             else -> null
@@ -238,9 +249,9 @@ internal fun MapControlsCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (offlineCached) {
+                            if (snapshotLabel != null) {
                                 Text(
-                                    stringResource(R.string.server_station_cached),
+                                    snapshotLabel,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.testTag("map-offline-cache-banner"),
                                 )

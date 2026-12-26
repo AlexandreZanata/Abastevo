@@ -199,3 +199,22 @@ func TestAssembleStaticOverlayPrecompressesEveryUFFile(t *testing.T) {
 		t.Fatal("precompressed file is not deterministic")
 	}
 }
+
+func TestStaticMobilePinsExcludeUnlocatedAndNonDirectoryRows(t *testing.T) {
+	rows := overlayRows()
+	for _, quality := range []string{"unknown", "city-centroid", "address-point"} {
+		rows = append(rows, staticOverlayRow{UF: "PR", Assertion: StaticOverlayAssertion{
+			ID: quality, StationID: "11111111-1111-4111-8111-111111111111", Source: "DIRECTORY", Kind: "FUEL_STATION",
+			Name: "Test", LatitudeDeg: "-25", LongitudeDeg: "-49", Quality: quality,
+		}})
+	}
+	files, manifest, _, err := assembleStaticOverlay("g", "id", "rev", time.Unix(0, 0), rows, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := files["PR.pins"]
+	if bytes.Count(body, []byte("\n")) != 2 || !bytes.Contains(body, []byte("address-point")) ||
+		manifest.Files["PR.pins"].Assertions != 1 || manifest.Files["SP.pins"].Bytes != 0 {
+		t.Fatal("expected only the address point")
+	}
+}

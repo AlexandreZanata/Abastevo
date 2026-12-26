@@ -18,7 +18,11 @@ import com.anpfuel.domain.discovery.NearbyServerStation
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.ServerStationPage
 import com.anpfuel.domain.discovery.StationLocationQuality
+import com.anpfuel.domain.map.StationPinPage
+import com.anpfuel.domain.map.StationPinQuery
+import com.anpfuel.domain.map.StationPinSource
 import com.anpfuel.domain.repository.ServerStationGateway
+import java.time.LocalDate
 import com.anpfuel.maps.engine.MapEngine
 import com.anpfuel.maps.engine.MapOverlayMarker
 import com.anpfuel.maps.engine.MapOverlaySelection
@@ -159,6 +163,46 @@ class MapDiscoveryViewModelTest {
 
     @AfterEach fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test fun `static city search and viewport never call the station API and survive filtering offline`() = runTest {
+        val gateway = FakeGateway()
+        val engine = FakeEngine()
+        val pin = station("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name = "Test", municipalityCode = "4113700")
+        val date = LocalDate.parse("2026-12-01")
+        var fail = false
+        val source = object : StationPinSource {
+            override val enabled = true
+            override suspend fun load(query: StationPinQuery): StationPinPage {
+                check(!fail)
+                return StationPinPage(query.select(listOf(pin)), date, cached = true)
+            }
+        }
+        val vm = MapDiscoveryViewModel(
+            gateway, ChargingMarkersSource { emptyList() }, engine, null, null, pinSource = source,
+        )
+        vm.onSelectCity("4113700", "Test")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, engine.markers.size)
+        vm.onViewport(-25.42, -49.27)
+        vm.onSearch("4113700", "Test")
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onServiceFilter(showFuel = true, showCharging = false)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(date, vm.ui.value.pinDate)
+        assertTrue(vm.ui.value.offlineCached)
+        assertEquals(pin.stationId, vm.ui.value.searchResults?.items?.single()?.uuid)
+        assertNull(vm.ui.value.selectedUuid)
+        vm.onSelection(pin.stationId)
+        assertEquals(pin.stationId, vm.ui.value.selectedUuid)
+        fail = true
+        vm.onSelectCity("3550308", "São Paulo")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertNull(vm.ui.value.selectedUuid)
+        assertNull(vm.ui.value.pinDate)
+        assertTrue(engine.markers.isEmpty())
+        assertTrue(vm.ui.value.pinFailure)
+        assertEquals(0, gateway.calls)
     }
 
     @Test fun `viewport queries are bounded and debounced with stale discard`() = runTest {

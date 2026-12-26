@@ -26,6 +26,7 @@ android {
         // is an optional default: the app resolves the opened city's region
         // at runtime.
         buildConfigField("String", "MAP_DIST_BASE_URL", "\"${providers.gradleProperty("mapDistBaseUrl").orElse("").get()}\"")
+        buildConfigField("boolean", "MAP_STATIC_OVERLAY_ENABLED", providers.gradleProperty("mapStaticOverlayEnabled").orElse("false").get().toBooleanStrict().toString())
         buildConfigField("String", "MAP_DIST_REGION", "\"${providers.gradleProperty("mapDistRegion").orElse("").get()}\"")
         buildConfigField("String", "MAP_DIST_KEYS", "\"${providers.gradleProperty("mapDistKeys").orElse("").get()}\"")
         minSdk = libs.versions.minSdk.get().toInt()

@@ -1,0 +1,5 @@
+<resources>
+    <string name="map_pins_edition">Mapa de estaciones · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_offline">Mapa de estaciones sin conexión · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_unavailable">Mapa de estaciones no disponible para este estado.</string>
+</resources>

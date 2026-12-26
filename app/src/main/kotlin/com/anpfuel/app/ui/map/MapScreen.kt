@@ -542,6 +542,8 @@ fun MapScreen(
                     municipalityName = discUi?.municipalityName,
                     cityLocationUnknown = discUi?.cityLocationUnknown == true,
                     offlineCached = discUi?.offlineCached == true || searchResults?.offlineCached == true,
+                    pinDate = searchResults?.pinDate ?: discUi?.pinDate,
+                    pinFailure = discUi?.pinFailure == true,
                     onOpenCity = { onOpenCity?.invoke() ?: run { showFilters = true } },
                     onSelectSource = viewModel::selectSource,
                     searchQuery = searchText,
