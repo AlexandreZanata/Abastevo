@@ -11829,3 +11829,5 @@ AV-011799	add	business-web	renderer	build	business-web/scripts/build.mjs
 AV-011800	add	business-web	renderer	googleEntry	business-web/src/companygoogle.ts
 AV-011801	add	business-web	renderer	finish	business-web/src/googleidentity.ts
 AV-011802	add	business-web	renderer	script	business-web/src/googleidentity.ts
+AV-011803	add	android	compose	AccountArchiveCard	app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt
+AV-011804	add	ios	swiftui	AccountArchivePanel	iosApp/Sources/AnpFuelShell/AccountExportViews.swift

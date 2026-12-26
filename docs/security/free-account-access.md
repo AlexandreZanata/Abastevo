@@ -370,6 +370,28 @@ The signed contributor export of BUC-007
   meanwhile, the answer ends shorter than its declared length, so it is never
   taken for a complete document.
 
+### B-BR-EXP-12 / BUC-A04 · Request and save from the account page
+
+The signed-in client checks the latest status without an export ID. A valid
+status or the specific `account.export-not-found` reply confirms availability.
+An absent route, a plain 404 or an unknown reply must never reveal a request
+button. The request is explicit. A pending request can be checked again.
+Failure or expiry permits a new request. A session denial requires a fresh
+account session. Do not retry a write automatically.
+
+Keep each operation, including the system file picker, bound to the account,
+session family and API origin that opened the section. A changed session
+invalidates the result. Check the expected length, 32 MiB limit and SHA-256
+from the ready status against the response headers and actual bytes before
+offering the document. No application cache, notification, analytics or logs
+may contain its contents. The user chooses a destination and controls the
+resulting copy. A saved document may outlive the online copy.
+
+The public site has no signed personal account area. Keep this flow in the
+native apps. The public site should direct owners to their account there when
+the service launches. Do not introduce bearer links, a public file lookup or
+a second sign-in flow on the landing site.
+
 ## Native iOS account data export
 
 The account export uses the active owner, session family and API origin. It gathers the available owner-scoped cloud, subscription, ledger, community, station, privacy and other private projections in one shareable JSON document. Each paginated route uses its server cursor. When a route is unavailable, incomplete or bounded before the end of the data, the export names that section and explains the limit. Fields are allowlisted and authentication credentials, proof material and precise capture data are excluded. The existing local JSON export remains available. The native share interface only receives data after the user requests the export.

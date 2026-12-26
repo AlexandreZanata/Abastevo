@@ -2,6 +2,7 @@ package com.anpfuel.data.di
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.anpfuel.application.usecase.privacy.AccountArchive
 import com.anpfuel.application.portable.AuthAccountApi
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthKeyStore
@@ -14,6 +15,7 @@ import com.anpfuel.application.usecase.notification.PriceRadars
 import com.anpfuel.data.enterprise.EnterpriseFencedSessionStore
 import com.anpfuel.data.enterprise.EnterpriseRevokingAccountApi
 import com.anpfuel.data.enterprise.EnterpriseVaultErasure
+import com.anpfuel.data.local.auth.AccountArchiveHttp
 import com.anpfuel.data.local.auth.AccountHttpApi
 import com.anpfuel.data.local.auth.AndroidKeystoreKeys
 import com.anpfuel.data.local.auth.KeystoreAccountKey
@@ -108,6 +110,16 @@ object AuthModule {
         val client = OkHttpClientFactory.createForPrivateApi()
         return EnterpriseRevokingAccountApi(AccountHttpApi(client, environment.origin), sessions, environment.origin, erasure)
     }
+
+    @Provides
+    @Singleton
+    fun provideAccountArchive(
+        @Named("apiOrigin") environment: ApiEnvironment,
+        auth: AuthFlow,
+    ): AccountArchive = AccountArchive(
+        AccountArchiveHttp(OkHttpClientFactory.createForPrivateApi(transferSeconds = 120), environment.origin),
+        auth::currentSession,
+    )
 
     @Provides
     @Singleton

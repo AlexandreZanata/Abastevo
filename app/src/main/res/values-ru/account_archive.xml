@@ -1,0 +1,16 @@
+<resources>
+    <string name="account_archive_title">Экспорт моих данных</string>
+    <string name="account_archive_request">Запросить копию</string>
+    <string name="account_archive_hint">Получите личный JSON-файл своей учётной записи. Храните его в безопасном месте.</string>
+    <string name="account_archive_pending">Копия готовится. Проверьте статус чуть позже.</string>
+    <string name="account_archive_ready">Копия готова. Она доступна 24 часа с момента создания. Выберите безопасное место.</string>
+    <string name="account_archive_failed">Создать копию не удалось. Можно запросить новую.</string>
+    <string name="account_archive_expired">Срок действия копии истёк. Запросите новую.</string>
+    <string name="account_archive_limit">Достигнут лимит. Проверьте позже.</string>
+    <string name="account_archive_error">Не удалось завершить экспорт. Перед повторной попыткой проверьте статус.</string>
+    <string name="account_archive_sign_in">Сеанс изменился. Откройте страницу аккаунта или войдите снова.</string>
+    <string name="account_archive_saved">Копия сохранена.</string>
+    <string name="account_archive_check">Проверить статус</string>
+    <string name="account_archive_save">Сохранить JSON-файл</string>
+    <string name="account_archive_loading">Подождите…</string>
+</resources>

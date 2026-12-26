@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWork
 import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWorkGateway
 import com.anpfuel.application.port.NetworkConnectivityGateway
+import com.anpfuel.application.usecase.privacy.AccountArchive
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.GoogleSignInGateway
@@ -136,6 +137,7 @@ class AuthViewModel @Inject constructor(
     private val deviceWork: EnterpriseDeviceWorkGateway? = null,
     private val network: NetworkConnectivityGateway? = null,
     private val coins: CoinsAccount? = null,
+    internal val accountArchive: dagger.Lazy<AccountArchive>? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())

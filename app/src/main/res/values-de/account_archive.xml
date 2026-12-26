@@ -1,0 +1,16 @@
+<resources>
+    <string name="account_archive_title">Meine Daten exportieren</string>
+    <string name="account_archive_request">Kopie anfordern</string>
+    <string name="account_archive_hint">Fordere eine private JSON-Datei deines Kontos an. Speichere sie an einem sicheren Ort.</string>
+    <string name="account_archive_pending">Deine Kopie wird erstellt. Prüfe den Status gleich noch einmal.</string>
+    <string name="account_archive_ready">Deine Kopie ist bereit. Sie läuft 24 Stunden nach der Erstellung ab. Wähle einen sicheren Speicherort.</string>
+    <string name="account_archive_failed">Deine Kopie konnte nicht erstellt werden. Du kannst eine neue anfordern.</string>
+    <string name="account_archive_expired">Diese Kopie ist abgelaufen. Fordere eine neue an.</string>
+    <string name="account_archive_limit">Limit erreicht. Versuche es später erneut.</string>
+    <string name="account_archive_error">Export fehlgeschlagen. Prüfe den Status vor einem erneuten Versuch.</string>
+    <string name="account_archive_sign_in">Deine Sitzung hat sich geändert. Öffne dein Konto oder melde dich erneut an.</string>
+    <string name="account_archive_saved">Deine Kopie wurde gespeichert.</string>
+    <string name="account_archive_check">Status prüfen</string>
+    <string name="account_archive_save">JSON-Datei speichern</string>
+    <string name="account_archive_loading">Bitte warten…</string>
+</resources>
