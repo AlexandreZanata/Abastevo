@@ -268,3 +268,30 @@ func TestAStationFollowsTheNewestOfItsLines(t *testing.T) {
 		}
 	}
 }
+
+// Only the preparer reads the dates. When no line has a known one, the edition is
+// refused like any other, and the next one enters.
+func TestAnEditionWithoutOneUsefulLineGivesWay(t *testing.T) {
+	days := newRefreshDays(t)
+	days.today = anpFile(";", nil)
+	if err := days.run(); err != nil {
+		t.Fatal(err)
+	}
+	for _, column := range []string{"DATAPUBLICACAO", "DATAVINCULACAO"} {
+		days.today = anpFile(";", func(_ int, station map[string]string) { station[column] += " 00:00:00" })
+		if err := days.run(); err == nil || days.said("anp-registry") != "held quarantine-share" {
+			t.Errorf("%s: %v, %s", column, err, days.said("anp-registry"))
+		}
+		days.today = anpFile(";", func(i int, station map[string]string) {
+			if i == 9 {
+				station["RAZAOSOCIAL"] = "POSTO DEPOIS DE " + column
+			}
+		})
+		if err := days.run(); err != nil {
+			t.Errorf("the edition after %s: %v", column, err)
+		}
+		if name, _ := days.station(9); name != "POSTO DEPOIS DE "+column {
+			t.Errorf("the edition after %s left %s", column, name)
+		}
+	}
+}
