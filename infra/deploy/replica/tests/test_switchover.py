@@ -21,6 +21,21 @@ if [[ $cmd == *'abastevo-replica '* ]]; then
             else
                 echo '{"role":"standby","streaming":true,"replayed":"1/AC"}'
             fi ;;
+        identity)
+            if [[ $FAULT == no_identity ]]; then exit 2; fi
+            if [[ $host == "$ORIGINAL" ]]; then
+                if [[ $FAULT == sender ]]; then
+                    echo '{"system_id":"7410000000000000001","server":"old","peer":"new","receiver":null,"senders":["other"]}'
+                    exit 0
+                fi
+                echo '{"system_id":"7410000000000000001","server":"old","peer":"new","receiver":null,"senders":["new"]}'
+            else
+                id=7410000000000000001 peer=old receiver=new
+                if [[ $FAULT == cluster ]]; then id=7410000000000000002; fi
+                if [[ $FAULT == peer ]]; then peer=other; fi
+                if [[ $FAULT == slot ]]; then receiver=other; fi
+                echo "{\"system_id\":\"$id\",\"server\":\"new\",\"peer\":\"$peer\",\"receiver\":\"$receiver\",\"senders\":[]}"
+            fi ;;
         settings)
             if [[ $FAULT == missing ]]; then exit 7; fi
             if [[ $FAULT == different ]]; then echo "test $host"; else echo "test 1"; fi ;;
@@ -70,6 +85,14 @@ class ChangePrimary(unittest.TestCase):
             trace = self.run_case(fault=fault)
             self.assertNotIn(" hold", trace)
             self.assertNotIn(" promote", trace)
+
+    def test_pair_identity_is_required_before_copying_or_holding_writes(self):
+        for fault in ("cluster", "peer", "slot", "sender", "no_identity"):
+            with self.subTest(fault=fault):
+                trace = self.run_case(fault=fault)
+                self.assertNotIn(" media", trace)
+                self.assertNotIn(" hold", trace)
+                self.assertNotIn(" promote", trace)
 
     def test_before_promotion_returns_to_original(self):
         trace = self.run_case(fault="copy")

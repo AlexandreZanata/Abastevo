@@ -119,6 +119,12 @@ copies the present one.
 Use two distinct SSH names. The only third argument is `--check`. This
 preflight never copies media, holds writes or changes roles. It must receive
 both settings inventories and both release images before allowing the change.
+Install the matching `replica.sh` on both hosts first. Its read-only
+`identity` command requires access to PostgreSQL control information. Both
+system identifiers must match. Each server must name the other as its peer,
+and the standby must receive on its own physical slot with a corresponding
+streaming sender on the primary. Missing evidence stops the preflight
+before media transfer. Never infer a shared cluster from log positions alone.
 Rehearse the order and both failure paths with
 `python3 infra/deploy/replica/tests/test_switchover.py` (local fakes only).
 

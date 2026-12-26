@@ -56,6 +56,15 @@ new=$(replica "$NEW" status)
 [ "$(field .role <<<"$old")" = primary ] || fail "$OLD is not the primary"
 [ "$(field '.role + " " + (.streaming|tostring)' <<<"$new")" = "standby true" ] || fail "$NEW is not a live standby: $new"
 [ "$(field '[.copies[].behind_bytes] | max // 1e12 | . < 1048576' <<<"$old")" = true ] || fail "the standby is late: $old"
+old_identity=$(replica "$OLD" identity)
+new_identity=$(replica "$NEW" identity)
+jq -en --argjson old "$old_identity" --argjson new "$new_identity" '
+  ($old.system_id | test("^[0-9]+$")) and $old.system_id == $new.system_id and
+  ($old.server | test("^[a-z0-9_]+$")) and ($new.server | test("^[a-z0-9_]+$")) and
+  $old.server != $new.server and $old.peer == $new.server and $new.peer == $old.server and
+  $old.receiver == null and $new.receiver == $new.server and
+  ($old.senders | type == "array" and index($new.server) != null)
+' >/dev/null || fail "the databases are not a matching primary and streaming standby"
 # shellcheck disable=SC2016 # evaluated on the server
 image='k get "$API" -o json | jq -c "[.spec.template.spec.containers[].image]"'
 old_image=$(on "$OLD" "$image")
