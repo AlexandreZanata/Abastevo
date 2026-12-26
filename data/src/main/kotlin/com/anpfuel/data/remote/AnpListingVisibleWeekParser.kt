@@ -33,7 +33,7 @@ internal object AnpListingVisibleWeekParser {
         baseUrl: String = AnpEndpoints.LISTING_PAGE_URL,
     ): Int {
         val document = Jsoup.parse(html, baseUrl)
-        val bodyHtml = document.body()?.html() ?: return 0
+        val bodyHtml = document.body()?.let(AnpListingWeekHeaderParser::joinFormattedDates)?.html() ?: return 0
         val headers = WEEK_HEADER_PATTERN.findAll(bodyHtml).toList()
         if (headers.isEmpty()) {
             return 0
@@ -49,7 +49,7 @@ internal object AnpListingVisibleWeekParser {
         baseUrl: String = AnpEndpoints.LISTING_PAGE_URL,
     ): Set<SurveyWeek> {
         val document = Jsoup.parse(html, baseUrl)
-        val body = document.body() ?: return emptySet()
+        val body = document.body()?.let(AnpListingWeekHeaderParser::joinFormattedDates) ?: return emptySet()
         val weeks = linkedSetOf<SurveyWeek>()
 
         NodeTraversor.traverse(

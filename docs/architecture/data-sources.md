@@ -33,6 +33,14 @@ URL: the listing page is the index.
 
 ## Discovery strategy (for SyncJob)
 
+B-BR-ANP-DATE-01. Read the date range as displayed within a single week
+heading. Adjacent inline formatting may split a day into individual digits.
+Preserve block boundaries, both file roles and the seven-day limit.
+BUC-ANP-DATE-01. When the first and second digits of a day appear in separate
+bold spans, include the week once, with the correct start date. Dropping a
+link or separating the fragments into different paragraphs must not create
+a complete week.
+
 1. Fetch the ANP listing page HTML.
 2. Extract all `href` links matching `arquivos-lpc/{year}/(resumo_semanal|revendas)_lpc_*.xlsx`
    and group them under the `dd/mm/yyyy a dd/mm/yyyy` week headers.

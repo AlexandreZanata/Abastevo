@@ -20,7 +20,7 @@ internal object AnpListingWeekCatalogParser {
 
     fun parse(html: String, baseUrl: String): List<SurveyWeekCatalogEntry> {
         val document = Jsoup.parse(html, baseUrl)
-        val bodyHtml = document.body()?.html() ?: return emptyList()
+        val bodyHtml = document.body()?.let(AnpListingWeekHeaderParser::joinFormattedDates)?.html() ?: return emptyList()
         val headers = WEEK_HEADER_PATTERN.findAll(bodyHtml).toList()
         if (headers.isEmpty()) {
             return emptyList()
