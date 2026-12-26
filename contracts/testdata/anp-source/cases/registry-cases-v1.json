@@ -27,6 +27,9 @@
       "file": "registry-columns-more.csv"
     },
     {
+      "file": "registry-quotes-literal.csv"
+    },
+    {
       "file": "registry-column-missing.csv",
       "hold": "missing-column"
     },

@@ -257,6 +257,7 @@ def registry_cases():
     yield "registry-byte-order-mark.csv", b"\xef\xbb\xbf" + registry(), None
     yield "registry-names-other.csv", registry(header=[names.get(title, title) for title in REGISTRY]), None
     yield "registry-columns-more.csv", registry([[*row, "livre", ""] for row in REGISTERED], [*REGISTRY, "OBSERVAÇÃO", ""]), None
+    yield "registry-quotes-literal.csv", registry().replace(b"POSTO ALFA LTDA", b'"POSTO ALFA" LTDA'), None
     yield "registry-column-missing.csv", registry([row[:11] + row[12:] for row in REGISTERED], REGISTRY[:11] + REGISTRY[12:]), "missing-column"
     yield "registry-column-twice.csv", registry([[*row, "RECIFE"] for row in REGISTERED], [*REGISTRY, "CIDADE"]), "ambiguous-column"
     yield "registry-mixed-encoding.csv", registry() + registry(encoding="cp1252").split(b"\n", 1)[1], "unreadable-csv"

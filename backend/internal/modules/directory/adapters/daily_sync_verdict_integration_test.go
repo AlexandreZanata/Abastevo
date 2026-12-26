@@ -361,3 +361,42 @@ func TestACityAcceptedByHandBringsTheRestOfTheStation(t *testing.T) {
 		}
 	}
 }
+
+// A quote that is never closed joins two stations in one line, and a database takes
+// no zero byte. Such a line waits, and no other one does.
+func TestABadlyWrittenCellTouchesNoOtherStation(t *testing.T) {
+	days := newRefreshDays(t)
+	file := func(name string, streets map[int]string) string {
+		return anpFile(";", func(i int, station map[string]string) {
+			if i == 9 {
+				station["RAZAOSOCIAL"] = name
+			}
+			if i > 90 {
+				station["MUNICIPIO"] = "SAO PAULO"
+			}
+			if street := streets[i]; street != "" {
+				station["ENDERECO"] = street
+			}
+		})
+	}
+	days.today = file("POSTO 9", nil)
+	if err := days.run(); err != nil {
+		t.Fatal(err)
+	}
+	for name, streets := range map[string]map[int]string{
+		"POSTO DAS ASPAS": {90: `"RUA UM 90`, 91: `RUA UM 91"`},
+		"POSTO DO ZERO":   {90: "RUA\x00UM 90"},
+		"POSTO DA VILA":   {90: `"VILA" UM 90`},
+	} {
+		days.today = file(name, streets)
+		if err := days.run(); err != nil || days.said("anp-registry") != "ok" {
+			t.Errorf("%s: %v, %s", name, err, days.said("anp-registry"))
+		}
+		if other, _ := days.station(9); other != name {
+			t.Errorf("%s: another station still is %s", name, other)
+		}
+		if _, city := days.station(90); city != "3515004" {
+			t.Errorf("%s: the station went to the city of the next line, %s", name, city)
+		}
+	}
+}

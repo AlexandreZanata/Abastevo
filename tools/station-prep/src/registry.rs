@@ -350,6 +350,25 @@ fn parse_registry_profile(
             ));
             continue;
         }
+        // A quote that is never closed takes the next lines into its cell, and the
+        // cells after it are of another station. A name or an address may go over
+        // the end of its line, but it has not the separators of a whole one. A
+        // database takes no zero byte.
+        let separator = char::from(layout.separator);
+        if record.iter().any(|cell| {
+            cell.contains('\0')
+                || cell.contains(['\n', '\r']) && cell.matches(separator).count() + 1 >= width
+        }) {
+            counts.quarantined += 1;
+            quarantine.push(quarantine_row(
+                file,
+                logical_row,
+                reason::INVALID_FIELD,
+                "a cell with the line of another station or a zero byte".to_string(),
+                None,
+            ));
+            continue;
+        }
         let fields: Vec<String> = RAW_HEADER
             .iter()
             .map(|wanted| at(&record, wanted))

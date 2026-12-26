@@ -85,6 +85,27 @@ fn parse(rows: &[String]) -> station_prep::RegistryBatch {
     parse_registry("rows.csv", raw, &Limits::default(), &table).unwrap()
 }
 
+// The cells after a quote that is never closed are of another station, and a
+// database takes no zero byte. A literal quote in a cell is no reason.
+#[test]
+fn a_cell_that_joins_two_stations_is_set_aside() {
+    let city = "SÃO JOSÉ DOS CAMPOS";
+    let (a, b) = ("04218406000104", "11222333000181");
+    let joined = parse(&[
+        row(a, "01/03/2024", "\"RUA UM 1", "EMBU-GUAÇU"),
+        row(b, "01/03/2024", "RUA DOIS 2\"", city),
+    ]);
+    assert_eq!((joined.counts.accepted, joined.counts.quarantined), (0, 1));
+    let long = parse(&[row(a, "01/03/2024", "\"RUA UM; 1\r\nSALA 2\"", city)]);
+    assert_eq!(long.accepted[0].address_raw, "RUA UM; 1\r\nSALA 2");
+    let zero = parse(&[
+        row(a, "01/03/2024", "RUA\0UM 1", city),
+        row(b, "01/03/2024", "\"VILA\" DOIS \"B\" 2", city),
+    ]);
+    assert_eq!((zero.counts.accepted, zero.counts.quarantined), (1, 1));
+    assert_eq!(zero.accepted[0].address_raw, "VILA DOIS \"B\" 2");
+}
+
 // Two different lines of one station with the same day do not say which one is right.
 #[test]
 fn two_lines_of_one_station_and_day_are_both_set_aside() {

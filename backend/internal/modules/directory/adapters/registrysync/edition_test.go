@@ -131,6 +131,30 @@ func TestAFewBadLinesAreSetAside(t *testing.T) {
 	}
 }
 
+// A quote that is never closed joins the lines up to the next one. All of them count
+// as set aside, and a literal quote in a cell is no reason to.
+func TestAQuoteThatStaysOpenCountsEveryLineItTakes(t *testing.T) {
+	for closing, want := range map[int]string{12: "", 13: "quarantine-share"} {
+		report, err := AnalyzeRegistryEdition("", writeEdition(t, 1000, func(i int, station []string) [][]string {
+			switch i {
+			case 3:
+				station[streetColumn] = `"Rua Três 3`
+			case closing:
+				station[streetColumn] = `Rua Três"`
+			case 500:
+				station[streetColumn] = `"Vila" Três "B" 5`
+			}
+			return [][]string{station}
+		}))
+		if got := held(t, err); got != want {
+			t.Errorf("up to line %d: held with %q, want %q", closing, got, want)
+		}
+		if want == "" && (report.SetAside != 10 || report.Rows != 990) {
+			t.Errorf("%+v", report)
+		}
+	}
+}
+
 // The preparer also sets aside what only it can judge, and both kinds count together.
 func TestSetAsideAndRepeatedLinesShareOneLimit(t *testing.T) {
 	for counts, want := range map[string]string{
