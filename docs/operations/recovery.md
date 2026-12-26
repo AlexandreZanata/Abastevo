@@ -87,7 +87,12 @@ outside CI. Never put a key, its clear text, or the encrypted copy in Git.
 
 1. On a trusted machine with encrypted storage, import the public key. Compare
    its full fingerprint over a separate channel. In a protected directory
-   prepare a file named `expected` with one required Secret name per line.
+   prepare a file named `expected`. On each line list the Secret name, a
+   space and all its required data key names separated by spaces. List each
+   Secret once. Include at least one required key and never include values.
+   For example, a synthetic entry is `example-db username password`.
+   Both sealing and verification require every named key to have a nonempty
+   decoded value. Other fields of the listed Secrets are preserved.
    Check all deployed manifests including optional services, storage, mail,
    billing and monitoring. Compare this inventory separately for both hosts.
    Include only restorable application Secrets, never service-account tokens.
@@ -100,12 +105,13 @@ outside CI. Never put a key, its clear text, or the encrypted copy in Git.
    set -euo pipefail
    umask 077
    ulimit -c 0
-   mapfile -t names < "$HOME/private/expected"
+   mapfile -t names < <(awk 'NF > 1 {print $1}' "$HOME/private/expected")
+   (( ${#names[@]} > 0 )) || exit 1
    kubectl -n abastevo-temp get secret "${names[@]}" -o json |
      python3 infra/scripts/recovery-secrets.py seal "$HOME/private/expected" "$RECIPIENT" "$COPY"
    ```
 
-3. Transfer the ciphertext and the independently reviewed names to the
+3. Transfer the ciphertext and the independently reviewed inventory to the
    owner's offline computer. Verify that the private key opens the copy,
    and compare the input inventory with the required keys and values during
    an isolated restore. Verification never applies a manifest.
@@ -123,5 +129,6 @@ outside CI. Never put a key, its clear text, or the encrypted copy in Git.
    A working copy of the public key on a server is insufficient.
 
 Run `bash scripts/tests/test-recovery-secrets.sh` locally with GnuPG and
-Python 3. The synthetic rehearsal covers missing entries, a corrupted
-ciphertext, a mismatched inventory and refusal to overwrite a known copy.
+Python 3. The synthetic rehearsal covers missing entries, missing or empty
+fields, a corrupted ciphertext, a mismatched inventory and refusal to
+overwrite a known copy.

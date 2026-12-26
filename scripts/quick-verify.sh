@@ -338,6 +338,10 @@ else
             echo "WARNING: host Caddy check not run locally: Docker unavailable" >&2
         fi
     fi
+    if grep -Eq '^(infra/scripts/recovery-secrets\.py|scripts/tests/test-recovery-secrets\.sh)$' <<< "$CHANGED_ALL" && runs web; then
+        echo "== offline recovery inventory =="
+        bash scripts/tests/test-recovery-secrets.sh
+    fi
     # The tools of the second server: syntax, the copier between two folders and
     # the comparison of the settings.
     if grep -q '^infra/deploy/replica/' <<< "$CHANGED_ALL" && runs web; then

@@ -15,6 +15,23 @@ GPG = ["gpg", "--no-options", "--batch", "--no-tty", "--no-auto-key-retrieve",
        "--no-auto-key-locate", "--max-output", str(MAX)]
 
 
+def inventory(path):
+    required = {}
+    for line in path.read_text(encoding="ascii").splitlines():
+        fields = line.split()
+        if len(fields) < 2:
+            raise ValueError
+        name, *keys = fields
+        if (not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", name) or name in required
+                or len(keys) != len(set(keys))
+                or not all(re.fullmatch(r"[a-zA-Z0-9_.-]+", key) for key in keys)):
+            raise ValueError
+        required[name] = set(keys)
+    if not required:
+        raise ValueError
+    return required
+
+
 def cleaned(raw, required):
     if len(raw) > MAX:
         raise ValueError
@@ -32,16 +49,18 @@ def cleaned(raw, required):
             raise ValueError
         names.add(name)
         values = item["data"]
-        if not isinstance(values, dict) or not values:
+        if not isinstance(values, dict) or not required[name].issubset(values):
             raise ValueError
         for key, value in values.items():
             if not re.fullmatch(r"[a-zA-Z0-9_.-]+", key) or not isinstance(value, str):
                 raise ValueError
-            base64.b64decode(value, validate=True)
+            decoded = base64.b64decode(value, validate=True)
+            if key in required[name] and not decoded:
+                raise ValueError
         result.append({"apiVersion": "v1", "kind": "Secret", "type": kind,
                        "metadata": {"namespace": "abastevo-temp", "name": name},
                        "data": values})
-    if names != required:
+    if names != required.keys():
         raise ValueError
     return json.dumps({"apiVersion": "v1", "kind": "List", "items": result}).encode()
 
@@ -61,14 +80,11 @@ def main():
             cmd.add_argument("fingerprint")
         cmd.add_argument("copy", type=Path)
     args = parser.parse_args()
-    names = args.inventory.read_text(encoding="ascii").splitlines()
-    if not names or len(names) != len(set(names)) or not all(
-            re.fullmatch(r"[a-z0-9][a-z0-9.-]*", n) for n in names):
-        raise ValueError
+    required = inventory(args.inventory)
     if args.command == "seal":
         if not re.fullmatch(r"[0-9a-fA-F]{40}", args.fingerprint) or sys.stdin.isatty():
             raise ValueError
-        raw = cleaned(sys.stdin.buffer.read(MAX + 1), set(names))
+        raw = cleaned(sys.stdin.buffer.read(MAX + 1), required)
         sealed = gpg(["--trust-model", "always", "--no-encrypt-to", "--recipient",
                       args.fingerprint, "--encrypt"], raw)
         if not sealed or len(sealed) > MAX:
@@ -84,8 +100,8 @@ def main():
             sealed = f.read(MAX + 1)
         if len(sealed) > MAX:
             raise ValueError
-        cleaned(gpg(["--decrypt"], sealed), set(names))
-    print(f"{args.command} succeeded for {len(names)} Secrets")
+        cleaned(gpg(["--decrypt"], sealed), required)
+    print(f"{args.command} succeeded for {len(required)} Secrets")
 
 
 if __name__ == "__main__":
