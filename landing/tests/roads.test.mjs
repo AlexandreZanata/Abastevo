@@ -301,3 +301,12 @@ test('the site reads /v1/road-costs from its own origin and keeps nothing', () =
   assert.match(source, /\/v1\/road-costs\/trip/);
   assert.match(source, /\/v1\/road-costs\/freight/);
 });
+
+test('ANEEL changes only the flag month at midnight in Brasilia', () => {
+  const dir = path.join(root, '..', 'backend/internal/modules/roadcost/snapshot');
+  const dec = loadRoadData(dir, new Date('2027-01-01T02:59:59Z'));
+  const jan = loadRoadData(dir, new Date('2027-01-01T03:00:00Z'));
+  assert.equal(dec.energy.flag.month, '2026-12');
+  assert.deepEqual(jan.energy.flag, {month:'2027-01',name:'Verde',surcharge_e4:0});
+  assert.deepEqual(jan.energy.distributors, dec.energy.distributors);
+});

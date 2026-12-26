@@ -118,6 +118,10 @@
     "vehicles": 1073
   },
   "files": {
+    "energy-next.json": {
+      "bytes": 52,
+      "sha256": "9ad24e4dac2f3f789b8271eba12dd306bea5b356334b958136d84cf29e329469"
+    },
     "energy.json": {
       "bytes": 20196,
       "sha256": "7bbb7761765ce57f0338613f4ff6ffb85c6388e40fa9af710c3f17b6ef0bb183"
