@@ -12,6 +12,14 @@ export function clear(parent: HTMLElement): void {
   while (parent.firstChild !== null) parent.removeChild(parent.firstChild);
 }
 
+// Shows a part that a person asked for. The frame opens the tab of a part when
+// its `hidden` changes, so one that is already open is hidden first.
+export function openPart(id: string): void {
+  const part = node(id);
+  part.hidden = true;
+  part.hidden = false;
+}
+
 export function setAlert(id: string, message: string): void {
   node(id).textContent = message;
 }

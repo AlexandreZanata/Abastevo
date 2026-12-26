@@ -909,6 +909,9 @@ def defence(origin, dsn, key):
         viewports(owner, "defense-incident")
         owner.get_by_role("button", name="Alarme falso").click()
         expect(status).to_have_text("Resposta guardada.")
+        tab(owner, "Agora")
+        owner.locator("#defense-open").get_by_role("button", name="Enxurrada de consultas de uma conexão").click()
+        expect(owner.locator("#defense-case")).to_be_visible()  # The one already open opens again.
         assert read("198.18.200.2") != 429
         print("PASS: off counts nothing; observing names a flood and slows nobody")
 

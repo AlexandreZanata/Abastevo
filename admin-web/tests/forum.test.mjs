@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compileApp, jsonResponse, openings, settle } from './support/fake-dom.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -433,4 +434,37 @@ test('forum validators and api client handle landing_route', async () => {
   assert.equal(editBody.comments_enabled, false);
   assert.equal(editBody.region_uf, 'SP');
   assert.equal(editBody.fuel_product, 'GASOLINE_REGULAR');
+});
+
+test('each choice of a post opens its tab, also with one already open', async (t) => {
+  const app = compileApp(root);
+  t.after(() => app.cleanup());
+  const post = (n) => ({
+    ID: `00000000-0000-4000-8000-00000000000${n}`, Kind: 'EDITORIAL', Category: 'FUELS', Title: `Post ${n}`, Excerpt: '', BodyText: 'Texto.', Source: null, SourceAttribution: { Name: 'Equipe Abastevo' },
+    FirstPublishedAt: null, LocalCreatedAt: '2026-12-23T12:00:00Z', LocalUpdatedAt: '2026-12-23T12:00:00Z', PublicationState: 'DRAFT', Visibility: 'VISIBLE', Revision: 1, CommentsEnabled: true,
+    Correction: null, Region: null, FuelProduct: null, StationID: null, landing_route: '',
+  });
+  const posts = [post(1), post(2)];
+  const page = await app.mount({
+    fetchHandler(input) {
+      if (input === '/v1/admin/session') return jsonResponse(200, { csrf_token: 'fixture', key_fingerprint: 'fixture', expires_at: '2099-12-21T20:00:00Z' });
+      const one = posts.find(({ ID }) => input.endsWith(`/posts/${ID}`));
+      return jsonResponse(200, one ?? { items: input.includes('/forum/posts') ? posts : [], next_cursor: null });
+    },
+  });
+  page.byId('admin-key').value = 'fixture-login';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  page.window.popTo('/admin/forum/');
+  await settle();
+  const opened = openings(page.byId('forum-detail-card'));
+  const rows = page.byId('forum-posts').children;
+  assert.equal(rows.length, 2);
+  for (const [at, row] of [...rows].entries()) {
+    const before = opened();
+    row.querySelector('button').click();
+    await settle();
+    assert.equal(page.byId('forum-detail-id').textContent, posts[at].ID);
+    assert.ok(opened() > before);
+  }
 });
