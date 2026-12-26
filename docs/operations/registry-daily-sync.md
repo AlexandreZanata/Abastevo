@@ -15,12 +15,14 @@ DEPLOYED (bounded staging acceptance). This does not certify G25/G09 or the outs
 - B-BR-SYNC08: the registry file is read by the names of its columns, in any order, with the names, separators and encodings of [`layout-registry-v1.json`](../../contracts/testdata/anp-source/layout-registry-v1.json). Columns that the table does not have are ignored. The supervisor and the preparer read the same table, and one set of synthetic files proves that both read the same stations.
 - B-BR-SYNC09: a line without a readable CNPJ, with the wrong number of cells, with a city that is not known, or that repeats a station is set aside, never guessed, and the rest is published. Two different lines of one station with the same newest day do not say which one is right, so that station keeps what it has. Up to 1% of the lines may be set aside; with more the edition is held.
 - B-BR-SYNC10: before anything is prepared, the edition is compared with the last good one. It is held with more than 20% fewer stations, with another name, address, city or brand in more than 20% of the stations, or with a column that was filled and is now empty in every line. Another way to write the same words (case, accents, repeated spaces, the hyphen of a CEP) is no change. The last two comparisons need an edition before with at least 100 stations.
+- B-BR-SYNC11: an edition that is held is set aside and never stops the next one. Its files stay in `refused-REASON-HASH` in the state directory, only for the newest one, and the last good edition stays published. The run that held it ends with an error, and the next run downloads again. When ANP still publishes an edition that the database refused, the same frozen files are tried again, without another row for every station. An interruption is no refusal: it keeps the edition pending and resumes it.
 
 BUC-SYNC01: a daily unchanged edition is verified without preparing/inserting another batch.
 BUC-SYNC02: failure after prepare/load/partial publication resumes exact files and stable IDs.
 BUC-SYNC03: a changed source-owned name/address or locality becomes readable; curated name/address differences remain intact and are counted; a curated or unproven locality conflict causes a visible failure.
 BUC-SYNC04: duplicate workers, oversized/redirected/malformed sources, cancellation and missing DB evidence fail safely.
 BUC-SYNC05: mixed HTTP+sync run records CPU/RSS/time/accounting and stops on shared-host pressure without changing other systems.
+BUC-SYNC06: an edition held on one day and a good one on the next day: the second is published without anybody touching the state.
 
 Acceptance requires meaningful unit/race/negative tests, immediate real PostGIS publication/recovery/concurrency checks, capped live-source VPS execution, actual HTTPS mixed-load results and scoped deployment/source provenance. Daily schedule activation is runtime configuration, not proof that24 hours have elapsed or that24/48h soak passed.
 

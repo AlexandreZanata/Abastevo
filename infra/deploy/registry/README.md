@@ -188,11 +188,15 @@ and atomically exchange the published pointers. Retain a private incident
 receipt; the next ANP run creates a new hash-bound publication.
 
 A DB load interruption resumes the frozen pending edition; do not edit its
-files, CNPJ rows, name descriptor or report. An excessive-quarantine or source-
-drop refusal requires inspection of the exact source hashes and preparation
-report. Do not weaken tests/thresholds or erase pending state to force a green
-job. Correct source/policy defects in a tested release; archive the rejected
-private state under the worker lock before an explicitly reviewed new attempt.
+files, CNPJ rows, name descriptor or report. An edition that is held gives way
+by itself: the newest one stays in `refused-REASON-HASH` in the state directory,
+and the next run takes the file that ANP publishes then. Look into that folder
+before anything else; `edition-report.json` and the preparation report have the
+counts. Do not weaken tests/thresholds to force a green
+job. When the new content is right and the limits hold it every day, correct
+the source/policy defect in a tested release. Without one, archive the
+private state under the worker lock before an explicitly reviewed new attempt:
+an edition without a last good one is not compared.
 
 Before first live publication verify the deployed backend SHA/schema and a
 private backup. Use a bounded, uniquely named guarded Job. Compare station

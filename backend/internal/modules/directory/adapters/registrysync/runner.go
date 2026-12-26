@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -57,8 +58,16 @@ func (r *Runner) Run(ctx context.Context) error {
 		return e
 	}
 	if s.Pending != nil {
-		return r.complete(ctx, &s)
+		// A refused edition gives way to the next one, which may be good.
+		if e = r.publish(ctx, &s); !errors.As(e, new(Refusal)) {
+			return e
+		}
 	}
+	return r.refresh(ctx, &s)
+}
+
+// refresh asks the sources for the edition of the day.
+func (r *Runner) refresh(ctx context.Context, s *state) error {
 	temp, e := os.MkdirTemp(r.Root, ".download-")
 	if e != nil {
 		return e
@@ -91,7 +100,11 @@ func (r *Runner) Run(ctx context.Context) error {
 				return e
 			}
 		}
-		if e = r.Analyze(previous, temp); e != nil {
+		e = r.Analyze(previous, temp)
+		if refusal, held := errors.AsType[Refusal](e); held {
+			return r.setAside(temp, refusal, source)
+		}
+		if e != nil {
 			return e
 		}
 		reportHash, e = fileHash(filepath.Join(temp, "edition-report.json"), 128<<10)
@@ -136,11 +149,16 @@ func (r *Runner) Run(ctx context.Context) error {
 			return e
 		}
 		s.CheckedAt = r.Now().UTC().Format(time.RFC3339Nano)
-		if e = saveState(r.Root, s); e != nil {
+		if e = saveState(r.Root, *s); e != nil {
 			return e
 		}
 		r.event("unchanged_verified")
 		return nil
+	}
+	if again, e := r.takeUpRefused(s, fingerprint); e != nil {
+		return e
+	} else if again {
+		return r.publish(ctx, s)
 	}
 	// Each detected edition has its own immutable fetch timestamp. Reverting
 	// to formerly seen source bytes must not rebind an earlier manifest UUID.
@@ -167,10 +185,19 @@ func (r *Runner) Run(ctx context.Context) error {
 		return e
 	}
 	s.Pending = &snap
-	if e = saveState(r.Root, s); e != nil {
+	if e = saveState(r.Root, *s); e != nil {
 		return e
 	}
-	return r.complete(ctx, &s)
+	return r.publish(ctx, s)
+}
+
+// publish completes the pending edition, or sets it aside when it is refused.
+func (r *Runner) publish(ctx context.Context, s *state) error {
+	e := r.complete(ctx, s)
+	if refusal, held := errors.AsType[Refusal](e); held {
+		return r.setPendingAside(s, refusal)
+	}
+	return e
 }
 func snapshotDir(root string, s Snapshot) (string, error) {
 	if !validHash(s.Key) {

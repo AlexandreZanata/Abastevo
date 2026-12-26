@@ -188,6 +188,11 @@ func child(ctx context.Context, stage, binary string, args []string, db bool) er
 		fields["child_cpu_seconds"] = cmd.ProcessState.UserTime().Seconds() + cmd.ProcessState.SystemTime().Seconds()
 	}
 	fields["counts"] = output.counts()
+	if code := output.refused(); err != nil && code != "" {
+		fields["refused"] = code
+		event("stage_complete", fields)
+		return syncer.Refusal{Reason: code}
+	}
 	event("stage_complete", fields)
 	if err != nil {
 		return fmt.Errorf("refresh stage %s failed", stage)
@@ -222,4 +227,18 @@ func (b *countsBuffer) counts() map[string]uint64 {
 		}
 	}
 	return result
+}
+
+// refused is the code with which a program held the whole edition, "" when it
+// said none that is known here.
+func (b *countsBuffer) refused() string {
+	for _, token := range strings.Fields(b.String()) {
+		if code, ok := strings.CutPrefix(token, "refused="); ok {
+			switch code {
+			case "unreadable-csv", "missing-column", "ambiguous-column", "city-conflicts":
+				return code
+			}
+		}
+	}
+	return ""
 }

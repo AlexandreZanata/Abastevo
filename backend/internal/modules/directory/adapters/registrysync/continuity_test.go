@@ -56,7 +56,7 @@ func TestAdmissionRejectsQuarantineBeforeLoadAndPreservesPreviousSuccess(t *test
 		t.Fatal("excess quarantine published")
 	}
 	after, _ := readState(r.Root)
-	if *applied != 1 || after.Success.Key != before.Success.Key || after.Pending == nil {
+	if *applied != 1 || after.Success.Key != before.Success.Key || after.Pending != nil || len(setAside(t, r)) != 1 {
 		t.Fatal("failed edition advanced success")
 	}
 	for _, counts := range []map[string]int{

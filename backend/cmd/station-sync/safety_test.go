@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	syncer "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registrysync"
 )
 
 func TestSafetyReserveBoundaries(t *testing.T) {
@@ -47,6 +49,28 @@ func TestChildFailureRedactsSecretAndSourceText(t *testing.T) {
 	err := child(context.Background(), "synthetic_failure", "/nonexistent-owned-test-binary", nil, true)
 	if err == nil || strings.Contains(err.Error(), os.Getenv("ANPFUEL_DATABASE_URL")) {
 		t.Fatal("child failed without safe error")
+	}
+}
+
+// A program that holds the edition says why with one known code. Anything else is
+// a failure, which the next run repeats.
+func TestChildRefusalIsAllowlisted(t *testing.T) {
+	for script, want := range map[string]string{
+		"echo refused=missing-column; exit 1":                  "missing-column",
+		"echo refused=city-conflicts; exit 1":                  "city-conflicts",
+		"echo refused=synthetic-private-value; exit 1":         "",
+		"echo refused=missing-column >&2; exit 1":              "",
+		"echo input=1000 refused=unreadable-csv; exit 2":       "unreadable-csv",
+		"echo refused=missing-column refused=../../etc; false": "missing-column",
+	} {
+		err := child(context.Background(), "synthetic", "/bin/sh", []string{"-c", script}, false)
+		var refusal syncer.Refusal
+		if err == nil || errors.As(err, &refusal) != (want != "") || refusal.Reason != want {
+			t.Errorf("%s: %v", script, err)
+		}
+	}
+	if err := child(context.Background(), "synthetic", "/bin/sh", []string{"-c", "echo refused=missing-column"}, false); err != nil {
+		t.Error("a program that ended well refused nothing", err)
 	}
 }
 
