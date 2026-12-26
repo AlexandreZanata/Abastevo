@@ -6,7 +6,7 @@ Proposed user-requested amendment, 2026-10-07: optional AI-training consent plan
 
 Existing v1 media limits/14-day sanitized retention remain an implementation gap until forward changes pass their tests. This policy supersedes the older target; it does not claim deployed compliance.
 
-## B-BR-M01…M06: all app-owned photos expire within 24 hours
+## B-BR-M01…M08: all app-owned photos expire within 24 hours
 
 M01: Audit photos, including original/quarantine/sanitized/thumbnail copies, have a single deadline: server first receipt + **24 hours**. Retries, processing, copying, disputes and downloads cannot extend it. No 14-day review or 30-day case exception. App capture cache has its own capture-time deadline of at most 24 hours; delete originals immediately after successful encoding. Keep photos out of Gallery, logs, fixtures, public CDN and independent media backups.
 
@@ -15,6 +15,8 @@ M02: Sample-decode using native Android/iOS codecs before allocating full camera
 M03: Additional mobile working-memory hypothesis ≤32 MiB per processed image, measured on the P12 low-resource devices. Backend streams capped uploads, checks magic/dimensions before decoding, strips metadata and performs one bounded re-encode. Worker concurrency is derived from measured per-image peak RSS and a configured memory budget; never rely on content-type/client dimensions or unbounded buffers. Test oversized pixels, compression bombs, corrupt headers, alpha/orientation, interrupted uploads and parallel pressure. Local hashing/dedup is not a substitute for readable proof.
 
 M04: Private storage only. Access expires at the deadline even if cleanup fails; signed reads last at most min(60 seconds, remaining lifetime). Schedule deletion by deadline, retry failures, alert on overdue physical objects and stop new evidence intake if enforcement is unhealthy. Provider lifecycle/versioning must be proven to cover **every copy**, not assumed to meet 24-hour granularity. A failure that leaves physical bytes past 24 hours is a policy violation and blocks release; access denial alone is not physical deletion evidence.
+
+M07: The files are in the private storage of this project or, when the owner switches it on, in one external S3-compatible service, never split between the two. The API stays the only door: no phone, browser or partner receives an address or a key of the storage. The bucket refuses anonymous requests and keeps no older version of a deleted file. Its rules expire only the prefixes that live one day, and that is a second net: the deadline of M01 is kept by the deletions of this product. A deletion counts only when the service answers that the file is absent; any other answer is a failure. The privacy notice names the service and its country before the switch.
 
 M05: On-device encrypted ephemeral cache, expiry checks on launch/resume/read and OS background cleanup. A powered-off device cannot run a deletion job: expiry/key-access controls and cleanup at next execution must be tested and this limitation disclosed; do not promise remote physical deletion while offline. Scope excludes photos copied independently by the user outside the app. Restore must purge expired media before traffic, with deletion-ledger replay and no deadline reset. Do not back up transient photo bytes. Existing old objects need append-only timestamp migration and purge/recovery tests before rollout.
 
