@@ -201,6 +201,15 @@ def exercise(origin, dsn, key):
         expect(owner.locator("#audit-list")).to_contain_text("Ana Revisora")
         viewports(owner, "audit")
         print("PASS: a suspension ends the access on the next click and the audit names the person")
+
+        owner.locator("#main-nav summary", has_text="Números").click()
+        menu(owner, "Fontes de dados")
+        expect(owner.locator("#sources-rows")).to_contain_text("Preços semanais da ANP")
+        viewports(owner, "sources")
+        owner.set_viewport_size({"width": 360, "height": 900})
+        names = owner.locator("#sources-rows th").evaluate_all("cells => cells.map(cell => cell.clientWidth)")
+        assert len(names) > 10 and min(names) >= 140, names  # A name reads as words also on a phone.
+        print("PASS: the owner reads the state of every data source, also on a phone")
         assert not errors, errors
         browser.close()
 

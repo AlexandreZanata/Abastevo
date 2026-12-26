@@ -423,6 +423,11 @@
   white-space: normal;
 }
 
+/* Without it the page lets a narrow screen break a name after each letter. */
+.sources-table tbody th {
+  min-width: 10rem;
+}
+
 .sources-table td:nth-child(3) {
   min-width: 16rem;
 }
