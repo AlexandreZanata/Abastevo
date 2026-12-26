@@ -15,7 +15,8 @@ hash replacement is needed on later signed landing deployments.
 ## Sources and ownership
 
 ANP's complete authorized-reseller CSV is checked daily at 03:17 America/Cuiaba.
-IBGE supplies municipality aliases. The monthly RFB/OpenCNPJ source is checked
+IBGE supplies municipality aliases; when its list is short, strange or away, the
+one of the last good edition is used. The monthly RFB/OpenCNPJ source is checked
 daily at 01:17 with a two-minute jitter, allowing the previous verified month
 to remain available while a new complete month is built. The user explicitly
 selected a VPS-local monthly snapshot. This schedule checks availability;
@@ -59,15 +60,20 @@ identities are queried. Output stays globally sorted and byte-identical
 regardless of projection coverage. The daily worker reads the monthly source
 projection through its read-only mount and refuses an uncached full-edition
 build when no matching projection exists. A new RFB hash requires the monthly
-oneshot to prepare names first; old-month names cannot stand in for it.
+oneshot to prepare names first; old-month names cannot stand in for it, except
+when the new month lost more than 20% of the trade names: then the names of the
+last good edition stay, and `rfb-names` is held with `names-emptied`.
 Both cache roots are locked during reads/writes, hashes/counts and minimized
 fields are checked, and conflicting projections fail closed. Pending jobs reuse
 their frozen bytes, including the edition comparison report, after a crash.
 
-The national CSV must be nonempty, bounded and structurally complete with
-unique CNPJs. A drop greater than the existing documented 20% source threshold
-requires operator review. Rust owns format/check-digit/address/name-policy
-admission. The documented quarantine threshold is at most 1%; the manifest's
+The national CSV must be nonempty, bounded and structurally complete, in a form
+that `contracts/testdata/anp-source/layout-registry-v1.json` knows. A drop greater
+than the existing documented 20% source threshold, a change of the name, address,
+city or brand of more than 20% of the stations, or a column that lost all its
+values holds the edition. Rust
+owns check-digit/city/address/name-policy admission. Lines set aside and repeated
+lines may be at most 1% of the file; the manifest's
 accepted/duplicate/quarantine accounting must cover its input before any DB
 load. Invalid or interrupted editions never advance last success.
 
@@ -83,7 +89,10 @@ publication without repeating per-row staging. Unbound legacy or incomplete
 inputs still receive full admission. Tampering or missing membership refuses
 recovery rather than claiming completion.
 The owned loader publishes and verifies idempotently; unrelated curated facts
-are not overwritten. A name-only metadata change invalidates the enterprise
+are not overwritten. A city corrected by hand stays and is counted in
+`kept_cities`; more than 1% of the stations hold the edition with
+`city-conflicts`. To accept the city of ANP instead, write it in the station by
+hand and let the next run publish the rest of its facts. A name-only metadata change invalidates the enterprise
 export fingerprint and therefore regenerates the static portal.
 
 ## Installation and resources
@@ -95,7 +104,18 @@ release directory. Render `__REVISION__` in the service with that exact tested
 revision and verify the unit before enabling the timer. No release replaces
 these tools: `station-load` writes the station tables with the SQL it was built
 with, so a release that changes how stations are published needs a new revision
-folder in the CronJob and in the service, on both servers. The host needs a
+folder in the CronJob and in the service, on both servers.
+
+The programs of one folder belong together, and the folder and the database image
+may be of different releases. Without the table `source_reports` only the last word
+of the refresh is lost, and an older panel shows the code of a reason it does not
+know. Keep the folder before the new one: to return, point the CronJob and the
+service to it. The state and the database stay as they are. A folder from before
+`kept_cities` stops again at a city corrected by hand, ignores the `refused-`
+folders, and cannot compare with a last good edition of another form or with
+repeated lines; the published data stays meanwhile.
+
+The host needs a
 UID/GID 1000 account (`abastevo-sync`, no login shell, no home): systemd
 resolves `User=1000` through the account database, and without the account the
 oneshot fails with status 217/USER before it starts. Provision a mode-700
@@ -184,12 +204,22 @@ oneshot, acquire the exclusive source lock, verify `previous` and its sidecar,
 and atomically exchange the published pointers. Retain a private incident
 receipt; the next ANP run creates a new hash-bound publication.
 
+`ops sources` and the page of the data sources in the administration panel show the
+last word of the refresh: published, or held with its reason.
+`station-load --record-verdict` writes it. After a return to a folder that does not
+write it, delete the rows, or the sources turn late after two days:
+`DELETE FROM source_reports WHERE source IN ('anp-registry', 'ibge-cities', 'rfb-names');`
+
 A DB load interruption resumes the frozen pending edition; do not edit its
-files, CNPJ rows, name descriptor or report. An excessive-quarantine or source-
-drop refusal requires inspection of the exact source hashes and preparation
-report. Do not weaken tests/thresholds or erase pending state to force a green
-job. Correct source/policy defects in a tested release; archive the rejected
-private state under the worker lock before an explicitly reviewed new attempt.
+files, CNPJ rows, name descriptor or report. An edition that is held gives way
+by itself: the newest one stays in `refused-REASON-HASH` in the state directory,
+and the next run takes the file that ANP publishes then. Look into that folder
+before anything else; `edition-report.json` and the preparation report have the
+counts. Do not weaken tests/thresholds to force a green
+job. When the new content is right and the limits hold it every day, correct
+the source/policy defect in a tested release. Without one, archive the
+private state under the worker lock before an explicitly reviewed new attempt:
+an edition without a last good one is not compared.
 
 Before first live publication verify the deployed backend SHA/schema and a
 private backup. Use a bounded, uniquely named guarded Job. Compare station

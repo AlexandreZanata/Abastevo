@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"math"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -61,8 +62,12 @@ func (s *ConsentStore) Get(ctx context.Context, contributorID string) (domain.Co
 // resolves against the stored row: identical retries converge with
 // replayed=true, divergent same-revision writes conflict, and smaller
 // revisions refuse as stale — so a racing stale offline ON can never
-// undo a revocation.
+// undo a revocation. The recorded revocations hold grants back, never
+// an OFF.
 func (s *ConsentStore) Put(ctx context.Context, c domain.Consent) (bool, bool, error) {
+	if c.Revision > math.MaxInt64 {
+		return false, false, domain.ErrInvalidRequest
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return false, false, err
@@ -76,7 +81,7 @@ func (s *ConsentStore) Put(ctx context.Context, c domain.Consent) (bool, bool, e
 	if fenceErr != nil && !errors.Is(fenceErr, pgx.ErrNoRows) {
 		return false, false, fenceErr
 	}
-	if fenceErr == nil && (c.Revision < uint64(fence.Revision) || (c.State == domain.StateGranted && c.Revision <= uint64(fence.Revision))) {
+	if fenceErr == nil && c.State == domain.StateGranted && c.Revision <= uint64(fence.Revision) {
 		return false, false, domain.ErrStaleConsent
 	}
 	row, err := q.UpsertTrainingConsent(ctx, dbprivacy.UpsertTrainingConsentParams{
@@ -84,7 +89,7 @@ func (s *ConsentStore) Put(ctx context.Context, c domain.Consent) (bool, bool, e
 		Purpose: c.Purpose, TermsVersion: c.TermsVersion, TermsDigest: c.TermsDigest,
 		State: c.State, Revision: int64(c.Revision),
 		GrantedAt: pgTime(c.GrantedAt), RevokedAt: pgTime(c.RevokedAt),
-		DecidedAt: pgTime(c.DecidedAt),
+		DecidedAt: pgTime(c.DecidedAt), LastClientRevision: int64(domain.MaxConsentRevision),
 	})
 	stored, replayed := true, false
 	if err != nil {

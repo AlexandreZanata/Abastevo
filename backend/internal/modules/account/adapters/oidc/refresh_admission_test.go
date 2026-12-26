@@ -110,3 +110,49 @@ func TestProviderOutageHasRetryAdmission(t *testing.T) {
 		t.Fatal("recovery admission missing", fetches.Load())
 	}
 }
+
+// The key set belongs to everybody who signs in with the provider. A caller
+// who leaves during the fetch does not end it: the next one finds the keys,
+// and the fetch keeps a time limit of its own.
+func TestCallerWhoLeavesDoesNotFailTheNextOne(t *testing.T) {
+	for name, load := range map[string]func(*CachedKeys, context.Context) ([]JSONWebKey, error){
+		"first load": func(c *CachedKeys, ctx context.Context) ([]JSONWebKey, error) { return c.Fetch(ctx, "configured") },
+		"refresh":    func(c *CachedKeys, ctx context.Context) ([]JSONWebKey, error) { return c.Refresh(ctx, "configured") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			started, release := make(chan struct{}), make(chan struct{})
+			var fetches atomic.Int32
+			cache := &CachedKeys{TTL: time.Hour, Source: reviewKeySource(func(ctx context.Context, issuer string) ([]JSONWebKey, error) {
+				if fetches.Add(1) == 1 {
+					close(started)
+				}
+				if deadline, limited := ctx.Deadline(); !limited || time.Until(deadline) > keyFetchTimeout {
+					t.Error("the fetch has no time limit of its own")
+				}
+				<-release
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				return []JSONWebKey{{Kid: issuer}}, nil
+			})}
+			leaving, leave := context.WithCancel(t.Context())
+			defer leave()
+			first := make(chan struct{})
+			go func() {
+				defer close(first)
+				_, _ = load(cache, leaving)
+			}()
+			<-started
+			leave()
+			close(release)
+			<-first
+			keys, err := load(cache, t.Context())
+			if err != nil || len(keys) != 1 || keys[0].Kid != "configured" {
+				t.Fatalf("keys = %+v, %v; want the set of the single fetch", keys, err)
+			}
+			if got := fetches.Load(); got != 1 {
+				t.Errorf("fetches = %d, want 1", got)
+			}
+		})
+	}
+}

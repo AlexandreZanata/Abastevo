@@ -68,6 +68,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverPhoto
@@ -153,7 +154,9 @@ internal fun CommunityDriversDialog(
             }
             return@Dialog
         }
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        // The month's pages take the whole screen; the others stay between the system bars.
+        val room = if (month) Modifier else Modifier.fitsDialogWindow()
+        Surface(modifier = room.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(
                     Modifier.fillMaxWidth().padding(8.dp),

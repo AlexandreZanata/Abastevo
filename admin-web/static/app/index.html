@@ -35,6 +35,17 @@
                 <input id="admin-key" name="key" type="password" autocomplete="off" aria-describedby="login-help" required>
               </span>
             </label>
+            <label class="admin-control" for="login-code" id="login-code-control" hidden>
+              Código do autenticador ou de recuperação
+              <span class="field">
+                <span class="field-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>
+                  </svg>
+                </span>
+                <input id="login-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64">
+              </span>
+            </label>
             <p id="login-error" class="error" role="alert"></p>
             <button class="btn-dark" type="submit">Entrar</button>
           </form>
@@ -792,14 +803,101 @@
         <p>O programa está <strong id="coins-enabled">—</strong> neste servidor. Isto é só informação: a chave fica na configuração do servidor. Com o programa desligado, as visitas já feitas continuam esperando uma decisão.</p>
       </section>
     </div>
+    <div class="admin-view admin-grid" id="view-defense" data-tabs hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title">Defesa</h1>
+        <p class="lp-lead">Veja se alguém está atacando o servidor, o que a defesa fez e escolha o que ela pode fazer.</p>
+      </div>
+      <section class="admin-card defense-now" aria-labelledby="defense-now-title" data-tab="*">
+        <h2 class="portal-sr" id="defense-now-title" data-find="off">Situação agora</h2>
+        <div class="defense-line"><strong class="portal-chip" id="defense-state" role="status"></strong><p id="defense-summary"></p></div>
+        <div class="admin-actions">
+          <button class="btn-dark" id="defense-stop" type="button" data-quick="3" data-find="desligar emergência bloqueio errado">Parar tudo</button>
+          <button class="admin-secondary" id="defense-refresh" type="button">Atualizar</button>
+          <span id="defense-read"></span>
+        </div>
+        <p id="defense-status" role="status"></p>
+        <p id="defense-error" class="error" role="alert"></p>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-open-title" data-tab="Agora">
+        <h2 id="defense-open-title">Incidentes abertos</h2>
+        <p id="defense-open-note"></p>
+        <ul class="admin-list" id="defense-open"></ul>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-hour-title">
+        <h2 id="defense-hour-title" data-find="gráfico movimento acessos pedidos por minuto">Última hora</h2>
+        <dl class="indicators-metrics">
+          <div><dt>Pedidos</dt><dd id="defense-requests">—</dd><dd>Recebidos pela API</dd></div>
+          <div><dt>Desacelerados</dt><dd id="defense-slowed">—</dd><dd>Segurados pela defesa</dd></div>
+          <div><dt>Pedidos recusados</dt><dd id="defense-refused">—</dd><dd>Chaves erradas, envios recusados e endereços que não existem</dd></div>
+          <div><dt>Erros</dt><dd id="defense-failed">—</dd><dd>Falhas do próprio servidor</dd></div>
+        </dl>
+        <div class="indicators-chart" id="defense-chart" aria-hidden="true"></div>
+        <div class="indicators-bounds"><span id="defense-start"></span><strong id="defense-peak"></strong><span id="defense-end"></span></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-servers-title">
+        <h2 id="defense-servers-title">Servidores</h2>
+        <ul class="admin-list" id="defense-servers"></ul>
+        <p>Esta tela não vê as páginas do site, o que a Cloudflare barra antes, nem uma invasão já feita no servidor. Para isso existem a Cloudflare e o guia de incidentes.</p>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-modes-title" data-tab="Modo" data-find="ligar desligar observar sugerir agir automático">
+        <h2 id="defense-modes-title">O que a defesa pode fazer</h2>
+        <p id="defense-changed"></p>
+        <div class="admin-form">
+          <label class="admin-control" for="defense-reason">
+            Motivo da mudança (pode ficar em branco)
+            <input id="defense-reason" type="text" maxlength="500" autocomplete="off">
+          </label>
+        </div>
+        <ul class="admin-list" id="defense-modes"></ul>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-peaks-title">
+        <h2 id="defense-peaks-title" data-find="regra limite sensibilidade alarme falso">Quão perto do limite cada regra chegou</h2>
+        <p>Nas últimas 24 horas. Se o movimento comum chega perto de 100%, a regra está sensível demais para agir.</p>
+        <dl class="admin-facts defense-peaks" id="defense-peaks"></dl>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-incidents-title" data-tab="Incidentes" data-find="histórico ataque suspeito">
+        <h2 id="defense-incidents-title">Todos os incidentes</h2>
+        <p id="defense-tally"></p>
+        <p id="defense-incidents-status" role="status"></p>
+        <p id="defense-incidents-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="defense-incidents-list"></ul>
+        <button class="admin-secondary" id="defense-incidents-more" type="button" hidden>Carregar mais</button>
+      </section>
+      <section class="admin-card admin-detail" id="defense-detail" aria-labelledby="defense-detail-title" hidden>
+        <h2 id="defense-detail-title" tabindex="-1">Incidente</h2>
+        <div class="admin-case" id="defense-case"></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-holds-title" data-tab="Medidas em vigor" data-find="desbloquear liberar bloqueado lento">
+        <h2 id="defense-holds-title">Conexões mais lentas agora</h2>
+        <p id="defense-holds-status"></p>
+        <ul class="admin-list" id="defense-holds"></ul>
+        <div class="admin-actions"><button class="admin-secondary" id="defense-release-all" type="button">Liberar todas</button></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-ai-title" data-tab="IA e avisos" data-find="inteligência artificial opencode modelo gasto dólar custo provedor">
+        <h2 id="defense-ai-title">Palpites da IA</h2>
+        <p id="defense-ai-state"></p>
+        <p>A IA só sugere a causa. Ela recebe totais, horários e estados aproximados, nunca endereço, conta ou texto, e não comanda nada.</p>
+        <ul class="admin-list" id="defense-providers"></ul>
+        <p id="defense-ai-note"></p>
+        <div class="admin-actions"><button class="admin-secondary" id="defense-ai-switch" type="button">Ligar os palpites automáticos</button><button class="admin-secondary" id="defense-test-ai" type="button">Testar a IA</button></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-notices-title">
+        <h2 id="defense-notices-title" data-find="celular alerta ntfy notificação">Avisos no celular</h2>
+        <p id="defense-notices"></p>
+        <div class="admin-actions"><button class="admin-secondary" id="defense-test-notice" type="button">Enviar aviso de teste</button></div>
+      </section>
+      <section class="admin-card" aria-labelledby="defense-orders-title">
+        <h2 id="defense-orders-title">Pedidos recentes</h2>
+        <ul class="admin-trail" id="defense-orders"></ul>
+      </section>
+    </div>
     <div class="admin-view admin-grid" id="view-team" data-tabs hidden>
       <div class="admin-view-heading">
         <h1 class="lp-title">Equipe</h1>
         <p class="lp-lead">Cada pessoa usa a própria chave e faz só o que o cargo permite. Tudo fica na auditoria com o nome dela.</p>
       </div>
-      <section class="admin-card" aria-labelledby="team-members-title" data-tab="Pessoas" data-find="convidar convite suspender reativar remover funcionário">
-        <h2 id="team-members-title">Pessoas</h2>
-        <div class="admin-actions" id="team-actions"></div>
+      <div class="admin-card admin-answers">
         <p id="team-status" role="status"></p>
         <p id="team-error" class="error" role="alert"></p>
         <div class="admin-form" id="team-invited" role="status" hidden>
@@ -809,10 +907,14 @@
             <input id="team-invitation" type="text" autocomplete="off" spellcheck="false" readonly>
           </label>
         </div>
+      </div>
+      <section class="admin-card" aria-labelledby="team-members-title" data-tab="Pessoas" data-find="convidar convite suspender reativar remover funcionário">
+        <h2 id="team-members-title">Pessoas</h2>
+        <div class="admin-actions" id="team-actions"></div>
         <ul class="admin-list" id="team-members"></ul>
       </section>
       <section class="admin-card admin-detail" id="team-editor" aria-labelledby="team-editor-title" hidden data-tab="*">
-        <h2 id="team-editor-title">Editar</h2>
+        <h2 id="team-editor-title" tabindex="-1">Editar</h2>
         <div class="admin-form" id="team-form"></div>
         <p id="team-form-error" class="error" role="alert"></p>
       </section>
@@ -820,6 +922,43 @@
         <h2 id="team-roles-title">Cargos</h2>
         <p>Uma mudança no cargo vale no próximo clique de quem o tem.</p>
         <ul class="admin-list" id="team-roles"></ul>
+      </section>
+    </div>
+    <div class="admin-view admin-grid" id="view-security" hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title">Segurança</h1>
+        <p class="lp-lead">Opcional: além da chave, peça um código do seu aplicativo autenticador para entrar.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="security-title">
+        <h2 id="security-title">Verificação em duas etapas</h2>
+        <p id="security-status" role="status"></p>
+        <p id="security-error" class="error" role="alert"></p>
+        <form class="admin-form" id="security-start-form" method="post" action="#" hidden>
+          <label class="admin-control" for="security-key">
+            Sua chave de administração, de novo
+            <input id="security-key" type="password" autocomplete="off" spellcheck="false" maxlength="256" required>
+          </label>
+          <button class="btn-dark" id="security-start" type="submit">Começar</button>
+        </form>
+        <div class="admin-form" id="security-enrolment" hidden>
+          <p>Adicione esta chave no seu aplicativo autenticador. Ela aparece só agora.</p>
+          <label class="admin-control" for="security-secret">
+            Chave do autenticador
+            <input id="security-secret" type="text" autocomplete="off" spellcheck="false" readonly>
+          </label>
+          <p><a id="security-link">Abrir no aplicativo autenticador deste aparelho</a></p>
+        </div>
+        <div class="admin-form" id="security-codes" role="status" hidden>
+          <p>Guarde estes códigos de recuperação no seu gerenciador de senhas antes de confirmar. Cada um vale uma vez e eles aparecem só agora.</p>
+          <pre id="security-recovery"></pre>
+        </div>
+        <form class="admin-form" id="security-code-form" method="post" action="#" hidden>
+          <label class="admin-control" for="security-code">
+            Código
+            <input id="security-code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" required>
+          </label>
+          <button class="btn-dark" id="security-submit" type="submit">Confirmar</button>
+        </form>
       </section>
     </div>
     <div class="admin-view admin-grid" id="view-stations" data-tabs hidden>
@@ -1020,6 +1159,31 @@
               </tr>
             </thead>
             <tbody id="usage-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <div class="admin-view" id="view-sources" hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title">Fontes de dados</h1>
+        <p class="lp-lead">De onde vêm os preços, os postos e as tabelas, e como cada fonte estava na verificação diária.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="sources-title">
+        <h2 id="sources-title">Situação de cada fonte</h2>
+        <p id="sources-status" role="status"></p>
+        <p id="sources-error" class="error" role="alert"></p>
+        <div class="usage-table-wrap" tabindex="0" role="region" aria-labelledby="sources-title">
+          <table class="usage-table sources-table">
+            <thead>
+              <tr>
+                <th scope="col">Fonte</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Dado mais novo</th>
+                <th scope="col">Assim desde</th>
+              </tr>
+            </thead>
+            <tbody id="sources-rows"></tbody>
           </table>
         </div>
       </section>

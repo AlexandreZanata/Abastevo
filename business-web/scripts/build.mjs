@@ -28,6 +28,10 @@ export function build({outDir=path.join(root,'dist')}={}){
    visiting.add(name);
    let text=fs.readFileSync(path.join(tmp,name),'utf8');
    text=text.replace(/from (['"])\.\/([a-z]+\.js)\1/g,(_all,quote,child)=>`from ${quote}./${module(child)}${quote}`);
+   // A browser finds a module only inside the one that imports it, five deep
+   // here. The first one names them all, so they arrive together; the order in
+   // which they run stays that of the source.
+   if(name==='main.js')text+=[...assets.values()].map(file=>`import './${file}';\n`).join('');
    visiting.delete(name);return write(name,text);
   }
   module('main.js');

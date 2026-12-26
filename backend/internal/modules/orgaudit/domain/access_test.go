@@ -102,7 +102,7 @@ func TestAccessCategoriesAreClosedAndPinnedToTheirOwnPermission(t *testing.T) {
 	}
 	// Read and content permissions stay separate in the role catalog: finance
 	// reads trips without any location permission, a supervisor holds neither
-	// document content nor exports, and an auditor reads only recorded tracks.
+	// document content nor exports, and an auditor reads none of them.
 	if rule, err := catalog.Lookup(access.Finance, "trip.trip.read"); err != nil || rule.Coverage() == access.Denied {
 		t.Fatal("fixture premise changed: finance no longer reads trips", err)
 	}
@@ -112,8 +112,9 @@ func TestAccessCategoriesAreClosedAndPinnedToTheirOwnPermission(t *testing.T) {
 		allowed  bool
 	}{
 		{access.FleetManager, domain.DocumentContent, true}, {access.Supervisor, domain.DocumentContent, false},
-		{access.Supervisor, domain.ExportFile, false}, {access.Auditor, domain.ExportFile, true},
-		{access.Auditor, domain.LocationLive, false}, {access.Auditor, domain.LocationTrack, true},
+		{access.Supervisor, domain.ExportFile, false}, {access.Finance, domain.ExportFile, true},
+		{access.FleetManager, domain.LocationTrack, true}, {access.Auditor, domain.LocationTrack, false},
+		{access.Auditor, domain.LocationLive, false}, {access.Auditor, domain.ExportFile, false}, {access.Auditor, domain.DocumentContent, false},
 		{access.StationAdmin, domain.LocationTrack, false}, {access.Finance, domain.LocationLive, false},
 		{access.Finance, domain.LocationTrack, false},
 	} {

@@ -109,6 +109,13 @@
   background: var(--portal-black); color: var(--portal-white);
 }
 .portal > .portal-nav { grid-column: 1; }
+/* The black column goes on below the menu to the end of a page taller than it. */
+@media screen and (min-width: 60.01rem) {
+  .portal:has(> .portal-nav:not([hidden])) {
+    background-image: linear-gradient(var(--portal-black), var(--portal-black));
+    background-repeat: repeat-y; background-size: var(--portal-menu-width) 100%;
+  }
+}
 .portal-group { margin: 0 0 .75rem; }
 .portal-group:not(:has(a:not([hidden]))) { display: none; }
 .portal-group > p { margin: 1rem 0 .375rem; padding: 0 .75rem; color: var(--portal-quiet); font: 600 .875rem/1.4 var(--font-sans); }
@@ -170,7 +177,7 @@
 
 /* Small screens: the menu opens over the page, the search takes a second line. */
 @media (max-width: 60rem) {
-  .portal { --portal-gutter: 1rem; grid-template-columns: minmax(0, 1fr); }
+  .portal { --portal-gutter: 1rem; --portal-bar-height: 7.25rem; grid-template-columns: minmax(0, 1fr); }
   .portal > main, .portal > .portal-nav { grid-column: 1; }
   .portal-bar { grid-template-columns: auto auto minmax(0, 1fr); gap: .5rem .75rem; min-height: 0; padding: .625rem 1rem; }
   .portal-menu {
@@ -182,7 +189,7 @@
   .portal-session strong { max-width: 100%; }
   .portal-search { grid-column: 1 / -1; grid-row: 2; width: 100%; max-width: none; margin: 0; }
   #portal-results { max-height: 45vh; }
-  .portal-nav { position: static; height: auto; min-height: calc(100vh - 7.25rem); min-height: calc(100dvh - 7.25rem); padding: .25rem 1rem 2rem; }
+  .portal-nav { position: static; height: auto; min-height: calc(100vh - var(--portal-bar-height)); min-height: calc(100dvh - var(--portal-bar-height)); padding: .25rem 1rem 2rem; }
   .portal-nav:not([data-open]) { display: none; }
   .portal:has(> .portal-nav[data-open]) > :is(main, footer) { display: none; }
 }

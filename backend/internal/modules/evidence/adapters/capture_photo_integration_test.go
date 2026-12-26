@@ -55,6 +55,7 @@ func TestCapturePhoto_COIN11(t *testing.T) {
 	for name, change := range map[string][2]string{
 		"past the deadline": {`UPDATE evidence_final_outputs SET deadline_at=now()-interval '1 second'`, `UPDATE evidence_final_outputs SET deadline_at=now()+interval '1 hour'`},
 		"deleted":           {`UPDATE evidence_objects SET final_deleted_at=now()`, `UPDATE evidence_objects SET final_deleted_at=NULL`},
+		"without a record":  {`UPDATE evidence_final_outputs SET final_key='f/gone'`, `UPDATE evidence_final_outputs SET final_key='` + key + `'`},
 	} {
 		exec(change[0])
 		if _, err := photos.CapturePhoto(ctx, capture); !errors.Is(err, ErrPhotoGone) || reads != 0 {

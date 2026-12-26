@@ -2,27 +2,17 @@ package com.anpfuel.data.parser
 
 import com.anpfuel.data.parser.dto.StationPriceRow
 import java.io.File
-import java.math.BigDecimal
 
 /**
- * Streams station-level price rows from ANP station detail files.
+ * Streams the prices of an ANP station file. The columns are found by their names, in every sheet that has them;
+ * a file whose columns are not certain is refused with [SurveyFileRefusedException] before any row is given.
  */
-class StationDetailSheetParser(
-    private val headerRowNumber: Int = DEFAULT_HEADER_ROW_NUMBER,
-    private val firstDataRowNumber: Int = DEFAULT_FIRST_DATA_ROW_NUMBER,
-) {
+class StationDetailSheetParser {
 
-    fun parse(file: File, emit: (StationPriceRow) -> Unit) {
-        StreamingXlsxParser.open(file).use { parser ->
-            parser.streamSheet(
-                sheetName = SHEET_NAME,
-                options = SheetParseOptions(
-                    firstDataRowNumber = firstDataRowNumber,
-                    headerRowNumber = headerRowNumber,
-                ),
-            ) { row ->
-                if (row.rowNumber < firstDataRowNumber) return@streamSheet
-                emit(row.toStationPriceRow())
+    fun parse(file: File, emit: (StationPriceRow) -> Unit) = readSurveyFile(file) { workbook ->
+        for ((name, header) in stationSheets(workbook)) {
+            workbook.streamSheet(name, SheetParseOptions(firstDataRowNumber = header.rowNumber + 1)) { row ->
+                if (!header.isBlank(row)) emit(header.toStationPriceRow(row, workbook.usesDates1904))
             }
         }
     }
@@ -33,49 +23,54 @@ class StationDetailSheetParser(
         return rows
     }
 
-    private fun SheetRow.toStationPriceRow(): StationPriceRow {
-        val streetAddress = cell(COL_ADDRESS).orEmpty()
-        return StationPriceRow(
-            cnpj = cell(COL_CNPJ).orEmpty(),
-            legalName = cell(COL_LEGAL_NAME),
-            tradeName = cell(COL_TRADE_NAME),
-            address = streetAddress,
-            number = cell(COL_NUMBER),
-            complement = cell(COL_COMPLEMENT),
-            neighborhood = cell(COL_NEIGHBORHOOD),
-            zipCode = cell(COL_ZIP_CODE),
-            municipality = cell(COL_MUNICIPALITY).orEmpty(),
-            stateName = cell(COL_STATE).orEmpty(),
-            brand = cell(COL_BRAND),
-            productLabel = cell(COL_PRODUCT).orEmpty(),
-            unit = cell(COL_UNIT),
-            price = cell(COL_PRICE)?.let(::BigDecimal)
-                ?: error("Missing price at row $rowNumber"),
-            collectedAt = AnpDateMapper.parseCellValue(cell(COL_COLLECTED_AT)),
-        )
+    /** Beside a sheet of stations, only another sheet of stations matters. */
+    private fun stationSheets(workbook: StreamingXlsxParser): List<Pair<String, SurveyHeader>> {
+        val refusals = mutableListOf<SurveyFileRefusedException>()
+        val found = workbook.sheetNames.mapNotNull { name ->
+            try {
+                SurveyHeader.find(SurveyFileKind.STATION, workbook.firstRows(name, SurveyNames.headerScanRows))?.let { name to it }
+            } catch (refused: SurveyFileRefusedException) {
+                refusals += refused
+                null
+            }
+        }
+        if (found.isEmpty()) {
+            throw FIRST_TOLD.firstNotNullOfOrNull { reason -> refusals.find { it.reason == reason } }
+                ?: refusals.firstOrNull()
+                ?: SurveyFileRefusedException(SurveyFileRefusedException.MISSING_COLUMN, "no header with the known names")
+        }
+        val sameColumns = found.all { it.second.sameColumns(found.first().second) }
+        if (!sameColumns || refusals.any { it.reason != SurveyFileRefusedException.SUMMARY_FILE }) {
+            throw SurveyFileRefusedException(
+                SurveyFileRefusedException.SHEETS_DIFFER,
+                workbook.sheetNames.take(MAX_SHEETS_SHOWN).joinToString(),
+            )
+        }
+        return found
     }
 
-    private fun SheetRow.cell(index: Int): String? = cells.getOrNull(index)
+    private fun SurveyHeader.toStationPriceRow(row: SheetRow, date1904: Boolean) = StationPriceRow(
+        cnpj = cell(row, "cnpj").orEmpty(),
+        legalName = cell(row, "legal_name"),
+        tradeName = cell(row, "trade_name"),
+        address = cell(row, "address").orEmpty(),
+        number = cell(row, "number"),
+        complement = cell(row, "complement"),
+        neighborhood = cell(row, "district"),
+        zipCode = cell(row, "postal_code"),
+        municipality = cell(row, "city").orEmpty(),
+        stateName = cell(row, "state").orEmpty(),
+        brand = cell(row, "brand"),
+        productLabel = cell(row, "product").orEmpty(),
+        unit = cell(row, "unit"),
+        price = SurveyNumber.parse(cell(row, "price")),
+        collectedAt = AnpDateMapper.parseCellValue(cell(row, "collected_on"), date1904),
+        collectedMonthFirst = AnpDateMapper.monthFirst(cell(row, "collected_on")),
+    )
 
-    companion object {
-        const val SHEET_NAME = "POSTOS REVENDEDORES"
-        const val DEFAULT_HEADER_ROW_NUMBER = 10
-        const val DEFAULT_FIRST_DATA_ROW_NUMBER = 11
-
-        private const val COL_CNPJ = 0
-        private const val COL_LEGAL_NAME = 1
-        private const val COL_TRADE_NAME = 2
-        private const val COL_ADDRESS = 3
-        private const val COL_NUMBER = 4
-        private const val COL_COMPLEMENT = 5
-        private const val COL_NEIGHBORHOOD = 6
-        private const val COL_ZIP_CODE = 7
-        private const val COL_MUNICIPALITY = 8
-        private const val COL_STATE = 9
-        private const val COL_BRAND = 10
-        private const val COL_PRODUCT = 11
-        private const val COL_UNIT = 12
-        private const val COL_PRICE = 13
-        private const val COL_COLLECTED_AT = 14
+    private companion object {
+        /** Reasons that say more about the file than a missing column does. */
+        val FIRST_TOLD = listOf(SurveyFileRefusedException.SUMMARY_FILE, SurveyFileRefusedException.AMBIGUOUS_COLUMN)
+        const val MAX_SHEETS_SHOWN = 5
     }
 }

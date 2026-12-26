@@ -2,9 +2,8 @@
 // Delivery records code issuances in a bounded ring for tests and
 // local runs; it performs no network I/O, logs neither addresses
 // nor codes, and exposes the outbox only to tests in the same
-// process. Production uses it only behind explicit local delivery
-// configuration; SMTP delivery lands with deployment configuration,
-// never silently.
+// process. The API starts with it only in development; every other
+// environment delivers by SMTP or issues no code.
 package mail
 
 import (

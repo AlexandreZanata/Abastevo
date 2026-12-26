@@ -226,6 +226,22 @@ func (q *Queries) GetContributor(ctx context.Context, id pgtype.UUID) (GetContri
 	return i, err
 }
 
+const lockActiveContributor = `-- name: LockActiveContributor :one
+SELECT id FROM identity_contributors
+WHERE id = $1 AND status = 'active'
+FOR SHARE
+`
+
+// Rotation: only an active contributor moves to another key. The share lock
+// lasts until the rotation ends, so a deletion waits for it and then revokes
+// the new key as well.
+func (q *Queries) LockActiveContributor(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockActiveContributor, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockQualitySigningKey = `-- name: LockQualitySigningKey :one
 SELECT k.id FROM identity_keys k JOIN identity_contributors c ON c.id=k.contributor_id
 WHERE k.id = $1 AND c.id = $2 AND k.revoked_at IS NULL AND c.status='active'
@@ -318,7 +334,7 @@ func (q *Queries) RevokeKey(ctx context.Context, id pgtype.UUID) (int64, error) 
 const setAttributionToken = `-- name: SetAttributionToken :execrows
 UPDATE identity_contributors
 SET attribution_token = $1
-WHERE id = $2 AND attribution_token IS NULL
+WHERE id = $2 AND attribution_token IS NULL AND status <> 'deleted'
 `
 
 type SetAttributionTokenParams struct {
@@ -326,6 +342,7 @@ type SetAttributionTokenParams struct {
 	ID    pgtype.UUID `json:"id"`
 }
 
+// An erased contributor never gets another token.
 func (q *Queries) SetAttributionToken(ctx context.Context, arg SetAttributionTokenParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setAttributionToken, arg.Token, arg.ID)
 	if err != nil {

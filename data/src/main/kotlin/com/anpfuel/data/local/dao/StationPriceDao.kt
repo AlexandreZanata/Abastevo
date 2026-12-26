@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.anpfuel.data.local.entity.StationPriceEntity
+import com.anpfuel.data.local.model.FuelRowCount
 
 @Dao
 interface StationPriceDao {
@@ -26,6 +27,21 @@ interface StationPriceDao {
         state: String,
         municipality: String,
     ): List<StationPriceEntity>
+
+    /** Rows by fuel of the last stored week with such rows, leaving out [surveyWeekId]: the size to compare a new file with. */
+    @Query(
+        """
+        SELECT fuel_product AS fuelProduct, COUNT(*) AS rowCount FROM station_price
+        WHERE survey_week_id = (
+            SELECT sw.id FROM survey_week sw
+            WHERE sw.id != :surveyWeekId
+              AND EXISTS (SELECT 1 FROM station_price WHERE survey_week_id = sw.id)
+            ORDER BY sw.end_date DESC LIMIT 1
+        )
+        GROUP BY fuel_product
+        """,
+    )
+    suspend fun countByFuelInLastWeekBeside(surveyWeekId: String): List<FuelRowCount>
 
     @Query("SELECT COUNT(*) FROM station_price")
     suspend fun count(): Int

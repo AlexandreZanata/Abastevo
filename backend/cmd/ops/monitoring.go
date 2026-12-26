@@ -15,6 +15,7 @@ import (
 	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/backoffice"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -198,9 +199,9 @@ func monitoringEval(m monitoringArgs) error {
 			return waiting > 0, fmt.Sprintf("waiting=%d", waiting), nil
 		}),
 	}, alerts.Rule{
-		// The last rule, so that a login without the newer grant blinds no other.
 		// Attachments of help reports near their budget, after which uploads are
-		// refused (B-BR-HELP-05).
+		// refused (B-BR-HELP-05). A rule that needs a newer grant stands after the
+		// older ones, so that a login without it blinds none of them.
 		Name: "helpdesk_storage_high", Severity: alerts.SeverityWarning,
 		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
 			held, err := qhelpdesk.New(pool.Underlying()).HeldBytes(ctx, qhelpdesk.HeldBytesParams{
@@ -212,6 +213,13 @@ func monitoringEval(m monitoringArgs) error {
 			return helpdeskStorageRule(held, cfg.HelpdeskStorageBudgetBytes)
 		}),
 	})
+	// These stand last for the same reason, and need the grants of migration 000501.
+	for _, rule := range sourceRules(cfg.SourceAlertsEnabled, func(ctx context.Context) ([]sourcehealth.Check, error) {
+		return sourcehealth.Tell(ctx, pool.Underlying())
+	}, time.Now) {
+		rule.Check = dbCheck(rule.Check)
+		rules = append(rules, rule)
+	}
 
 	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
 	for _, a := range notices {

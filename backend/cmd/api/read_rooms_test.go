@@ -103,9 +103,13 @@ func TestStationScreensAndSignedRequestsKeepTheirConnections(t *testing.T) {
 	}
 	for path, room := range map[string]string{"/v1/stations/nearby": roomNearby, "/v1/prices/ranking": roomReference, "/v1/charging/observations/history": roomReference, "/v1/road-costs/trip": roomRoutes, "/v1/road-costs/freight": roomRoutes, "/v1/community/drivers/x/photo": roomPhotos,
 		"/v1/observations/x/helpfulness": roomCommunity, "/v1/community/goal": roomCommunity, "/v1/community/missions": roomCommunity, "/v1/community/drivers/monthly": roomCommunity,
+		"/v1/map/packages/x": roomMaps, "/v1/map/regions/x/manifest": roomMaps, "/v1/map/assertions": roomReference,
 		"/v1/stations/x/guardian": roomStations, "/v1/observations/x": "", "/v1/revendas/proposals/x": roomReference} {
 		if got := readRoom(httptest.NewRequest(http.MethodGet, path, nil)); got != room {
 			t.Errorf("%s is in room %q, want %q", path, got, room)
+		}
+		if room != "" && readRooms[room] == 0 {
+			t.Errorf("room %q has no size", room)
 		}
 	}
 	held := readRooms[roomStations] + readRooms[roomNearby] + readRooms[roomCommunity] + readRooms[roomReference]

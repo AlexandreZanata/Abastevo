@@ -4,7 +4,7 @@ import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model
 import { accountKey, keyProblem } from './forms.js';
 import { mountOverview } from './overview.js';
 import { mountSections } from './sections.js';
-import { CurrentMemberships, orgNotice, reachNotice, suspendedNotice } from './company.js';
+import { CurrentMemberships, orgNotice, reachNotice, suspendedNotice, trailOnly } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
 import { mountEmployeeAccess } from './panel.js';
 import { mountRolePanel } from './rolepanel.js';
@@ -189,8 +189,10 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el('finish-setup').hidden = !pendingSetup;
     el<HTMLInputElement>('invitation-code').value = '';
     el('invitation-status').textContent = ''; el('invitation-broken').textContent = ''; el('invitation-card').hidden = true;
+    // An auditor gets the trail and the own notices; every other panel stays closed (B-BR-EMP-866).
+    const trail = operational && trailOnly(state.authority);
     for (const feature of panels) {
-      if (operational) feature?.select(state.authority);
+      if (operational && (!trail || feature === reports || feature === inbox)) feature?.select(state.authority);
       else feature?.clear();
     }
     if (state.phase === 'setup' && state.setupAccountId && (target.kind === 'create' || target.kind === 'setup')) setup?.select(state.setupAccountId, target.kind === 'setup' ? target.id : undefined);
@@ -224,6 +226,10 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     if (pendingSetup) {
       el('page-title').textContent = 'Finalize a configuração';
       el('page-description').textContent = 'Confira os dados da empresa e conclua as etapas pendentes para abrir a operação.';
+    }
+    if (trail) {
+      el('page-title').textContent = 'Registro de alterações';
+      el('page-description').textContent = 'Seu acesso mostra cada ação registrada na empresa: o que foi feito, quem fez e quando. Abra Pesquisar auditoria.';
     }
     el('workspace').setAttribute('aria-busy', String(busy));
     el('live-status').textContent = guest ? '' : el('page-title').textContent;
@@ -284,7 +290,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     sections.render(operational, state.authority);
     el('workspace-state-card').hidden = state.phase === 'setup';
     const settingsLink = el<HTMLAnchorElement>('company-settings-link');
-    settingsLink.hidden = state.selected === null;
+    settingsLink.hidden = state.selected === null || trail;
     settingsLink.href = state.selected ? setupPath(state.selected.id) : HOME;
     el('overview-link').setAttribute('aria-current', !operational && (target.kind === 'overview' || target.kind === 'organization') ? 'page' : 'false');
     el('create-company-link').setAttribute('aria-current', target.kind === 'create' || target.kind === 'setup' ? 'page' : 'false');

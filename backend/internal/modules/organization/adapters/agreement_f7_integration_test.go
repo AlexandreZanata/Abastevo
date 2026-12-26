@@ -108,14 +108,18 @@ func f7StationCall(t *testing.T, router interface {
 	return w.Code, out
 }
 
-// TestAgreementF7EndToEndFlow drives the whole Phase F7 boundary through
-// the actual composed company routes and the station-session surface:
-// proposal, explicit station acceptance, bounded issuance, the once-only
-// redemption with its matching-retry receipt, the recorded lifecycle and
-// the negative cases (foreign station, expired, over-limit, wrong product,
-// capability guard and bounded attempts), all under the ordinary runtime
-// role with real PostGIS (EMP-AGREE-001..006, BR-AGREE-001/002).
-func TestAgreementF7EndToEndFlow(t *testing.T) {
+// agreementFixture composes the company routes and the station side of the
+// agreements on one router, with an owner and one representative of a station.
+type agreementFixture struct {
+	deviceFixtureState
+	router         chi.Router
+	owner          matrixPerson
+	org, stationID string
+	station        f7StationSession
+}
+
+func agreementHTTP(t *testing.T) agreementFixture {
+	t.Helper()
 	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	fx := devicesFixture(t)
 	grantEmployeeTables(t, fx.legalFixtureState)
@@ -167,6 +171,19 @@ func TestAgreementF7EndToEndFlow(t *testing.T) {
 	org := fx.scope.OrgID().String()
 	stationSession := f7StationLogin(t, fx.accounts)
 	stationID := agreementStation(t, fx.f.Admin, stationSession.account, "profile.edit,reply.official,price.publish,agreement.manage,redemption.confirm")
+	return agreementFixture{deviceFixtureState: fx, router: router, owner: owner, org: org, stationID: stationID, station: stationSession}
+}
+
+// TestAgreementF7EndToEndFlow drives the whole Phase F7 boundary through
+// the actual composed company routes and the station-session surface:
+// proposal, explicit station acceptance, bounded issuance, the once-only
+// redemption with its matching-retry receipt, the recorded lifecycle and
+// the negative cases (foreign station, expired, over-limit, wrong product,
+// capability guard and bounded attempts), all under the ordinary runtime
+// role with real PostGIS (EMP-AGREE-001..006, BR-AGREE-001/002).
+func TestAgreementF7EndToEndFlow(t *testing.T) {
+	x := agreementHTTP(t)
+	fx, router, owner, org, stationID, stationSession := x.deviceFixtureState, x.router, x.owner, x.org, x.stationID, x.station
 
 	// UC-AGREE-01: eligible representatives propose and explicitly accept.
 	// The window starts immediately so the redemption path exercises the
@@ -428,6 +445,13 @@ func TestAgreementF7EndToEndFlow(t *testing.T) {
 	if cancelled["authorization"].(map[string]any)["state"] != "CANCELLED" {
 		t.Fatal("cancellation receipt", cancelled)
 	}
+	// A voucher that the company does not have is not a conflict of state.
+	for id, refusal := range map[string]struct {
+		status int
+		code   string
+	}{onboardingID(t): {404, "NOT_FOUND"}, authorizationID: {409, "CONFLICT"}} {
+		matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/fueling-authorizations/"+id+"/cancel", cancelBody(onboardingID(t)), refusal.status, refusal.code, "", nil)
+	}
 	if code, _ := f7StationCall(t, router, stationSession, "/v1/stations/"+stationID+"/redemptions/confirm", map[string]any{
 		"operation_id": onboardingID(t), "code": thirdCode, "fuel_product": "DIESEL_S10", "unit": "L", "quantity_milli": 1000}); code != http.StatusConflict {
 		t.Fatal("cancelled voucher must be refused", code)
@@ -469,6 +493,140 @@ func TestAgreementF7EndToEndFlow(t *testing.T) {
 	var settlements int
 	if err := fx.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fuel_redemptions WHERE org_id=$1", org).Scan(&settlements); err != nil || settlements != 2 {
 		t.Fatalf("settlements changed: got %d (%v)", settlements, err)
+	}
+}
+
+// command sends one accepted command of the company.
+func (x agreementFixture) command(t *testing.T, path string, body map[string]any) map[string]any {
+	t.Helper()
+	body["schema_version"], body["operation_id"] = 1, onboardingID(t)
+	return matrixCall(t, x.deviceFixtureState, x.router, x.owner, "/v1/orgs/"+x.org+path, body, 200, "", "", nil)
+}
+
+// proposed is a new proposal, valid from now on for thirty days.
+func (x agreementFixture) proposed(t *testing.T) string {
+	t.Helper()
+	from := time.Now().UTC().Truncate(time.Second)
+	return x.command(t, "/station-agreements/propose", map[string]any{"station_id": x.stationID, "org_label": "Transportes Vale",
+		"valid_from": from.Format(time.RFC3339Nano), "valid_until": from.Add(30 * 24 * time.Hour).Format(time.RFC3339Nano),
+		"terms": []map[string]any{{"fuel_product": "DIESEL_S10", "unit": "L", "price_milli_brl": 5999}}})["agreement"].(map[string]any)["id"].(string)
+}
+
+// issued is a new voucher under an agreement, with its one-time code.
+func (x agreementFixture) issued(t *testing.T, agreement string) (voucher, code string) {
+	t.Helper()
+	got := x.command(t, "/fueling-authorizations/issue", map[string]any{"agreement_id": agreement, "employee_id": x.owner.employee, "fuel_product": "DIESEL_S10", "unit": "L",
+		"max_quantity_milli": 200000, "max_centavos": 300000, "valid_until": time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339Nano)})
+	return got["authorization"].(map[string]any)["id"].(string), got["code"].(string)
+}
+
+// decide and confirm are the commands of the station side.
+func (x agreementFixture) decide(t *testing.T, agreement, decision string) int {
+	t.Helper()
+	code, _ := f7StationCall(t, x.router, x.station, "/v1/stations/"+x.stationID+"/agreements/"+agreement+"/"+decision, nil)
+	return code
+}
+
+func (x agreementFixture) confirm(t *testing.T, operation, voucher string) (int, map[string]any) {
+	t.Helper()
+	return f7StationCall(t, x.router, x.station, "/v1/stations/"+x.stationID+"/redemptions/confirm", map[string]any{
+		"operation_id": operation, "code": voucher, "fuel_product": "DIESEL_S10", "unit": "L", "quantity_milli": 10000})
+}
+
+// BR-ORG-030, BR-AGREE-002: while the company is suspended a station accepts no
+// proposal and settles no voucher. It still declines, and a repeated
+// confirmation still answers the settlement recorded before.
+func TestStationSideStopsForSuspendedOrganization(t *testing.T) {
+	x := agreementHTTP(t)
+	decide := func(agreement, decision string, want int) {
+		t.Helper()
+		if code := x.decide(t, agreement, decision); code != want {
+			t.Errorf("station %s: status %d, want %d", decision, code, want)
+		}
+	}
+	confirm := func(voucher string, want int) map[string]any {
+		t.Helper()
+		code, got := x.confirm(t, onboardingID(t), voucher)
+		if code != want {
+			t.Errorf("station confirmation: status %d, want %d", code, want)
+		}
+		return got
+	}
+	stored := func() (out string) {
+		t.Helper()
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT concat_ws(' ',(SELECT string_agg(state||revision,',' ORDER BY id) FROM org_station_agreements WHERE org_id=$1),
+ (SELECT string_agg(state||failed_attempts,',' ORDER BY id) FROM org_fuel_authorizations WHERE org_id=$1),(SELECT count(*) FROM org_fuel_redemptions WHERE org_id=$1),(SELECT count(*) FROM org_audit_events WHERE org_id=$1))`, x.org).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	turn := func(state, reason string) {
+		t.Helper()
+		if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE organizations SET state=$2,suspension_reason=$3,revision=revision+1 WHERE org_id=$1`, x.org, state, reason); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unchanged := func(before string) {
+		t.Helper()
+		if after := stored(); after != before {
+			t.Fatal("a suspended company changed", before, after)
+		}
+	}
+
+	unwanted := x.proposed(t)
+	turn("SUSPENDED", "SECURITY")
+	before := stored()
+	decide(unwanted, "accept", 409)
+	unchanged(before)
+	decide(unwanted, "decline", 200)
+
+	turn("ACTIVE", "")
+	agreement := x.proposed(t)
+	decide(agreement, "accept", 200)
+	_, used := x.issued(t, agreement)
+	_, unused := x.issued(t, agreement)
+	receipt, ok := confirm(used, 200)["redemption"].(map[string]any)
+	if !ok {
+		t.Fatal("no settlement before the suspension")
+	}
+
+	turn("SUSPENDED", "SECURITY")
+	before = stored()
+	confirm(unused, 409)
+	if got := confirm(used, 200); got["replayed"] != true || got["redemption"].(map[string]any)["id"] != receipt["id"] {
+		t.Error("the recorded settlement was not answered", got)
+	}
+	unchanged(before)
+
+	turn("ACTIVE", "")
+	confirm(unused, 200)
+}
+
+// The company cancels and the station settles one voucher at the same time:
+// one of them wins and the other is refused.
+func TestVoucherCancelAndConfirmHaveOneWinner(t *testing.T) {
+	x := agreementHTTP(t)
+	agreement := x.proposed(t)
+	if code := x.decide(t, agreement, "accept"); code != 200 {
+		t.Fatal("station acceptance", code)
+	}
+	for round := range 8 {
+		voucher, code := x.issued(t, agreement)
+		confirmation, cancellation := onboardingID(t), map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "reason": "Synthetic change"}
+		start, results := make(chan struct{}), make(chan int, 2)
+		go func() {
+			<-start
+			status, _ := x.confirm(t, confirmation, code)
+			results <- status
+		}()
+		go func() {
+			<-start
+			results <- matrixCallStatus(t, x.deviceFixtureState, x.router, x.owner, "/v1/orgs/"+x.org+"/fueling-authorizations/"+voucher+"/cancel", cancellation)
+		}()
+		close(start)
+		if a, b := <-results, <-results; min(a, b) != 200 || max(a, b) != 409 {
+			t.Fatal("round", round, "answers", a, b)
+		}
 	}
 }
 

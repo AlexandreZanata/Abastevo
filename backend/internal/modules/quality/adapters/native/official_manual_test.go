@@ -28,7 +28,8 @@ func TestOfficialArchivePreparationManual(t *testing.T) {
 				t.Fatal(tc.env + " must name the explicitly acquired private official archive")
 			}
 			id := prepared.InputIdentity{SHA256: tc.sha, Bytes: tc.bytes}
-			entries, e := Inventory(context.Background(), filename, id, tc.url)
+			contents, e := Inventory(context.Background(), filename, id, tc.url)
+			entries := contents.Months
 			if e != nil || len(entries) != tc.n {
 				t.Fatal("official inventory", len(entries), e)
 			}

@@ -18,7 +18,7 @@ The company overview resolves `ORG`, `ASSET` and `UNIT` against the authorized o
 
 The session hints expose `rpt.export.run` only with current fresh proof and organization coverage. Trip and fueling read hints use the organization target. Export admission still rechecks the data permission for each format. `TestAccountContextsThroughActualCompanyHTTP` covers proof expiry.
 
-For BR-RPT-013 the server applies category, actor, action, target type, target ID and an inclusive start and exclusive end in a single scoped query before limiting results. Each sensitive access has one audit row. Neither its access reference nor the capability is returned. `TestAuditFilterThroughActualCompanyHTTP` covers unknown and foreign targets, timestamp boundaries and malformed filters. `TestManagementF6EndToEndFlow` checks one issuance and one delivery for each private download.
+For BR-RPT-013 the server applies category, actor, action, target type, target ID and an inclusive start and exclusive end in a single scoped query before limiting results. Each sensitive access has one audit row. Neither its access reference nor the capability is returned. The same query names who acted (B-BR-EMP-868, 869); `TestAuditTrailNamesWhoActedActualCompanyHTTP` proves it with the production grants, after a departure, a merge and an erasure. `TestAuditFilterThroughActualCompanyHTTP` covers unknown and foreign targets, timestamp boundaries and malformed filters. `TestManagementF6EndToEndFlow` checks one issuance and one delivery for each private download.
 
 ### Activation metrics in the company overview
 
@@ -114,7 +114,7 @@ Reports and exports:
 - **BR-RPT-010 — Content is deterministic.** The same parameters and "as of" instant produce the same rows in the same order (reporting day, then identifier), so two runs can be compared.
 - **BR-RPT-011 — A new file-format dependency is a decision.** CSV and ZIP use the standard library; PDF or spreadsheet generation that needs a new dependency is admitted only by a recorded review inside the task that needs it (CX-10); until then the format is not offered and the request fails with `EXPORT_FORMAT_UNAVAILABLE`.
 - **BR-RPT-012 — The full export is complete and restricted.** The full organization data export contains every category of organization-owned record with a manifest (file, row count and SHA-256 per category), excludes secrets and other organizations' data, needs `rpt.export.run` and `org.settings.manage` at organization scope with fresh authentication (BR-AUTH-010), includes document files only for a requester who holds `doc.document.view_content` at organization scope, and notifies every organization owner when it is requested.
-- **BR-RPT-013 — The audit viewer reads and never edits.** Members with `audit.event.read` list audit events inside their scope by actor, action, target and period; the viewer shows references and bounded reasons only (BR-AUD-004), and exporting the list is itself an audited export (BR-AUD-006).
+- **BR-RPT-013 — The audit viewer reads and never edits.** Members with `audit.event.read` list audit events inside their scope by actor, action, target and period; the viewer shows references, bounded reasons and the name of who acted only (BR-AUD-004, B-BR-EMP-869), and exporting the list is itself an audited export (BR-AUD-006).
 - **BR-RPT-014 — A schedule runs with each recipient's rights.** A scheduled report creates one export job per recipient under that recipient's permission and scope at run time; a recipient who lost the right is skipped and the schedule owner is told; a schedule whose owner lost the right is paused; delivery is a notification with a link to the panel, never a file attachment.
 - **BR-RPT-015 — A logbook report says what it is not.** A trip logbook report states on every page that it is an operational record and not a time or journey record, and it computes no working hours (EDR-028).
 
@@ -209,14 +209,14 @@ An indicator snapshot and a price comparison have no state machine: each is a re
 
 | Permission | Allows here | Roles in [07-permissions](../permissions.md) §7.3 |
 |---|---|---|
-| `kpi.dashboard.read` | Read indicators, breakdowns, bases and price comparisons | OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE, AUDITOR |
-| `find.finding.read` | List and open findings in scope | Registry key with no matrix row; this module assumes the roles that hold `find.finding.resolve`, plus AUDITOR (gap reported) |
+| `kpi.dashboard.read` | Read indicators, breakdowns, bases and price comparisons | OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE |
+| `find.finding.read` | List and open findings in scope | Registry key with no matrix row; the roles that hold `find.finding.resolve` |
 | `find.finding.resolve` | Take, release, decide and dismiss findings | OWNER, ADMIN, FLEET_MANAGER, FINANCE |
-| `rpt.export.run` | Create export jobs, reports and schedules | OWNER, ADMIN, FLEET_MANAGER, FINANCE, AUDITOR |
-| `audit.event.read` | Read the audit trail | OWNER, ADMIN, AUDITOR |
+| `rpt.export.run` | Create export jobs, reports and schedules | OWNER, ADMIN, FLEET_MANAGER, FINANCE |
+| `audit.event.read` | Read the audit trail | OWNER, ADMIN, AUDITOR (its only company read, B-BR-EMP-865) |
 | `org.settings.manage` | Change detection settings, start a reprocessing, request the full export (with `rpt.export.run`) | OWNER, ADMIN |
 
-Every action also needs the read permission of what it shows: an export of fuelings needs `fuel.fueling.read`, a drill-down into expenses needs `exp.expense.read`, location columns need `gps.track.read`, document files need `doc.document.view_content`. Scopes follow BR-AUTH-004 and BR-AUTH-005. Drivers and operations staff hold none of these permissions, so the app shows no indicators in this plan. An entitlement gate applies to dashboards, findings and scheduled reports; exporting existing data stays available when a capability is turned off ([09-architecture](../architecture.md) §10). For exports this is enforced by EMP-AUTH-011: every admitted kind declares one registered `<module>.<resource>.read` key outside location, checked with `rpt.export.run` in the request transaction, at each worker attempt and at each capability issue and download (EDR-167).
+Every action also needs the read permission of what it shows: an export of fuelings needs `fuel.fueling.read`, a drill-down into expenses needs `exp.expense.read`, location columns need `gps.track.read`, document files need `doc.document.view_content`. Scopes follow BR-AUTH-004 and BR-AUTH-005. Drivers and operations staff hold none of these permissions, so the app shows no indicators in this plan. An entitlement gate applies to dashboards, findings and scheduled reports; exporting existing data stays available when a capability is turned off ([09-architecture](../architecture.md) §10). For exports this is enforced by EMP-AUTH-011: every admitted kind declares one registered `<module>.<resource>.read` key outside location, checked with `rpt.export.run` in the request transaction, at each worker attempt and at each capability issue and download (EDR-167). The complete export checks `org.settings.manage` at the same places and tells the owners in the transaction of the request (B-BR-EMP-867).
 
 ## 8. Offline, concurrency, idempotency and corrections
 
@@ -426,7 +426,7 @@ base64 JSON capability exchange with a 16 MiB ceiling.
 | SCR-RPT-02 | PANEL | Follow own exports | `rpt.export.run` | Jobs with kind, state, rows, size, expiry | Download, cancel while queued, request again | BR-RPT-004, 005, 009 | Expired jobs listed without a download. Empty: "Você ainda não gerou exportações". |
 | SCR-RPT-03 | PANEL | Generate and schedule reports | `rpt.export.run` | Report catalogue, parameters, schedules with cadence, recipients and last run | Generate, schedule, pause, remove | BR-RPT-011, 014, 015 | Paused schedules show the reason. Recipients who lack the right are flagged before saving. |
 | SCR-RPT-04 | PANEL | Export all organization data | `rpt.export.run` and `org.settings.manage`, organization scope | Categories, size estimate, documents by month, previous full exports | Confirm with fresh authentication, download parts | BR-RPT-012; BR-AUTH-010 | States that owners are notified and that files expire. Documents not offered without `doc.document.view_content`. |
-| SCR-RPT-05 | PANEL | Consult the audit trail | `audit.event.read` | Events with actor, delegation, action, target reference, time, reason | Filter, open an event, follow the target, export | BR-RPT-013; BR-AUD-004, 005, 006 | Empty state explains what is recorded. No content is shown. The sensitive-access view SCR-PRIV-06 is a preset filter of this screen. |
+| SCR-RPT-05 | PANEL | Consult the audit trail | `audit.event.read` | Events with the name of who acted, or that the system or the platform did, delegation, action, target reference, time, reason | Filter, open an event, follow the target, export | BR-RPT-013; BR-AUD-004, 005, 006 | Empty state explains what is recorded. No content is shown. The sensitive-access view SCR-PRIV-06 is a preset filter of this screen. |
 
 ## 12. Acceptance, dependencies, risks, phase and microtasks
 

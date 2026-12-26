@@ -155,3 +155,14 @@ type OfficialSummaryPrice struct {
 	StationCount pgtype.Int4    `json:"station_count"`
 	RawFields    []byte         `json:"raw_fields"`
 }
+
+type SourceAcceptance struct {
+	ID             pgtype.UUID        `json:"id"`
+	Source         string             `json:"source"`
+	SourceChecksum string             `json:"source_checksum"`
+	Edition        string             `json:"edition"`
+	Reasons        []string           `json:"reasons"`
+	Note           string             `json:"note"`
+	OperatorID     string             `json:"operator_id"`
+	AcceptedAt     pgtype.Timestamptz `json:"accepted_at"`
+}

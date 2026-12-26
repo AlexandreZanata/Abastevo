@@ -225,6 +225,7 @@ class SyncWorkerTest {
     private inner class FakePriceTables : PriceTableRepository {
         override suspend fun getImportedPriceSurveys() = emptyList<PriceSurvey>()
         override suspend fun findPriceTableByUrl(sourceUrl: String): PriceTable? = null
+        override suspend fun getDownloadedPriceTables(): List<PriceTable> = emptyList()
         override suspend fun savePriceSurvey(priceSurvey: PriceSurvey) = Unit
         override suspend fun saveDiscoveredPriceTable(priceTable: PriceTable) = Unit
         override suspend fun importAveragePrices(prices: List<AveragePrice>) = Unit

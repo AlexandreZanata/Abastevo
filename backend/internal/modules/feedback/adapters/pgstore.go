@@ -413,29 +413,30 @@ func (s *PGStore) TryInsertComment(ctx context.Context, rec domain.StoredComment
 	return tx.Commit(ctx)
 }
 
-// GetComment resolves one comment by ID, including tombstoned rows.
+// GetComment resolves one comment by ID, including tombstoned rows. It is a
+// plain read: anonymous tallies use it, so it takes no row lock.
 func (s *PGStore) GetComment(ctx context.Context, id string) (domain.StoredComment, bool, error) {
 	uid, err := mustUUID(id)
 	if err != nil {
 		return domain.StoredComment{}, false, nil
 	}
-	row, err := feedback.New(s.pool).LockComment(ctx, uid)
+	row, err := feedback.New(s.pool).GetComment(ctx, uid)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.StoredComment{}, false, nil
 		}
 		return domain.StoredComment{}, false, err
 	}
-	parent := ""
-	if row.ParentID.Valid {
-		parent = uuidString(row.ParentID)
-	}
+	return toComment(row), true, nil
+}
+
+func toComment(row feedback.GetCommentRow) domain.StoredComment {
 	return domain.StoredComment{
 		ID:         uuidString(row.ID),
 		AccountID:  uuidString(row.AccountID),
 		StationID:  uuidString(row.StationID),
 		Product:    row.Product,
-		ParentID:   parent,
+		ParentID:   uuidString(row.ParentID),
 		Depth:      int(row.Depth),
 		Text:       row.Text,
 		Revision:   int(row.Revision),
@@ -443,7 +444,7 @@ func (s *PGStore) GetComment(ctx context.Context, id string) (domain.StoredComme
 		UpdatedAt:  unix(row.UpdatedAt),
 		DeletedAt:  unix(row.DeletedAt),
 		Visibility: row.Visibility,
-	}, true, nil
+	}
 }
 
 // FlagComment marks a reported comment flagged, once.
@@ -489,7 +490,8 @@ func (s *PGStore) AttributeBusinessComment(ctx context.Context, id, accountID, s
 	return nil
 }
 
-// SetVisibility moves one live comment along the moderator lane.
+// SetVisibility moves one live comment along the moderator lane. The author's
+// deletion is final: an unknown or deleted comment is not found.
 func (s *PGStore) SetVisibility(ctx context.Context, id, visibility string) error {
 	if visibility != domain.VisibilityVisible && visibility != domain.VisibilityFlagged &&
 		visibility != domain.VisibilityHidden {
@@ -499,10 +501,14 @@ func (s *PGStore) SetVisibility(ctx context.Context, id, visibility string) erro
 	if err != nil {
 		return domain.ErrCommentNotFound
 	}
-	return feedback.New(s.pool).SetVisibility(ctx, feedback.SetVisibilityParams{
+	n, err := feedback.New(s.pool).SetVisibility(ctx, feedback.SetVisibilityParams{
 		Visibility: visibility,
 		ID:         uid,
 	})
+	if err == nil && n == 0 {
+		return domain.ErrCommentNotFound
+	}
+	return err
 }
 
 // SettleReportedTx applies a moderation decision to one comment inside the
@@ -536,7 +542,8 @@ func (s *PGStore) EditComment(ctx context.Context, id, accountID, text string, s
 		}
 		return domain.StoredComment{}, err
 	}
-	if row.DeletedAt.Valid {
+	// A hidden comment keeps the text that was moderated.
+	if row.DeletedAt.Valid || row.Visibility == domain.VisibilityHidden {
 		return domain.StoredComment{}, domain.ErrCommentNotFound
 	}
 	if uuidString(row.AccountID) != accountID {
@@ -554,15 +561,13 @@ func (s *PGStore) EditComment(ctx context.Context, id, accountID, text string, s
 	if n == 0 {
 		return domain.StoredComment{}, domain.ErrStaleRevision
 	}
-	if err := tx.Commit(ctx); err != nil {
+	// Read before the commit: after it, no failure can hide a saved edit.
+	updated, err := q.GetComment(ctx, uid)
+	if err != nil {
 		return domain.StoredComment{}, err
 	}
-	updated, found, err := s.GetComment(ctx, id)
-	if err != nil || !found {
-		return domain.StoredComment{}, domain.ErrCommentNotFound
-	}
 	_ = scalars
-	return updated, nil
+	return toComment(updated), tx.Commit(ctx)
 }
 
 // DeleteComment tombstones an owned live comment.
@@ -634,7 +639,7 @@ func (s *PGStore) ListComments(ctx context.Context, stationID, product string, a
 	if afterID != "" {
 		after, err = mustUUID(afterID)
 		if err != nil {
-			return nil, err
+			return nil, domain.ErrTargetInvalid
 		}
 	}
 	rows, err := feedback.New(s.pool).ListTopLevel(ctx, feedback.ListTopLevelParams{
@@ -668,7 +673,7 @@ func (s *PGStore) ListReplies(ctx context.Context, parentID string, afterUnix in
 	if afterID != "" {
 		after, err = mustUUID(afterID)
 		if err != nil {
-			return nil, err
+			return nil, domain.ErrTargetInvalid
 		}
 	}
 	rows, err := feedback.New(s.pool).ListReplies(ctx, feedback.ListRepliesParams{

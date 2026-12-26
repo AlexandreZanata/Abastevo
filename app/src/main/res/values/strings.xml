@@ -99,24 +99,18 @@
     <string name="profile_contributions_cancel">Cancel upload</string>
     <string name="profile_expert_tools_section">Expert tools and references</string>
     <string name="profile_tool_vehicles_title">My vehicles</string>
-    <string name="profile_tool_vehicles_subtitle">Register up to 3 vehicles to calculate tank fill costs</string>
     <string name="profile_tool_history_title">ANP historical prices</string>
-    <string name="profile_tool_history_subtitle">Browse official price series by state and municipality</string>
     <string name="profile_tool_prices_title">Full price table</string>
     <string name="profile_tool_prices_subtitle">View detailed average, min and max fuel prices</string>
     <string name="profile_tool_stations_title">Surveyed stations</string>
-    <string name="profile_tool_stations_subtitle">Official ANP surveyed gas stations by brand</string>
     <string name="profile_tool_settings_title">App settings</string>
     <string name="profile_tool_settings_subtitle">Offline cache, Wi-Fi sync, notifications and theme</string>
     <string name="profile_tool_help_title">Help and community rules</string>
-    <string name="profile_tool_help_subtitle">Contribute guidance, reporting, moderation and privacy</string>
     <string name="profile_tool_privacy_title">Privacy</string>
-    <string name="profile_tool_privacy_subtitle">Training consent, rights and photo expiry</string>
     <string name="privacy_screen_title">Privacy</string>
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_privacy_subtitle">Training consent, rights and photo expiry</string>
     <string name="profile_tool_contributions_title">My contributions</string>
-    <string name="profile_tool_contributions_subtitle">Track uploads, queue and cancellations</string>
     <string name="contributions_screen_subtitle">This device only — nothing here is public.</string>
     <string name="contributions_summary_total">%1$d total</string>
     <string name="contributions_summary_queued">%1$d queued</string>
@@ -131,7 +125,6 @@
     <string name="help_privacy_title">Privacy</string>
     <string name="help_privacy_body">Anonymous browsing needs no account. Precise GPS is not published. See photo use and your privacy rights in Settings.</string>
     <string name="profile_tool_week_picker_title">Survey week</string>
-    <string name="profile_tool_week_picker_subtitle">Select archived weekly ANP surveys</string>
     <string name="profile_privacy_section">Privacy and participation</string>
     <string name="profile_privacy_body">Precise GPS is not published. Photos are temporary verification evidence. See privacy information in Settings. Paid features never affect ranking or trust.</string>
 
@@ -440,6 +433,8 @@
     <string name="week_picker_weekly_summary_line">Weekly average prices: Brazil, regions, states and municipalities</string>
     <string name="week_picker_station_detail_line">Prices per retail station (automotive fuels and LPG P13)</string>
     <string name="week_picker_updated_at">Updated %1$s</string>
+    <string name="week_picker_only_averages">For now, only the city averages</string>
+    <string name="week_picker_only_stations">For now, only the prices by station</string>
     <string name="week_picker_operational_note">Note: %1$s</string>
     <string name="week_picker_operational_note_banner">Operational note</string>
     <string name="week_picker_operational_note_expand">Expand operational note</string>
@@ -474,6 +469,13 @@
     <string name="sync_failed">Sync failed</string>
     <string name="info_sync_up_to_date">Already up to date.</string>
     <string name="home_stale_verified">Checked %1$s — ANP hasn\'t published a newer week yet. Showing %2$s (latest available).</string>
+    <string name="home_newer_week_unreadable">We could not open the prices for the week of %1$s. These are from the week of %2$s, the latest we have.</string>
+    <string name="home_newer_week_only_stations">For the week of %1$s we only have the prices by station for now. The city average is from the week of %2$s.</string>
+    <string name="home_newer_week_from_server">We could not open the ANP averages for the week of %1$s. Below are the ones that Abastevo worked out from ANP\'s prices by station of that week, and the latest from ANP, for the week of %2$s.</string>
+    <string name="home_averages_week">Week of %1$s</string>
+    <string name="home_averages_by_server">Average worked out by Abastevo from ANP\'s prices by station</string>
+    <string name="home_averages_by_anp">Average published by ANP</string>
+    <string name="home_source_server">Abastevo</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">Could not reach ANP. Check your connection and try again.</string>
@@ -515,6 +517,7 @@
     <string name="station_detail_unknown_date">Collection date unknown.</string>
     <string name="station_detail_disputed">Under community dispute — treat with caution.</string>
     <string name="stations_download_prompt">Station-level prices are not on this device yet. Download the ANP station file for this week to compare prices by station.</string>
+    <string name="stations_awaited_week">Prices by station for the week of %1$s have not arrived yet. These are from the week of %2$s.</string>
     <string name="stations_download_action">Download station prices</string>
     <string name="stations_empty">No stations reported this fuel in the selected city for this week.</string>
     <string name="stations_brand_label">Brand: %1$s</string>
@@ -1326,6 +1329,9 @@
     <string name="driver_hub_open_premium">See Premium options</string>
     <string name="driver_hub_first_vehicle_title">Start with your vehicle</string>
     <string name="driver_hub_first_vehicle_body">Add a vehicle to unlock entries and real monthly indicators.</string>
+    <string name="driver_hub_free_vehicle_title">Your first vehicle is free</string>
+    <string name="driver_hub_free_vehicle_body">Track expenses and see your monthly totals.</string>
+    <string name="driver_hub_premium_vehicles">Track up to 3 vehicles on this device.</string>
     <string name="driver_hub_add_vehicle">Open vehicles</string>
     <string name="driver_hub_current_vehicle">Vehicle in use</string>
     <string name="driver_hub_register_group">Log expenses</string>
@@ -1350,9 +1356,12 @@
     <string name="map_actions_hide">Hide map actions</string>
     <string name="map_actions_show">Show map actions</string>
     <string name="station_correction_title">Suggest a correction</string>
+    <string name="station_correction_name_field">Correct station name</string>
+    <string name="station_correction_address_field">Correct address</string>
+    <string name="station_correction_closed_confirm">I confirm this station has closed permanently.</string>
     <string name="station_correction_address">Street address</string>
-    <string name="station_correction_closed">Report permanent closure</string>
-    <string name="station_correction_review">Your suggestion will be reviewed before it changes the map.</string>
+    <string name="station_correction_closed">Permanently closed</string>
+    <string name="station_correction_review">We\'ll review your suggestion before updating the map.</string>
     <string name="station_correction_sent">Suggestion sent for review.</string>
     <string name="station_correction_failed">Could not send your suggestion. Try again.</string>
     <string name="privacy_full_policy">Read the full privacy policy</string>
@@ -1377,14 +1386,21 @@
     <string name="forum_filters">Filters</string>
     <string name="forum_filter_clear">Clear</string>
     <string name="forum_filters_title">Filter publications</string>
+    <string name="forum_filter_state">State</string>
+    <string name="forum_filter_city">City</string>
+    <string name="forum_filter_fuel">Fuel</string>
+    <string name="forum_filter_station_label">Station</string>
+    <string name="forum_filter_all_cities">All cities</string>
+    <string name="forum_filter_all_stations">All stations</string>
+    <string name="forum_filter_station_chosen">Selected station</string>
+    <string name="forum_filter_search_city">Search city by name</string>
+    <string name="forum_filter_city_first">Choose a city to see its stations.</string>
+    <string name="forum_filter_choose_city">Choose city</string>
+    <string name="forum_filter_no_results">Nothing found.</string>
+    <string name="forum_filter_clear_all">Clear filters</string>
+    <string name="forum_filter_apply_all">Apply filters</string>
     <string name="forum_filter_all_ufs">All states</string>
-    <string name="forum_filter_ibge">Municipality IBGE code (optional)</string>
-    <string name="forum_filter_invalid_ibge">Invalid IBGE municipality code</string>
     <string name="forum_filter_all_fuels">All fuels</string>
-    <string name="forum_filter_station">Station ID (optional)</string>
-    <string name="forum_filter_invalid_station">Invalid station ID</string>
-    <string name="forum_filter_apply">Apply</string>
-    <string name="forum_filter_cancel">Cancel</string>
     <string name="forum_feed_empty_filtered_hint">No publications match these filters. Try changing or clearing them.</string>
     <string name="forum_kind_editorial">Editorial</string>
     <string name="forum_kind_news">News</string>

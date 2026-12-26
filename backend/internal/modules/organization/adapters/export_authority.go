@@ -73,12 +73,18 @@ func (g *ExportAuthority) CheckExportTx(ctx context.Context, tx pgx.Tx, scope ke
 	return nil
 }
 
+// exportData reports the permissions a kind may declare: a data read, or the
+// closed second one of the complete export (BR-RPT-012).
+func exportData(permission permissions.Permission) bool {
+	return exports.ExportableRead(permission) || exports.ExportableSecond(permission)
+}
+
 // CheckDataTx proves, after CheckExportTx in the same transaction, that the
 // actor's same ACTIVE membership holds a current grant covering the kind's
-// declared read permission for the whole organization (EMP-AUTH-011). A
+// declared permission for the whole organization (EMP-AUTH-011). A
 // missing grant is the bounded permission denial of that key.
 func (g *ExportAuthority) CheckDataTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor exports.Actor, member string, read permissions.Permission) error {
-	if g == nil || meterMissing(tx) || meterMissing(g.Memberships) || meterMissing(g.Roles) || !exports.ExportableRead(read) {
+	if g == nil || meterMissing(tx) || meterMissing(g.Memberships) || meterMissing(g.Roles) || !exportData(read) {
 		return exports.ErrUnavailable
 	}
 	if actor.Validate() != nil || legalIdentity(scope, member) != nil {
@@ -143,7 +149,7 @@ func (g *ExportAuthority) CheckRequesterTx(ctx context.Context, tx pgx.Tx, scope
 	if g == nil || meterMissing(tx) || meterMissing(g.Memberships) || meterMissing(g.Roles) {
 		return exports.ErrUnavailable
 	}
-	if requester.Validate() != nil || legalIdentity(scope, requester.MembershipID) != nil || !exportdomain.ValidKind(kind) || !exports.ExportableRead(read) {
+	if requester.Validate() != nil || legalIdentity(scope, requester.MembershipID) != nil || !exportdomain.ValidKind(kind) || !exportData(read) {
 		return exports.ErrUnavailable
 	}
 	if database.ValidateOrgDBTX(ctx, tx, scope) != nil {

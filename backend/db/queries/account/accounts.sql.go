@@ -1183,6 +1183,20 @@ func (q *Queries) LockQualityBinding(ctx context.Context, arg LockQualityBinding
 	return i, err
 }
 
+const oldestExpiredFamily = `-- name: OldestExpiredFamily :one
+SELECT family.issued_at FROM account_session_families family
+WHERE family.issued_at < $1 AND family.revoked_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM cloud_devices device WHERE device.family_id = family.id)
+ORDER BY family.issued_at LIMIT 1
+`
+
+func (q *Queries) OldestExpiredFamily(ctx context.Context, before pgtype.Timestamptz) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, oldestExpiredFamily, before)
+	var issued_at pgtype.Timestamptz
+	err := row.Scan(&issued_at)
+	return issued_at, err
+}
+
 const pruneKeyAccountAdmissions = `-- name: PruneKeyAccountAdmissions :execrows
 WITH expired AS (
  SELECT adm.id FROM account_key_admission_events adm WHERE adm.admitted_at < $1
@@ -1222,6 +1236,34 @@ func (q *Queries) PruneRefreshHistory(ctx context.Context, arg PruneRefreshHisto
 	return result.RowsAffected(), nil
 }
 
+const purgeConsumedNonces = `-- name: PurgeConsumedNonces :one
+WITH gone AS (
+    DELETE FROM account_oidc_nonces WHERE nonce IN (
+        SELECT old.nonce FROM account_oidc_nonces old
+        WHERE old.consumed_at < $1
+        ORDER BY old.consumed_at, old.nonce LIMIT $2
+    ) RETURNING consumed_at
+)
+SELECT count(*) AS purged, min(gone.consumed_at)::timestamptz AS oldest FROM gone
+`
+
+type PurgeConsumedNoncesParams struct {
+	Before    pgtype.Timestamptz `json:"before"`
+	BatchSize int32              `json:"batch_size"`
+}
+
+type PurgeConsumedNoncesRow struct {
+	Purged int64              `json:"purged"`
+	Oldest pgtype.Timestamptz `json:"oldest"`
+}
+
+func (q *Queries) PurgeConsumedNonces(ctx context.Context, arg PurgeConsumedNoncesParams) (PurgeConsumedNoncesRow, error) {
+	row := q.db.QueryRow(ctx, purgeConsumedNonces, arg.Before, arg.BatchSize)
+	var i PurgeConsumedNoncesRow
+	err := row.Scan(&i.Purged, &i.Oldest)
+	return i, err
+}
+
 const purgeExpiredCodes = `-- name: PurgeExpiredCodes :execrows
 
 DELETE FROM account_email_codes
@@ -1245,9 +1287,17 @@ func (q *Queries) PurgeExpiredCodes(ctx context.Context, before pgtype.Timestamp
 
 const purgeExpiredFamilies = `-- name: PurgeExpiredFamilies :execrows
 DELETE FROM account_session_families
-WHERE issued_at < $1
+WHERE id IN (
+    SELECT family.id FROM account_session_families family
+    WHERE family.issued_at < $1 AND family.revoked_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM cloud_devices device WHERE device.family_id = family.id)
+    ORDER BY family.issued_at, family.id LIMIT 500
+)
 `
 
+// A missing family answers as an expired one, so only those go: a revoked one,
+// also of a deleted account, stays to say so to an app that still holds it. A
+// family that a cloud device still names stays with it.
 func (q *Queries) PurgeExpiredFamilies(ctx context.Context, before pgtype.Timestamptz) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeExpiredFamilies, before)
 	if err != nil {

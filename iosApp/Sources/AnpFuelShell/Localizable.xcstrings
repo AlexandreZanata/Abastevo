@@ -20367,7 +20367,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir veículos"
+            "value": "Acessar veículos"
           }
         },
         "es": {
@@ -39879,59 +39879,6 @@
         }
       }
     },
-    "android.enterprise_invitation_entry_hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check your companies, use an invite or apply for the free pilot."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veja suas empresas, use um convite ou solicite o piloto gratuito."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consulta tus empresas, usa una invitación o solicita el piloto gratuito."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Firmen ansehen, Einladung nutzen oder für den kostenlosen Pilotbetrieb anmelden."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consultez vos entreprises, utilisez une invitation ou demandez un essai gratuit."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所属企業の確認、招待の利用、無料パイロットへの申し込みができます。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Список компаний, приглашения и заявка на бесплатный пилот."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看所属企业、使用邀请或申请免费试点。"
-          }
-        }
-      }
-    },
     "android.enterprise_invitation_fresh_required": {
       "extractionState": "manual",
       "localizations": {
@@ -56064,6 +56011,112 @@
         }
       }
     },
+    "android.error_station_detail_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station prices are not downloaded for this city yet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os preços por posto ainda não foram baixados para esta cidade."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los precios por estación aún no se han descargado para esta ciudad."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstellenpreise für diese Stadt wurden noch nicht heruntergeladen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les prix par station ne sont pas encore téléchargés pour cette ville."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この都市のスタンド価格はまだダウンロードされていません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цены по АЗС для этого города ещё не загружены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此城市的加油站价格尚未下载。"
+          }
+        }
+      }
+    },
+    "android.error_sync_parse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the downloaded file. Try again later."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o arquivo baixado. Tente novamente mais tarde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el archivo descargado. Inténtelo más tarde."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die heruntergeladene Datei konnte nicht gelesen werden. Versuchen Sie es später erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire le fichier téléchargé. Réessayez plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたファイルを読み取れませんでした。後でもう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать загруженный файл. Повторите попытку позже."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取已下载的文件。请稍后重试。"
+          }
+        }
+      }
+    },
     "android.ev_access_unknown": {
       "extractionState": "manual",
       "localizations": {
@@ -65594,59 +65647,6 @@
         }
       }
     },
-    "android.games_profile_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Two offline games · local personal bests"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dois jogos offline · recordes locais"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dos juegos sin conexión · récords personales locales"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zwei Offline-Spiele · persönliche lokale Rekorde"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deux jeux hors ligne · records personnels locaux"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2つのオフラインゲーム · 端末内の自己ベスト"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Две офлайн-игры · личные рекорды на устройстве"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "两款离线游戏 · 本机个人纪录"
-          }
-        }
-      }
-    },
     "android.games_reduced_motion": {
       "extractionState": "manual",
       "localizations": {
@@ -68426,6 +68426,165 @@
         }
       }
     },
+    "android.home_newer_week_from_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We could not open the ANP averages for the week of %1$@. Below are the ones that Abastevo worked out from ANP's prices by station of that week, and the latest from ANP, for the week of %2$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos abrir as médias da ANP da semana de %1$@. Veja abaixo as que o Abastevo calculou com os preços por posto dessa semana e as últimas da ANP, da semana de %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos abrir los promedios de la ANP de la semana %1$@. Abajo están los que Abastevo calculó con los precios por estación de esa semana y los últimos de la ANP, de la semana %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die ANP-Durchschnitte der Woche %1$@ ließen sich nicht öffnen. Unten stehen die, die Abastevo aus den ANP-Preisen pro Tankstelle dieser Woche berechnet hat, und die letzten der ANP aus der Woche %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nous n'avons pas pu ouvrir les moyennes de l'ANP de la semaine %1$@. Voici celles qu'Abastevo a calculées avec les prix par station de cette semaine, et les dernières de l'ANP, de la semaine %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週の ANP の平均を開けませんでした。以下は、その週のスタンド別価格から Abastevo が計算した平均と、%2$@ の週の ANP の最新の平均です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть средние цены ANP за неделю %1$@. Ниже — средние, которые Abastevo рассчитал по ценам АЗС за эту неделю, и последние от ANP, за неделю %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开 ANP %1$@ 这一周的平均价。下面是 Abastevo 根据该周各加油站价格计算的平均价，以及 ANP 最新的平均价（%2$@ 这一周）。"
+          }
+        }
+      }
+    },
+    "android.home_newer_week_only_stations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For the week of %1$@ we only have the prices by station for now. The city average is from the week of %2$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da semana de %1$@, por enquanto só temos os preços por posto. A média da cidade é da semana de %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De la semana %1$@, por ahora solo tenemos los precios por estación. El promedio de la ciudad es de la semana %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für die Woche %1$@ haben wir vorerst nur die Preise pro Tankstelle. Der Durchschnitt der Stadt ist aus der Woche %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour la semaine %1$@, nous n'avons pour l'instant que les prix par station. La moyenne de la ville date de la semaine %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週は、現時点ではスタンド別の価格しかありません。都市の平均は %2$@ の週のものです。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За неделю %1$@ пока есть только цены по АЗС. Средняя цена по городу — за неделю %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 这一周目前只有各加油站价格。城市平均价来自 %2$@ 这一周。"
+          }
+        }
+      }
+    },
+    "android.home_newer_week_unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We could not open the prices for the week of %1$@. These are from the week of %2$@, the latest we have."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos abrir os preços da semana de %1$@. Estes são da semana de %2$@, os últimos que temos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos abrir los precios de la semana %1$@. Estos son de la semana %2$@, los últimos que tenemos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Preise der Woche %1$@ ließen sich nicht öffnen. Diese sind aus der Woche %2$@, die neuesten, die wir haben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nous n'avons pas pu ouvrir les prix de la semaine %1$@. Ceux-ci datent de la semaine %2$@, les derniers que nous avons."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週の価格を開けませんでした。表示しているのは %2$@ の週の価格で、現在ある最新のものです。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть цены за неделю %1$@. Показаны цены за неделю %2$@ — последние, что у нас есть."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开 %1$@ 这一周的价格。当前显示的是 %2$@ 这一周的价格，也是我们现有的最新价格。"
+          }
+        }
+      }
+    },
     "android.home_no_location_hint": {
       "extractionState": "manual",
       "localizations": {
@@ -69328,6 +69487,59 @@
         }
       },
       "comment": "Android resource: home_source_community"
+    },
+    "android.home_source_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo"
+          }
+        }
+      }
     },
     "android.home_stale_verified": {
       "extractionState": "manual",
@@ -89066,59 +89278,6 @@
         }
       }
     },
-    "android.profile_tool_contributions_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Track uploads, queue and cancellations"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acompanhe envios, fila e cancelamentos"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigue subidas, cola y cancelaciones"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uploads, Warteschlange und Abbrüche verfolgen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suivre envois, file et annulations"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "送信・キュー・キャンセルを確認"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отслеживайте отправки, очередь и отмены"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "跟踪上传、队列和取消"
-          }
-        }
-      }
-    },
     "android.profile_tool_contributions_title": {
       "extractionState": "manual",
       "localizations": {
@@ -89168,59 +89327,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的贡献"
-          }
-        }
-      }
-    },
-    "android.profile_tool_help_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contribute guidance, reporting, moderation and privacy"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orientações de colaboração, denúncias, moderação e privacidade"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guía para aportar, denunciar, moderación y privacidad"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beitragsleitfaden, Meldungen, Moderation und Datenschutz"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guide de contribution, signalement, modération et confidentialité"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "投稿案内、通報、管理、プライバシー"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Правила публикаций, жалобы, модерация и приватность"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "贡献指南、举报、审核及隐私"
           }
         }
       }
@@ -89279,59 +89385,6 @@
       },
       "comment": "Android resource: profile_tool_help_title"
     },
-    "android.profile_tool_history_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Browse official price series by state and municipality"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Série histórica oficial por estado e município"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Series oficiales por estado y municipio"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offizielle Preisreihen nach Bundesstaat und Gemeinde"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Séries officielles par État et commune"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "州・市別の公式価格推移を閲覧"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Официальные ряды цен по штатам и муниципалитетам"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按州和城市查看官方价格序列"
-          }
-        }
-      }
-    },
     "android.profile_tool_history_title": {
       "extractionState": "manual",
       "localizations": {
@@ -89381,59 +89434,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ANP历史价格"
-          }
-        }
-      }
-    },
-    "android.profile_tool_privacy_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Training consent, rights and photo expiry"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentimento de treinamento, direitos e expiração de fotos"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentimiento de entrenamiento, derechos y caducidad de fotos"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trainings-Einwilligung, Rechte und Fotoablauf"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentement d’entraînement, droits et expiration des photos"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トレーニングの同意、権利、写真の保存期限"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Согласие на обучение, права и срок хранения фото"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "训练同意、权利与照片有效期"
           }
         }
       }
@@ -89544,59 +89544,6 @@
         }
       }
     },
-    "android.profile_tool_stations_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Official ANP surveyed gas stations by brand"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postos oficiais pesquisados pela ANP por bandeira"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estaciones oficiales encuestadas por ANP según marca"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offiziell von ANP erfasste Tankstellen nach Marke"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stations enquêtées officiellement par ANP, par enseigne"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ブランド別のANP公式調査対象給油所"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Официально обследованные ANP станции по брендам"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按品牌查看ANP官方调查的加油站"
-          }
-        }
-      }
-    },
     "android.profile_tool_stations_title": {
       "extractionState": "manual",
       "localizations": {
@@ -89646,59 +89593,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "受调查的加油站"
-          }
-        }
-      }
-    },
-    "android.profile_tool_vehicles_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Register up to 3 vehicles to calculate tank fill costs"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cadastre até 3 veículos para estimar o custo do tanque"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registra hasta 3 vehículos para calcular el coste de llenar el tanque"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bis zu 3 Fahrzeuge für Tankkosten registrieren"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrez jusqu’à 3 véhicules pour calculer le coût du plein"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "満タン費用の計算用に最大3台を登録"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавьте до 3 автомобилей для расчёта стоимости полного бака"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最多登记3辆车，计算加满油箱的费用"
           }
         }
       }
@@ -89756,59 +89650,6 @@
         }
       },
       "comment": "Android resource: profile_tool_vehicles_title"
-    },
-    "android.profile_tool_week_picker_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select archived weekly ANP surveys"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selecione semanas anteriores arquivadas da ANP"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seleccionar encuestas semanales ANP archivadas"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archivierte wöchentliche ANP-Erhebungen auswählen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisir les enquêtes hebdomadaires ANP archivées"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "過去のANP週次調査を選択"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите архивные еженедельные обследования ANP"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择存档的ANP每周调查"
-          }
-        }
-      }
     },
     "android.profile_tool_week_picker_title": {
       "extractionState": "manual",
@@ -100295,43 +100136,43 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logradouro e número"
+            "value": "Endereço"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calle y número"
+            "value": "Dirección"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Straße und Hausnummer"
+            "value": "Adresse"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rue et numéro"
+            "value": "Adresse"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "町名・番地"
+            "value": "住所"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Улица и номер дома"
+            "value": "Адрес"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "街道和门牌号"
+            "value": "地址"
           }
         }
       }
@@ -100342,49 +100183,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report permanent closure"
+            "value": "Permanently closed"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informar fechamento definitivo"
+            "value": "Fechado permanentemente"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informar de un cierre definitivo"
+            "value": "Cerrado permanentemente"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dauerhafte Schließung melden"
+            "value": "Dauerhaft geschlossen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signaler une fermeture définitive"
+            "value": "Fermé définitivement"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "閉店を報告"
+            "value": "閉業"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сообщить об окончательном закрытии"
+            "value": "Закрыто навсегда"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "报告永久关闭"
+            "value": "永久关闭"
           }
         }
       }
@@ -100448,49 +100289,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your suggestion will be reviewed before it changes the map."
+            "value": "We'll review your suggestion before updating the map."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua sugestão será analisada antes de alterar o mapa."
+            "value": "Sua sugestão será analisada antes de atualizar o mapa."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu sugerencia se revisará antes de cambiar el mapa."
+            "value": "Revisaremos tu sugerencia antes de actualizar el mapa."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein Vorschlag wird vor einer Änderung der Karte geprüft."
+            "value": "Wir prüfen deinen Vorschlag, bevor die Karte aktualisiert wird."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre suggestion sera examinée avant toute modification de la carte."
+            "value": "Nous examinerons votre suggestion avant de mettre à jour la carte."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "地図を変更する前に提案内容を確認します。"
+            "value": "地図を更新する前に提案内容を確認します。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Предложение проверят перед изменением карты."
+            "value": "Мы проверим предложение перед обновлением карты."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "建议经审核后才会反映在地图上。"
+            "value": "我们会在更新地图前审核您的建议。"
           }
         }
       }
@@ -100560,7 +100401,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sugerir correção"
+            "value": "Sugerir uma correção"
           }
         },
         "es": {
@@ -109836,6 +109677,112 @@
         }
       }
     },
+    "android.week_picker_only_averages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For now, only the city averages"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enquanto, só a média da cidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora, solo el promedio de la ciudad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorerst nur die Durchschnittspreise der Städte"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour l'instant, seulement la moyenne de la ville"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現時点では都市の平均のみ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока только средние цены по городу"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前只有城市平均价"
+          }
+        }
+      }
+    },
+    "android.week_picker_only_stations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For now, only the prices by station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enquanto, só os preços por posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora, solo los precios por estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorerst nur die Preise pro Tankstelle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour l'instant, seulement les prix par station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現時点ではスタンド別の価格のみ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока только цены по АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前只有各加油站价格"
+          }
+        }
+      }
+    },
     "android.week_picker_operational_note": {
       "extractionState": "manual",
       "localizations": {
@@ -110683,59 +110630,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法读取 ANP 电子表格。"
-          }
-        }
-      }
-    },
-    "anp.error.read_limit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The spreadsheet exceeds the safe reading limits."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A planilha excede os limites de leitura seguros."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La hoja de cálculo supera los límites de lectura segura."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Tabelle überschreitet die Grenzwerte für sicheres Einlesen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La feuille de calcul dépasse les limites de lecture sécurisée."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スプレッドシートが安全に読み込める上限を超えています。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Таблица превышает допустимые пределы чтения."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "电子表格超出安全读取限制。"
           }
         }
       }
@@ -111902,59 +111796,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已下载 %1$@ 数据，但不含各加油站价格。请稍后重试。"
-          }
-        }
-      }
-    },
-    "anp.week.quarantined_rows": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rows skipped due to unknown labels: %1$@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linhas ignoradas por rótulo desconhecido: %1$@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filas omitidas por etiquetas desconocidas: %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeilen wegen unbekannter Kennzeichnung übersprungen: %1$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lignes ignorées en raison d’un libellé inconnu : %1$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不明なラベルのため除外した行：%1$@件"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пропущено строк с неизвестной меткой: %1$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "因标签未知而跳过的行数：%1$@"
           }
         }
       }
@@ -156446,6 +156287,59 @@
       },
       "comment": "Android resource: station_tab_source"
     },
+    "android.stations_awaited_week": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices by station for the week of %1$@ have not arrived yet. These are from the week of %2$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os preços por posto da semana de %1$@ ainda não chegaram. Estes são da semana de %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los precios por estación de la semana %1$@ aún no llegaron. Estos son de la semana %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Preise pro Tankstelle für die Woche %1$@ sind noch nicht da. Diese sind aus der Woche %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les prix par station de la semaine %1$@ ne sont pas encore arrivés. Ceux-ci datent de la semaine %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週のスタンド別価格はまだ届いていません。表示しているのは %2$@ の週の価格です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цены по АЗС за неделю %1$@ ещё не пришли. Показаны цены за неделю %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 这一周的各加油站价格尚未到达。当前显示的是 %2$@ 这一周的价格。"
+          }
+        }
+      }
+    },
     "android.map_sheet_anp_no_tariff": {
       "extractionState": "manual",
       "localizations": {
@@ -158496,6 +158390,165 @@
         }
       },
       "comment": "Android resource: home_alert_offer_title"
+    },
+    "android.home_averages_by_anp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average published by ANP"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Média publicada pela ANP"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Promedio publicado por la ANP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von der ANP veröffentlichter Durchschnitt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne publiée par l'ANP"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP が公表した平均"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Средняя цена, опубликованная ANP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP 公布的平均价"
+          }
+        }
+      }
+    },
+    "android.home_averages_by_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average worked out by Abastevo from ANP's prices by station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Média calculada pelo Abastevo com os preços por posto da ANP"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Promedio calculado por Abastevo con los precios por estación de la ANP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durchschnitt, von Abastevo aus den ANP-Preisen pro Tankstelle berechnet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne calculée par Abastevo avec les prix par station de l'ANP"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP のスタンド別価格から Abastevo が計算した平均"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Средняя цена, рассчитанная Abastevo по ценам АЗС от ANP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo 根据 ANP 各加油站价格计算的平均价"
+          }
+        }
+      }
+    },
+    "android.home_averages_week": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week of %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woche %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semaine %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の週"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неделя %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 这一周"
+          }
+        }
+      }
     },
     "android.home_alert_offer_later": {
       "extractionState": "manual",
@@ -185971,13 +186024,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Know what the trip will cost"
+            "value": "Estimate your total trip cost"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saiba quanto a viagem vai custar"
+            "value": "Saiba quanto sua viagem vai custar"
           }
         },
         "es": {
@@ -197001,6 +197054,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "如需查看每 100 公里费用，请在“%1$@”中填写该车电耗。"
+          }
+        }
+      }
+    },
+    "android.home_charging_old_flag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This flag is from a month that has passed. This month's may be another one and change the price."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta bandeira é de um mês que já passou. A deste mês pode ser outra e mudar o valor."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta bandera es de un mes que ya pasó. La de este mes puede ser otra y cambiar el valor."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Tarifflagge gilt für einen vergangenen Monat. Die aktuelle kann anders sein und den Preis ändern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce drapeau date d’un mois passé. Celui de ce mois peut être différent et changer le prix."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この料金フラグは過ぎた月のものです。今月は別のフラグになり、金額が変わる場合があります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это тарифный флаг прошедшего месяца. В этом месяце он может быть другим, и цена изменится."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该旗标属于已过去的月份。本月的旗标可能不同，价格也会随之变化。"
           }
         }
       }

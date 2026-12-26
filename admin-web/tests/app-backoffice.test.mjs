@@ -15,7 +15,7 @@ after(() => app.cleanup());
 async function open(path, handler, { who = { owner: true, member_name: '', permissions: [] }, background = [], home = true } = {}) {
   const page = await app.mount({
     home,
-    background: background === null ? [] : ['/v1/admin/overview', ...background],
+    background: background === null ? [] : ['/v1/admin/overview', '/v1/admin/second-factor', ...background],
     fetchHandler(input, init) {
       if (input === '/v1/admin/session') {
         return jsonResponse(200, init.method === 'POST'
@@ -185,6 +185,28 @@ test('a station request opens its document and is approved only with the three c
   assert.equal(page.byId('claims-case').children.length, 0);
 });
 
+test('only a PDF opens as a document, and the reviewer reads the warning first', async () => {
+  let answer = ['<h1>Entrar</h1>', 'text/html'];
+  const page = await open('/admin/stations/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, input.startsWith('/v1/admin/station-claims?') ? { items: [request], next_cursor: '' } : requestDetail);
+    return new Response(answer[0], { status: 200, headers: { 'Content-Type': answer[1] } });
+  }, { background: ['/v1/admin/station-representations'] });
+  await press(page.byId('claims-queue-list'), 'Posto Modelo');
+  const detail = page.byId('claims-case');
+  assert.match(detail.textContent, /não abra links nem preencha campos/);
+  const created = [];
+  URL.createObjectURL = (blob) => { created.push(blob.type); return 'blob:fixture'; };
+  await press(detail, 'Abrir');
+  assert.deepEqual(created, [], 'an answer of another type never gets an address');
+  assert.equal(detail.querySelector('a'), null);
+  assert.match(page.byId('claims-detail-error').textContent, /não é um PDF/);
+  answer = ['%PDF-1.7', 'application/pdf'];
+  await press(detail, 'Abrir');
+  assert.deepEqual(created, ['application/pdf']);
+  assert.equal(detail.querySelector('a').getAttribute('rel'), 'noopener');
+  assert.equal(page.byId('claims-detail-error').textContent, '');
+});
+
 test('the owner creates a role and an invitation that is shown once', async () => {
   const sent = [];
   const role = { id: id(1), name: 'Moderação', permissions: ['moderation.read'], revision: 3, people: 1, updated_at: '2026-12-22T12:00:00Z' };
@@ -226,11 +248,11 @@ const ana = { id: id(2), name: 'Ana', state: 'ACTIVE', role_ids: [usage.id], acc
 const REVIEWER = { name: 'Revisor de fotos', permissions: ['coins.review'] };
 
 // Keeps the team as the server would, so a lost answer can be tried again.
-async function openTeam({ refuse = () => null, permissions = ['coins.review', 'coins.manage', 'usage.read'] } = {}) {
+async function openTeam({ refuse = () => null, read = (team) => jsonResponse(200, team), permissions = ['coins.review', 'coins.manage', 'usage.read'] } = {}) {
   const team = { permissions, roles: [usage], members: [ana] };
   const sent = [];
   const page = await open('/admin/team/', (input, init) => {
-    if (init.method !== 'POST') return jsonResponse(200, team);
+    if (init.method !== 'POST') return read(team);
     const body = JSON.parse(init.body);
     sent.push([input, body, init.headers['Idempotency-Key']]);
     const refusal = refuse(input, sent);
@@ -276,7 +298,7 @@ test('a new person gets the ready role in the same form, and a lost answer makes
   box('Revisor de fotos').checked = true;
   reason('Vai conferir as fotos todo dia');
   await press(form, 'Criar convite');
-  assert.match(page.byId('team-error').textContent, /Falha de rede/);
+  assert.match(page.byId('team-form-error').textContent, /Falha de rede/);
   await press(form, 'Criar convite');
   const paths = sent.map(([path]) => path.replace('/v1/admin/team/', ''));
   assert.deepEqual(paths, ['roles', 'members', 'members'], 'the role is created once');
@@ -308,6 +330,92 @@ test('the roles of a person who already works here change in one short form and 
   await press(form, 'Salvar cargos');
   assert.deepEqual(sent[2][1], { ...same, role_ids: [usage.id], reason: 'Outra pessoa assumiu as fotos', revision: 3 });
   assert.equal(sent.length, 3);
+});
+
+test('a refused change says why in words, beside the button of its form', async () => {
+  const answers = [['team.name-taken', /Já existe um cargo com este nome/], ['team.stale', /Atualize a página/], ['team.limit', /200 pessoas.*50 cargos/]];
+  let code = '';
+  const { page, form, reason } = await openTeam({ refuse: () => jsonResponse(409, { error: { code, message: 'x' } }) });
+  await press(page.byId('team-roles'), 'Editar');
+  assert.equal(page.document.activeElement, page.byId('team-editor-title'), 'the form opens in view');
+  reason('O nome do cargo mudou');
+  for (const [refusal, words] of answers) {
+    code = refusal;
+    await press(form, 'Salvar cargo');
+    assert.match(page.byId('team-form-error').textContent, words);
+    assert.equal(page.byId('team-editor').hidden, false, 'what was typed stays');
+  }
+  await press(form, 'Cancelar');
+  assert.equal(page.byId('team-form-error').textContent, '');
+});
+
+// The answers of the server wait until the test lets them go.
+function lateTeam() {
+  const waiting = [];
+  return {
+    read: (team) => new Promise((resolve) => { waiting.push((answer) => resolve(answer ?? jsonResponse(200, team))); }),
+    arrive: (answer) => { waiting.shift()(answer); return settle(); },
+  };
+}
+const boxes = (form) => form.querySelectorAll('label[class="checkbox"]').map((label) => label.textContent);
+
+test('a form asked for before the team arrives opens with its roles and permissions', async () => {
+  const late = lateTeam();
+  const { page, sent, form, box, reason } = await openTeam({ read: late.read });
+  await press(page.byId('team-actions'), 'Convidar pessoa');
+  await late.arrive();
+  assert.deepEqual(boxes(form), ['Uso', 'Revisor de fotos (cargo pronto)']);
+  assert.equal(page.byId('team-editor').hidden, false);
+  form.querySelector('[id="team-name"]').value = 'Rita';
+  box('Uso').checked = true;
+  reason('Vai acompanhar os números de uso');
+  await press(form, 'Criar convite');
+  assert.deepEqual(sent[0][1].role_ids, [usage.id]);
+
+  // The list is read again after the invitation, which appears only once.
+  await press(page.byId('team-actions'), 'Criar cargo');
+  await late.arrive();
+  assert.equal(page.byId('team-editor-title').textContent, 'Criar cargo');
+  assert.deepEqual(boxes(form), ['Moedas: analisar visitas e abrir fotos', 'Moedas: ver e suspender contas', 'Uso: consultar']);
+  assert.equal(page.byId('team-invitation').value, 'abv_invite_once');
+  assert.equal(page.byId('team-invited').hidden, false);
+});
+
+test('a team that does not load says so, opens no empty form, and the next click asks again', async () => {
+  const late = lateTeam();
+  const { page, form } = await openTeam({ read: late.read });
+  const refused = jsonResponse(503, { error: { code: 'admin.unavailable' } });
+  await press(page.byId('team-actions'), 'Criar cargo');
+  await late.arrive(refused);
+  assert.match(page.byId('team-error').textContent, /Serviço indisponível/);
+  assert.equal(page.byId('team-editor').hidden, true);
+  assert.equal(form.children.length, 0);
+  await press(page.byId('team-actions'), 'Convidar pessoa');
+  assert.equal(page.byId('team-error').textContent, '');
+  await late.arrive();
+  assert.equal(page.byId('team-editor').hidden, false);
+  assert.deepEqual(boxes(form), ['Uso', 'Revisor de fotos (cargo pronto)']);
+});
+
+test('a form that still waits for the team gives way to a newer choice', async () => {
+  const late = lateTeam();
+  const { page, form } = await openTeam({ read: late.read });
+  await press(page.byId('team-actions'), 'Convidar pessoa');
+  page.window.popTo('/admin/support/');
+  await settle();
+  page.window.popTo('/admin/team/');
+  await settle();
+  await late.arrive();
+  await late.arrive();
+  assert.match(page.byId('team-members').textContent, /Ana/);
+  assert.equal(page.byId('team-editor').hidden, true, 'who left the area and came back asked for no form');
+
+  await press(page.byId('team-roles'), 'Criar “Revisor de fotos”');
+  await press(page.byId('team-actions'), 'Convidar pessoa');
+  await press(page.byId('team-members'), 'Suspender');
+  await late.arrive();
+  assert.equal(page.byId('team-editor-title').textContent, 'Suspender Ana');
+  assert.equal(boxes(form).length, 0);
 });
 
 // BO-52: the server follows the roles at once, and so does the open panel.

@@ -49,7 +49,7 @@ export function checkDist(dir=path.join(root,'dist'),served=caddyfile){
     for(const m of text.matchAll(/(?:src|href)="([^"]+)"/g))mounted(m[1],file);
    }
    if(file.endsWith('.css'))for(const m of text.matchAll(/url\(['"]?([^)'"]+)['"]?\)/g))mounted(m[1],file);
-   if(file.endsWith('.js'))for(const m of text.matchAll(/from ['"]\.\/([^'"]+)['"]/g))if(!files.includes('assets/'+m[1]))errors.push('Missing module import '+m[1]);
+   if(file.endsWith('.js'))for(const m of text.matchAll(/(?:from|import) ['"]\.\/([^'"]+)['"]/g))if(!files.includes('assets/'+m[1]))errors.push('Missing module import '+m[1]);
    // The page carries the shared site header, about 1.5 KiB, and the portal
    // frame with its icons, about 1.5 KiB, over its own 15.
    if(zlib.gzipSync(source).length>(file.endsWith('.css')?25:file.endsWith('.html')?18:15)*1024)errors.push('Budget exceeded '+file);

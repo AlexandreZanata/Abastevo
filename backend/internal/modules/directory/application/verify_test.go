@@ -23,22 +23,16 @@ func (f *verifyStore) GetSuggestion(_ context.Context, id string) (SuggestionRow
 	return row, nil
 }
 
-func (f *verifyStore) CreateDecision(_ context.Context, _, suggestionID, _, _, _, _ string) error {
+func (f *verifyStore) DecideSuggestion(_ context.Context, decision SuggestionDecision) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.decisions++
-	return nil
-}
-
-func (f *verifyStore) SetSuggestionState(_ context.Context, id, state string) (int64, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	row, ok := f.rows[id]
+	row, ok := f.rows[decision.SuggestionID]
 	if !ok || row.State != SuggestionPending {
 		return 0, nil
 	}
-	row.State = state
-	f.rows[id] = row
+	f.decisions++
+	row.State = decision.Decision
+	f.rows[row.ID] = row
 	return 1, nil
 }
 
@@ -63,13 +57,13 @@ func verifyPorts(store *verifyStore) VerifyPorts {
 	n := 0
 	return VerifyPorts{
 		Store: store,
-		Resolve: func(_ context.Context, cnpj, _ string, _ map[string]string) (string, string, string, error) {
+		Official: func(_ context.Context, cnpj string) (OfficialStation, error) {
 			if cnpj == "04218406000104" {
-				return "station-alfa", "3550308", "SP", nil
+				return OfficialStation{DisplayName: "ALFA", MunicipalityCode: "3550308", State: "SP"}, nil
 			}
-			return "", "", "", ErrStationUnknown
+			return OfficialStation{}, ErrStationUnknown
 		},
-		RecordPin: func(_ context.Context, _ string, _, _ float64, _ string) error { return nil },
+		Resolve: func(context.Context, string, OfficialStation) (string, error) { return "station-alfa", nil },
 		NewID: func() (string, error) {
 			n++
 			return "dec-" + string(rune('0'+n)), nil
@@ -158,9 +152,9 @@ func TestChargingProposalCannotEnterFuelVerification(t *testing.T) {
 	row.Proposal = []byte(`{"kind":"charging_site","DisplayName":"Synthetic","MunicipalityCode":"3550308","State":"SP","CNPJ":"04218406000104"}`)
 	store := &verifyStore{rows: map[string]SuggestionRow{row.ID: row}}
 	ports := verifyPorts(store)
-	ports.Resolve = func(context.Context, string, string, map[string]string) (string, string, string, error) {
+	ports.Official = func(context.Context, string) (OfficialStation, error) {
 		t.Fatal("fuel resolver received charging intake")
-		return "", "", "", nil
+		return OfficialStation{}, nil
 	}
 	ctx := context.Background()
 	if result, err := AutoVerify(ctx, ports, row.ID); err != nil || result.Approved {
@@ -171,5 +165,32 @@ func TestChargingProposalCannotEnterFuelVerification(t *testing.T) {
 	}
 	if store.rows[row.ID].State != SuggestionPending || store.decisions != 0 {
 		t.Fatal("charging proposal changed during fuel verification")
+	}
+}
+
+func TestAutoVerifyDefersBlankOfficialLocality(t *testing.T) {
+	for _, official := range []OfficialStation{{}, {MunicipalityCode: "3550308"}, {State: "SP"}, {MunicipalityCode: "3550308", State: "MG"}} {
+		store := &verifyStore{rows: map[string]SuggestionRow{"s-1": storedRow("s-1", "04218406000104", "3550308")}}
+		ports := verifyPorts(store)
+		ports.Official = func(context.Context, string) (OfficialStation, error) { return official, nil }
+		ports.Resolve = func(context.Context, string, OfficialStation) (string, error) {
+			t.Error("a deferred suggestion reached the stations")
+			return "station-alfa", nil
+		}
+		if result, err := AutoVerify(context.Background(), ports, "s-1"); err != nil || result.Approved || store.rows["s-1"].State != SuggestionPending {
+			t.Errorf("official %+v: %+v, %v", official, result, err)
+		}
+	}
+}
+
+// A registry that does not answer is not a registry without the station.
+func TestAutoVerifyReportsAFailedOfficialRead(t *testing.T) {
+	store := &verifyStore{rows: map[string]SuggestionRow{"s-1": storedRow("s-1", "04218406000104", "3550308")}}
+	ports := verifyPorts(store)
+	ports.Official = func(context.Context, string) (OfficialStation, error) {
+		return OfficialStation{}, context.DeadlineExceeded
+	}
+	if _, err := AutoVerify(context.Background(), ports, "s-1"); err != context.DeadlineExceeded {
+		t.Fatalf("err = %v", err)
 	}
 }

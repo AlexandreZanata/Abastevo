@@ -131,7 +131,7 @@ func (s *Service) LinkGoogleNative(ctx context.Context, familyID, accessToken st
 	// Verification can take time. The store checks the session again
 	// under the account and family locks at the time of the write.
 	proof.Now = s.Clock.NowUnix()
-	return s.Store.LinkGoogleWithProof(ctx, proof, domain.ProviderLink{
+	return s.Store.LinkProviderWithProof(ctx, proof, domain.ProviderLink{
 		AccountID: proof.AccountID, Provider: req.Provider, Issuer: subject.Issuer,
 		Subject: subject.Subject, LinkedAt: proof.Now,
 	})

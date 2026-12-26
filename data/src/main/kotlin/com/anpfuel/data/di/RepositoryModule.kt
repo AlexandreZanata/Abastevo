@@ -201,6 +201,11 @@ abstract class RepositoryModule {
     ): com.anpfuel.domain.repository.PriceRankingGateway
 
     @Binds
+    abstract fun bindPublishedCityAverages(
+        impl: com.anpfuel.data.repository.RankingCityAverages,
+    ): com.anpfuel.domain.repository.PublishedCityAverages
+
+    @Binds
     @Singleton
     abstract fun bindMunicipalityIbgeLookup(
         impl: com.anpfuel.data.repository.MunicipalityIbgeLookupImpl,

@@ -1,14 +1,15 @@
 package com.anpfuel.app.ui.home
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.FilterList
@@ -38,7 +42,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -47,13 +50,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import com.anpfuel.app.location.rememberLocationPermissionRequest
-import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.designsystem.AbastevoSelectionDefaults
 import com.anpfuel.app.ui.designsystem.AssistChip
 import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.ChoiceSheet
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.header.AbastevoHeader
 import androidx.compose.runtime.Composable
@@ -66,11 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -115,6 +114,10 @@ import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.application.error.AppError
+import com.anpfuel.app.ui.weekpicker.SurveyWeekNotice
+import com.anpfuel.app.ui.weekpicker.surveyWeekLabel
+import com.anpfuel.domain.rule.NewerSurveyWeek
 import java.util.Locale
 
 @Composable
@@ -276,7 +279,7 @@ internal fun HomeContent(
     }
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     if (filterOpen) {
-        HomePriceSortDialog(
+        HomePriceSortSheet(
             current = uiState.priceSort,
             onSelect = { order ->
                 filterOpen = false
@@ -303,6 +306,7 @@ internal fun HomeContent(
                 },
                 onLocationClick = { onNavigate(Routes.LOCATION) },
                 onWeekChanged = if (includeSurveyWeekChip && uiState.priceSource == HomePriceSource.ANP) onWeekChanged else null,
+                shownWeek = uiState.surveyWeek,
             )
         },
     ) { innerPadding ->
@@ -316,7 +320,9 @@ internal fun HomeContent(
         ) {
             // A verified STALE week stays quiet: the user already synced and
             // ANP has nothing newer; the transient notice explained it once.
-            if (uiState.priceSource == HomePriceSource.ANP && !uiState.isStaleVerified) {
+            val newerWeek = uiState.newerWeek.takeIf { uiState.priceSource == HomePriceSource.ANP && uiState.hasCachedData }
+            val staleSaidByNotice = newerWeek != null && uiState.readiness == DataReadinessState.STALE
+            if (uiState.priceSource == HomePriceSource.ANP && !uiState.isStaleVerified && !staleSaidByNotice) {
                 SyncStatusBanner(readiness = uiState.readiness)
             }
 
@@ -324,8 +330,13 @@ internal fun HomeContent(
                 OfflineBanner()
             }
 
+            if (newerWeek != null && uiState.surveyWeek != null) {
+                SurveyWeekNotice(newerWeekText(newerWeek, uiState.surveyWeek, uiState.serverPrices.isNotEmpty()), Modifier.testTag("home_newer_week"))
+            }
+
             if (uiState.priceSource == HomePriceSource.ANP && !uiState.isRefreshing) {
-                uiState.syncError?.let { syncError ->
+                // The notice above already says that the file could not be read.
+                uiState.syncError?.takeUnless { it == AppError.SyncParseError && newerWeek != null }?.let { syncError ->
                     Text(
                         text = stringResource(AppErrorMapper.toStringRes(syncError)),
                         style = MaterialTheme.typography.bodySmall,
@@ -520,6 +531,19 @@ internal fun HomeContent(
                         current = uiState.priceSort,
                         onOpenFilters = { filterOpen = true },
                     )
+                    if (newerWeek != null && uiState.surveyWeek != null && uiState.serverPrices.isNotEmpty()) {
+                        HomeAveragesHeading(newerWeek.week, R.string.home_averages_by_server)
+                        uiState.serverPrices.forEach { price ->
+                            HomeReferencePriceCard(
+                                price = price,
+                                darkTheme = darkTheme,
+                                onClick = { onNavigate(Routes.stations(price.fuelProduct)) },
+                                priceSort = uiState.priceSort,
+                                source = R.string.home_source_server,
+                            )
+                        }
+                        HomeAveragesHeading(uiState.surveyWeek, R.string.home_averages_by_anp)
+                    }
                     uiState.prices.forEach { price ->
                         HomeReferencePriceCard(
                             price = price,
@@ -554,7 +578,7 @@ internal fun HomeContent(
 
 /**
  * Quick price filter entry: current order stays visible, options open in
- * a single-choice dialog and apply instantly without reloading.
+ * a single-choice sheet and apply instantly without reloading.
  */
 @Composable
 private fun HomePriceFilterButton(
@@ -603,56 +627,25 @@ private fun HomePriceFilterButton(
 }
 
 @Composable
-private fun HomePriceSortDialog(
+private fun HomePriceSortSheet(
     current: HomePriceSortOrder,
     onSelect: (HomePriceSortOrder) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_filter_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                HomePriceSortOrder.entries.forEach { order ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(
-                                role = Role.RadioButton,
-                                onClick = { onSelect(order) },
-                            )
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(
-                            selected = order == current,
-                            onClick = null,
-                        )
-                        Text(
-                            text = stringResource(order.labelRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-            }
+    ChoiceSheet(
+        title = stringResource(R.string.home_filter_title),
+        options = HomePriceSortOrder.entries,
+        selected = current,
+        onSelect = onSelect,
+        onDismiss = onDismiss,
+        label = { stringResource(it.labelRes) },
+    ) { order ->
+        val icon = when (order) {
+            HomePriceSortOrder.DEFAULT -> Icons.AutoMirrored.Filled.TrendingFlat
+            HomePriceSortOrder.PRICE_ASC -> Icons.AutoMirrored.Filled.TrendingDown
+            HomePriceSortOrder.PRICE_DESC -> Icons.AutoMirrored.Filled.TrendingUp
         }
+        Icon(icon, contentDescription = null)
     }
 }
 
@@ -728,6 +721,31 @@ private fun VehicleCarousel(
         }
     }
 }
+
+/** The week of the averages below, and who worked them out. Only when two weeks are on the screen. */
+@Composable
+private fun HomeAveragesHeading(week: SurveyWeek, @StringRes source: Int) {
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }) {
+        Text(
+            stringResource(R.string.home_averages_week, surveyWeekLabel(week)),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(stringResource(source), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Which week is on the screen, and what happened with the newer one (B-BR-APP-SURVEY-05). */
+@Composable
+private fun newerWeekText(newer: NewerSurveyWeek, shown: SurveyWeek, fromServer: Boolean): String = stringResource(
+    when (newer.reason) {
+        NewerSurveyWeek.Reason.UNREADABLE ->
+            if (fromServer) R.string.home_newer_week_from_server else R.string.home_newer_week_unreadable
+        NewerSurveyWeek.Reason.ONLY_STATIONS -> R.string.home_newer_week_only_stations
+    },
+    surveyWeekLabel(newer.week),
+    surveyWeekLabel(shown),
+)
 
 @Composable
 private fun syncNoticeText(notice: HomeSyncNotice, uiState: HomeUiState): String = when (notice) {

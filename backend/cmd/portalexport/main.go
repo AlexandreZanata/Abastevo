@@ -10,14 +10,15 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
 
 func main() {
 	var cfg Config
-	var dsn string
 	var indexable, officialOnly bool
 	var siteURL, snapshot, out string
-	flag.StringVar(&dsn, "dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	flag.StringVar(&snapshot, "snapshot", "", "new private export snapshot directory")
 	flag.StringVar(&out, "out", "", "new private portal candidate directory")
 	flag.BoolVar(&officialOnly, "official-only", true, "emit only the admitted official-records slice")
@@ -25,7 +26,7 @@ func main() {
 	flag.StringVar(&siteURL, "site-url", "", "origin for sitemap/robots (required with --indexable)")
 	flag.Parse()
 	cfg = Config{
-		DSN: dsn, SnapshotDir: snapshot, PortalOut: out,
+		DSN: *dsn, SnapshotDir: snapshot, PortalOut: out,
 		OfficialOnly: officialOnly, Indexable: indexable, SiteURL: siteURL,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Minute)

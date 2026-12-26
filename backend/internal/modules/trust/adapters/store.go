@@ -153,10 +153,13 @@ func (s *Store) History(ctx context.Context, contributorRef string) ([]domain.De
 // erasure workflow (P07-T04, B-BR-016): the rebuildable current view
 // drops (the erased owner reads as NEW) and decision history unlinks
 // to an opaque token, preserving reviewed-outcome counts without
-// identity links. Re-running converges (zero rows touched).
+// identity links. A block moves to that token, so the prices kept under
+// it stay out of the consensus. Re-running converges (zero rows touched).
 func (s *Store) EraseContributor(ctx context.Context, ref, anon string) (unlinked int64, err error) {
 	q := trust.New(s.pool)
-	if _, err := q.DeleteTrustCurrent(ctx, ref); err != nil {
+	if err := q.EraseTrustCurrent(ctx, trust.EraseTrustCurrentParams{
+		ContributorRef: ref, AnonRef: anon,
+	}); err != nil {
 		return 0, err
 	}
 	return q.UnlinkTrustDecisions(ctx, trust.UnlinkTrustDecisionsParams{

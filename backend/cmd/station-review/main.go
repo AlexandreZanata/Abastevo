@@ -22,6 +22,7 @@ import (
 	dbdirectory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	directoryadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -67,7 +68,7 @@ func run() error {
 	reviewsPath := flag.String("reviews", "", "review JSONL produced by prepare_location_reviews")
 	manifestPath := flag.String("manifest", "", "review manifest to verify before applying")
 	reportPath := flag.String("report", "", "optional applied/skipped report JSONL")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	dryRun := flag.Bool("dry-run", false, "validate and resolve stations without writing")
 	timeout := flag.Duration("timeout", 2*time.Minute, "overall deadline")
 	correctionsList := flag.Int("corrections-list", 0, "list this many pending station corrections and exit")

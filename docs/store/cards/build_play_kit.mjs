@@ -94,6 +94,8 @@ function focusCard (item, device) {
 function screenScene (item, device) {
   const size = fit(item.headline)
   const href = authenticCapture(item.shot, device, item.sha256)
+  // The tablet clock sits closer to the edge, so a tighter corner keeps it whole.
+  const corner = device === handset ? 67 : 36
   return `
     <defs>
       <clipPath id="background"><rect width="1080" height="728"/></clipPath>
@@ -119,9 +121,9 @@ function screenScene (item, device) {
     ${type(142, 98, 33, accent, item.tag, '0.09em')}
     ${type(66, 250, size, '#FFFFFF', item.headline[0])}
     ${type(66, 250 + size * 1.06, size, accent, item.headline[1])}
-    <clipPath id="screen"><rect x="92" y="538" width="896" height="1592.89" rx="67"/></clipPath>
+    <clipPath id="screen"><rect x="92" y="538" width="896" height="1592.89" rx="${corner}"/></clipPath>
     <image xlink:href="${href}" x="92" y="538" width="896" height="1592.89" clip-path="url(#screen)"/>
-    <rect x="92" y="538" width="896" height="1592.89" rx="67" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+    <rect x="92" y="538" width="896" height="1592.89" rx="${corner}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
     ${focusCard(item, device)}`
 }
 

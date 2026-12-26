@@ -3,14 +3,15 @@ package com.anpfuel.domain.valueobject
 import com.anpfuel.domain.exception.DomainException
 
 /**
- * Brazilian company tax identifier (CNPJ) — 14 digits after normalization.
+ * Brazilian company tax identifier (CNPJ): 14 characters after normalization. The last two are digits; a company
+ * registered since July 2026 may have letters among the first twelve, and they are never turned into digits.
  */
 class Cnpj private constructor(
     val digits: String,
 ) {
     init {
-        if (digits.length != DIGIT_COUNT || digits.any { !it.isDigit() }) {
-            throw DomainException("CNPJ must contain exactly $DIGIT_COUNT digits")
+        if (!SHAPE.matches(digits)) {
+            throw DomainException("CNPJ must have twelve digits or letters and two digits")
         }
     }
 
@@ -26,11 +27,8 @@ class Cnpj private constructor(
     override fun toString(): String = "Cnpj(digits=$digits)"
 
     companion object {
-        private const val DIGIT_COUNT = 14
+        private val SHAPE = Regex("[A-Z0-9]{12}[0-9]{2}")
 
-        fun parse(raw: String): Cnpj {
-            val normalized = raw.filter(Char::isDigit)
-            return Cnpj(normalized)
-        }
+        fun parse(raw: String): Cnpj = Cnpj(raw.uppercase().filter { it in '0'..'9' || it in 'A'..'Z' })
     }
 }

@@ -3,15 +3,15 @@ title: "Términos de Uso y Moderación"
 description: "Consulta la finalidad de Abastevo, las reglas para aportar información, las opciones de denuncia y bloqueo, la moderación y los términos de licencia y marca."
 slug: terminos
 datePublished: 2026-11-22
-dateModified: 2026-12-25
+dateModified: 2026-12-26
 translationOf: /termos/
-sourceRevision: 2026-12-25
+sourceRevision: 2026-12-26
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-25
+reviewedAt: 2026-12-26
 ---
 
-**Versión 1.5 · 25 de diciembre de 2026**
+**Versión 1.5 · 26 de diciembre de 2026**
 
 ## 1. Finalidad del proyecto
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +113,25 @@ func TestFetcherTimeoutsAndClosesBody(t *testing.T) {
 	}
 	if _, err := FetchEdition(context.Background(), cfg, "2026-10-01"); err == nil {
 		t.Fatal("slow edition must time out")
+	}
+}
+
+func TestEditionAddressesFollowThePlatformPolicy(t *testing.T) {
+	for _, text := range []string{"10.0.0.1", "100.64.0.1", "169.254.169.254", "198.18.0.1", "64:ff9b::a9fe:a9fe", "2002:a9fe:a9fe::1", "fe80::1", "::ffff:10.0.0.1", "::ffff:100.64.0.1"} {
+		if douIPAllowed(netip.MustParseAddr(text), false) || douIPAllowed(netip.MustParseAddr(text), true) {
+			t.Errorf("%s was accepted", text)
+		}
+	}
+	// The resolver may give an IPv4 address in its IPv6 form.
+	for _, text := range []string{"200.160.2.3", "::ffff:200.160.2.3", "2804::1"} {
+		if !douIPAllowed(netip.MustParseAddr(text), false) {
+			t.Errorf("%s was refused", text)
+		}
+	}
+	for _, text := range []string{"127.0.0.1", "::1"} {
+		if douIPAllowed(netip.MustParseAddr(text), false) || !douIPAllowed(netip.MustParseAddr(text), true) {
+			t.Errorf("%s is for tests only", text)
+		}
 	}
 }
 

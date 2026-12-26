@@ -35,6 +35,7 @@ capture() {
     set -e
 }
 
+WORK="$(mktemp -d)"
 API_PID=""
 stop_api() {
     if [[ -n "$API_PID" ]]; then
@@ -46,7 +47,7 @@ stop_api() {
 boot_api() {
     # $1 = extra env assignments evaluated by the caller shell
     stop_api
-    ANPFUEL_HTTP_ADDR="$ADDR" ANPFUEL_METRICS_ADDR="" "$BIN" >/tmp/fault-api.log 2>&1 &
+    ANPFUEL_HTTP_ADDR="$ADDR" ANPFUEL_METRICS_ADDR="" "$BIN" >"$WORK/api.log" 2>&1 &
     API_PID=$!
     local i
     for i in $(seq 1 30); do
@@ -82,7 +83,7 @@ restart_db() {
 cleanup() {
     stop_api
     restart_db
-    rm -f /tmp/fault-api.log /tmp/disk-pressure.bin
+    rm -rf "$WORK"
 }
 trap cleanup EXIT
 
@@ -129,7 +130,7 @@ stop_api
 ANPFUEL_HTTP_ADDR="$ADDR" ANPFUEL_METRICS_ADDR="" ANPFUEL_R2_ENDPOINT="http://127.0.0.1:9" \
     ANPFUEL_R2_BUCKET=drill ANPFUEL_R2_REGION=auto \
     ANPFUEL_R2_ACCESS_KEY_ID=drill ANPFUEL_R2_SECRET_ACCESS_KEY=drill \
-    "$BIN" >/tmp/fault-api.log 2>&1 &
+    "$BIN" >"$WORK/api.log" 2>&1 &
 API_PID=$!
 SIGNED_OK=0
 for _ in $(seq 1 30); do
@@ -156,9 +157,9 @@ fi
 stop_api
 
 # --- fault 3: capped disk pressure keeps serving ---
-FREE_KB="$(df --output=avail /tmp | tail -n 1 | tr -d ' ')"
+FREE_KB="$(df --output=avail "$WORK" | tail -n 1 | tr -d ' ')"
 if [[ "$FREE_KB" -gt 2097152 ]]; then
-    fallocate -l 128M /tmp/disk-pressure.bin
+    fallocate -l 128M "$WORK/disk-pressure.bin"
     if curl -sS --max-time 10 "http://$ADDR/health/live" >/dev/null 2>&1; then
         pass "serves under capped disk pressure"
     else
@@ -169,9 +170,9 @@ if [[ "$FREE_KB" -gt 2097152 ]]; then
             fail "serves under capped disk pressure"
         fi
     fi
-    rm -f /tmp/disk-pressure.bin
+    rm -f "$WORK/disk-pressure.bin"
 else
-    echo "SKIP: disk pressure needs 2 GiB free in /tmp"
+    echo "SKIP: disk pressure needs 2 GiB free for temporary files"
 fi
 
 echo "faults: $PASS passed, $FAIL failed"

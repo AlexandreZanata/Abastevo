@@ -225,15 +225,23 @@ unsafe combinations; staging and production require an explicit DSN.
   (all or nothing; unset disables upload issuance; HTTPS when enterprise is on),
   `ANPFUEL_R2_INTERNAL_ENDPOINT` (optional: `http://<service>[:port]` in the same
   namespace, or https; API and worker connect there while URLs stay signed for
-  the public endpoint; `cmd/ops` keeps using the public one),
+  the public endpoint; of `cmd/ops` only `storage copy` does too),
+  `ANPFUEL_STORAGE_{ENDPOINT,BUCKET,REGION,ACCESS_KEY_ID,SECRET_ACCESS_KEY}`
+  (off while unset; an external S3-compatible service such as AWS S3. All five
+  or a startup error. They replace the whole `ANPFUEL_R2_*` block, internal
+  endpoint included; same values for API and worker, on both servers; check, copy
+  and way back: [photo storage](../docs/operations/photo-storage.md)),
   `ANPFUEL_DEV_STORAGE_SERVICE`, `ANPFUEL_DEV_PHOTO_PREVIEW_UNTIL`,
   `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (stored photos waiting for deletion;
   default 0 = intake closed, 1–2000 = 2000, at most 3840; same value on every
   replica; [intake limits](../docs/security/retention.md#photo-intake-limits)),
   `ANPFUEL_TRAINING_TERMS_DIGEST`.
-- Admin API (`/v1/admin/*` mounts only with key hash and origin):
+- Admin API (`/v1/admin/*` mounts only with key hash and origin and, outside
+  development, with the allowed networks):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),
-  `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`.
+  `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`. Optional second
+  factor, off while unset: `ANPFUEL_ADMIN_TOTP_KEY`
+  ([runbook](../docs/operations/backoffice-second-factor.md)).
 - Feature switches: `ANPFUEL_STATION_CLAIMS_ENABLED` (requests to represent a
   station, needs R2), `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
   `ANPFUEL_ANP_DISCOVERY_ENABLED`, `ANPFUEL_ALERT_EVALUATION_ENABLED` (worker,
@@ -242,6 +250,13 @@ unsafe combinations; staging and production require an explicit DSN.
   [Abastevo Coins](../docs/product/community/coins.md)),
   `ANPFUEL_HELPDESK_ENABLED` (default off; API only, needs R2;
   [release steps](../docs/operations/backup.md#before-turning-help-reports-on)),
+  `ANPFUEL_PHOTO_STRONG_COMPRESSION` (default off; same value for API and
+  worker, on both servers; new photos are stored smaller, with a visible loss:
+  [B-BR-M08](../docs/security/media-location-policy.md)),
+  `ANPFUEL_DEFENSE_{MODE,POLICY,EXEMPT}` (mode default off, for API and worker;
+  policy and exemptions for the API) and, for the worker only,
+  `ANPFUEL_DEFENSE_AI_{PROVIDERS,KEY,KEY_2}` and `ANPFUEL_MONITORING_WEBHOOK`
+  ([active defence](../docs/operations/active-defense.md)),
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
   the database),

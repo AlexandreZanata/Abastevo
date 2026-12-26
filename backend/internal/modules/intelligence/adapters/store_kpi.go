@@ -15,6 +15,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -585,8 +586,14 @@ func (s *Store) ListAuditEvents(ctx context.Context, scope kernel.OrgScope, acto
 		}
 		out := make([]app.AuditEventView, 0, len(events))
 		for _, ev := range events {
+			kind := audit.OriginOf(ev.Action, ev.ReasonCode)
+			// The account of an unattended or platform entry is not its author.
+			if kind != audit.PersonOrigin {
+				ev.ActorName = ""
+			}
 			out = append(out, app.AuditEventView{
-				ID: ev.ID, Category: ev.Category, Action: ev.Action, ActorID: ev.ActorID, TargetType: ev.TargetType, TargetID: ev.TargetID,
+				ID: ev.ID, Category: ev.Category, Action: ev.Action, ActorID: ev.ActorID, ActorKind: string(kind), ActorName: ev.ActorName,
+				TargetType: ev.TargetType, TargetID: ev.TargetID,
 				Reason: ev.ReasonCode, OccurredAt: ev.RecordedAt.Time.UTC().Format(time.RFC3339Nano),
 			})
 		}

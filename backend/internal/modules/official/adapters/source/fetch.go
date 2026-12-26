@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"time"
 
@@ -158,6 +159,23 @@ func (f Fetcher) maxBytes() int64 {
 	return DefaultMaxBytes
 }
 
+// RedirectTarget returns the address that a refused redirect of rawURL led to.
+func RedirectTarget(rawURL string, err error) (string, bool) {
+	var refused *url.Error
+	if !errors.Is(err, ErrRedirectTarget) || !errors.As(err, &refused) {
+		return "", false
+	}
+	from, err := url.Parse(rawURL)
+	if err != nil {
+		return "", false
+	}
+	target, err := from.Parse(refused.URL)
+	if err != nil {
+		return "", false
+	}
+	return target.String(), true
+}
+
 // Result is one stored download. Close removes the temporary file and is
 // safe to call twice; every error path in Fetch also removes it.
 type Result struct {
@@ -204,6 +222,9 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL, etag, lastModified string) (
 	if resp.StatusCode == http.StatusNotModified {
 		return Result{NotModified: true, ETag: etag, LastModified: lastModified}, nil
 	}
+	if missing(resp) {
+		return Result{}, fmt.Errorf("%w: %w: %s", ErrBadStatus, ErrNotFound, resp.Status)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return Result{}, fmt.Errorf("%w: %s", ErrBadStatus, resp.Status)
 	}
@@ -243,6 +264,12 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL, etag, lastModified string) (
 	}, nil
 }
 
+// missing tells whether the server says that the address has nothing, now or for
+// good. Any other failure says nothing about the address.
+func missing(resp *http.Response) bool {
+	return resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone
+}
+
 // Probe reports whether a source changed since the known ETag. It keeps the
 // historical signature for callers that only need validators; discovery uses
 // ProbeContent so a missing or unreliable validator still has a content hash.
@@ -274,7 +301,7 @@ func (f Fetcher) ProbeContent(ctx context.Context, rawURL, knownETag string) (ch
 	if resp.StatusCode == http.StatusNotModified {
 		return false, knownETag, "", "", nil
 	}
-	if resp.StatusCode == http.StatusNotFound {
+	if missing(resp) {
 		return false, "", "", "", fmt.Errorf("%w: %s", ErrNotFound, resp.Status)
 	}
 	if resp.StatusCode != http.StatusOK {

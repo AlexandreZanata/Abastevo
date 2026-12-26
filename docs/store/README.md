@@ -31,9 +31,12 @@ frame: Play may limit the promotion of listings that use device imagery.
 
 The `captures/` files come from the tutorial emulator under its
 [frozen display conditions](../assets/app-tutorial/CAPTURE_CONTRACT.md#frozen-conditions),
-guest session, ANP week 6–12 Dec 2026, in São Paulo and Sorriso. The route card
-reuses a tutorial capture. Each `sha256` pins the capture, so replacing one means
-updating its hash and checking the `focus` rectangle.
+guest session, app 3.1.96, ANP week 13–19 Dec 2026, in São Paulo and Sorriso.
+Each `sha256` pins the capture, so replacing one means updating its hash, its alt
+text and its `focus` rectangle. The enlarged crop must cover the whole original
+detail and stop before the next line of text, or the card shows words twice or
+cut in half. For the route, wait until the blue line is drawn: the time and
+distance appear first.
 
 The six tablet cards share their copy between 7 and 10 inches. Each size brings
 its own capture, hash and `focus`, because the app lays out more on a wider
@@ -51,15 +54,19 @@ illustrate driving situations and do not depict particular stations. The script
 checks dimensions, opaque RGB output, file sizes and alt-text lengths.
 
 Review `preview.png` and `preview-tablet.png` and compare the screens with the released app before
-submission. Card 1 and card 3 show the Home card of
-[B-BR-HOME-SAVINGS-01](../product/official-prices.md), so the kit must not go
-live before a release that contains it.
+submission. Card 1 shows the Home card of
+[B-BR-HOME-SAVINGS-01](../product/official-prices.md) and card 3 the detour
+simulator opened from it, so the kit must not go live before a release that
+contains both.
 
 In the [main store listing](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)
 select Portuguese (Brazil). In Graphics, use `feature-graphic-1024x500.png` for
 the feature graphic and the numbered `phone/`, `tablet-7in/` and `tablet-10in/`
 files in order for each device.
-Copy the corresponding alt text from `pt-BR.json`. The previews and JSON are for
+Upload one file at a time and wait for it to finish, because a new upload cancels
+the one in progress. In the review step, label the feature graphic and every card
+as created with AI: the backdrops are. Copy the corresponding alt text from
+`pt-BR.json` where the Console offers a field for it. The previews and JSON are for
 review only. Keep the icon and other locales separate.
 
 ## Screenshots

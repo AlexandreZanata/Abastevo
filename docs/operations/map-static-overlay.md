@@ -23,7 +23,10 @@ stay in place; the overlay is never rewritten in place.
 `backend/cmd/mapoverlay` reads the active `map_generations` row, its
 `map_assertions`, the active CNPJ identifiers, and the latest
 `official_current_revisions` week. It runs in a read-only transaction and never
-writes to PostgreSQL.
+writes to PostgreSQL. A [delisted station](../product/stations/catalog.md)
+(B-BR-D13) has no pin and no assertion in a release; build a new release after
+the status of a station changes, also when an operator
+[puts it back](registry-runs.md#put-a-station-back).
 
 ```sh
 # inside the staging cluster (DSN injected from the secret, never printed)

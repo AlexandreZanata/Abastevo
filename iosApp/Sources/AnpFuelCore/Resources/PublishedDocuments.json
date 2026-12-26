@@ -305,7 +305,7 @@
     ]
   },
   "privacy": {
-    "version": "1.5",
+    "version": "1.6",
     "website": "https://abastevo.com.br/privacidade/",
     "blocks": [
       {
@@ -325,7 +325,7 @@
       },
       {
         "kind": "p",
-        "text": "Versão 1.5 · Atualizada em 25 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
+        "text": "Versão 1.6 · Atualizada em 26 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
         "links": []
       },
       {
@@ -459,7 +459,7 @@
       },
       {
         "kind": "dd",
-        "text": "Registramos o aceite do representante, a solicitação de acesso e as decisões de aprovação. Ao aceitar um convite, você vincula a conta à empresa. A empresa vê o nome público da conta e, conforme as permissões, registros de equipe, frota, viagens, abastecimentos, despesas e histórico das ações realizadas nessa empresa. Esse vínculo não dá acesso à sua chave, aos seus veículos pessoais nem a outras empresas. Retirar o acesso não apaga o histórico operacional e de auditoria. Para corrigir um registro, procure o gestor da empresa ou use o canal de privacidade.",
+        "text": "Registramos o aceite do representante, a solicitação de acesso e as decisões de aprovação. Ao aceitar um convite, você vincula a conta à empresa. A empresa vê o nome público da conta e, conforme as permissões, registros de equipe, frota, viagens, abastecimentos, despesas e histórico das ações realizadas nessa empresa. Quem pode ler esse histórico, inclusive um auditor indicado pela empresa, vê o nome cadastrado por ela para a pessoa que fez cada ação. Se você sair da empresa, o nome continua; se excluir a conta, ele deixa de aparecer nesse histórico. Esse vínculo não dá acesso à sua chave, aos seus veículos pessoais nem a outras empresas. Retirar o acesso não apaga o histórico operacional e de auditoria. Para corrigir um registro, procure o gestor da empresa ou use o canal de privacidade.",
         "links": []
       },
       {
@@ -644,7 +644,7 @@
       },
       {
         "kind": "p",
-        "text": "Foto repetida: para reconhecer a mesma foto enviada de novo, guardamos por até 90 dias um resumo numérico da imagem. O registro do envio guarda também um código calculado a partir do arquivo (hash), sem prazo fixo, inclusive depois da exclusão da conta. Nenhum dos dois permite ver a foto.",
+        "text": "Foto repetida: para reconhecer a mesma foto enviada de novo, guardamos por até 90 dias um resumo numérico da imagem. O registro do envio guarda também um código calculado a partir do arquivo (hash), por 12 meses a partir do primeiro envio, inclusive depois da exclusão da conta. Nenhum dos dois permite ver a foto.",
         "links": []
       },
       {

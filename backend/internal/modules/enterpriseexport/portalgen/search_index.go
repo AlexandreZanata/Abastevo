@@ -393,7 +393,7 @@ func buildSearchIndexes(snapshot enterpriseexport.Snapshot, observations []obser
 
 // GeneratorRevision names the generator's output contract; bump it when
 // pure Go changes alter the emitted files without touching templates/assets.
-const GeneratorRevision = "2026-12-21-section-pages"
+const GeneratorRevision = "2026-12-25-listed-stations"
 
 // allTemplates is the one template source, both parsed and hashed.
 func allTemplates() string {

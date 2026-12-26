@@ -1,7 +1,6 @@
 package com.anpfuel.data.parser.poi
 
 import com.anpfuel.data.parser.AnpDateMapper
-import com.anpfuel.data.parser.StationDetailSheetParser
 import com.anpfuel.data.parser.WeeklySummarySheetParser
 import com.anpfuel.data.parser.dto.AveragePriceRow
 import com.anpfuel.data.parser.dto.StationPriceRow
@@ -22,7 +21,7 @@ internal object PoiAnpReferenceReader {
     fun readAveragePriceRows(
         file: File,
         sheetName: String = WeeklySummarySheetParser.SHEET_NAME,
-        firstDataRowNumber: Int = WeeklySummarySheetParser.DEFAULT_FIRST_DATA_ROW_NUMBER,
+        firstDataRowNumber: Int = FIRST_DATA_ROW_NUMBER,
     ): List<AveragePriceRow> {
         return file.inputStream().use { input ->
             WorkbookFactory.create(input).use { workbook ->
@@ -39,8 +38,8 @@ internal object PoiAnpReferenceReader {
 
     fun readStationPriceRows(
         file: File,
-        sheetName: String = StationDetailSheetParser.SHEET_NAME,
-        firstDataRowNumber: Int = StationDetailSheetParser.DEFAULT_FIRST_DATA_ROW_NUMBER,
+        sheetName: String = STATION_SHEET_NAME,
+        firstDataRowNumber: Int = FIRST_DATA_ROW_NUMBER,
     ): List<StationPriceRow> {
         return file.inputStream().use { input ->
             WorkbookFactory.create(input).use { workbook ->
@@ -161,6 +160,9 @@ internal object PoiAnpReferenceReader {
             numericValue.toString()
         }
     }
+
+    private const val STATION_SHEET_NAME = "POSTOS REVENDEDORES"
+    private const val FIRST_DATA_ROW_NUMBER = 11
 
     private const val COL_START_DATE = 0
     private const val COL_END_DATE = 1

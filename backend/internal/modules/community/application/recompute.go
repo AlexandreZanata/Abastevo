@@ -10,7 +10,8 @@ import (
 // RecomputePorts declares every input for price recomputation: the
 // eligible-anchor scan for one exact key, confirmations by anchor,
 // contributor tiers defaulting to NEW, photo signals by evidence, and
-// the moderation flag (always false until the P07 case queue lands).
+// the moderation flag (always false for the published version, see
+// docs/backend/community-pricing.md).
 // Unavailable inputs fail the run; they never count as verified.
 type RecomputePorts struct {
 	Clock         func() time.Time

@@ -25,6 +25,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/netpolicy"
 )
 
 // ProductionHost is the only host P26 may fetch in production.
@@ -232,9 +234,11 @@ func FetchEdition(ctx context.Context, cfg Config, date string) (Edition, error)
 	return ParseEdition(raw, date)
 }
 
+// douIPAllowed applies the platform policy to the IPv4 or IPv6 address that is
+// dialed: public unicast only, loopback solely for tests.
 func douIPAllowed(addr netip.Addr, allowLoopback bool) bool {
 	if allowLoopback && addr.IsLoopback() {
 		return true
 	}
-	return addr.IsGlobalUnicast() && !addr.IsPrivate()
+	return netpolicy.PublicUnicastOnly(addr.Unmap())
 }

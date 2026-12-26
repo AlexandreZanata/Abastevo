@@ -18,17 +18,20 @@ import { auditActor, auditName } from './audit.js';
 import { AFFILIATES_PATH, AffiliateView } from './affiliates.js';
 import { INDICATORS_PATH, IndicatorsView } from './indicators.js';
 import { USAGE_PATH, UsageView } from './usage.js';
+import { SOURCES_PATH, SourcesView } from './sources.js';
 import { AGENDA_PATH, AgendaView } from './agenda.js';
 import { STATIONS_PATH, StationLookup } from './stations.js';
 import { CompaniesView, PILOTS_PATH } from './companies.js';
 import { MODERATION_PATH, ModerationView } from './moderation.js';
 import { ClaimsView } from './claims.js';
 import { COINS_PATH, CoinsView } from './coins.js';
+import { DEFENSE_PATH, DefenseView } from './defense.js';
 import { HELPDESK_PATH, HelpdeskView } from './helpdesk.js';
 import { TEAM_PATH, TeamView } from './team.js';
+import { SECURITY_PATH, SecurityView } from './security.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
-import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
+import { clear as clearChildren, node as el, openPart, setAlert, text, when as formatDateTime } from './dom.js';
 import { rowTitle, stateName } from './labels.js';
 import {
   forumBodyError,
@@ -62,17 +65,20 @@ const api = new AdminApi(sameOriginFetch, () => {
 
 const supportView = new SupportView(api);
 const usageView = new UsageView(api);
+const sourcesView = new SourcesView(api);
 const stationLookup = new StationLookup(api);
 const companiesView = new CompaniesView(api, allows);
 const moderationView = new ModerationView(api);
 const claimsView = new ClaimsView(api, allows);
 const coinsView = new CoinsView(api, allows);
+const defenseView = new DefenseView(api);
 const teamView = new TeamView(api);
 const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
 const affiliateView = new AffiliateView(api);
 const agendaView = new AgendaView(api, allows);
 const helpdeskView = new HelpdeskView(api);
+const securityView = new SecurityView(api);
 const clearAccounts = bindAccounts(api, () => access.owner);
 
 // What the session may open. The server decides; the panel only hides what
@@ -90,8 +96,10 @@ const ROUTE_NEEDS: Record<string, string | string[]> = {
   [SUPPORT_PATH]: 'companies.support',
   [AUDIT_PATH]: 'audit.read',
   [USAGE_PATH]: 'usage.read',
+  [SOURCES_PATH]: 'sources.read',
   [TEAM_PATH]: 'owner',
   [INDICATORS_PATH]: 'owner',
+  [DEFENSE_PATH]: 'owner',
   [AFFILIATES_PATH]: 'owner',
 };
 const SECTION_NEEDS: Record<string, string> = {
@@ -115,7 +123,9 @@ function allows(permission: string | undefined): boolean {
 }
 
 // A page with more than one need opens with any of them; its parts ask for theirs.
+// The second factor has a page only while the server has the feature.
 function opens(path: string): boolean {
+  if (path === SECURITY_PATH && !securityView.available) return false;
   const needs = ROUTE_NEEDS[path];
   return Array.isArray(needs) ? needs.some(allows) : allows(needs);
 }
@@ -125,14 +135,17 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [MODERATION_PATH]: ['view-moderation', () => moderationView.load()],
   [HELPDESK_PATH]: ['view-helpdesk', () => helpdeskView.load()],
   [COINS_PATH]: ['view-coins', () => coinsView.load()],
+  [DEFENSE_PATH]: ['view-defense', () => defenseView.load()],
   [TEAM_PATH]: ['view-team', () => void teamView.load()],
   [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
   [SUPPORT_PATH]: ['view-support'],
   [USAGE_PATH]: ['view-usage', () => void usageView.load()],
+  [SOURCES_PATH]: ['view-sources', () => void sourcesView.load()],
   [PILOTS_PATH]: ['view-pilots', () => companiesView.load()],
   [INDICATORS_PATH]: ['view-indicators', () => void indicatorsView.load()],
   [AFFILIATES_PATH]: ['view-affiliates', () => void affiliateView.load()],
   [AGENDA_PATH]: ['view-agenda', () => void agendaView.load()],
+  [SECURITY_PATH]: ['view-security', () => void securityView.load()],
 };
 
 function navigate(path: string): void {
@@ -156,6 +169,7 @@ async function followRoles(): Promise<void> {
 function goLogin(): void {
   api.clearSession();
   overviewView.signOut();
+  securityView.signOut();
   access = { owner: false, permissions: [] };
   navigate(LOGIN_PATH);
 }
@@ -174,7 +188,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-sources', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-defense', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk', 'view-security']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -212,7 +226,7 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, teamView, overviewView, indicatorsView, affiliateView, agendaView, helpdeskView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, defenseView, teamView, overviewView, indicatorsView, affiliateView, agendaView, helpdeskView, securityView]) view.leave();
   clearAccounts();
   if (api.hasSession() && !opens(window.location.pathname)) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
@@ -271,28 +285,44 @@ function renderHeader({ fingerprint, expiresAt, name }: Whoami): void {
 function wireLogin(): void {
   const form = el<HTMLFormElement>('login-form');
   const keyInput = el<HTMLInputElement>('admin-key');
+  const codeControl = el<HTMLElement>('login-code-control');
+  const codeInput = el<HTMLInputElement>('login-code');
+  // A double click would send one code twice.
+  let signingIn = false;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (signingIn) return;
     setAlert('login-error', '');
     const key = keyInput.value;
     if (key.trim() === '') {
       setAlert('login-error', 'Informe a chave de administração.');
       return;
     }
+    signingIn = true;
     void (async () => {
       try {
-        await api.login(key);
+        await api.login(key, codeInput.value.replace(/\s/g, ''));
       } catch (error) {
+        signingIn = false;
         // Including 401: a wrong key stays on this form with its message.
         setAlert('login-error', errorMessage(error));
+        // An enrolled person keeps the typed key and adds the code.
+        const wantsCode = error instanceof ApiError && (error.code === 'admin.code-required' || error.code === 'admin.code-refused');
+        codeControl.hidden = !wantsCode;
+        codeInput.value = '';
+        if (!wantsCode) keyInput.value = '';
+        else codeInput.focus();
         return;
-      } finally {
-        keyInput.value = '';
       }
+      signingIn = false;
+      keyInput.value = '';
+      codeInput.value = '';
+      codeControl.hidden = true;
       try {
         const session = await api.whoami();
         access = { owner: session.owner, permissions: session.permissions };
         renderHeader(session);
+        await securityView.probe();
         agendaView.enter(session.fingerprint + session.name);
       } catch {
         return;
@@ -875,6 +905,7 @@ async function selectForumPost(postId: string): Promise<void> {
     const detail = await api.getForumPost(postId);
     selectedForumPost = detail;
     renderSelectedForumPost(detail);
+    openPart('forum-detail-card');
   } catch (error) {
     if (!isUnauthorized(error)) {
       setAlert('forum-list-error', errorMessage(error));

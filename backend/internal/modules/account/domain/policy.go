@@ -84,9 +84,12 @@ const (
 	// Inventory: purged <=24h after expiry (FREE_ACCOUNT_ACCESS).
 	CodePurgeGraceSeconds = 24 * 3600
 	// SessionPurgeGraceSeconds retains absolutely-expired families
-	// briefly, then PurgeExpiredFamilies removes them (<=7d after
-	// absolute expiry per inventory).
+	// briefly, then the daily PurgeExpiredFamilies removes them.
 	SessionPurgeGraceSeconds = 7 * 24 * 3600
+	// NoncePurgeGraceSeconds retains consumed sign-in nonces. The verifier
+	// sets no upper limit on a token's expiry, so a nonce must outlive by
+	// far the tokens that the providers issue.
+	NoncePurgeGraceSeconds = 7 * 24 * 3600
 )
 
 // Frozen OIDC verification bounds (P13-T01, B-BR-A03). Only the two listed

@@ -9,6 +9,7 @@ import java.text.Normalizer
 object AnpStateMapper {
 
     private val DIACRITIC_MARKS_REGEX = Regex("\\p{M}+")
+    private val SPACES_REGEX = Regex("\\s+")
 
     /**
      * Official Brazilian state names as published in ANP spreadsheets (Portuguese).
@@ -61,5 +62,6 @@ object AnpStateMapper {
     private fun normalizeLabel(raw: String): String =
         Normalizer.normalize(raw.trim(), Normalizer.Form.NFD)
             .replace(DIACRITIC_MARKS_REGEX, "")
+            .replace(SPACES_REGEX, " ")
             .uppercase()
 }

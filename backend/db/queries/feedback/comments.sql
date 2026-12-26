@@ -3,12 +3,19 @@
 -- revision; deletes tombstone. Reads resolve the opaque account
 -- alias and never expose addresses or provider subjects.
 
+-- LockComment belongs to the write transactions; a read uses GetComment.
 -- name: LockComment :one
 SELECT id, account_id, station_id, product, parent_id, depth, text,
     revision, created_at, updated_at, deleted_at, visibility
 FROM feedback_comments
 WHERE id = @id
 FOR UPDATE;
+
+-- name: GetComment :one
+SELECT id, account_id, station_id, product, parent_id, depth, text,
+    revision, created_at, updated_at, deleted_at, visibility
+FROM feedback_comments
+WHERE id = @id;
 
 -- name: InsertComment :exec
 INSERT INTO feedback_comments
@@ -35,8 +42,8 @@ FROM feedback_comments c
 JOIN accounts a ON a.id = c.account_id
 WHERE c.id = @id AND c.deleted_at IS NULL AND c.visibility <> 'hidden';
 
--- name: SetVisibility :exec
-UPDATE feedback_comments SET visibility = @visibility WHERE id = @id;
+-- name: SetVisibility :execrows
+UPDATE feedback_comments SET visibility = @visibility WHERE id = @id AND deleted_at IS NULL;
 
 -- A decided report hides the comment, or lifts only the flag that the report
 -- itself put (B-BR-BO-22). An author deletion always wins.
@@ -60,6 +67,8 @@ WHERE c.station_id = @station_id AND c.product = @product
 ORDER BY c.created_at, c.id
 LIMIT @page_limit;
 
+-- A hidden parent hides its replies. A deleted parent does not: the replies of
+-- other people stay readable.
 -- name: ListReplies :many
 SELECT c.id, c.account_id, COALESCE(a.display_name, a.alias)::text AS alias, c.station_id, c.product,
     c.parent_id, c.depth, c.text, c.revision, c.created_at, c.updated_at,
@@ -67,6 +76,7 @@ SELECT c.id, c.account_id, COALESCE(a.display_name, a.alias)::text AS alias, c.s
 FROM feedback_comments c
 JOIN accounts a ON a.id = c.account_id
 WHERE c.parent_id = @parent_id AND c.deleted_at IS NULL AND c.visibility <> 'hidden'
+    AND NOT EXISTS (SELECT 1 FROM feedback_comments p WHERE p.id = @parent_id AND p.visibility = 'hidden')
     AND (c.created_at, c.id) > (@after_at, @after_id::uuid)
 ORDER BY c.created_at, c.id
 LIMIT @page_limit;

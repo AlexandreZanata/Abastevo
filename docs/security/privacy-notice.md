@@ -13,17 +13,19 @@ policy](privacy-policy.md) for the wider Android inventory.
   bounded archive within a 24 h download window.
 - Deletion: request erasure; writes revoke immediately, links and
   payload purge scope by scope, and you keep an auditable receipt.
+  A scope that fails is retried without holding the independent ones.
   Price facts stay for history with anonymized references (never as
   your data). Backed-up copies age out with the encrypted backup
   horizon (35 days max); notices explain this delay accurately.
 - After your photo expires: the bytes are gone from storage (backups
-  never held them — database backups carry keys and hashes only),
+  leave them out; database backups carry keys and hashes only),
   while the price fact you supported stays as history with an
-  anonymized reference. The perceptual hash ages out at 90 days; the
-  SHA-256 of the file has no fixed period, also after the erasure of
-  the account. An expired photo is never advertised as still available
-  for audit; reviewers see the retained fact with its confidence
-  explanation instead.
+  anonymized reference. The perceptual hash ages out at 90 days. The
+  SHA-256 that refuses the same file again ends 12 months after the file
+  was first sent, in the registry and in the upload record. This also
+  holds after the erasure of the account. An expired photo is
+  never advertised as still available for audit; reviewers see the
+  retained fact with its confidence explanation instead.
 - A powered-off device cannot run its cleanup job: on-device
   transient copies delete at the next launch/resume/read after the
   24 h lifetime, and expiry is enforced server-side regardless, so
@@ -43,11 +45,12 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Sanitized evidence | Private review | Every copy 24 h from first receipt (P15); reviews never extend it | Restricted moderation via 60 s audited download, denied at the deadline even before cleanup | Sweeper; erasure purges immediately |
 | Perceptual hashes | Duplicate detection | 90 days, also after erasure | Restricted trust role | Sweeper |
 | Risk codes and bands of a price | Review of suspicious prices | Same as the observation | Restricted trust role | None of their own |
-| SHA-256 of a sent photo | Refuse the same file again; link the upload to its copy | No fixed period: upload session and output registry | Restricted trust role | None; after erasure the opaque ref beside it names nobody |
+| SHA-256 of a sent photo | Refuse the same file again, also after its copy was deleted; link the upload to its copy | 12 months after the first submission, in the output registry (and so the refusal) and in the upload record | Restricted trust role | Daily retention removes the registry record and clears the upload record. After erasure the opaque ref beside it names nobody |
 | Observation facts (product/price/condition/provenance) | Product history | 24 months initially, then anonymization review | Public (source-separated, no identities) | Unlinked on erasure; timed purge needs FK-consistent cascade design (metrics visible, enforcement follows) |
-| Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure |
-| Trust verdicts | Reliability from reviewed outcomes | Current view rebuildable; decisions under review | Restricted operators | Current dropped, history unlinked on erasure |
-| Moderation cases/actions | Accountability | 12 months initially | Restricted operators | Closed cases purge after 12 months with audit rows first |
+| Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure; an unlinked confirmation supports no price any more |
+| Helpful/not helpful votes | Show how useful a contribution was | Same as observations | Own vote private; counts public | Withdrawn and unlinked per row on erasure, the counts rebuilt with it |
+| Trust verdicts | Reliability from reviewed outcomes | Current view rebuildable; decisions under review | Restricted operators | Current dropped, history unlinked on erasure; a block stays on the opaque ref of the unlinked prices, so they weigh nothing |
+| Moderation cases/actions | Accountability | While open; 12 months after the closing, initially | Restricted operators | Daily retention removes a closed case together with its audit rows |
 | Upload sessions/intents | Quota, idempotency, verification | 24 h idle/stuck expiry | Owner status only | Sweeper; erasure expires immediately |
 | Challenges/nonces | Proof of possession, replay defense | Until expiry (5 min) | Server only | Retention sweeper (`privacy-retention-daily`) |
 | Idempotency windows | Safe mobile retries | 7 days | Server only | Retention sweeper |
@@ -57,32 +60,44 @@ policy](privacy-policy.md) for the wider Android inventory.
 | SMTP message address and verification code | Deliver the account's verification or recovery message | Code valid for 10 minutes; delivery retention governed by the mail provider | SMTP provider and recipient | Verifier purged by the account job at the 24-hour expiry grace cutoff; no message payload retained by Abastevo |
 | Google issuer and subject | Sign-in and explicit account linking | While linked | Account backend | Unlink/delete; verified authoritative email follows the recovery-address row |
 | Recovery and recovery-email audit | Account security and accountability | 180 days | Restricted backend operations | Minute account sweeper; only ID, account ID, action and timestamp |
+| Sessions: salted token hashes and times | Keep the person signed in | 30 days, then 7 days; a revoked one, or one that a cloud device names, has no fixed period | Server only | Daily retention; the deletion of the account revokes them |
+| Consumed sign-in nonces (Google, Apple) | Refuse a sign-in token used before | 7 days after use | Server only | Daily retention |
+| Which account used which contributor identity, and when; the phones that synced | Keep the prices of an earlier holder out of a later holder's export; let only a registered phone sync | While the identity lives; 35 days after its erasure. An erasure completed before the [start date of this rule](retention.md#history-of-erased-identities) keeps it. The 35 days do not run while a deletion request for the identity is open or failed. The receipt of a phone enrolled in an organization stays in the records of that organization | Account export of that account; restricted operators | Daily retention, 35 days after the identity is erased; none for the records of an organization |
+| Account deletion queue and deletion receipts | Finish and prove the deletion | 35 days after it is complete; then only the receipt, naming nobody | Restricted operators | Daily retention |
+| Station suggestions and corrections: proposal, note, evidence reference | Improve the station catalog | While the account lives | Owner and reviewers; an accepted fact is public without its author | With the account: open ones close, note, evidence reference and what was not accepted are emptied, and the account is taken off |
 | Sign in with Apple grant (sealed refresh token) | Revoke the app's Apple authorization when the account is deleted (App Store 5.1.1(v)) | While the account lives; after deletion until Apple accepts the revocation, at most 30 days | Server only; AES-256-GCM, key outside the database | Moved to the revocation queue with the deletion; row deleted on revocation or at 30 days |
 | Abastevo Coins membership, balance and ledger ([program](../product/community/coins.md)) | Run the program the driver joined | While the account lives, also after leaving | Owner; `coins.manage` reads the balance, counts and suspension of one account | Erased by the deletion transaction (`coin_erase_deleted_owner`, `premium_coin_erase_deleted_owner`) |
 | Coins installation digest (SHA-256 of a random identifier) | One account per installation | While the account lives | Server only; never exported | Erased with the account |
 | Coins visit: station, receipt, band, coins, reason, review | Pay, review and explain a visit | Station and receipt 90 days; the rest while the account lives | Owner (without review reasons); `coins.review` for a waiting visit | `coins-sweep-every-minute` forgets station and receipt; erased with the account |
 | Location with the photo receipt of a joined driver | Near the station or not | Memory of one request; only the band stays, 24 h on the receipt | Server only | Nothing to delete: never stored or logged |
 | Coins review audit | Accountability of the team | With the admin audit | `audit.read` | A decision names the visit and the reviewer, never the station or the account; a suspension names the account ID |
+| Address of a connection, inside the [active defence](active-defense.md) (off by default) | Notice hostile use and slow it down for a limited time | Memory of the API: one hour of counts; some hours more after an incident with that connection, or a measure on it, ends. Lost at a restart, and when the defence is turned off | A command on the server, for the owner | Nothing to delete: never stored or logged |
+| Incident of the active defence: rule, counts, times, state of Brazil suggested by the address, a random name for each connection | Protect the service and explain what happened | 180 days after it closes | Owner only; an AI provider, when the owner turns one on, receives only counts, times and states | Hourly removal by the worker |
 | Help report: category, subject, messages, state and dates ([rules](../product/helpdesk.md)) | Answer the problem the person reports | While open; 12 months after it closes | Owner; `helpdesk.read` sees it with the public name, `helpdesk.reply` answers | `helpdesk-sweep-every-five-minutes`; removed with the account. In the account export |
 | Help report diagnostics: app version, system version, device model (app only, shown before sending) | Diagnose the problem | With the report | Same as the report | With the report |
 | Help report attachments: screenshots, pictures, screen recordings. They may show anything that was on screen; a recording from the phone's recorder may have sound | Show the problem | 30 days after the report closes, 180 days at most; one never used in a message 24 h; left out of backups and of the second server's file copy | Owner through a 5-minute link; support through the audited admin route | Sweeper and purge queue; removed with the account. Not in the account export |
 | Help computer code and session (SHA-256 only) | Follow a report on a computer | Code 10 minutes, one use; session 1 hour | Server only; reaches help reports and nothing else | Sweeper; suspension, deletion or signing out everywhere |
 | Help reply notice (report number and subject) | Tell the person about an answer | 30 days | Account session only | Notification expiry, account erasure |
 | Help support audit | Accountability of the team | With the admin audit | `audit.read` | Identifiers and states, never the message text or a file |
+| Second factor of a backoffice person, off by default ([rules](../product/backoffice.md#second-factor-optional-one-time-code)): sealed secret, SHA-256 of the recovery codes, times of refused codes | Protect the login of the team | Until the person disables it, an operator resets it or the person is removed from the team | Server only; the person sees the state and how many recovery codes are left; backups carry it sealed | At once, in those three cases; the admin audit keeps who and when, never the secret or a code |
+| Operator ID and note of an [accepted survey file](../operations/anp-source-drift.md#accept-a-held-week) | Explain why a held week was published | No fixed period: append-only, with the published week | A command on the server | None; the note is for the reason, not for personal data |
 | Export archives | Rights access | 24 h download window | Owner only | Bytes purged on expiry/erasure; receipts stay |
 | Account data export (off by default) | Rights access for the account | 24 h download window; request rows 30 days | Account session only | Bytes purged on expiry or replacement and left out of backups; rows and bytes removed with the account |
 | Saved price alert rules (stations, thresholds, schedule) | Alerts the person asked for | Until the person deletes them or the account | Account session only | Erased by the person or with the account |
 | Alert inbox items | Show the alerts that matched | 30 days; a community item whose amount still stands is kept unlisted until it no longer does | Account session only | Daily retention, erasure of alerts, or with the account |
 | Deletion ledger | Restore-safe replay | Backup horizon (35 days) | Restricted operators | Aged out by retention; never payload |
 | Operational logs | Diagnosis | 14 days trace data; 12-month aggregates without individual labels | Operators | Rotation (no sensitive bodies/tokens/URLs ever logged) |
-| Encrypted backups | Disaster recovery | 7 daily + 4 weekly (35 days max) | Recovery credentials only | Expiry; transient tables excluded so short retention survives backup |
+| Encrypted backups | Disaster recovery | 7 daily + 4 weekly (35 days max); database copies made before a release or an activation: 35 days max and the newest 20, except that the newest one stays until the next release. A server that stops being the primary makes no more copies, and [its last ones are deleted by hand](../operations/two-servers.md#planned-change-of-the-primary) | The owner only, who alone has the private half of the key and its password. The servers and one operator machine keep the files and cannot open them ([backup.md](../operations/backup.md#encryption)) | Expiry; [short-lived files and rows](../operations/backup.md#short-lived-data) are left out so short retention survives backup |
 
 ## Enforcement
 
 - `evidence-sweep-every-minute`: quarantine/final/orphan/hash lifecycle.
 - `privacy-retention-daily`: challenges, idempotency, closed
-  moderation cases, expired export bytes, aged-out ledger rows, plus
-  per-category overdue metrics in the structured log.
+  moderation cases, records of repeated photos and their code in upload
+  records, expired export bytes,
+  aged-out ledger rows, expired sessions, consumed sign-in nonces and the
+  history of erased identities, plus per-category overdue metrics in the
+  structured log.
 - `helpdesk-sweep-every-five-minutes`: closes quiet help reports and removes
   expired attachments, report text, computer codes and sessions.
 - `account-erasure-every-minute`: account erasure, expired email code

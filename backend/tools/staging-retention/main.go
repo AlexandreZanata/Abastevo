@@ -303,6 +303,9 @@ func (f fixture) inspect(ctx context.Context, m manifest) error {
 
 // Only types/status codes are diagnostic. Error strings may carry signed URLs.
 func safeFailure(err error) string {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "receipt_absent_or_past_12_months"
+	}
 	var status *storage.StatusError
 	if errors.As(err, &status) {
 		return fmt.Sprintf("HTTP_%d", status.Status)

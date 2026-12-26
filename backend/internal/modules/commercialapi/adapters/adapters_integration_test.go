@@ -410,7 +410,7 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 		return rec.Code
 	}
 	scopeMeta := `"metadata":{"app":"abastevo","abastevo_billing_scope":"commercial_api"}`
-	if code := send("evt_cs", "checkout.session.completed", fmt.Sprintf(`{"object":"checkout.session","id":"cs_1","customer":"cus_1","subscription":"sub_1","invoice":"in_1","client_reference_id":%q,%s}`, ref, scopeMeta)); code != 200 {
+	if code := send("evt_cs", "checkout.session.completed", fmt.Sprintf(`{"object":"checkout.session","id":"cs_1","customer":"cus_1","subscription":"sub_1","invoice":"in_1","client_reference_id":%q,"mode":"subscription","status":"complete","payment_status":"paid","currency":"brl","amount_total":9990,"payment_link":"plink_starter",%s}`, ref, scopeMeta)); code != 200 {
 		t.Fatalf("checkout webhook status=%d", code)
 	}
 	if code := send("evt_sub", "customer.subscription.created", fmt.Sprintf(`{"object":"subscription","id":"sub_1","customer":"cus_1","status":"active","cancel_at_period_end":false,"items":{"data":[{"price":{"id":"price_starter"}}]},%s}`, scopeMeta)); code != 200 {
@@ -452,17 +452,327 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	if err != nil || health.WorkspacesActive != 2 || health.MonthlyCalls != 45 {
 		t.Fatalf("unexpected ops health: %+v err=%v", health, err)
 	}
-	alerts, err := EvaluateAlerts(ctx, pool, now)
+	alerts, err := store.EvaluateAlerts(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = alerts
 	// Re-run alert evaluation -> idempotent (zero duplicates).
-	alerts2, err := EvaluateAlerts(ctx, pool, now)
+	alerts2, err := store.EvaluateAlerts(ctx)
 	if err != nil || len(alerts2) != 0 {
 		t.Fatalf("expected idempotent empty alert rerun, got %+v err=%v", alerts2, err)
 	}
 	_ = stationIDs
+}
+
+// UC-API-05: a rotation keeps the replaced key for one overlap. The next
+// rotation of the family waits for it, or for the owner to revoke that key.
+func TestRotationKeepsOneOverlapPerFamily(t *testing.T) {
+	store, clock := keyStore(t)
+	ctx := t.Context()
+	ws := keyWorkspace(t, store, domain.PlanDeveloper)
+	issued := *clock
+	var bearers []domain.Bearer
+	live := func() int {
+		t.Helper()
+		n := 0
+		for _, bearer := range bearers {
+			if _, err := store.AuthenticateKey(ctx, bearer, netip.MustParseAddr("198.51.100.1")); err == nil {
+				n++
+			}
+		}
+		return n
+	}
+	keep := func(raw string) {
+		t.Helper()
+		bearer, err := domain.ParseBearer(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bearers = append(bearers, bearer)
+	}
+	rotate := func(id string) (domain.KeyMetadata, error) {
+		meta, raw, err := store.RotateKey(ctx, ws, id, "Troca", []string{domain.ScopeStations}, nil, clock.Add(168*time.Hour), time.Time{})
+		if err == nil {
+			keep(raw)
+		}
+		return meta, err
+	}
+	first, raw, err := store.IssueKey(ctx, ws, "Primeira", []string{domain.ScopeStations}, nil, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep(raw)
+	second, err := rotate(first.ID)
+	if err != nil || live() != 2 {
+		t.Fatalf("first rotation: live=%d err=%v", live(), err)
+	}
+	if _, err := rotate(second.ID); !errors.Is(err, domain.ErrKeyConflict) || live() != 2 {
+		t.Fatalf("rotation inside the overlap: live=%d err=%v", live(), err)
+	}
+	// The owner ends the overlap early.
+	if err := store.RevokeKey(ctx, ws, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	third, err := rotate(second.ID)
+	if err != nil || live() != 2 {
+		t.Fatalf("rotation after a revocation: live=%d err=%v", live(), err)
+	}
+	// The overlap ends by itself, and one of many simultaneous rotations wins.
+	*clock = issued.Add(168*time.Hour - time.Second)
+	if _, err := rotate(third.ID); !errors.Is(err, domain.ErrKeyConflict) {
+		t.Fatalf("last second of the overlap: %v", err)
+	}
+	*clock = issued.Add(168 * time.Hour)
+	var wg sync.WaitGroup
+	errs := make([]error, 6)
+	for i := range errs {
+		wg.Go(func() {
+			_, _, errs[i] = store.RotateKey(ctx, ws, third.ID, "Troca", []string{domain.ScopeStations}, nil, clock.Add(time.Hour), time.Time{})
+		})
+	}
+	wg.Wait()
+	won := 0
+	for _, err := range errs {
+		if err == nil {
+			won++
+		} else if !errors.Is(err, domain.ErrKeyConflict) {
+			t.Fatal(err)
+		}
+	}
+	if won != 1 {
+		t.Fatalf("%d simultaneous rotations won", won)
+	}
+}
+
+// The key ceiling of the plan counts every family that still has a live key,
+// also when its replacement is already revoked.
+func TestKeyCeilingCountsLiveFamilies(t *testing.T) {
+	store, clock := keyStore(t)
+	ctx := t.Context()
+	ws := keyWorkspace(t, store, domain.PlanDeveloper)
+	issue := func() (domain.KeyMetadata, error) {
+		meta, _, err := store.IssueKey(ctx, ws, "Chave", []string{domain.ScopeStations}, nil, time.Time{})
+		return meta, err
+	}
+	var old []string
+	for range 2 {
+		key, err := issue()
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, _, err := store.RotateKey(ctx, ws, key.ID, "Troca", []string{domain.ScopeStations}, nil, clock.Add(24*time.Hour), time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.RevokeKey(ctx, ws, next.ID); err != nil {
+			t.Fatal(err)
+		}
+		old = append(old, key.ID)
+	}
+	if _, err := issue(); !errors.Is(err, ErrKeyLimitReached) {
+		t.Fatalf("a third live family: %v", err)
+	}
+	if err := store.RevokeKey(ctx, ws, old[0]); err != nil {
+		t.Fatal(err)
+	}
+	key, err := issue()
+	if err != nil {
+		t.Fatalf("a freed place: %v", err)
+	}
+	// An overlap inside a family takes no second place.
+	if _, _, err := store.RotateKey(ctx, ws, key.ID, "Troca", []string{domain.ScopeStations}, nil, clock.Add(24*time.Hour), time.Time{}); err != nil {
+		t.Fatalf("rotation at the ceiling: %v", err)
+	}
+	*clock = clock.Add(24 * time.Hour)
+	if _, err := issue(); err != nil {
+		t.Fatalf("after the overlap: %v", err)
+	}
+	if _, err := issue(); !errors.Is(err, ErrKeyLimitReached) {
+		t.Fatalf("above the ceiling: %v", err)
+	}
+}
+
+// Only an active workspace changes the addresses of its keys. A suspended
+// owner can still revoke one.
+func TestSuspendedWorkspaceKeepsItsAllowlist(t *testing.T) {
+	store, _ := keyStore(t)
+	ctx := t.Context()
+	ws := keyWorkspace(t, store, domain.PlanBusiness)
+	key, _, err := store.IssueKey(ctx, ws, "Restrita", []string{domain.ScopeStations}, []string{"203.0.113.0/24"}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, err := store.IssueKey(ctx, ws, "Outra", []string{domain.ScopeStations}, nil, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect := func(when, id string, revision int64, want ...string) {
+		t.Helper()
+		var list []string
+		var got int64
+		if err := store.Pool.QueryRow(ctx, `SELECT ip_allowlist, revision FROM commercial_api_keys WHERE id = $1`, id).Scan(&list, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(list, want) || got != revision {
+			t.Fatalf("%s: list=%v revision=%d; want %v %d", when, list, got, want, revision)
+		}
+	}
+	if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "SUSPENDED"); err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range [][]string{{"198.51.100.0/24"}, nil} {
+		if err := store.UpdateKeyAllowlist(ctx, ws, key.ID, list); !errors.Is(err, ErrWorkspaceClosed) {
+			t.Fatalf("suspended edit to %v: %v", list, err)
+		}
+	}
+	expect("suspended", key.ID, 1, "203.0.113.0/24")
+	if err := store.RevokeKey(ctx, ws, other.ID); err != nil {
+		t.Fatalf("suspended revocation: %v", err)
+	}
+
+	// A suspension that arrives in the middle of an edit stops it too.
+	if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "ACTIVE"); err != nil {
+		t.Fatal(err)
+	}
+	clock := store.Now
+	store.Now = func() time.Time { // the edit reads the time after the state
+		store.Now = clock
+		if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "SUSPENDED"); err != nil {
+			t.Error(err)
+		}
+		return clock()
+	}
+	if err := store.UpdateKeyAllowlist(ctx, ws, key.ID, []string{"198.51.100.0/24"}); !errors.Is(err, domain.ErrKeyConflict) {
+		t.Fatalf("edit beside a suspension: %v", err)
+	}
+	expect("beside a suspension", key.ID, 1, "203.0.113.0/24")
+
+	if err := OpsSetWorkspaceState(ctx, store.Pool, ws, "ACTIVE"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateKeyAllowlist(ctx, ws, key.ID, []string{"198.51.100.0/24"}); err != nil {
+		t.Fatalf("restored edit: %v", err)
+	}
+	expect("restored", key.ID, 2, "198.51.100.0/24")
+	missing, err := newUUIDv4()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateKeyAllowlist(ctx, missing, key.ID, nil); !errors.Is(err, ErrWorkspaceNotFound) {
+		t.Fatalf("missing workspace: %v", err)
+	}
+}
+
+// UC-API-07: the 80% and 100% notices follow the plan and the period that the
+// quota uses, and each one is given once.
+func TestQuotaAlertsFollowThePlanAndPeriodInForce(t *testing.T) {
+	store, clock := keyStore(t)
+	ctx := t.Context()
+	now := *clock
+	store.Billing = testBilling(t, store.Pool, store.AuthCache, now)
+	names := map[string]string{}
+	use := func(ws string, calls int64) {
+		t.Helper()
+		keys, err := store.ListKeys(ctx, ws)
+		if err != nil || len(keys) != 1 {
+			t.Fatalf("keys=%v err=%v", keys, err)
+		}
+		entry, err := store.loadAuthEntry(ctx, keys[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store.RecordCall(ctx, entry, "stations", "2xx", calls)
+	}
+	expect := func(when string, want ...string) {
+		t.Helper()
+		events, err := store.EvaluateAlerts(ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		var got []string
+		for _, e := range events {
+			got = append(got, names[e.WorkspaceID]+" "+e.Kind)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s: got %v; want %v", when, got, want)
+		}
+	}
+	open := func(name, plan string) string {
+		t.Helper()
+		ws := keyWorkspace(t, store, plan)
+		names[ws] = name
+		if _, _, err := store.IssueKey(ctx, ws, "Uso", []string{domain.ScopeStations}, nil, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		return ws
+	}
+
+	// Opened in an earlier month, and used there too.
+	*clock = now.AddDate(0, 0, -32)
+	free := open("free", domain.PlanDeveloper)
+	pilot := open("pilot", domain.PlanDeveloper)
+	use(free, 700)
+	*clock = now
+	if err := OpsGrantPilot(ctx, store.Pool, pilot, domain.PlanBusiness, now.AddDate(0, 1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	expect("the use of a past month")
+	use(free, 799)
+	use(pilot, 119_999)
+	expect("below 80%")
+	use(free, 1)
+	use(pilot, 1)
+	expect("at 80%", "free quota_80", "pilot quota_80")
+	expect("a second run")
+	use(free, 200)
+	expect("at 100%", "free quota_100")
+
+	// A paid period counts from its own start, not from the calendar month.
+	p := newPurchase(t, store, store.Billing, now, "alerts")
+	names[p.workspace] = "paid"
+	if _, _, err := store.IssueKey(ctx, p.workspace, "Uso", []string{domain.ScopeStations}, nil, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	use(p.workspace, 900)
+	for _, fact := range []func() int{p.session, p.contract, func() int { return p.invoice(9990, billingScope) }, p.payment} {
+		if code := fact(); code != http.StatusOK {
+			t.Fatalf("status %d", code)
+		}
+	}
+	use(p.workspace, 1000)
+	expect("a paid plan with the use of a free one")
+	use(p.workspace, 19_000)
+	expect("a paid plan at 80%", "paid quota_80")
+	expect("the last run")
+}
+
+// keyStore is a store with a verifier and a clock that the test moves.
+func keyStore(t *testing.T) (*Store, *time.Time) {
+	t.Helper()
+	clock := time.Now().UTC().Truncate(time.Second)
+	now := func() time.Time { return clock }
+	verifier, err := domain.NewKeyVerifier([]byte("0123456789abcdef0123456789abcdef"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Store{Pool: openTestDB(t), Verifier: verifier, AuthCache: NewAuthCache(128, 20*time.Second, now), Now: now}, &clock
+}
+
+// keyWorkspace opens a workspace on the free plan, or on a pilot of a paid one.
+func keyWorkspace(t *testing.T, store *Store, plan string) string {
+	t.Helper()
+	ws, err := store.CreateWorkspace(t.Context(), seedAccount(t, store.Pool), "Empresa", "", "erp", domain.TermsVersion, domain.TermsDigest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan != domain.PlanDeveloper {
+		if err := OpsGrantPilot(t.Context(), store.Pool, ws.ID, plan, store.now().AddDate(0, 1, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ws.ID
 }
 
 // The API answers one week: the newest one of the station among the current

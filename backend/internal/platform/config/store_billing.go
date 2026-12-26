@@ -30,6 +30,7 @@ const (
 	keyAppStorePrivateKeyFile = "ANPFUEL_APPSTORE_PRIVATE_KEY_FILE"
 	keyAppStoreProducts       = "ANPFUEL_APPSTORE_PRODUCTS"
 	keyAppStoreSandbox        = "ANPFUEL_APPSTORE_SANDBOX_FALLBACK"
+	keyAppStoreTestAccounts   = "ANPFUEL_APPSTORE_TEST_ACCOUNTS_FILE"
 	defaultPlayPackageName    = "com.abastevo"
 	defaultAppStoreBundleID   = "com.anpfuel.app"
 )
@@ -58,7 +59,10 @@ type AppStoreConfig struct {
 	PrivateKeyPEM   []byte
 	Products        []string
 	SandboxFallback bool
-	Configured      bool
+	// TestAccounts are the only accounts whose sandbox purchases count in
+	// production while SandboxFallback is on.
+	TestAccounts map[string]struct{}
+	Configured   bool
 }
 
 type StoreBillingConfig struct {
@@ -131,7 +135,7 @@ func loadStoreBilling(getenv func(string) (string, bool)) StoreBillingConfig {
 		cfg.Play.Configured = ok
 		if cfg.Environment == "test" {
 			if raw, err := readSecretFile(text(keyPlayTestAccountsFile)); err == nil {
-				cfg.Play.TestAccounts = parsePlayTestAccounts(raw)
+				cfg.Play.TestAccounts = parseTestAccounts(raw)
 			}
 			if len(cfg.Play.TestAccounts) == 0 {
 				issue(keyPlayTestAccountsFile + " must name a readable list of lowercase account UUIDs to allow Play test purchases")
@@ -177,6 +181,15 @@ func loadStoreBilling(getenv func(string) (string, bool)) StoreBillingConfig {
 			cfg.AppStore.PrivateKeyPEM = raw
 		}
 		cfg.AppStore.SandboxFallback = paymentBool(getenv, keyAppStoreSandbox, false, &cfg.Issues)
+		if cfg.AppStore.SandboxFallback && cfg.Environment == "production" {
+			if raw, err := readSecretFile(text(keyAppStoreTestAccounts)); err == nil {
+				cfg.AppStore.TestAccounts = parseTestAccounts(raw)
+			}
+			if len(cfg.AppStore.TestAccounts) == 0 {
+				issue(keyAppStoreTestAccounts + " must name a readable list of lowercase account UUIDs to allow App Store sandbox purchases")
+				cfg.AppStore.SandboxFallback = false
+			}
+		}
 		cfg.AppStore.Configured = ok
 	}
 	return cfg
@@ -223,7 +236,9 @@ func parsePlayProducts(raw string) map[string][]string {
 	return products
 }
 
-func parsePlayTestAccounts(raw []byte) map[string]struct{} {
+// parseTestAccounts reads one lowercase account UUID per line. Any other line
+// makes the whole list invalid.
+func parseTestAccounts(raw []byte) map[string]struct{} {
 	if len(raw) == 0 || len(raw) > 16<<10 {
 		return nil
 	}
@@ -250,6 +265,7 @@ func (s StoreBillingConfig) logValue() slog.Value {
 		slog.Bool("app_store_configured", s.AppStore.Configured),
 		slog.Int("app_store_products", len(s.AppStore.Products)),
 		slog.Bool("app_store_sandbox_fallback", s.AppStore.SandboxFallback),
+		slog.Int("app_store_test_accounts", len(s.AppStore.TestAccounts)),
 		slog.Int("issues", len(s.Issues)),
 	)
 }

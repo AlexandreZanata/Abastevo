@@ -75,8 +75,7 @@ see it.
 Nothing private carries it: `/revendas/?p=…` (a shared proposal), `/empresas/`,
 `/admin/`, `/developers/`, errors and the admin host.
 
-Once the API rule below exists, an answer can be a minute older than the API's
-own. A moderated price stays visible that much longer, and a person who has just
+With the API rule below, an answer can be a minute older than the API's own. A moderated price stays visible that much longer, and a person who has just
 sent a price, a promotion or a charging report may not see it in the next read:
 the API cache obeys `no-cache` in a request, Cloudflare does not.
 
@@ -91,25 +90,20 @@ the API cache obeys `no-cache` in a request, Cloudflare does not.
 ## CDN rules
 
 Without a cache rule Cloudflare stores only static file types, the CSV downloads
-of the portal among them; every page and API answer reaches the VPS
-(`cf-cache-status: DYNAMIC`). **No rule exists yet.**
-The account owner creates them, in this order, after the web tier, the host edge
-and the deploy agent of this repository are installed:
+of the portal among them; every page and API answer would reach the servers
+(`cf-cache-status: DYNAMIC`). Three rules exist since 2026-12-25. Their exact
+text, the other dashboard settings, the reasons and the undo of each are in
+[Cloudflare configuration](cloudflare.md), the only copy to keep up to date:
 
-1. API: `/v1/stations*` except `nearby`, `/v1/quality/`, `/v1/charging/`,
-   `/v1/road-costs/`, `/v1/prices/ranking`, `/v1/premium/catalog` and
-   `/v1/developer/terms`, without `lat`/`lon`.
-2. Site: the apex except `/v1/`, `/health`, `/admin`, `/empresas`, `/developers`,
-   `/billing`, `/abastevo-dev-photos` and `/revendas` with `p=`.
-3. Last, bypass: the admin host, `/v1/admin`, `nearby`, `/v1/uploads`,
-   `/v1/data/`, `/v1/contributors`, `/abastevo-dev-photos`, `/health` and
-   `/revendas` with `p=`.
+1. Site: the public pages of the apex.
+2. API: the public reads of the table above, without `lat`/`lon`.
+3. Last, bypass: the admin host and everything private.
 
-Edge TTL is "use cache-control header if present, bypass if not"; browser TTL is
-"respect origin"; Always Online stays off, because it disables the stale answers.
-Whether the Free plan honours the lifetime header is not documented: after the
-first rule, a second GET must answer `HIT` and one after five minutes `STALE`,
-`UPDATING` or `HIT`.
+They never set a lifetime: an answer that the servers do not mark as public is
+not stored even when a rule matches it. The Free plan honours
+`Cloudflare-CDN-Cache-Control`: a page with `max-age=0` for browsers answered
+`HIT` for five minutes and then `UPDATING`, which is the stale copy during the
+refresh.
 
 ## Host edge
 
@@ -206,6 +200,10 @@ allowance, so none of them refuses the station screens:
 | Trip and freight calculation | 2 | 20 |
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
+| Website counts: page views and Play link activations | 10 | 100 |
+| Native map manifest and packages, in whole or in parts | 10 | 200 |
+| Files of help reports, in parts | 10 | 200 |
+| Data interface of the companies | 10 | 100 |
 
 Station detail, prices and profile have none: carriers put many people behind
 one address. Refusals are `429` with `Retry-After`. `0` disables all of them.
@@ -226,6 +224,7 @@ vote tally of a price report is one anonymous read with or without a signature.
 | reference | 3 | ranking, map assertions, quality, charging, public catalogs, shared vehicle proposals |
 | routes | 2 | trip and freight; processor only, no connection |
 | photos | 16 | driver photos; they wait for the storage without a connection |
+| maps | 16 | native map manifest and packages; they wait for their reader without a connection |
 
 A read waits up to three seconds for its place, with at most 1,024 in the queue
 of a room. Then it gets `503`

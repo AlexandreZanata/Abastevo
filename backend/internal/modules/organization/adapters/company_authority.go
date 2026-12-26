@@ -243,7 +243,7 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 		facts.AuthoredBy, facts.TripDriver, facts.RecordedTrack = author, author, true
 	}
 	// EMP-GPS-007: live read of a stored trip carries author/driver without
-	// setting RecordedTrack so AUDITOR never passes on live location.
+	// setting RecordedTrack, so a grant of recorded tracks never passes here.
 	if guard.LiveTrip || policy == trackingapp.LivePolicy() {
 		if !guard.LiveTrip || policy != trackingapp.LivePolicy() {
 			return app.ErrUnavailable

@@ -36,6 +36,13 @@ func (s *Service) allowsOwnerCommands(accountID string) bool {
 	return allowed
 }
 
+// providerRequest asks the store about a purchase of one account. Only a listed
+// account may be looked up in the App Store sandbox (B-BR-STORE-16).
+func (s *Service) providerRequest(accountID, token string) ProviderRequest {
+	_, sandbox := s.SandboxAccounts[accountID]
+	return ProviderRequest{Token: token, ExpectedAccount: s.AccountBinding(accountID), Environment: s.Environment, PackageName: s.PackageName, AllowSandbox: sandbox}
+}
+
 // PublicOffer returns the products this store sells to everyone, with no
 // account binding, or false while the store is off or limited to Play license
 // testers (B-BR-STORE-14).
@@ -135,7 +142,7 @@ func (s *Service) Admit(ctx context.Context, p Principal, c Command) (Receipt, e
 		return Receipt{OperationID: c.OperationID, Status: status, Replayed: true}, err
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, domain.ProviderTimeout)
-	purchase, err := s.Provider.Verify(reqCtx, ProviderRequest{Token: c.Token, ExpectedAccount: s.AccountBinding(p.AccountID), Environment: s.Environment, PackageName: s.PackageName})
+	purchase, err := s.Provider.Verify(reqCtx, s.providerRequest(p.AccountID, c.Token))
 	cancel()
 	if err != nil {
 		if errors.Is(err, domain.ErrDenied) || errors.Is(err, domain.ErrNotFound) {

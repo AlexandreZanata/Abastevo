@@ -13,5 +13,6 @@
     <string name="capture_gps_live">选择时会更新位置。</string>
     <string name="capture_search_short">请输入至少2个字符。</string>
     <string name="capture_retry_shot">请检查连接并重新拍摄。</string>
-    <string name="capture_station_none">附近没有加油站。请按名称搜索或从城市列表中选择。</string>
+    <string name="capture_station_none_title">附近没有加油站</string>
+    <string name="capture_station_none_body">按名称搜索，或从下面的列表中选择。</string>
 </resources>

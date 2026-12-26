@@ -5,10 +5,12 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -78,7 +80,7 @@ func freshIntake(t *testing.T) (application.IntakeService, *IntakeStore) {
 		t.Fatalf("pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	store := &IntakeStore{Q: directory.New(pool)}
+	store := &IntakeStore{Q: directory.New(pool), Pool: pool}
 	n := 0
 	svc := application.IntakeService{
 		Store: store,
@@ -185,5 +187,77 @@ func TestIntakeIntegrationChargingIsPrivateAndOutsideFuelQueue(t *testing.T) {
 	}
 	if rows, err := store.ListPending(ctx, 25); err != nil || len(rows) != 1 {
 		t.Fatalf("fuel pending queue lost fuel proposal: %v, %v", rows, err)
+	}
+}
+
+// together runs work n times at the same moment and returns what each answered.
+func together(n int, work func(i int) error) []error {
+	start, answers := make(chan struct{}), make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { <-start; answers[i] = work(i) })
+	}
+	close(start)
+	wg.Wait()
+	return answers
+}
+
+func countErrors(t *testing.T, answers []error, want error) (n int) {
+	t.Helper()
+	for _, err := range answers {
+		switch {
+		case errors.Is(err, want):
+			n++
+		case err != nil:
+			t.Errorf("unexpected answer: %v", err)
+		}
+	}
+	return n
+}
+
+func TestIntakeIntegrationQuotaHoldsUnderConcurrency(t *testing.T) {
+	svc, _ := freshIntake(t)
+	svc.NewID = NewUUIDv4
+	ctx := context.Background()
+	const callers = 8
+	for round := range 5 {
+		account, _ := NewUUIDv4()
+		for i := range application.MaxSuggestionsPerDay - 1 {
+			if _, _, err := svc.Submit(ctx, account, fmt.Sprint("stored ", i), intakeInput()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		refused := countErrors(t, together(callers, func(i int) error {
+			_, _, err := svc.Submit(ctx, account, fmt.Sprint("together ", i), intakeInput())
+			return err
+		}), application.ErrSuggestionQuota)
+		if stored, err := svc.ListOwned(ctx, account, 100, 0); err != nil || len(stored) != application.MaxSuggestionsPerDay || refused != callers-1 {
+			t.Fatalf("round %d: %d stored, %d refused, %v", round, len(stored), refused, err)
+		}
+	}
+}
+
+// A lost answer is repeated with the same key: it returns the stored record
+// also when no other one would fit today.
+func TestIntakeIntegrationReplayAtTheLimit(t *testing.T) {
+	svc, _ := freshIntake(t)
+	svc.NewID = NewUUIDv4
+	ctx := context.Background()
+	account, _ := NewUUIDv4()
+	var last application.Suggestion
+	for i := range application.MaxSuggestionsPerDay {
+		var err error
+		if last, _, err = svc.Submit(ctx, account, fmt.Sprint("key ", i), intakeInput()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again, created, err := svc.Submit(ctx, account, fmt.Sprint("key ", application.MaxSuggestionsPerDay-1), intakeInput())
+	if err != nil || created || again.ID != last.ID {
+		t.Fatalf("replay at the limit = %+v, %v, %v", again, created, err)
+	}
+	changed := intakeInput()
+	changed.DisplayName = "Posto Trocado"
+	if _, _, err := svc.Submit(ctx, account, "key 0", changed); !errors.Is(err, application.ErrSuggestionConflict) {
+		t.Fatalf("another request with a used key: %v", err)
 	}
 }

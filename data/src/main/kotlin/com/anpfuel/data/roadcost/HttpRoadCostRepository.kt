@@ -44,16 +44,19 @@ internal class HttpRoadCostRepository(
 
     override suspend fun refreshIfDue(): Boolean = locked(network) {
         if (now() < retryAt) return@locked false
-        try {
-            val newTolls = download(TOLLS, parse = RoadCostJson::tolls)
-            if (newTolls) memory.withLock { tolls = null }
-            val newOperators = download(OPERATORS, parse = RoadCostJson::operators)
-            if (newOperators) memory.withLock { operators = null }
-            newTolls || newOperators
-        } catch (_: RoadCostUnavailable) {
-            retryAt = now() + RETRY_MILLIS
-            false
-        }
+        // One list does not wait for the other: a refused one leaves only its own last copy in place.
+        val newTolls = renew(TOLLS, RoadCostJson::tolls)
+        if (newTolls) memory.withLock { tolls = null }
+        val newOperators = renew(OPERATORS, RoadCostJson::operators)
+        if (newOperators) memory.withLock { operators = null }
+        newTolls || newOperators
+    }
+
+    private suspend fun renew(name: String, parse: (String) -> Any): Boolean = try {
+        download(name, parse = parse)
+    } catch (_: RoadCostUnavailable) {
+        retryAt = now() + RETRY_MILLIS
+        false
     }
 
     override suspend fun cities(): List<RoadCity> = locked(network) { fresh(CITIES, parse = RoadCostJson::cities) }

@@ -1,12 +1,19 @@
 package com.anpfuel.application.usecase.sync
 
 import com.anpfuel.application.error.AppError
+import com.anpfuel.application.sync.SyncExecutionLock
 import com.anpfuel.domain.event.PreferencesUpdated
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.event.SurveyWeekSelected
+import com.anpfuel.domain.model.PriceTable
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.model.UserPreferences
+import com.anpfuel.domain.repository.PriceTableRepository
+import com.anpfuel.domain.repository.SyncJobRepository
+import com.anpfuel.domain.repository.UserPreferencesRepository
+import com.anpfuel.domain.state.SyncJobState
+import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import io.mockk.coEvery
@@ -65,6 +72,22 @@ class SelectWeekAndSyncUseCaseTest {
     }
 
     @Test
+    fun filesOfTwoWeeksAreBroughtWhileTheChosenWeekIsTheNewest() = runTest {
+        val older = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
+        val files = listOf(
+            PriceTable.create(older, PriceTableType.WEEKLY_SUMMARY, "https://example.com/older-summary.xlsx"),
+            PriceTable.create(latestWeek, PriceTableType.STATION_DETAIL, "https://example.com/station.xlsx"),
+        )
+        stubSelectWeek(latestWeek, SurveyWeekSelectionMode.LATEST)
+        val syncResult = SyncPriceTablesResult(outcome = SyncJobOutcome.SUCCESS)
+        coEvery { syncPriceTablesUseCase(SyncRequestSource.SCHEDULED, null, files) } returns syncResult
+
+        val result = useCase.invoke(latestEntry, SurveyWeekSelectionMode.LATEST, SyncRequestSource.SCHEDULED, files)
+
+        assertEquals(SelectWeekAndSyncResult.Success(syncResult), result)
+    }
+
+    @Test
     fun returnsFailedWhenSyncFails() = runTest {
         stubSelectWeek(latestWeek, SurveyWeekSelectionMode.LATEST)
         coEvery {
@@ -85,6 +108,39 @@ class SelectWeekAndSyncUseCaseTest {
 
         val failed = assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, result)
         assertEquals(AppError.SyncNetworkError, failed.error)
+    }
+
+    /** B-BR-APP-SURVEY-04: without the prices by station, a week that has only them brings nothing. */
+    @Test
+    fun aWeekWithNothingToDownloadDoesNotReplaceTheChoice() = runTest {
+        stubSelectWeek(latestWeek, SurveyWeekSelectionMode.LATEST)
+        val preferences = mockk<UserPreferencesRepository>()
+        val priceTables = mockk<PriceTableRepository>()
+        coEvery { preferences.getPreferences() } returns UserPreferences(syncStationDetail = false)
+        coEvery { priceTables.findPriceSurveyByWeek(latestWeek) } returns null
+        val onlyStations = SelectWeekAndSyncUseCase(
+            selectSurveyWeekUseCase = selectSurveyWeekUseCase,
+            syncPriceTablesUseCase = SyncPriceTablesUseCase(
+                syncJobRepository = object : SyncJobRepository {
+                    private var state = SyncJobState.IDLE
+                    override suspend fun getCurrentState() = state
+                    override suspend fun saveState(state: SyncJobState) { this.state = state }
+                },
+                priceTableRepository = priceTables,
+                priceTableSyncGateway = mockk(),
+                userPreferencesRepository = preferences,
+                eventPublisher = mockk(relaxed = true),
+                applyStationDetailRetentionUseCase = mockk(),
+                syncExecutionLock = SyncExecutionLock(),
+            ),
+        )
+        val entry = latestEntry.copy(summaryUrl = null)
+
+        assertEquals(
+            SelectWeekAndSyncResult.Failed(AppError.StationDetailNotSynced),
+            onlyStations(entry, SurveyWeekSelectionMode.LATEST),
+        )
+        coVerify(exactly = 0) { selectSurveyWeekUseCase(any(), any()) }
     }
 
     private fun stubSelectWeek(

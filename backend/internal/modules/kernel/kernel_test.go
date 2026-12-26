@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"encoding/json"
+	"errors"
 	"go/parser"
 	"go/token"
 	"os"
@@ -196,6 +197,24 @@ func TestParseCondition(t *testing.T) {
 				t.Errorf("condition %q accepted", c.kind)
 			}
 		})
+	}
+}
+
+func TestParseConditionBoundsTheQualifier(t *testing.T) {
+	for name, id := range map[string]string{
+		"longest": strings.Repeat("q", 128), "uuid": "123e4567-e89b-12d3-a456-426614174000", "accented": "cartão do posto",
+	} {
+		if _, err := ParseCondition("CASH", &id); err != nil {
+			t.Errorf("%s: rejected: %v", name, err)
+		}
+	}
+	for name, id := range map[string]string{
+		"129 bytes": strings.Repeat("q", 129), "129 bytes in fewer characters": strings.Repeat("ã", 64) + "q",
+		"control character": "a\x00b", "line break": "a\nb", "invalid UTF-8": "a\xffb",
+	} {
+		if _, err := ParseCondition("CASH", &id); !errors.Is(err, ErrConditionQualifier) {
+			t.Errorf("%s: err = %v, want the qualifier refusal", name, err)
+		}
 	}
 }
 

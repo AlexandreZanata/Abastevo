@@ -68,7 +68,11 @@ WHERE s.id> @after_id AND EXISTS(
 ORDER BY s.id LIMIT @page_limit::int;
 
 -- name: LatestStationFactAssertion :one
-SELECT a.id FROM registry_assertions a
+-- other_city: the station keeps a city corrected by hand (B-BR-SYNC05), and the
+-- address of the assertion is of the other one.
+SELECT a.id, COALESCE(s.municipality_code <> a.municipality_code OR s.state <> a.state, false)::bool AS other_city
+FROM registry_assertions a
+JOIN directory_stations s ON s.id=a.station_id
 JOIN directory_identifiers i ON i.station_id= @station_id AND i.kind='CNPJ' AND i.valid_to IS NULL AND i.normalized_value=a.source_key
 JOIN LATERAL(
  SELECT r.finished_at FROM registry_source_runs r WHERE r.state='complete' AND r.source=a.source AND r.finished_at IS NOT NULL

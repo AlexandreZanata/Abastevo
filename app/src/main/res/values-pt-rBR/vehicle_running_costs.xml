@@ -67,6 +67,7 @@
     <string name="home_charging_from_bill">Valor da sua conta.</string>
     <string name="home_charging_reference">Referência sem impostos; confira sua conta.</string>
     <string name="home_charging_tariff">Tarifa da ANEEL (TUSD + TE) com a bandeira %1$s de %2$s (%3$s por kWh).</string>
+    <string name="home_charging_old_flag">Esta bandeira é de um mês que já passou. A deste mês pode ser outra e mudar o valor.</string>
     <string name="home_charging_validity">vale de %1$s a %2$s</string>
     <string name="home_charging_expired">Esta tarifa já venceu. O valor atual pode ser outro.</string>
     <string name="home_charging_full">Bateria cheia (%1$s kWh)</string>

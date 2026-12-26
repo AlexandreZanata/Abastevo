@@ -41,7 +41,7 @@ APPLE_APP_STORE_ASSETS.md.
 | 1.8 | ABIs | **VALID** (note) | arm64-v8a and armeabi-v7a only. x86_64 devices (some Chromebooks) cannot install. Acceptable for a phone-first launch. |
 | 1.9 | Package name is permanent after the first upload | **VALID** | `com.abastevo` on Google Play (with `-PandroidDistribution=play`); `com.anpfuel.app` remains the GitHub sideload staging channel and the internal Kotlin `namespace`. |
 | 1.10 | versionCode monotonic, ≤ 2,100,000,000 [S7] | **VALID** | Derived by `scripts/android/release_flow.py`; Play's first upload must use a code ≥ every sideloaded build users have. |
-| 1.11 | Release hygiene | **VALID** | Non-debuggable release, `usesCleartextTraffic=false`, base network config forbids cleartext, auth keys/sealed vault/Room DB excluded from backup and device transfer. |
+| 1.11 | Release hygiene | **VALID** | Non-debuggable release, `usesCleartextTraffic=false`, base network config forbids cleartext, auth keys/sealed vault/Room DB/vehicle photos excluded from backup and device transfer. |
 
 ## 2. App content declarations (Play Console → Policy → App content)
 

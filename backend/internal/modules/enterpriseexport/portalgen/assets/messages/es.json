@@ -268,6 +268,7 @@
     "insights.excluded.detail": "Cada fila de la revisión se incluyó o se contabilizó en un motivo de exclusión.",
     "insights.excluded.reasons": "Observaciones excluidas por motivo",
     "insights.excluded.unknown_station": "Estación desconocida",
+    "insights.excluded.delisted_station": "Estación suspendida o revocada por la ANP",
     "insights.excluded.unknown_fuel": "Combustible desconocido",
     "insights.excluded.unit_mismatch": "Unidad incompatible",
     "insights.excluded.unsupported_currency": "Moneda no admitida",

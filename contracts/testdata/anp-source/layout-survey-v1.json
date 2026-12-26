@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "about": "Columns of the ANP weekly survey workbooks. Find a column by its exact name, never by its position. Before comparing, make the name upper case, remove the accents and turn every run of spaces or line breaks into one space. The names below are already in that form. A required column that is missing, or that two columns match, holds the file. An optional column that two columns match is not read. Every other column is ignored.",
+  "header_scan_rows": 30,
+  "kinds": {
+    "station": [
+      { "key": "cnpj", "required": true, "names": ["CNPJ", "CNPJ DA REVENDA", "CNPJ DO POSTO"] },
+      { "key": "legal_name", "required": false, "names": ["RAZAO", "RAZAO SOCIAL", "REVENDA", "REVENDEDOR", "POSTO"] },
+      { "key": "trade_name", "required": false, "names": ["FANTASIA", "NOME FANTASIA"] },
+      { "key": "address", "required": false, "names": ["ENDERECO", "NOME DA RUA", "LOGRADOURO"] },
+      { "key": "number", "required": false, "names": ["NUMERO", "NUMERO RUA"] },
+      { "key": "complement", "required": false, "names": ["COMPLEMENTO"] },
+      { "key": "district", "required": false, "names": ["BAIRRO"] },
+      { "key": "postal_code", "required": false, "names": ["CEP"] },
+      { "key": "city", "required": true, "names": ["MUNICIPIO", "CIDADE"] },
+      { "key": "state", "required": true, "names": ["ESTADO", "UF", "ESTADO - SIGLA"] },
+      { "key": "brand", "required": false, "names": ["BANDEIRA"] },
+      { "key": "product", "required": true, "names": ["PRODUTO", "COMBUSTIVEL"] },
+      { "key": "unit", "required": true, "names": ["UNIDADE DE MEDIDA", "UNIDADE"] },
+      { "key": "price", "required": true, "names": ["PRECO DE REVENDA", "PRECO REVENDA", "PRECO", "VALOR DE VENDA", "PRECO DE VENDA"] },
+      { "key": "collected_on", "required": true, "names": ["DATA DA COLETA", "DATA COLETA", "DATA DE COLETA", "DATA"] }
+    ],
+    "summary": [
+      { "key": "first_day", "required": true, "names": ["DATA INICIAL"] },
+      { "key": "last_day", "required": true, "names": ["DATA FINAL"] },
+      { "key": "region", "required": false, "names": ["REGIAO"] },
+      { "key": "state", "required": false, "names": ["ESTADO", "UF"] },
+      { "key": "city", "required": false, "names": ["MUNICIPIO", "CIDADE"] },
+      { "key": "product", "required": true, "names": ["PRODUTO", "COMBUSTIVEL"] },
+      { "key": "stations", "required": true, "names": ["NUMERO DE POSTOS PESQUISADOS"] },
+      { "key": "unit", "required": true, "names": ["UNIDADE DE MEDIDA", "UNIDADE"] },
+      { "key": "average", "required": true, "names": ["PRECO MEDIO REVENDA", "PRECO MEDIO DE REVENDA"] },
+      { "key": "deviation", "required": false, "names": ["DESVIO PADRAO REVENDA", "DESVIO PADRAO DE REVENDA"] },
+      { "key": "minimum", "required": true, "names": ["PRECO MINIMO REVENDA", "PRECO MINIMO DE REVENDA"] },
+      { "key": "maximum", "required": true, "names": ["PRECO MAXIMO REVENDA", "PRECO MAXIMO DE REVENDA"] },
+      { "key": "variation", "required": false, "names": ["COEF DE VARIACAO REVENDA", "COEF. DE VARIACAO REVENDA", "COEFICIENTE DE VARIACAO REVENDA"] }
+    ]
+  }
+}

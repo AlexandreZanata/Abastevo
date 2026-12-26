@@ -1,7 +1,8 @@
 // Package backoffice composes the admin screens that cross modules: moderation
 // (B-BR-BO-20..23), station requests (B-BR-BO-30..37), the company list
 // (B-BR-EMP-686..689), the public-name reset (B-BR-BO-45..49), the review of
-// coin visits (B-BR-COIN-11, -13) and the pending counts.
+// coin visits (B-BR-COIN-11, -13), the state of the data sources
+// (B-BR-HEALTH-10) and the pending counts.
 // Permissions, sessions and audit belong to the admin module.
 package backoffice
 
@@ -46,6 +47,7 @@ func (s Suite) RegisterRoutes(router chi.Router) {
 		s.registerModeration(r)
 		s.registerNames(r)
 		s.registerStations(r)
+		s.registerSources(r)
 		if s.Companies {
 			s.registerCompanies(r)
 		}

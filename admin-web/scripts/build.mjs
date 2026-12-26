@@ -32,6 +32,26 @@ export function computeHash(content) {
   return crypto.createHash('sha256').update(content).digest('hex').slice(0, 8);
 }
 
+// Browsers and the CDN keep an asset for a year, so a name stands for the bytes
+// that are served: imports are rewritten first, and a module gets a new name
+// with every module below it.
+export function fingerprintModules(sources) {
+  const done = new Map();
+  const open = new Set();
+  const visit = (name) => {
+    if (done.has(name)) return done.get(name);
+    if (open.has(name)) throw new Error(`circular module import: ${name}`);
+    open.add(name);
+    const text = sources.get(name).replace(/((?:from|import) ?)(['"])\.\/([^'"]+)\2/g, (all, keyword, quote, child) =>
+      sources.has(child) ? `${keyword}${quote}./${visit(child).file}${quote}` : all);
+    open.delete(name);
+    done.set(name, { file: `${name.slice(0, -3)}.${computeHash(text)}.js`, text });
+    return done.get(name);
+  };
+  for (const name of sources.keys()) visit(name);
+  return done;
+}
+
 export function landingRoot(projectRoot) {
   return path.resolve(projectRoot, '..', 'landing');
 }
@@ -67,23 +87,11 @@ export function build(options = {}) {
     fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
 
     // 3. Fingerprint emitted JS and rewrite relative specifiers
-    const renamed = new Map();
-    for (const file of emitted) {
-      const base = file.slice(0, -3);
-      renamed.set(`./${base}.js`, `./${base}.${computeHash(fs.readFileSync(path.join(tmpDir, file)))}.js`);
-    }
+    const modules = fingerprintModules(new Map(emitted.map((file) => [file, fs.readFileSync(path.join(tmpDir, file), 'utf8')])));
     const fingerprinted = new Map();
-    for (const file of emitted) {
-      let content = fs.readFileSync(path.join(tmpDir, file), 'utf8');
-      for (const [from, to] of renamed) {
-        content = content.split(`from '${from}'`).join(`from '${to}'`);
-        content = content.split(`from "${from}"`).join(`from "${to}"`);
-      }
-      const base = file.slice(0, -3);
-      const fingerprintedName = `${base}.${computeHash(fs.readFileSync(path.join(tmpDir, file)))}.js`;
-      fingerprinted.set(file, fingerprintedName);
-      fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
-      fs.writeFileSync(path.join(outDir, 'assets', fingerprintedName), content, 'utf8');
+    for (const [file, module] of modules) {
+      fingerprinted.set(file, module.file);
+      fs.writeFileSync(path.join(outDir, 'assets', module.file), module.text, 'utf8');
     }
 
     // 3. Copy landing stylesheet (read-only input) with fingerprint
@@ -170,14 +178,17 @@ export function build(options = {}) {
       { srcRel: 'app/index.html', destRel: 'support/index.html' },
       { srcRel: 'app/index.html', destRel: 'overview/index.html' },
       { srcRel: 'app/index.html', destRel: 'usage/index.html' },
+      { srcRel: 'app/index.html', destRel: 'sources/index.html' },
       { srcRel: 'app/index.html', destRel: 'pilots/index.html' },
       { srcRel: 'app/index.html', destRel: 'coins/index.html' },
+      { srcRel: 'app/index.html', destRel: 'defense/index.html' },
       { srcRel: 'app/index.html', destRel: 'moderation/index.html' },
       { srcRel: 'app/index.html', destRel: 'team/index.html' },
       { srcRel: 'app/index.html', destRel: 'indicators/index.html' },
       { srcRel: 'app/index.html', destRel: 'affiliates/index.html' },
       { srcRel: 'app/index.html', destRel: 'agenda/index.html' },
       { srcRel: 'app/index.html', destRel: 'helpdesk/index.html' },
+      { srcRel: 'app/index.html', destRel: 'security/index.html' },
       { srcRel: '404.html', destRel: '404.html' },
     ];
     for (const { srcRel, destRel } of htmlFiles) {

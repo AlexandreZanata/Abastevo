@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"sort"
 	"strings"
@@ -140,6 +141,7 @@ const (
 	httpMethodPut    = "PUT"
 	httpMethodGet    = "GET"
 	httpMethodDelete = "DELETE"
+	httpMethodHead   = "HEAD"
 )
 
 // presign signs one method against the shared SigV4 core: PUT covers host
@@ -168,27 +170,33 @@ func presign(method string, in PresignInput, cred Credentials) (string, time.Tim
 	if ttl < MinURLTTL || ttl > MaxURLTTL {
 		return "", time.Time{}, ErrBadTTL
 	}
-	region := in.Region
-	if strings.TrimSpace(region) == "" {
-		region = defaultRegion
+	contentType := ""
+	switch method {
+	case httpMethodPut:
+		contentType = in.ContentType
+	case httpMethodGet, httpMethodDelete, httpMethodHead:
+	default:
+		return "", time.Time{}, errors.New("storage: unsupported presign method")
 	}
 	now := in.Now
 	if now.IsZero() {
 		now = time.Now()
 	}
 	now = now.UTC()
+	return signURL(method, endpoint, "/"+in.Bucket+"/"+encodeKey(in.Key), contentType, nil, in.Region, now, ttl, cred), now.Add(ttl), nil
+}
 
-	signedHeaders, contentType := signedHost, ""
-	switch method {
-	case httpMethodPut:
-		signedHeaders, contentType = signedContentTypeHost, in.ContentType
-	case httpMethodGet, httpMethodDelete, "HEAD":
-	default:
-		return "", time.Time{}, errors.New("storage: unsupported presign method")
+// signURL signs one request in its query: the encoded path, every parameter,
+// the host and, for a PUT, the content type.
+func signURL(method string, endpoint *url.URL, canonicalURI, contentType string, parameters map[string]string, region string, now time.Time, ttl time.Duration, cred Credentials) string {
+	if strings.TrimSpace(region) == "" {
+		region = defaultRegion
 	}
-
+	signedHeaders := signedHost
+	if method == httpMethodPut {
+		signedHeaders = signedContentTypeHost
+	}
 	amzDate := now.Format(amzDateLayout)
-	canonicalURI := "/" + in.Bucket + "/" + encodeKey(in.Key)
 	query := map[string]string{
 		"X-Amz-Algorithm":     signingAlgorithm,
 		"X-Amz-Credential":    cred.AccessKeyID + "/" + credentialScope(amzDate, region),
@@ -196,10 +204,9 @@ func presign(method string, in PresignInput, cred Credentials) (string, time.Tim
 		"X-Amz-Expires":       fmt.Sprintf("%d", int64(ttl/time.Second)),
 		"X-Amz-SignedHeaders": signedHeaders,
 	}
+	maps.Copy(query, parameters)
 	signature := querySignature(method, endpoint.Host, canonicalURI, contentType, query, region, cred)
-
-	rawURL := strings.TrimSuffix(endpoint.String(), "/") + canonicalURI + "?" + canonicalQueryString(query) + "&X-Amz-Signature=" + signature
-	return rawURL, now.Add(ttl), nil
+	return strings.TrimSuffix(endpoint.String(), "/") + canonicalURI + "?" + canonicalQueryString(query) + "&X-Amz-Signature=" + signature
 }
 
 const (
@@ -336,7 +343,7 @@ func sign(key []byte, stringToSign string) []byte {
 
 // PresignHEAD checks private-copy existence without downloading pixels.
 func PresignHEAD(in PresignInput, cred Credentials) (PresignedPUT, error) {
-	rawURL, expiresAt, err := presign("HEAD", in, cred)
+	rawURL, expiresAt, err := presign(httpMethodHead, in, cred)
 	if err != nil {
 		return PresignedPUT{}, err
 	}

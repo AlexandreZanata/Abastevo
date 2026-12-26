@@ -13,9 +13,13 @@ import (
 
 // CommunityEvidence is the read-only view consumed by community
 // validation (B-BR-010): readiness plus owner, never bytes, keys or URLs.
+// Ready says that the bytes can still be used; Validated says that the photo
+// was validated, which stays true after retention deletes the bytes and ends
+// when its owner is erased.
 type CommunityEvidence struct {
 	Found          bool
 	Ready          bool
+	Validated      bool
 	OwnerRef       string
 	SessionID      string
 	PhotoCaptureID string
@@ -44,7 +48,8 @@ func (s *Store) ForCommunity(ctx context.Context, objectID string) (CommunityEvi
 	// its duplicate-signal hashes survive to their bound.
 	return CommunityEvidence{
 		Found: true, Ready: row.Status == "READY" && !row.FinalDeletedAt.Valid && time.Now().Before(row.ExpiresAt.Time),
-		OwnerRef: row.ContributorRef, SessionID: uuidString(row.SessionID),
+		Validated: row.Status == "READY",
+		OwnerRef:  row.ContributorRef, SessionID: uuidString(row.SessionID),
 		PhotoCaptureID: uuidString(row.PhotoCaptureID), ExpiresAt: row.ExpiresAt.Time,
 	}, nil
 }
@@ -53,7 +58,9 @@ func (s *Store) ForCommunity(ctx context.Context, objectID string) (CommunityEvi
 // set-if-unbound-or-same semantics: idempotent replay converges, binding
 // to a different observation conflicts (no duplicate binding), foreign
 // owners and missing objects refuse. Community validation calls this only
-// after its own readiness and ownership checks pass.
+// after its own readiness and ownership checks pass; the claim repeats them,
+// and a photo that is no longer available stays unbound for the retry to
+// reject.
 func (s *Store) TryBindObject(ctx context.Context, objectID, observationID, contributorRef string) error {
 	uid, err := mustUUID(objectID)
 	if err != nil {
@@ -87,7 +94,7 @@ func (s *Store) TryBindObject(ctx context.Context, objectID, observationID, cont
 		return err
 	}
 	n, err := q.ClaimObjectBinding(ctx, evidence.ClaimObjectBindingParams{
-		ID: uid, ObservationID: obsUUID,
+		ID: uid, ObservationID: obsUUID, ContributorRef: contributorRef, NowAt: pgTime(time.Now()),
 	})
 	if err != nil {
 		return err
@@ -106,7 +113,7 @@ func (s *Store) convergeBind(ctx context.Context, uid pgtype.UUID, observationID
 		return err
 	}
 	if !row.BoundObservationID.Valid {
-		return errors.New("adapters: bind claim lost without a winner")
+		return errors.New("adapters: photo no longer available to bind")
 	}
 	if uuidString(row.BoundObservationID) == observationID {
 		return nil

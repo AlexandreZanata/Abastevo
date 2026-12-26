@@ -1079,8 +1079,9 @@ paths:
       operationId: personalInvitationPreview
       summary: Preview an existing-account invitation
       description: Fresh personal company-cookie bootstrap. Opaque secret stays in the JSON body; no organization
-        discovery. Uniform TOKEN_INVALID includes every unusable token. Unknown locator failures spend keyed account/browser/direct-socket
-        network budgets of ten per hour. Acceptance requires the current preview digest and explicit consent. Native
+        discovery. Uniform TOKEN_INVALID includes every unusable token. An unknown locator and a wrong secret
+        spend the same keyed account/browser/client-network budgets of ten per hour, then answer RATE_LIMITED.
+        Acceptance requires the current preview digest and explicit consent. Native
         enrolment and notification transport are separate.
       security:
       - CompanySessionCookie: []
@@ -1133,8 +1134,9 @@ paths:
       operationId: personalInvitationAccept
       summary: Accept an existing-account invitation
       description: Fresh personal company-cookie bootstrap. Opaque secret stays in the JSON body; no organization
-        discovery. Uniform TOKEN_INVALID includes every unusable token. Unknown locator failures spend keyed account/browser/direct-socket
-        network budgets of ten per hour. Acceptance requires the current preview digest and explicit consent. Native
+        discovery. Uniform TOKEN_INVALID includes every unusable token. An unknown locator and a wrong secret
+        spend the same keyed account/browser/client-network budgets of ten per hour, then answer RATE_LIMITED.
+        Acceptance requires the current preview digest and explicit consent. Native
         enrolment and notification transport are separate.
       security:
       - CompanySessionCookie: []
@@ -1187,8 +1189,9 @@ paths:
       operationId: personalInvitationDecline
       summary: Decline an existing-account invitation
       description: Fresh personal company-cookie bootstrap. Opaque secret stays in the JSON body; no organization
-        discovery. Uniform TOKEN_INVALID includes every unusable token. Unknown locator failures spend keyed account/browser/direct-socket
-        network budgets of ten per hour. Acceptance requires the current preview digest and explicit consent. Native
+        discovery. Uniform TOKEN_INVALID includes every unusable token. An unknown locator and a wrong secret
+        spend the same keyed account/browser/client-network budgets of ten per hour, then answer RATE_LIMITED.
+        Acceptance requires the current preview digest and explicit consent. Native
         enrolment and notification transport are separate.
       security:
       - CompanySessionCookie: []
@@ -5741,7 +5744,7 @@ paths:
           example: d6c74c23-63db-4c24-a2e5-408cb23bad27
       requestBody:
         required: true
-        description: Helpfulness vote bound to the immutable decision sequence; the voter derives from proof and must differ from the author. Never validates a price.
+        description: Helpfulness vote bound to the immutable decision sequence; the voter derives from proof and must differ from the author. Never validates a price. client_submission_id repeats the same live vote only; any other use of it is a conflict.
         content:
           application/json:
             schema:
@@ -6652,6 +6655,9 @@ paths:
       operationId: searchStations
       tags: [directory]
       security: []
+      description: >-
+        Lists the stations of the directory. A suspended or revoked station is
+        not in the list, and its own routes keep answering.
       parameters:
         - name: state
           in: query
@@ -6703,6 +6709,10 @@ paths:
       operationId: listMapAssertions
       tags: [map]
       security: []
+      description: >-
+        Lists the assertions of the active map generation inside a box. The
+        assertions of a suspended or revoked station are not in the list; a
+        charger beside it is.
       parameters:
         - name: min_lat
           in: query
@@ -6845,8 +6855,10 @@ paths:
           description: The client already holds the current manifest.
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
-          description: Map distribution is not configured.
+          description: Map distribution is not configured, or too many readers at once (request.overloaded).
   /v1/map/packages/{package_id}:
     get:
       summary: Immutable native map package with Range/ETag support.
@@ -6880,14 +6892,23 @@ paths:
               schema: {type: string, format: binary}
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The stored file is no longer the one of the signed manifest (map.package-changed).
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          description: The stored file is missing, unreadable, a link or of another size (map.package-unavailable).
         '503':
-          description: Map distribution is not configured.
+          description: Map distribution is not configured, or too many readers at once (request.overloaded).
   /v1/stations/nearby:
     get:
       summary: Nearby stations (anonymous, never stored).
       operationId: nearbyStations
       tags: [directory]
       security: []
+      description: >-
+        Lists the stations around a point, the closest first. A suspended or
+        revoked station is not in the list.
       parameters:
         - name: lat
           in: query
@@ -7110,7 +7131,8 @@ paths:
       description: |
         Exact typed ranking over one current published ANP survey revision.
         ANP weekly observations remain separate from community prices. Coverage
-        is sampled and never a national-completeness claim. ETag and cursor
+        is sampled and never a national-completeness claim. A suspended or
+        revoked station is in neither the list nor its counts. ETag and cursor
         bind every filter and the source revision, so a revision switch
         invalidates both.
       parameters:
@@ -9288,8 +9310,9 @@ paths:
         Session-authenticated intake (P27-T01, B-BR-D07/D08): active
         free accounts propose a missing station or correction; the
         author derives server-side from the live session. Same
-        idempotency key plus same body replays the record (200);
-        same key plus changed body conflicts (409). Anonymous
+        idempotency key plus same body replays the record (200),
+        also at the daily limit; same key plus changed body
+        conflicts (409). Anonymous
         contributor proof alone is insufficient (401). Suggestions
         stay private to the submitter and reviewers until a decision;
         knowing a public CNPJ grants nothing.
@@ -9876,7 +9899,9 @@ paths:
       description: >
         Mint fresh tokens; presenting a superseded token revokes the
         whole family before refusing. A company_web family never
-        refreshes and refuses like an invalid token.
+        refreshes and refuses like an invalid token. A family that is no
+        longer kept answers 401 `account.session-expired`, as an expired
+        one does.
       requestBody:
         required: true
         description: Live family plus its current refresh token.
@@ -10053,8 +10078,11 @@ paths:
         Session-authenticated OIDC bind (P13-T03, B-BR-A03). The caller
         account derives server-side from the live session; client account
         identifiers are never trusted and the expected audience stays
-        server-side. Equal email strings never merge without a verified
-        token; cross-account proofs refuse with 403.
+        server-side. Requires a sign-in at most 600 seconds old: an older
+        login family refuses with 403 account.reauthentication-required.
+        Equal email strings never merge without a verified token;
+        cross-account proofs refuse with 403
+        account.link-cross-account-refused.
       requestBody:
         required: true
         description: Live session plus provider token and single-use nonce.
@@ -10642,6 +10670,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings/remove:
     post:
       summary: Remove my station/fuel rating.
@@ -10697,6 +10727,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings/stats:
     get:
       summary: Read a station/fuel rating aggregate.
@@ -10775,6 +10807,7 @@ paths:
                   example: GASOLINE_ADDITIVED
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Preço bom ⛽
       responses:
         '201':
@@ -10796,6 +10829,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: List station/fuel comments.
       operationId: listComments
@@ -10822,7 +10857,7 @@ paths:
             example: GASOLINE_ADDITIVED
         - name: cursor
           in: query
-          description: Opaque page cursor from the previous response.
+          description: Signed page cursor of the same station and product; expires in 15 minutes.
           schema:
             type: string
         - name: limit
@@ -10900,6 +10935,7 @@ paths:
                   example: tok-access
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Concordo
       responses:
         '201':
@@ -10923,6 +10959,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: List replies of a comment.
       operationId: listReplies
@@ -10940,7 +10978,7 @@ paths:
             example: bbd138ce-e442-4f57-a874-3c05d2e16f52
         - name: cursor
           in: query
-          description: Opaque page cursor from the previous response.
+          description: Signed page cursor of the same parent comment; expires in 15 minutes.
           schema:
             type: string
         - name: limit
@@ -11042,6 +11080,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/votes/remove:
     post:
       summary: Remove my validity vote from a comment.
@@ -11098,6 +11138,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/tally:
     get:
       summary: Read a comment's exact vote tally.
@@ -11157,7 +11199,8 @@ paths:
         for triage. Reports never grant moderation power, carry no
         reporter identity into the case, and converge on already-open
         targets instead of flooding the queue. Report volume is quota
-        bounded.
+        bounded. A hidden comment answers 404, except to its author,
+        whose report contests the decision.
       parameters:
         - name: id
           in: path
@@ -11185,7 +11228,7 @@ paths:
                   example: tok-access
                 reason:
                   type: string
-                  description: Short review reason, at most 200 characters.
+                  description: Short review reason, at most 200 characters, without a NUL character.
                   example: spam
       responses:
         '202':
@@ -11213,6 +11256,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/edit:
     post:
       summary: Edit an owned comment.
@@ -11250,6 +11295,7 @@ paths:
                   example: tok-access
                 text:
                   type: string
+                  description: Plain text of 1 to 280 Unicode scalars, without a NUL character.
                   example: Preço ótimo ⛽
                 expected_revision:
                   type: integer
@@ -11279,6 +11325,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/remove:
     post:
       summary: Delete an owned comment.
@@ -11337,6 +11385,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/revendas/catalog:
     get:
       tags: [revendas]
@@ -13489,8 +13539,8 @@ paths:
     post:
       tags:
       - admin
-      summary: Exchange the owner key for an administrative session
-      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed.
+      summary: Exchange a backoffice key for an administrative session
+      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-60..65).
       operationId: adminLogin
       x-implementation-status: source-local-done
       requestBody:
@@ -14238,6 +14288,8 @@ paths:
         '204': {description: Accepted or opted out.}
         '400': {description: Invalid category or payload.}
         '403': {description: Invalid origin.}
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/admin/owner-overview:
     get:
       tags: [admin]
@@ -14292,6 +14344,29 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/sources:
+    get:
+      tags:
+      - admin
+      summary: How each data source is
+      description: >-
+        B-BR-HEALTH-10. Every source of the catalogue with what the last daily
+        check found, in the order of the catalogue. Needs `sources.read`. The
+        list only reads and has no address, file or price.
+      operationId: adminDataSources
+      responses:
+        '200':
+          description: State of the sources. A source that was never checked has a null state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDataSourceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/admin/grants/{id}/revoke:
@@ -14407,6 +14482,7 @@ paths:
       tags:
       - accounts
       summary: Submit a public gist ownership proof
+      description: One account may send five proofs at once and then one every ten minutes; the next one answers 429 (contributor.quota).
       operationId: proveContributorClaim
       parameters:
       - name: id
@@ -14434,6 +14510,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/contributor/claims/{id}/withdraw:
@@ -15021,6 +15099,166 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/second-factor:
+    get:
+      tags:
+      - admin
+      summary: Second factor of the current person
+      description: >
+        Present only while the server has ANPFUEL_ADMIN_TOTP_KEY (B-BR-BO-60); without it the route is 404.
+      operationId: adminSecondFactor
+      x-implementation-status: source-local-done
+      responses:
+        '200':
+          description: State and unused recovery codes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSecondFactor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+      - admin
+      summary: Start or restart a pending enrolment
+      description: >
+        Takes the person's own key again, checked under the login limits, so a session alone cannot enrol; a wrong one is 403 admin.key-refused. Answers the secret and the recovery codes once; neither is stored in this form (B-BR-BO-62 and 64). A confirmed enrolment answers 409 (B-BR-BO-63). No answer is replayed for a repeated Idempotency-Key.
+      operationId: adminSecondFactorBegin
+      x-implementation-status: source-local-done
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSecondFactorStart'
+      responses:
+        '201':
+          description: Secret for the authenticator application.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSecondFactorEnrolment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/second-factor/confirm:
+    post:
+      tags:
+      - admin
+      summary: Confirm the enrolment with a code
+      description: >
+        Turns the factor on and ends the other sessions of the person (B-BR-BO-64). The answer carries nothing, so a lost one is read back from GET /v1/admin/second-factor. A refused code is 403 admin.code-refused.
+      operationId: adminSecondFactorConfirm
+      x-implementation-status: source-local-done
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSecondFactorCode'
+      responses:
+        '204':
+          description: The second factor is on.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/second-factor/disable:
+    post:
+      tags:
+      - admin
+      summary: Disable the second factor with a code
+      description: >
+        Takes an authenticator or recovery code (B-BR-BO-66). A refused code is 403 admin.code-refused.
+      operationId: adminSecondFactorDisable
+      x-implementation-status: source-local-done
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSecondFactorCode'
+      responses:
+        '204':
+          description: Secret and recovery codes deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the 16 KiB administrative cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/admin/team:
@@ -31485,7 +31723,7 @@ paths:
       summary: Read one page of a trip's recorded track
       description: Current company cookie and exact Origin/CSRF. Fixed gps.track.read permission covering the stored
         trip, never trip.trip.read (EMP-GPS-012, B-BR-EMP-435..437). The trip's author is its own record and its
-        driver; a DRIVER reads only its own trips (OWN_TRIPS_ONLY), an AUDITOR recorded tracks (RECORDED_TRACKS_ONLY);
+        driver; a DRIVER reads only its own trips (OWN_TRIPS_ONLY) and an AUDITOR none (B-BR-EMP-865);
         structural grants use the trip's stored asset, start unit and cost centre and the teams of its author or
         driver. Each page is recorded in the organization access log as LOCATION_TRACK issued and accessed before it
         is written; a failed record serves nothing (UNAVAILABLE). Returns the session with its transitions and up to
@@ -31550,7 +31788,7 @@ paths:
       operationId: enterpriseTrackingPolicyRead
       summary: Read the organization tracking policy
       description: Current company cookie and exact Origin/CSRF. Fixed org.settings.read covering the organization
-        itself (OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE, APPROVER, AUDITOR); a structural or SELF grant
+        itself (OWNER, ADMIN, FLEET_MANAGER, SUPERVISOR, FINANCE, APPROVER); a structural or SELF grant
         never covers it (B-BR-EMP-469). Returns the newest stored version (revision 0 with OFF and no notice when
         nothing was recorded), its employee notice version and in-force instant, its effective instant and the
         policy in force now (OFF until a notice is in force, EMP-GPS-004). No session, member or location data.
@@ -31959,7 +32197,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseGeofenceCreate
       summary: Create a geofence
-      description: Creates a circle or polygon geofence under fresh gps.geofence.manage (EMP-GPS-013).
+      description: Creates a circle or polygon geofence under fresh gps.geofence.manage (EMP-GPS-013). Each recipient is an active member of the organization.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -32019,7 +32257,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseGeofenceChange
       summary: Change or archive a geofence
-      description: Updates or archives a geofence with expected revision under fresh gps.geofence.manage (EMP-GPS-013).
+      description: Updates or archives a geofence with expected revision under fresh gps.geofence.manage (EMP-GPS-013). A new recipient is an active member of the organization; one that the geofence already had stays.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -35985,7 +36223,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseStockMovementsRecord
       summary: Record internal fuel receipt, dispense, transfer, adjustment, or reconciliation
-      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing.
+      description: Records an append-only tank movement or dip reconciliation under stock.movement.record using exact integer moving-average costing. The document of a receipt is a document of the organization. ADJUST and a RECONCILE that applies its adjustment correct the balance and also need stock.tank.manage; the refusal names it. The cost of a dispense belongs to its local day in the unit of the asset, whose month cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36097,7 +36335,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansSave
       summary: Save preventive plan, compliance item, or insurance policy
-      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage.
+      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage. Every asset, employee, document, policy and incident report that the command names is a record of the organization; an unknown one is not found and nothing is stored.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36274,7 +36512,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion in the unit of the asset, whose month cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36924,6 +37162,9 @@ paths:
         are ordered by recording time and operation ID descending. A sensitive access
         appears once with category SENSITIVE_ACCESS, without access IDs, content or
         capabilities. Unknown and out-of-organization targets both yield an empty list.
+        Each event says who acted: actor_kind, and actor_name when a person of this
+        company did and its register has the name now. Every reader of the trail gets the
+        same fields. A name is not a filter.
         Omit unused filters. Null or empty selectors and limits outside 1..100 are malformed.
       security:
       - CompanySessionCookie: []
@@ -36953,7 +37194,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/EnterpriseF6AuditEventsListResponse'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -37029,7 +37270,15 @@ paths:
       - enterprise-organizations
       operationId: enterpriseConsolidationGrantsSave
       summary: Mutate consolidation grants and F6 governance controls
-      description: Manages consolidation grants, recurring/fine costs, payable statements, report schedules, retention/legal holds, custom roles, and voluntary price publications under fresh org.group.manage.
+      description: >-
+        Manages consolidation grants, recurring/fine costs, payable statements, retention/legal holds, custom roles,
+        and voluntary price publications under fresh org.group.manage. PROPOSE and ACCEPT answer CONTROL_DISABLED for
+        every counterpart and grant until the other company can give its consent; DECLINE and END close a stored
+        grant. A named asset, payable or fueling belongs to the company (NOT_FOUND otherwise). RECURRING_COST enters
+        the month of its reporting day in the company's time zone (VALIDATION_FAILED for another period_month) while
+        that month is not locked (PERIOD_LOCKED otherwise). PAYABLE_STATEMENT records no payment (VALIDATION_FAILED for
+        the reason SETTLE). The release of a LEGAL_HOLD states its reason (VALIDATION_FAILED otherwise) and leaves a
+        hold of the platform in force (HOLD_OPEN).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -37571,7 +37820,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseFuelingAuthorizationsCancel
       summary: Cancel a fueling authorization
-      description: Cancels an issued voucher; a redeemed or locked voucher is refused.
+      description: Cancels an issued voucher; a redeemed or locked voucher is a conflict and a voucher that the organization does not have is not found.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -38090,6 +38339,7 @@ paths:
         explicit acceptance (UC-AGREE-01, station side of
         agree.agreement.manage): current scope, live account and operator
         rechecked server-side, only the eligible proposal of this station.
+        A conflict while the organization is not active.
       parameters:
         - name: station_id
           in: path
@@ -38226,7 +38476,9 @@ paths:
         operation identifiers already used on another voucher return a conflict.
         The station receipt contains only the settlement, agreement, voucher
         and station IDs, product, unit, quantity, price, total and timestamp.
-        Invalid attempts are bounded and lock the voucher.
+        Invalid attempts are bounded and lock the voucher. While the
+        organization is not active a voucher not yet redeemed is a conflict
+        and counts no attempt.
         The voucher code is never logged or echoed.
       parameters:
         - name: station_id
@@ -39231,6 +39483,475 @@ paths:
           $ref: '#/components/responses/NotFound'
         '416':
           $ref: '#/components/responses/HelpdeskUnsatisfiableRange'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense:
+    get:
+      tags: [admin]
+      summary: State of the active defence
+      operationId: adminDefense
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. What was chosen, what each API process confirms, the measures in force, open incidents, the
+        notices and the diagnosis. Holds no address and no account (B-BR-DEF-12, B-BR-BO-81).
+      responses:
+        '200':
+          description: One snapshot of the defence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/incidents:
+    get:
+      tags: [admin]
+      summary: Incidents of the last 180 days
+      operationId: adminDefenseIncidents
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. The newest first, open or closed, twenty in each page.
+      parameters:
+      - name: cursor
+        in: query
+        description: Opaque next_cursor of the previous page.
+        schema: {type: string, maxLength: 100}
+      responses:
+        '200':
+          description: Bounded page of incidents.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseIncidentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/incidents/{id}:
+    get:
+      tags: [admin]
+      summary: One incident
+      operationId: adminDefenseIncident
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Open or closed, so the page follows an incident that ends while it is open.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Incident identifier.
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseIncident'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/settings:
+    post:
+      tags: [admin]
+      summary: Choose the mode of the defence or the automatic diagnosis
+      operationId: adminDefenseSettings
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Audited. A mode above ceiling answers 400. 409 with defense.stale when the choice changed after
+        the shown revision; turning the defence off is never refused for that. Processes confirm in seconds.
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: The mode, the diagnosis and the audit reason.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDefenseSettingsRequest'
+      responses:
+        '200':
+          description: The new choice.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseChosen'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/incidents/{id}/approve:
+    post:
+      tags: [admin]
+      summary: Slow the named clients of an incident
+      operationId: adminDefenseApprove
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Audited. An order for the process that saw them; it dies after two minutes. The process still
+        applies every limit of the defence and answers in its results. 409 with defense.state when the incident is
+        closed or its rule only watches.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Incident identifier.
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: The clients that the owner saw and the audit reason.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDefenseApproveRequest'
+      responses:
+        '200':
+          description: The order that was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseOrdered'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/incidents/{id}/diagnose:
+    post:
+      tags: [admin]
+      summary: Ask for a diagnosis now
+      operationId: adminDefenseDiagnose
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Audited. The worker asks the first provider that still has budget, also when the automatic
+        diagnosis is off. 409 with defense.state while a question is on its way.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Incident identifier.
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: Audit reason of the question.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+            example: {reason: Diagnosis requested by the owner.}
+      responses:
+        '200':
+          description: The question waits for the worker.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/incidents/{id}/verdict:
+    post:
+      tags: [admin]
+      summary: Say what the incident was
+      operationId: adminDefenseVerdict
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Audited. Two weeks of verdicts tell how often the rules are wrong.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Incident identifier.
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: The verdict and the audit reason.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDefenseVerdictRequest'
+      responses:
+        '200':
+          description: The stored verdict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseVerdict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/clients/{id}/release:
+    post:
+      tags: [admin]
+      summary: End one measure
+      operationId: adminDefenseRelease
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Audited. An order for the process that holds the client.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Random name of the client; it says nothing about the person.
+        schema: {type: string, pattern: '^[0-9a-f]{8}$'}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: The process that holds the client and the audit reason.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDefenseReleaseRequest'
+      responses:
+        '200':
+          description: The order that was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseOrdered'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/release-all:
+    post:
+      tags: [admin]
+      summary: End every measure
+      operationId: adminDefenseReleaseAll
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Audited. An order for every process.
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: Audit reason of the release.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+            example: {reason: Every measure ended by the owner.}
+      responses:
+        '200':
+          description: The order that was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseOrdered'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/defense/tests:
+    post:
+      tags: [admin]
+      summary: Test the notices or the diagnosis
+      operationId: adminDefenseTest
+      security:
+      - AdminSessionCookie: []
+      description: >-
+        Only the owner. Audited. The worker sends one test notice, or one invented incident to the providers, and
+        writes the result in the order.
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        description: CSRF value of the administrator session.
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: One value per intended command; kept across retries.
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        description: What to test and the audit reason.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDefenseTestRequest'
+      responses:
+        '200':
+          description: The order that was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDefenseOrdered'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body over the administrative 16 KiB cap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '503':
           $ref: '#/components/responses/Unavailable'
 x-abastevo-organization-api:
@@ -46666,8 +47387,9 @@ components:
           type: object
           description: Filters of the format, lower-snake keys, no null, at most 4096 canonical bytes. Each admitted list kind accepts
             only its closed filter object (EnterpriseAssetListExportParameters, EnterpriseMeterReadingListExportParameters,
-            EnterpriseEmployeeListExportParameters). For data.market_comparison.json use baseline and reference objects
-            each with a dataset key and a positive integer revision, plus the fuel product code. Both input revisions must
+            EnterpriseEmployeeListExportParameters). rpt.trip_logbook.pdf, rpt.fueling_statement.pdf and org.full_export.zip
+            take no filter, so the object is empty and any key is VALIDATION_FAILED. For data.market_comparison.json use baseline and
+            reference objects each with a dataset key and a positive integer revision, plus the fuel product code. Both input revisions must
             be prepared and admitted. Source rights and Data entitlement are checked again when the report is built and delivered.
       required:
       - schema_version
@@ -58216,6 +58938,39 @@ components:
         key:
           type: string
           maxLength: 16384
+        code:
+          type: string
+          maxLength: 64
+          description: >-
+            One-time or recovery code of an enrolled person. Accepted only while the server has
+            ANPFUEL_ADMIN_TOTP_KEY; without it this field is 400 like any unknown field.
+    AdminSecondFactorStart:
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 256}
+    AdminSecondFactorCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 64}
+    AdminSecondFactor:
+      type: object
+      additionalProperties: false
+      required: [state, recovery_codes_left]
+      properties:
+        state: {type: string, enum: [NONE, PENDING, ACTIVE]}
+        recovery_codes_left: {type: integer, minimum: 0}
+    AdminSecondFactorEnrolment:
+      type: object
+      additionalProperties: false
+      required: [secret, otpauth_uri, recovery_codes]
+      properties:
+        secret: {type: string}
+        otpauth_uri: {type: string}
+        recovery_codes: {type: array, items: {type: string}}
     AdminLoginResponse:
       type: object
       additionalProperties: false
@@ -58821,6 +59576,26 @@ components:
               premium_catalog_reads: {type: integer, format: int64, minimum: 0}
               purchase_verifications: {type: integer, format: int64, minimum: 0}
               accounts_created: {type: integer, format: int64, minimum: 0}
+    AdminDataSourceList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, state, reason, since, data_on, failed_days, hand_made, checked_at]
+            properties:
+              source: {type: string, description: 'Identity of the source in the catalogue.'}
+              state: {type: [string, 'null'], enum: [HEALTHY, LATE, CHANGED, UNREACHABLE, HELD, 'OFF', null]}
+              reason: {type: string, description: 'Stable code of the reason, or empty.'}
+              since: {type: [string, 'null'], format: date, description: 'First day of this state.'}
+              data_on: {type: [string, 'null'], format: date, description: 'Day of the newest data, when the source has one.'}
+              failed_days: {type: integer, minimum: 0, description: 'Checks in a row without an answer.'}
+              hand_made: {type: boolean, description: 'A person renews this source.'}
+              checked_at: {type: [string, 'null'], format: date-time}
     AdminGrantList:
       type: object
       additionalProperties: false
@@ -58922,7 +59697,11 @@ components:
         additionalProperties: false
         required: [gist_id]
         properties:
-          gist_id: {type: string, maxLength: 128}
+          gist_id:
+            type: string
+            description: ID of the public gist, never its address.
+            pattern: '^[0-9A-Fa-f]{1,64}$'
+            maxLength: 64
     ContributorProfileLinkRequest:
       type: object
       additionalProperties: false
@@ -59115,7 +59894,7 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, audit.read]}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, sources.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false
@@ -59128,7 +59907,7 @@ components:
             additionalProperties: false
             required: [area, count]
             properties:
-              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-agenda, pilots, coin-reviews, helpdesk]}
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-agenda, pilots, coin-reviews, helpdesk, defense]}
               count: {type: integer, minimum: 0}
               due: {type: integer, minimum: 0, description: 'How many of them can no longer be decided six hours from now. Only for an area with a time limit.'}
     AdminTeamRole:
@@ -61015,11 +61794,13 @@ components:
         crv: {type: string, enum: [P-256], example: P-256}
         x:
           type: string
-          description: Base64url 32-byte X coordinate.
+          description: Canonical base64url 32-byte X coordinate, without padding.
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
           example: 5H8pdbqwCE7YcVh0t7VNWgcQVrZ4S66TjfwBDE8tneE
         y:
           type: string
-          description: Base64url 32-byte Y coordinate.
+          description: Canonical base64url 32-byte Y coordinate, without padding.
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
           example: WpcgI0Z8gndT_z9lTn8qgoevjDFsjVAlRvfpo6-KJIs
     ContributorRegistration:
       description: Candidate key plus challenge proof over the live request.
@@ -61522,6 +62303,7 @@ components:
           type: string
           example: '3550308'
         state:
+          description: Two letters of a Brazilian state or the Federal District.
           type: string
           example: SP
         cnpj_normalized:
@@ -62225,7 +63007,8 @@ components:
         revision:
           type: integer
           minimum: 1
-          description: Per-owner monotonic decision identity; greater moves state, equal identical replays, smaller refuses.
+          maximum: 9007199254740990
+          description: Per-owner monotonic decision identity; greater moves state, equal identical replays, smaller refuses. A grant stops one short of the last revision, which stays free for the withdrawal.
           example: 1
     TrainingConsentRevoke:
       description: Explicit OFF decision with the per-owner monotonic revision.
@@ -62235,6 +63018,8 @@ components:
         revision:
           type: integer
           minimum: 1
+          maximum: 9007199254740991
+          description: The revision after the one the status shows. The last revision withdraws any stored grant.
           example: 2
     TrainingConsentReceipt:
       description: Consent decision receipt; identifiers of the decision only, never contributor, token, key or device material.
@@ -62248,6 +63033,8 @@ components:
         revision:
           type: integer
           minimum: 1
+          maximum: 9007199254740991
+          description: The revision of the acknowledged request.
           example: 1
         terms_version:
           type: string
@@ -62285,6 +63072,8 @@ components:
         revision:
           type: integer
           minimum: 0
+          maximum: 9007199254740990
+          description: The next decision is sent with the revision after this one.
           example: 1
         decided_at:
           type: string
@@ -71182,6 +71971,46 @@ components:
         recorded_from: {type: string, format: date-time}
         recorded_before: {type: string, format: date-time}
         limit: {type: integer, minimum: 1, maximum: 100}
+    EnterpriseF6AuditEventsListResponse:
+      type: object
+      required: [events, data_mode]
+      properties:
+        events:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/EnterpriseF6AuditEvent'}
+        data_mode: {type: string}
+    EnterpriseF6AuditEvent:
+      type: object
+      required: [id, category, action, actor_id, actor_kind, target_type, target_id, occurred_at]
+      properties:
+        id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        category: {type: string, enum: [AUDIT, SENSITIVE_ACCESS]}
+        action: {type: string}
+        actor_id:
+          allOf:
+          - $ref: '#/components/schemas/EnterpriseUUID'
+          description: Account of the entry. Only with actor_kind PERSON is it the author.
+        actor_kind:
+          type: string
+          enum: [PERSON, AUTOMATIC, PLATFORM]
+          description: >-
+            PERSON did the action. AUTOMATIC is work without a person, and PLATFORM a
+            command of the Abastevo team; neither was done by a member of the company.
+            Earlier servers omit the field; a client shows an unknown value as the
+            identifier alone.
+        actor_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: >-
+            Name in the register of this company now. Only with PERSON, and absent when
+            the company has none for the account, an erased account included. The answer
+            does not tell the reason.
+        target_type: {type: string}
+        target_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        reason: {type: string, description: Registered reason code.}
+        occurred_at: {type: string, format: date-time}
     EnterpriseF6ConsolidationSaveRequest:
       type: object
       additionalProperties: false
@@ -71649,6 +72478,342 @@ components:
         id: {type: string, format: uuid}
         status:
           $ref: '#/components/schemas/HelpdeskStatus'
+    AdminDefenseSuspect:
+      type: object
+      example: {"ref": "0a1b2c3d", "region": "SP", "count": 2400, "state": "slowed", "first": "2026-12-25T12:00:00Z", "last": "2026-12-25T12:04:00Z", "until": "2026-12-25T12:14:00Z"}
+      description: One client of an incident under a random name that nobody can turn into an address.
+      additionalProperties: false
+      required: [ref, region, count, state, first, last]
+      properties:
+        ref: {type: string, pattern: '^[0-9a-f]{8}$'}
+        region: {type: string, maxLength: 16, description: Approximate state or unknown.}
+        count: {type: integer, minimum: 0}
+        state: {type: string, enum: [would_slow, offered, slowed, ended, released, no_room, watched]}
+        first: {type: string, format: date-time}
+        last: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+    AdminDefenseIncident:
+      type: object
+      example: {"id": "d0000000-0000-4000-8000-000000000001", "instance_id": "d0000000-0000-4000-8000-000000000002", "server": "primary", "rule": "flood", "can_slow": true, "severity": "medium", "opened_at": "2026-12-25T12:00:00Z", "last_at": "2026-12-25T12:04:00Z", "closed_at": null, "close_reason": "", "reopened": 0, "count": 2400, "limit": 1000, "minutes": 1, "clients": 1, "limit_hit": false, "regions": {"SP": 1}, "suspects": [{"ref": "0a1b2c3d", "region": "SP", "count": 2400, "state": "slowed", "first": "2026-12-25T12:00:00Z", "last": "2026-12-25T12:04:00Z", "until": "2026-12-25T12:14:00Z"}], "ai": {"state": "answered", "at": "2026-12-25T12:03:00Z", "provider": "go", "cause": "scraping", "advice": "slow_clients", "failure": ""}, "verdict": ""}
+      description: One rule firing. The numbers are facts; ai is a guess that nobody measured.
+      additionalProperties: false
+      required: [id, instance_id, server, rule, can_slow, severity, opened_at, last_at, closed_at, close_reason, reopened, count, limit, minutes, clients, limit_hit, regions, suspects, ai, verdict]
+      properties:
+        id: {type: string, format: uuid}
+        instance_id: {type: string, format: uuid}
+        server: {type: string, enum: [primary, follower]}
+        rule: {type: string, enum: [flood, harvest, guessing, write_abuse, probing, flood_spread, overload, guessing_spread, signup_burst, webhook_forgery, admin_attempt, failures]}
+        can_slow: {type: boolean, description: False when the rule only watches.}
+        severity: {type: string, enum: [low, medium, high, critical]}
+        opened_at: {type: string, format: date-time}
+        last_at: {type: string, format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        close_reason: {type: string, enum: ['', quiet, 'off', restart]}
+        reopened: {type: integer, minimum: 0}
+        count: {type: integer, minimum: 0, description: Highest count in the window.}
+        limit: {type: integer, minimum: 1}
+        minutes: {type: integer, minimum: 1, maximum: 60, description: The window of the count.}
+        clients: {type: integer, minimum: 0}
+        limit_hit: {type: boolean, description: The defence reached a limit of its own.}
+        regions:
+          type: object
+          description: Clients by approximate state.
+          additionalProperties: {type: integer, minimum: 0}
+        suspects:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AdminDefenseSuspect'
+        ai:
+          $ref: '#/components/schemas/AdminDefenseDiagnosis'
+        verdict: {type: string, enum: ['', real, false_alarm]}
+    AdminDefenseDiagnosis:
+      type: object
+      example: {"state": "answered", "at": "2026-12-25T12:03:00Z", "provider": "go", "cause": "scraping", "advice": "slow_clients", "failure": ""}
+      description: What a provider answered from closed lists; never its text.
+      additionalProperties: false
+      required: [state, at, provider, cause, advice, failure]
+      properties:
+        state: {type: string, enum: [none, wanted, asking, answered, failed]}
+        at: {type: [string, 'null'], format: date-time}
+        provider: {type: string, maxLength: 32}
+        cause: {type: string, maxLength: 40}
+        advice: {type: string, maxLength: 40}
+        failure: {type: string, maxLength: 40}
+    AdminDefenseIncidentPage:
+      type: object
+      example: {"items": [{"id": "d0000000-0000-4000-8000-000000000001", "instance_id": "d0000000-0000-4000-8000-000000000002", "server": "primary", "rule": "flood", "can_slow": true, "severity": "medium", "opened_at": "2026-12-25T12:00:00Z", "last_at": "2026-12-25T12:04:00Z", "closed_at": null, "close_reason": "", "reopened": 0, "count": 2400, "limit": 1000, "minutes": 1, "clients": 1, "limit_hit": false, "regions": {"SP": 1}, "suspects": [{"ref": "0a1b2c3d", "region": "SP", "count": 2400, "state": "slowed", "first": "2026-12-25T12:00:00Z", "last": "2026-12-25T12:04:00Z", "until": "2026-12-25T12:14:00Z"}], "ai": {"state": "answered", "at": "2026-12-25T12:03:00Z", "provider": "go", "cause": "scraping", "advice": "slow_clients", "failure": ""}, "verdict": ""}], "next_cursor": ""}
+      description: A page of incidents; an empty next_cursor ends the list.
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/AdminDefenseIncident'
+        next_cursor: {type: string, maxLength: 100}
+    AdminDefenseServer:
+      type: object
+      example: {"id": "d0000000-0000-4000-8000-000000000002", "server": "primary", "fresh": true, "ended": false, "started_at": "2026-12-25T08:00:00Z", "reported_at": "2026-12-25T12:04:00Z", "mode": "act", "why": "chosen", "revision": 4, "status": {"minutes": [{"requests": 120, "reads": 110, "slowed": 0, "refused": 0, "busy": 0, "failed": 0}], "holds": [{"ref": "0a1b2c3d", "region": "SP", "rule": "flood", "since": "2026-12-25T12:00:00Z", "until": "2026-12-25T12:14:00Z", "refused": 1200}], "peaks": [{"rule": "flood", "percent": 240, "alone": true}], "clients": 320, "full": false, "open": 1}}
+      description: One API process. fresh is false when it stopped reporting for three minutes, and ended is true when it said that it ends.
+      additionalProperties: false
+      required: [id, server, fresh, ended, started_at, reported_at, mode, why, revision, status]
+      properties:
+        id: {type: string, format: uuid}
+        server: {type: string, enum: [primary, follower]}
+        fresh: {type: boolean}
+        ended: {type: boolean}
+        started_at: {type: string, format: date-time}
+        reported_at: {type: string, format: date-time}
+        mode: {type: string, enum: ['off', observe, suggest, act]}
+        why: {type: string, enum: [chosen, ceiling, stopped, broken, starting], description: Why this mode is in force.}
+        revision: {type: integer, format: int64, minimum: 0, description: The choice that the process confirms.}
+        status:
+          $ref: '#/components/schemas/AdminDefenseStatus'
+    AdminDefenseStatus:
+      type: object
+      example: {"minutes": [{"requests": 120, "reads": 110, "slowed": 0, "refused": 0, "busy": 0, "failed": 0}], "holds": [{"ref": "0a1b2c3d", "region": "SP", "rule": "flood", "since": "2026-12-25T12:00:00Z", "until": "2026-12-25T12:14:00Z", "refused": 1200}], "peaks": [{"rule": "flood", "percent": 240, "alone": true}], "clients": 320, "full": false, "open": 1}
+      description: What the process sees now.
+      additionalProperties: false
+      required: [minutes, holds, peaks, clients, full, open]
+      properties:
+        minutes:
+          type: array
+          maxItems: 60
+          description: The last hour, oldest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [requests, reads, slowed, refused, busy, failed]
+            properties:
+              requests: {type: integer, minimum: 0}
+              reads: {type: integer, minimum: 0}
+              slowed: {type: integer, minimum: 0}
+              refused: {type: integer, minimum: 0}
+              busy: {type: integer, minimum: 0}
+              failed: {type: integer, minimum: 0}
+        holds:
+          type: array
+          maxItems: 1000
+          description: Measures in force.
+          items:
+            type: object
+            additionalProperties: false
+            required: [ref, region, rule, since, until, refused]
+            properties:
+              ref: {type: string, pattern: '^[0-9a-f]{8}$'}
+              region: {type: string, maxLength: 16, description: Approximate state or unknown.}
+              rule: {type: string, enum: [flood, harvest, guessing, write_abuse, probing, flood_spread, overload, guessing_spread, signup_burst, webhook_forgery, admin_attempt, failures]}
+              since: {type: string, format: date-time}
+              until: {type: string, format: date-time}
+              refused: {type: integer, minimum: 0}
+        peaks:
+          type: array
+          maxItems: 12
+          description: How close each rule came to its limit in the last day.
+          items:
+            type: object
+            additionalProperties: false
+            required: [rule, percent, alone]
+            properties:
+              rule: {type: string, enum: [flood, harvest, guessing, write_abuse, probing, flood_spread, overload, guessing_spread, signup_burst, webhook_forgery, admin_attempt, failures]}
+              percent: {type: integer, minimum: 0}
+              alone: {type: boolean, description: The rule may slow a client without asking in mode act.}
+        clients: {type: integer, minimum: 0, description: Connections counted now.}
+        full: {type: boolean, description: The table of clients had no place lately.}
+        open: {type: integer, minimum: 0}
+    AdminDefenseOverview:
+      type: object
+      example: {"ceiling": "act", "ready": true, "now": "2026-12-25T12:04:10Z", "settings": {"mode": "act", "ai": true, "revision": 4, "changed_at": "2026-12-25T08:00:00Z", "changed_by": "backoffice"}, "servers": [{"id": "d0000000-0000-4000-8000-000000000002", "server": "primary", "fresh": true, "ended": false, "started_at": "2026-12-25T08:00:00Z", "reported_at": "2026-12-25T12:04:00Z", "mode": "act", "why": "chosen", "revision": 4, "status": {"minutes": [{"requests": 120, "reads": 110, "slowed": 0, "refused": 0, "busy": 0, "failed": 0}], "holds": [{"ref": "0a1b2c3d", "region": "SP", "rule": "flood", "since": "2026-12-25T12:00:00Z", "until": "2026-12-25T12:14:00Z", "refused": 1200}], "peaks": [{"rule": "flood", "percent": 240, "alone": true}], "clients": 320, "full": false, "open": 1}}], "worker": {"fresh": true, "reported_at": "2026-12-25T12:04:00Z", "notices": true, "providers": [{"name": "go", "daily_usd": 0.05, "monthly_usd": 1, "daily_calls": 20, "today_usd": 0.0002, "month_usd": 0.004, "calls_today": 2, "halted": false}]}, "open": [{"id": "d0000000-0000-4000-8000-000000000001", "instance_id": "d0000000-0000-4000-8000-000000000002", "server": "primary", "rule": "flood", "can_slow": true, "severity": "medium", "opened_at": "2026-12-25T12:00:00Z", "last_at": "2026-12-25T12:04:00Z", "closed_at": null, "close_reason": "", "reopened": 0, "count": 2400, "limit": 1000, "minutes": 1, "clients": 1, "limit_hit": false, "regions": {"SP": 1}, "suspects": [{"ref": "0a1b2c3d", "region": "SP", "count": 2400, "state": "slowed", "first": "2026-12-25T12:00:00Z", "last": "2026-12-25T12:04:00Z", "until": "2026-12-25T12:14:00Z"}], "ai": {"state": "answered", "at": "2026-12-25T12:03:00Z", "provider": "go", "cause": "scraping", "advice": "slow_clients", "failure": ""}, "verdict": ""}], "orders": [{"id": 7, "kind": "approve", "instance_id": "d0000000-0000-4000-8000-000000000002", "incident_id": "d0000000-0000-4000-8000-000000000001", "created_at": "2026-12-25T12:02:00Z", "expires_at": "2026-12-25T12:04:00Z", "result": "", "answers": [{"server": "primary", "result": "done"}]}], "tally": {"real": 1, "false_alarms": 0, "unjudged": 2}}
+      description: The whole state of the defence in one answer.
+      additionalProperties: false
+      required: [ceiling, ready, now, settings, servers, worker, open, orders, tally]
+      properties:
+        ceiling: {type: string, enum: ['off', observe, suggest, act], description: Highest mode that this server allows.}
+        ready: {type: boolean, description: The defence is configured on this server.}
+        now: {type: string, format: date-time}
+        settings:
+          type: object
+          additionalProperties: false
+          required: [mode, ai, revision, changed_at, changed_by]
+          properties:
+            mode: {type: string, enum: ['off', observe, suggest, act]}
+            ai: {type: boolean}
+            revision: {type: integer, format: int64, minimum: 1}
+            changed_at: {type: string, format: date-time}
+            changed_by: {type: string, enum: [install, backoffice, server]}
+        servers:
+          type: array
+          maxItems: 20
+          description: Every process that works, and the last one of a server without any.
+          items:
+            $ref: '#/components/schemas/AdminDefenseServer'
+        worker:
+          type: object
+          description: The part that sends notices and asks the providers.
+          additionalProperties: false
+          required: [fresh, reported_at, notices, providers]
+          properties:
+            fresh: {type: boolean}
+            reported_at: {type: [string, 'null'], format: date-time}
+            notices: {type: boolean, description: The alert route is configured.}
+            providers:
+              type: array
+              maxItems: 10
+              items:
+                $ref: '#/components/schemas/AdminDefenseProvider'
+        open:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AdminDefenseIncident'
+        orders:
+          type: array
+          maxItems: 20
+          description: Recent orders of the owner, the newest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, kind, instance_id, incident_id, created_at, expires_at, result, answers]
+            properties:
+              id: {type: integer, format: int64}
+              kind: {type: string, enum: [approve, release, release_all, test_notice, test_ai]}
+              instance_id: {type: string, description: Empty for every process.}
+              incident_id: {type: string}
+              created_at: {type: string, format: date-time}
+              expires_at: {type: string, format: date-time}
+              result: {type: string, maxLength: 40, description: 'Only for a test, which the worker does: done, running or why it failed.'}
+              answers:
+                type: array
+                maxItems: 100
+                description: What each process did with an order. It outlives the process.
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [server, result]
+                  properties:
+                    server: {type: string, enum: [primary, follower]}
+                    result: {type: string, enum: [done, partly, not_found, not_now]}
+        tally:
+          type: object
+          description: Verdicts of the last two weeks.
+          additionalProperties: false
+          required: [real, false_alarms, unjudged]
+          properties:
+            real: {type: integer, minimum: 0}
+            false_alarms: {type: integer, minimum: 0}
+            unjudged: {type: integer, minimum: 0}
+    AdminDefenseProvider:
+      type: object
+      example: {"name": "go", "daily_usd": 0.05, "monthly_usd": 1, "daily_calls": 20, "today_usd": 0.0002, "month_usd": 0.004, "calls_today": 2, "halted": false}
+      description: One provider without its address and key.
+      additionalProperties: false
+      required: [name, daily_usd, monthly_usd, daily_calls, today_usd, month_usd, calls_today, halted]
+      properties:
+        name: {type: string, maxLength: 32}
+        daily_usd: {type: number, minimum: 0}
+        monthly_usd: {type: number, minimum: 0}
+        daily_calls: {type: integer, minimum: 0}
+        today_usd: {type: number, minimum: 0}
+        month_usd: {type: number, minimum: 0}
+        calls_today: {type: integer, minimum: 0}
+        halted: {type: boolean, description: It charged more than the worst case and rests until tomorrow.}
+    AdminDefenseSettingsRequest:
+      type: object
+      example: {"mode": "observe", "revision": 3, "reason": "Start watching without acting."}
+      description: >-
+        One choice of the owner: mode or ai, never both. Each one leaves the other as it is, so an old screen cannot
+        change what it does not show.
+      additionalProperties: false
+      required: [reason]
+      oneOf:
+      - required: [mode, revision]
+      - required: [ai]
+      properties:
+        mode: {type: string, enum: ['off', observe, suggest, act]}
+        ai: {type: boolean, description: Ask a provider about each new incident.}
+        revision: {type: integer, format: int64, minimum: 1, description: The revision that the owner saw. Only for a mode.}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminDefenseChosen:
+      type: object
+      example: {"mode": "observe", "ai": false, "revision": 4}
+      description: The stored choice.
+      additionalProperties: false
+      required: [mode, ai, revision]
+      properties:
+        mode: {type: string, enum: ['off', observe, suggest, act]}
+        ai: {type: boolean}
+        revision: {type: integer, format: int64, minimum: 1}
+    AdminDefenseApproveRequest:
+      type: object
+      example: {"clients": ["0a1b2c3d"], "reason": "Confirmed repeated key guesses."}
+      description: The clients to slow.
+      additionalProperties: false
+      required: [clients, reason]
+      properties:
+        clients:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {type: string, pattern: '^[0-9a-f]{8}$'}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminDefenseReleaseRequest:
+      type: object
+      example: {"instance_id": "d0000000-0000-4000-8000-000000000002", "reason": "This is a known partner."}
+      description: The process that holds the client.
+      additionalProperties: false
+      required: [instance_id, reason]
+      properties:
+        instance_id: {type: string, format: uuid}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminDefenseTestRequest:
+      type: object
+      example: {"kind": "notice", "reason": "Checking the alert route."}
+      description: What to test.
+      additionalProperties: false
+      required: [kind, reason]
+      properties:
+        kind: {type: string, enum: [notice, ai]}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminDefenseVerdictRequest:
+      type: object
+      example: {"verdict": "false_alarm", "reason": "It was the holiday traffic."}
+      description: What the incident was.
+      additionalProperties: false
+      required: [verdict, reason]
+      properties:
+        verdict: {type: string, enum: [real, false_alarm]}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminDefenseOrdered:
+      type: object
+      example: {"order_id": 7, "clients": ["0a1b2c3d"]}
+      description: An order on its way.
+      additionalProperties: false
+      required: [order_id]
+      properties:
+        order_id: {type: integer, format: int64, minimum: 1}
+        instance_id: {type: string, format: uuid}
+        clients:
+          type: array
+          maxItems: 50
+          items: {type: string, pattern: '^[0-9a-f]{8}$'}
+    AdminDefenseQuestion:
+      type: object
+      example: {"ai_state": "wanted"}
+      description: The state of the question.
+      additionalProperties: false
+      required: [ai_state]
+      properties:
+        ai_state: {type: string, enum: [wanted]}
+    AdminDefenseVerdict:
+      type: object
+      example: {"verdict": "false_alarm"}
+      description: The stored verdict.
+      additionalProperties: false
+      required: [verdict]
+      properties:
+        verdict: {type: string, enum: [real, false_alarm]}
   responses:
     EnterprisePrivateError:
       description: Safe registered organization error, with no existence hint for foreign resources. Rate-limited write admission includes a positive Retry-After.

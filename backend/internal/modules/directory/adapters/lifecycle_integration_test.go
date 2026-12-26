@@ -43,7 +43,7 @@ func TestLifecycleSourceToAppCatalog(t *testing.T) {
 		t.Fatalf("reconcile = %+v, err = %v", recon, err)
 	}
 
-	intakeStore := &IntakeStore{Q: directory.New(pool)}
+	intakeStore := &IntakeStore{Q: directory.New(pool), Pool: pool}
 	svc := application.IntakeService{
 		Store: intakeStore,
 		Clock: func() time.Time { return time.Now() },
@@ -57,21 +57,11 @@ func TestLifecycleSourceToAppCatalog(t *testing.T) {
 		t.Fatalf("submit = %+v, %v, %v", suggestion, created, err)
 	}
 	sweep := jobs.VerifySweep{
-		Store: intakeStore,
-		Resolve: func(ctx context.Context, cnpj, display string, address map[string]string) (string, string, string, error) {
-			official, err := directory.New(pool).FindOfficialAssertion(ctx, cnpj)
-			if err != nil {
-				return "", "", "", application.ErrStationUnknown
-			}
-			station, err := canon.Repo.ResolveCNPJ(ctx, cnpj, display, address)
-			if err != nil {
-				return "", "", "", err
-			}
-			return station.ID, official.MunicipalityCode.String, official.State.String, nil
-		},
-		RecordPin: func(context.Context, string, float64, float64, string) error { return nil },
-		NewID:     func() (string, error) { return "00000000-0000-4000-8000-000000000002", nil },
-		Batch:     25,
+		Store:    intakeStore,
+		Official: canon.Repo.OfficialStation,
+		Resolve:  canon.Repo.ResolveOfficial,
+		NewID:    func() (string, error) { return "00000000-0000-4000-8000-000000000002", nil },
+		Batch:    25,
 	}
 	payload, _ := json.Marshal(map[string]any{"version": 1, "batch": 25})
 	if err := sweep.Handle(ctx, platformjobs.Job{Kind: sweep.Kind(), Payload: payload}); err != nil {
@@ -126,12 +116,19 @@ func TestLifecycleClosedSourceAndOfflineReplay(t *testing.T) {
 	if err != nil || report.Reconciled != 1 {
 		t.Fatalf("reconcile = %+v, err = %v", report, err)
 	}
-	// Closed stations stay listed with their sourced status (no silent
-	// disappearance, no closure by missing rows).
+	// A station that its source revoked leaves the search and keeps its page
+	// (B-BR-D13).
 	reader := read.NewReader(pool)
 	found, _, err := reader.Search(ctx, application.SearchFilter{Q: "EPS", Limit: 10})
-	if err != nil || len(found) != 1 {
+	if err != nil || len(found) != 0 {
 		t.Fatalf("search = %+v, err = %v", found, err)
+	}
+	kept, err := reader.ByCNPJ(ctx, "55881177000136")
+	if err != nil {
+		t.Fatalf("by CNPJ: %v", err)
+	}
+	if page, err := reader.Detail(ctx, kept.ID); err != nil || page.ID != kept.ID {
+		t.Fatalf("detail = %+v, err = %v", page, err)
 	}
 	// Offline replay of the identical snapshot converges (no dupes).
 	replay, err := registry.StageCSV(ctx, registryStore, "closed-1", strings.NewReader(closed), limits)

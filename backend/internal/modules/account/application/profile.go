@@ -113,7 +113,7 @@ func (s *Service) validateSessionProof(ctx context.Context, familyID, accessToke
 		return domain.SessionProof{}, err
 	}
 	if !found {
-		return domain.SessionProof{}, domain.ErrCodeUnknown
+		return domain.SessionProof{}, domain.ErrSessionExpired
 	}
 	acc, found, err := s.Store.GetAccount(ctx, fam.AccountID)
 	if err != nil {

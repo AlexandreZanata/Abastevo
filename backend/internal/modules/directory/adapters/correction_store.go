@@ -8,7 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
@@ -20,8 +19,14 @@ import (
 // transaction; accepted locations append a reviewed revision through the
 // existing repository ladder.
 type CorrectionStore struct {
-	Pool *pgxpool.Pool
+	Pool transactional
 	Repo *Repository
+}
+
+func (s CorrectionStore) ForAccount(ctx context.Context, accountID string, work func(application.CorrectionStore) error) error {
+	return inAccount(ctx, s.Pool, "station-correction", accountID, func(tx pgx.Tx) error {
+		return work(CorrectionStore{Pool: tx, Repo: s.Repo})
+	})
 }
 
 func correctionRow(row directory.StationCorrection) application.CorrectionRow {
@@ -63,14 +68,12 @@ func (s CorrectionStore) CreateCorrection(ctx context.Context, id, stationID, ac
 		ProximityBucket: proximity, ClientSubmissionID: key,
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return application.CorrectionRow{}, false, nil // the key is already stored
+		}
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			switch pgErr.ConstraintName {
-			case "station_corrections_idempotency_unique":
-				return application.CorrectionRow{}, false, nil
-			case "station_corrections_one_open_unique":
-				return application.CorrectionRow{}, false, application.ErrCorrectionOpen
-			}
+		if errors.As(err, &pgErr) && pgErr.ConstraintName == "station_corrections_one_open_unique" {
+			return application.CorrectionRow{}, false, application.ErrCorrectionOpen
 		}
 		return application.CorrectionRow{}, false, err
 	}

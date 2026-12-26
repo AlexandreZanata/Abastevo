@@ -480,10 +480,14 @@ type FindingSettingsInput struct {
 }
 
 type AuditEventView struct {
-	ID         string `json:"id"`
-	Category   string `json:"category"` // AUDIT | SENSITIVE_ACCESS
-	Action     string `json:"action"`
-	ActorID    string `json:"actor_id"`
+	ID       string `json:"id"`
+	Category string `json:"category"` // AUDIT | SENSITIVE_ACCESS
+	Action   string `json:"action"`
+	ActorID  string `json:"actor_id"`
+	// Who did it (B-BR-EMP-868/869): the name comes only with PERSON, and only
+	// while this company has one for the account.
+	ActorKind  string `json:"actor_kind"` // PERSON | AUTOMATIC | PLATFORM
+	ActorName  string `json:"actor_name,omitempty"`
 	TargetType string `json:"target_type"`
 	TargetID   string `json:"target_id"`
 	Reason     string `json:"reason,omitempty"`

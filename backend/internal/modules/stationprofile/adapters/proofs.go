@@ -130,13 +130,20 @@ func (s ProofStore) GetProof(ctx context.Context, id string) (application.ProofR
 	return mapProofRow(row), nil
 }
 
-func (s ProofStore) SetProofStatus(ctx context.Context, id, status string) error {
+func (s ProofStore) SetProofStatus(ctx context.Context, id, status string) (int64, error) {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return 0, err
+	}
+	return s.Q.SetProofStatus(ctx, stationprofile.SetProofStatusParams{ID: uid, Status: status})
+}
+
+func (s ProofStore) RestoreProof(ctx context.Context, id string) error {
 	uid, err := mustUUID(id)
 	if err != nil {
 		return err
 	}
-	_, err = s.Q.SetProofStatus(ctx, stationprofile.SetProofStatusParams{ID: uid, Status: status})
-	return err
+	return s.Q.RestoreProof(ctx, uid)
 }
 
 func (s ProofStore) BumpAttempts(ctx context.Context, declarationID string) (int64, error) {
@@ -145,26 +152,27 @@ func (s ProofStore) BumpAttempts(ctx context.Context, declarationID string) (int
 		return 0, err
 	}
 	row, err := s.Q.BumpDeclarationAttempts(ctx, uid)
+	if isNoRows(err) {
+		return 0, application.ErrVerifyProofClosed
+	}
 	if err != nil {
 		return 0, err
 	}
 	return int64(row.Attempts), nil
 }
 
-func (s ProofStore) ConsumeDeclaration(ctx context.Context, declarationID string) error {
+func (s ProofStore) ConsumeDeclaration(ctx context.Context, declarationID string) (int64, error) {
 	uid, err := mustUUID(declarationID)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	_, err = s.Q.ConsumeDeclaration(ctx, uid)
-	return err
+	return s.Q.ConsumeDeclaration(ctx, uid)
 }
 
-func (s ProofStore) ExpireDeclaration(ctx context.Context, declarationID string) error {
+func (s ProofStore) ExpireDeclaration(ctx context.Context, declarationID string) (int64, error) {
 	uid, err := mustUUID(declarationID)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	_, err = s.Q.ExpireDeclaration(ctx, uid)
-	return err
+	return s.Q.ExpireDeclaration(ctx, uid)
 }

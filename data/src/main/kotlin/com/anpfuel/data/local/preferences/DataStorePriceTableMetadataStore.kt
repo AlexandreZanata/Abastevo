@@ -33,6 +33,8 @@ class DataStorePriceTableMetadataStore @Inject constructor(
     override suspend fun findByUrl(sourceUrl: String): PriceTable? =
         readAll()[sourceUrl]
 
+    override suspend fun findAll(): List<PriceTable> = readAll().values.toList()
+
     override suspend fun save(priceTable: PriceTable) {
         dataStore.edit { preferences ->
             val all = decodeEntries(preferences[Keys.ENTRIES].orEmpty()).toMutableMap()

@@ -287,6 +287,7 @@ sql:
       - db/migrations/000033_dou_run_sources.sql
       - db/migrations/000034_station_suggestions.sql
       - db/migrations/000035_suggestion_decisions.sql
+      - db/migrations/000140_admin_sessions_audit.sql
       - db/migrations/000144_station_corrections.sql
       - db/migrations/000053_prepared_run_membership.sql
       - db/migrations/000102_directory_source_identity_history_index.sql
@@ -311,6 +312,7 @@ sql:
       - db/migrations/000110_official_ranking_index.sql
       - db/migrations/000321_anp_week_notices.sql
       - db/migrations/000380_official_price_history.sql
+      - db/migrations/000500_source_acceptances.sql
     gen:
       go:
         package: official
@@ -337,6 +339,7 @@ sql:
       - db/migrations/000048_development_photo_capture_policy.sql
       - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000392_photo_capture_presence.sql
+      - db/migrations/000470_community_decision_refs.sql
     gen:
       go:
         package: community
@@ -401,6 +404,7 @@ sql:
       - db/migrations/000060_account_refresh_history.sql
       - db/migrations/000062_account_admission_events.sql
       - db/migrations/000063_account_erasure_recovery.sql
+      - db/migrations/000080_cloud_devices.sql
       - db/migrations/000301_account_provider_grants.sql
       - db/migrations/000302_account_recovery_profile.sql
       - db/migrations/000304_account_session_purpose.sql
@@ -672,6 +676,7 @@ sql:
       - db/migrations/000141_entitlement_grants.sql
       - db/migrations/000302_account_recovery_profile.sql
       - db/migrations/000335_backoffice_team.sql
+      - db/migrations/000490_admin_second_factor.sql
     gen:
       go:
         package: admin
@@ -1104,6 +1109,7 @@ sql:
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
+      - db/migrations/000176_employee_profiles.sql
       - db/migrations/000188_employee_invitations.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
@@ -1410,6 +1416,38 @@ sql:
       go:
         package: helpdesk
         out: db/queries/helpdesk
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/sourcehealth
+    schema:
+      - db/migrations/000501_source_health.sql
+    gen:
+      go:
+        package: sourcehealth
+        out: db/queries/sourcehealth
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/sourcereport
+    schema:
+      - db/migrations/000501_source_health.sql
+    gen:
+      go:
+        package: sourcereport
+        out: db/queries/sourcereport
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/defense
+    schema: db/migrations/000491_defense.sql
+    gen:
+      go:
+        package: defense
+        out: db/queries/defense
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true

@@ -9,10 +9,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -187,15 +189,11 @@ func (p OpenCNPJNames) Generate(ctx context.Context, dir string) (string, error)
 	if err != nil || observed.After(now.UTC()) {
 		return "", fmt.Errorf("invalid OpenCNPJ competence")
 	}
-	membership, err := registryMembership(filepath.Join(dir, "registry.csv"))
+	registry, err := readEdition(filepath.Join(dir, "registry.csv"))
 	if err != nil {
 		return "", err
 	}
-	ids := make([]string, 0, len(membership))
-	for id := range membership {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
+	ids := slices.Sorted(maps.Keys(registry.rows))
 	known, seeded, err := p.projectedRows(ctx, snapshotHash, info.Competence)
 	if err != nil {
 		return "", err

@@ -127,7 +127,7 @@ func TestTrackReadServesOnlyUnderTrackPermissionAndRecordsEveryPage(t *testing.T
 		matrixAssign(t, fx, p, role, scope, "ACTIVE")
 		return p
 	}
-	owner, auditor, finance := person("OWNER", "ORG"), person("AUDITOR", "ORG"), person("FINANCE", "ORG")
+	owner, manager, finance := person("OWNER", "ORG"), person("FLEET_MANAGER", "ORG"), person("FINANCE", "ORG")
 	unitSupervisor := person("SUPERVISOR", "UNIT")
 
 	read := call(owner, path(x.trip), map[string]any{}, 200, "", "")
@@ -156,10 +156,10 @@ func TestTrackReadServesOnlyUnderTrackPermissionAndRecordsEveryPage(t *testing.T
 	if issued, served := x.trackAccesses(t, owner.member, x.trip); issued != 1 || served != 1 {
 		t.Fatal("owner read not recorded once per stage", issued, served)
 	}
-	// AUDITOR: recorded tracks (RECORDED_TRACKS_ONLY), recorded per page.
-	call(auditor, path(x.trip), map[string]any{}, 200, "", "")
-	if issued, served := x.trackAccesses(t, auditor.member, x.trip); issued != 1 || served != 1 {
-		t.Fatal("auditor read not recorded", issued, served)
+	// Another reader of the whole company is recorded too, per page.
+	call(manager, path(x.trip), map[string]any{}, 200, "", "")
+	if issued, served := x.trackAccesses(t, manager.member, x.trip); issued != 1 || served != 1 {
+		t.Fatal("manager read not recorded", issued, served)
 	}
 	// A UNIT-scoped supervisor of the trip's stored unit is covered.
 	call(unitSupervisor, path(x.trip), map[string]any{}, 200, "", "")
@@ -173,7 +173,7 @@ func TestTrackReadServesOnlyUnderTrackPermissionAndRecordsEveryPage(t *testing.T
 	if segs := rest["segments"].([]any); len(segs) != 1 || segs[0].(map[string]any)["sequence"] != float64(2) || rest["next_cursor"] != "" {
 		t.Fatal("second page", rest)
 	}
-	call(auditor, path(x.trip), map[string]any{"limit": 1, "cursor": next}, 400, "MALFORMED", "")
+	call(manager, path(x.trip), map[string]any{"limit": 1, "cursor": next}, 400, "MALFORMED", "")
 	call(owner, path(x.trip), map[string]any{"limit": 21}, 400, "MALFORMED", "")
 	call(owner, path(x.trip), map[string]any{"limit": 1, "trip_driver": owner.member}, 400, "MALFORMED", "")
 	if issued, served := x.trackAccesses(t, owner.member, x.trip); issued != 3 || served != 3 {
@@ -182,6 +182,13 @@ func TestTrackReadServesOnlyUnderTrackPermissionAndRecordsEveryPage(t *testing.T
 
 	t.Run("trip-read-holder-without-track-permission-forbidden", func(t *testing.T) {
 		call(finance, path(x.trip), map[string]any{}, 403, "FORBIDDEN", "gps.track.read")
+	})
+	t.Run("auditor-reads-no-track", func(t *testing.T) {
+		auditor := person("AUDITOR", "ORG")
+		call(auditor, path(x.trip), map[string]any{}, 403, "FORBIDDEN", "gps.track.read")
+		if issued, served := x.trackAccesses(t, auditor.member, x.trip); issued != 0 || served != 0 {
+			t.Fatal("a refused read was recorded as an access", issued, served)
+		}
 	})
 	t.Run("driver-reads-own-trips-only", func(t *testing.T) {
 		driver := x.driver(t)

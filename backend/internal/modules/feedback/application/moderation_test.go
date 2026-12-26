@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -71,7 +72,7 @@ func TestReportValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, reason := range []string{"", "   ", strings.Repeat("x", 201)} {
+	for _, reason := range []string{"", "   ", strings.Repeat("x", 201), "\x00", "spam\x00", "bad\x00reason"} {
 		if err := svc.ReportComment(ctx, "acc-2", top.ID, reason); !errors.Is(err, domain.ErrReportInvalid) {
 			t.Errorf("reason %q must refuse, got %v", reason, err)
 		}
@@ -79,8 +80,7 @@ func TestReportValidation(t *testing.T) {
 	if err := svc.ReportComment(ctx, "acc-2", "missing", "spam"); !errors.Is(err, domain.ErrCommentNotFound) {
 		t.Errorf("missing target must be not-found, got %v", err)
 	}
-	denied := errors.New("feedback: suspended test")
-	svc.CheckAccount = func(context.Context, string) error { return denied }
+	svc.CheckAccount = func(context.Context, string) error { return domain.ErrAuthorForbidden }
 	if err := svc.ReportComment(ctx, "acc-2", top.ID, "spam"); !errors.Is(err, domain.ErrAuthorForbidden) {
 		t.Errorf("gate failure must map to author-forbidden, got %v", err)
 	}
@@ -104,6 +104,108 @@ func TestReportQuotaDenies(t *testing.T) {
 	var denied *domain.QuotaDeniedError
 	if !errors.As(err, &denied) || denied.RetryAfterSeconds != 30 {
 		t.Errorf("quota denial must propagate with delay, got %v", err)
+	}
+}
+
+// A hidden comment answers like a deleted one until it is restored.
+func TestHiddenCommentRefusesInteractions(t *testing.T) {
+	svc, _, _, opened := testModerationService()
+	n := 0
+	svc.IDGen = func() (string, error) { n++; return "comment-" + strconv.Itoa(n), nil }
+	ctx := context.Background()
+	const station, product = "station-1", "GASOLINE_REGULAR"
+	top, err := svc.SubmitComment(ctx, "acc-1", station, product, "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Reply(ctx, "acc-2", station, product, top.ID, "Reply"); err != nil {
+		t.Fatal(err)
+	}
+	interactions := func() map[string]error {
+		_, vote := svc.Vote(ctx, "acc-2", top.ID, domain.VoteValid)
+		_, tally := svc.Tally(ctx, top.ID)
+		_, edit := svc.EditComment(ctx, "acc-1", top.ID, "Edited", 1)
+		return map[string]error{
+			"vote": vote, "tally": tally, "edit": edit,
+			"unvote": svc.RemoveVote(ctx, "acc-2", top.ID),
+			"report": svc.ReportComment(ctx, "acc-2", top.ID, "spam"),
+		}
+	}
+	replies := func() int {
+		t.Helper()
+		page, err := svc.ListReplies(ctx, top.ID, "", 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(page.Items)
+	}
+
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityHidden); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range interactions() {
+		if !errors.Is(err, domain.ErrCommentNotFound) {
+			t.Errorf("%s of a hidden comment: want not-found, got %v", name, err)
+		}
+	}
+	if _, err := svc.Reply(ctx, "acc-2", station, product, top.ID, "Late"); !errors.Is(err, domain.ErrParentInvalid) {
+		t.Errorf("reply to a hidden comment: want parent-invalid, got %v", err)
+	}
+	if got := replies(); got != 0 {
+		t.Errorf("a hidden comment lists %d replies", got)
+	}
+	if len(*opened) != 0 {
+		t.Errorf("a hidden comment opened cases: %v", *opened)
+	}
+
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityVisible); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range interactions() {
+		if err != nil {
+			t.Errorf("%s of a restored comment: %v", name, err)
+		}
+	}
+	if got := replies(); got != 1 {
+		t.Errorf("a restored comment lists %d replies, want 1", got)
+	}
+	if err := svc.DeleteComment(ctx, "acc-1", top.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := replies(); got != 1 {
+		t.Errorf("a deleted comment lists %d replies, want the reply of the other person", got)
+	}
+}
+
+// The author of a hidden comment contests the decision with a new report. It
+// opens the new case that a restoration needs; other people still find nothing.
+func TestAuthorContestsAHiddenComment(t *testing.T) {
+	svc, _, _, opened := testModerationService()
+	ctx := context.Background()
+	top, err := svc.SubmitComment(ctx, "acc-1", "station-1", "GASOLINE_REGULAR", "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityHidden); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ReportComment(ctx, "acc-2", top.ID, "please review"); !errors.Is(err, domain.ErrCommentNotFound) {
+		t.Errorf("report by another account: want not-found, got %v", err)
+	}
+	if err := svc.ReportComment(ctx, "acc-1", top.ID, "please review"); err != nil {
+		t.Errorf("report by the author: %v", err)
+	}
+	if len(*opened) != 1 || (*opened)[0] != "acc-1/"+top.ID+"/please review" {
+		t.Errorf("cases opened: %v, want the one of the author", *opened)
+	}
+	if _, err := svc.ViewComment(ctx, top.ID); !errors.Is(err, domain.ErrCommentNotFound) {
+		t.Errorf("a report must not publish the comment, got %v", err)
+	}
+	if err := svc.DeleteComment(ctx, "acc-1", top.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ReportComment(ctx, "acc-1", top.ID, "please review"); !errors.Is(err, domain.ErrCommentNotFound) {
+		t.Errorf("report of a deleted comment: want not-found, got %v", err)
 	}
 }
 

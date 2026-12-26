@@ -33,6 +33,7 @@ const PERMISSIONS: Record<string, string> = {
   'coins.review': 'Moedas: analisar visitas e abrir fotos',
   'coins.manage': 'Moedas: ver e suspender contas',
   'usage.read': 'Uso: consultar',
+  'sources.read': 'Fontes de dados: consultar',
   'audit.read': 'Auditoria: consultar',
 };
 // Roles that most teams need. One exists only after its first use, as a role
@@ -59,17 +60,29 @@ interface Team { permissions: string[]; roles: Role[]; members: Member[] }
 export class TeamView {
   private generation = 0;
   private team: Team = { permissions: [], roles: [], members: [] };
+  private state: 'unread' | 'reading' | 'ready' = 'unread';
+  private wanted: (() => void) | null = null;
+  private form = 0;
   private readonly commands = new Commands('team-status', 'team-error');
   private readonly creating = new Map<string, string>();
 
   constructor(private readonly api: AdminApi) {
-    button(node('team-actions'), 'Convidar pessoa', () => this.editMember(null), 'btn-dark').setAttribute('data-quick', '4');
-    button(node('team-actions'), 'Criar cargo', () => this.editRole(null));
+    button(node('team-actions'), 'Convidar pessoa', () => this.withTeam(() => this.editMember(null)), 'btn-dark').setAttribute('data-quick', '4');
+    button(node('team-actions'), 'Criar cargo', () => this.withTeam(() => this.editRole(null)));
+  }
+
+  // These two buttons are there before the team is. A form asked for too early
+  // opens with the list, so it never misses the roles and permissions to choose.
+  private withTeam(open: () => void): void {
+    if (this.state === 'ready') return open();
+    this.wanted = open;
+    if (this.state === 'unread') void this.load();
   }
 
   // An invitation shown once never outlives the view.
   leave(): void {
     ++this.generation;
+    this.wanted = null;
     this.closeEditor();
     this.hideInvitation();
     clear(node('team-members'));
@@ -80,16 +93,21 @@ export class TeamView {
 
   async load(done = ''): Promise<void> {
     const ticket = ++this.generation;
+    this.state = 'reading';
     node('team-status').textContent = 'Carregando…';
     node('team-error').textContent = '';
     try {
       const team = await this.api.read<Team>(TEAM);
       if (ticket !== this.generation) return;
       this.team = team;
+      this.state = 'ready';
       this.show();
       node('team-status').textContent = done;
+      this.wanted?.();
     } catch (failure) {
       if (ticket !== this.generation) return;
+      this.state = 'unread';
+      this.wanted = null;
       node('team-status').textContent = '';
       if (!isUnauthorized(failure)) node('team-error').textContent = errorMessage(failure);
     }
@@ -160,7 +178,7 @@ export class TeamView {
     void this.commands.run(`${TEAM}/roles`, role, async () => {
       await this.create(role);
       if (ticket === this.generation) await this.load('Cargo criado. Use “Mudar cargos” em Pessoas para dar a alguém.');
-    });
+    }).then(() => this.reveal());
   }
 
   // One box for each role, the ready ones included.
@@ -186,16 +204,20 @@ export class TeamView {
   }
 
   private closeEditor(): void {
+    ++this.form;
     node('team-editor').hidden = true;
     clear(node('team-form'));
     node('team-form-error').textContent = '';
   }
 
   private openEditor(title: string): HTMLElement {
+    this.wanted = null;
     this.closeEditor();
     this.hideInvitation();
     node('team-editor-title').textContent = title;
     node('team-editor').hidden = false;
+    // On a phone the form is below the whole list.
+    node('team-editor-title').focus();
     return node('team-form');
   }
 
@@ -266,9 +288,21 @@ export class TeamView {
     return { ...body, role_ids: ids };
   }
 
+  // A failure shows beside the button of its form while that form is open.
+  private send(path: string, body: Record<string, unknown>, ready: ReadyRole[], send: (operation: string) => Promise<void>): void {
+    const form = this.form;
+    void this.commands.run(path, { ...body, ready }, send, () => (form === this.form ? 'team-form-error' : 'team-error')).then(() => this.reveal());
+  }
+
+  // The answer may be far from the button that asked for it.
+  private reveal(): void {
+    const answer = ['team-form-error', 'team-error', 'team-status'].map((id) => node(id)).find((line) => line.textContent !== '') ?? node('team-invited').querySelector('p');
+    answer?.scrollIntoView({ block: 'nearest' });
+  }
+
   private command(path: string, body: Record<string, unknown>, done: string, ready: ReadyRole[] = []): void {
     const ticket = this.generation;
-    void this.commands.run(path, { ...body, ready }, async (operation) => {
+    this.send(path, body, ready, async (operation) => {
       await this.api.send(path, await this.withReady(body, ready), operation);
       if (ticket !== this.generation) return;
       this.closeEditor();
@@ -278,7 +312,7 @@ export class TeamView {
 
   private invite(path: string, body: Record<string, unknown>, ready: ReadyRole[] = []): void {
     const ticket = this.generation;
-    void this.commands.run(path, { ...body, ready }, async (operation) => {
+    this.send(path, body, ready, async (operation) => {
       const invited = await this.api.send<{ invitation?: string; expires_at: string }>(path, await this.withReady(body, ready), operation);
       if (ticket !== this.generation) return;
       this.closeEditor();

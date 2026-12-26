@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,7 +32,8 @@ type seam struct {
 	target *e2e.Target
 }
 
-func newSeam(t *testing.T) seam {
+// change may give the API and the worker other settings than the stack does.
+func newSeam(t *testing.T, change ...func(env []string) []string) seam {
 	t.Helper()
 	ownerDSN, owner := migratedDatabase(t, "api_seam")
 	login := newRuntimeLogin(t, owner)
@@ -57,7 +59,11 @@ func newSeam(t *testing.T) seam {
 		t.Fatal(err)
 	}
 	target := &e2e.Target{Stack: stack, Operator: operator}
-	api, env := startAPIProcess(t, login.dsn(t, ownerDSN), stack.Env()...)
+	settings := stack.Env()
+	for _, apply := range change {
+		settings = apply(settings)
+	}
+	api, env := startAPIProcess(t, login.dsn(t, ownerDSN), settings...)
 	startWorkerProcess(t, env, pool)
 	target.API = api.base
 	s := seam{coinsAPI: coinsAPI{owner: pool, stack: stack}, t: t, target: target}
@@ -308,5 +314,100 @@ func TestSeamPhotoCheckGivesOneCoinVisit(t *testing.T) {
 	}
 	if total, dead := s.count("coin_visits WHERE account_id=$1", m.ID), s.count("job_queue WHERE status='dead'"); total != 3 || dead != 0 {
 		t.Errorf("visits %d, dead jobs %d", total, dead)
+	}
+}
+
+// A year later the record of a photo is gone (B-BR-C03). The same bytes are then
+// a new photo with a visit of its own, and the coins of the first visit are
+// neither paid again nor taken back.
+func TestSeamTheSamePhotoAYearLater(t *testing.T) {
+	s := newSeam(t)
+	m, photo := s.join(), seamBoard(t)
+	run := func(kind string) {
+		t.Helper()
+		if err := s.target.Operator.RunJob(t.Context(), kind); err != nil {
+			t.Fatal(err)
+		}
+		s.drained(kind)
+	}
+	refused := func(when string) {
+		t.Helper()
+		p := s.send(m, 4, photo)
+		s.until("the refusal "+when, "EXISTS (SELECT 1 FROM evidence_sessions WHERE id=$1 AND status='REJECTED' AND 'duplicate-photo'=ANY(status_reason))", p.upload)
+	}
+	first := s.send(m, 5, photo)
+	s.price(first, "GASOLINE_REGULAR", 6190)
+	refused("on the same day")
+
+	// The visit is paid as it would be two days later.
+	var visit string
+	if err := s.owner.QueryRow(t.Context(), "SELECT id FROM coin_visits WHERE capture_id=$1", first.capture).Scan(&visit); err != nil {
+		t.Fatal(err)
+	}
+	s.exec(t, "UPDATE coin_visits SET settle_after=now() WHERE id=$1", visit)
+	run("coins-sweep")
+	s.exec(t, `UPDATE coin_visits SET received_at=received_at-interval '3 days', review_deadline=review_deadline-interval '3 days', release_at=release_at-interval '3 days' WHERE id=$1`, visit)
+	run("coins-sweep")
+	coins := func() (text string) {
+		t.Helper()
+		if err := s.owner.QueryRow(t.Context(), `SELECT v.state||' '||v.coins||' balance '||m.balance||' entries '||
+			(SELECT count(*)||' sum '||sum(coins) FROM coin_ledger WHERE account_id=m.account_id)
+			FROM coin_visits v JOIN coin_accounts m USING(account_id) WHERE v.id=$1`, visit).Scan(&text); err != nil {
+			t.Fatal(err)
+		}
+		return text
+	}
+	const paid = "CREDITED 20 balance 20 entries 1 sum 20"
+	if got := coins(); got != paid {
+		t.Fatalf("the first visit: %s", got)
+	}
+
+	pass := func(months int) {
+		t.Helper()
+		for table, columns := range map[string][]string{
+			"evidence_sessions":        {"created_at", "updated_at", "expires_at"},
+			"evidence_objects":         {"created_at", "received_at"},
+			"evidence_final_outputs":   {"created_at", "deadline_at"},
+			"community_photo_captures": {"issued_at", "captured_at", "camera_expires_at", "expires_at"},
+			"coin_visits":              {"received_at", "review_deadline", "settle_after", "settled_at", "release_at", "closed_at"},
+		} {
+			for i, column := range columns {
+				columns[i] = column + "=" + column + "-interval '" + strconv.Itoa(months) + " months'"
+			}
+			s.exec(t, "UPDATE "+table+" SET "+strings.Join(columns, ","))
+		}
+		run("evidence-sweep")
+		run("coins-sweep")
+		run("privacy-retention")
+		s.until("a healthy evidence sweep", "EXISTS (SELECT 1 FROM evidence_sweep_observation WHERE healthy AND finished_at IS NOT NULL)")
+	}
+	pass(11)
+	if n := s.count("evidence_objects") + s.count("community_photo_captures") + s.count("coin_visits WHERE capture_id IS NOT NULL"); n != 0 {
+		t.Fatalf("%d rows still name the first photo", n)
+	}
+	if got := coins(); got != paid {
+		t.Fatalf("eleven months later: %s", got)
+	}
+	refused("eleven months later")
+	pass(2)
+	if n := s.count("evidence_final_outputs"); n != 0 {
+		t.Fatalf("%d records after thirteen months", n)
+	}
+
+	again := s.send(m, 4, photo)
+	s.price(again, "GASOLINE_REGULAR", 6090)
+	// Every job of the first photo runs again without its record.
+	s.exec(t, `INSERT INTO job_queue(id,kind,payload,dedupe_key) SELECT gen_random_uuid(),kind,payload,'replay:'||id
+		FROM job_queue WHERE kind IN ('verify-evidence','validate-observation','coins-visit')`)
+	s.drained("verify-evidence", "validate-observation", "coins-visit")
+	run("coins-sweep")
+	if got := coins(); got != paid {
+		t.Errorf("the first visit after its record left: %s", got)
+	}
+	if n, dead := s.count("coin_visits WHERE account_id=$1 AND capture_id=$2", m.ID, again.capture), s.count("job_queue WHERE status='dead'"); n != 1 || dead != 0 || s.count("coin_visits") != 2 {
+		t.Errorf("visits of the new photo %d of %d, dead jobs %d", n, s.count("coin_visits"), dead)
+	}
+	if n := s.count("evidence_final_outputs WHERE session_id=$1 AND state='READY'", again.upload); n != 1 {
+		t.Errorf("records of the new photo: %d", n)
 	}
 }

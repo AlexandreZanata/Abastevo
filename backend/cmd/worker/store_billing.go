@@ -25,7 +25,7 @@ func storeChannels(cfg config.StoreBillingConfig) subscriptionadapters.StoreChan
 		channels.AppStore = &subscriptionadapters.AppStoreChannel{
 			BundleID: cfg.AppStore.BundleID, IssuerID: cfg.AppStore.IssuerID, KeyID: cfg.AppStore.KeyID,
 			PrivateKeyPEM: cfg.AppStore.PrivateKeyPEM, Products: cfg.AppStore.Products,
-			SandboxFallback: cfg.AppStore.SandboxFallback,
+			SandboxFallback: cfg.AppStore.SandboxFallback, TestAccounts: cfg.AppStore.TestAccounts,
 		}
 	}
 	return channels

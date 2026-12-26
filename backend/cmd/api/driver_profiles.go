@@ -25,13 +25,13 @@ func newMonthlyVisits(pool *pgxpool.Pool) *drivers.Tally {
 	return drivers.NewTally(drivers.CountMonth(pool), time.Now)
 }
 
-func registerDriverProfiles(r chi.Router, d safetyDeps, cfg *config.R2Config, visits *drivers.Tally) {
+func registerDriverProfiles(r chi.Router, d safetyDeps, cfg config.Config, visits *drivers.Tally) {
 	open := moderationCaseOpener(d.Moderation)
 	drivers.Handler{
 		// Six photos at once, then one every five minutes per account.
 		Uploads: readlimit.NewAllowance[string](6, 5*time.Minute, nil),
 		Store: drivers.Store{
-			Pool: d.Pool, Photos: driverphotos.Storage{Config: cfg},
+			Pool: d.Pool, Photos: driverphotos.Storage{Config: cfg.R2}, StrongCompression: cfg.PhotoStrongCompression,
 			OpenCase: func(ctx context.Context, tx pgx.Tx, photo, reason string) (string, error) {
 				id, _, err := open(ctx, tx, moderationdomain.TargetDriverPhoto, photo, reason, "public driver photo report")
 				return id, err

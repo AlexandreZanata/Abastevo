@@ -18,19 +18,19 @@
       ],
       "focus": {
         "crop": [
-          46,
-          484,
-          988,
-          314
+          42,
+          1010,
+          996,
+          436
         ],
         "at": [
-          36,
-          876
+          24,
+          1331
         ],
-        "width": 1008
+        "width": 1032
       },
-      "alt": "Cartão da tela inicial em São Paulo: R$ 44,00 a menos em 50 litros entre o menor preço pesquisado e a média da cidade.",
-      "sha256": "b27bf4478d1323864e45b8777957bc85024f1c84ee6e26bdab1c00f6b24b5200"
+      "alt": "Tela inicial em São Paulo: encher o tanque de 50 litros custa R$ 274,50 no menor preço, R$ 44,50 a menos que na média.",
+      "sha256": "83a433aa3d9a8e93da4ddf6e48d97442c0bb2b7eca93cdd8fc494da62476072b"
     },
     {
       "name": "posto-a-posto",
@@ -43,49 +43,48 @@
       ],
       "focus": {
         "crop": [
-          43,
-          723,
-          994,
-          488
+          42,
+          475,
+          996,
+          513
         ],
         "at": [
-          24,
-          1114
+          60,
+          907
         ],
-        "width": 1032
+        "width": 960
       },
       "alt": "Lista de postos de São Paulo ordenada do menor para o maior preço da gasolina, com endereço e data da coleta.",
-      "sha256": "e5d5ef5f5369de1f6468be9f79e4f00efacd22103169f3ef3b11fc23f1a43c90"
+      "sha256": "e6d5fc4bc3d2bb3f4f13c9edbb1a92094d5e395f9724da4c80069faa7fff5f84"
     },
     {
-      "name": "etanol-gasolina",
-      "shot": "captures/home-averages.png",
+      "name": "compensa-o-desvio",
+      "shot": "captures/detour-simulator.png",
       "scene": "dusk",
-      "tag": "CARRO FLEX",
+      "tag": "SIMULADOR",
       "headline": [
-        "Etanol ou",
-        "gasolina?"
+        "Compensa",
+        "o desvio?"
       ],
       "focus": {
         "crop": [
-          46,
-          830,
-          988,
-          184
+          42,
+          196,
+          996,
+          451
         ],
         "at": [
-          36,
-          896
+          40,
+          650
         ],
-        "width": 1008,
-        "source": "captures/home-savings.png"
+        "width": 1000
       },
-      "alt": "Comparação entre etanol e gasolina em São Paulo: etanol a 67% do preço da gasolina, abaixo da referência de 70%.",
-      "sha256": "29ef0bf4020b538ad02ea4985e21375e41bf0490231ec44f3b2fe04c016b4210"
+      "alt": "Simulador Compensa o desvio: 50 litros, 12 km/L e 8 km extras resultam em R$ 40,84 de economia em São Paulo.",
+      "sha256": "1f19e38c5b7cd15e4b8d22f994b54b4983fb7ce3394ab9e79a1e9c1cc64261c9"
     },
     {
       "name": "rota",
-      "shot": "../../assets/app-tutorial/map/05-route-preview.png",
+      "shot": "captures/route-preview.png",
       "scene": "skyline",
       "tag": "ROTA NO MAPA",
       "headline": [
@@ -94,19 +93,19 @@
       ],
       "focus": {
         "crop": [
-          40,
-          1222,
-          1000,
-          246
+          38,
+          1072,
+          1004,
+          396
         ],
         "at": [
-          36,
-          1515
+          60,
+          1407
         ],
-        "width": 1008
+        "width": 960
       },
-      "alt": "Rota no mapa até um posto em Sorriso, com tempo de oito minutos e distância de cinco quilômetros.",
-      "sha256": "9a9858d82a25eb9150b13bbe80f310b16477927587cbb0d28ec7f76aa725d968"
+      "alt": "Rota no mapa até um posto em Sorriso: oito minutos, cinco quilômetros e sem pedágio no caminho.",
+      "sha256": "42636f19699c5624c39fe4b745c435b20a8b94e56a4f986549576f1e42264091"
     },
     {
       "name": "mapa-offline",
@@ -118,7 +117,7 @@
         "até sem sinal"
       ],
       "alt": "Mapa de Sorriso com postos de combustível e pontos de recarga, e o botão para baixar a região.",
-      "sha256": "5a2ac69d41545ec184eb6457271968d23e7991bcff9af37b35fbb5b15007db40"
+      "sha256": "23c708692b1e5247a4c01843296724145033994023b039219a7e17f7cbce4cb7"
     },
     {
       "name": "aviso-de-queda",
@@ -131,19 +130,19 @@
       ],
       "focus": {
         "crop": [
-          43,
-          1043,
-          994,
-          230
+          42,
+          1044,
+          996,
+          226
         ],
         "at": [
           24,
-          1378
+          1381
         ],
         "width": 1032
       },
       "alt": "Opção ligada para avisar quando o preço do combustível acompanhado cair na pesquisa semanal.",
-      "sha256": "6d95a82c07d699e5c4b4d1ca4c382af58c7497afbeca3d60e7dff61c1a46ac03"
+      "sha256": "b81f1064e4bbdd1956320564ffbfce7c925b9d3b0aef43b417657e45df7677f4"
     },
     {
       "name": "recarga-eletrica",
@@ -156,19 +155,19 @@
       ],
       "focus": {
         "crop": [
-          14,
-          446,
-          1052,
-          250
+          6,
+          886,
+          1068,
+          233
         ],
         "at": [
-          36,
-          893
+          40,
+          1261
         ],
-        "width": 1008
+        "width": 1000
       },
-      "alt": "Ponto de recarga para carro elétrico em Sorriso, com botões de rota, perfil e favoritos.",
-      "sha256": "5de408b79415339fb08b2a8de40fb7156b402dafb9e952c0fedc2af9630d1c23"
+      "alt": "Ponto de recarga para carro elétrico em Sorriso, com botões de detalhes, de como chegar e de favoritos.",
+      "sha256": "5809af3cfeea128589ce16382c45daa34bfcfd75fa81e86048f70f95fe0b1711"
     },
     {
       "name": "gastos",
@@ -181,19 +180,19 @@
       ],
       "focus": {
         "crop": [
-          43,
-          1246,
-          994,
-          164
+          42,
+          1387,
+          996,
+          162
         ],
         "at": [
           24,
-          1550
+          1672
         ],
         "width": 1032
       },
       "alt": "Registro do veículo com abastecimento de R$ 250,00 e 40 litros, consumo estimado e resumo mensal.",
-      "sha256": "54abaedd7a9af3567d67893673ac24841e2844e91a0c401ef5b39fdfe1e972b4"
+      "sha256": "b2f6e48bb9826b0a47bfedd092c2c56744a34c35ccc5dc5bf3920618d266cfa0"
     }
   ],
   "tablet": [
@@ -205,41 +204,41 @@
         "Abasteça onde",
         "custa menos"
       ],
-      "alt": "Cartão da tela inicial em São Paulo: R$ 44,00 a menos em 50 litros entre o menor preço pesquisado e a média da cidade.",
+      "alt": "Tela inicial em São Paulo: encher o tanque de 50 litros custa R$ 274,50 no menor preço, R$ 44,50 a menos que na média.",
       "sizes": {
         "7in": {
           "shot": "captures/tablet-7in/home-savings.png",
           "focus": {
             "crop": [
               28,
-              352,
-              910,
-              182
+              677,
+              1024,
+              280
             ],
             "at": [
-              36,
-              853
+              20,
+              1074
             ],
-            "width": 1008
+            "width": 1040
           },
-          "sha256": "7f5bafa091cb0a8f6efaed75af0fa422de0f9e5d9e45a477dd54aaf1b1dba4d4"
+          "sha256": "746e707ef4e2e43d51519e76d0a0a7aa3613b7125b0c268647f7836e96b4e15c"
         },
         "10in": {
           "shot": "captures/tablet-10in/home-savings.png",
           "focus": {
             "crop": [
               32,
-              424,
-              1056,
-              208
+              772,
+              1376,
+              318
             ],
             "at": [
-              36,
-              806
+              20,
+              997
             ],
-            "width": 1008
+            "width": 1040
           },
-          "sha256": "1aa9826890fcd6602e86e9fc7a35659d5a75e38e0b34da79e0c4a11c8b69286c"
+          "sha256": "2da39d3486fb72d0d48b5f9fec99b91a0a82f53e77960cec29b876621e707b14"
         }
       }
     },
@@ -258,82 +257,80 @@
           "focus": {
             "crop": [
               28,
-              542,
+              440,
               1024,
-              261
+              254
             ],
             "at": [
               20,
-              978
+              890
             ],
             "width": 1040
           },
-          "sha256": "4f81213f4ee5ee254968a6ca9304c73848efe2c039a62e3e4459009433e68c02"
+          "sha256": "651f0d97877fbdb8bf8ceaccb7ed5d9ff952a56f3ba21d8419e4b53e50617f5e"
         },
         "10in": {
           "shot": "captures/tablet-10in/stations-by-price.png",
           "focus": {
             "crop": [
               32,
-              555,
+              304,
               1376,
-              255
+              246
             ],
             "at": [
               20,
-              872
+              716
             ],
             "width": 1040
           },
-          "sha256": "74dc3a06e2b78baf3ba3cbd97d57eeb24f1851a3521d463eefe99418a810a6da"
+          "sha256": "e6491a8505d49b90f5e69e3dd3f392d73600ad75ca123caed1782dd2788c724d"
         }
       }
     },
     {
-      "name": "etanol-gasolina",
+      "name": "compensa-o-desvio",
       "scene": "dusk",
-      "tag": "CARRO FLEX",
+      "tag": "SIMULADOR",
       "headline": [
-        "Etanol ou",
-        "gasolina?"
+        "Compensa",
+        "o desvio?"
       ],
-      "alt": "Preços médios do etanol e da gasolina em São Paulo, com a indicação de que o etanol custa 67% do preço da gasolina.",
+      "alt": "Simulador Compensa o desvio: 50 litros, 12 km/L e 8 km extras resultam em R$ 40,84 de economia em São Paulo.",
       "sizes": {
         "7in": {
-          "shot": "captures/tablet-7in/home-averages.png",
+          "shot": "captures/tablet-7in/detour-simulator.png",
           "focus": {
             "crop": [
-              32,
-              545,
-              648,
-              100
+              28,
+              621,
+              1024,
+              292
             ],
             "at": [
-              36,
-              800
+              20,
+              1020
             ],
-            "width": 1008,
-            "source": "captures/tablet-7in/home-savings.png"
+            "width": 1040
           },
-          "sha256": "b9f8de5b72751301ee2d5e80bf6fd0327aa500a671da56e87bc8ecdb1eaf12c8"
+          "sha256": "2690d50a8e6db91703ed287dded87912a0cf55bdcf723326d7be54664410e945"
         },
         "10in": {
-          "shot": "captures/tablet-10in/home-averages.png",
+          "shot": "captures/tablet-10in/detour-simulator.png",
           "focus": {
             "crop": [
-              40,
-              641,
-              756,
-              116
+              112,
+              1083,
+              1216,
+              332
             ],
             "at": [
-              36,
-              775
+              70,
+              1180
             ],
-            "width": 1008,
-            "source": "captures/tablet-10in/home-savings.png"
+            "width": 940
           },
-          "sha256": "81dcc1d56fc8fd9741d403e9bab36e72152cd891a8dc81612472b241f42098f1"
+          "sha256": "ede4f22a0c3a7a4f568101903c47645ab3b7d14a11a34e7209948297a76ed419"
         }
       }
     },
@@ -345,41 +342,41 @@
         "Do preço",
         "até o posto"
       ],
-      "alt": "Rota no mapa até um posto em Sorriso, com tempo de oito minutos e distância de cinco quilômetros.",
+      "alt": "Rota no mapa até um posto em Sorriso: oito minutos, cinco quilômetros e sem pedágio no caminho.",
       "sizes": {
         "7in": {
           "shot": "captures/tablet-7in/route-preview.png",
           "focus": {
             "crop": [
-              21,
-              1426,
-              1038,
-              296
+              32,
+              1336,
+              1016,
+              270
             ],
             "at": [
               20,
-              1632
+              1620
             ],
             "width": 1040
           },
-          "sha256": "267ece7850f1d807491ddf3652ac4a015e7b31539ea5f8aa95c0f4a98f402385"
+          "sha256": "a555a317aab306e49d4146380435cf6545ba4d27d77c2d8fb07afccf64a050e5"
         },
         "10in": {
           "shot": "captures/tablet-10in/route-preview.png",
           "focus": {
             "crop": [
-              24,
-              1994,
-              1392,
-              340
+              40,
+              1890,
+              1360,
+              196
             ],
             "at": [
               20,
-              1672
+              1690
             ],
             "width": 1040
           },
-          "sha256": "129ce5a01a3dcdd1559d94821c04f83394d73d4863567241f3f06134875bb32a"
+          "sha256": "c6af5455f4028163ad299929c2c454ec2254ab5c52daec79cbd4f4c7ad6c9e8e"
         }
       }
     },
@@ -395,11 +392,11 @@
       "sizes": {
         "7in": {
           "shot": "captures/tablet-7in/map-offline.png",
-          "sha256": "baf0f6aec0cee051ca45138353266009ea75ca35d3eba995882aa15ba09fa7f8"
+          "sha256": "ac1a0648d06a70ab9921ba2b57389b043013a6207aeeb188adbb641442e778f2"
         },
         "10in": {
           "shot": "captures/tablet-10in/map-offline.png",
-          "sha256": "a9de5b7323b00a68e87642511fd9053b695339e844bc6fab50ad6bf1a55a19e7"
+          "sha256": "07ce96ebbad910d0f0888b2876fd54ed7b3e07bb6aa6d95d63662711f48aa125"
         }
       }
     },
@@ -418,34 +415,34 @@
           "focus": {
             "crop": [
               28,
-              1345,
+              1323,
               1024,
-              151
+              146
             ],
             "at": [
               20,
-              1640
+              1622
             ],
             "width": 1040
           },
-          "sha256": "eab85e2454b51e84ac5d09e4828164134554f5d35f24ae2cb39dac9739db5b66"
+          "sha256": "fdfd700ccad0a0d725dced7c4d7ca61c64a6180fe42209be8dfe6cfdebb04d22"
         },
         "10in": {
           "shot": "captures/tablet-10in/price-alert.png",
           "focus": {
             "crop": [
               32,
-              1731,
+              1911,
               1376,
-              143
+              136
             ],
             "at": [
               20,
-              1600
+              1718
             ],
             "width": 1040
           },
-          "sha256": "60589ec765467d46ac1e99ebfc834119ac59fb151b78b73abc8a9aff9f0e4233"
+          "sha256": "d198a8ebff4d5c601ba2461bdb114ea226abff9e01026022bbc25dccbad3be06"
         }
       }
     }

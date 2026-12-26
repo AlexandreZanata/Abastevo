@@ -397,6 +397,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/master/MasterExploreViewModel.kt"
@@ -1568,8 +1569,10 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumStoreComponents.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumHeroParts.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumPresentation.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumScreen.kt",
@@ -2127,7 +2130,8 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt"
           ],
           "context": {
             "city": "sorriso-mt",

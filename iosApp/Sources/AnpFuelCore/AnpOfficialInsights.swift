@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pure official-data rules shared by the Explore card, history and alerts.
-/// Swift port of Android `ActiveSurveyWeekRule`, `DefaultSurveyWeekRule`,
+/// Swift port of Android `ActiveSurveyWeekRule`, `DefaultSurveyWeekRule`, `NewerSurveyWeekRule`,
 /// `DataReadinessRule`, `SurveyWeekFreshnessRule`, `PriceHistoryAvailabilityRule`,
 /// `PriceHistoryOrderingRule`, `PriceHistoryTrendChart` bar scaling,
 /// `PreviousSurveyWeekRule`, `PriceDropDetectionRule` (cheapest-station mode)
@@ -66,6 +66,19 @@ public struct AnpPriceDrop: Equatable, Sendable {
     public let previousMilli: Int64
 }
 
+/// B-BR-APP-SURVEY-05: a week after the averages on the screen, and why its averages are not the ones shown.
+public struct NewerSurveyWeek: Equatable, Sendable {
+    public enum Reason: Sendable {
+        /// Its file could not be downloaded or used.
+        case unreadable
+        /// Only the station prices of the week are on the device.
+        case onlyStations
+    }
+
+    public let week: AnpSurveyWeekRef
+    public let reason: Reason
+}
+
 public enum AnpOfficialRules {
     public static let staleThresholdDays = 8
     public static let minimumHistoryWeeks = 2
@@ -76,9 +89,14 @@ public enum AnpOfficialRules {
         .ethanol, .gasolineRegular, .gasolinePremium, .dieselS500, .dieselS10, .cng, .lpgP13, .gasolinePremiumGrade,
     ]
 
-    /// BR-006: the newest downloaded week by end date.
+    /// The kept weeks that have averages; a week may have only its stations (B-BR-APP-SURVEY-04).
+    public static func averageWeeks(_ manifests: [AnpWeekManifest]) -> [AnpSurveyWeekRef] {
+        manifests.filter(\.hasAverages).map(\.week)
+    }
+
+    /// BR-006: the newest downloaded week with averages, by end date.
     public static func latestWeek(_ manifests: [AnpWeekManifest]) -> AnpSurveyWeekRef? {
-        manifests.map(\.week).max()
+        averageWeeks(manifests).max()
     }
 
     /// A specific week stays pinned even when it is the only local download.
@@ -86,12 +104,59 @@ public enum AnpOfficialRules {
         selected.isEmpty || (mode ?? (selected == latest?.id))
     }
 
-    /// BR-019: the chosen week while it is downloaded, otherwise the newest one.
+    /// BR-019: the chosen week while its averages are downloaded, otherwise the newest one that has them.
     public static func displayWeek(activeWeekId: String, manifests: [AnpWeekManifest]) -> AnpSurveyWeekRef? {
-        if let active = AnpSurveyWeekRef(id: activeWeekId), manifests.contains(where: { $0.week == active }) {
-            return active
+        averageWeeks(manifests).first { $0.id == activeWeekId } ?? latestWeek(manifests)
+    }
+
+    /// B-BR-APP-SURVEY-04: the week of the station prices. A chosen week stays, also without stations, while there is a
+    /// newer one: the driver went back on purpose. The newest week gives way to the last one that has its stations.
+    public static func stationWeek(activeWeekId: String, manifests: [AnpWeekManifest]) -> AnpSurveyWeekRef? {
+        let newest = manifests.map(\.week).max()
+        if let chosen = manifests.first(where: { $0.id == activeWeekId }), chosen.hasStationData || chosen.week != newest {
+            return chosen.week
         }
-        return latestWeek(manifests)
+        return manifests.filter(\.hasStationData).map(\.week).max() ?? displayWeek(activeWeekId: activeWeekId, manifests: manifests)
+    }
+
+    /// B-BR-APP-SURVEY-04: what an update brings, the newest week last: the newest averages and the newest stations. They
+    /// are of two weeks while ANP has only one file of the newest one, and the older week gives only the other file
+    /// (Android `PriceTableSyncPlanner.selectLatestTables`).
+    public static func newestFiles(_ catalog: [AnpSurveyCatalogEntry], stations: Bool) -> [AnpSurveyCatalogEntry] {
+        let averages = catalog.filter { $0.summaryUrl != nil }.max { $0.week < $1.week }
+        let detail = stations ? catalog.filter { $0.stationUrl != nil }.max { $0.week < $1.week } : nil
+        guard let averages, let detail, averages.week != detail.week else { return [averages ?? detail].compactMap { $0 } }
+        let (older, newer) = averages.week < detail.week ? (averages, detail) : (detail, averages)
+        let otherFile = AnpSurveyCatalogEntry(
+            week: older.week, summaryUrl: older == averages ? older.summaryUrl : nil,
+            stationUrl: older == averages ? nil : older.stationUrl,
+            publishedOnIso: older.publishedOnIso, operationalNote: older.operationalNote
+        )
+        return [otherFile, newer]
+    }
+
+    /// The week that the map asks the server for. A chosen week without any file on the device gives way to the one of
+    /// the averages: when a file cannot be used here, the server may not have the week either.
+    public static func mapWeek(activeWeekId: String, manifests: [AnpWeekManifest]) -> AnpSurveyWeekRef? {
+        manifests.first { $0.id == activeWeekId }?.week
+            ?? displayWeek(activeWeekId: activeWeekId, manifests: manifests)
+            ?? AnpSurveyWeekRef(id: activeWeekId)
+    }
+
+    /// B-BR-APP-SURVEY-05: what the driver is told while the last good week stays on the screen. Nothing is said when
+    /// the driver went back to an older week, nor before the first week is kept.
+    public static func newerWeek(
+        activeWeekId: String, manifests: [AnpWeekManifest], refused: [AnpRefusedFile]
+    ) -> NewerSurveyWeek? {
+        guard let shown = latestWeek(manifests),
+              displayWeek(activeWeekId: activeWeekId, manifests: manifests) == shown else { return nil }
+        let unreadable = refused.filter { $0.kind == .weeklySummary }.map { NewerSurveyWeek(week: $0.week, reason: .unreadable) }
+        let onlyStations = manifests.filter { !$0.hasAverages }.map { NewerSurveyWeek(week: $0.week, reason: .onlyStations) }
+        let neverArrived = AnpSurveyWeekRef(id: activeWeekId).map { [NewerSurveyWeek(week: $0, reason: .unreadable)] } ?? []
+        // For one week the first reason counts.
+        return (unreadable + onlyStations + neverArrived)
+            .filter { $0.week.endIso > shown.endIso }
+            .reduce(nil) { newest, week in newest.map { $0.week.endIso >= week.week.endIso } == true ? newest : week }
     }
 
     /// Data older than eight days after the survey end is stale.
@@ -100,9 +165,9 @@ public enum AnpOfficialRules {
         return days >= staleThresholdDays
     }
 
-    /// Readiness of the newest week. Station detail counts only for the selected state.
+    /// Readiness of the newest week with averages. Station detail counts only for the selected state.
     public static func readiness(manifests: [AnpWeekManifest], scope: BrazilianState?, todayIso: String) -> AnpDataReadiness {
-        guard let latest = manifests.max(by: { $0.week < $1.week }) else { return .empty }
+        guard let latest = manifests.filter(\.hasAverages).max(by: { $0.week < $1.week }) else { return .empty }
         if !latest.hasStationData || (scope != nil && latest.stationScope != scope) { return .partial }
         if isStale(weekEndIso: latest.week.endIso, todayIso: todayIso) { return .stale }
         return .ready
@@ -234,11 +299,9 @@ public enum AnpOfficialRules {
 
     /// Official station prices for a directory station from a downloaded week, matched by CNPJ.
     public static func stationPrices(rows: AnpWeekRows, cnpj: String) -> [AnpStationWeekPrice] {
-        let digits = AnpTextNormalizer.cnpjDigits(cnpj)
-        guard !cnpj.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              digits != String(repeating: "0", count: 14) else { return [] }
+        guard let station = AnpTextNormalizer.cnpj(cnpj) else { return [] }
         return rows.stations
-            .filter { $0.cnpj == digits }
+            .filter { $0.cnpj == station }
             .sorted { productOrder($0.product) < productOrder($1.product) }
     }
 }

@@ -250,6 +250,29 @@ func TestSignedWriteWithBody(t *testing.T) {
 	if _, err := v.Verify(ctx, req); err != nil {
 		t.Fatalf("verify with body: %v", err)
 	}
+	// Phones sign with their own clock, which may be minutes ahead.
+	ahead := signedRequest(t, pool, s, http.MethodPost, "/v1/observations", `{"a":1}`, nil, time.Now().Add(5*time.Minute))
+	if _, err := v.Verify(ctx, ahead); err != nil {
+		t.Fatalf("write signed by a clock four minutes ahead: %v", err)
+	}
+}
+
+// The proof covers one content type. A second value is refused before the
+// challenge is spent, so the same proof still passes with the signed one.
+func TestDuplicateContentTypeRefused(t *testing.T) {
+	v, pool := freshVerifier(t)
+	ctx := context.Background()
+	s := enroll(t, pool)
+	req := signedRequest(t, pool, s, http.MethodPost, "/v1/observations", `{"a":1}`, func(h http.Header) {
+		h.Add("Content-Type", "text/plain")
+	}, time.Time{})
+	if _, err := v.Verify(ctx, req); !errors.Is(err, ErrAuthMalformed) {
+		t.Fatalf("two content types = %v, want malformed", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if _, err := v.Verify(ctx, req); err != nil {
+		t.Errorf("the signed content type alone: %v", err)
+	}
 }
 
 func TestTamperedComponentsRejected(t *testing.T) {

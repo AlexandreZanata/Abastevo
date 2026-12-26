@@ -8,7 +8,7 @@ Catalog fuel retailers independently of participation in ANP's price survey. A b
 
 The initial public catalog accepts records whose identity/address and authorization evidence satisfy the frozen P25 policy. Community-only suggestions remain private to their submitter and authorized operators until reviewed. P27 freezes a separate reviewed-unverified publication policy before any such visibility; no unverified suggestion is automatically published by this plan. A station without reviewed coordinates can be text-searchable; it cannot claim precise proximity or routing.
 
-## B-BR-D01–D12
+## B-BR-D01–D14
 
 - **D01 — Source separation:** Directory owns stable station identity, source assertions and reviewed location. Official owns dated ANP price observations; Community owns submitted prices and consensus. Catalog insertion creates neither a price nor trust, and never fabricates an ANP price-survey observation.
 - **D02 — Identity and succession:** Validate full branch CNPJ as text using existing numeric/alphanumeric rules. Use SIMP/authorization as additional source identifiers after their scopes are verified. Enforce unique active identifiers transactionally; retain validity history. Different identifiers at one address, or nearby points, are review candidates, never automatic merges. Any succession, duplicate consolidation or identifier reassignment needs an audited, reversible decision preserving references to prices/social facts.
@@ -22,6 +22,30 @@ The initial public catalog accepts records whose identity/address and authorizat
 - **D10 — Source access:** Fetch only approved HTTPS origins with redirect/DNS/IP validation, deadlines, byte/row/page limits, bounded retries and global quotas. No caller-provided fetch URL or remote request in a public search handler. Disable XML external entities/DTD fetching and formula execution. Credentials stay in operator secrets, not task payloads or logs. A provider timeout leaves the last validated state intact and its freshness visible.
 - **D11 — License and representations:** Record storage/redistribution/attribution rights per source before enabling it. OSM and commercial-provider assertions retain provenance and may require separate storage/views; physical separation alone does not settle license obligations. No copying of a restricted provider into an unrestricted permanent catalog. Partner messages require agreed authority and independent authorization verification.
 - **D12 — Measured freshness:** Distinguish opening-to-source delay, source-publication-to-fetch delay, eligibility-to-catalog delay and human-review age. The proposed 24–48-hour objective begins when a record has sufficient validated evidence for publication; it is not a national inauguration SLA. Define eligibility/exclusions before measurement; report unresolved/quarantined records separately so the objective cannot hide backlog. A photo or membership fee never accelerates trust.
+- **D13 — Delisted stations:** A station with the stored status `suspended` or `revoked` is delisted: it leaves the public lists, city lists, search, map and rankings. Its own page, the lookup by CNPJ, prices, history, favourites and shared links keep answering, so an installed app never gets a 404 for a station it saved. No other value delists a station: an unknown status stays listed until this rule names it. Every list reads the current status, so a station that becomes `active` returns without another step. A count, average, minimum or maximum that is computed together with a list covers the listed stations only.
+- **D14 — Putting a station back:** The registry has the last word, and an operator corrects its mistakes.
+  - An edition or act counts for every station it names, also when it repeats an earlier row word for word: one that says `suspended` or `revoked` delists the station. None lists a delisted station again, also when it says that the station is authorised. An edition that does not name the station, or that says nothing about the authorisation, changes no status (D05).
+  - Only an operator puts a delisted station back, with [`ops directory reactivate`](../../operations/registry-runs.md#put-a-station-back). The decision and its audit record are written together: operator, reason, the status before and after, and what the registry said.
+  - While the newest word of the registry is `suspended` or `revoked`, the command says so and writes only when the operator names that word.
+  - A station without a CNPJ of its own now stays delisted: no edition could name it, so nothing would take it off the lists again.
+  - Being put back is no exemption: the first edition or act that ends after what the operator read, and refuses the station, delists it again. What the operator had read is settled: a run of that time that is read later, or once more, changes nothing.
+
+## Delisted stations by surface (B-BR-D13)
+
+A station that was put back (B-BR-D14) shows again on every surface that it had left. Search, rankings, map data and the partner lists have it within minutes, as the copies in memory and the caches expire; the static overlay needs a new map release, and the public site a new export.
+
+| Surface | Delisted station |
+| --- | --- |
+| `GET /v1/stations` (country, state, city, name) and `GET /v1/stations/nearby`, from the database and from the copy in memory | Leaves; the pages of the other stations stay full |
+| `GET /v1/prices/ranking`, which also feeds the city price radar and the price questions of the apps | Leaves the list, the counts and the city and state means |
+| `GET /v1/map/assertions` and the static map overlay | The assertions of the station leave, named by its id or by its CNPJ; a charger or reference place beside it stays. The overlay follows at its next build |
+| Partner API: `/v1/data/stations`, `/nearby`, `/benchmarks/ranking` and the benchmarks | Leaves the lists and the figures |
+| Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it. A station that was put back comes again |
+| City samples of Pauta | Leaves, like on the public page of the city; a city with fewer than five listed stations is not offered |
+| Public site: city and state pages, rankings, summaries, search files, CSV downloads, sitemap | Leaves at the next export. Its own page and the page of its city keep answering ([B-BR-SEO-70](../../enterprise/portal-routes.md)) |
+| Regional series of companies | A dataset revision prepared from now on counts the listed stations, like the public summaries; a prepared revision does not change |
+| Averages stored per survey week, price series and the weekly forum bulletin | Stays: they show no station and describe the whole survey |
+| `GET /v1/stations/{station_id}`, `/by-cnpj/{cnpj}`, the routes under a station and their partner equals | Keeps answering |
 
 ## Native iOS directory and suggestions
 
@@ -45,7 +69,7 @@ Actor: active free account. Search for duplicates first; submit structured sugge
 
 ### BUC-D04 — Verify, decide and appeal
 
-Actor: automated verifier for policy-approved exact official matches, otherwise an authorized reviewer. Review source/status/address/location conflicts, record reason and versioned decision, and publish eligible facts atomically. Expired evidence is inaccessible and cannot be relinked to extend retention. User cancellation, simultaneous reviewer actions, appeal and a new source correction have explicit tested transitions. Use existing moderation ports; no unaudited database editing.
+Actor: automated verifier for policy-approved exact official matches, otherwise an authorized reviewer. An exact match needs a complete registry run that lists the CNPJ in the same municipality and state; a different or missing official value waits for a reviewer and creates no station, and a new station takes the official name and locality. The decision, the new state and the suggested point, which stays unprojected, are written together. Review source/status/address/location conflicts, record reason and versioned decision, and publish eligible facts atomically. Expired evidence is inaccessible and cannot be relinked to extend retention. User cancellation, simultaneous reviewer actions, appeal and a new source correction have explicit tested transitions. Use existing moderation ports; no unaudited database editing.
 
 ### BUC-D05 — Read catalog and attach existing participation
 
@@ -82,6 +106,8 @@ their own validators land.
   exactly one field. Payloads are structured JSON validated by a per-field
   validator; unknown fields and unknown top-level members are rejected. A
   correction never creates a station, a price, a trust rating or ownership.
+  In the Android app a permanent closure also asks for an explicit
+  confirmation before it can be sent.
 - **COR-02 — Official/community separation.** The official/ANP projection and
   the station's canonical identity remain unchanged. An accepted location
   becomes a new `reviewed` location revision through the existing ladder; an
@@ -90,10 +116,12 @@ their own validators land.
   changes an official field.
 - **COR-03 — Proof, quota and idempotency.** Submission requires a live free
   account session and the existing signed-request proof. The account quota is
-  20 submissions per rolling day. One open correction per account + station +
-  field is allowed. `(account_id, client_submission_id)` is unique; the same key
-  with the same body replays the record, the same key with another body is a
-  conflict. Anonymous contributor proof alone is insufficient.
+  20 submissions per rolling day, however many arrive at once. One open
+  correction per account + station + field is allowed.
+  `(account_id, client_submission_id)` is unique; the same key with the same body
+  replays the record, also at the quota, and the same key with another body is a
+  conflict. Suggestions follow the same quota and key rules. Anonymous
+  contributor proof alone is insufficient.
 - **COR-04 — Field validation.** Location must be a finite WGS84 point inside
   Brazil and inside the station municipality polygon (500 m buffer), and may
   not exceed the allowed distance from the current point unless the payload
@@ -114,7 +142,8 @@ their own validators land.
   corresponding official tier, never `reviewed`.
 - **COR-06 — Status lifecycle.** Frozen values are `pending`, `auto_verified`,
   `accepted`, `rejected`, `expired`, `cancelled`, `superseded` and `frozen`.
-  Only `pending`/`auto_verified` are open; `cancelled` is owner-only;
+  Only `pending`/`auto_verified` are open; `cancelled` is owner-only, by hand
+  or by deleting the account;
   `expired` follows the evidence/policy window; a newer accepted correction
   supersedes an older open one for the same station+field; `frozen` is a review
   hold for flip-flopping. Every transition is audited. A decision after a
@@ -123,11 +152,13 @@ their own validators land.
 - **COR-07 — Privacy, retention and erasure.** Owner reads are private and
   never list who suggested what to the public. Evidence follows the existing
   24-hour private-media rules and EXIF stripping; expired evidence cannot be
-  re-linked to extend retention. Account erasure deletes or anonymizes
-  correction rows according to P13, while retaining the minimal audited
-  decision metadata required by the moderation policy. No personal name, CPF,
-  personal phone/e-mail or precise contributor GPS enters Git, logs or public
-  APIs.
+  re-linked to extend retention. Account erasure closes the open corrections
+  and suggestions of the account, takes the account and its submission ID off
+  every one and empties the note, the evidence reference, the proximity band
+  and each value that review did not accept. The rows, their decisions and an
+  accepted value stay, because station facts and charging links read them. No
+  personal name, CPF, personal phone/e-mail or precise contributor GPS enters
+  Git, logs or public APIs.
 - **COR-08 — Abuse and audit.** Per-account/day and per-device/network controls
   bound flooding; a bounded per-station queue and a 30-day cooldown per
   station+field after a decision apply unless new evidence arrives.

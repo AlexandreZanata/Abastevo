@@ -34,9 +34,12 @@ from the concession's road, and OpenStreetMap tolls whose every charge is zero.
    and is reviewed by hand.
 2. `extract_road_network BRAZIL.osm.pbf NEW_NETWORK_FILE` reads the extract and
    keeps roads, municipality seats and toll points.
-3. `prepare_road_costs RAW_DIR NETWORK_FILE NEW_OUTPUT_DIR THREADS` joins
-   everything, refuses inconsistent tables, and writes the catalogs, the graph
-   and `manifest.json` with the digest of every input and output.
+3. `prepare_road_costs RAW_DIR NETWORK_FILE STORED_SNAPSHOT_DIR NEW_OUTPUT_DIR THREADS`
+   joins everything, refuses inconsistent tables, and writes the catalogs, the
+   graph and `manifest.json` with the digest of every input and output.
+   `STORED_SNAPSHOT_DIR` is `backend/internal/modules/roadcost/snapshot`: an
+   empty toll list, or one that lost more than a fifth of the stored tolls, is
+   refused.
 4. Compare the printed counts and reference distances with the last edition,
    copy the directory to `backend/internal/modules/roadcost/snapshot/`, copy
    `tolls`, `operators` and `vehicles` as compact JSON to

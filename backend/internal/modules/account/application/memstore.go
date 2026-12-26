@@ -176,13 +176,13 @@ func (m *MemStore) PurgeExpiredCodes(_ context.Context, beforeUnix int64) (int, 
 
 // PurgeExpiredFamilies deletes absolutely-expired families older than
 // beforeUnix and reports the removed rows (SEC01-C bounded
-// retention). Revoked-but-unexpired families stay for reuse defense.
+// retention). Revoked families stay.
 func (m *MemStore) PurgeExpiredFamilies(_ context.Context, beforeUnix int64) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	purged := 0
 	for id, fam := range m.families {
-		if fam.IssuedAt < beforeUnix && domain.RefreshExpired(fam.IssuedAt, beforeUnix) {
+		if fam.RevokedAt == 0 && fam.IssuedAt < beforeUnix && domain.RefreshExpired(fam.IssuedAt, beforeUnix) {
 			delete(m.families, id)
 			purged++
 		}
@@ -486,15 +486,9 @@ func subjectKey(provider, subject string) string {
 	return provider + "\x00" + subject
 }
 
-// LinkProvider binds a verified subject, refusing cross-account binds.
+// linkProviderLocked binds a verified subject, refusing cross-account binds.
 // Same-account relinks converge; same-account provider rotation updates
 // the stored subject.
-func (m *MemStore) LinkProvider(_ context.Context, link domain.ProviderLink) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.linkProviderLocked(link)
-}
-
 func (m *MemStore) linkProviderLocked(link domain.ProviderLink) error {
 	if !domain.ValidProvider(link.Provider) || link.Issuer == "" || link.Subject == "" {
 		return domain.ErrOIDCWrongAudience

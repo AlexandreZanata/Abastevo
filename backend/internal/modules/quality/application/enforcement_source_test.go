@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
 	"strings"
 	"testing"
@@ -35,7 +36,8 @@ func TestEnforcementSourceAdmission(t *testing.T) {
 	empty.Counts = domain.Counts{}
 	empty.Context.FirstDocumentDay = ""
 	empty.Context.LastDocumentDay = ""
-	if empty.Validate() != nil {
-		t.Fatal("explicit empty snapshot refused")
+	// B-BR-ENF-01: a workbook with another header reads as zero rows.
+	if e := empty.Validate(); !errors.Is(e, ErrEnforcementEmpty) {
+		t.Fatal("an edition without rows was admitted", e)
 	}
 }

@@ -110,6 +110,109 @@ func TestPGReportFlagsAndHides(t *testing.T) {
 	}
 }
 
+// A hidden comment keeps the text that was moderated and hides its replies; its
+// author may still delete it.
+func TestPGHiddenCommentKeepsItsText(t *testing.T) {
+	svc, _, station, author, other := moderationSetup(t)
+	ctx := context.Background()
+	top, err := svc.SubmitComment(ctx, author, station, "GASOLINE_REGULAR", "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Reply(ctx, other, station, "GASOLINE_REGULAR", top.ID, "Reply"); err != nil {
+		t.Fatal(err)
+	}
+	replies := func(want int) {
+		t.Helper()
+		page, err := svc.ListReplies(ctx, top.ID, "", 20)
+		if err != nil || len(page.Items) != want {
+			t.Errorf("replies: got %+v (%v), want %d", page.Items, err, want)
+		}
+	}
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityHidden); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.EditComment(ctx, author, top.ID, "Rewritten", 1); !errors.Is(err, domain.ErrCommentNotFound) {
+		t.Errorf("edit of a hidden comment: want not-found, got %v", err)
+	}
+	if raw, _, err := svc.Comments.GetComment(ctx, top.ID); err != nil || raw.Text != "Thread" || raw.Revision != 1 {
+		t.Errorf("the hidden text changed: %+v (%v)", raw, err)
+	}
+	replies(0)
+	if err := svc.SetVisibility(ctx, top.ID, domain.VisibilityVisible); err != nil {
+		t.Fatal(err)
+	}
+	replies(1)
+	if err := svc.DeleteComment(ctx, author, top.ID); err != nil {
+		t.Fatal(err)
+	}
+	replies(1)
+
+	// The operator command uses the store: the author's deletion is final.
+	for _, id := range []string{top.ID, testUUID(4040)} {
+		if err := svc.Comments.SetVisibility(ctx, id, domain.VisibilityHidden); !errors.Is(err, domain.ErrCommentNotFound) {
+			t.Errorf("visibility of %s: want not-found, got %v", id, err)
+		}
+	}
+	if raw, _, err := svc.Comments.GetComment(ctx, top.ID); err != nil || raw.Visibility != domain.VisibilityVisible {
+		t.Errorf("a deleted comment moved: %+v (%v)", raw, err)
+	}
+	second, err := svc.SubmitComment(ctx, author, station, "GASOLINE_REGULAR", "Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetVisibility(ctx, second.ID, domain.VisibilityHidden); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteComment(ctx, author, second.ID); err != nil {
+		t.Errorf("the author deletes a hidden comment: %v", err)
+	}
+}
+
+// A decision closes its case for good, so the restoration of a comment hidden
+// by one starts from the new report of its author.
+func TestPGHiddenCommentIsRestoredThroughANewCase(t *testing.T) {
+	svc, pool, station, author, reporter := moderationSetup(t)
+	ctx := context.Background()
+	store := moderationadapters.NewStore(pool)
+	top, err := svc.SubmitComment(ctx, author, station, "GASOLINE_REGULAR", "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	openCase := func() (id string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT COALESCE((SELECT id::text FROM moderation_cases
+			WHERE target_type = 'COMMENT' AND target_id = $1 AND status IN ('OPEN', 'IN_REVIEW')), '')`, top.ID).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	if err := svc.ReportComment(ctx, reporter, top.ID, "spam"); err != nil {
+		t.Fatal(err)
+	}
+	first := openCase()
+	if _, err := moderationapp.Act(ctx, moderationapp.ActPorts{
+		Clock: time.Now, NewID: func() (string, error) { return modUUID(), nil }, Store: store,
+		SettleComment: svc.Store.(*PGStore).SettleReportedTx,
+	}, moderationapp.Caller{OperatorID: "op-1"}, moderationapp.ActDTO{
+		CaseID: first, Action: moderationdomain.ActionInvalidate, Reason: "spam",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _, err := svc.Comments.GetComment(ctx, top.ID); err != nil || raw.Visibility != domain.VisibilityHidden || openCase() != "" {
+		t.Fatalf("after the decision: %+v (%v), open case %q", raw, err, openCase())
+	}
+	if err := svc.ReportComment(ctx, author, top.ID, "please review"); err != nil {
+		t.Errorf("report by the author of the hidden comment: %v", err)
+	}
+	if again := openCase(); again == "" || again == first {
+		t.Errorf("open case after the report of the author: %q, the closed one was %q", again, first)
+	}
+	if raw, _, err := svc.Comments.GetComment(ctx, top.ID); err != nil || raw.Visibility != domain.VisibilityHidden {
+		t.Errorf("a report moved the visibility: %+v (%v)", raw, err)
+	}
+}
+
 func TestPGReporterDeletionKeepsCase(t *testing.T) {
 	svc, pool, station, author, reporter := moderationSetup(t)
 	ctx := context.Background()

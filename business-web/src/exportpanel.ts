@@ -1,7 +1,7 @@
 import { type CompanyTransport, type ExportTransport } from './api.js';
 import { bytes, count, dateTime, instant, moment } from './format.js';
 import { KINDS, STATES } from './fleet.js';
-import { CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS, Reports, type Format } from './exports.js';
+import { AUTHORS, CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS, Reports, type Format } from './exports.js';
 import { auditArea } from './intelligencepanel.js';
 import { day, known } from './reviewqueue.js';
 
@@ -12,9 +12,9 @@ const help: Record<Format, string> = {
   'fin.accounting_competence.csv': 'CSV de despesas aprovadas no período por competência. Informe as duas datas.',
   'fin.accounting_cash.csv': 'CSV de despesas aprovadas no período por caixa. Informe as duas datas.',
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
-  'rpt.trip_logbook.pdf': 'PDF com as 200 viagens mais recentes, quando disponíveis.',
+  'rpt.trip_logbook.pdf': 'PDF com até 200 viagens recentes, concluídas e aprovadas.',
   'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
-  'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e até 1.000 eventos de auditoria.',
+  'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
 };
 const all = (choices: Record<string, string>) => ({ '': 'Todos', ...choices });
@@ -240,9 +240,12 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
       events = state.events; auditList.replaceChildren();
       for (const event of events) {
         const info = make(make(auditList, 'li'), 'details');
-        make(info, 'summary', '', moment(event.at) + ' · ' + CATEGORIES[event.category] + ' · ' + auditLabel(event.action));
+        make(info, 'summary', '', moment(event.at) + ' · ' + CATEGORIES[event.category] + ' · ' + auditLabel(event.action) + (event.who && ' · ' + event.who));
         const pairs = make(info, 'dl', '', '', 'record-fields');
-        pair(pairs, 'Ação', event.action); pair(pairs, 'ID de quem executou', event.actor);
+        pair(pairs, 'Ação', event.action);
+        if (event.who) pair(pairs, 'Quem executou', event.who === AUTHORS.PERSON ? AUTHORS.PERSON + '. Esta conta está sem nome no cadastro, não é desta empresa ou foi excluída.' : event.who);
+        // The account of an unattended or platform entry is not its author.
+        pair(pairs, event.kind === 'AUTOMATIC' || event.kind === 'PLATFORM' ? 'ID da conta relacionada' : 'ID de quem executou', event.actor);
         pair(pairs, 'Tipo de registro', event.type); pair(pairs, 'ID do registro', event.target);
         if (event.reason) pair(pairs, 'Código do motivo', event.reason);
         pair(pairs, 'ID do evento', event.id);

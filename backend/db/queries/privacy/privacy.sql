@@ -1,10 +1,10 @@
 -- Owned by privacy. Requests are insert-once: retries converge on the
 -- owner natural key, and outcomes move forward only (REQUESTED to READY
 -- or FAILED) through the guarded transitions below. No mutation exists
--- outside those guards and no removal path exists in this file: expiry
--- purges arrive with the retention scheduler (P07-T05), and erasure
--- removes payloads through the deletion workflow (P07-T04), never by
--- editing export history.
+-- outside those guards and the retention below, and no removal path exists
+-- in this file: expiry purges and the unlinking of old deletion receipts run
+-- with the retention scheduler (P07-T05), and erasure removes payloads
+-- through the deletion workflow (P07-T04), never by editing export history.
 
 -- name: InsertRequest :one
 INSERT INTO privacy_requests
@@ -28,6 +28,12 @@ SELECT id, contributor_id, contributor_ref, client_submission_id, type,
     completed_at, policy_version
 FROM privacy_requests
 WHERE contributor_id = @contributor_id AND client_submission_id = @client_submission_id;
+
+-- name: DeletionReference :one
+SELECT contributor_ref FROM privacy_requests
+WHERE contributor_id = @contributor_id AND type = 'DELETION'
+ORDER BY requested_at, id
+LIMIT 1;
 
 -- name: MarkReady :one
 UPDATE privacy_requests
@@ -115,3 +121,25 @@ WHERE dead.id IN (
     ORDER BY live.occurred_at ASC
     LIMIT @batch
 );
+
+-- Identities whose erasure is complete, one keyset page: every deletion asked
+-- for them ended since the rule and before the cutoff. An unlinked receipt
+-- names nobody any more.
+-- name: ErasedIdentities :many
+SELECT contributor_id, max(completed_at)::timestamptz AS erased_at
+FROM privacy_requests
+WHERE type = 'DELETION' AND contributor_id > @after AND contributor_id NOT LIKE 'erased-%'
+GROUP BY contributor_id
+HAVING bool_and(COALESCE(status = 'READY' AND completed_at >= @rule_since::timestamptz
+    AND completed_at < @before::timestamptz, false))
+ORDER BY contributor_id
+LIMIT @page_size;
+
+-- The receipt stays under its own id. The submission id of an account
+-- deletion names the account and the identity, so it goes with them.
+-- name: UnlinkDeletionRequests :execrows
+UPDATE privacy_requests
+SET contributor_id = 'erased-' || id::text, contributor_ref = 'erased-' || id::text,
+    client_submission_id = 'erased-' || id::text
+WHERE type = 'DELETION' AND status = 'READY' AND completed_at < @before::timestamptz
+  AND contributor_id = ANY(@contributor_ids::text[]);

@@ -65,6 +65,10 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
 - A run deletes every other folder that the generator left in `candidates/`
   after it wrote its receipt, so do not keep anything there under a `portal-`
   name.
+- The export has its own `state.json`, whose `schema_version` changes with the
+  way the figures are computed. After such a release, or a return to the one
+  before it, the next reconcile (every six hours) builds a new export. Until
+  then a run records `awaiting-export` and the live release stays.
 - Each export build first cleans `candidates/` of the export root. It keeps the
   export that `state.json` names, the newest three, and everything younger than
   a day.

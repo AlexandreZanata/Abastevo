@@ -401,12 +401,12 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
 
         <section id="rotacao">
           <h2>How-to: rotacionar chaves sem downtime</h2>
-          <p>Ao rotacionar uma chave com janela de overlap (1 a 168 horas), a chave antiga e a nova funcionam simultaneamente compartilhando o mesmo <code>family_id</code> (orçamento de rate limit). Atualize seu serviço, confirme tráfego na nova e deixe o overlap expirar (ou revogue manualmente).</p>
+          <p>Ao rotacionar uma chave com janela de overlap (1 a 168 horas), a chave antiga e a nova funcionam simultaneamente compartilhando o mesmo <code>family_id</code> (orçamento de rate limit). Atualize seu serviço, confirme tráfego na nova e deixe o overlap expirar (ou revogue manualmente). Cada chave tem uma troca por vez: enquanto a antiga ainda funcionar, uma nova rotação responde <code>409 developer.conflict</code>; para trocar de novo antes do fim do overlap, revogue a antiga.</p>
         </section>
 
         <section id="delta">
           <h2>How-to: sincronização incremental para ERPs</h2>
-          <p>Evite varrer todo o cadastro repetidamente. Persista o maior <code>created_at</code> processado e consulte <code>GET /v1/data/stations/changes?since=2026-12-01T00:00:00Z</code> paginando via cursor.</p>
+          <p>Evite varrer todo o cadastro repetidamente. Persista o maior <code>created_at</code> processado e consulte <code>GET /v1/data/stations/changes?since=2026-12-01T00:00:00Z</code> paginando via cursor. Um posto suspenso ou revogado que volta às listas aparece de novo, com o <code>created_at</code> original: grave por <code>station_id</code>.</p>
         </section>
 
         <section id="atribuicao">
@@ -567,6 +567,14 @@ write(
     <section>
       <h1>Changelog</h1>
       <p class="muted">Formato baseado em <a href="https://keepachangelog.com/pt-BR/1.1.0/">Keep a Changelog 1.1.0</a> e SemVer.</p>
+      <div class="card">
+        <h2>[1.2.1] — 2026-12-26</h2>
+        <h3>Alterado</h3>
+        <ul>
+          <li>Um posto suspenso ou revogado (<code>status</code>) não aparece mais em <code>/v1/data/stations</code>, <code>/v1/data/stations/nearby</code> e nos rankings. As rotas do próprio posto continuam respondendo.</li>
+          <li><code>/v1/data/stations/changes</code> continua com todos os postos, também os suspensos e revogados. Um posto que volta a ser ativo aparece de novo na lista, no lugar do momento em que voltou, e mantém o seu <code>created_at</code>.</li>
+        </ul>
+      </div>
       <div class="card">
         <h2>[1.2.0] — 2026-12-22</h2>
         <h3>Adicionado</h3>

@@ -440,7 +440,7 @@ func BuildStaticOverlay(ctx context.Context, pool *pgxpool.Pool, opts StaticOver
 		LEFT JOIN directory_identifiers di
 			ON di.kind = 'CNPJ' AND di.normalized_value = a.cnpj AND di.valid_to IS NULL
 		LEFT JOIN directory_stations ds ON ds.id = di.station_id
-		WHERE a.generation_id = $1
+		WHERE a.generation_id = $1 AND `+listedAssertion+`
 		ORDER BY a.assertion_id`, generationID)
 	if err != nil {
 		return StaticOverlayResult{}, err
@@ -478,7 +478,7 @@ func BuildStaticOverlay(ctx context.Context, pool *pgxpool.Pool, opts StaticOver
 		FROM directory_stations s
 		LEFT JOIN directory_identifiers di
 			ON di.station_id = s.id AND di.kind = 'CNPJ' AND di.valid_to IS NULL
-		WHERE s.current_point IS NOT NULL AND s.status = 'active'
+		WHERE s.current_point IS NOT NULL AND s.status NOT IN ('suspended', 'revoked')
 		ORDER BY s.id`)
 	if err != nil {
 		return StaticOverlayResult{}, err

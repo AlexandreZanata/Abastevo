@@ -183,6 +183,8 @@ type RefundStore interface {
 }
 
 type DisputeStore interface {
+	// RecordDispute answers the stored dispute and true when it already
+	// existed. An existing dispute keeps its stored state.
 	RecordDispute(ctx context.Context, input DisputeRecord) (DisputeRecord, bool, error)
 	GetDisputeByRemote(ctx context.Context, provider domain.Provider, environment domain.Environment, merchant, remoteDisputeID string) (DisputeRecord, bool, error)
 	UpdateDisputeState(ctx context.Context, id string, previous, next domain.DisputeState, at time.Time) (DisputeRecord, error)

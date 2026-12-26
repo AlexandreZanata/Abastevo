@@ -32,7 +32,7 @@ func TestSuppliersThroughComposedCompanyHTTP(t *testing.T) {
 		matrixAssign(t, fx, p, role, "ORG", "ACTIVE")
 		return p
 	}
-	finance, auditor := person("FINANCE"), person("AUDITOR")
+	finance, reader, auditor := person("FINANCE"), person("APPROVER"), person("AUDITOR")
 	base := "/v1/orgs/" + fx.scope.OrgID().String()
 	root := base + "/fleet/suppliers"
 	call := func(p matrixPerson, path string, body any, status int, code string) map[string]any {
@@ -123,9 +123,12 @@ func TestSuppliersThroughComposedCompanyHTTP(t *testing.T) {
 		if path == "/create" {
 			body = command(map[string]any{"kinds": []string{"OTHER"}, "name": "X"})
 		}
-		matrixCall(t, fx, router, auditor, root+path, body, 403, "FORBIDDEN", "fleet.supplier.manage", nil)
+		for _, p := range []matrixPerson{reader, auditor} {
+			matrixCall(t, fx, router, p, root+path, body, 403, "FORBIDDEN", "fleet.supplier.manage", nil)
+		}
 	}
-	names := call(auditor, root+"/names/list", map[string]any{}, 200, "")["items"].([]any)
+	matrixCall(t, fx, router, auditor, root+"/names/list", map[string]any{}, 403, "FORBIDDEN", "fleet.asset.read", nil)
+	names := call(reader, root+"/names/list", map[string]any{}, 200, "")["items"].([]any)
 	if len(names) != 2 || len(names[0].(map[string]any)) != 4 || names[0].(map[string]any)["name"] != "alfa locações" {
 		t.Fatal("names projection", names)
 	}
@@ -168,7 +171,7 @@ func TestSuppliersThroughComposedCompanyHTTP(t *testing.T) {
 	if got := list(owner, map[string]any{"archived": true}); len(got) != 1 || got[0].(map[string]any)["archived_at"] == nil {
 		t.Fatal("archived list")
 	}
-	if got := call(auditor, root+"/names/list", map[string]any{}, 200, "")["items"].([]any); got[1].(map[string]any)["archived"] != true {
+	if got := call(reader, root+"/names/list", map[string]any{}, 200, "")["items"].([]any); got[1].(map[string]any)["archived"] != true {
 		t.Fatal("archived name not marked", got)
 	}
 	// The archived supplier freed its document.

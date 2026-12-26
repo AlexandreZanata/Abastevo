@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
 // MaxEvidenceRef bounds the opaque private-evidence reference carried
@@ -57,7 +58,7 @@ type Proposal struct {
 }
 
 // ParseProposal validates structured input before any storage. Empty
-// display, malformed municipality/state, invalid CNPJ text, partial or
+// display, malformed municipality, unknown state, invalid CNPJ text, partial or
 // out-of-range coordinates and oversize evidence references fail here;
 // unknown municipalities stay honest data (no geocoder invention).
 func ParseProposal(in ProposalInput) (Proposal, error) {
@@ -91,7 +92,7 @@ func ParseProposal(in ProposalInput) (Proposal, error) {
 		}
 	}
 	uf := strings.ToUpper(strings.TrimSpace(in.State))
-	if len(uf) != 2 {
+	if _, known := municipalities.StateCode(uf); !known {
 		return Proposal{}, ErrProposalState
 	}
 	cnpj := ""

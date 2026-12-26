@@ -26,6 +26,7 @@ these permissions that the owner creates and edits.
 | `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |
 | `coins.review`, `coins.manage` | [Coin](community/coins.md) totals, review queue, photos and decisions; program state and suspension of one account |
 | `usage.read` | Usage funnel |
+| `sources.read` | [State of the data sources](../operations/source-health.md), for administrators; `audit.read` does not open it |
 | `audit.read` | Audit |
 
 Team management and ending every session belong to the owner and are not
@@ -99,8 +100,11 @@ only.
   competing.
 - **BO-31** Documents need `claims.documents`. Each opening is audited before
   the first byte is sent. The answer is `application/pdf`, `no-store`,
-  sandboxed and never a storage address. An expired document answers `404`. A repeated
-  idempotency key shows no document: one key opens one document once.
+  sandboxed and never a storage address. An expired document answers `404`, also
+  when it ends while the storage is read. A repeated idempotency key shows no
+  document: one key opens one document once. The screen gives only a PDF to the
+  browser's viewer and tells the reviewer not to follow links or fill in fields:
+  the sender wrote the document.
 - **BO-32** The bytes are checked against the stored SHA-256 before they are
   shown; a difference is `503`.
 - **BO-33** Approval states what was checked (identity, authority and CNPJ),
@@ -248,6 +252,101 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
   keeps the choice (`?view=protocolo`); nothing is stored in the browser. The
   page does not read again by itself.
 
+### Second factor (optional one-time code)
+
+A person of the backoffice, the owner included, may protect their login with a
+code from an authenticator application. Nobody is made to enrol. The code is
+asked only of someone who confirmed an enrolment, and only while the server has
+its sealing key.
+
+- **BO-60** The feature exists only with `ANPFUEL_ADMIN_TOTP_KEY` (32 random
+  bytes in base64). Without it there is no enrolment and login is exactly as in
+  B-BR-BO-07, also for a person who enrolled before. A malformed key stops the
+  server at start.
+- **BO-61** The code is RFC 6238: SHA-1, 6 digits, 30 seconds, one step of
+  clock difference each way. A time step is accepted once: the same code, or an
+  older one, is refused afterwards, the confirmation code included.
+- **BO-62** The secret is 20 random bytes, stored sealed with AES-256-GCM and
+  bound to the person, so a row copied to another person opens nothing. It is
+  shown only in the answer that starts the enrolment.
+- **BO-63** An enrolment is pending until a valid code confirms it; a pending
+  one is never asked at login and a new start replaces it. A confirmed one is
+  replaced only after it is disabled or reset. A person acts only on their own.
+  Starting asks for the person's own key again, so a session alone cannot bind
+  an authenticator. A wrong one is `403 admin.key-refused`, counts against the
+  login limits and starts nothing.
+- **BO-64** Starting gives 10 recovery codes of 80 random bits with the secret,
+  shown once, stored as SHA-256 and each usable once in place of the
+  authenticator code after the confirmation. They come before activation so
+  that a lost answer to the confirmation locks nobody out. A new start replaces
+  them. Confirming also ends every other session of the same person in the same
+  transaction, so a session opened with the key alone does not outlive it.
+- **BO-65** At most 5 refused codes per person in any 15 minutes, from any
+  address. Then every code, a right one included, is refused until the oldest
+  of them leaves the window, except an unused recovery code, which cannot be
+  guessed. Starting again does not clear the count. Disabling has its own count
+  of 5, so a session alone cannot lock the person out of login. A missing code
+  is not a refused one and counts nothing, and neither is a right code whose
+  time step was already used: it is refused and counts nothing. Refused codes
+  count against the person, not against the login limit of the address.
+- **BO-66** Disabling asks for an authenticator or recovery code. It deletes
+  the secret and the recovery codes.
+- **BO-67** Start, confirmation, refused code, recovery code used, disabling
+  and reset write the append-only audit in the same transaction, never with the
+  secret or a code. A right key sent without a code at login, and a used code
+  sent again, are audited once per person and address in 15 minutes.
+- **BO-68** An operator with server access can reset one person, with a reason.
+  The reset ends every session of that person in the same transaction.
+  On the server that only follows the primary database it changes nothing and
+  says to run it on the primary.
+  Removing a person deletes their second factor.
+
+At login the code is judged only after a right key: without a code the answer
+is `403 admin.code-required`, with a refused one `403 admin.code-refused`, and
+no session is opened. The person's own state and changes are under
+`/v1/admin/second-factor`; steps in
+[the runbook](../operations/backoffice-second-factor.md).
+
+### Defence
+
+The area **Defesa** (`/admin/defense/`) shows and controls the
+[active defence](../security/active-defense.md). What the defence itself may do
+is in `B-BR-DEF-*`; these are the rules of the screen.
+
+- **BO-80** Only the owner opens it and reads or writes `/v1/admin/defense*`. No
+  role can receive it.
+- **BO-81** The first line answers "is somebody watching?" with one of: `Vigiando`,
+  `Desligada`, `Desligada, sem confirmação`, `Desligando`,
+  `Esperando a confirmação`, `Parada`, `Parada em um servidor`, `Sem notícias`. Its
+  words come from the mode in force on each server, never from the one chosen. A
+  server that stopped reporting is never shown as calm, and is named also when the
+  defence is off. While it may still hold somebody, the page does not say that
+  nobody is slowed.
+- **BO-82** What was asked and what each server confirmed are two different things.
+  After an order the page reads again for one minute and shows the real answer of
+  each server, a refusal included; without one it says that nobody confirmed. It
+  never reads on a standing timer. A new reading keeps what the owner marked.
+- **BO-83** `Parar tudo` is on every tab. It asks one question, needs no reason
+  typed, and ends every measure on both servers. It never waits for another
+  order, nor for a reading of the page; any other order that could not go out says
+  so.
+- **BO-84** A mode above what the servers allow is shown, disabled, with the reason.
+  The words of `Agir` name the rules that the policy of the servers lets act
+  alone.
+- **BO-85** An incident shows the counts first. The answer of the AI comes after
+  them, is called a guess, has no percentage and uses only our words.
+- **BO-86** An approval lists the connections that the owner saw and slows only the
+  marked ones. One that shows up later, or that was released, is not marked by
+  itself. The screen says
+  that many people can share one connection.
+- **BO-87** A connection has a random name. The screen never shows an address, an
+  account or a text of a request, and says what it cannot see.
+- **BO-88** The owner may judge an incident as `Ataque de verdade` or `Alarme falso`.
+  That measures the defence and changes no measure.
+- **BO-89** Every order writes the audit with its reason. The AI area shows what was
+  spent against each ceiling. The switch of the AI never changes the mode, and the
+  mode never changes the switch of the AI.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
@@ -264,3 +363,7 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
 | BUC-BO-10 | Moderator | Opens an account, resets an offensive public name with a reason | missing permission 403, no name or deleted 409, unknown 404 |
 | BUC-BO-11 | Owner | Gives the ready role of photo reviewer to a new or an existing person, and takes it away | access already ended, stale revision 409 |
 | BUC-BO-12 | Support | Opens a waiting report, reads it, opens an attachment, answers and resolves or closes | missing permission 403, closed report 409, attachment removed 404 |
+| BUC-BO-13 | Anyone in the team | Starts an enrolment with their key, keeps the recovery codes, adds the secret to the authenticator, confirms with a code | wrong code refused, too many 429 |
+| BUC-BO-14 | Anyone in the team | Disables their own second factor with a code | wrong code refused |
+| BUC-BO-15 | Operator | Resets the second factor of a person who lost the authenticator and the recovery codes | nobody enrolled: nothing changes |
+| BUC-BO-16 | Owner | Sees an alert of the defence, reads the incident, slows or releases a connection, changes the mode or stops everything | screen older than the last change 409, incident over 409, mode above the ceiling 400 |

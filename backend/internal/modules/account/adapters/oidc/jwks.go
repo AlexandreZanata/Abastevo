@@ -15,6 +15,9 @@ import (
 // ForcedRefreshInterval bounds unknown-kid recovery and provider failures.
 const ForcedRefreshInterval = 30 * time.Second
 
+// keyFetchTimeout ends one key set request whatever its caller does.
+const keyFetchTimeout = 5 * time.Second
+
 // CachedKeys keeps independent, bounded issuer entries. The global mutex protects
 // only the map; network I/O uses a cancellable single-flight gate per issuer.
 type CachedKeys struct {
@@ -100,7 +103,11 @@ func (c *CachedKeys) load(ctx context.Context, issuer string, force bool) ([]JSO
 	if c.Source == nil {
 		return nil, errors.New("oidc: key source unavailable")
 	}
-	set, err := c.Source.Fetch(ctx, issuer)
+	// Everybody who signs in with this provider gets the result, so a caller
+	// who leaves does not end the request.
+	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), keyFetchTimeout)
+	defer cancel()
+	set, err := c.Source.Fetch(fetchCtx, issuer)
 	entry.loadErr = err
 	if force {
 		entry.forceErr = err
@@ -157,7 +164,7 @@ func (h HTTPKeys) Fetch(ctx context.Context, issuer string) ([]JSONWebKey, error
 	}
 	client := h.Client
 	if client == nil {
-		client = &http.Client{Timeout: 5 * time.Second}
+		client = &http.Client{Timeout: keyFetchTimeout}
 	}
 	// Constrain redirects without mutating the caller's client.
 	pinned := *client

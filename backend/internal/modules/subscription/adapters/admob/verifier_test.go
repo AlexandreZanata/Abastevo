@@ -208,6 +208,26 @@ func TestHTTPKeysCachesAndBoundsRefetches(t *testing.T) {
 	}
 }
 
+// The cached keys serve every callback, so a caller who left does not fail the
+// fetch for the next one.
+func TestHTTPKeysServeTheNextCallerAfterOneLeft(t *testing.T) {
+	key := newKey(t)
+	body := keyJSON(t, map[int64]any{7: &key.PublicKey})
+	var fetches atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fetches.Add(1)
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+	keys := &HTTPKeys{URL: server.URL, Client: server.Client()}
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	_, _ = keys.Key(gone, 7)
+	if got, err := keys.Key(t.Context(), 7); err != nil || !got.Equal(&key.PublicKey) || fetches.Load() != 1 {
+		t.Fatalf("next caller: %v, fetches = %d", err, fetches.Load())
+	}
+}
+
 func TestHTTPKeysRefusesKeysThatAreNotP256(t *testing.T) {
 	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {

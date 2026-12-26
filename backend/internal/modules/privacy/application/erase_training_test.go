@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -211,6 +212,27 @@ func TestEraseTrainingRevokesConsentAndPurges(t *testing.T) {
 	for _, d := range inventory.rows {
 		if domain.SelectableForTraining(d, &consent, domain.TrainingTermsV1, "digest-v1") {
 			t.Errorf("erased row still selectable: %+v", d)
+		}
+	}
+}
+
+func TestEraseTrainingRevokesConsentStoredAtAnyRevision(t *testing.T) {
+	ctx := context.Background()
+	for _, stored := range []uint64{1, domain.MaxConsentRevision - 1, domain.MaxConsentRevision, math.MaxInt64 - 1, math.MaxInt64} {
+		consents := newFakeConsentStore()
+		p := trainingErasePorts(consents, newFakeTrainingInventory(), &fakeTrainingObjects{objects: map[string][]byte{}})
+		consents.rows["c1"] = domain.Consent{
+			ContributorID: "c1", ContributorRef: "tok-c1", Purpose: domain.TrainingPurpose,
+			TermsVersion: domain.TrainingTermsV1, TermsDigest: "digest-v1", State: domain.StateGranted,
+			Revision: stored, GrantedAt: p.Clock(), DecidedAt: p.Clock(),
+		}
+		for _, run := range []string{"erasure", "repeated erasure"} {
+			if _, _, err := EraseTrainingContributor(ctx, p, "c1"); err != nil {
+				t.Errorf("%s over %d = %v", run, stored, err)
+			}
+		}
+		if got := consents.rows["c1"]; got.State != domain.StateRevoked || got.Revision < stored || !got.RevokedAt.Equal(p.Clock()) {
+			t.Errorf("consent stored at %d = %+v", stored, got)
 		}
 	}
 }

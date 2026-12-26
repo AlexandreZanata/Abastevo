@@ -33,7 +33,7 @@ extension AppStateViewModel {
                     source: .cached(Date(timeIntervalSince1970: TimeInterval(cached.savedAtEpochSeconds)))
                 )
             }
-            if let week = anpSurvey.displayWeek {
+            if let week = anpSurvey.stationWeek {
                 let rows = anpSurvey.stationWeekPrices(cnpj: station.cnpj)
                 if !rows.isEmpty {
                     return OfficialPriceRead(prices: AnpOfficialRules.officialPrices(rows, week: week), source: .anpDownload(week))

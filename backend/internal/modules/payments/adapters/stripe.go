@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/application"
@@ -375,6 +376,9 @@ type stripeRefundTarget struct {
 // stripeRefundTarget resolves the canonical original-route reference for a
 // stored invoice id: the invoice's payment intent, else its charge.
 func (p *StripeProvider) stripeRefundTarget(ctx context.Context, invoiceID, chargeID string) (stripeRefundTarget, error) {
+	if strings.HasPrefix(chargeID, "pi_") {
+		return stripeRefundTarget{paymentIntent: chargeID}, nil
+	}
 	if chargeID != "" {
 		return stripeRefundTarget{charge: chargeID}, nil
 	}

@@ -21,6 +21,7 @@ import (
 // Then one transaction consumes both challenges, revokes the old key and
 // binds the new one. A new fingerprint already owned elsewhere refuses with
 // ErrKeyTakeover; one already owned here returns the existing binding.
+// A contributor who is not active gets the refusal of a revoked key.
 // Without the old private key there is no recovery, by design.
 func (r *Registrar) Rotate(ctx context.Context, req domain.RotationRequest) (domain.Rotation, error) {
 	now := r.now()
@@ -64,6 +65,10 @@ func (r *Registrar) Rotate(ctx context.Context, req domain.RotationRequest) (dom
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	tq := identity.New(tx)
+	contribUUID, err := lockActiveContributor(ctx, tq, old.contributorID)
+	if err != nil {
+		return domain.Rotation{}, err
+	}
 	if _, err := consumeTx(ctx, tq, req.Old.Challenge.ID); err != nil {
 		return domain.Rotation{}, err
 	}
@@ -102,10 +107,6 @@ func (r *Registrar) Rotate(ctx context.Context, req domain.RotationRequest) (dom
 		return domain.Rotation{}, err
 	}
 	newUUID, err := mustUUID(newText)
-	if err != nil {
-		return domain.Rotation{}, err
-	}
-	contribUUID, err := mustUUID(old.contributorID)
 	if err != nil {
 		return domain.Rotation{}, err
 	}
@@ -217,6 +218,9 @@ func (r *Registrar) replayRotation(ctx context.Context, old rotationSide, newCha
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	tq := identity.New(tx)
+	if _, err := lockActiveContributor(ctx, tq, old.contributorID); err != nil {
+		return domain.Rotation{}, err
+	}
 	if _, err := consumeTx(ctx, tq, old.challenge.ID); err != nil {
 		return domain.Rotation{}, err
 	}
@@ -242,6 +246,20 @@ func (r *Registrar) replayRotation(ctx context.Context, old rotationSide, newCha
 		NewKeyID:      uuidString(existing.ID),
 		Existed:       true,
 	}, nil
+}
+
+// lockActiveContributor keeps the contributor active until the transaction
+// ends. Any other status is refused like a revoked key.
+func lockActiveContributor(ctx context.Context, tq *identity.Queries, contributorID string) (pgtype.UUID, error) {
+	id, err := mustUUID(contributorID)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	id, err = tq.LockActiveContributor(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return pgtype.UUID{}, domain.ErrProofRequired
+	}
+	return id, err
 }
 
 // consumeTx marks one challenge consumed, failing on replay or expiry.

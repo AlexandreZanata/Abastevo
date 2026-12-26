@@ -48,6 +48,8 @@ type indexFacts struct {
 	HasCurrentData      bool
 	RecentOfficialPrice bool
 	CompleteAddress     bool
+	// Delisted: the page of a suspended or revoked station (B-BR-D13).
+	Delisted bool
 	// PublishedEditorial: a forum post of the export's editorial projection
 	// (published, visible, approved Abastevo source; B-BR-SEO-08).
 	PublishedEditorial bool
@@ -70,7 +72,7 @@ func pageIndexable(facts indexFacts) bool {
 	case familyHistory:
 		return facts.HasCurrentData && facts.ObservedWeeks >= historyIndexableWeeks
 	case familyStation:
-		return facts.RecentOfficialPrice && facts.CompleteAddress
+		return facts.RecentOfficialPrice && facts.CompleteAddress && !facts.Delisted
 	case familyForumHub, familyForumCategory:
 		return facts.HasCurrentData
 	case familyForumPost:
@@ -129,8 +131,16 @@ func recentSurveyRevisions(revisions map[string]enterpriseexport.Revision, weeks
 type stationFacts struct {
 	RecentOfficialPrice bool
 	CompleteAddress     bool
+	Delisted            bool
 	// LastObserved is the newest valid official collection day, or "".
 	LastObserved string
+}
+
+func (f stationFacts) index() indexFacts {
+	return indexFacts{
+		Family: familyStation, RecentOfficialPrice: f.RecentOfficialPrice,
+		CompleteAddress: f.CompleteAddress, Delisted: f.Delisted,
+	}
 }
 
 func productUnit(fuel string) (string, error) {
@@ -160,7 +170,7 @@ func validOfficialPrice(price enterpriseexport.Price, revision enterpriseexport.
 // stationIndexFacts evaluates the D-SEO-02 gate for one station from its own
 // prices.
 func stationIndexFacts(station enterpriseexport.Station, prices []enterpriseexport.Price, revisions map[string]enterpriseexport.Revision, recent map[string]bool) stationFacts {
-	facts := stationFacts{CompleteAddress: completeAddress(station)}
+	facts := stationFacts{CompleteAddress: completeAddress(station), Delisted: !station.Listed()}
 	for _, price := range prices {
 		revision, ok := revisions[price.RevisionID]
 		if !ok || !validOfficialPrice(price, revision) {

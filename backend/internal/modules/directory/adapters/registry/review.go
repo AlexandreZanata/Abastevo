@@ -80,7 +80,8 @@ func haversineM(latA, lonA, latB, lonB float64) float64 {
 	latARad, latBRad := latA*toRad, latB*toRad
 	half := math.Sin((latB-latA)*toRad/2)*math.Sin((latB-latA)*toRad/2) +
 		math.Cos(latARad)*math.Cos(latBRad)*math.Sin((lonB-lonA)*toRad/2)*math.Sin((lonB-lonA)*toRad/2)
-	return 2 * radius * math.Asin(math.Sqrt(half))
+	// Rounding can take the share of opposite points past one.
+	return 2 * radius * math.Asin(math.Min(1, math.Sqrt(half)))
 }
 
 // ReviewDecision is one evidence-backed promotion.
@@ -149,7 +150,7 @@ func ReviewCandidate(ctx context.Context, store Store, tx Transformer, candidate
 		return fail("review transform: %v", err)
 	}
 	distance := haversineM(latA, lonA, latB, lonB)
-	if distance > ReviewCorroborationM {
+	if math.IsNaN(distance) || distance > ReviewCorroborationM {
 		return fail("review samples disagree by %.0f m", distance)
 	}
 	if !candidate.EffectiveDate.Valid || !corroborator.EffectiveDate.Valid {

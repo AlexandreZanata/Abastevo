@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/querytest"
 )
 
 func retentionDSN(t *testing.T) string {
@@ -111,6 +113,34 @@ func TestPurgeExpiredChallengesBoundaryAndBatch(t *testing.T) {
 	}
 	if left != 1 {
 		t.Errorf("remaining = %d, want the boundary row", left)
+	}
+}
+
+// Nearly every challenge is consumed, so a batch must find the consumed ones by
+// expiry too instead of sorting the table.
+func TestPurgeExpiredChallengesReadsOnlyItsBatch(t *testing.T) {
+	pool, log := querytest.Watch(t, retentionPool(t))
+	ctx := context.Background()
+	now := time.Now().Truncate(time.Millisecond)
+	if _, err := pool.Exec(ctx, `INSERT INTO identity_challenges
+		(id, nonce_hash, fingerprint, purpose, expires_at, consumed_at)
+		SELECT gen_random_uuid(), 'h', 'fp', 'SIGN', $1::timestamptz + g * interval '1 second', $1::timestamptz
+		FROM generate_series(1, 20000) g`, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "ANALYZE identity_challenges"); err != nil {
+		t.Fatal(err)
+	}
+	log.Take()
+	if purged, _, err := NewRegistrar(pool).PurgeExpiredChallenges(ctx, now.Add(501*time.Second), 500); err != nil || purged != 500 {
+		t.Fatalf("purge = %d, %v", purged, err)
+	}
+	sent := log.Take()
+	for _, name := range []string{"OldestExpiredChallenge", "PurgeExpiredChallenges"} {
+		plan := querytest.Plan(t, pool, sent, name)
+		if strings.Contains(plan, "Sort") {
+			t.Errorf("%s sorts every expired challenge:\n%s", name, plan)
+		}
 	}
 }
 

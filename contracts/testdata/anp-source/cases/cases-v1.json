@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "about": "Synthetic files made by scripts/make-anp-source-cases.py. A file without a hold gives exactly these rows, in this order; the others are held with that code of reasons-v1.json.",
+  "week": { "first_day": "2026-06-07", "last_day": "2026-06-13" },
+  "files": [
+    {"file": "original.xlsx"},
+    {"file": "columns-shuffled.xlsx"},
+    {"file": "header-blank-cell.xlsx"},
+    {"file": "header-row-14.xlsx"},
+    {"file": "names-other.xlsx"},
+    {"file": "price-with-discount.xlsx"},
+    {"file": "price-twice.xlsx", "hold": "ambiguous-column"},
+    {"file": "price-unknown.xlsx", "hold": "missing-column"},
+    {"file": "rich-text.xlsx"},
+    {"file": "inline-strings.xlsx"},
+    {"file": "absolute-paths.xlsx"},
+    {"file": "chart-sheet.xlsx"},
+    {"file": "dates-1904.xlsx"},
+    {"file": "two-sheets.xlsx"},
+    {"file": "two-sheets-other-header.xlsx", "hold": "sheets-differ"},
+    {"file": "text-values.xlsx"},
+    {"file": "dates-month-first.xlsx", "hold": "date-order"},
+    {"file": "product-spellings.xlsx"},
+    {"file": "product-ambiguous.xlsx", "hold": "ambiguous-product"},
+    {"file": "unit-kilogram.xlsx", "hold": "unit-mismatch"},
+    {"file": "other-week.xlsx", "hold": "other-week"},
+    {"file": "summary.xlsx", "hold": "summary-instead-of-stations"},
+    {"file": "format-xls.bin", "hold": "unreadable-format"},
+    {"file": "format-ods.bin", "hold": "unreadable-format"},
+    {"file": "format-pdf.bin", "hold": "unreadable-format"},
+    {"file": "format-html.bin", "hold": "unreadable-format"}
+  ],
+  "rows": [
+    {"cnpj": "04218406000104", "city_code": "4106902", "state": "PR", "product": "GASOLINE_REGULAR", "unit": "L", "price_thousandths": 6190, "collected_on": "2026-06-08"},
+    {"cnpj": "04218406000104", "city_code": "4106902", "state": "PR", "product": "ETHANOL", "unit": "L", "price_thousandths": 4299, "collected_on": "2026-06-08"},
+    {"cnpj": "04218406000104", "city_code": "4106902", "state": "PR", "product": "DIESEL_S500", "unit": "L", "price_thousandths": 5890, "collected_on": "2026-06-08"},
+    {"cnpj": "11222333000181", "city_code": "3550308", "state": "SP", "product": "GASOLINE_ADDITIVED", "unit": "L", "price_thousandths": 6490, "collected_on": "2026-06-09"},
+    {"cnpj": "11222333000181", "city_code": "3550308", "state": "SP", "product": "DIESEL_S10", "unit": "L", "price_thousandths": 6050, "collected_on": "2026-06-09"},
+    {"cnpj": "11222333000181", "city_code": "3550308", "state": "SP", "product": "CNG", "unit": "M3", "price_thousandths": 4790, "collected_on": "2026-06-09"},
+    {"cnpj": "12ABC34501DE35", "city_code": "5103403", "state": "MT", "product": "LPG_P13", "unit": "KG_13", "price_thousandths": 110500, "collected_on": "2026-06-12"}
+  ]
+}

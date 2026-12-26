@@ -285,6 +285,16 @@ VALUES (@nonce, @consumed_at)
 ON CONFLICT (nonce) DO NOTHING
 RETURNING nonce;
 
+-- name: PurgeConsumedNonces :one
+WITH gone AS (
+    DELETE FROM account_oidc_nonces WHERE nonce IN (
+        SELECT old.nonce FROM account_oidc_nonces old
+        WHERE old.consumed_at < @before
+        ORDER BY old.consumed_at, old.nonce LIMIT @batch_size
+    ) RETURNING consumed_at
+)
+SELECT count(*) AS purged, min(gone.consumed_at)::timestamptz AS oldest FROM gone;
+
 -- Key-account credentials: unique username and key lookups; the salted
 -- verifier authenticates after the lookup finds the candidate row.
 
@@ -358,9 +368,23 @@ WHERE id IN (
     ORDER BY code.issued_at, code.id LIMIT 500
 );
 
+-- A missing family answers as an expired one, so only those go: a revoked one,
+-- also of a deleted account, stays to say so to an app that still holds it. A
+-- family that a cloud device still names stays with it.
 -- name: PurgeExpiredFamilies :execrows
 DELETE FROM account_session_families
-WHERE issued_at < @before;
+WHERE id IN (
+    SELECT family.id FROM account_session_families family
+    WHERE family.issued_at < @before AND family.revoked_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM cloud_devices device WHERE device.family_id = family.id)
+    ORDER BY family.issued_at, family.id LIMIT 500
+);
+
+-- name: OldestExpiredFamily :one
+SELECT family.issued_at FROM account_session_families family
+WHERE family.issued_at < @before AND family.revoked_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM cloud_devices device WHERE device.family_id = family.id)
+ORDER BY family.issued_at LIMIT 1;
 
 -- SEC01-D quota rollback: compensate one issued code when downstream
 -- delivery fails, so failed sends consume no budget rows. A code that took a

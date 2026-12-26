@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -156,6 +157,40 @@ func TestSameRevisionReplayAndConflict(t *testing.T) {
 	// current-terms gate runs first, so exercise it directly here.)
 	if _, _, err := GrantConsent(&c, divergent, TrainingTermsV1, "digest-v1-changed"); err != ErrConflict {
 		t.Errorf("divergent retry = %v, want conflict", err)
+	}
+}
+
+// No client may send a revision past the last one, so there an OFF always
+// lands: a grant stored at or past it is withdrawn in place, a stored OFF
+// converges, and no grant comes back at that revision.
+func TestRevokeAtTheLastRevisionAlwaysLands(t *testing.T) {
+	p := consentParams(1)
+	at := p.DecidedAt.Add(time.Hour)
+	for _, stored := range []uint64{MaxConsentRevision, MaxConsentRevision + 1, math.MaxInt64} {
+		current := Consent{
+			ContributorID: p.ContributorID, ContributorRef: p.ContributorRef, Purpose: TrainingPurpose,
+			TermsVersion: p.TermsVersion, TermsDigest: p.TermsDigest,
+			State: StateGranted, Revision: stored, GrantedAt: p.DecidedAt, DecidedAt: p.DecidedAt,
+		}
+		if _, _, err := RevokeConsent(&current, p.ContributorID, p.ContributorRef, MaxConsentRevision-1, at); err != ErrStaleConsent {
+			t.Errorf("earlier revoke over %d = %v, want stale", stored, err)
+		}
+		revoked, receipt, err := RevokeConsent(&current, p.ContributorID, p.ContributorRef, MaxConsentRevision, at)
+		if err != nil || receipt.Replayed {
+			t.Errorf("last revoke over %d = %+v, %v", stored, receipt, err)
+			continue
+		}
+		if revoked.State != StateRevoked || revoked.Revision != stored || !revoked.RevokedAt.Equal(at) || !revoked.GrantedAt.Equal(p.DecidedAt) {
+			t.Errorf("withdrawn over %d = %+v", stored, revoked)
+		}
+		again, receipt, err := RevokeConsent(&revoked, p.ContributorID, p.ContributorRef, MaxConsentRevision, at.Add(time.Hour))
+		if err != nil || !receipt.Replayed || again != revoked {
+			t.Errorf("repeated revoke over %d = %+v, %v", stored, receipt, err)
+		}
+		grant := consentParams(stored)
+		if _, _, err := GrantConsent(&revoked, grant, TrainingTermsV1, "digest-v1"); err != ErrStaleConsent {
+			t.Errorf("grant at the withdrawn revision %d = %v, want stale", stored, err)
+		}
 	}
 }
 

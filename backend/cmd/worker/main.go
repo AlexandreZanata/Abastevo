@@ -50,6 +50,7 @@ import (
 	enterprisejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/adapters/jobs"
 	evidenceadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters"
 	evidencejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/jobs"
+	evidencemedia "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/media"
 	evidencestorage "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	evidenceapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
 	evidencedomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
@@ -93,6 +94,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -412,56 +414,36 @@ func run() error {
 	accountRecovery := accountapp.ErasureRecovery{
 		Store: accountStore, NewNonce: jobs.NewUUIDv4, Now: time.Now,
 		EraseFeedback: func(ctx context.Context, id string) error {
-			qualityDone, qualityErr := qualityReportStore.EraseAccountBatch(ctx, id)
-			if qualityErr != nil {
-				return qualityErr
-			}
-			if !qualityDone {
-				return accountapp.ErrErasurePending
-			}
-
-			done, err := feedbackStore.EraseAccountBatch(ctx, id, time.Now().Unix())
-			if err == nil && !done {
-				return accountapp.ErrErasurePending
-			}
-			if err != nil {
-				return err
-			}
-
-			forumDone, _, forumErr := forumStore.EraseAccountBatch(ctx, id, 100)
-			if forumErr != nil {
-				return forumErr
-			}
-			if !forumDone {
-				return accountapp.ErrErasurePending
-			}
-
-			// B-BR-SAFE-08: blocks made or received and report detail.
-			safetyDone, safetyErr := safetyStore.EraseAccountBatch(ctx, id, 200)
-			if safetyErr != nil {
-				return safetyErr
-			}
-			if !safetyDone {
-				return accountapp.ErrErasurePending
-			}
-
-			// B-BR-BO-38: station requests, representations and documents.
-			if err := pgx.BeginFunc(ctx, raw, func(tx pgx.Tx) error { return stationpg.EraseAccount(ctx, tx, id) }); err != nil {
-				return err
-			}
-
-			// B-BR-NOTIF-02: the account notification inbox.
-			notificationsDone, notificationsErr := notificationsStore.EraseAccountBatch(ctx, id, 500)
-			if notificationsErr != nil {
-				return notificationsErr
-			}
-			if !notificationsDone {
-				return accountapp.ErrErasurePending
-			}
-			return nil
+			return accountapp.EraseScopes(ctx, id,
+				accountapp.EraseInBatches(qualityReportStore.EraseAccountBatch),
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return feedbackStore.EraseAccountBatch(ctx, id, time.Now().Unix())
+				}),
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					done, _, err := forumStore.EraseAccountBatch(ctx, id, 100)
+					return done, err
+				}),
+				// B-BR-SAFE-08: blocks made or received and report detail.
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return safetyStore.EraseAccountBatch(ctx, id, 200)
+				}),
+				// B-BR-BO-38: station requests, representations and documents.
+				func(ctx context.Context, id string) error {
+					return pgx.BeginFunc(ctx, raw, func(tx pgx.Tx) error { return stationpg.EraseAccount(ctx, tx, id) })
+				},
+				// B-BR-COR-07: suggestions and corrections of stations.
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return directoryadapters.EraseAccountBatch(ctx, raw, id, 500)
+				}),
+				// B-BR-NOTIF-02: the account notification inbox.
+				accountapp.EraseInBatches(func(ctx context.Context, id string) (bool, error) {
+					return notificationsStore.EraseAccountBatch(ctx, id, 500)
+				}),
+			)
 		},
-		// B-BR-PR12a: the synced ledger and the alerts.
-		ErasePrivate: eraseAccountPrivateData(raw),
+		// B-BR-PR12a: the synced ledger, the alerts and the cloud snapshots.
+		// Nothing stores snapshots yet, so there is no object storage to give.
+		ErasePrivate: eraseAccountPrivateData(raw, nil),
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
 			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
 			return err
@@ -535,10 +517,14 @@ func run() error {
 		}},
 	}
 	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
-	// resolvePhoto verifies one evidence object for both consumers:
-	// the signals loader counts independent duplicates, the recompute
-	// loader binds validated bytes with proximity. Absent or
-	// unavailable objects report empty without error.
+	// Here and not in the evidence sweep: a failure of the sweep closes the
+	// intake of photos, and this rule needs one pass a day.
+	retentionPurges = append(retentionPurges, batchedPurge("photo-registry", evidenceStore.PurgePhotoRegistry),
+		batchedPurge("photo-claims", evidenceStore.ClearPhotoClaims))
+	retentionPurges = append(retentionPurges, accountPurges(accountStore, accountadapters.NewPGNonces(raw), privacyStore)...)
+	// resolvePhoto verifies one evidence object for the signals loader, which
+	// counts independent duplicates. Absent or unavailable objects report
+	// empty without error.
 	type photoResolved struct {
 		present   bool
 		validated bool
@@ -592,16 +578,7 @@ func run() error {
 			if anchor.EvidenceID == "" {
 				return communityapp.PhotoInfo{}, nil
 			}
-			resolved, err := resolvePhoto(ctx, anchor.EvidenceID)
-			if err != nil || !resolved.present {
-				return communityapp.PhotoInfo{}, err
-			}
-			// Independently verified bytes count under v2; location is not a trust input.
-
-			return communityapp.PhotoInfo{
-				Found: true, Validated: true,
-				ProximityOK: false, MediaKey: fmt.Sprintf("%016x", resolved.dhash),
-			}, nil
+			return consensusPhoto(ctx, evidenceStore, anchor.EvidenceID)
 		},
 		// Regional deviation already routes through the
 		// derived signals (P06-T01); consensus weighs votes
@@ -635,8 +612,9 @@ func run() error {
 		}
 		return directoryRepo.DescribeSurveySellers(ctx, surveyStart, described)
 	}
+	surveyFetcher, secondRoot := source.NewFetcher(source.SurveyAllowlist()), source.SecondRoot()
 	officialImport := officialjobs.Import{
-		Fetch:  &fetcher,
+		Fetch:  &surveyFetcher,
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
 		Import: importer,
 		Known:  directoryRepo.KnownCNPJs,
@@ -648,6 +626,8 @@ func run() error {
 			return st.ID, nil
 		},
 		Describe: describeSellers,
+		DB:       raw,
+		Warn:     logger.Warn,
 	}
 	officialImport.Compare = func(ctx context.Context, revisionID string) error {
 		_, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
@@ -682,8 +662,12 @@ func run() error {
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
+			ListingURL:  source.ANPListingURL,
 			ListingBase: source.ANPFilesBase,
+			Second:      &secondRoot,
 			Enqueue:     enqueueOfficialImport(raw),
+			Published:   importer.CurrentSheet,
+			Warn:        logger.Warn,
 			// ANP has published as late as the Tuesday after a survey week;
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,
@@ -715,33 +699,14 @@ func run() error {
 		},
 		"suggestion-verify": directoryjobs.VerifySweep{
 			Store: &directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying())},
-			Resolve: func(ctx context.Context, cnpj, display string, address map[string]string) (string, string, string, error) {
-				// Exact official match only: the CNPJ must already sit
-				// in staged official assertions from a complete run.
-				// Unknown CNPJs defer to human review instead of
-				// minting stations from user input alone.
-				official, err := dbdirectory.New(pool.Underlying()).FindOfficialAssertion(ctx, cnpj)
-				if err != nil {
-					return "", "", "", directoryapp.ErrStationUnknown
-				}
-				station, err := directoryRepo.ResolveCNPJ(ctx, cnpj, display, address)
-				if err != nil {
-					return "", "", "", err
-				}
-				return station.ID, official.MunicipalityCode.String, official.State.String, nil
-			},
-			RecordPin: func(ctx context.Context, stationID string, lat, lon float64, ref string) error {
-				_, err := directoryRepo.RecordLocation(ctx, directorydomain.LocationRevision{
-					StationID:       stationID,
-					PointWKT:        fmt.Sprintf("POINT(%f %f)", lon, lat),
-					Quality:         "unknown",
-					Provider:        "suggestion",
-					SourceReference: ref,
-				})
-				return err
-			},
-			NewID: jobs.NewUUIDv4,
-			Batch: 25,
+			// Exact official match only: the CNPJ must already sit in
+			// staged official assertions from a complete run. Unknown CNPJs
+			// defer to human review instead of minting stations from user
+			// input alone.
+			Official: directoryRepo.OfficialStation,
+			Resolve:  directoryRepo.ResolveOfficial,
+			NewID:    jobs.NewUUIDv4,
+			Batch:    25,
 			AccountLive: func(ctx context.Context, accountID string) (bool, error) {
 				account, found, err := accountadapters.NewPGStore(pool.Underlying()).GetAccount(ctx, accountID)
 				if err != nil || !found {
@@ -907,6 +872,7 @@ func run() error {
 					Clock:    time.Now,
 					Download: downloadSnapshot,
 					Upload:   uploadFinal,
+					Compact:  strongCompression(cfg, evidencemedia.CompactPricePhoto),
 				}, sess)
 			},
 		},
@@ -1256,6 +1222,9 @@ func run() error {
 	// price photo (B-BR-HELP-05).
 	registerHelpdesk(handlers, cfg, raw)
 	nativeKinds = append(nativeKinds, helpdeskapp.ProcessKind)
+	// A source that answers slowly keeps no other job waiting.
+	handlers[sourcehealth.JobKind] = sourceHealth(cfg, raw)
+	nativeKinds = append(nativeKinds, sourcehealth.JobKind)
 	dispatchers, err := workerDispatchers(queue, handlers, nativeKinds...)
 	if err != nil {
 		return err
@@ -1342,8 +1311,10 @@ func run() error {
 		},
 		evidenceSweepSchedule(),
 		erasedAccountSurvivorsSchedule(),
+		consensusBoundarySchedule(),
 		coinsjobs.SweepSchedule(),
 		helpdeskjobs.SweepSchedule(),
+		sourceHealthSchedule(cfg.SourceHealthEnabled),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
@@ -1374,6 +1345,7 @@ func run() error {
 	dispatchErr := make(chan error, 1)
 	dispatchStopped := make(chan struct{})
 	defer func() { stop(); <-dispatchStopped }()
+	go defenseKeeper(cfg.Defense, raw, os.LookupEnv, logger).Run(ctx)
 	go func() {
 		defer close(dispatchStopped)
 		if err := runDispatchers(ctx, dispatchers); err != nil && !errors.Is(err, context.Canceled) {

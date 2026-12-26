@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/identity"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/profile"
 )
 
@@ -44,10 +45,11 @@ var (
 	ErrAuthExpired   = errors.New("auth: proof expired")
 )
 
-// Refused reports whether err judges the proof. Any other error of Verify
-// means that the proof was not checked, for example during a database outage.
+// Refused reports whether err judges the proof, or its contributor, who may have
+// been erased since. Any other error of Verify means that the proof was not
+// checked, for example during a database outage.
 func Refused(err error) bool {
-	for _, refusal := range []error{ErrAuthMissing, ErrAuthMalformed, ErrAuthDenied, ErrAuthReplayed, ErrAuthExpired} {
+	for _, refusal := range []error{ErrAuthMissing, ErrAuthMalformed, ErrAuthDenied, ErrAuthReplayed, ErrAuthExpired, domain.ErrContributorErased} {
 		if errors.Is(err, refusal) {
 			return true
 		}
@@ -168,6 +170,9 @@ func (v Verifier) Verify(ctx context.Context, r *http.Request) (Identity, error)
 	}
 	hasBody := r.Body != nil && r.ContentLength != 0
 	if hasBody {
+		if len(r.Header.Values("Content-Type")) > 1 {
+			return Identity{}, fmt.Errorf("%w: more than one content type", ErrAuthMalformed)
+		}
 		body, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
 		if err != nil {
 			return Identity{}, fmt.Errorf("%w: body", ErrAuthMalformed)

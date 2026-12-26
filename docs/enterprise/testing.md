@@ -419,7 +419,7 @@ The matrix of [07-permissions](permissions.md) §7.3 is not sampled when it is t
 | Other organization | Same role held in B, target in A | `NOT_FOUND`, nothing beyond the envelope |
 | Stale session | Otherwise authorized sensitive action without fresh authentication | `FRESH_AUTH_REQUIRED`; an already-denied permission cell remains denied in the existing source gate order |
 
-5. The four footnotes of the matrix are explicit generated cases: an `ADMIN` cannot assign `OWNER`; a driver sees the position and track of own trips only; an auditor reads recorded tracks and never live positions; a fleet manager acts on the fleet side of an agreement only.
+5. The four footnotes of the matrix are explicit generated cases: an `ADMIN` cannot assign `OWNER`; a driver sees the position and track of own trips only; an auditor reads the audit trail and neither recorded tracks nor live positions; a fleet manager acts on the fleet side of an agreement only.
 6. Separation of duties is tested per record, not per cell: for every review permission one case has the reviewer as the author or the beneficiary and expects `SELF_APPROVAL`.
 7. The suite grows with the product. At M1/C1, exercise ORG/SELF only where actual source/feature routes exist. At AUTH-009 opening, 69 ordinary routes use 12 permissions; 15 additional entries use explicit account/session/bootstrap/self/device boundaries. The routed permission matrix has 156 descriptor cells. Three station roles have no persistable F1 authority and remain 36 unavailable-scope cells, leaving 120 current-source cells (41 positive, 79 denied) over10 persistable roles. No routed permission has an `S` descriptor yet. The remaining 73 keys are not yet routed; they are never labeled business acceptance. Unit/cost-centre/team/asset scopes enter with AUTH-006, delegation with AUTH-007, station roles with F7, and each SELF/review business rule with its real producer. The independent inventory and complete-router gate must be updated as the phase adds routes; these opening counts are not future acceptance.
 
@@ -435,7 +435,7 @@ The matrix of [07-permissions](permissions.md) §7.3 is not sampled when it is t
 | 6 | Diego (`FINANCE`, `ORG`) | `fin.payment.record` | The reimbursement to Bruno | Allowed |
 | 7 | Ivo (`ADMIN`, `ORG`) | `auth.role.assign` | Give `OWNER` to Elisa | `FORBIDDEN` (BR-AUTH-007) |
 | 8 | Gil (`AUDITOR`, `ORG`) | `gps.location.read_live` | Any trip in progress | `FORBIDDEN` naming `gps.location.read_live` |
-| 9 | Gil (`AUDITOR`, `ORG`) | `gps.track.read` | The recorded track of a finished trip | Allowed; one access-log entry |
+| 9 | Gil (`AUDITOR`, `ORG`) | `gps.track.read` | The recorded track of a finished trip | `FORBIDDEN` naming `gps.track.read`; no access-log entry |
 | 10 | Rui (`OWNER` of organization B) | `fleet.asset.read` | FR-001 of A, by identifier, through A's path | `NOT_FOUND`, nothing beyond the envelope |
 
 Rows 1–3 are examples 1–2 of 07-permissions §10 and need actual unit scopes/trip routes; their owners remain AUTH-006/TRIP until those sources exist. Rows 4–6 require the real fueling/review/payment routes. Row 7 is exercised through actual role assignment and its last-owner/current-manager constraints. Rows 8–9 require tracking sources and access logging at M4. Row 10 enters with real fleet reads. Until each producer exists, the inventory reports that obligation explicitly; static descriptors or synthetic resources are not proof that its business route works.

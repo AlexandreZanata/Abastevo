@@ -27,6 +27,7 @@ const adminUsage = `ops admin commands
 
 accounts, grants and audit accept --limit <1..100> and --cursor <token>.
 Supply the admin key on stdin through a pipe inside the API container.
+With a second factor, add its code as a second line of the same pipe.
 Use --via-origin for the configured HTTPS origin instead of loopback.
 Use a non-personal reason of 10 to 500 characters. Keep private output secure.
 keygen runs offline and prints a new secret exactly once`

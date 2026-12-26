@@ -16,7 +16,7 @@ final class PublishedDocumentsTests: XCTestCase {
         XCTAssertTrue(documents.terms.blocks.contains { $0.kind == .h2 && $0.text.contains("Ajuda e chamados") })
         XCTAssertTrue(documents.privacy.blocks.contains { $0.anchor?.fragment == "ajuda-e-chamados" })
         XCTAssertTrue(documents.privacy.blocks.contains { $0.anchor?.fragment == "retencao-ajuda-e-chamados" })
-        XCTAssertTrue(documents.privacy.blocks.contains { $0.text.contains("Versão 1.5") })
+        XCTAssertTrue(documents.privacy.blocks.contains { $0.text.contains("Versão \(TermsAcceptance.currentPrivacy)") })
         for article in [documents.terms, documents.privacy] {
             XCTAssertTrue(article.blocks.allSatisfy { !$0.text.isEmpty })
             XCTAssertTrue(article.blocks.flatMap(\.links).allSatisfy { $0.url.scheme == "https" || $0.url.scheme == "tel" })
@@ -43,7 +43,7 @@ final class PublishedDocumentsTests: XCTestCase {
         let documents = try XCTUnwrap(PublishedDocuments.current)
         let data = try JSONEncoder().encode(documents)
         let original = String(decoding: data, as: UTF8.self)
-        for (needle, replacement) in [("tel:+", "file:+"), ("\"version\":\"1.5\"", "\"version\":\"1.1\""),
+        for (needle, replacement) in [("tel:+", "file:+"), ("\"version\":\"\(TermsAcceptance.currentPrivacy)\"", "\"version\":\"1.1\""),
                                       ("\"offset\":", "\"offset\":-9")] {
             let invalid = original.replacingOccurrences(of: needle, with: replacement)
             XCTAssertNotEqual(invalid, original)

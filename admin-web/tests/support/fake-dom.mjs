@@ -157,6 +157,7 @@ export function createDocument(shellHtml) {
     readyState: 'complete',
     getElementById: (id) => byId.get(id) ?? null,
     createElement: (tag) => new FakeElement(tag),
+    get activeElement() { return FakeElement.focused ?? null; },
     addEventListener: () => {},
     dispatchEvent: () => true,
   };
@@ -218,7 +219,7 @@ export function compileApp(root) {
     outDir,
     // Loads that a test does not look at: they answer empty and are not
     // recorded. A test that cares passes its own list, or home: false.
-    async mount({ fetchHandler, home = true, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations', '/v1/admin/organizations'] }) {
+    async mount({ fetchHandler, home = true, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations', '/v1/admin/organizations', '/v1/admin/second-factor'] }) {
       const document = createDocument(renderShell(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8')));
       const window = createWindow(initialPath);
       const calls = [];
@@ -239,6 +240,18 @@ export function compileApp(root) {
       fs.rmSync(outDir, { recursive: true, force: true });
     },
   };
+}
+
+// How many times a part of a tab was opened. The frame opens the tab only when
+// `hidden` changes, so a part that is already open and stays open counts zero.
+export function openings(element) {
+  let { hidden } = element;
+  let count = 0;
+  Object.defineProperty(element, 'hidden', {
+    get: () => hidden,
+    set: (value) => { if (hidden && !value) count += 1; hidden = value; },
+  });
+  return () => count;
 }
 
 // Lets pending fetch promises and their continuations run.

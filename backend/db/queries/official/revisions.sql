@@ -134,6 +134,14 @@ SELECT EXISTS (
         AND run.source_checksum = @source_checksum
 );
 
+-- name: CurrentSheet :one
+-- The file that the published prices of a survey week come from.
+SELECT run.source_url, run.source_checksum
+FROM official_current_revisions AS c
+JOIN official_revisions AS r ON r.id = c.revision_id
+JOIN official_import_runs AS run ON run.id = r.import_run_id
+WHERE c.survey_start = @survey_start AND c.survey_end = @survey_end;
+
 -- name: StationCurrentPrices :many
 -- The latest survey week whose current sheet contains the station. An older
 -- correction must not become "current" just because it was published after the

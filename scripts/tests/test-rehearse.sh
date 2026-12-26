@@ -23,7 +23,8 @@ BIN="$ROOT/backend/.tmp-rehearse-api"
     GOTOOLCHAIN=go1.27.5 go build -o "$BIN" ./cmd/api
 )
 export REHEARSE_API_BIN="$BIN"
-trap 'rm -f "$BIN" /tmp/rehearse-body.json' EXIT
+STUB="$(mktemp)"
+trap 'rm -f "$BIN" "$STUB"' EXIT
 
 echo "== rehearsal happy path =="
 bash infra/scripts/rehearse.sh
@@ -35,6 +36,24 @@ if REHEARSE_API_BIN=/tmp/missing-api-bin bash infra/scripts/rehearse.sh >/dev/nu
     exit 1
 fi
 echo "PASS: missing binary refused"
+
+echo "== mutant: an API that is not ready refused =="
+cat >"$STUB" <<'PY'
+#!/usr/bin/env python3
+import http.server, os
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200 if self.path == "/health/live" else 503)
+        self.end_headers()
+host, port = os.environ["ANPFUEL_HTTP_ADDR"].split(":")
+http.server.HTTPServer((host, int(port)), Handler).serve_forever()
+PY
+chmod +x "$STUB"
+if OUT="$(REHEARSE_API_BIN="$STUB" bash infra/scripts/rehearse.sh 2>&1)" || [[ "$OUT" != *"api not ready"* ]]; then
+    echo "FAIL: an API that is not ready accepted" >&2
+    exit 1
+fi
+echo "PASS: an API that is not ready refused"
 
 echo "== mutant: wrong candidate refused =="
 if REHEARSE_CANDIDATE=0000000000000000000000000000000000000000 bash infra/scripts/rehearse.sh >/dev/null 2>&1; then

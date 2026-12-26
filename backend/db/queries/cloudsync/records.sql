@@ -195,3 +195,17 @@ DELETE FROM cloud_snapshots WHERE account_id=$1;
 
 -- name: PurgeRestores :exec
 DELETE FROM cloud_restores WHERE account_id=$1;
+
+-- name: IsDeletedAccount :one
+SELECT EXISTS(SELECT 1 FROM accounts WHERE id=$1 AND status='deleted');
+
+-- An upload that the deletion interrupted may still write its object, so its
+-- row waits longer than the ten seconds that a store may take.
+-- name: SnapshotsToErase :many
+SELECT snapshot_id,object_key FROM cloud_snapshots WHERE account_id=$1 AND (status<>'PENDING' OR created_at<clock_timestamp()-interval '1 minute') ORDER BY snapshot_id LIMIT $2;
+
+-- name: EraseSnapshot :exec
+DELETE FROM cloud_snapshots WHERE account_id=$1 AND snapshot_id=$2;
+
+-- name: HasSnapshots :one
+SELECT EXISTS(SELECT 1 FROM cloud_snapshots WHERE account_id=$1);

@@ -190,11 +190,13 @@ func feedbackExport(a feedbackExportArgs, getenv func(string) string) error {
 	return nil
 }
 
-// feedbackErase tombstones one account's live feedback and rebuilds
-// the affected aggregates (P14-T05B). The reviewed reason is audited
-// in the operator invocation; the store keeps tombstoned history for
-// audit while aggregates ignore it. Re-running converges (restore
-// replay uses the same command).
+// feedbackErase tombstones one account's live feedback, removes the
+// text of all its comments, also of the ones that the author deleted
+// before, and rebuilds the affected aggregates (P14-T05B). The text
+// cannot be recovered here: only the deleted rows stay for audit, and
+// aggregates ignore them. The reviewed reason is audited in the
+// operator invocation. Re-running converges (restore replay uses the
+// same command).
 func feedbackErase(a feedbackEraseArgs, getenv func(string) string) error {
 	operator, err := resolveOperatorID(a.operator, getenv)
 	if err != nil {

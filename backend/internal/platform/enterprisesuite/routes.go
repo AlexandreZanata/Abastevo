@@ -486,7 +486,7 @@ func Register(router chi.Router, o Options) error {
 	}
 
 	redemption := &member.RedemptionStore{Pool: o.Pool, Authority: &orgpg.RedemptionAuthority{Roles: roles, Capabilities: flags, Settings: settings}, Managers: invitations.Authority, Memberships: memberStore, Roles: roles, Audit: auditStore, Secret: append([]byte(nil), o.CursorSecret...), NewID: jobs.NewUUIDv4}
-	if e := memberweb.RegisterRedemption(router, true, redemption, cookies, gateway, invitationAuthorization, roots, unknownInvitationAdmission(o), identityhttp.Resolver{TrustedProxies: o.TrustedProxies}.ClientIP); e != nil {
+	if e := memberweb.RegisterRedemption(router, true, redemption, cookies, gateway, invitationAuthorization, roots, failedInvitationAdmission(o), identityhttp.Resolver{TrustedProxies: o.TrustedProxies}.ClientIP); e != nil {
 		return e
 	}
 
@@ -738,7 +738,7 @@ func Register(router chi.Router, o Options) error {
 	}
 
 	exportAuthority := &orgpg.ExportAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}
-	if err := registerExports(router, o, cookies, gateway, exportAuthority, authorization.Capabilities, roles, auditStore, connections.Access); err != nil {
+	if err := registerExports(router, o, cookies, gateway, exportAuthority, authorization.Capabilities, roles, auditStore, connections.Access, noticeStore); err != nil {
 		return err
 	}
 
@@ -812,7 +812,7 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), orgpg.CompleteExportNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
 	if o.ScheduledWork {
 		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
 		definitions = append(definitions, intelpg.ReportNoticeKinds()...)
@@ -912,16 +912,16 @@ func creationAdmission(o Options) orgweb.CreationAdmission {
 	}
 }
 
-// Invalid opaque locators spend the existing identity v1 registration allowance
-// (10/hour) in distinct keyed account, browser-session and client-IP subjects.
+// Unknown locators and wrong secrets spend the existing identity v1 registration
+// allowance (10/hour) in distinct keyed account, browser-session and client-IP subjects.
 // The client IP comes from the trusted-proxy resolver (BR-IDN-011), never the
 // proxy socket that every request behind the edge shares. Each consumption
 // commits independently of a refused business transaction.
-func unknownInvitationAdmission(o Options) memberweb.UnknownInvitationAdmission {
+func failedInvitationAdmission(o Options) memberweb.FailedInvitationAdmission {
 	limiter := identitypg.NewLimiter(o.Pool, identity.DefaultQuotaPolicy())
 	key := append([]byte(nil), o.CursorSecret...)
 	return func(ctx context.Context, a memberapp.EmployeeActor, client string) error {
-		ip, e := identity.HashIPSubject("invitation.v1", key, client)
+		ip, e := identity.HashIPSubject("invitation.v1."+time.Now().UTC().Format(time.DateOnly), key, client)
 		if e != nil {
 			return orgapi.Unavailable
 		}

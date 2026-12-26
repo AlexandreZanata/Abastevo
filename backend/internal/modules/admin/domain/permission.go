@@ -40,6 +40,7 @@ const (
 	CoinsReview        Permission = "coins.review"
 	CoinsManage        Permission = "coins.manage"
 	UsageRead          Permission = "usage.read"
+	SourcesRead        Permission = "sources.read"
 	AuditRead          Permission = "audit.read"
 
 	// OwnSession marks a route that any authenticated person may use.
@@ -53,7 +54,7 @@ var Permissions = []Permission{
 	AccountsRead, AccountsBenefits, AccountsBadges, AccountsNames, ContributorsRead, ContributorsManage,
 	ForumRead, ForumPublish, ForumComments, ModerationRead, ModerationDecide, ModerationBlock,
 	HelpdeskRead, HelpdeskReply, ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
-	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, AuditRead,
+	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, SourcesRead, AuditRead,
 }
 
 // routePermissions names the power of every administrative route. A route that
@@ -62,6 +63,10 @@ var routePermissions = map[string]Permission{
 	"GET /v1/admin/session":                                   OwnSession,
 	"DELETE /v1/admin/session":                                OwnSession,
 	"GET /v1/admin/overview":                                  OwnSession,
+	"GET /v1/admin/second-factor":                             OwnSession,
+	"POST /v1/admin/second-factor":                            OwnSession,
+	"POST /v1/admin/second-factor/confirm":                    OwnSession,
+	"POST /v1/admin/second-factor/disable":                    OwnSession,
 	"POST /v1/admin/sessions/revoke-all":                      OwnerOnly,
 	"GET /v1/admin/team":                                      OwnerOnly,
 	"POST /v1/admin/team/roles":                               OwnerOnly,
@@ -84,6 +89,7 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/accounts/{id}/public-name/reset":          AccountsNames,
 	"GET /v1/admin/audit":                                     AuditRead,
 	"GET /v1/admin/usage":                                     UsageRead,
+	"GET /v1/admin/sources":                                   SourcesRead,
 	"GET /v1/admin/owner-overview":                            OwnerOnly,
 	"GET /v1/admin/pauta/affiliates":                          OwnerOnly,
 	"POST /v1/admin/pauta/affiliates":                         OwnerOnly,
@@ -140,6 +146,16 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/helpdesk/reports/{id}/close":              HelpdeskReply,
 	"POST /v1/admin/helpdesk/files/{id}/open":                 HelpdeskRead,
 	"GET /v1/admin/helpdesk/files/{id}/content":               HelpdeskRead,
+	"GET /v1/admin/defense":                                   OwnerOnly,
+	"GET /v1/admin/defense/incidents":                         OwnerOnly,
+	"GET /v1/admin/defense/incidents/{id}":                    OwnerOnly,
+	"POST /v1/admin/defense/settings":                         OwnerOnly,
+	"POST /v1/admin/defense/incidents/{id}/approve":           OwnerOnly,
+	"POST /v1/admin/defense/incidents/{id}/diagnose":          OwnerOnly,
+	"POST /v1/admin/defense/incidents/{id}/verdict":           OwnerOnly,
+	"POST /v1/admin/defense/clients/{id}/release":             OwnerOnly,
+	"POST /v1/admin/defense/release-all":                      OwnerOnly,
+	"POST /v1/admin/defense/tests":                            OwnerOnly,
 }
 
 // Routes lists every route of the table.

@@ -43,7 +43,7 @@ type Service interface {
 	Refresh(ctx context.Context, familyID, refreshToken string) (application.Session, error)
 	ValidateAccess(ctx context.Context, familyID, accessToken string) (string, error)
 	RevokeAll(ctx context.Context, accountID string) error
-	LinkProvider(ctx context.Context, accountID, provider, rawToken, audience, nonce string) (domain.ProviderLink, error)
+	LinkProvider(ctx context.Context, familyID, accessToken, provider, rawToken, audience, nonce string) (domain.ProviderLink, error)
 	LoginWithProvider(ctx context.Context, req application.ProviderLogin) (application.AuthResult, error)
 	LinkGoogleNative(ctx context.Context, familyID, accessToken string, req application.ProviderLogin) (domain.ProviderLink, error)
 	UnlinkProvider(ctx context.Context, accountID, provider string) error
@@ -412,7 +412,7 @@ func validProvider(provider string) bool {
 }
 
 // linkProvider binds a verified provider subject to the session-owned
-// account. The account derives server-side from the live session; client
+// account. The account derives server-side from a recent sign-in; client
 // account identifiers are never trusted and the expected audience stays
 // server-side.
 func (h Handler) linkProvider(w http.ResponseWriter, r *http.Request) {
@@ -428,12 +428,7 @@ func (h Handler) linkProvider(w http.ResponseWriter, r *http.Request) {
 		bad(w, r)
 		return
 	}
-	accountID, err := h.Service.ValidateAccess(r.Context(), dto.FamilyID, dto.AccessToken)
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	link, err := h.Service.LinkProvider(r.Context(), accountID, dto.Provider, dto.IDToken, h.audience(), dto.Nonce)
+	link, err := h.Service.LinkProvider(r.Context(), dto.FamilyID, dto.AccessToken, dto.Provider, dto.IDToken, h.audience(), dto.Nonce)
 	if err != nil {
 		fail(w, r, err)
 		return

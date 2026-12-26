@@ -1,17 +1,21 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/contributor/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/contributor/domain"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 // TestCORS_CTB11 allows only the configured origin on the public route.
@@ -79,6 +83,83 @@ func TestUserRoutes_CTB_RequireSession(t *testing.T) {
 	router.ServeHTTP(w, req)
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+}
+
+type proofStore struct {
+	application.Store
+	claim domain.Claim
+}
+
+func (s proofStore) RunInTx(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
+	return fn(ctx, nil)
+}
+
+func (s proofStore) LockClaim(context.Context, pgx.Tx, string) (domain.Claim, error) {
+	return s.claim, nil
+}
+
+func (s proofStore) SetClaimProof(_ context.Context, _ pgx.Tx, _, _, gistID string, status domain.ProofStatus, _ time.Time) (domain.Claim, error) {
+	s.claim.GistID, s.claim.ProofStatus = gistID, status
+	return s.claim, nil
+}
+
+type gistCounter struct {
+	stubGitHubStats
+	asked int
+}
+
+func (g *gistCounter) Gist(context.Context, string) (domain.Gist, error) {
+	g.asked++
+	return domain.Gist{}, domain.ErrNotFound
+}
+
+// TestClaimProof_CTB04_AttemptsPerAccount: each proof is one question to
+// GitHub, so an account has five at once and regains one every ten minutes. A
+// value that is no gist ID asks nothing and spends nothing.
+func TestClaimProof_CTB04_AttemptsPerAccount(t *testing.T) {
+	const first, second = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+	now, gh := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC), &gistCounter{}
+	send := func(h http.Handler, account, gist string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/v1/contributor/claims/33333333-3333-4333-8333-333333333333/proof",
+			strings.NewReader(`{"family_id":"`+account+`","access_token":"token","gist_id":"`+gist+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	proofs := NewProofAllowance(func() time.Time { return now })
+	routes := map[string]http.Handler{}
+	for _, account := range []string{first, second} {
+		router := chi.NewRouter()
+		UserHandler{
+			Service: &application.Service{Store: proofStore{claim: domain.Claim{AccountID: account, State: domain.ClaimPending, ExpiresAt: now.Add(time.Hour)}},
+				GitHub: gh, Clock: func() time.Time { return now }, NewID: func() (string, error) { return first, nil }},
+			Sessions: func(_ context.Context, family, _ string) (string, error) { return family, nil },
+			Proofs:   proofs,
+		}.RegisterRoutes(router)
+		routes[account] = router
+	}
+	for range 10 {
+		if w := send(routes[first], first, "public"); w.Code != http.StatusBadRequest {
+			t.Fatalf("no gist ID: %d %s", w.Code, w.Body)
+		}
+	}
+	for i := range 5 {
+		if w := send(routes[first], first, "a1"); w.Code != http.StatusOK {
+			t.Fatalf("proof %d: %d %s", i+1, w.Code, w.Body)
+		}
+	}
+	w := send(routes[first], first, "a1")
+	if w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "contributor.quota") || w.Header().Get("Retry-After") != "601" || gh.asked != 5 {
+		t.Fatalf("sixth proof: %d %s Retry-After=%q questions=%d", w.Code, w.Body, w.Header().Get("Retry-After"), gh.asked)
+	}
+	if w := send(routes[second], second, "a1"); w.Code != http.StatusOK {
+		t.Fatalf("another account: %d %s", w.Code, w.Body)
+	}
+	now = now.Add(10 * time.Minute)
+	if got := []int{send(routes[first], first, "a1").Code, send(routes[first], first, "a1").Code}; got[0] != http.StatusOK || got[1] != http.StatusTooManyRequests {
+		t.Fatalf("ten minutes later: %v", got)
 	}
 }
 

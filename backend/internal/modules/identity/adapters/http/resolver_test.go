@@ -93,3 +93,24 @@ func TestDefaultResolverTrustsNothing(t *testing.T) {
 		t.Fatalf("empty allowlist must bill the peer, got %q", got)
 	}
 }
+
+// A proxy may add its address as a line of its own. The lines form one list,
+// so the client address is still the last one, which the proxy observed.
+func TestResolverReadsEveryForwardedLine(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		lines []string
+		want  string
+	}{
+		{"line of the proxy after another", []string{"198.51.100.7", "198.51.100.8"}, "198.51.100.8"},
+		{"list and line", []string{"198.51.100.5, 198.51.100.6", "198.51.100.8"}, "198.51.100.8"},
+		{"empty line of the proxy", []string{"198.51.100.7", ""}, "198.51.100.7"},
+	} {
+		req := httptest.NewRequest("POST", "/v1/identity/challenges", strings.NewReader(`{}`))
+		req.RemoteAddr = "10.0.0.5:41230"
+		req.Header["X-Forwarded-For"] = tc.lines
+		if got, err := trustedResolver().ClientIP(req); err != nil || got != tc.want {
+			t.Errorf("%s: client = %q, %v; want %q", tc.name, got, err, tc.want)
+		}
+	}
+}

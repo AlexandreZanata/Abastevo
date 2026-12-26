@@ -32,8 +32,9 @@ const ownerColumn = `account_id = $1::uuid`
 const boundContributor = `b.account_id = $1::uuid`
 
 // onlyHolder keeps out the first day and the trust of an identity that another
-// account also held: both tell about that account too.
-const onlyHolder = `NOT EXISTS (SELECT 1 FROM account_binding_audit h
+// account also held: both tell about that account too. An erased identity
+// answers neither, as the history of its holders ends after the erasure.
+const onlyHolder = `c.status <> 'deleted' AND NOT EXISTS (SELECT 1 FROM account_binding_audit h
 			WHERE h.contributor_id = b.contributor_id AND h.account_id <> b.account_id)`
 
 // heldBindings lists the identities bound to the account, each with the moment

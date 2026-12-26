@@ -7,7 +7,7 @@
 openapi: 3.1.0
 info:
   title: Abastevo Data API
-  version: 1.2.0
+  version: 1.2.1
   summary: Managed infrastructure for Brazilian fuel station and official price data
   description: 'Programmatic access to normalized Brazilian fuel stations, current official
 
@@ -192,7 +192,8 @@ paths:
       - Stations
       operationId: searchCommercialStations
       summary: Search stations
-      description: Filtered station search paginated with an opaque cursor bound to the active filter set. Requires `stations.read`.
+      description: Filtered station search paginated with an opaque cursor bound to the active filter set. A suspended or
+        revoked station is not in the list, and its own routes keep answering. Requires `stations.read`.
       parameters:
       - name: state
         in: query
@@ -277,6 +278,8 @@ paths:
       operationId: findNearbyCommercialStations
       summary: Find stations near a coordinate
       description: 'PostGIS distance search around `(lat, lon)` within `radius_m` (100 to 15,000 m).
+
+        A suspended or revoked station is not in the list.
 
         Request coordinates are never logged, cached or persisted. Requires `stations.read`.
 
@@ -367,7 +370,13 @@ paths:
       summary: Incremental station catalog changes
       description: 'Delta sync feed ordered by `(created_at, station_id)` for ERPs, fleets and
 
-        logistics systems to mirror the catalog without full crawls. Requires `stations.read`.
+        logistics systems to mirror the catalog without full crawls. It has every station,
+
+        also the suspended and revoked ones, with its `status`. A station that was put back
+
+        after a suspension or revocation comes again, in the place of that moment instead of
+
+        the one of its `created_at`. Requires `stations.read`.
 
         '
       parameters:
@@ -905,8 +914,8 @@ paths:
       - Benchmarks
       operationId: getCommercialPriceRanking
       summary: Lowest official prices ranking by geography and fuel
-      description: Ranks stations or municipalities in the latest published ANP survey revision. Requires `prices.read` or
-        `regional.read`.
+      description: Ranks stations or municipalities in the latest published ANP survey revision, without the suspended and
+        revoked stations. Requires `prices.read` or `regional.read`.
       parameters:
       - name: fuel_product
         in: query

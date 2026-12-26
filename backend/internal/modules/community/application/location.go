@@ -1,5 +1,7 @@
 package application
 
+import "math"
+
 // Location risk contract (P16-T01, B-BR-L01…L04). Native OS source
 // signals (Android LocationCompat.isMock / iOS
 // CLLocationSourceInformation.isSimulatedBySoftware) and fix metadata
@@ -104,7 +106,7 @@ func ClassifyFix(in FixInput) FixRisk {
 		out.Verdict, out.Reason = FixManual, FixReasonManualEntry
 	case !in.PermissionGranted:
 		out.Verdict, out.Reason = FixDenied, FixReasonPermissionDenied
-	case !in.HasFix || in.AccuracyMeters == nil || in.FixAgeSeconds == nil:
+	case !in.HasFix || !usableAccuracy(in.AccuracyMeters) || in.FixAgeSeconds == nil:
 		// A fix missing any usable component is not a fix: no signal
 		// beats a synthesized one.
 		out.Verdict, out.Reason = FixUnknown, FixReasonNoFix
@@ -116,7 +118,7 @@ func ClassifyFix(in FixInput) FixRisk {
 		out.Verdict, out.Reason = FixSimulated, FixReasonSimulatedSource
 	case *in.FixAgeSeconds < 0:
 		out.Verdict, out.Reason = FixUnknown, FixReasonClockAnomaly
-	case in.ClockSkewSeconds != nil && absInt64(*in.ClockSkewSeconds) > MaxClockSkewSeconds:
+	case in.ClockSkewSeconds != nil && (*in.ClockSkewSeconds > MaxClockSkewSeconds || *in.ClockSkewSeconds < -MaxClockSkewSeconds):
 		out.Verdict, out.Reason = FixUnknown, FixReasonClockAnomaly
 	case *in.FixAgeSeconds > MaxFixAgeSeconds:
 		out.Verdict, out.Reason = FixUnknown, FixReasonStaleFix
@@ -150,19 +152,18 @@ func freshnessBand(age *int64) string {
 	return FixFreshnessFresh
 }
 
+// usableAccuracy reports whether the radius is a finite distance. A negative
+// one, an infinite one or NaN says nothing about the place, like a missing one.
+func usableAccuracy(accuracy *float64) bool {
+	return accuracy != nil && *accuracy >= 0 && !math.IsInf(*accuracy, 1)
+}
+
 func accuracyBand(accuracy *float64) string {
-	if accuracy == nil {
+	if !usableAccuracy(accuracy) {
 		return FixAccuracyUnknown
 	}
 	if *accuracy > MaxClaimAccuracyM {
 		return FixAccuracyCoarse
 	}
 	return FixAccuracyAccurate
-}
-
-func absInt64(v int64) int64 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }

@@ -61,6 +61,9 @@ type VerifyPorts struct {
 	Clock        func() time.Time
 	Download     func(ctx context.Context, key string, maxBytes int64) ([]byte, error)
 	Upload       func(ctx context.Context, key, contentType string, body []byte) error
+	// Compact makes the stored copy smaller (B-BR-M08). Nil stores the
+	// sanitized bytes as they are.
+	Compact func(clean []byte) []byte
 }
 
 // Outcome binds one verified snapshot: the READY session plus the
@@ -124,6 +127,9 @@ func Verify(ctx context.Context, p VerifyPorts, session domain.Session) (Outcome
 		return Outcome{}, err
 	}
 	finalKey := media.FinalKey(snap.Bytes)
+	if p.Compact != nil {
+		clean = p.Compact(clean)
+	}
 	sanitizedSum := sha256.Sum256(clean)
 	sanitizedHash := hex.EncodeToString(sanitizedSum[:])
 	authority, err := writeFinal(ctx, p, finalKey, domain.AllowedMIME, sanitizedHash, clean)

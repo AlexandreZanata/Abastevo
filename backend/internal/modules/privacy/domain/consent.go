@@ -30,6 +30,10 @@ const (
 	MaxTermsDigestChars = 128
 	// MaxImageIDChars bounds the per-image scope reference.
 	MaxImageIDChars = 128
+	// MaxConsentRevision is the last revision a client may send: every
+	// JSON reader holds it exactly. A grant stays below it, so an owner
+	// always has a revision left to withdraw with.
+	MaxConsentRevision uint64 = 1<<53 - 1
 )
 
 // Consent states. There is no stored OFF state: an absent record is
@@ -171,6 +175,8 @@ func GrantConsent(current *Consent, p ConsentParams, currentVersion, currentDige
 // consent establishes the REVOKED baseline so a later stale grant
 // cannot slip through. Repeating the stored revocation converges;
 // a smaller revision is stale; owner mismatch reads as not found.
+// A grant stored at or past MaxConsentRevision leaves its owner no
+// greater revision to send, so from that one on an OFF lands in place.
 func RevokeConsent(current *Consent, contributorID, contributorRef string, revision uint64, at time.Time) (Consent, ConsentReceipt, error) {
 	contributorID = strings.TrimSpace(contributorID)
 	contributorRef = strings.TrimSpace(contributorRef)
@@ -191,6 +197,9 @@ func RevokeConsent(current *Consent, contributorID, contributorRef string, revis
 	if current.ContributorID != contributorID || current.ContributorRef != contributorRef {
 		return Consent{}, ConsentReceipt{}, ErrNotFound
 	}
+	if revision >= MaxConsentRevision && current.Revision >= MaxConsentRevision {
+		revision = current.Revision
+	}
 	if revision < current.Revision {
 		return Consent{}, ConsentReceipt{}, ErrStaleConsent
 	}
@@ -202,7 +211,9 @@ func RevokeConsent(current *Consent, contributorID, contributorRef string, revis
 				DecidedAt: current.DecidedAt, Replayed: true,
 			}, nil
 		}
-		return Consent{}, ConsentReceipt{}, ErrConflict
+		if revision < MaxConsentRevision {
+			return Consent{}, ConsentReceipt{}, ErrConflict
+		}
 	}
 	next := *current
 	next.State = StateRevoked

@@ -176,3 +176,46 @@ test('a valid large export may exceed the regular JSON limit only on the audited
   const got=await api.privateExport(org,id,new AbortController().signal);
   assert.equal(got.sha256,payload.sha256);
 });
+test('a package above the limit does not suggest filters, which its format refuses',async()=>{
+  const failed=(kind,parameters={})=>({...queued,kind,state:'FAILED',attempts:1,failed_at:at,failure_code:'EXPORT_TOO_LARGE',parameters,
+    parameters_digest:sha(JSON.stringify(['orgexport.parameters.v1',org,kind,JSON.stringify(parameters)]))});
+  assert.throws(()=>parameters('org.full_export.zip',{period_start:'2026-11-01',period_end:'2026-11-30'}),{kind:'invalid'});
+  const {r}=fixture(()=>({items:[failed('org.full_export.zip'),{...failed('fleet.meter_reading_list.csv'),export_id:uuid(91)}],next_cursor:''}));
+  await r.list(); assert.equal(r.state.jobs.length,2);
+  const [whole,readings]=r.state.jobs.map(job=>job.failure);
+  assert.match(whole,/excedeu o limite/); assert.doesNotMatch(whole,/reduza|use filtros/i);
+  assert.match(readings,/use filtros/);
+});
+
+test('the complete export is offered only with both permissions, and an auditor keeps the search alone', async()=>{
+  const kind='org.full_export.zip', only=(...permissions)=>({...authority,permissions});
+  for(const [permissions,offered] of [
+    [['rpt.export.run','audit.event.read','org.settings.manage'],true], [['rpt.export.run','audit.event.read'],false],
+    [['rpt.export.run','org.settings.manage'],false], [['audit.event.read','org.settings.manage'],false],
+  ]) {
+    const {r,calls}=fixture(undefined,undefined,only(...permissions));
+    assert.equal(r.allowed(kind),offered,permissions.join());
+    await r.request(kind,{},op); assert.equal(calls.length,offered?1:0,permissions.join());
+  }
+  const {r,calls}=fixture(async()=>events,undefined,only('audit.event.read'));
+  assert.deepEqual([r.exports,r.audits,Object.keys(FORMATS).filter(k=>r.allowed(k))],[false,true,[]]);
+  await r.list(''); assert.equal(calls.length,0);
+  await r.audit({limit:'25'}); assert.equal(calls.length,1); assert.equal(r.state.events.length,1);
+});
+
+test('the search says who acted, also when nobody of the company did and with an API that does not tell',async()=>{
+  const shown=async fields=>{const {r}=fixture(()=>({...events,events:[{...audit,...fields}]}));await r.audit({limit:'25'});return r.state.events[0]&&[r.state.events[0].who,r.state.events[0].actor];};
+  for(const [fields,who] of [
+    [{actor_kind:'PERSON',actor_name:'Maria da Frota'},'Maria da Frota'],
+    [{actor_kind:'PERSON'},'Nome indisponível'], [{actor_kind:'AUTOMATIC'},'Sistema, sem ação de uma pessoa'], [{actor_kind:'PLATFORM'},'Equipe do Abastevo'],
+    // Neither an earlier API nor a later kind empties the search.
+    [{},''], [{actor_kind:'LATER'},''],
+    // A name never stands for somebody who did not act.
+    [{actor_kind:'AUTOMATIC',actor_name:'Maria da Frota'},'Sistema, sem ação de uma pessoa'], [{actor_name:'Maria da Frota'},''],
+  ]) assert.deepEqual(await shown(fields),[who,account],JSON.stringify(fields));
+  // The register takes a name of invisible characters only: one of them must not close the search.
+  for(const actor_name of ['\uFEFF','\u200B\u2060']) assert.deepEqual(await shown({actor_kind:'PERSON',actor_name}),['Nome indisponível',account],JSON.stringify(actor_name));
+  for(const actor_name of ['',' ',7,'x'.repeat(201),null]) assert.equal(await shown({actor_kind:'PERSON',actor_name}),undefined,String(actor_name));
+  const {r,calls}=fixture(()=>events);
+  await r.audit({limit:'25',actor_name:'Maria'}); assert.equal(calls.length,0);
+});

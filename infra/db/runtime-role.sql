@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000461. Relations: 550 granted, 6 without access.
--- Sequences: 8. Explicit functions: 14.
+-- Schema version: 000502. Relations: 560 granted, 7 without access.
+-- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000461' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000461 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000502' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000502 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -68,17 +68,17 @@ GRANT USAGE ON SCHEMA public TO :"runtime_role";
 --   org_meter_current_rebuild(uuid): operator projection rebuild (EMP-METER-006, EDR-317); never reachable from a route or job.
 -- Relations.
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE ON TABLE public.account_binding_audit TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_contributor_bindings TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_email_codes TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_intents TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.account_erasure_requests TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_erasure_intents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_erasure_requests TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_chunks TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_export_requests TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_admission_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_key_credentials TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_notifications TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.account_oidc_nonces TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE ON TABLE public.account_oidc_nonces TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_provider_grants TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_provider_links TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.account_provider_revocations TO :"runtime_role";
@@ -89,6 +89,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.accounts TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.admin_audit_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_idempotency TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_login_attempts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_recovery_codes TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_second_factors TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.alert_inbox TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.alert_operations TO :"runtime_role";
@@ -119,7 +121,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.claim_declarations TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.claim_proofs TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.cloud_changes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_device_revocations TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_devices TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.cloud_devices TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.cloud_erased_ids TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.cloud_operations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_records TO :"runtime_role";
@@ -139,7 +141,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_key_activity TO :"ru
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_keys TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_link_exceptions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_paid_terms TO :"runtime_role";
-GRANT SELECT ON TABLE public.commercial_api_plans TO :"runtime_role";
+-- no access: public.commercial_api_plans
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_reversals TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_stripe_events TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_terms_acceptances TO :"runtime_role";
@@ -168,6 +170,12 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.contributor_github_links TO :"runti
 GRANT SELECT, INSERT, DELETE ON TABLE public.contributor_links TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.contributor_profile_edits TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.contributor_profiles TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_ai_spending TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_incidents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_instances TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.defense_keeper TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_orders TO :"runtime_role";
+GRANT SELECT, UPDATE ON TABLE public.defense_settings TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.directory_access_points TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.directory_identifiers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.directory_location_revisions TO :"runtime_role";
@@ -206,7 +214,7 @@ GRANT SELECT ON TABLE public.enterprise_regional_datasets TO :"runtime_role";
 GRANT SELECT ON TABLE public.enterprise_regional_series TO :"runtime_role";
 GRANT SELECT ON TABLE public.enterprise_regional_series_samples TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.entitlement_grants TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.evidence_final_outputs TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.evidence_final_outputs TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.evidence_objects TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.evidence_sessions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.evidence_sweep_observation TO :"runtime_role";
@@ -324,7 +332,7 @@ GRANT SELECT ON TABLE public.org_company_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_compliance_items TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_connections TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_connector_approvals TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.org_consolidation_grants TO :"runtime_role";
+GRANT SELECT, UPDATE ON TABLE public.org_consolidation_grants TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_cost_centre_codes TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_cost_centre_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_cost_centres TO :"runtime_role";
@@ -605,6 +613,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.revendas_proposals TO :"run
 GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_reversals TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.revendas_stripe_events TO :"runtime_role";
 GRANT SELECT ON TABLE public.schema_migrations TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.source_acceptances TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.source_checks TO :"runtime_role";
+GRANT SELECT ON TABLE public.source_reports TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.staff_assignments TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_announced_prices TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.station_correction_decisions TO :"runtime_role";
@@ -628,6 +639,7 @@ GRANT USAGE ON SEQUENCE public.account_key_admission_events_id_seq TO :"runtime_
 GRANT USAGE ON SEQUENCE public.admin_audit_events_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_activations_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_control_events_id_seq TO :"runtime_role";
+GRANT USAGE ON SEQUENCE public.defense_orders_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.helpdesk_report_number TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";

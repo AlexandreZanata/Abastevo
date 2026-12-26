@@ -289,6 +289,57 @@ func TestTeam_BO08_EndDateStopsTheSession(t *testing.T) {
 	}
 }
 
+// A refused request is not activity (ADM-05): a session that its person could
+// not use goes idle, and a later end date does not bring it back.
+func TestTeam_BO08_RefusedRequestsDoNotKeepASessionAlive(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Auditoria", "audit.read")
+	id, key := h.member("Elisa", role)
+	result, err := h.service.Login(ctx, key, hashIP("198.51.100.7"), "req")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	at := func(minutes int) (app.Session, error) {
+		return h.store.Authenticate(ctx, result.Token, start.Add(time.Duration(minutes)*time.Minute))
+	}
+	until := func(end *time.Time) {
+		t.Helper()
+		if _, err := h.service.EditMember(ctx, h.own("edit"), app.MemberInput{
+			ID: id, Revision: h.find(id).Revision, Name: "Elisa", RoleIDs: []string{role}, AccessUntil: end,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session, err := at(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := start.Add(time.Minute)
+	until(&end)
+	for _, minutes := range []int{25, 50} {
+		if _, err := at(minutes); !errors.Is(err, domain.ErrUnauthorized) {
+			t.Fatalf("minute %d after the end date: %v", minutes, err)
+		}
+		var seen time.Time
+		if err := h.pool.QueryRow(ctx, "SELECT last_seen_at FROM admin_sessions WHERE id = $1", session.ID).Scan(&seen); err != nil {
+			t.Fatal(err)
+		}
+		if !seen.Equal(session.LastSeenAt) {
+			t.Fatalf("the refused request of minute %d counted as activity: %s, want %s", minutes, seen, session.LastSeenAt)
+		}
+	}
+	until(nil)
+	if _, err := at(55); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("an idle session works again: %v", err)
+	}
+	// Inside the idle time the same person goes on with the same session.
+	if _, err := at(20); err != nil {
+		t.Fatalf("session inside the idle time: %v", err)
+	}
+}
+
 func TestTeam_BO03_RemovalAndCommandNeverBothWin(t *testing.T) {
 	h := newTeam(t)
 	ctx := context.Background()

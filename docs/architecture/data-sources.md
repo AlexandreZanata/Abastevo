@@ -14,6 +14,10 @@ moved the survey from `.../precos-e-defesa-da-concorrencia/precos/` to
 `.../arquivos-precos/` on 2026-12-05..06 without a redirect, then reverted it
 back to `.../precos/` by 2026-12-07 (`.../arquivos-precos/` now answers 404).
 
+Every data source of the project, with its address and the greatest age of its data,
+is in [`sources-v1.json`](../../contracts/testdata/anp-source/sources-v1.json), which
+the [daily check](../operations/source-health.md) reads.
+
 ## Download URL pattern
 
 Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/{YEAR}/`
@@ -27,9 +31,11 @@ ANP is not consistent: some weeks mix separators
 (`resumo_semanal_lpc_2026_11_15_2026-11-21.xlsx`), drop a zero
 (`2026-08-30-2026-09-5`) or add a `-1` duplicate suffix. The app parser accepts
 any `-`, `_` or `.` separator and unpadded days. The backend worker imports
-only the station file, under its current or earlier shape; it never fetches the
-summary (municipal aggregates, no station rows). There is no fixed permanent
-URL: the listing page is the index.
+only the station file that the listing page links under each week, whatever its
+name, and tries the two shapes above when the page does not help
+([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)); it never
+fetches the summary (municipal aggregates, no station rows). There is no fixed
+permanent URL: the listing page is the index.
 
 ## Discovery strategy (for SyncJob)
 
@@ -47,7 +53,9 @@ URL: the listing page is the index.
 
 ### Header rows
 
-Rows 0–5 are metadata. **Row 6** (0-indexed) is the column header. Data starts at row 7.
+Titles come first and the header follows, in row 10 of the files seen so far. Readers find it by the
+[names of its columns](#shared-names), never by its row. `CAPITAIS` has the same names as `MUNICIPIOS`, so the
+app finds the sheet by its name too.
 
 ### MUNICIPIOS sheet columns
 
@@ -80,13 +88,13 @@ Rows 0–5 are metadata. **Row 6** (0-indexed) is the column header. Data starts
 
 ### Header rows
 
-Rows 0–6 are metadata. **Row 7** is the column header. Data starts at row 8.
+The same as in the summary. Every sheet with the header of the station file is read, whatever its name.
 
 ### Columns
 
 | Column | Type | Example |
 |--------|------|---------|
-| CNPJ | string (13 digits, leading zeros lost in Excel) | `61602199002409` |
+| CNPJ | 14 digits or letters, the last two digits; Excel loses the zeros at the start | `61602199002409` |
 | RAZÃO | string | `COMPANHIA ULTRAGAZ S A` |
 | FANTASIA | string | `ULTRAGAZ` |
 | ENDEREÇO | string | `RUA AMARO CASTRO LIMA` |
@@ -112,6 +120,27 @@ Rows 0–6 are metadata. **Row 7** is the column header. Data starts at row 8.
 
 - Rule: a file-backed Room import of the full weekly summary and station samples must remain below 15 MiB after checkpoint and close. Existing imported rows must survive upgrades.
 - Use case: open a schema 37 database on the upgraded app, preserve its survey and price rows, and query stations by survey, state, municipality, and product with price ordering. The discovery index covers this lookup and its location prefix. It also supports cleanup by survey.
+
+## Shared names
+
+The exact names of the columns, fuels and units of both survey files, the plausible
+prices, the reasons that hold a file and the form of the station registry are tables
+that every reader can use,
+beside the address in `contracts/testdata/anp-source/`:
+
+| File | Holds |
+|------|-------|
+| [`layout-survey-v1.json`](../../contracts/testdata/anp-source/layout-survey-v1.json) | Known names of each column, per file kind, and which ones are needed |
+| [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json) | Spellings of the fuels and units, per file kind, and the range of a possible price |
+| [`reasons-v1.json`](../../contracts/testdata/anp-source/reasons-v1.json) | Codes and sentences of the reasons that hold a file |
+| [`layout-registry-v1.json`](../../contracts/testdata/anp-source/layout-registry-v1.json) | The station registry: known names of its columns, separators and encodings |
+| [`city-names-v1.json`](../../contracts/testdata/anp-source/city-names-v1.json) | Old names and second spellings of cities, each with its IBGE code |
+| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason. [`app-cases-v1.json`](../../contracts/testdata/anp-source/cases/app-cases-v1.json) adds the summary and the limits of the apps. The [`registry-` files](../../contracts/testdata/anp-source/cases/registry-cases-v1.json) are the same for the station registry |
+
+A program that carries a copy compares it byte by byte in a test
+(`backend/internal/platform/anpsource`, `data/src/main/resources/anp-source`
+and `iosApp/Sources/AnpFuelCore/Resources` do). The files in `cases/` come from
+`scripts/make-anp-source-cases.py`; change the script, never a file.
 
 ## Product name mapping
 

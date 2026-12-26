@@ -38,9 +38,12 @@ object EntityDomainMapper {
             stationImportedAt = stationImportedAt,
         )
 
-    fun toAveragePriceEntity(row: AveragePriceRow, surveyWeekId: String): AveragePriceEntity {
+    fun toAveragePriceEntity(
+        row: AveragePriceRow,
+        surveyWeekId: String,
+        fuelProduct: FuelProduct = AnpProductMapper.toFuelProductOrThrow(row.productLabel),
+    ): AveragePriceEntity {
         val state = AnpStateMapper.toAbbreviation(row.state)
-        val fuelProduct = AnpProductMapper.toFuelProductOrThrow(row.productLabel)
         return AveragePriceEntity(
             id = averagePriceId(surveyWeekId, state, row.municipality, fuelProduct.name),
             surveyWeekId = surveyWeekId,
@@ -56,9 +59,12 @@ object EntityDomainMapper {
         )
     }
 
-    fun toStationPriceEntity(row: StationPriceRow, surveyWeekId: String): StationPriceEntity {
+    fun toStationPriceEntity(
+        row: StationPriceRow,
+        surveyWeekId: String,
+        fuelProduct: FuelProduct = AnpProductMapper.toFuelProductOrThrow(row.productLabel),
+    ): StationPriceEntity {
         val state = AnpStateMapper.toAbbreviation(row.stateName)
-        val fuelProduct = AnpProductMapper.toFuelProductOrThrow(row.productLabel)
         val cnpjDigits = AnpCnpjMapper.normalizeDigits(row.cnpj)
         return StationPriceEntity(
             id = stationPriceId(surveyWeekId, cnpjDigits, fuelProduct.name),
@@ -71,7 +77,7 @@ object EntityDomainMapper {
             state = state,
             brand = row.brand?.trim(),
             fuelProduct = fuelProduct.name,
-            price = row.price.toDouble(),
+            price = requireNotNull(row.price) { "A station price needs a value" }.toDouble(),
             collectedAt = row.collectedAt?.toString(),
         )
     }
@@ -80,7 +86,7 @@ object EntityDomainMapper {
         PriceSurvey.restore(
             id = DomainId.from(entity.id),
             surveyWeek = SurveyWeek.fromIsoDates(entity.startDate, entity.endDate),
-            summaryImportedAt = Instant.ofEpochMilli(entity.summaryImportedAt),
+            summaryImportedAt = entity.summaryImportedAt.takeIf { it != SurveyWeekEntity.NO_SUMMARY }?.let(Instant::ofEpochMilli),
             stationImportedAt = entity.stationImportedAt?.let(Instant::ofEpochMilli),
         )
 
@@ -161,8 +167,7 @@ object EntityDomainMapper {
             id = priceSurvey.id.value,
             startDate = priceSurvey.surveyWeek.startDate.toString(),
             endDate = priceSurvey.surveyWeek.endDate.toString(),
-            summaryImportedAt = priceSurvey.summaryImportedAt?.toEpochMilli()
-                ?: error("PriceSurvey summaryImportedAt is required"),
+            summaryImportedAt = priceSurvey.summaryImportedAt?.toEpochMilli() ?: SurveyWeekEntity.NO_SUMMARY,
             stationImportedAt = priceSurvey.stationImportedAt?.toEpochMilli(),
         )
 

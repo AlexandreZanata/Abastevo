@@ -350,3 +350,45 @@ func TestCodeClientCapProtectsMailBudgetOnSQL(t *testing.T) {
 		t.Fatalf("concurrent accepted = %d, want %d", accepted.Load(), domain.MaxCodesPerClientPerHour)
 	}
 }
+
+// The digest of a client lasts one UTC day. Within a day it is one subject, so
+// the allowance holds; the next day nothing links the new digest to the old.
+func TestClientDigestLastsOneDayOnSQL(t *testing.T) {
+	rig := newAccountRig(t, nil)
+	creation, _, err := Account(rig.pool, []byte(strings.Repeat("k", 32)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 25, 22, 0, 0, 0, time.UTC)
+	creation.now = func() time.Time { return now }
+	spend := func() time.Duration {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/v1/accounts/keys", nil)
+		req.RemoteAddr = "198.51.100.80:40000"
+		retry, err := creation.Spend(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return retry
+	}
+	for i := range domain.MaxKeyAccountsPerClientPerHour {
+		if retry := spend(); retry != 0 {
+			t.Fatalf("request %d refused for %v", i, retry)
+		}
+	}
+	// The same moment in another time zone is the same day.
+	now = now.Add(time.Hour).In(time.FixedZone("ahead", 5*60*60))
+	if spend() == 0 {
+		t.Fatal("the allowance grew within a day")
+	}
+	now = now.Add(time.Hour)
+	if retry := spend(); retry != 0 {
+		t.Fatalf("first request of the next day refused for %v", retry)
+	}
+	if got := rig.count(t, "SELECT count(*) FROM identity_rate_windows"); got != 2 {
+		t.Fatalf("subjects = %d, want one for each day", got)
+	}
+	if got := rig.count(t, "SELECT count(DISTINCT right(subject_digest, 64)) FROM identity_rate_windows"); got != 2 {
+		t.Fatalf("distinct digests = %d, want one for each day", got)
+	}
+}

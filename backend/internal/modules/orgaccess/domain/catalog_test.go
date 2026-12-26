@@ -63,7 +63,7 @@ func TestUnknownKeysAndZeroCatalogFailClosed(t *testing.T) {
 	if (d.Rule{}).Coverage() != d.Denied {
 		t.Fatal("zero rule grants")
 	}
-	if r, p := catalog.Versions(); r != "org-roles-v1" || p != "org-permissions-v9" {
+	if r, p := catalog.Versions(); r != "org-roles-v1" || p != "org-permissions-v10" {
 		t.Fatal("unversioned catalog")
 	}
 }
@@ -92,7 +92,7 @@ func TestMatrixFootnotesAndRecordRulesSurviveRoleCombinations(t *testing.T) {
 	require(t, d.Admin, "auth.role.assign", d.AssignedScope, d.CannotAssignOwner, d.RecordRules)
 	require(t, d.Driver, "gps.location.read_live", d.OwnRecords, d.OwnTripsOnly)
 	require(t, d.Driver, "gps.track.read", d.OwnRecords, d.OwnTripsOnly)
-	require(t, d.Auditor, "gps.track.read", d.AssignedScope, d.RecordedTracksOnly)
+	require(t, d.Auditor, "gps.track.read", d.Denied)
 	require(t, d.Auditor, "gps.location.read_live", d.Denied)
 	for _, role := range []d.Role{d.Owner, d.Admin, d.FleetManager, d.Finance} {
 		require(t, role, "agree.agreement.manage", d.AssignedScope, d.FleetSideOnly)

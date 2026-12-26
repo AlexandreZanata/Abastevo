@@ -34,6 +34,7 @@ SELECT d.municipality_code::text AS city, d.state::text AS uf,
     max(p.amount_milli_brl)::bigint AS highest
 FROM latest AS p JOIN directory_stations AS d ON d.id=p.station_id CROSS JOIN survey AS s
 WHERE d.municipality_code IS NOT NULL AND d.state IS NOT NULL
+  AND d.status NOT IN ('suspended', 'revoked')
   AND ($1::text='' OR d.municipality_code= $1::text)
 GROUP BY d.municipality_code,d.state,s.id,s.survey_start,s.survey_end
 HAVING count(*) >= 5
@@ -51,8 +52,10 @@ type PautaCitySamplesRow struct {
 	Highest  int64       `json:"highest"`
 }
 
-// Same observation rule as enterpriseexport/analytics.newer. Never mix
-// survey weeks to fill coverage gaps. Resolve a single city again at export.
+// Same observation rule as enterpriseexport/analytics.newer, and the same
+// stations as the public page of the city: a delisted one is out (B-BR-D13).
+// Never mix survey weeks to fill coverage gaps. Resolve a single city again at
+// export.
 func (q *Queries) PautaCitySamples(ctx context.Context, cityFilter string) ([]PautaCitySamplesRow, error) {
 	rows, err := q.db.Query(ctx, pautaCitySamples, cityFilter)
 	if err != nil {

@@ -18,6 +18,8 @@ export const FORMATS = {
   'org.full_export.zip': ['Pacote da empresa', 'audit.event.read', zip, 'empresa.zip'],
 } as const;
 export type Format = keyof typeof FORMATS;
+// B-BR-EMP-867: the complete export takes the administration of the company too.
+const SECOND: Partial<Record<Format, string>> = { 'org.full_export.zip': 'org.settings.manage' };
 export const JOBS = { QUEUED: 'Na fila', RUNNING: 'Em preparação', READY: 'Disponível', FAILED: 'Falhou', EXPIRED: 'Expirou' };
 export const FAILURES = {
   EXPORT_TOO_LARGE: 'O arquivo excedeu o limite. Reduza o período ou use filtros.',
@@ -25,10 +27,18 @@ export const FAILURES = {
   EXPORT_FORMAT_UNAVAILABLE: 'Esse formato está indisponível.',
   EXPORT_ATTEMPTS_EXHAUSTED: 'O servidor esgotou as tentativas de geração.',
 };
+// These formats take no parameter, so their limit cannot be avoided with one.
+const UNFILTERED: Format[] = ['rpt.trip_logbook.pdf', 'rpt.fueling_statement.pdf', 'org.full_export.zip'];
+function failure(kind: Format, code: unknown): string {
+  if (code === 'EXPORT_TOO_LARGE' && UNFILTERED.includes(kind)) return 'O arquivo excedeu o limite. Este formato não aceita período nem filtros.';
+  return known(FAILURES, code) ? FAILURES[code] : '';
+}
 export const EMPLOYEES = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', TERMINATED: 'Desligado' };
 export const READINGS = { VALID: 'Válida', SUSPECT: 'Suspeita', VOIDED: 'Anulada' };
 export const METERS = { ODOMETER: 'Hodômetro', HOUR_METER: 'Horímetro' };
 export const CATEGORIES = { AUDIT: 'Operação', SENSITIVE_ACCESS: 'Acesso sensível' };
+// Who acted when the entry has no name to show (B-BR-EMP-868/869).
+export const AUTHORS = { PERSON: 'Nome indisponível', AUTOMATIC: 'Sistema, sem ação de uma pessoa', PLATFORM: 'Equipe do Abastevo' };
 export const FUELS = { ...Object.fromEntries(['ETHANOL','GASOLINE_REGULAR','GASOLINE_ADDITIVED','GASOLINE_PREMIUM_GRADE','DIESEL_S500','DIESEL_S10','CNG'].map(k => [k, PRODUCTS[k]])), LPG_P13: 'GLP de 13 kg' };
 type Fields = Record<string, string>;
 type Json = Record<string, unknown>;
@@ -101,7 +111,14 @@ function event(raw: unknown, fields: Fields) {
   for (const key of ['actor_id','action','target_type','target_id','category']) check(!fields[key] || fields[key] === e[key]);
   const time = Date.parse(e.occurred_at);
   check((!fields.recorded_from || time >= Date.parse(fields.recorded_from)) && (!fields.recorded_before || time < Date.parse(fields.recorded_before)));
-  return { id: e.id, actor: e.actor_id, target: e.target_id, action: e.action, type: e.target_type, category: e.category, at: e.occurred_at, reason: code(e.reason) ? e.reason : '' };
+  // An earlier API tells no kind and a later one may tell another: both leave
+  // only the identifier.
+  const kind = known(AUTHORS, e.actor_kind) ? e.actor_kind : '';
+  const name = kind === 'PERSON' ? e.actor_name : undefined;
+  check(name === undefined || typeof name === 'string' && [...name].length <= 200 && /[^ ]/.test(name));
+  // The register takes a name of invisible characters only: it reads as none.
+  const who = kind && (name && /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) ? name : AUTHORS[kind]);
+  return { id: e.id, kind, who, actor: e.actor_id, target: e.target_id, action: e.action, type: e.target_type, category: e.category, at: e.occurred_at, reason: code(e.reason) ? e.reason : '' };
 }
 
 const hash = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
@@ -141,7 +158,7 @@ async function job(raw: unknown, org: string) {
     check(['sha256','row_count','byte_count','media_type','ready_at','expires_at'].every(key => v[key] === null));
   }
   return { id: v.export_id, kind: v.kind, state: v.state, requested: v.requested_at, attempts: v.attempts, max: v.max_attempts,
-    failure: known(FAILURES, v.failure_code) ? FAILURES[v.failure_code] : '', params, file };
+    failure: failure(v.kind, v.failure_code), params, file };
 }
 type Job = Awaited<ReturnType<typeof job>>;
 async function verifyFile(job: Job, raw: Json): Promise<Blob> {
@@ -188,7 +205,8 @@ export class Reports {
   get exports(): boolean { return !!this.state.authority?.permissions?.includes('rpt.export.run'); }
   get audits(): boolean { return !!this.state.authority?.permissions?.includes('audit.event.read'); }
   allowed(kind: unknown): kind is Format {
-    return this.exports && known(FORMATS, kind) && !!this.state.authority?.permissions?.includes(FORMATS[kind][1]);
+    const held = this.state.authority?.permissions;
+    return this.exports && known(FORMATS, kind) && !!held?.includes(FORMATS[kind][1]) && (!SECOND[kind] || held.includes(SECOND[kind]));
   }
   get downloadable(): boolean {
     const { job } = this.state;

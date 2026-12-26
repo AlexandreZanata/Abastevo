@@ -230,3 +230,50 @@ func TestNoDestructivePaths(t *testing.T) {
 		}
 	}
 }
+
+// Erasing a contributor drops an earned tier, and keeps a block under the
+// opaque reference that the prices carry from then on.
+func TestEraseContributorKeepsOnlyABlock(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	now := time.Now()
+	for i, tc := range []struct{ tier, after string }{
+		{domain.TierEstablished, domain.TierNew},
+		{domain.TierBlocked, domain.TierBlocked},
+	} {
+		if _, err := pool.Exec(ctx, "TRUNCATE trust_current, trust_decisions"); err != nil {
+			t.Fatal(err)
+		}
+		var jobs [][]byte
+		decision := testDecision(fmt.Sprintf("d0000000-0000-4000-8000-0000000001%02d", i), tc.tier, now)
+		if _, err := s.AppendDecision(ctx, decision, enqueueStub(&jobs)); err != nil {
+			t.Fatal(err)
+		}
+		// The second pass is a retry of the same request: nothing is left to
+		// erase, and the verdict stays.
+		for pass, want := range []int64{1, 0} {
+			n, err := s.EraseContributor(ctx, "tok-c1", "erased-synthetic")
+			if err != nil || n != want {
+				t.Fatalf("%s pass %d = %d, %v; want %d decisions", tc.tier, pass, n, err, want)
+			}
+			if tier, err := s.Tier(ctx, "tok-c1"); err != nil || tier != domain.TierNew {
+				t.Errorf("%s pass %d: old reference reads %s, %v", tc.tier, pass, tier, err)
+			}
+			if tier, err := s.Tier(ctx, "erased-synthetic"); err != nil || tier != tc.after {
+				t.Errorf("%s pass %d: opaque reference reads %s, %v; want %s", tc.tier, pass, tier, err, tc.after)
+			}
+		}
+	}
+	// A block stored for the old reference between two passes joins the
+	// first one instead of failing the erasure.
+	var jobs [][]byte
+	if _, err := s.AppendDecision(ctx, testDecision("d0000000-0000-4000-8000-000000000201", domain.TierBlocked, now), enqueueStub(&jobs)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.EraseContributor(ctx, "tok-c1", "erased-synthetic"); err != nil || n != 1 {
+		t.Fatalf("late block = %d, %v", n, err)
+	}
+	if tier, err := s.Tier(ctx, "erased-synthetic"); err != nil || tier != domain.TierBlocked {
+		t.Fatalf("late block reads %s, %v", tier, err)
+	}
+}

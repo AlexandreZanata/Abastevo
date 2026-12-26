@@ -25,6 +25,7 @@ import (
 	directoryadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
 
 const (
@@ -73,7 +74,7 @@ func run() error {
 	locationsPath := flag.String("locations", "", "locations.ndjson from prepare_national_coverage")
 	manifestPath := flag.String("manifest", "", "locations-manifest.json binding the locations hash")
 	reportPath := flag.String("report", "", "optional JSON report path")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	dryRun := flag.Bool("dry-run", false, "resolve and compare inside a rolled-back transaction")
 	timeout := flag.Duration("timeout", 5*time.Minute, "overall deadline")
 	flag.Parse()

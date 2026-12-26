@@ -7,28 +7,32 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	platform "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/platform"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
 	odomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/anpsource"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 )
 
-// ParserVersion versions the parse-normalize pipeline: same bytes under a
-// new version reprocess traceably instead of no-op.
-const ParserVersion = "anp-v2"
+// ParserVersion names the reader of the survey: its code, which has to get another
+// number when it reads or judges a file in another way, and the edition of the
+// shared tables. Refused bytes are read again by a reader with another name.
+var ParserVersion = "anp-v3-" + anpsource.Edition()
 
 // Import fetches one discovered file and publishes it through the existing
 // pipeline: fetch, parse, kernel normalization, station resolution, staged
-// batching and atomic publication. Published and needs-review verdicts both
-// complete the job (review state is data, not failure); empty or broken
-// sources fail toward DEAD with cause.
+// batching and atomic publication. A week that the review holds, like an empty
+// or broken source, fails toward DEAD with its reason at every attempt, and the
+// published prices stay (B-BR-SOURCE-06).
 type Import struct {
 	Fetch  *source.Fetcher
 	Parser anp.Parser
@@ -47,10 +51,14 @@ type Import struct {
 	// week already imported asks again, because nothing else would (B-BR-HIST-07),
 	// so it must accept the same revision twice.
 	Compare func(ctx context.Context, revisionID string) error
+	// DB is where the later weeks that wait for this one are queued.
+	DB platform.DBTX
+	// Warn tells the operator about a week that was published with a notice.
+	Warn func(ctx context.Context, code, message string, args ...any)
 }
 
 // Kind implements jobs.Handler.
-func (Import) Kind() string { return "anp-import" }
+func (Import) Kind() string { return importKind }
 
 // Version implements jobs.Handler.
 func (Import) Version() int { return 1 }
@@ -71,6 +79,14 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return fmt.Errorf("import: bad survey window: %w", err)
 	}
+	key := odomain.ImportKey{SourceURL: payload.SourceURL, SourceChecksum: payload.Checksum, ParserVersion: ParserVersion}
+	if payload.Checksum != "" {
+		if attempt, err := im.Import.NextAttempt(ctx, key, surveyStart, surveyEnd, false); err != nil {
+			return err
+		} else if attempt.Refused {
+			return refusedWeek("import", surveyStart, attempt.Findings)
+		}
+	}
 	res, err := im.Fetch.Fetch(ctx, payload.SourceURL, payload.ETag, "")
 	if err != nil {
 		return err
@@ -83,19 +99,31 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	week, err := readSheet(im.Parser, raw)
+	key.SourceChecksum = res.SHA256
+	attempt, err := im.Import.NextAttempt(ctx, key, surveyStart, surveyEnd, false)
 	if err != nil {
 		return err
 	}
+	if attempt.Refused {
+		return refusedWeek("import", surveyStart, attempt.Findings)
+	}
+	week := readSheet(im.Parser, raw)
 	week.keepWindow(surveyStart, surveyEnd)
-	begun, err := im.Import.BeginRun(ctx, odomain.ImportKey{
-		SourceURL: payload.SourceURL, SourceChecksum: res.SHA256, ParserVersion: ParserVersion,
-	}, surveyStart, surveyEnd)
-	if err != nil {
-		return err
+	begun := adapters.BeginResult{NoOp: attempt.Published}
+	if !attempt.Published {
+		key.ParserVersion = attempt.ParserVersion
+		if begun, err = im.Import.BeginRun(ctx, key, surveyStart, surveyEnd); err != nil {
+			return err
+		}
+	}
+	if begun.Held {
+		return refusedWeek("import", surveyStart, begun.Findings)
 	}
 	if begun.NoOp {
 		if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
+			return err
+		}
+		if err := im.requeueHeld(ctx, surveyStart); err != nil {
 			return err
 		}
 		return im.compareCurrent(ctx, surveyStart, surveyEnd)
@@ -128,13 +156,22 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	if !fin.Published && fin.Verdict.Reason == "empty" {
-		return fmt.Errorf("import: empty source")
-	}
 	if !fin.Published {
-		return nil
+		switch fin.Verdict.Reason {
+		case "superseded", "not-current":
+			return nil // A newer sheet of the week was published.
+		}
+		return refusedWeek("import", surveyStart, fin.Verdict.Findings)
+	}
+	if im.Warn != nil {
+		for _, notice := range fin.Verdict.Notices {
+			im.Warn(ctx, "official."+notice.Code, "the week of "+payload.SurveyStart+" was published: "+notice.Detail)
+		}
 	}
 	if err := week.describe(ctx, im.Import, im.Describe, surveyStart, surveyEnd, res.SHA256); err != nil {
+		return err
+	}
+	if err := im.requeueHeld(ctx, surveyStart); err != nil {
 		return err
 	}
 	if im.Compare != nil {
@@ -154,7 +191,7 @@ func (im Import) compareCurrent(ctx context.Context, surveyStart, surveyEnd time
 	}
 	current, err := im.Import.CurrentRevision(ctx, surveyStart, surveyEnd)
 	if errors.Is(err, odomain.ErrUnknownRevision) {
-		return nil // The week waits for a person.
+		return nil
 	}
 	if err != nil {
 		return err
@@ -168,25 +205,41 @@ type normalizedRow struct {
 	Legal string
 	Trade string
 	City  string // IBGE code, empty when the sheet names no known city
+	// MonthFirst is the other reading of a date written as text, with the month
+	// before the day. It only tells why a date is outside its week.
+	MonthFirst time.Time
 }
 
-// normalizeRow maps one parsed row through kernel values. Anything unproven
-// tallies with the fixture reason codes; only exact values stage.
+// normalizeRow maps one parsed row through the names of the contract and the
+// kernel values. Anything unproven tallies with a reason code; only exact values
+// stage (B-BR-SOURCE-08 and 09).
 func normalizeRow(row anp.Row, tally *odomain.QuarantineTally) (normalizedRow, bool) {
 	var out normalizedRow
-	label := row.Cells["PRODUTO"]
-	product, err := kernel.ParseProduct(label)
-	if err != nil {
-		tally.Add(kernel.QuarantineCode(err), row.Cells["CNPJ"])
+	refuse := func(reason string) (normalizedRow, bool) {
+		tally.Add(reason, row.Cells[anpsource.CNPJ])
 		return out, false
 	}
+	label := row.Cells[anpsource.Product]
+	name, known, ambiguous := anpsource.ProductOf(anpsource.Station, label)
+	switch {
+	case ambiguous:
+		return refuse(odomain.RowAmbiguousProduct)
+	case !known && (strings.TrimSpace(label) == "" || strings.HasPrefix(label, anp.ErrorMark)):
+		return refuse(odomain.RowUnknownProduct)
+	case !known:
+		tally.AddNewFuel(anpsource.Fold(label))
+		return out, false
+	}
+	product := kernel.Product(name)
 	unit, err := product.Unit()
 	if err != nil {
-		tally.Add(kernel.QuarantineCode(err), row.Cells["CNPJ"])
-		return out, false
+		return refuse(kernel.QuarantineCode(err))
 	}
-	rawPrice := row.Cells["PRECO"]
-	priceText := sourcePriceText(rawPrice)
+	if written, ok := anpsource.UnitOf(row.Cells[anpsource.Unit]); !ok || written != string(unit) {
+		return refuse(odomain.RowUnitMismatch)
+	}
+	rawPrice := row.Cells[anpsource.Price]
+	priceText := sourcePriceText(plainPrice(rawPrice))
 	price, err := kernel.ParsePrice(product, unit, priceText)
 	if errors.Is(err, kernel.ErrOverPrecision) {
 		if exact, ok := admitFloatNoise(priceText); ok {
@@ -197,17 +250,23 @@ func normalizeRow(row anp.Row, tally *odomain.QuarantineTally) (normalizedRow, b
 		}
 	}
 	if err != nil {
-		tally.Add(kernel.QuarantineCode(err), row.Cells["CNPJ"])
-		return out, false
+		return refuse(kernel.QuarantineCode(err))
 	}
-	cnpj, err := kernel.ParseCNPJ(padSourceCNPJ(row.Cells["CNPJ"]))
+	if possible, ok := anpsource.PlausiblePrice(name); !ok || price.Milli < possible.Min || price.Milli > possible.Max {
+		return refuse(odomain.RowImplausiblePrice)
+	}
+	written := row.Cells[anpsource.CNPJ]
+	padded := padSourceCNPJ(written)
+	cnpj, err := kernel.ParseCNPJ(padded)
 	if err != nil {
-		tally.Add("cnpj-checksum-invalid", row.Cells["CNPJ"])
-		return out, false
+		return refuse("cnpj-checksum-invalid")
 	}
-	collected, ok := parseCollected(row.Cells["DATA"], tally)
-	if !ok {
-		return out, false
+	collected, monthFirst, reason := parseCollected(row.Cells[anpsource.CollectedOn])
+	if reason != "" {
+		return refuse(reason)
+	}
+	if padded != written {
+		tally.Admit("cnpj-padded")
 	}
 	out = normalizedRow{
 		Row: odomain.PriceRow{
@@ -215,17 +274,28 @@ func normalizeRow(row anp.Row, tally *odomain.QuarantineTally) (normalizedRow, b
 			AmountMilli: price.Milli, RawText: rawPrice,
 			CollectedOn: collected, SourceRow: row.Number,
 		},
-		CNPJ:  cnpj.Normalized(),
-		Legal: firstPresent(row.Cells, "RAZAO", "RAZAO SOCIAL", "POSTO", "REVENDEDOR"),
-		Trade: firstPresent(row.Cells, "FANTASIA", "NOME FANTASIA"),
+		CNPJ:       cnpj.Normalized(),
+		Legal:      cellText(row.Cells[anpsource.LegalName]),
+		Trade:      cellText(row.Cells[anpsource.TradeName]),
+		MonthFirst: monthFirst,
 	}
-	out.City, _ = municipalities.Code(row.Cells["ESTADO"], row.Cells["MUNICIPIO"])
+	out.City, _ = municipalities.Code(row.Cells[anpsource.State], row.Cells[anpsource.City])
 	return out, true
 }
 
-// padSourceCNPJ restores leading zeros lost by the ANP spreadsheet's numeric
-// CNPJ column. Formatting is left to the strict kernel parser; non-numeric
-// values (including alphanumeric CNPJs) pass through unchanged.
+var thousands = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{3})+,[0-9]+$`)
+
+// plainPrice takes away the sign of the currency, and the dots of a number that
+// also has a comma: only then are they certainly between thousands. A number with
+// one dot, such as 1.234, stays a decimal and has to be possible for the fuel.
+func plainPrice(text string) string {
+	plain := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), "R$"))
+	if thousands.MatchString(plain) {
+		return strings.ReplaceAll(plain, ".", "")
+	}
+	return plain
+}
+
 // sourcePriceText accepts the ANP workbook's dot decimal while the kernel
 // keeps its strict comma contract. The original text remains the raw evidence.
 func sourcePriceText(text string) string {
@@ -275,6 +345,9 @@ func digitsOnly(text string) bool {
 	return true
 }
 
+// padSourceCNPJ restores one or two leading zeros that a numeric CNPJ column
+// lost, and only when the check digits prove the result. Formatting is left to the
+// strict kernel parser; every other text passes through unchanged.
 func padSourceCNPJ(text string) string {
 	var digits strings.Builder
 	for _, r := range text {
@@ -287,39 +360,58 @@ func padSourceCNPJ(text string) string {
 		}
 	}
 	value := digits.String()
-	if value == "" || len(value) >= 14 {
+	if len(value) != 12 && len(value) != 13 {
 		return text
 	}
-	return strings.Repeat("0", 14-len(value)) + value
-}
-
-func firstPresent(cells map[string]string, names ...string) string {
-	for _, n := range names {
-		if v := strings.TrimSpace(cells[n]); v != "" && !strings.HasPrefix(v, anp.ErrorMark) {
-			return v
-		}
+	padded := strings.Repeat("0", 14-len(value)) + value
+	if _, err := kernel.ParseCNPJ(padded); err != nil {
+		return text
 	}
-	return ""
+	return padded
 }
 
-// parseCollected accepts Excel serials and ISO dates; anything else
-// quarantines with cause instead of guessing.
-func parseCollected(text string, tally *odomain.QuarantineTally) (t time.Time, ok bool) {
-	if text = strings.TrimSpace(text); text == "" {
-		tally.Add("missing-date", "")
-		return time.Time{}, false
-	} else if serial, err := strconv.Atoi(text); err == nil {
+// cellText is the text of an optional cell. One with a spreadsheet error is empty.
+func cellText(text string) string {
+	if text = strings.TrimSpace(text); strings.HasPrefix(text, anp.ErrorMark) {
+		return ""
+	}
+	return text
+}
+
+var (
+	serialDay = regexp.MustCompile(`^([0-9]{1,7})(\.[0-9]+)?$`)
+	isoDay    = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})([T ].*)?$`)
+	textDay   = regexp.MustCompile(`^([0-9]{1,2}/[0-9]{1,2}/[0-9]{4})( .*)?$`)
+)
+
+// parseCollected reads an Excel day, with or without its hour, an ISO day or a
+// Brazilian day/month/year. A text date also gives its other reading, with the
+// month first, which is never used as the date. Anything else has a reason
+// instead of a guess.
+func parseCollected(text string) (day, monthFirst time.Time, reason string) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return day, monthFirst, "missing-date"
+	}
+	if m := serialDay.FindStringSubmatch(text); m != nil {
+		serial, _ := strconv.Atoi(m[1])
 		iso, err := anp.ExcelSerialToDate(serial)
 		if err != nil {
-			tally.Add("invalid-date", text)
-			return time.Time{}, false
+			return day, monthFirst, "invalid-date"
 		}
-		day, _ := time.Parse("2006-01-02", iso)
-		return day, true
-	} else if day, err := time.Parse("2006-01-02", text); err == nil {
-		return day, true
-	} else {
-		tally.Add("invalid-date", text)
-		return time.Time{}, false
+		text = iso
 	}
+	if m := isoDay.FindStringSubmatch(text); m != nil {
+		if day, err := time.Parse(time.DateOnly, m[1]); err == nil {
+			return day, monthFirst, ""
+		}
+	}
+	if m := textDay.FindStringSubmatch(text); m != nil {
+		day, dayErr := time.Parse("2/1/2006", m[1])
+		monthFirst, monthErr := time.Parse("1/2/2006", m[1])
+		if dayErr == nil || monthErr == nil {
+			return day, monthFirst, ""
+		}
+	}
+	return time.Time{}, time.Time{}, "invalid-date"
 }

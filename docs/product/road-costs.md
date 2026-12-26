@@ -33,6 +33,9 @@ served by the API. Sources and rights are in the
 - Tolls marked inactive or carrying an inactivation date are excluded, and so
   are ferries, town entry fees, points outside Brazil and booths with neither
   operator nor price (private gates).
+- A list without a single usable toll is a failure of the source. The apps
+  refuse it and keep the last good list, or the one shipped with them; the list
+  of operators is renewed all the same.
 
 ## B-BR-ROAD-02 Toll price and its status
 
@@ -51,6 +54,12 @@ Prices are integer centavos for three bases: `car` (two axles, single wheel),
 
 A plaza that the table lists without a car price is `UNKNOWN`: the map value is
 never used there, because the table says that this price does not exist.
+
+A price in the table has one or two decimals, after a comma or a point: `11,40`
+and `11.40` are the same. A dot separates thousands only beside a comma. A price
+without a certain meaning, such as `1.140` or `1140`, or above R$ 200 holds the
+preparation, and the snapshot in use stays. The same happens when the new list of
+tolls is empty or has over a fifth fewer than the stored one.
 
 Weekend prices, when published, are kept apart and apply on Saturday and
 Sunday. Tolls charged by distance travelled (`by_distance`) are listed with a
@@ -136,11 +145,22 @@ reads them for that municipality code, creates the notice on the device and
 follows the notification rules in [notifications](notifications.md). Text,
 severity and validity are INMET's, with its name.
 
+A closed alert is normal and is dropped. An alert that no longer follows the
+known profile is left out and counted; when more alerts are unreadable than
+readable, the whole answer is refused and the last good one stays for up to
+three hours. Keys that the profile does not know are ignored. The API writes
+`road-costs.weather-source` to its log when this starts, and once an hour while
+it lasts.
+
 ## B-BR-ROAD-10 Home charging reference
 
 Cost per kWh = (TUSD + TE + flag surcharge) of the distributor the person
 picks, before taxes. The screen says "referência sem impostos; confira sua
 conta" and lets the person type the value on the bill, which wins.
+
+From the fifth day of a month on, the flag of an earlier month is late. The
+value stays, and the apps say that the flag is of a past month and that the one
+of this month may change the price.
 
 ## B-BR-ROAD-11 Motor oil quality
 

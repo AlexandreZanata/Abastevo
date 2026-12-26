@@ -28,7 +28,7 @@ func TestProofTimeWindowRejectsFutureAndExpiredBoundary(t *testing.T) {
 		name             string
 		created, expires int64
 		denied           bool
-	}{{"valid", now.Unix() - 1, now.Unix() + 60, false}, {"future", now.Unix() + 3600, now.Unix() + 3660, true}, {"expiry-equality", now.Unix() - 60, now.Unix(), true}, {"overflow", -9223372036854775808, 9223372036854775807, true}} {
+	}{{"valid", now.Unix() - 1, now.Unix() + 60, false}, {"clock-ahead-limit", now.Unix() + 300, now.Unix() + 600, false}, {"clock-ahead-beyond", now.Unix() + 301, now.Unix() + 421, true}, {"future", now.Unix() + 3600, now.Unix() + 3660, true}, {"expiry-equality", now.Unix() - 60, now.Unix(), true}, {"overflow", -9223372036854775808, 9223372036854775807, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			lines := []string{`"@method": POST`, `"@authority": test.invalid`, `"@path": /v1/contributors`, `"@query": `, fmt.Sprintf(`"created": %d`, tc.created), fmt.Sprintf(`"expires": %d`, tc.expires), `"keyid": "` + fp + `"`, `"nonce": "challenge.nonce"`}
 			sum := sha512.Sum512([]byte(strings.Join(lines, "\n")))

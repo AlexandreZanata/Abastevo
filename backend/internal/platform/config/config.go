@@ -8,7 +8,9 @@
 package config
 
 import (
+	"bytes"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"log/slog"
@@ -206,6 +208,13 @@ type Config struct {
 	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
 	// zero keeps the default.
 	HelpdeskStorageBudgetBytes int64
+	// PhotoStrongCompression stores new photos in far fewer bytes, with a loss
+	// that shows (B-BR-M08). Default off; API and worker need the same value.
+	PhotoStrongCompression bool
+	// SourceHealthEnabled runs the daily check of the sources in the worker, and
+	// SourceAlertsEnabled lets the alert evaluator tell about it. Both default off.
+	SourceHealthEnabled bool
+	SourceAlertsEnabled bool
 	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
 	// (B-BR-COIN-19). Default off; off still finishes pending visits.
 	CoinsEnabled bool
@@ -312,11 +321,14 @@ type Config struct {
 	// AdminKeyHashes are the accepted lowercase SHA-256 digests (current
 	// plus optional rotation value). Empty keeps the admin routes unmounted.
 	// AdminOrigin must exactly match the browser Origin for non-GET admin
-	// requests. AdminAllowedCIDRs is the optional network fence. None of
-	// these values is a raw key and none is logged.
+	// requests. AdminAllowedCIDRs is the network fence; empty keeps the admin
+	// routes unmounted outside development. None of these values is a raw key
+	// and none is logged.
 	AdminKeyHashes    []string
 	AdminOrigin       string
 	AdminAllowedCIDRs []netip.Prefix
+	// AdminTOTPKey seals the backoffice second factor; nil keeps it off.
+	AdminTOTPKey []byte
 	// GitHubRepo is owner/repo for contributor snapshots. GitHubToken is
 	// optional and never logged. PublicWebOrigins is the CORS allowlist for
 	// GET /v1/contributors only.
@@ -329,6 +341,8 @@ type Config struct {
 	GoogleSignIn GoogleSignInConfig
 	// ConsensusShadow turns the worker's consensus-v3 measurement on.
 	ConsensusShadow bool
+	// Defense configures the active defence, off by default (ADR-036).
+	Defense Defense
 }
 
 // LogValue renders Config for slog without secrets: the DSN never appears,
@@ -349,6 +363,9 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("account_export_enabled", c.AccountExportEnabled),
 		slog.Bool("coins_enabled", c.CoinsEnabled),
 		slog.Bool("helpdesk_enabled", c.HelpdeskEnabled),
+		slog.Bool("photo_strong_compression", c.PhotoStrongCompression),
+		slog.Bool("source_health_enabled", c.SourceHealthEnabled),
+		slog.Bool("source_alerts_enabled", c.SourceAlertsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
@@ -368,7 +385,29 @@ func (c Config) LogValue() slog.Value {
 		slog.Any("store_billing", c.StoreBilling.logValue()),
 		slog.Any("rewarded_ads", c.RewardedAds.logValue()),
 		slog.Bool("push_configured", c.Push.Configured()),
+		slog.String("defense_mode", c.Defense.Mode),
 	)
+}
+
+// ReusedSecrets names the variables that hold the secret of another purpose. It
+// never returns a value, and it stops nothing: some keys cannot be replaced
+// without losing what they protect, so the operator decides.
+func (c Config) ReusedSecrets() []string {
+	cursor := bytes.TrimSpace(c.CursorSecret)
+	var reused []string
+	for _, pair := range []struct {
+		key, other     string
+		secret, repeat []byte
+	}{
+		{keyDataVerifier, keyCursorSecret, c.CommercialAPI.VerifierSecret, cursor},
+		{keyDataVerifierNext, keyCursorSecret, c.CommercialAPI.VerifierSecretNext, cursor},
+		{keyStoreBindingKey, keyStoreTokenKey, c.StoreBilling.BindingKey, c.StoreBilling.TokenKey},
+	} {
+		if len(pair.secret) > 0 && subtle.ConstantTimeCompare(pair.secret, pair.repeat) == 1 {
+			reused = append(reused, pair.key+" repeats "+pair.other)
+		}
+	}
+	return reused
 }
 
 // Load validates configuration from the process environment.
@@ -401,6 +440,8 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		keyQualitySanctionsDiscoveryEnabled:   &cfg.QualitySanctionsDiscoveryEnabled,
 		keyQualityDiscoveryEnabled:            &cfg.QualityDiscoveryEnabled,
 		keyQualityRevalidationEnabled:         &cfg.QualityRevalidationEnabled,
+		keySourceHealthEnabled:                &cfg.SourceHealthEnabled,
+		keySourceAlertsEnabled:                &cfg.SourceAlertsEnabled,
 	} {
 		if raw, present := getenv(key); present {
 			enabled, err := strconv.ParseBool(raw)
@@ -539,6 +580,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 
+	if err := loadPhotos(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+
 	if raw, present := getenv(keyForumEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -612,6 +657,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	cfg.AlertEvaluationEnabled = alerts
+	cfg.Defense = loadDefense(getenv)
 	cfg.PriceRankingEnabled = true
 	if raw, present := getenv(keyPriceRankingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
@@ -855,7 +901,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
-	cfg.RewardedAds = loadRewardedAds(getenv)
+	cfg.RewardedAds = loadRewardedAds(getenv, cfg.Env)
 	if cfg.ConsensusShadow, err = loadConsensusShadow(getenv); err != nil {
 		return Config{}, err
 	}
@@ -888,6 +934,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.AdminKeyHashes = adminHashes
 	cfg.AdminOrigin = adminOrigin
 	cfg.AdminAllowedCIDRs = adminCIDRs
+	if cfg.AdminTOTPKey, err = loadAdminTOTPKey(getenv); err != nil {
+		return Config{}, err
+	}
 	githubRepo, githubToken, publicOrigins, err := loadContributor(getenv)
 	if err != nil {
 		return Config{}, err

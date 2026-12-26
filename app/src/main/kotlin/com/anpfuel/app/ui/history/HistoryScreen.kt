@@ -34,7 +34,7 @@ import com.anpfuel.app.ui.components.EmptyState
 import com.anpfuel.app.ui.components.ErrorState
 import com.anpfuel.app.ui.components.FuelProductLabel
 import com.anpfuel.app.ui.components.FuelProductSelectorButton
-import com.anpfuel.app.ui.components.FuelProductSelectorDialog
+import com.anpfuel.app.ui.components.FuelProductSelectorSheet
 import com.anpfuel.app.ui.components.OfflineBanner
 import com.anpfuel.app.ui.components.SkeletonCard
 import com.anpfuel.app.ui.components.SkeletonGroup
@@ -126,7 +126,7 @@ private fun HistoryContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (fuelPickerOpen) {
-                        FuelProductSelectorDialog(
+                        FuelProductSelectorSheet(
                             selected = uiState.selectedFuelProduct,
                             onSelect = { product ->
                                 fuelPickerOpen = false

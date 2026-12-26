@@ -149,7 +149,7 @@ Invitations and activation codes:
 - **BR-IDN-008 — Secrets are shown once and stored hashed.** The server generates each secret from a cryptographic random source, shows it once to the issuer, and stores only a keyed hash; it is never logged, never placed in an event and cannot be shown again (BR-PRIV-008).
 - **BR-IDN-009 — Single use.** The first successful redemption consumes the token in the same transaction that changes the membership; a repeat of that request with the same `operation_id` returns the first result, and any other use fails.
 - **BR-IDN-010 — Expiry.** An invitation is valid for 7 days (organization-configurable 1 to 30) and an activation code for 48 hours (configurable 1 to 168 hours). A token is valid while the server time is before its expiry; expiry is checked at redemption, not only by a job.
-- **BR-IDN-011 — Attempt limit and lockout.** Five failed secrets against one token make it unusable: an activation code becomes `LOCKED`, an invitation becomes `REVOKED` with reason "too many attempts"; the issuer is notified. Attempts against unknown locators are limited to 10 per hour per account, device and network address. The network address is the client's: behind the edge proxy it is the forwarded address observed by an immediate peer inside the trusted-proxy allowlist (`ANPFUEL_TRUSTED_PROXIES`, as for identity quotas); a forwarding header from any other peer is ignored, and the proxy's own socket address never becomes one bucket shared by every user.
+- **BR-IDN-011 — Attempt limit and lockout.** Five failed secrets against one token make it unusable: an activation code becomes `LOCKED`, an invitation becomes `REVOKED` with reason "too many attempts"; the issuer is notified. An attempt against an unknown locator and a wrong secret for an existing invitation spend one shared allowance of 10 per hour per account, device and network address; past it both answer `RATE_LIMITED`. A right secret never spends it and is never refused by it. While the organization is accepting members, the five-secret limit counts every wrong secret, also past the allowance; otherwise a wrong secret spends only the allowance. The network address is the client's: behind the edge proxy it is the forwarded address observed by an immediate peer inside the trusted-proxy allowlist (`ANPFUEL_TRUSTED_PROXIES`, as for identity quotas); a forwarding header from any other peer is ignored, and the proxy's own socket address never becomes one bucket shared by every user.
 - **BR-IDN-012 — Uniform failure.** An unknown, expired, revoked, locked, superseded or used token, and a token of an organization that is not accepting members, all answer `TOKEN_INVALID` with no further detail to the person redeeming; the real state is visible only to the issuer's organization.
 - **BR-IDN-013 — Reissue replaces.** Issuing a new invitation for an employee makes the previous pending one `SUPERSEDED`; issuing a new activation code makes the previous issued one `REVOKED`. At most one usable token exists per employee.
 - **BR-IDN-014 — The issuer delivers.** Until an e-mail delivery decision exists (EMP-GOV-014), the secret is shown to the issuer as a typed code, a link and a QR code, and the issuer hands it to the employee. The link carries the secret in its fragment, so it reaches no server log.
@@ -304,7 +304,7 @@ Keys are those of [07-permissions](../permissions.md) §7.2; roles follow its ma
 
 | Permission | Used for | Roles |
 |---|---|---|
-| `idn.employee.read` | Lists and details of employees in scope | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER`, `AUDITOR` |
+| `idn.employee.read` | Lists and details of employees in scope | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER` |
 | `idn.employee.manage` | UC-IDN-01, UC-IDN-13, UC-IDN-14, UC-IDN-15 | `OWNER`, `ADMIN` |
 | `idn.invitation.manage` | UC-IDN-02, UC-IDN-04 | `OWNER`, `ADMIN` |
 | `idn.credential.manage` | UC-IDN-05, UC-IDN-07, UC-IDN-16 for others' devices | `OWNER`, `ADMIN` |
@@ -353,7 +353,7 @@ The earlier `LLLLLL-SSSS-SSSS` construction (6-symbol locator and 8-symbol secre
 | Invitation | 7 days = 604 800 s; 1 to 30 days | 1 | 5 | `REVOKED`, reason "too many attempts" |
 | Activation code (first access and recovery) | 48 hours = 172 800 s; 1 to 168 hours | 1 | 5 | `LOCKED` |
 | Acceptance awaiting confirmation | 7 days | — | — | Membership `ENDED` |
-| Unknown locators | — | — | 10 per hour per account, device and network address | `RATE_LIMITED` |
+| Unknown locators and wrong invitation secrets, together | — | — | 10 per hour per account, device and network address | `RATE_LIMITED` |
 
 ### 10.3 Error codes added by this module
 

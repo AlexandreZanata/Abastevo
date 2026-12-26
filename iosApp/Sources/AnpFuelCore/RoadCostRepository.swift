@@ -170,14 +170,17 @@ public actor RoadCostRepository: RoadCostReading {
 
     private func refresh() async throws -> Bool {
         guard now() >= retryAt else { return false }
+        // One list does not wait for the other: a refused one leaves only its own last copy in place.
+        let newTolls = try await renew(Self.tollsName, parse: RoadCostJson.tolls)
+        if newTolls { heldTolls = nil }
+        let newOperators = try await renew(Self.operatorsName, parse: RoadCostJson.operators)
+        if newOperators { heldOperators = nil }
+        return newTolls || newOperators
+    }
+
+    private func renew<Value>(_ name: String, parse: (Data) throws -> Value) async throws -> Bool {
         do {
-            let newTolls = try await download(Self.tollsName, route: Self.tollsName, query: [], parse: RoadCostJson.tolls)
-            if newTolls { heldTolls = nil }
-            let newOperators = try await download(
-                Self.operatorsName, route: Self.operatorsName, query: [], parse: RoadCostJson.operators
-            )
-            if newOperators { heldOperators = nil }
-            return newTolls || newOperators
+            return try await download(name, route: name, query: [], parse: parse)
         } catch is RoadCostError {
             retryAt = now() + Self.retryMillis
             return false

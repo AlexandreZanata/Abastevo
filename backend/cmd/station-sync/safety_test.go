@@ -4,9 +4,14 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	syncer "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registrysync"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 )
 
 func TestSafetyReserveBoundaries(t *testing.T) {
@@ -47,6 +52,73 @@ func TestChildFailureRedactsSecretAndSourceText(t *testing.T) {
 	err := child(context.Background(), "synthetic_failure", "/nonexistent-owned-test-binary", nil, true)
 	if err == nil || strings.Contains(err.Error(), os.Getenv("ANPFUEL_DATABASE_URL")) {
 		t.Fatal("child failed without safe error")
+	}
+}
+
+// A program that holds the edition says why with one known code. Anything else is
+// a failure, which the next run repeats.
+func TestChildRefusalIsAllowlisted(t *testing.T) {
+	for script, want := range map[string]string{
+		"echo refused=missing-column; exit 1":                  "missing-column",
+		"echo refused=city-conflicts; exit 1":                  "city-conflicts",
+		"echo refused=synthetic-private-value; exit 1":         "",
+		"echo refused=missing-column >&2; exit 1":              "",
+		"echo input=1000 refused=unreadable-csv; exit 2":       "unreadable-csv",
+		"echo refused=missing-column refused=../../etc; false": "missing-column",
+	} {
+		err := child(context.Background(), "synthetic", "/bin/sh", []string{"-c", script}, false)
+		var refusal syncer.Refusal
+		if err == nil || errors.As(err, &refusal) != (want != "") || refusal.Reason != want {
+			t.Errorf("%s: %v", script, err)
+		}
+	}
+	if err := child(context.Background(), "synthetic", "/bin/sh", []string{"-c", "echo refused=missing-column"}, false); err != nil {
+		t.Error("a program that ended well refused nothing", err)
+	}
+}
+
+// Stations that wait are told apart from every other failure of the verification.
+func TestVerificationTellsWhatWaits(t *testing.T) {
+	loader := filepath.Join(t.TempDir(), "loader")
+	for said, want := range map[string]error{"echo unpublished=1; exit 1": syncer.ErrUnpublished, "echo unpublished=0; exit 1": nil, "exit 1": nil} {
+		if err := os.WriteFile(loader, []byte("#!/bin/sh\n"+said+"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		_, err := verifyPublication(t.Context(), loader, "/synthetic")
+		if err == nil || errors.Is(err, syncer.ErrUnpublished) != (want != nil) {
+			t.Errorf("%s: %v", said, err)
+		}
+	}
+	if err := os.WriteFile(loader, []byte("#!/bin/sh\necho kept_cities=2\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := verifyPublication(t.Context(), loader, "/synthetic"); err != nil || kept != 2 {
+		t.Error(kept, err)
+	}
+}
+
+// What the refresh records is a code that the list of the sources explains.
+func TestEveryRecordedReasonHasASentence(t *testing.T) {
+	codes := append(syncer.Reasons(), refusals...)
+	for _, args := range [][]string{
+		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource}, 0),
+		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource}, 2),
+		verdictArgs(syncer.Verdict{Source: syncer.RegistrySource, Held: true, Reason: "row-drop"}, 2),
+	} {
+		codes = append(codes, args[5])
+	}
+	if got := codes[len(codes)-3:]; !slices.Equal(got, []string{"", "kept-cities", "row-drop"}) {
+		t.Errorf("recorded with %q", got)
+	}
+	for _, code := range codes {
+		if code != "" && sourcehealth.Sentence(code) == code {
+			t.Errorf("%s has no sentence", code)
+		}
+	}
+	for _, id := range []string{syncer.RegistrySource, syncer.CitiesSource, syncer.NamesSource} {
+		if !slices.ContainsFunc(sourcehealth.Sources(), func(s sourcehealth.Source) bool { return s.ID == id }) {
+			t.Errorf("%s is in no list", id)
+		}
 	}
 }
 

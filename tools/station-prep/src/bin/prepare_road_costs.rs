@@ -7,7 +7,7 @@ use station_prep::road::network::RoadNetwork;
 use station_prep::road::operators::{build_operators, operator_table, OperatorSources};
 use station_prep::road::tariffs::{parse_tariff_page, OperatorTariff};
 use station_prep::road::text::decode;
-use station_prep::road::tolls::{build_tolls, TollSources};
+use station_prep::road::tolls::{build_tolls, check_fall, TollSources};
 use station_prep::road::{energy, freight, fuel_economy, graph, motor_oil};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -104,9 +104,11 @@ fn tariffs(
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let [_, raw_dir, network, out, threads] = args.as_slice() else {
-        return Err("usage: prepare_road_costs RAW_DIR NETWORK_FILE NEW_OUTPUT_DIR THREADS".into());
+    let [_, raw_dir, network, stored, out, threads] = args.as_slice() else {
+        return Err("usage: prepare_road_costs RAW_DIR NETWORK_FILE STORED_SNAPSHOT_DIR NEW_OUTPUT_DIR THREADS".into());
     };
+    let stored_tolls = std::fs::read_to_string(Path::new(stored).join("tolls.json"))
+        .map_err(|error| format!("stored snapshot: {error}"))?;
     let out = Path::new(out);
     std::fs::create_dir(out)?;
     let threads: usize = threads.parse()?;
@@ -178,6 +180,7 @@ fn main() -> Result<()> {
         },
         today,
     )?;
+    check_fall(&stored_tolls, catalog.tolls.len())?;
     files.insert("tolls.json", lines(&catalog, &["tolls"])?);
     let operators = build_operators(
         &table,

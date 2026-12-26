@@ -75,6 +75,9 @@ class RoadCostJsonTest {
     @Test
     fun `a body without the list is refused`() {
         assertThrows(JSONException::class.java) { RoadCostJson.tolls("{}") }
+        // Brazil always has tolls: a list without one that can be used is a failure of the source.
+        assertThrows(JSONException::class.java) { RoadCostJson.tolls("""{"tolls":[]}""") }
+        assertThrows(JSONException::class.java) { RoadCostJson.tolls("""{"tolls":[{"name":"without id"}]}""") }
         assertThrows(JSONException::class.java) { RoadCostJson.operators("""{"tolls":[]}""") }
         assertThrows(JSONException::class.java) { RoadCostJson.cities("[]") }
     }

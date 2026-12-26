@@ -256,7 +256,9 @@ function open(item) {
     if (waiting) {
       let box = target;
       while (box?.closest('[hidden]')) box = box.closest('[hidden]').parentElement;
-      const near = box && box !== view && box.closest('section, form') !== view ? box.closest('section, form') : view;
+      // Not every record is inside a part of the page.
+      const part = box && view.contains(box) ? box.closest('section, form') : null;
+      const near = part && view.contains(part) ? part : view;
       target = [...near.querySelectorAll('h1, h2, h3'), ...view.querySelectorAll('h1, h2, h3')].find((heading) => heading.getClientRects().length > 0);
       note.textContent = `“${item.title}” aparece aqui depois que você abre um registro.`;
     }

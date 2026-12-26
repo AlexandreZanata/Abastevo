@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	feedbackdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
@@ -32,6 +33,25 @@ func TestSessionOwnerKeepsOutagesApartFromRefusals(t *testing.T) {
 	} {
 		if err := answer("", refusal); err == nil || errors.Is(err, httpapi.ErrProofUnavailable) {
 			t.Errorf("%v = %v, want a refusal", refusal, err)
+		}
+	}
+}
+
+func TestFeedbackSessionKeepsOutagesApartFromRefusals(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		err, want error
+	}{
+		{"open", nil, nil},
+		{"outage", errors.New("connection refused"), httpapi.ErrProofUnavailable},
+		{"timeout", context.DeadlineExceeded, httpapi.ErrProofUnavailable},
+		{"suspended", accountdomain.ErrAccountSuspended, feedbackdomain.ErrAuthorForbidden},
+		{"expired", accountdomain.ErrSessionExpired, feedbackdomain.ErrSessionInvalid},
+		{"unknown", accountdomain.ErrSessionInvalid, feedbackdomain.ErrSessionInvalid},
+	} {
+		id, err := feedbackSession(func(context.Context, string, string) (string, error) { return "account", tc.err })(context.Background(), "family", "access")
+		if !errors.Is(err, tc.want) || (err == nil) != (id == "account") {
+			t.Errorf("%s: got %q, %v, want %v", tc.name, id, err, tc.want)
 		}
 	}
 }

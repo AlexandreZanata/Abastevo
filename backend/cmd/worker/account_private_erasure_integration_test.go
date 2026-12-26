@@ -126,8 +126,9 @@ func workerLogin(t *testing.T, pool *pgxpool.Pool) string {
 	return parsed.String()
 }
 
-// startWorker runs the real worker process (run()) and returns its log.
-func startWorker(t *testing.T, dsn string) func() []byte {
+// startWorker runs the real worker process (run()) and returns its log. env adds
+// test-only variables, which TestWorkerHelperProcess reads.
+func startWorker(t *testing.T, dsn string, env ...string) func() []byte {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestWorkerHelperProcess$")
 	for _, item := range os.Environ() {
@@ -137,6 +138,7 @@ func startWorker(t *testing.T, dsn string) func() []byte {
 	}
 	cmd.Env = append(cmd.Env, "ANPFUEL_WORKER_HELPER=1", "ANPFUEL_ENV=development", "ANPFUEL_ANP_DISCOVERY_ENABLED=false",
 		"ANPFUEL_DATABASE_URL="+dsn, "ANPFUEL_METRICS_ADDR=", "ANPFUEL_CANONICAL_HOST=test.invalid", "ANPFUEL_CURSOR_SECRET="+strings.Repeat("synthetic", 8))
+	cmd.Env = append(cmd.Env, env...)
 	path := filepath.Join(t.TempDir(), "worker.log")
 	log, err := os.Create(path)
 	if err != nil {
@@ -161,10 +163,10 @@ func startWorker(t *testing.T, dsn string) func() []byte {
 }
 
 // The real worker erases the ledger and the alerts of a deleted account
-// (B-BR-PR12a): a large account takes more than one pass, a failure keeps the
-// request pending, a rerun ends it, another account is untouched and an account
-// whose deletion an earlier release completed is only counted, apart from the
-// older ones when it was requested since the rule.
+// (B-BR-PR12a): a large ledger takes more than one pass without holding the
+// alerts, a failure keeps the request pending, a rerun ends it, another account
+// is untouched and an account whose deletion an earlier release completed is
+// only counted, apart from the older ones when it was requested since the rule.
 func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	pool := freshNativeWorkerDB(t)
 	ctx := t.Context()
@@ -179,8 +181,6 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	seedPrivateData(t, pool, privateOld, "deleted", 3)
 	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at,completed_at) VALUES($1,'2026-12-24T10:00:00Z',now(),now())`, privateOld)
 	exec(`INSERT INTO account_erasure_requests(account_id,requested_at,next_attempt_at) VALUES($1,now(),'2000-01-01')`, privateDeleted)
-	exec(`CREATE FUNCTION synthetic_refusal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'`)
-	exec(`CREATE TRIGGER synthetic_refusal BEFORE DELETE ON alert_push_tokens FOR EACH STATEMENT EXECUTE FUNCTION synthetic_refusal()`)
 	kept, old := privateHeld(t, pool, privateKept), privateHeld(t, pool, privateOld)
 	if len(kept) != len(privateContent) || len(old) != len(privateContent) {
 		t.Fatalf("seed: kept %v old %v", kept, old)
@@ -234,7 +234,12 @@ func TestWorkerErasesTheLedgerAndAlertsOfADeletedAccount(t *testing.T) {
 	})
 	if held := privateHeld(t, pool, privateDeleted); held["ledger_records"] == 0 || held["ledger_records"] >= 25_000 {
 		t.Fatalf("one pass must erase a bounded part: %v", held)
+	} else if held["alert_rules"]+held["alert_operations"]+held["alert_inbox"]+held["alert_push_tokens"] != 0 {
+		t.Fatalf("the alerts waited for the ledger: %v", held)
 	}
+	exec(`INSERT INTO alert_push_tokens(account_id,token) VALUES($1,'synthetic-token')`, privateDeleted)
+	exec(`CREATE FUNCTION synthetic_refusal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'`)
+	exec(`CREATE TRIGGER synthetic_refusal BEFORE DELETE ON alert_push_tokens FOR EACH STATEMENT EXECUTE FUNCTION synthetic_refusal()`)
 	if again("synthetic-failing-pass") {
 		t.Fatal("an injected failure must keep the request pending")
 	}

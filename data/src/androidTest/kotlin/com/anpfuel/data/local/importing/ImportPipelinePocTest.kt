@@ -44,7 +44,7 @@ class ImportPipelinePocTest {
             ImportTestAssets.SUMMARY_SAMPLE,
         )
 
-        val result = importer.importWeeklySummary(summaryFile)
+        val result = importer.importWeeklySummary(summaryFile, ImportTestAssets.sampleWeek)
 
         assertEquals(2344, result.rowsImported)
         assertEquals(2344, database.averagePriceDao().count())
@@ -55,12 +55,13 @@ class ImportPipelinePocTest {
     @Test
     fun importsStationSampleWithExpectedRowCount() = runBlocking {
         val context = ImportTestAssets.applicationContext()
-        val summaryResult = importer.importWeeklySummary(
+        importer.importWeeklySummary(
             ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+            ImportTestAssets.sampleWeek,
         )
         val stationResult = importer.importStationDetail(
             file = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.STATION_SAMPLE),
-            surveyWeekId = summaryResult.surveyWeekId,
+            surveyWeek = ImportTestAssets.sampleWeek,
         )
 
         assertEquals(19676, stationResult.rowsImported)
@@ -72,6 +73,7 @@ class ImportPipelinePocTest {
         val context = ImportTestAssets.applicationContext()
         val summaryResult = importer.importWeeklySummary(
             ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+            ImportTestAssets.sampleWeek,
         )
         val sampleRow = requireNotNull(
             database.averagePriceDao().findAnyBySurveyWeek(summaryResult.surveyWeekId),
@@ -97,10 +99,11 @@ class ImportPipelinePocTest {
         val context = ImportTestAssets.applicationContext()
         val summaryResult = importer.importWeeklySummary(
             ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+            ImportTestAssets.sampleWeek,
         )
         importer.importStationDetail(
             file = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.STATION_SAMPLE),
-            surveyWeekId = summaryResult.surveyWeekId,
+            surveyWeek = ImportTestAssets.sampleWeek,
         )
 
         val auditEntries = database.importAuditLogDao().findBySurveyWeek(summaryResult.surveyWeekId)
@@ -118,7 +121,7 @@ class ImportPipelinePocTest {
             ImportTestAssets.applicationContext(),
             ImportTestAssets.SUMMARY_SAMPLE,
         )
-        val result = importer.importWeeklySummary(summaryFile)
+        val result = importer.importWeeklySummary(summaryFile, ImportTestAssets.sampleWeek)
         val surveyWeekEntity = requireNotNull(database.surveyWeekDao().findById(result.surveyWeekId))
         val surveyWeek = SurveyWeek.fromIsoDates(surveyWeekEntity.startDate, surveyWeekEntity.endDate)
         val storedRow = requireNotNull(database.averagePriceDao().findAnyBySurveyWeek(result.surveyWeekId))

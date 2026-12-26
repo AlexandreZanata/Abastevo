@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -462,5 +463,51 @@ func TestSignedConsentStorageOutageIsRetryableAndOFFRecovers(t *testing.T) {
 	response := doSigned(t, router, signedConsentRequest(t, pool, owner, "POST", "/v1/privacy/training-consent/revoke", `{"revision":1}`))
 	if response.Code != 200 || !strings.Contains(response.Body.String(), `"state":"REVOKED"`) {
 		t.Fatal("same OFF did not recover after storage return", response.Code)
+	}
+}
+
+// The apps withdraw with the revision after the one the status shows and accept
+// only a receipt for it. That holds for a grant stored at any revision, and a
+// decision out of range stores nothing.
+func TestSignedOwnerWithdrawsAGrantStoredAtAnyRevision(t *testing.T) {
+	r, pool := signedConsentFixture(t)
+	for _, stored := range []int64{1, int64(privacydomain.MaxConsentRevision) - 1, int64(privacydomain.MaxConsentRevision), math.MaxInt64} {
+		c := enrollSignedCaller(t, pool)
+		if w := doSigned(t, r, signedConsentRequest(t, pool, c, http.MethodPost, "/v1/privacy/training-consent/grant", grantBody(1))); w.Code != http.StatusOK {
+			t.Fatalf("grant = %d: %s", w.Code, w.Body.String())
+		}
+		if _, err := pool.Exec(t.Context(), "UPDATE privacy_training_consents SET revision=$2 WHERE contributor_id=$1", c.id, stored); err != nil {
+			t.Fatal(err)
+		}
+		for _, revision := range []string{"9007199254740992", "9223372036854775808"} {
+			if w := doSigned(t, r, signedConsentRequest(t, pool, c, http.MethodPost, "/v1/privacy/training-consent/revoke", `{"revision":`+revision+`}`)); w.Code != http.StatusBadRequest {
+				t.Errorf("OFF at %s = %d, want 400: %s", revision, w.Code, w.Body.String())
+			}
+		}
+		var answer struct {
+			State    string `json:"state"`
+			Revision int64  `json:"revision"`
+			Granted  bool   `json:"granted"`
+		}
+		read := func(method, path, body string) {
+			t.Helper()
+			w := doSigned(t, r, signedConsentRequest(t, pool, c, method, "/v1/privacy/training-consent"+path, body))
+			if err := json.Unmarshal(w.Body.Bytes(), &answer); err != nil || w.Code != http.StatusOK {
+				t.Fatalf("stored at %d: %s %s = %d: %s", stored, method, path, w.Code, w.Body.String())
+			}
+		}
+		read(http.MethodGet, "", "")
+		if !answer.Granted {
+			t.Fatalf("status over %d = %+v", stored, answer)
+		}
+		sent := answer.Revision + 1
+		read(http.MethodPost, "/revoke", fmt.Sprintf(`{"revision":%d}`, sent))
+		if answer.State != privacydomain.StateRevoked || answer.Revision != sent {
+			t.Errorf("receipt over %d = %+v, want revision %d", stored, answer, sent)
+		}
+		answer.Granted = true
+		if read(http.MethodGet, "", ""); answer.Granted || answer.State != privacydomain.StateRevoked {
+			t.Errorf("status after the OFF over %d = %+v", stored, answer)
+		}
 	}
 }

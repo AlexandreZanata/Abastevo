@@ -1164,9 +1164,11 @@ capability/state, issuer rights and employee again in the committing transaction
 Decline grants nothing. Existing live membership refuses with ALREADY_MEMBER without
 consuming the invitation. Unknown/expired/replaced/revoked/used/context-invalid tokens
 share TOKEN_INVALID. Five wrong secrets revoke a pending invitation and retain a notice;
-unknown locators have durable keyed account, browser-session and client network budgets
-of ten/hour; the client address is resolved through the trusted-proxy allowlist, never
-the proxy socket. No raw token or network address enters persistence or logs.
+unknown locators and wrong secrets share durable keyed account, browser-session and client
+network budgets of ten/hour and answer alike before and after them, while a right secret
+neither spends nor needs them; the client address is resolved through the trusted-proxy
+allowlist, never the proxy socket. No raw token or network address enters persistence or
+logs.
 
 - **B-BR-EMP-77 — Confirm privileged admission before granting access.** Any grant other
 than DRIVER or OPERATIONS_STAFF, or the organization's optional
@@ -1186,7 +1188,7 @@ account previews a valid code, accepts the returned notice/digest or explicitly
 declines. DRIVER SELF activates immediately unless confirmation is required; privileged
 acceptance remains INVITED until a fresh manager confirms the account alias. The same
 personal operation returns its original result; other callers/operations cannot reuse
-the token. Exercise wrong-secret lockout, unknown-locator budgets, stale issuer/proof,
+the token. Exercise wrong-secret lockout, failed-attempt budgets, stale issuer/proof,
 source reduction, confirmation equality deadline, simultaneous acceptance/confirmation
 and deferred failure with real PostGIS. A failure exposes no organization details and
 commits no provisional access.
@@ -4047,24 +4049,15 @@ Evidence.
 Evidence.
 
 - **B-BR-EMP-247 — The auditor reads and never writes.** The fixed `AUDITOR`
-  role holds exactly the documented set of `org-permissions-v4`:
-  `idn.employee.read`, `org.settings.read`, `fleet.asset.read`,
-  `trip.trip.read`, `fuel.fueling.read`, `exp.expense.read`,
-  `kpi.dashboard.read`, `audit.event.read`, `gps.track.read` (recorded tracks
-  only, never `gps.location.read_live`), `doc.document.view_content`,
-  `rpt.export.run` and the personal consent key `org.ownership.respond`; every
-  other key is denied. On every routed organization route an AUDITOR request
-  is one of: a documented read (success, nothing changed); an audited
-  sensitive or export read under its own permission (B-BR-EMP-248..250); a
+  role reads the audit trail alone since `org-permissions-v10`
+  (B-BR-EMP-865) and holds the personal consent key
+  `org.ownership.respond`; every other key is denied. On every routed
+  organization route an AUDITOR request is one of: a read of the trail; a
   consent attempt that the transaction participant check confines to a
   proposal addressed to the auditor (any other proposal `NOT_FOUND`); or
   `FORBIDDEN` with the route's permission key, no record read and no private
-  state changed. Every write route other than the export request and the own
-  ownership response is refused. A record of another organization, or an
-  organization without the auditor's membership, is `NOT_FOUND`
-  (BR-TEN-006). Finance period list and read stay under `fin.period.close`
-  (EDR-149), so the auditor has no period read until a matrix revision adds
-  a read key.
+  state changed. A record of another organization, or an organization without
+  the auditor's membership, is `NOT_FOUND` (BR-TEN-006).
 - **B-BR-EMP-248 — An export needs both its own and the data's permission.**
   Requesting an export needs fresh `rpt.export.run` covering the whole
   organization and, in the same transaction, the read permission declared by
@@ -4075,7 +4068,8 @@ Evidence.
   location (`gps.*`); a kind that declares `rpt.export.run`, any non-read key
   (including `doc.document.view_content`), a location key or an unknown key
   is not admitted. A missing data permission is `FORBIDDEN` with that key,
-  and no job, audit event or queue job is written.
+  and no job, audit event or queue job is written. The complete company export
+  needs a second permission too (B-BR-EMP-867).
 - **B-BR-EMP-249 — The data permission is re-checked at every later step.**
   Each worker attempt re-evaluates the recorded requester's `rpt.export.run`
   and the kind's declared read permission; losing either (role ended or
@@ -4089,22 +4083,20 @@ Evidence.
 - **B-BR-EMP-250 — Sensitive bytes need their own permission whatever else is
   held.** Document content is served only by the content routes under
   `doc.document.view_content` and is recorded as `DOCUMENT_CONTENT`
-  `ISSUED`/`SERVED` (EMP-PRIV-005) for every holder, AUDITOR included. A
+  `ISSUED`/`SERVED` (EMP-PRIV-005) for every holder. A
   member with broad read permissions but without that key (for example
   SUPERVISOR) is `FORBIDDEN` with `doc.document.view_content` and no access
   record is written. Because no export kind may declare content or location
   (B-BR-EMP-248), no general read or export path reaches document bytes, live
   positions or tracks.
 - **BUC-EMP-126 — Audit an organization read-only.** Actor: member with an
-  organization-scoped AUDITOR assignment. Main flow: read employees,
-  settings and assets → open a document's content (recorded) → request an
-  export of an admitted kind whose read permission the auditor holds →
-  download it (recorded). Alternatives: any other write route → `FORBIDDEN`
-  with its key and nothing changes; a record or organization outside the
-  membership → `NOT_FOUND`; an ownership proposal addressed to someone else →
-  `NOT_FOUND`; period list/read → `FORBIDDEN` `fin.period.close`; a
-  UNIT-scoped auditor → `FORBIDDEN` `rpt.export.run` for exports. Result: the
-  auditor sees what the matrix grants and changes nothing.
+  organization-scoped AUDITOR assignment. Main flow: open the company → search
+  the audit trail by instant, action, person or record. Alternatives: any other
+  route → `FORBIDDEN` with its key and nothing changes; an organization outside
+  the membership → `NOT_FOUND`; an ownership proposal addressed to someone else
+  → `NOT_FOUND`; an AUDITOR assignment over a unit only → `FORBIDDEN`
+  `audit.event.read`. Result: the auditor sees who did what and when, and
+  changes nothing.
 - **BUC-EMP-127 — Gate an export by the data's permission (system).** Actor:
   requester and export worker. Main flow: request → `rpt.export.run` and the
   kind's read permission checked in the request transaction → job `QUEUED` →
@@ -4379,7 +4371,7 @@ Evidence.
   package is stored, read back and made `READY` (B-BR-EMP-229).
 - **BUC-EMP-130 — Export an operational list.** Actor: a member whose current
   organization-wide roles cover `rpt.export.run` and the list's read
-  permission (today OWNER, ADMIN, FLEET_MANAGER, FINANCE and AUDITOR for the
+  permission (today OWNER, ADMIN, FLEET_MANAGER and FINANCE for the
   three lists). Main flow: on the list choose "Exportar" with the current
   filters → the server validates the filters and creates the `QUEUED` job → the
   worker re-checks authority and reads the organization's rows in one
@@ -6031,8 +6023,7 @@ Evidence.
   Commands require fresh proof. The assignee's own mission list targets the
   membership itself under `trip.trip.start`. A mission of another
   organization is `NOT_FOUND` with no data. `AUDITOR` holds neither key and is
-  `FORBIDDEN` on every mission route; an auditor reads
-  the trips a mission became (B-BR-EMP-703).
+  `FORBIDDEN` on every mission route.
 - **B-BR-EMP-358 — History, receipts and audit.** The mission head, its
   insert-only transitions and insert-only command receipts are forced-RLS and
   never deleted; the head changes only together with the transition of its
@@ -7167,7 +7158,7 @@ Evidence.
   trip's author membership is its own record and its driver, the read is a
   recorded track, and structural grants use the trip's stored asset, unit,
   cost centre and teams. A `DRIVER` reads only the tracks of trips it drives
-  (`OWN_TRIPS_ONLY`); an `AUDITOR` reads recorded tracks (`RECORDED_TRACKS_ONLY`);
+  (`OWN_TRIPS_ONLY`); an `AUDITOR` reads none (B-BR-EMP-865);
   `trip.trip.read`, another permission, a platform staff assignment or a
   support role never substitutes. A member without the permission, or whose
   scope does not cover the trip, is `FORBIDDEN` naming `gps.track.read`; a
@@ -7195,8 +7186,8 @@ Evidence.
   sequence. A trip without a session or segments is an empty page. Nothing is
   derived (no distance, gap, quality or live position) and no coordinate
   appears in an error, log or audit record.
-- **BUC-EMP-220 — A supervisor or an auditor replays a recorded track.** A
-  fleet manager, a supervisor of the trip's unit or an auditor opens a trip's
+- **BUC-EMP-220 — A supervisor replays a recorded track.** A
+  fleet manager or a supervisor of the trip's unit opens a trip's
   track page by page; each page is recorded as issued and accessed before it
   is shown.
 - **BUC-EMP-221 — Location reads refuse without a grant.** A driver opening
@@ -7605,7 +7596,7 @@ prerequisite of the EMP-GPS-002 activation: since EMP-GPS-004 nothing wrote
 - **B-BR-EMP-469 — The policy read states the stored and the effective
   policy.** `POST /v1/orgs/{org_id}/tracking/policy/read` requires
   `org.settings.read` covering the organization (OWNER, ADMIN, FLEET_MANAGER,
-  SUPERVISOR, FINANCE, APPROVER, AUDITOR) and answers the current revision
+  SUPERVISOR, FINANCE, APPROVER) and answers the current revision
   (`0` with `OFF` and no notice when nothing was recorded), the stored policy,
   notice version and in-force instant, the version's effective instant and the
   policy in force now (the EMP-GPS-004 rule: `OFF` until a notice is in
@@ -9579,15 +9570,15 @@ operator path; it does not enable anything by itself.
 ### F5 Live Navigation, Operations, Geofences and Routing (2026-11-18)
 
 - **B-BR-EMP-563 — Panel map and routing abstraction (`EMP-GOV-007`, `EMP-ROUTE-001/002/010`).** `business-web` isolates live markers, replay polylines, and geofence shapes behind `MapPort` with a default vector canvas implementation and complete accessible table/list fallback requiring zero external map-tile SaaS calls. Android routes strictly on-device through `EnterpriseRoutingPort` (`CAR` profile, `© OpenStreetMap contributors` attribution) with `isServerRoutingUsed = false` in F5.
-- **B-BR-EMP-564 — Live supervision and route permissions (`org-permissions-v6`).** `gps.location.read_live` grants `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` (`O`) and `DRIVER` (`S`, own trips only), while `AUDITOR` is explicitly refused (`FORBIDDEN` naming `gps.location.read_live`) and retains only recorded replay (`gps.track.read`). `gps.geofence.manage` and `route.plan.manage` grant `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` (`O`).
+- **B-BR-EMP-564 — Live supervision and route permissions (`org-permissions-v6`).** `gps.location.read_live` grants `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` (`O`) and `DRIVER` (`S`, own trips only), while `AUDITOR` is explicitly refused (`FORBIDDEN` naming `gps.location.read_live`). `gps.geofence.manage` and `route.plan.manage` grant `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` (`O`).
 - **B-BR-EMP-565 — Monotonic live positions, read-time freshness and 24-hour expiry (`EMP-GPS-007/008`).** Each tracked trip projects one monotonic row in `org_tracking_live_positions`; older gap fixes in later batches never rewind `lat_e7`, `lon_e7`, or `collected_at`, while `last_communication_at` advances monotonically. Freshness (`CURRENT` / `STALE` / `NO_SIGNAL`) and 24-hour post-trip expiry (`NOT_FOUND` on single read, hidden on list) are computed at read time, and every served live/replay read writes a coordinate-free audit event (`LOCATION_LIVE`, `LOCATION_TRACK`).
 - **B-BR-EMP-566 — Raw segment retention, purge receipts and end-trimming (`EMP-GPS-009/011`).** Expired raw segments and live rows are removed by `org-tracking-retention` using insert-only `org_tracking_purge_receipts` (`RETENTION_EXPIRED` / `TRIMMED_AFTER_END`) while preserving `org_tracking_summaries`; expired raw tracks answer `raw_expired = true` and `404`/`INSUFFICIENT` geometry without reconstructing deleted points.
-- **B-BR-EMP-567 — Server-side geofences and operational alerts (`EMP-GPS-013/014`).** Circle (`50..50 000 m`) and non-self-intersecting polygon (`3..32` vertices; self-intersections rejected `422 GEOFENCE_INVALID_GEOMETRY`) geofences plus stale-tracker and long-stop alerts are evaluated server-side only on non-coarse precise fixes (`accuracy <= 50 m`); late offline batches record historical events with `late_suppressed = true` without triggering false live notifications.
+- **B-BR-EMP-567 — Server-side geofences and operational alerts (`EMP-GPS-013/014`).** Circle (`50..50 000 m`) and non-self-intersecting polygon (`3..32` vertices; self-intersections rejected `422 GEOFENCE_INVALID_GEOMETRY`) geofences plus stale-tracker and long-stop alerts are evaluated server-side only on non-coarse precise fixes (`accuracy <= 50 m`); late offline batches record historical events with `late_suppressed = true` without triggering false live notifications. A recipient is an active member of the company (`422 VALIDATION_FAILED`); one that the geofence already had stays when the member leaves.
 - **B-BR-EMP-568 — Versioned route plans, driving safety and trip-aware leases (`EMP-GPS-006`, `EMP-ROUTE-003..009`).** Route plans enforce `<= 102` waypoints (`422 ROUTE_POINT_LIMIT`), handle `TEXT_ONLY` unlocated stops explicitly, keep `CAR` heavy-vehicle disclaimers prominent, queue sync plan updates while `IN_PROGRESS` until stopped, propose `"Cheguei"` arrival confirmation manually without auto-finishing, enforce `>= 1.5 m/s` driving-mode restrictions (`<= 4` quick actions), and share one hardware location lease between `TRACKING` and `GUIDANCE`.
 - **B-BR-EMP-569 — Neutral detour fuel-station evaluation (`EMP-ROUTE-008`, §10.7).** Candidate fuel stations compute detour fuel, detour cost, and net savings via exact `BigInteger`/integer half-up arithmetic, refuse incomparable price sources/products/units/payment conditions/stale prices/missing consumption, and rank solely on comparable economic metrics without `has_paid_plan` or `has_active_agreement` weighting.
 - **B-BR-EMP-570 — M5 gate state (`EMP-REL-006`).** Local `VAL-16`, `VAL-21` (`org-permissions-v6`), `VAL-29`, `VAL-30`, and `EMP-ROUTE-010` replacement drills pass on F5 backend, `business-web`, and Android codebases; physical multi-manufacturer M4 device testing and VPS activation remain explicit pre-release obligations.
 - **BUC-EMP-288 — Swap the panel map or routing adapter (`EMP-GOV-007`, `EMP-ROUTE-010`).** An engineer replaces the `MapPort` implementation in `business-web` or `EnterpriseRoutingPort` in Android with a synthetic adapter and confirms attribution, fallback views, and trip semantics remain unchanged.
-- **BUC-EMP-289 — Supervise live operations and replay recorded tracks (`VAL-16`).** A supervisor inspects current, stale, and paused trips on list and map views (`LOCATION_LIVE` audited without coordinates) and opens post-trip replay with explicit `collected_at` / `received_at` timestamps and gap indicators; an auditor reads replay (`LOCATION_TRACK`) and is denied live views (`FORBIDDEN`).
+- **BUC-EMP-289 — Supervise live operations and replay recorded tracks (`VAL-16`).** A supervisor inspects current, stale, and paused trips on list and map views (`LOCATION_LIVE` audited without coordinates) and opens post-trip replay with explicit `collected_at` / `received_at` timestamps and gap indicators; an auditor is denied both (`FORBIDDEN`).
 - **BUC-EMP-290 — Enforce raw track retention and post-trip live expiration (`EMP-GPS-011`).** Twenty-four hours after trip end the live endpoint returns `404 NOT_FOUND`, and once the retention window elapses raw segments purge with durable `org_tracking_purge_receipts` while summaries remain intact.
 - **BUC-EMP-291 — Configure geofences and suppress late/coarse noise (`VAL-30`).** A manager creates circle and polygon geofences, rejects invalid geometries (`GEOFENCE_INVALID_GEOMETRY`), verifies precise fixes generate entry/exit alerts, coarse fixes do not trigger crossings, and late batches suppress live alerts.
 - **BUC-EMP-292 — Execute trip-aware offline navigation (`VAL-29`).** A driver navigates a multi-stop route offline with a single location lease, off-route recalculations keep the planned distance unchanged, driving mode locks detailed entry at `>= 1.5 m/s`, plan revisions wait until stopped, and stops complete only on explicit `"Cheguei"` confirmation.
@@ -9596,30 +9587,30 @@ operator path; it does not enable anything by itself.
 ### F6 Management, Maintenance, Internal Fuel Stock, Intelligence, Reporting and Governance (2026-11-18)
 
 - **B-BR-EMP-571 — Management and intelligence permission catalog (`org-permissions-v7`, `EDR-375`).** Preserves every `v6` cell and all 13 fixed roles (`DATA_MANAGER`, `STATION_*` denied on ordinary company routes) and activates 11 F6 routed keys (`stock.tank.manage`, `stock.movement.record`, `maint.plan.manage`, `maint.workorder.manage`, `maint.workorder.review`, `maint.request.create` with `DRIVER`/`OPERATIONS_STAFF` `SELF` scope `S`, `kpi.dashboard.read`, `find.finding.read`, `find.finding.resolve`, `audit.event.read`, `org.group.manage` fresh-auth), yielding `44` routed permissions (`440` matrix cells: `174` allowed, `266` denied) and `195` routed endpoints (`37` `AUDITOR` positive reads/own consent/export request, `158` denied `FORBIDDEN`).
-- **B-BR-EMP-572 — Exact internal tank moving-average valuation (`EMP-STOCK-001/002/004`, `VAL-32`).** Each active tank binds to one product and compatible unit (`L`, `M3`, `KWH`); receipts, dispenses, transfers, adjustments, and reconciliations serialize row locks on `org_fuel_tanks` (`MOVING_AVG_UNIT_V1`, `BigInt` `HALF_UP` rounding), reject incompatible products (`422 STOCK_PRODUCT_MISMATCH`) and non-negative overdrafts (`409 STOCK_INSUFFICIENT`), exhaust exact residual cents when stock hits zero, and conserve value across transfers while requiring reasons on reconciliations/adjustments.
-- **B-BR-EMP-573 — Single-count cost recognition across fuel stock (`EMP-STOCK-003/005`, `VAL-32`).** Fuel stock receipts change tank quantity and valuation with zero operating expense; dispensing to an active asset atomically creates one append-only movement, one `org_internal_fuelings` record, and one `org_operating_cost_entries` row (`INTERNAL_STOCK_DISPENSE`, category `FUEL`), preventing double-counting purchase plus usage.
+- **B-BR-EMP-572 — Exact internal tank moving-average valuation (`EMP-STOCK-001/002/004`, `VAL-32`).** Each active tank binds to one product and compatible unit (`L`, `M3`, `KWH`); receipts, dispenses, transfers, adjustments, and reconciliations serialize row locks on `org_fuel_tanks` (`MOVING_AVG_UNIT_V1`, `BigInt` `HALF_UP` rounding), reject incompatible products (`422 STOCK_PRODUCT_MISMATCH`) and non-negative overdrafts (`409 STOCK_INSUFFICIENT`), exhaust exact residual cents when stock hits zero, and conserve value across transfers while requiring reasons on reconciliations/adjustments. `ADJUST`, and `RECONCILE` with `apply_adjustment`, change the balance of a tank: besides `stock.movement.record` they need `stock.tank.manage` (`OWNER`, `ADMIN`, `FLEET_MANAGER`), and the refusal names it (`403 FORBIDDEN`). A measurement that changes no balance needs only `stock.movement.record`.
+- **B-BR-EMP-573 — Single-count cost recognition across fuel stock (`EMP-STOCK-003/005`, `VAL-32`).** Fuel stock receipts change tank quantity and valuation with zero operating expense; dispensing to an active asset atomically creates one append-only movement, one `org_internal_fuelings` record, and one `org_operating_cost_entries` row (`INTERNAL_STOCK_DISPENSE`, category `FUEL`), preventing double-counting purchase plus usage. The document of a receipt is a document of the company (`404 NOT_FOUND`). The internal fueling and its cost belong to the local day of the unit that the asset had at that instant, or of the company without one (BR-TIME-004), and a day of a locked month is refused (`409 PERIOD_LOCKED`).
 - **B-BR-EMP-574 — Multi-dimension preventive maintenance & projected due dates (`EMP-MAINT-001/002`, `VAL-31`).** Plans require an in-service odometer or hour meter (`org_meters.removed_at IS NULL`, else `422 METER_REQUIRED`) when distance or hour triggers are configured; evaluation computes `UPCOMING`/`DUE`/`OVERDUE` from the earliest trigger, supports `ACTUAL` vs `SCHEDULED` rebase, keeps at most one open occurrence per plan, and projects ceiling due dates upon corrected readings.
-- **B-BR-EMP-575 — Asset expiries, corrective requests and work-order lifecycle (`EMP-MAINT-003/004/006`, `EMP-FLEET-010`).** Asset document links record declared expiry days without copying content; corrective requests (`maint.request.create` `S` on own requests) advance through quotes, SoD review (`409 SELF_APPROVAL`, `409 QUOTE_EXPIRED`), scheduling, execution, invoice checks (`409 INVOICE_REQUIRED`), tolerance overrun guards (`409 OVERRUN_NOT_APPROVED`), closed finance period checks (`LOCKED` on `org_finance_periods`), and one-time `WORK_ORDER` posting to `org_operating_cost_entries`.
+- **B-BR-EMP-575 — Asset expiries, corrective requests and work-order lifecycle (`EMP-MAINT-003/004/006`, `EMP-FLEET-010`).** Asset document links record declared expiry days without copying content; corrective requests (`maint.request.create` `S` on own requests) advance through quotes, SoD review (`409 SELF_APPROVAL`, `409 QUOTE_EXPIRED`), scheduling, execution, invoice checks (`409 INVOICE_REQUIRED`), tolerance overrun guards (`409 OVERRUN_NOT_APPROVED`), closed finance period checks (`LOCKED` on `org_finance_periods`), and one-time `WORK_ORDER` posting to `org_operating_cost_entries`. The origin of a work order is a stored record of the company for `PREVENTIVE_OCCURRENCE`, `INCIDENT_REPORT` and `CHECKLIST_RUN` (`404 NOT_FOUND`); `MANUAL` and `DRIVER_REQUEST` name no record (`422 VALIDATION_FAILED`). The cost belongs to the local day of the completion instant in the time zone of the asset's unit (BR-MAINT-030), and the month of that day decides the lock.
 - **B-BR-EMP-576 — Live maintenance availability holds (`EMP-MAINT-005`).** Starting or holding an active work order places the asset in live `IN_MAINTENANCE` with zero `missing_sources` on `/fleet/assets/{asset_id}/availability/read`; explicit hold release restores `AVAILABLE` while merging overlapping unavailability intervals second-for-second.
-- **B-BR-EMP-577 — Document & driver licence expiry controls (`EMP-MAINT-007`).** Driver licence compliance items cannot be written while `DRIVER_LICENCE_CONTROL` is disabled (`409 CONTROL_DISABLED`); asset compliance and enabled driver licence items evaluate deterministically as `VALID`, `DUE_SOON`, `EXPIRED`, or `CONTROL_DISABLED`.
-- **B-BR-EMP-578 — Components, parts stock & insurance extensions (`EMP-MAINT-010..012`).** Tracks asset components (serial/position/mileage install/remove history), moving-average workshop parts stock linked to work orders, and fleet insurance policies/incident claim states without embedding financial ledgers inside policy records.
+- **B-BR-EMP-577 — Document & driver licence expiry controls (`EMP-MAINT-007`).** Driver licence compliance items cannot be written while `DRIVER_LICENCE_CONTROL` is disabled (`409 CONTROL_DISABLED`); asset compliance and enabled driver licence items evaluate deterministically as `VALID`, `DUE_SOON`, `EXPIRED`, or `CONTROL_DISABLED`. The subject and the document of an item are records of the company (`404 NOT_FOUND`), and an unreadable evaluation day is refused (`422 VALIDATION_FAILED`).
+- **B-BR-EMP-578 — Components, parts stock & insurance extensions (`EMP-MAINT-010..012`).** Tracks asset components (serial/position/mileage install/remove history), moving-average workshop parts stock linked to work orders, and fleet insurance policies/incident claim states without embedding financial ledgers inside policy records. The assets, work order, component, policy and incident report that a command names are records of the company (`404 NOT_FOUND`); a component change that sends a stale `revision` changes nothing (`409 CONFLICT`).
 - **B-BR-EMP-579 — Ratio-of-sums fleet KPI registry (`EMP-KPI-001..004`, `EMP-FUEL-009/010`, `VAL-10`, `VAL-11`, `VAL-20`).** Evaluates all 20 indicators (`IND-001..020`, `kpi-v1`) using exact integer ratio-of-sums arithmetic (`km/L`, `L/100km`, `L/h`, cost/km, cost/h, availability `1dp`), returns explicit `INSUFFICIENT_DATA` reasons instead of zeroes on missing denominators or unsupported `CNG`/mixed-fuel groups, labels `< 3` samples `small_sample`, separates pending counts, and allocates closed intervals to trips proportionally (`AllocateIntervalToTrips`).
 - **B-BR-EMP-580 — Shared Go and Kotlin F6 domain parity.** `contracts/testdata/enterprise/{stock,maintenance,intelligence}/*.psv` bind identical exact results across Go (`fuelstock/domain`, `maintenance/domain/plan`, `intelligence/domain`) and Android Kotlin (`EnterpriseFuelStock`, `EnterpriseMaintenanceCalculator`, `EnterpriseKpiCalculator`).
 - **B-BR-EMP-581 — Non-judgmental price comparisons (`EMP-KPI-005`, `VAL-15`).** `EvaluatePriceComparison` (`price-comparison-v1`) isolates comparable sources (`OFFICIAL`, `COMMUNITY`, `ANNOUNCED`, `NEGOTIATED`), refuses mismatched payment conditions (`CONDITION_MISMATCH`), stale references, or low station coverage, and never emits `"prejuízo"`/`"economia"` claim wording.
 - **B-BR-EMP-582 — Bounded findings detection and reprocessing (`EMP-FIND-001..003/005`).** Thresholded detectors (`FT-001..006`) enforce bounded configuration ranges, create at most one open finding per `(finding_type, subject_key, method_version)`, and reprocessing runs (`org_finding_runs`) supersede only undecided findings (`SUPERSEDED`) while leaving terminal decisions intact.
 - **B-BR-EMP-583 — Findings workflow & self-resolve separation (`EMP-FIND-004`).** Finding authors cannot take or decide their own findings (`409 SELF_APPROVAL`); decided findings (`CONFIRMED`, `EXPLAINED`, `FALSE_POSITIVE`) require justification and reject subsequent mutations (`409 FINDING_CLOSED`).
-- **B-BR-EMP-584 — Recurring/fine costs, payable statements & accounting views (`EMP-EXP-007`, `EMP-FIN-005/006`).** Records recurring/fine obligations (`INTERNAL_STOCK_DISPENSE`/`WORK_ORDER`/`FINE_OR_RECURRING`), groups payables into statements (`CARD_STATEMENT`, `SUPPLIER_INVOICE`), and exports separate `COMPETENCE` and `CASH` accounting CSVs (`fin.accounting_competence.csv`, `fin.accounting_cash.csv`).
-- **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`).
-- **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates.
-- **B-BR-EMP-587 — Voluntary fueling price publication (`EMP-PUB-002`).** Opt-in publication writes strictly an allowlisted station/product/unit/price/condition record into `org_voluntary_price_publications` with zero leakage of internal contracts or documents.
-- **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history.
-- **B-BR-EMP-589 — Bilateral organization group consolidation (`EMP-ORG-012`).** Requires bilateral proposal/acceptance between organizations before granting strictly read-only dataset visibility.
+- **B-BR-EMP-584 — Recurring/fine costs, payable statements & accounting views (`EMP-EXP-007`, `EMP-FIN-005/006`).** Records recurring/fine obligations (`INTERNAL_STOCK_DISPENSE`/`WORK_ORDER`/`FINE_OR_RECURRING`), groups payables into statements (`CARD_STATEMENT`, `SUPPLIER_INVOICE`), and exports separate `COMPETENCE` and `CASH` accounting CSVs (`fin.accounting_competence.csv`, `fin.accounting_cash.csv`). A recurring cost or fine names an asset of the company (`404 NOT_FOUND`) and the month of its own reporting day in the company's time zone (BR-TIME-004; `422 VALIDATION_FAILED`), which is not locked (`409 PERIOD_LOCKED`); it needs no second person. A statement names recorded payables of the company (`404 NOT_FOUND`), stays `OPEN` and records no payment (`422 VALIDATION_FAILED` for `SETTLE`): a payable is paid through its own commands.
+- **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`). The logbook lists the 200 most recent `COMPLETED` trips with an approval recorded at or before `as_of`; an amendment that is not approved keeps the trip (BR-AMD-002). Every page carries the BR-RPT-015 notice, and a report takes as many pages as its lines need. The complete package streams every audit event recorded at or before `as_of`, oldest first; tanks, work orders and findings keep no history, so they are the state at `generated_at`. The manifest states the `content_basis` of each table, and a package above a ceiling is refused whole, never shortened. The logbook, the statement and the package take no filter: any parameter is `VALIDATION_FAILED`.
+- **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates. Each entry says who acted (B-BR-EMP-868, 869).
+- **B-BR-EMP-587 — Voluntary fueling price publication (`EMP-PUB-002`).** Opt-in publication writes strictly an allowlisted station/product/unit/price/condition record into `org_voluntary_price_publications` with zero leakage of internal contracts or documents. The fueling it names belongs to the company (`404 NOT_FOUND`).
+- **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history. `DRIVER_LICENCE_CONTROL` is not a retention category (`422 VALIDATION_FAILED`): only `COMPLIANCE_TOGGLE_LICENCE` changes that switch.
+- **B-BR-EMP-589 — Bilateral organization group consolidation (`EMP-ORG-012`).** Requires the proposal of one organization and the acceptance of the other before granting strictly read-only dataset visibility. The other organization has no command to accept yet, so nobody opens a grant: `PROPOSE` and `ACCEPT` answer `409 CONTROL_DISABLED` alike for every counterpart and grant, existing or not. A stored grant can be declined or ended by its organization and opens no record of the other one.
 - **B-BR-EMP-590 — Allowlisted custom roles (`EMP-AUTH-010`).** Custom role bundles validate every permission against the fixed catalog and forbid delegating `org.group.manage` or `org.lifecycle.manage`.
 - **B-BR-EMP-591 — Trigger-guarded F6 schema & runtime role grants (`000259`, `infra/db/runtime-role.sql`).** All 26 F6 tables enforce `FORCE ROW LEVEL SECURITY`, validate cross-module references (`org_assets`, `org_units`, `org_cost_centres`) inside BEFORE triggers without structural FKs, avoid mixed `TIMESTAMPTZ`/`DATE` parameter types (`SQLSTATE 42P08`), and match `TestRuntimeScriptMatchesHead`.
 - **B-BR-EMP-592 — Company intelligence panel & redacted mobile field views (`business-web`, Android `:data`/`:app`).** `business-web` renders stock, maintenance, KPIs, findings, audit, schedules, and governance panels; Android stores only compliance advisories, field maintenance requests, and offline internal dispense drafts in encrypted vault slots (`f05e0b00-...-00c1/00c2`), hiding all company financial totals from drivers.
 - **B-BR-EMP-593 — Measured synthetic capacity baseline (`EMP-REL-010`, `VAL-37`).** `BenchmarkSyntheticFleet1000VehiclesKPIAndFindings` measures `17 115 ns/op` (`1 393 B/op`, `81 allocs/op`) across `1 000` synthetic vehicles on `linux/amd64`; capacity numbers describe measured host behavior and never claim unverified production scale.
 - **B-BR-EMP-594 — M6 local gate checkpoint (`EMP-REL-007`).** Verifies `VAL-10`, `VAL-11`, `VAL-15`, `VAL-20`, `VAL-21` (`org-permissions-v7`), `VAL-31`, `VAL-32`, `VAL-37`, and `VAL-38` locally against real PostGIS, disposable MinIO, OpenAPI contracts, `business-web`, and Android host suites while retaining physical M4 device matrix, VPS activation, and production `G09` obligations.
-- **BUC-EMP-294 — Verify F6 role containment and auditor read boundaries (`org-permissions-v7`).** Every F6 endpoint admits only authorized ordinary roles (and `maint.request.create` `SELF` ownership) while `AUDITOR` reads KPIs, findings, and audit events (`200`) and receives `403 FORBIDDEN` on every mutation and finding resolution.
+- **BUC-EMP-294 — Verify F6 role containment and auditor read boundaries (`org-permissions-v7`).** Every F6 endpoint admits only authorized ordinary roles (and `maint.request.create` `SELF` ownership) while `AUDITOR` reads audit events (`200`) and receives `403 FORBIDDEN` on every other route since `org-permissions-v10` (B-BR-EMP-865).
 - **BUC-EMP-295 — Receive fuel into internal tanks and dispense once at moving average (`VAL-32`).** Manager records receipt (`100 L`, R\$ 600,00 -> zero expense), rejects mismatched product (`422 STOCK_PRODUCT_MISMATCH`) and overdraft (`409 STOCK_INSUFFICIENT`), and dispenses `40 L` (`24 000` centavos recognized once, `60 L` / `36 000` centavos remaining).
 - **BUC-EMP-296 — Schedule preventive maintenance and project corrected readings (`VAL-31`).** Manager attaches distance/hour/date triggers (refused `422 METER_REQUIRED` if no in-service meter exists), observes `DUE` state cleanly, and projects updated due dates when a corrected odometer supersedes an errant reading.
 - **BUC-EMP-297 — Execute work order lifecycle with SoD, holds, invoice and one-time expense.** Requester creates/quotes work order, self-approval fails (`409 SELF_APPROVAL`), `FINANCE` approves, starting puts asset into `IN_MAINTENANCE`, invoice-verified close posts cost once and releasing hold restores `AVAILABLE`.
@@ -9636,7 +9627,7 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-596 — Station-announced prices and promotions are a separate attributed source (`000260`, `EDR-387`, BR-STN-001/002).** One active announcement per station, product and unit supersedes in one guarded statement; reusing a live label withdraws the stored promotion first; history is insert-only and expiry applies at read time. Announced or promoted values never enter official or community consensus, ranking, moderation or trust (VAL-33), and the `price.publish` scope extends only new administrator and manager grants while `attendant` gains only `redemption.confirm`.
 - **B-BR-EMP-597 — Fleet-side agreement routing on the organization matrix (`EDR-389`, extension of B-BR-EMP-571).** `agree.agreement.manage` (six endpoints) and `agree.authorization.issue` (four endpoints) route to `46` routed permissions (`460` matrix cells: `182` allowed, `278` denied) and `205` routed endpoints, preserving every catalog cell; station-scope keys stay unrouted with the recorded reason, and station actors act only through their live station grant surface.
 - **B-BR-EMP-598 — Agreements, negotiated terms and authorizations are exact, bounded and bilateral (`000261`, `EDR-388`, BR-AGREE-001).** An agreement names two explicit parties, carries append-only transitions and audited station decisions; negotiated price terms are private per agreement; vouchers are bounded, expiring, single-use with at most five failed attempts before a terminal lock; `org_fuelings` keeps its single signed APP origin so a redemption never writes a second fueling cost.
-- **B-BR-EMP-599 — The redemption is once-only and its bounded attempts survive refusals (`EDR-390`, BR-AGREE-002, BR-TEN-005).** The station resolves the voucher by code digest under the station scope, joins the organization scope after the target resolves, consumes under a retained row lock, answers matching retries with the stored receipt, and commits each recorded invalid attempt with its typed refusal; the fifth invalid try locks the voucher and unknown codes reveal nothing.
+- **B-BR-EMP-599 — The redemption is once-only and its bounded attempts survive refusals (`EDR-390`, BR-AGREE-002, BR-TEN-005).** The station resolves the voucher by code digest under the station scope, joins the organization scope after the target resolves, consumes under a retained row lock, answers matching retries with the stored receipt, and commits each recorded invalid attempt with its typed refusal; the fifth invalid try locks the voucher and unknown codes reveal nothing. While the company is not `ACTIVE` the station accepts no proposal and settles no voucher (`409`, BR-ORG-030): the refusal is not an invalid attempt, a decline stays open, and a matching retry still answers the stored receipt. The station and the company lock the organization before the agreement or the voucher, so a cancellation and a confirmation of one voucher have one winner. Cancelling a voucher that the company does not have is `404 NOT_FOUND`; one that is no longer issued is `409 CONFLICT`.
 - **B-BR-EMP-600 — M7 local gate checkpoint (`EMP-REL-011`).** Verifies `VAL-33`, `VAL-34`, the 460-cell authorization matrix, the 205-endpoint production router inventory, runtime-grant regeneration, the F7 end-to-end integration flow with its concurrent-receipt proof, `business-web` 72/72 and the shared Android golden vectors locally against real PostGIS while retaining the physical M4 device matrix, VPS activation, station-claim and portal activation, and production `G09` obligations.
 
 - **BUC-EMP-306 — Propose, accept and manage a station agreement.** An eligible fleet representative proposes a bilateral agreement with its negotiated price terms under `agree.agreement.manage`; the station party accepts or declines through its live station grant surface; suspension stops both new authorizations and new redemptions, and ending keeps the settlement history for reconciliation.
@@ -10044,7 +10035,12 @@ operator path; it does not enable anything by itself.
   hold on trips, tracking or location keeps the positions of its trip or
   vehicle, or of the whole company when it names no target. It also stops a
   deletion request and the company's final erasure. Releasing that same hold
-  ends its effect, and the next run deletes what has expired.
+  ends its effect, and the next run deletes what has expired. The release states
+  its reason (`422 VALIDATION_FAILED`). A company places and releases the holds
+  of its members: it cannot name the platform as responsible for a hold
+  (`422 VALIDATION_FAILED`), and while the platform holds the same category and
+  target its release answers `409 HOLD_OPEN` and changes nothing. A hold of the
+  platform has the responsible context `PLATFORM` and names no member.
 - **BUC-EMP-355 — Approve a company the same day.** Carla asks for the pilot and
   sees the reference and the time of her request. The operator receives one
   notice, opens "Empresas" in the administration panel, confirms the company and
@@ -11315,13 +11311,13 @@ operator path; it does not enable anything by itself.
   trip logbook and fueling statement; weekly or monthly. A schedule is due on
   Monday, or on day 1, at 06:00 in the company time zone. The period summary
   covers the last complete week (Monday to Sunday) or calendar month. The
-  logbook and the statement take no period: they carry the most recent records at
-  the moment they are produced.
+  logbook and the statement take no period: they carry the most recent approved
+  records at the moment they are requested.
 - **B-BR-EMP-858 — Who manages a schedule.** Creating one needs `rpt.export.run`
   and the read permission of the report, both for the whole company; the creator
   owns it. It has 1 to 10 recipients, active members who hold the same rights
   now; a recipient without them refuses the whole request. An `AUDITOR` holds
-  `rpt.export.run`, so may schedule what they may export. A company keeps at
+  no export right and is neither owner nor recipient. A company keeps at
   most 20 schedules that are not ended. `OWNER` and `ADMIN` see every schedule
   and may pause or end it; other members see and change their own; only its
   owner resumes it, and only when every recipient is a membership of the
@@ -11398,3 +11394,85 @@ next one.
   dead`, fixes the cause and replays the closure of one company. The worker
   closes it. A request that was cancelled meanwhile is refused, and the
   operator acknowledges that job instead.
+
+## The auditor reads the trail and the complete export is for administrators (2026-12-25)
+
+- **B-BR-EMP-865 — The auditor reads the trail alone.** `org-permissions-v10`
+  leaves `AUDITOR` with `audit.event.read` and the personal consent key
+  `org.ownership.respond`. It reads no employee, setting, vehicle, trip, track,
+  fueling, document, expense, indicator or finding, and asks for no export:
+  every format needs another read, and the schedules list names and other
+  people of the company. An entry of the trail carries its category, action,
+  author, kind and identifier of the record, a registered reason code and the
+  instant; it carries no content of the record and, of the people of the
+  company, only the name of its author (B-BR-EMP-869), so reading it opens
+  nothing else. Roles add up: whoever also holds another role keeps all of its
+  effect. A current auditor is reduced at the next evaluation, without a change
+  of data; an export job or a report schedule they own ends or pauses as for
+  any lost right (B-BR-EMP-249, 859).
+- **B-BR-EMP-866 — The company area offers an auditor the trail.** The panel
+  lists "Pesquisar auditoria" and the person's own notices, hides the company
+  settings and names the section on the first screen. The apps keep the company
+  area they show to every member and add the card that opens the panel, the
+  only place with the trail. A refused read shows the ordinary "no access"
+  message and never ends the session. The role over a part of the company
+  reads no trail, and the first screen of the panel tells the person to ask an
+  administrator to check the access.
+- **B-BR-EMP-867 — The complete export needs two permissions and tells the
+  owners.** A format may declare a second required permission; the closed list
+  has only `org.settings.manage`, declared by `org.full_export.zip`. The second
+  one is checked wherever the first is: at the request, before the worker
+  writes the file and at each step of the delivery, and a missing one is
+  `FORBIDDEN` with its key. With `audit.event.read` it leaves the file to
+  `OWNER` and `ADMIN`. The transaction that creates the job also writes the
+  mandatory notice `rpt.full_export.requested`, without values, to every
+  current owner, the requester included; a request whose notice cannot be
+  written creates no job. The trail keeps who asked.
+- **BUC-EMP-428 — The external auditor opens the company.** Gil has only the
+  role `AUDITOR`. He opens the panel, sees "Registro de alterações", searches
+  the expense decisions of October and reads the action, who did it and the
+  instant of each one. A request for one of those expenses
+  answers "no access". When Ana also makes him `FINANCE`, he sees what finance
+  sees and keeps the trail.
+- **BUC-EMP-429 — Somebody asks for everything.** Bruno, `ADMIN`, asks for the
+  complete export. Ana, the owner, gets a notice at once and finds who asked in
+  the audit trail. Bruno loses the role before the file is ready: the job ends
+  without a file.
+
+## The audit trail says who acted (2026-12-25)
+
+- **B-BR-EMP-868 — An entry says what kind of author it has.** The trail has no
+  system actor (EDR-193): work without a person records the account of somebody
+  it concerns, and a platform command the account of its operator. So
+  `actor_kind` tells `PERSON`, `AUTOMATIC` (a scheduled job, a check of a file,
+  a reservation that expired) and `PLATFORM` (a command of the Abastevo team,
+  support included). It is derived when the trail is read, from a closed list
+  of actions; an action outside the list is a person's. When a person and a job
+  write the same action, the job records a registered reason: a Data watch the
+  worker ends has `watch.retired`. An entry stored before that reason existed
+  reads as the owner of the watch.
+- **B-BR-EMP-869 — The name is read, never stored.** An entry of a `PERSON`
+  carries `actor_name`: the name the register of this company has now for that
+  account. It is resolved in the statement that reads the page, under the same
+  authorization and organization scope, and it is the same for everybody with
+  `audit.event.read`. The account must have had a membership that this company
+  confirmed; the most recent one counts, and a merged record gives the name of
+  the one that survived. A person who left keeps the name, as in every other
+  record of the company. Erasing the account removes the link to the membership
+  (BR-PRIV-014), so every entry of that person, old ones included, loses the
+  name at once. Without a name the field is absent, and the answer does not say
+  why: an erased account, an admission never confirmed, somebody of another
+  company or a person without a registered name read the same. The founder of a
+  company is such a person until the register has that name, and the panel reads
+  a name without a visible character as none. The entry carries
+  nothing else of the person, `actor_id` stays, a name is not a filter, and
+  order, page and filters do not change. The stored trail and the complete
+  export receive no name. The panel shows the author in "Pesquisar auditoria"
+  only; with an API that does not send the fields it shows the identifier.
+- **BUC-EMP-430 — Gil asks who approved.** Gil, `AUDITOR`, searches the
+  decisions of a month and reads "Maria da Frota" in one entry without access
+  to the employee register. A reservation that expired says that no person
+  acted, and a support view says that the Abastevo team did. João left the
+  company last year and his entries still have his name. Maria erases her
+  account: from then on her entries say "Nome indisponível" and keep the
+  identifier.

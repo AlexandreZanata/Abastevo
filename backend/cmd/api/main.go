@@ -32,7 +32,6 @@ import (
 	accountapple "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/apple"
 	accounthttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/http"
 	accountkeyprover "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/keyprover"
-	accountmail "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/mail"
 	accountoidc "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/oidc"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
@@ -214,6 +213,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	for _, reused := range cfg.ReusedSecrets() {
+		logger.Warn(context.Background(), "config.secret-reused", "a secret serves two purposes", slog.String("issue", reused))
+	}
 	router := httpserver.NewRouter(logger)
 	// Private service metrics (P08-T05): bounded request counters by
 	// method, route template and status class. The exposition stays on
@@ -276,6 +278,13 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance and take a place in their room.
 	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
+	// The defence sees what the cache did not answer, the refusals of the next
+	// limits included (B-BR-DEF, ADR-036).
+	defense := newActiveDefense(cfg.Defense, logger, clientIP, regions.Lookup)
+	if err := defense.measure(metricsReg); err != nil {
+		return err
+	}
+	router.Use(defense.middleware)
 	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
 	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
 	// Innermost, so that it names the slow routes and not those that queued
@@ -327,6 +336,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	primaryPool := rawPool // of both servers
 	if cfg.UsageDatabaseURL != "" {
 		// The own database may be a standby, which cannot store the counts.
 		counters, err := database.Open(context.Background(), cfg.UsageDatabaseURL, database.CounterOptions())
@@ -334,7 +344,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return err
 		}
 		defer counters.Close()
-		usageRecorder.Store = usageadapters.Store{Pool: counters.Underlying()}
+		primaryPool = counters.Underlying()
+		usageRecorder.Store = usageadapters.Store{Pool: primaryPool}
 	}
 	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
@@ -601,7 +612,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Enabled:      func() bool { return cfg.ChargingReadsEnabled },
 		PilotEnabled: cfg.Env == config.EnvStaging && cfg.CanonicalHost == config.OwnedHost,
 	}.RegisterRoutes(router)
-	roadCosts, err := registerRoadCosts(router, cfg)
+	roadCosts, err := registerRoadCosts(router, cfg, logger)
 	if err != nil {
 		return err
 	}
@@ -616,19 +627,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
 	addressLimiter := identityadapters.NewAddressLimiter(pool.Underlying(), identitydomain.AddressQuotaPolicy(), identitydomain.WideAddressQuotaPolicy())
 	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, CheckAddress: addressLimiter.Check, KnownKey: identityRegistrar.KnownKey, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
-	// Production issues codes only with explicitly configured TLS delivery.
-	var accountMail accountdomain.MailSender
-	switch cfg.MailMode {
-	case "memory":
-		accountMail = accountmail.NewOutbox(unixClock{}, accountmail.DefaultMaxRetained)
-	case "smtp":
-		accountMail, err = accountmail.NewSMTP(accountmail.SMTPConfig{
-			Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, TLS: cfg.SMTP.TLS, Username: cfg.SMTP.Username,
-			Password: cfg.SMTP.Password, From: cfg.SMTP.From, FromName: cfg.SMTP.FromName,
-		})
-		if err != nil {
-			return errors.New("api: account SMTP configuration unavailable")
-		}
+	accountMail, err := newAccountMail(cfg)
+	if err != nil {
+		return err
 	}
 	// FREE provider verification (P13-T03C). Production JWKS over HTTPS
 	// with the frozen 1h cache plus the DB-backed nonce ledger; stub
@@ -725,7 +726,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	accounthttp.Handler{
-		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
+		Created: func(r *http.Request) { traffic.AccountCreated(r); defense.accountMade(r) }, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
 		RecoveryBudget: accountRecoveryBudget.Spend,
 	}.RegisterRoutes(router)
@@ -774,6 +775,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return nil
 		},
 		StationExists: func(ctx context.Context, stationID string) (bool, error) {
+			if !contributordomain.ValidUUID(strings.ToLower(stationID)) {
+				return false, nil
+			}
 			_, err := stations.Detail(ctx, stationID)
 			if err == nil {
 				return true, nil
@@ -837,19 +841,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	)
 
 	feedbackhttp.Handler{
-		Service: feedbackService,
-		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
-			id, err := accountService.ValidateAccess(ctx, familyID, accessToken)
-			if err != nil {
-				switch accountdomain.VerdictCode(err) {
-				case "account-suspended", "account-deleted":
-					return "", feedbackdomain.ErrAuthorForbidden
-				default:
-					return "", feedbackdomain.ErrSessionInvalid
-				}
-			}
-			return id, nil
-		},
+		Service: feedbackService, Secrets: cfg.CursorSecret,
+		Sessions: feedbackSession(accountService.ValidateAccess),
 	}.RegisterRoutes(router)
 	// Private station intake (P27-T01). Only this composition root wires
 	// modules together: the intake handler gets session validation as a
@@ -858,7 +851,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// service verdicts itself).
 	directoryintake.Handler{
 		Service: directoryapp.IntakeService{
-			Store: directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying())},
+			Store: directoryadapters.IntakeStore{Q: dbdirectory.New(pool.Underlying()), Pool: pool.Underlying()},
 			Clock: time.Now,
 			NewID: newUUID,
 		},
@@ -907,6 +900,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	profileStore := profileadapters.Store{Q: dbstationprofile.New(pool.Underlying())}
 	profileClaimPorts := profileapplication.ClaimPorts{
 		Store: profileadapters.ClaimStore{Q: dbstationprofile.New(pool.Underlying())},
+		Tx:    profileadapters.Transactions{Pool: pool.Underlying()},
 		Clock: time.Now,
 		NewID: newUUID,
 		OperatorOf: func(ctx context.Context, stationID string) (string, string, bool, error) {
@@ -950,6 +944,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Ports: profileapplication.ProofPorts{
 			Proofs: profileadapters.ProofStore{Q: dbstationprofile.New(pool.Underlying())},
 			Claims: profileadapters.ClaimStore{Q: dbstationprofile.New(pool.Underlying())},
+			Tx:     profileadapters.Transactions{Pool: pool.Underlying()},
 			Clock:  time.Now, NewID: newUUID, Bytes: claimBytes,
 		},
 		Sessions: claimSessions,
@@ -1079,7 +1074,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			},
 		},
 	}.RegisterStationRoutes(privateProfiles)
-	logger.Info(context.Background(), "api.mail-sink", "sink", "memory-preview")
+	logger.Info(context.Background(), "api.mail-sink", "sink", cfg.MailMode)
 	authVerifier := &identityauth.Verifier{Pool: pool.Underlying(), Authority: cfg.CanonicalHost}
 	// Store billing (B-BR-STORE-01..10): Google Play and App Store channels
 	// start only with complete configuration; otherwise every port stays nil
@@ -1154,6 +1149,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Sessions: func(ctx context.Context, family, access string) (string, error) {
 			return accountService.ValidateAccess(ctx, family, access)
 		},
+		Proofs: contributorhttp.NewProofAllowance(nil),
 	}.RegisterRoutes(router)
 	contributorhttp.PublicHandler{
 		Service: contributorService, CursorSecret: cfg.CursorSecret, AllowedOrigins: cfg.PublicWebOrigins,
@@ -1240,7 +1236,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	registerCommunitySafety(router, safetyDeps, newSafetyStore(safetyDeps))
-	registerDriverProfiles(router, safetyDeps, cfg.R2, monthlyVisits)
+	registerDriverProfiles(router, safetyDeps, cfg, monthlyVisits)
 	registerAccountExport(router, cfg, pool.Underlying(), accountService)
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
@@ -1281,15 +1277,19 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 	helpdesk := helpdeskService(cfg, pool.Underlying())
 
-	// Optional administrative surface (ADR-023). No configured key hash means
-	// no route is mounted and every /v1/admin/* path stays 404.
+	// Optional administrative surface (ADR-023). No configured key hash, or no
+	// network outside development, means no route is mounted and every
+	// /v1/admin/* path stays 404.
+	if adminNetworksMissing(cfg) {
+		logger.Error(context.Background(), "admin.networks-missing", "the panel stays closed until its networks are set", "variable", "ANPFUEL_ADMIN_ALLOWED_CIDRS")
+	}
 	if adminSurface, ok := newAdminHandler(cfg, pool.Underlying(), trustedProxies); ok {
 		screens := backoffice.Suite{Pool: pool.Underlying(), Admin: adminSurface, CursorSecret: cfg.CursorSecret, Companies: cfg.EnterpriseEnabled}
 		if cfg.R2 != nil {
 			screens.Documents = claimdocuments.Storage{Config: cfg.R2}
 		}
 		addCoinReviews(&screens, coins, pool.Underlying(), cfg.R2)
-		adminSurface.Pending = screens.Pending()
+		adminSurface.Pending = append(screens.Pending(), defense.pending(pool.Underlying()))
 		adminSurface.RegisterRoutes(router)
 		screens.RegisterRoutes(router)
 		if err := enterprisesuite.RegisterAdmin(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, Pool: pool.Underlying()}, adminSurface); err != nil {
@@ -1321,6 +1321,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)
 			registerHelpdeskAdmin(g, cfg, pool.Underlying(), adminSurface, helpdesk, notificationsStore)
+			defense.registerAdmin(g, cfg.Defense, pool.Underlying(), adminSurface)
 			if cfg.ForumEnabled {
 				forumAdmin.RegisterRoutes(g)
 			}
@@ -1998,6 +1999,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		defer close(usageDone)
 		usageRecorder.Run(usageCtx, time.Minute)
 	}()
+	go defense.run(ctx, primaryPool, rawPool)
 	err = server.Run(ctx)
 	stopUsage()
 	<-usageDone

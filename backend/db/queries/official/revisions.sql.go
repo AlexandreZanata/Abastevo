@@ -104,6 +104,32 @@ func (q *Queries) CreateRevision(ctx context.Context, arg CreateRevisionParams) 
 	return id, err
 }
 
+const currentSheet = `-- name: CurrentSheet :one
+SELECT run.source_url, run.source_checksum
+FROM official_current_revisions AS c
+JOIN official_revisions AS r ON r.id = c.revision_id
+JOIN official_import_runs AS run ON run.id = r.import_run_id
+WHERE c.survey_start = $1 AND c.survey_end = $2
+`
+
+type CurrentSheetParams struct {
+	SurveyStart pgtype.Date `json:"survey_start"`
+	SurveyEnd   pgtype.Date `json:"survey_end"`
+}
+
+type CurrentSheetRow struct {
+	SourceUrl      string `json:"source_url"`
+	SourceChecksum string `json:"source_checksum"`
+}
+
+// The file that the published prices of a survey week come from.
+func (q *Queries) CurrentSheet(ctx context.Context, arg CurrentSheetParams) (CurrentSheetRow, error) {
+	row := q.db.QueryRow(ctx, currentSheet, arg.SurveyStart, arg.SurveyEnd)
+	var i CurrentSheetRow
+	err := row.Scan(&i.SourceUrl, &i.SourceChecksum)
+	return i, err
+}
+
 const exportPublishedRevisions = `-- name: ExportPublishedRevisions :many
 SELECT r.id, r.survey_start, r.survey_end, r.published_at,
     r.supersedes_revision_id, run.source_url, run.source_checksum,

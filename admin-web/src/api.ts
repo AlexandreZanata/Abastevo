@@ -115,9 +115,18 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.too-large': 'Pedido grande demais.',
   'admin.conflict': 'Os dados mudaram ou já existem. Atualize e tente de novo.',
   'admin.forbidden': 'Seu cargo não permite esta ação.',
+  'admin.code-required': 'Informe o código do seu autenticador.',
+  'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
+  'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
   'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
+  'team.state': 'A situação mudou. Atualize a página e confira.',
+  'team.stale': 'Outra mudança chegou antes desta. Atualize a página e confira.',
+  'team.name-taken': 'Já existe um cargo com este nome. Escolha outro.',
+  'team.limit': 'A equipe chegou ao limite de 200 pessoas ou de 50 cargos.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
+  'defense.stale': 'O modo mudou enquanto a tela estava aberta. Confira o estado novo e escolha de novo.',
+  'defense.state': 'O incidente já terminou, só observa, ou tem uma pergunta a caminho. A tela foi atualizada.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
   'entitlement.account-ineligible': 'Conta suspensa, excluída ou inexistente.',
   'entitlement.invalid': 'Tier ou data final inválidos.',
@@ -200,11 +209,12 @@ export class AdminApi {
     this.csrfToken = null;
   }
 
-  async login(key: string): Promise<{ expiresAt: string }> {
+  // The code goes only when the server asked for it (B-BR-BO-61).
+  async login(key: string, code = ''): Promise<{ expiresAt: string }> {
     const body = await this.request<{ csrf_token: string; expires_at: string }>(
       'POST',
       '/v1/admin/session',
-      { body: { key }, mutate: true, allowAnonymous: true },
+      { body: code === '' ? { key } : { key, code }, mutate: true, allowAnonymous: true },
     );
     if (typeof body.csrf_token !== 'string' || body.csrf_token === '') {
       throw new ApiError(500, 'admin.unavailable', 'Resposta de login inválida.');
@@ -413,6 +423,10 @@ export class AdminApi {
 
   async usage(days: number): Promise<UsageReport> {
     return this.request<UsageReport>('GET', `/v1/admin/usage?days=${days}`);
+  }
+
+  async dataSources(): Promise<DataSource[]> {
+    return (await this.request<{ items: DataSource[] }>('GET', '/v1/admin/sources')).items;
   }
 
   async stationFacts(id: string): Promise<StationFacts> {
@@ -753,6 +767,17 @@ export interface UsageReport {
   time_zone: string;
   active_paid_accounts: number;
   days: UsageDay[];
+}
+
+export interface DataSource {
+  source: string;
+  state: string | null;
+  reason: string;
+  since: string | null;
+  data_on: string | null;
+  failed_days: number;
+  hand_made: boolean;
+  checked_at: string | null;
 }
 
 export interface AuditPage {

@@ -45,6 +45,14 @@ func (n *PGNonces) TryConsume(ctx context.Context, nonce string, nowUnix int64) 
 	return true, nil
 }
 
+// Purge deletes at most batch nonces consumed before the cutoff, oldest first,
+// and reports how many and when the oldest of them was consumed. The cutoff
+// must outlive every token the verifier could still accept.
+func (n *PGNonces) Purge(ctx context.Context, before time.Time, batch int) (int64, time.Time, error) {
+	row, err := account.New(n.pool).PurgeConsumedNonces(ctx, account.PurgeConsumedNoncesParams{Before: stamp(before.Unix()), BatchSize: int32(batch)})
+	return row.Purged, row.Oldest.Time, err
+}
+
 // Consume satisfies the OIDC verifier port. DB errors fail closed.
 func (n *PGNonces) Consume(nonce string) bool {
 	if nonce == "" {

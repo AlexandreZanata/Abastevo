@@ -14,7 +14,7 @@ Plausibility checks compare regional/product ranges and ANP only as signals. ANP
 
 ## Conditions, product and evidence
 
-Compute independent prices for `(station_id, fuel_product, unit, condition_kind, qualifier_id)`. STANDARD must be explicitly selected by the contributor. APP/LOYALTY require a recognized qualifier for aggregation; otherwise retain the fact pending classification. Never select the smallest OCR number automatically. OCR result and confidence are client claims, only useful with human confirmation and other signals.
+Compute independent prices for `(station_id, fuel_product, unit, condition_kind, qualifier_id)`. STANDARD must be explicitly selected by the contributor. APP/LOYALTY require a recognized qualifier for aggregation; otherwise retain the fact pending classification. A qualifier is plain text of at most 128 bytes. Never select the smallest OCR number automatically. OCR result and confidence are client claims, only useful with human confirmation and other signals.
 
 Evidence is bound to one observation. Exact repeated bytes from other contributors do not count as independent photographic support; the same session retry is idempotent. Perceptual similarity raises review risk, not automatic guilt. Private media are never included in public prices.
 
@@ -30,8 +30,8 @@ Dispute reasons: PRICE_CHANGED, WRONG_STATION, WRONG_PRODUCT, WRONG_CONDITION, E
 2. Reduce to one latest eligible vote per contributor. Confirmation weight is never added to that same contributor's observation weight. A confirmation cannot refresh the anchor observation's expiration.
 3. Group by **exact milli-BRL amount**; no fuzzy clusters in v1. Weight for each vote = recency factor × trust factor. Recency: 4 if age ≤6 h; 2 if >6…24 h; 1 if >24…48 h. Trust: 1 for new contributors, 2 for established contributors. Blocked contributors are excluded. Evidence changes eligibility/quality gates, not an unbounded multiplier.
 4. Sort groups by total weight, independent contributors, newest eligible anchor receipt, then amount ascending, then smallest observation UUID. Tie-breaking is deterministic; it does not bypass the conflict rule below.
-5. A group must contain at least one eligible direct observation, not only confirmations. If none, return UNKNOWN. If two leading groups each have ≥2 independent contributors and runner-up weight is ≥60% of winner weight, return DISPUTED with no recommended current amount. An unresolved substantiated moderation case also yields DISPUTED.
-6. Otherwise select the leading amount. LOW: any eligible anchor. MEDIUM: ≥2 independent supporters and ≥1 server-validated unique photo with acceptable proximity. HIGH: ≥3 independent supporters, ≥2 established contributors, ≥2 distinct validated photo anchors within 6 h, acceptable proximity on those anchors, and runner-up weight <25% of winner. Missing or questionable geolocation cannot satisfy the HIGH gate.
+5. A group must contain at least one eligible direct observation, not only confirmations. If none, return UNKNOWN. If two leading groups each have ≥2 independent contributors and runner-up weight is ≥60% of winner weight, return DISPUTED with no recommended current amount. An unresolved substantiated moderation case yields DISPUTED only in the [shadow policy v3](#shadow-policy-consensus-community-v3-measured-never-published); the published version ignores cases.
+6. Otherwise select the leading amount. LOW: any eligible anchor. MEDIUM: ≥2 independent supporters and ≥1 server-validated unique photo with acceptable proximity. HIGH: ≥3 independent supporters, ≥2 established contributors, ≥2 distinct validated photo anchors within 6 h, acceptable proximity on those anchors, and runner-up weight <25% of winner. Missing or questionable geolocation cannot satisfy the HIGH gate. A validated photo keeps counting after retention deletes its bytes, for as long as its observation is eligible; the photo of an erased contributor does not count.
 7. `expires_at` = most recent eligible direct anchor receipt +48 h. Freshness: FRESH up to 6 h; AGING >6…48 h; STALE thereafter. HIGH additionally decays to MEDIUM once its 6 h anchor requirement fails. Confirmations may improve support but never move this expiry by themselves.
 8. Store algorithm_version, policy_config_version, computed_at, input cutoff/version, counts, reason codes, supporting event IDs in restricted audit data and next_recompute_at. Public output includes explanatory counts and freshness, not contributor IDs or sensitive risk thresholds.
 
@@ -55,7 +55,7 @@ The shadow run has these limits:
 The counts do not show everything v3 would change. Do not read small numbers as proof that publishing it is harmless:
 
 - `would_lower_confidence` stays 0 while nothing promotes contributors to `ESTABLISHED`: HIGH needs two of them, and today no job or operator action writes that tier.
-- `would_dispute` misses cases. A case is counted only when its price is recomputed after an operator sets `IN_REVIEW`. That action queues no recomputation and the timed boundary job has no schedule, so the price is evaluated again only when somebody else confirms, sends or disputes it.
+- `would_dispute` misses cases. A case is counted only when its price is recomputed after an operator sets `IN_REVIEW`. That action queues no recomputation, so the price is evaluated again only when somebody else confirms, sends or disputes it, or at its next weight or expiry boundary.
 
 ## Trust policy `trust-v1`
 
@@ -71,7 +71,7 @@ Signals: suspicious velocity/impossible travel using short-lived derived distanc
 
 ## Concurrency and recomputation
 
-Persist observation and validation job atomically. One durable job per affected price-key/version is deduplicated. Acquire a per-key DB lock before loading votes and publishing the next projection. Recompute on validation, confirmation, moderation, trust change and timed weight/expiry boundaries. If a worker crashes, lease/fencing plus projection versions prevent old work overwriting a newer result. Replay produces the same price for the same input/clock/policy. API applies expiry independently of worker health.
+Persist observation and validation job atomically. One durable job per affected price-key/version is deduplicated. Acquire a per-key DB lock before loading votes and publishing the next projection. Recompute on validation, confirmation, moderation, trust change and timed weight/expiry boundaries. The boundaries are swept every five minutes by the `consensus-boundary` job, 100 prices per run, oldest first. A price already past its expiry is left as stored, since reads answer it as expired. If a worker crashes, lease/fencing plus projection versions prevent old work overwriting a newer result. Replay produces the same price for the same input/clock/policy. API applies expiry independently of worker health.
 
 ## Required golden cases
 

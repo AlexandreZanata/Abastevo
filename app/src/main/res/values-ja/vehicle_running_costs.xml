@@ -67,6 +67,7 @@
     <string name="home_charging_from_bill">電気料金明細の単価です。</string>
     <string name="home_charging_reference">税抜きの参考値です。明細を確認してください。</string>
     <string name="home_charging_tariff">ANEELの料金（TUSD + TE）に%2$sの料金フラグ「%1$s」（1 kWhあたり%3$s）を加えています。</string>
+    <string name="home_charging_old_flag">この料金フラグは過ぎた月のものです。今月は別のフラグになり、金額が変わる場合があります。</string>
     <string name="home_charging_validity">%1$s～%2$s有効</string>
     <string name="home_charging_expired">この料金は期限切れです。現在の単価と異なる場合があります。</string>
     <string name="home_charging_full">満充電（%1$s kWh）</string>

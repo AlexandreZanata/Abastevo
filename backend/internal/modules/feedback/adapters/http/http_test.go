@@ -2,16 +2,20 @@ package http
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
 type testService struct {
@@ -222,7 +226,7 @@ func (s *testService) statsLocked(stationID, product string) (domain.RatingStats
 
 func testHandler() (*testService, Handler) {
 	svc := newTestService()
-	return svc, Handler{Service: svc, Sessions: svc.sessioned}
+	return svc, Handler{Service: svc, Sessions: svc.sessioned, Secrets: []byte("synthetic-cursor-secret-32-bytes")}
 }
 
 func call(t *testing.T, h Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -363,8 +367,8 @@ func TestPublicReadsAnonymous(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("public list: %d (%s)", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "cursor-1") {
-		t.Errorf("page must carry cursor: %s", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), `"next_cursor":"`) || strings.Contains(rec.Body.String(), "cursor-1") {
+		t.Errorf("page must carry a sealed cursor: %s", rec.Body.String())
 	}
 	rec = call(t, h, "GET", "/v1/feedback/comments/c1/replies?limit=200", "")
 	if rec.Code != 400 {
@@ -373,6 +377,92 @@ func TestPublicReadsAnonymous(t *testing.T) {
 	rec = call(t, h, "GET", "/v1/feedback/comments?product=P", "")
 	if rec.Code != 400 {
 		t.Errorf("missing station must be 400, got %d", rec.Code)
+	}
+}
+
+// A failure that no verdict names, in the session check or behind it, is a
+// service to retry later: never a refused session or a refused author.
+func TestOutagesAnswerServiceUnavailable(t *testing.T) {
+	check := func(name string, rec *httptest.ResponseRecorder) {
+		t.Helper()
+		if rec.Code != 503 || !strings.Contains(rec.Body.String(), "feedback.unavailable") || rec.Header().Get("Retry-After") == "" {
+			t.Errorf("%s: want 503 feedback.unavailable with Retry-After, got %d %v (%s)", name, rec.Code, rec.Header(), rec.Body.String())
+		}
+	}
+	const comment = authed + `,"station_id":"s1","product":"P","text":"x"}`
+	svc, h := testHandler()
+	svc.err = errors.New("connection refused")
+	check("write", call(t, h, "POST", "/v1/feedback/comments", comment))
+	check("read", call(t, h, "GET", "/v1/feedback/comments/c1/tally", ""))
+	svc, h = testHandler()
+	h.Sessions = func(context.Context, string, string) (string, error) { return "", httpapi.ErrProofUnavailable }
+	check("session", call(t, h, "POST", "/v1/feedback/comments", comment))
+	if len(svc.comments) != 0 {
+		t.Error("an unchecked session must not write")
+	}
+}
+
+// A page cursor is opaque, signed, bound to the list that issued it and
+// valid for a limited time; anything else is malformed input.
+func TestCommentCursorIsAuthenticated(t *testing.T) {
+	store := application.NewMemStore()
+	comment := func(id, station, parent string) {
+		if err := store.InsertComment(context.Background(), domain.StoredComment{
+			ID: id, AccountID: "acc-1", StationID: station, Product: "P", ParentID: parent, Text: id, Revision: 1, CreatedAt: 1_700_000_000,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	comment("c1", "s1", "")
+	comment("c2", "s1", "")
+	comment("c3", "s2", "")
+	comment("r1", "s1", "c1")
+	comment("r2", "s1", "c1")
+	comment("r3", "s1", "c2")
+	h := Handler{Service: &application.Service{Store: store, Comments: store}, Secrets: []byte("synthetic-cursor-secret-32-bytes")}
+	const list, replies = "/v1/feedback/comments?station_id=s1&product=P&limit=1", "/v1/feedback/comments/c1/replies?limit=1"
+	page := func(path string) (texts []string, next string) {
+		t.Helper()
+		rec := call(t, h, "GET", path, "")
+		var out struct {
+			Comments []struct{ Text string }
+			Next     string `json:"next_cursor"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 {
+			t.Fatalf("%s: %d (%s)", path, rec.Code, rec.Body.String())
+		}
+		for _, item := range out.Comments {
+			texts = append(texts, item.Text)
+		}
+		return texts, out.Next
+	}
+	_, listCursor := page(list)
+	_, replyCursor := page(replies)
+	if got, _ := page(list + "&cursor=" + listCursor); len(got) != 1 || got[0] != "c2" {
+		t.Fatalf("second page of comments: %v", got)
+	}
+	if got, _ := page(replies + "&cursor=" + replyCursor); len(got) != 1 || got[0] != "r2" {
+		t.Fatalf("second page of replies: %v", got)
+	}
+
+	position := base64.RawURLEncoding.EncodeToString([]byte("1:c0"))
+	expired := time.Now().Add(-httpapi.CursorTTL - time.Minute)
+	for name, path := range map[string]string{
+		"unsigned comments":       list + "&cursor=" + position,
+		"unsigned replies":        replies + "&cursor=" + position,
+		"altered":                 list + "&cursor=" + strings.ToUpper(listCursor),
+		"another station":         "/v1/feedback/comments?station_id=s2&product=P&limit=1&cursor=" + listCursor,
+		"another product":         "/v1/feedback/comments?station_id=s1&product=Q&limit=1&cursor=" + listCursor,
+		"another parent":          "/v1/feedback/comments/c2/replies?limit=1&cursor=" + replyCursor,
+		"another list":            replies + "&cursor=" + listCursor,
+		"expired comments":        list + "&cursor=" + httpapi.Seal(h.Secrets, commentsFilter("s1", "P"), position, expired),
+		"expired replies":         replies + "&cursor=" + httpapi.Seal(h.Secrets, repliesFilter("c1"), position, expired),
+		"signed with another key": list + "&cursor=" + httpapi.Seal([]byte("another-synthetic-cursor-secret!"), commentsFilter("s1", "P"), position, time.Now()),
+	} {
+		rec := call(t, h, "GET", path, "")
+		if rec.Code != 400 || !strings.Contains(rec.Body.String(), "feedback.target-invalid") {
+			t.Errorf("%s: want 400 feedback.target-invalid, got %d (%s)", name, rec.Code, rec.Body.String())
+		}
 	}
 }
 

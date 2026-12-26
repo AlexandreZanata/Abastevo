@@ -15,4 +15,7 @@
         sync after a restore; the app boots a fresh logged-out state when
         no database is present (existing fresh-install path). -->
     <exclude domain="database" path="." />
+    <!-- Vehicle photos stay on the device. The database rows that name them are
+        excluded above, so a restored file would belong to no vehicle. -->
+    <exclude domain="file" path="vehicle_photos/" />
 </full-backup-content>

@@ -7,25 +7,43 @@ import (
 	"strings"
 )
 
-// VerifyPorts isolates review automation: exact-match resolution,
-// unknown-quality pin recording (never projected), audited decision
-// persistence and author liveness. A nil AccountLive skips the liveness
-// check (unit tests); production always wires it so erased/suspended
-// authors never publish through automation or review.
+// VerifyPorts isolates review automation: the official record of a
+// CNPJ, the station of an official record, audited decision persistence
+// and author liveness. A nil AccountLive skips the liveness check (unit
+// tests); production always wires it so erased/suspended authors never
+// publish through automation or review.
 type VerifyPorts struct {
-	Store       VerifyStore
-	Resolve     func(ctx context.Context, cnpj, display string, address map[string]string) (stationID, municipality, state string, err error)
-	RecordPin   func(ctx context.Context, stationID string, lat, lon float64, ref string) error
+	Store VerifyStore
+	// Official fails with ErrStationUnknown when no complete run lists the CNPJ.
+	Official func(ctx context.Context, cnpj string) (OfficialStation, error)
+	// Resolve returns the station of a CNPJ. A new one takes the official data.
+	Resolve     func(ctx context.Context, cnpj string, official OfficialStation) (stationID string, err error)
 	NewID       func() (string, error)
 	Reviewer    string
 	AccountLive func(ctx context.Context, accountID string) (bool, error)
 }
 
+// OfficialStation is what the registry says of a CNPJ.
+type OfficialStation struct {
+	DisplayName, MunicipalityCode, State string
+}
+
+// SuggestionDecision ends a pending suggestion. Pin is the suggested point of
+// an approved station: it is kept for review and never projected.
+type SuggestionDecision struct {
+	ID, SuggestionID, Decision, Reason, Reviewer, StationID string
+	Pin                                                     *Pin
+}
+
+// Pin is a point in degrees.
+type Pin struct{ Latitude, Longitude float64 }
+
 // VerifyStore persists review decisions and pending transitions.
 type VerifyStore interface {
 	GetSuggestion(ctx context.Context, id string) (SuggestionRow, error)
-	CreateDecision(ctx context.Context, id, suggestionID, decision, reason, reviewer, stationID string) error
-	SetSuggestionState(ctx context.Context, id, state string) (int64, error)
+	// DecideSuggestion writes a decision whole, or nothing and zero when the
+	// suggestion is no longer pending.
+	DecideSuggestion(ctx context.Context, decision SuggestionDecision) (int64, error)
 	ListPending(ctx context.Context, limit int) ([]SuggestionRow, error)
 }
 
@@ -55,6 +73,7 @@ func authorLive(ctx context.Context, ports VerifyPorts, accountID string) error 
 	return nil
 }
 
+// A decision is also the state that it gives to the suggestion.
 const (
 	DecisionApproved = "approved"
 	DecisionRejected = "rejected"
@@ -68,11 +87,11 @@ type VerifyResult struct {
 	StationID string
 }
 
-// AutoVerify approves only exact official matches: the proposal CNPJ
-// resolves to a canonical station in the same municipality/state.
-// Conflicting addresses, unknown stations, missing CNPJs and any
-// doubt stay pending for authorized review. Replays of decided
-// records are harmless no-ops.
+// AutoVerify approves only exact official matches: the registry lists
+// the proposal CNPJ in the same municipality and state. Conflicting or
+// incomplete official addresses, unknown stations, missing CNPJs and
+// any doubt stay pending for authorized review and create no station.
+// Replays of decided records are harmless no-ops.
 func AutoVerify(ctx context.Context, ports VerifyPorts, suggestionID string) (VerifyResult, error) {
 	row, err := ports.Store.GetSuggestion(ctx, suggestionID)
 	if err != nil {
@@ -91,7 +110,7 @@ func AutoVerify(ctx context.Context, ports VerifyPorts, suggestionID string) (Ve
 	if err != nil || proposal.Kind != "" || proposal.CNPJ == "" {
 		return VerifyResult{}, nil
 	}
-	stationID, municipality, state, err := ports.Resolve(ctx, proposal.CNPJ, proposal.DisplayName, proposalAddress(proposal))
+	official, err := ports.Official(ctx, proposal.CNPJ)
 	if err != nil {
 		// Unknown stations defer to human review; transport failures
 		// surface for retry.
@@ -100,22 +119,20 @@ func AutoVerify(ctx context.Context, ports VerifyPorts, suggestionID string) (Ve
 		}
 		return VerifyResult{}, err
 	}
-	if stationID == "" {
+	if official.MunicipalityCode == "" || official.MunicipalityCode != proposal.MunicipalityCode ||
+		official.State == "" || !strings.EqualFold(official.State, proposal.State) {
 		return VerifyResult{}, nil
 	}
-	if !strings.EqualFold(municipality, proposal.MunicipalityCode) && municipality != "" {
-		return VerifyResult{}, nil
-	}
-	if state != "" && !strings.EqualFold(state, proposal.State) {
-		return VerifyResult{}, nil
-	}
-	if err := decide(ctx, ports, row.ID, AutoReviewer, DecisionApproved, "exact official match", stationID); err != nil {
+	stationID, err := ports.Resolve(ctx, proposal.CNPJ, official)
+	if err != nil || stationID == "" {
 		return VerifyResult{}, err
 	}
+	decision := SuggestionDecision{SuggestionID: row.ID, Decision: DecisionApproved, Reason: "exact official match", Reviewer: AutoReviewer, StationID: stationID}
 	if proposal.HasCoords {
-		if err := ports.RecordPin(ctx, stationID, proposal.Latitude, proposal.Longitude, "suggestion:"+row.ID); err != nil {
-			return VerifyResult{Approved: true, StationID: stationID}, err
-		}
+		decision.Pin = &Pin{Latitude: proposal.Latitude, Longitude: proposal.Longitude}
+	}
+	if err := decide(ctx, ports, decision); err != nil {
+		return VerifyResult{}, err
 	}
 	return VerifyResult{Approved: true, StationID: stationID}, nil
 }
@@ -152,18 +169,16 @@ func Decide(ctx context.Context, ports VerifyPorts, suggestionID, reviewer strin
 	if approve {
 		decision = DecisionApproved
 	}
-	return decide(ctx, ports, row.ID, reviewer, decision, strings.TrimSpace(reason), stationID)
+	return decide(ctx, ports, SuggestionDecision{SuggestionID: row.ID, Decision: decision, Reason: strings.TrimSpace(reason), Reviewer: reviewer, StationID: stationID})
 }
 
-func decide(ctx context.Context, ports VerifyPorts, id, reviewer, decision, reason, stationID string) error {
-	newID, err := ports.NewID()
+func decide(ctx context.Context, ports VerifyPorts, decision SuggestionDecision) error {
+	id, err := ports.NewID()
 	if err != nil {
 		return err
 	}
-	if err := ports.Store.CreateDecision(ctx, newID, id, decision, reason, reviewer, stationID); err != nil {
-		return err
-	}
-	affected, err := ports.Store.SetSuggestionState(ctx, id, decisionToState(decision))
+	decision.ID = id
+	affected, err := ports.Store.DecideSuggestion(ctx, decision)
 	if err != nil {
 		return err
 	}
@@ -173,24 +188,10 @@ func decide(ctx context.Context, ports VerifyPorts, id, reviewer, decision, reas
 	return nil
 }
 
-func decisionToState(decision string) string {
-	if decision == DecisionApproved {
-		return "approved"
-	}
-	return "rejected"
-}
-
 func decodeProposal(raw []byte) (Proposal, error) {
 	var proposal Proposal
 	if err := json.Unmarshal(raw, &proposal); err != nil {
 		return Proposal{}, err
 	}
 	return proposal, nil
-}
-
-func proposalAddress(proposal Proposal) map[string]string {
-	return map[string]string{
-		"municipio_ibge": proposal.MunicipalityCode,
-		"uf":             proposal.State,
-	}
 }

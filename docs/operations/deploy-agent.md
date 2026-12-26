@@ -55,6 +55,8 @@ Deliverables (one PR):
     `pull_request_target`, no secrets, no `environment` secrets.
   - Every third-party action pinned by full commit SHA with a version
     comment; `concurrency: release-staging` (cancel-in-progress false).
+    No checkout keeps the job token (`persist-credentials: false`, in every
+    workflow); a step that calls GitHub gets its own `GH_TOKEN`.
   - Build `infra/docker/Dockerfile` targets `api`, `worker`, `migrate` with
     `REVISION=<sha>`; push to `ghcr.io/<owner>/abastevo-<role>:sha-<sha>`;
     record digests. Build `landing` with
@@ -112,7 +114,8 @@ Order per release (any failure stops and rolls back what changed):
 1. Schema gate: refuse if `schema_min_supported` of the running image is
    above the DB, or if the new image needs migrations not yet applied and
    the previous image cannot tolerate them (expand/contract rule).
-2. Verified backup (`pg_dump -Fc`, TOC check, retention N=7).
+2. Verified, [encrypted](backup.md#encryption) backup (`pg_dump -Fc`, TOC check,
+   newest 20 kept, none past 35 days except the newest).
 3. Migration Job with the `migrate` digest; wait `complete`; record versions.
 4. Roll api/worker by digest with `maxSurge: 1` (raise the namespace quota
    only if the owner approves; otherwise `maxUnavailable: 0` with a

@@ -27,12 +27,16 @@ const GROUPS = [
     link('support', 'Suporte', 'help', { find: 'ajuda atendimento extrato cartão' }),
     link('affiliates', 'Afiliados', 'link', { find: 'pauta indicação parceiro comissão' }),
   ] },
-  { label: 'Números', links: [
+  // Folded: with it open the menu passes sixteen destinations (B-BR-PORTAL-02).
+  { label: 'Números', icon: 'chart', fold: true, links: [
     link('indicators', 'Indicadores', 'chart', { find: 'gráfico relatório métricas' }),
     link('usage', 'Uso do app', 'pulse', { find: 'funil' }),
+    link('sources', 'Fontes de dados', 'list', { find: 'anp preço atraso atualização importação tabela pedágio frete bandeira' }),
   ] },
   { label: 'Administração', links: [
     link('team', 'Equipe', 'team', { find: 'funcionário acesso cargo convite chave convidar pessoa' }),
+    link('security', 'Segurança', 'key', { find: 'segurança código autenticador dois fatores recuperação', hidden: true }),
+    link('defense', 'Defesa', 'shield', { count: 'count-defense', find: 'ataque invasão segurança bloqueio enxurrada ddos robô proteção ia incidente parar' }),
     link('audit', 'Auditoria', 'list', { find: 'histórico registro log quem fez' }),
   ] },
 ];
