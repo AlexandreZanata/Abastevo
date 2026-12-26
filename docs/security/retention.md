@@ -11,7 +11,7 @@ periods.
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
 | `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
-| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo after the closing), records of repeated photos (12 mo after the first submission), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
+| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo after the closing), records of repeated photos and the photo code in upload records (12 mo after the first submission), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
 | `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
 
@@ -168,8 +168,14 @@ counts, timestamps and failure flags without account or address identifiers.
   review of a coins visit read both. A record whose bytes are being verified at
   that moment waits for the next day. Coins visits, their ledger and the panel
   answer the same without the record. 500 per batch and at most 100 batches a
-  day. The upload session keeps the SHA-256 that its own upload was checked
-  against; nothing compares it with another photo.
+  day.
+- Code in the upload record (`photo-claims`): `evidence_sessions` keeps the
+  SHA-256 that its own upload is checked against. It is cleared, and the row
+  stays, with the registry record of the same bytes or 12 calendar months after
+  the upload was reserved, whichever comes first. A repeated or refused photo has
+  no record of its own, so the second limit covers it. An upload still open or
+  being verified keeps its code until it ends. A replay of a request whose code
+  left is refused as a conflict.
 - Moderation closed cases: only `RESOLVED`/`REJECTED`, 12 months after the
   closing, whatever the date of the opening. A closed case takes no further
   action, so the instant of its last action is the closing; a closed case

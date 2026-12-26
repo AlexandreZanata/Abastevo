@@ -21,9 +21,9 @@ policy](privacy-policy.md) for the wider Android inventory.
   leave them out; database backups carry keys and hashes only),
   while the price fact you supported stays as history with an
   anonymized reference. The perceptual hash ages out at 90 days. The
-  record that refuses the same file again ends 12 months after it was
-  first sent; the upload session keeps the SHA-256 with no fixed period.
-  Both also hold after the erasure of the account. An expired photo is
+  SHA-256 that refuses the same file again ends 12 months after the file
+  was first sent, in the registry and in the upload record. This also
+  holds after the erasure of the account. An expired photo is
   never advertised as still available for audit; reviewers see the
   retained fact with its confidence explanation instead.
 - A powered-off device cannot run its cleanup job: on-device
@@ -45,7 +45,7 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Sanitized evidence | Private review | Every copy 24 h from first receipt (P15); reviews never extend it | Restricted moderation via 60 s audited download, denied at the deadline even before cleanup | Sweeper; erasure purges immediately |
 | Perceptual hashes | Duplicate detection | 90 days, also after erasure | Restricted trust role | Sweeper |
 | Risk codes and bands of a price | Review of suspicious prices | Same as the observation | Restricted trust role | None of their own |
-| SHA-256 of a sent photo | Refuse the same file again, also after its copy was deleted; link the upload to its copy | Output registry, and so the refusal: 12 months after the first submission. Upload session: no fixed period, compared with its own upload only | Restricted trust role | Daily retention removes the registry record; none for the session. After erasure the opaque ref beside it names nobody |
+| SHA-256 of a sent photo | Refuse the same file again, also after its copy was deleted; link the upload to its copy | 12 months after the first submission, in the output registry (and so the refusal) and in the upload record | Restricted trust role | Daily retention removes the registry record and clears the upload record. After erasure the opaque ref beside it names nobody |
 | Observation facts (product/price/condition/provenance) | Product history | 24 months initially, then anonymization review | Public (source-separated, no identities) | Unlinked on erasure; timed purge needs FK-consistent cascade design (metrics visible, enforcement follows) |
 | Confirmations/disputes | Independent support/reporting | Same as observations | Owner history private; aggregates public | Reporter refs unlinked per row on erasure; an unlinked confirmation supports no price any more |
 | Helpful/not helpful votes | Show how useful a contribution was | Same as observations | Own vote private; counts public | Withdrawn and unlinked per row on erasure, the counts rebuilt with it |
@@ -91,7 +91,8 @@ policy](privacy-policy.md) for the wider Android inventory.
 
 - `evidence-sweep-every-minute`: quarantine/final/orphan/hash lifecycle.
 - `privacy-retention-daily`: challenges, idempotency, closed
-  moderation cases, records of repeated photos, expired export bytes,
+  moderation cases, records of repeated photos and their code in upload
+  records, expired export bytes,
   aged-out ledger rows, expired sessions, consumed sign-in nonces and the
   history of erased identities, plus per-category overdue metrics in the
   structured log.

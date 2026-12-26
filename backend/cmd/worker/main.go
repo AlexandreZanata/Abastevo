@@ -518,7 +518,8 @@ func run() error {
 	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
 	// Here and not in the evidence sweep: a failure of the sweep closes the
 	// intake of photos, and this rule needs one pass a day.
-	retentionPurges = append(retentionPurges, batchedPurge("photo-registry", evidenceStore.PurgePhotoRegistry))
+	retentionPurges = append(retentionPurges, batchedPurge("photo-registry", evidenceStore.PurgePhotoRegistry),
+		batchedPurge("photo-claims", evidenceStore.ClearPhotoClaims))
 	retentionPurges = append(retentionPurges, accountPurges(accountStore, accountadapters.NewPGNonces(raw), privacyStore)...)
 	// resolvePhoto verifies one evidence object for the signals loader, which
 	// counts independent duplicates. Absent or unavailable objects report

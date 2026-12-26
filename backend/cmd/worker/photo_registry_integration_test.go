@@ -35,6 +35,14 @@ func TestWorkerEndsThePhotoRegistryAfterTwelveMonths(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT array_agg(final_key) FROM evidence_final_outputs`).Scan(&left); err != nil || !slices.Equal(left, []string{"f/synthetic-running"}) {
 		t.Errorf("records left: %v %v", left, err)
 	}
+	// The upload record stays without the code of its photo.
+	var claim string
+	if err := pool.QueryRow(ctx, `SELECT claimed_sha256 FROM evidence_sessions WHERE id=$1`, session).Scan(&claim); err != nil || claim != "" {
+		t.Errorf("code left in the upload record: %q %v", claim, err)
+	}
+	if !bytes.Contains(log(), []byte(`"photo-claims/purged":1`)) {
+		t.Errorf("the run does not count the upload records:\n%s", log())
+	}
 	if !bytes.Contains(log(), []byte(`"photo-registry/purged":1`)) || bytes.Contains(log(), []byte("f/synthetic")) {
 		t.Errorf("the report of the run:\n%s", log())
 	}
