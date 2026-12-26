@@ -1,0 +1,61 @@
+name: diag ios stop tap
+# Temporary: compares one interface test between two commits on fresh simulators. The branch is deleted afterwards.
+on:
+  push:
+    branches: [diag/ios-stop-tap]
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: ${{ matrix.tree }} ${{ matrix.copy }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [main, release]
+        copy: [1, 2]
+        include:
+          - tree: main
+            sha: 491952335
+          - tree: release
+            sha: 5de7ee742cb78d463e704ba458cf31b8609dcfa2
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - name: Build
+        working-directory: iosApp
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || { tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Repeat on a fresh phone
+        working-directory: iosApp
+        run: |
+          set -uo pipefail
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print([d["udid"] for os, rows in devices.items() if os.endswith(".iOS-26-4") for d in rows if d["name"] == "iPhone 17e"][0])')
+          for i in 1 2 3 4; do
+            xcrun simctl shutdown all || true
+            xcrun simctl erase "$device"
+            t0=$SECONDS
+            xcrun simctl bootstatus "$device" -b > /dev/null
+            boot=$((SECONDS - t0))
+            xcrun simctl privacy "$device" grant location com.apple.Maps || true
+            xcrun simctl launch "$device" com.apple.Maps
+            sleep 45
+            xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
+              -destination "platform=iOS Simulator,id=$device" \
+              -only-testing:AnpFuelUITests/FirstLaunchUITests/testDriveSignalLossWithAccessibilityText \
+              > "$RUNNER_TEMP/run-$i.log" 2>&1
+            code=$?
+            echo "RESULT ${{ matrix.tree }} run $i exit $code boot ${boot}s $(grep -E "Test Case.*(passed|failed) \(" "$RUNNER_TEMP/run-$i.log" | grep -oE '(passed|failed) \([0-9.]+' | tail -1) | $(grep -oE 'failed - .*|error: .*' "$RUNNER_TEMP/run-$i.log" | head -1 | cut -c1-160)"
+            grep -E 'Tap "guidance.stop"|Synthesize event|to not exist' "$RUNNER_TEMP/run-$i.log" | tail -6
+          done
