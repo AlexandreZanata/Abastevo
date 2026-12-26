@@ -1,0 +1,17 @@
+<resources>
+    <string name="anp_comparison_compare">Mit der Stadt vergleichen</string>
+    <string name="anp_comparison_source">Quelle: ANP</string>
+    <string name="anp_comparison_missing">Für diesen Kraftstoff gibt es hier im letzten Jahr keine ANP-Erhebung.</string>
+    <string name="anp_comparison_few">Zu wenige Daten</string>
+    <string name="anp_comparison_locked">Die Analyse erfordert Premium. Der Preisverlauf bleibt kostenlos.</string>
+    <string name="anp_comparison_offline">Laden fehlgeschlagen. Verbindung prüfen.</string>
+    <string name="anp_comparison_low">Minimum</string>
+    <string name="anp_comparison_high">Maximum</string>
+    <string name="anp_comparison_mean">Stadtdurchschnitt</string>
+    <string name="anp_comparison_station">Tankstelle</string>
+    <string name="anp_comparison_week">Erhebungswoche ab</string>
+    <string name="anp_comparison_weeks">Wochen</string>
+    <string name="anp_comparison_difference">Tankstelle minus Stadt im Mittel</string>
+    <string name="anp_comparison_trend">Änderung in der Stadt</string>
+    <string name="anp_comparison_sample">Erfasste Tankstellen in der Stadt</string>
+</resources>

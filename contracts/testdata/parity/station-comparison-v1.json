@@ -1,0 +1,28 @@
+{
+  "source": "ANP",
+  "currency": "BRL",
+  "stations": [{
+    "station_id": "11111111-1111-4111-8111-111111111111",
+    "fuels": [{
+      "fuel_product": "ETHANOL",
+      "unit": "L",
+      "last_amount_milli_brl": 5550,
+      "last_survey_week_start": "2026-12-13",
+      "survey_week_start": "2026-12-13",
+      "survey_week_end": "2026-12-19",
+      "windows": [
+        {"weeks": 4, "observed_weeks": 3, "required_weeks": 2, "sample": "AVAILABLE", "deviation_milli_brl": -41, "position": "BELOW"},
+        {"weeks": 12, "observed_weeks": 7, "required_weeks": 6, "sample": "AVAILABLE", "deviation_milli_brl": 53, "position": "ABOVE"},
+        {"weeks": 52, "observed_weeks": 12, "required_weeks": 13, "sample": "INSUFFICIENT_SAMPLE", "deviation_milli_brl": null, "position": null}
+      ],
+      "city": {
+        "municipality_code": "5300108", "sample": "AVAILABLE", "stations": 8, "required_stations": 5, "mean_milli_brl": 5600,
+        "trend": [
+          {"weeks": 4, "sample": "AVAILABLE", "earlier_mean_milli_brl": 5700, "change_milli_brl": -100, "direction": "FALLING"},
+          {"weeks": 12, "sample": "INSUFFICIENT_SAMPLE", "earlier_mean_milli_brl": null, "change_milli_brl": null, "direction": null},
+          {"weeks": 52, "sample": "AVAILABLE", "earlier_mean_milli_brl": 5200, "change_milli_brl": 400, "direction": "RISING"}
+        ]
+      }
+    }]
+  }]
+}

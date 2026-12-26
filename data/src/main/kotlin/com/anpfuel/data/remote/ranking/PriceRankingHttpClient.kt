@@ -36,6 +36,7 @@ data class PriceRankingParams(
     val sort: String,
     val limit: Int,
     val cursor: String?,
+    val surveyWeekStart: String? = null,
 )
 
 data class PriceRankingStation(
@@ -93,11 +94,18 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
             "group_by" to params.groupBy, "sort" to params.sort,
             "limit" to params.limit.toString(),
         )
+        params.surveyWeekStart?.let { query["survey_week_start"] = it }
         params.uf?.let { query["uf"] = it }
         params.ibgeCode?.let { query["ibge_code"] = it }
         params.cursor?.let { query["cursor"] = it }
         val body = read(query)
         val page = decode(body)
+        if (params.surveyWeekStart != null) {
+            val product = body.optJSONObject("interpretation")?.optJSONObject("product")
+            if (page.surveyWeekStart != params.surveyWeekStart || product == null || product.optString("fuel") != params.fuel ||
+                product.optString("unit") != params.unit
+            ) throw PriceRankingUnavailable("unexpected survey")
+        }
         if (params.cursor != null && page.nextCursor == params.cursor) {
             throw PriceRankingUnavailable("cursor repeat")
         }
@@ -105,6 +113,7 @@ class PriceRankingHttpClient(http: OkHttpClient, baseUrl: String) {
     }
 
     private fun validate(params: PriceRankingParams) {
+        if (params.surveyWeekStart != null && !isoDay.matches(params.surveyWeekStart)) throw PriceRankingUnavailable("bad week")
         if (params.fuel.isBlank() || params.unit !in setOf("L", "M3", "KG_13")) throw PriceRankingUnavailable("bad product")
         if (params.condition != "STANDARD") throw PriceRankingUnavailable("unsupported condition")
         if (params.geography !in setOf("COUNTRY", "STATE", "MUNICIPALITY")) throw PriceRankingUnavailable("bad geography")
