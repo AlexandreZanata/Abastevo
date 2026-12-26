@@ -394,7 +394,8 @@ public final class AnpSurveyModel: ObservableObject {
         runSync(entry, automatic: false, activateOnSuccess: true)
         guard let transfer = syncTask, syncingWeekId == entry.week.id else { throw AnpSurveyClientError.transport }
         let imported = await withTaskCancellationHandler(operation: { await transfer.value }, onCancel: { transfer.cancel() })
-        guard imported else { throw failedSetup() }
+        // The stations may come alone. The first screen shows averages, so that is not a first survey yet.
+        guard imported, manifest(for: entry)?.hasAverages == true else { throw failedSetup() }
         // The screens of the first run say it themselves.
         notice = nil
     }
