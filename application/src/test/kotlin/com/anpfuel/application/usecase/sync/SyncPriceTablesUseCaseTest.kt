@@ -27,6 +27,7 @@ import com.anpfuel.domain.valueobject.SurveyWeek
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -225,6 +226,30 @@ class SyncPriceTablesUseCaseTest {
 
         coVerify(exactly = 2) { priceTableSyncGateway.importStationDetail(any()) }
         assertEquals(SyncJobState.IDLE, syncState)
+    }
+
+    @Test
+    fun aFileIsRememberedOnlyWhenItWasStoredOrRefused() = runTest {
+        val remembered = mutableListOf<PriceTableType>()
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableRepository.saveDiscoveredPriceTable(any()) } answers {
+            remembered += firstArg<PriceTable>().tableType
+        }
+        coEvery { priceTableSyncGateway.discoverPriceTables() } returns latestWeekTables()
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg<PriceTable>().copy(checksum = "sha") }
+
+        // The phone had no space, and then the app was closed: neither file was judged.
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IOException("disk full")
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws CancellationException("closed")
+        val closed = runCatching { useCase.invoke(SyncRequestSource.SCHEDULED) }
+        assertInstanceOf(CancellationException::class.java, closed.exceptionOrNull())
+        assertEquals(emptyList<PriceTableType>(), remembered)
+
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IllegalStateException("missing-column")
+        assertEquals(SyncJobOutcome.PARTIAL, useCase.invoke(SyncRequestSource.SCHEDULED).outcome)
+        assertEquals(PriceTableType.entries.toList(), remembered)
     }
 
     @Test

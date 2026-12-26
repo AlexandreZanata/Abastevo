@@ -164,7 +164,6 @@ class SyncPriceTablesUseCase(
         val downloadedTables = pendingTables.mapNotNull { table ->
             try {
                 val downloaded = priceTableSyncGateway.downloadPriceTable(table)
-                priceTableRepository.saveDiscoveredPriceTable(downloaded)
                 publishDownloaded(downloaded, events)
                 downloaded
             } catch (cancelled: CancellationException) {
@@ -188,19 +187,26 @@ class SyncPriceTablesUseCase(
                 when (table.tableType) {
                     PriceTableType.WEEKLY_SUMMARY -> {
                         val payload = priceTableSyncGateway.importWeeklySummary(table)
+                        priceTableRepository.saveDiscoveredPriceTable(table)
                         imported++
                         publishImported(table, payload, events)
                     }
 
                     PriceTableType.STATION_DETAIL -> {
                         val payload = priceTableSyncGateway.importStationDetail(table)
+                        priceTableRepository.saveDiscoveredPriceTable(table)
                         imported++
                         stationImported = true
                         publishImported(table, payload, events)
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Throwable) {
-                lastError = AppErrorResolver.fromThrowable(error)
+                val reason = AppErrorResolver.fromThrowable(error)
+                lastError = reason
+                // Only a file that was read and refused is remembered: a sync that stopped before says nothing of it.
+                if (reason == AppError.SyncParseError) priceTableRepository.saveDiscoveredPriceTable(table)
                 publishImportFailed(table, error, events)
             }
         }

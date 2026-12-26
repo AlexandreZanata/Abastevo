@@ -221,7 +221,9 @@ weeks on the phone stay as they are.
   happened and which week is shown. It says nothing while the file is on its way
   or when the driver went back to an older week. With the automatic update on, a
   refused summary is asked for again at every start of the app and once a day; a
-  refused station file only when the driver updates by hand.
+  refused station file only when the driver updates by hand. A file that stopped
+  in the middle, because the app was closed or the phone had no space, was not
+  refused and is still to come.
 - **B-BR-APP-SURVEY-06.** The file of a week is the one that the ANP page links
   under its dates, whatever its name, inside the survey folder. The text of the
   link and the name of the file say which of the two files it is; a link that
