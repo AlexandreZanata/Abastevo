@@ -84,8 +84,9 @@ def viewports(page, name):
         for width in (360, 768, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
-            # The black column goes on below the menu, and only where the menu stays in view.
-            assert (page.evaluate("getComputedStyle(document.body).backgroundImage") != "none") == (width > 960), (name, width)
+            # The black column goes on below the menu, and only where the menu stays in view: sign-in has no menu.
+            column = width > 960 and not page.locator("#view-login").is_visible()
+            assert (page.evaluate("getComputedStyle(document.body).backgroundImage") != "none") == column, (name, width)
             if SCREENSHOTS:
                 page.screenshot(path=SCREENSHOTS / f"backoffice-{name}-{width}-{scheme}.png", full_page=True)
     page.emulate_media(color_scheme="light")
