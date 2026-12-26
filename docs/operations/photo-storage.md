@@ -40,7 +40,14 @@ Days before. Nothing in this part changes what is in use.
 2. **Release and manifests.** Both servers run a release with `ops storage`, and have
    [`storage-networkpolicy.yaml` and `api-deployment.yaml`](../../infra/k8s/staging/README.md#render-and-compare)
    of it. Applying them restarts the API once and changes nothing else without the
-   Secret.
+   Secret. A release alone does not bring them, and without them the Secret of the
+   switch has no effect. On both servers this prints `10`:
+
+   ```sh
+   kubectl -n abastevo-temp get deployment abastevo-temp-api -o json \
+     | jq '[.. | .secretKeyRef? | select(.name? == "abastevo-object-storage")] | length'
+   ```
+
 3. **Bucket, rules and key**, by the owner: [infra/object-storage](../../infra/object-storage/README.md).
 4. **Candidate**, as root on **both** servers. `candidate.env` has the five lines
    `NAME=value`, is typed on the server and leaves at once:
@@ -84,9 +91,10 @@ Choose a quiet hour. From step 2 to step 5 the edge answers writes with 503 and
 answering stations, prices and the map. Accounts, photos, signed reads and the
 backoffice wait. With few files the restart takes longer than the copy.
 
-1. Both servers: `systemctl stop abastevo-deploy-agent.timer`, and see that
-   `systemctl is-active abastevo-deploy-agent.service` is not `active`: a release in
-   the middle would start the API again.
+1. Both servers: `systemctl stop abastevo-deploy-agent.timer`, then
+   `systemctl is-active abastevo-deploy-agent.service`. Go on with `inactive` or
+   `failed`. `activating` is a release that is being installed, which would start the
+   API again in the middle: wait and ask again.
 2. Both servers: `abastevo-replica hold`. Then the primary, where the storage program
    keeps running:
 
@@ -124,7 +132,18 @@ backoffice wait. With few files the restart takes longer than the copy.
 
    Second server: `kubectl -n abastevo-temp rollout restart deployment/abastevo-temp-api`.
    `abastevo-replica settings` is equal on both.
-6. **Accept.** A driver photo from before opens. A price contribution with a photo
+6. **Accept.** First, on both servers, the API itself says which storage it uses:
+
+   ```sh
+   kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- /ops storage check
+   ```
+
+   It names the bucket of the service and ends with `the storage can be used`. With
+   `the external storage is not set` the product still uses the own storage, where the
+   rest of this step passes too: **do not do step 7**, look at step 2 of the
+   preparation.
+
+   Then a driver photo from before opens. A price contribution with a photo
    reaches the review and the photo opens there. A new driver photo is published and
    then removed. The worker's log has no storage error. If something fails, use the
    [way back](#way-back) now.
@@ -155,7 +174,9 @@ The same steps with the direction changed.
 2. Empty the old storage, when step 7 was not done yet. Otherwise what was deleted
    since the switch would come back.
 3. Copy with `["copy", "--reverse"]`. Again only `0 missing, 0 different, 0 extra`.
-4. Delete `abastevo-object-storage` on both servers. Then steps 5 and 6.
+4. Delete `abastevo-object-storage` on both servers. Then steps 5 and 6, where the
+   check must now answer `the external storage is not set`. With any other answer the
+   service is still in use: do not empty its bucket.
 5. Empty the bucket of the service within the same hour, and delete its key when it
    is not used again.
 
@@ -168,10 +189,11 @@ would be missing.
 - **New key.** Create the second key at the service, change the Secret on both servers,
   restart the API on both, then delete the first key.
 - **Service out of reach.** Prices, stations and the map do not need it. Photos and
-  the contributions with a photo wait, and the worker repeats verifications and
-  deletions. Run the check: it says whether the address, the key or a right is the
-  problem. An outage longer than a day leaves photos past their deadline: that is a
-  [policy violation](../security/media-location-policy.md) to report, and the rules of
-  the bucket still erase them.
+  the contributions with a photo wait. The worker repeats deletions, and tries a
+  verification five times in 45 minutes: a photo that misses all five is not verified
+  later. The check in step 6 of the switch says whether the address, the key or a
+  right is the problem. An outage longer than a day leaves photos past their deadline:
+  that is a [policy violation](../security/media-location-policy.md) to report, and
+  the rules of the bucket still erase them.
 - **Company documents** in `org/` expire after one day, here and there. Before a
   product keeps them longer, that rule has to leave both places.
