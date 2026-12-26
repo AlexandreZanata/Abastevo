@@ -220,12 +220,16 @@ final class AnpOneFileWeekTests: XCTestCase {
     }
 }
 
-/// Files by their address. An address without a file cannot be reached.
+/// Pages and files by their address. An address without one cannot be reached.
 final class SurveyFiles: AnpSurveySource, @unchecked Sendable {
+    var pages: [String: Result<String, AnpSurveyClientError>] = [:]
     var files: [String: Data] = [:]
-    private(set) var asked: [String] = []
+    var asked: [String] = []
 
-    func fetchListingHtml(automatic: Bool) async throws -> String { throw AnpSurveyClientError.transport }
+    func fetchListingHtml(_ page: String, automatic: Bool) async throws -> String {
+        asked.append(page)
+        return try (pages[page] ?? .failure(.transport)).get()
+    }
 
     func downloadTable(
         _ rawUrl: String, automatic: Bool, progress: @escaping @Sendable (Int64, Int64?) -> Void

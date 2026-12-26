@@ -2349,8 +2349,7 @@
       "map/package-path-vectors-v1.json",
       "map/poi-assertions-v1.json"
     ],
-    "Addresses and old records of the Android app.": [
-      "anp-source/source-v1.json",
+    "Old records of the Android app.": [
       "compat/legacy-deltas.json"
     ]
   },
@@ -3201,16 +3200,6 @@
       "why": "The system shows them",
       "texts": [
         "enterprise_assets_back_*"
-      ]
-    },
-    {
-      "unit": "rules-official-prices",
-      "state": "pending",
-      "what": "The file of a week is the one that the page links under its dates, whatever its name, with the pages of listing-v1.json; after 404 or 410 the page below the second root of source-v1.json is read (B-BR-APP-SURVEY-06).",
-      "risk": "medium",
-      "since": "f38baf431",
-      "fixtures": [
-        "anp-source/listing-v1.json"
       ]
     },
     {

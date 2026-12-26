@@ -228,12 +228,16 @@ public struct AnpSurveyWeekRef: Codable, Hashable, Comparable, Identifiable, Sen
 
 /// SEC06-A approved ANP origins: HTTPS, exact gov.br host, the ANP price hierarchy only.
 public enum AnpEndpoints {
-    public static let listingPageUrl =
-        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/"
-        + "levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas"
+    private static let root = "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/"
+    private static let secondRoot = "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/"
+    private static let listingPage = "levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas"
+
+    public static let listingPageUrl = "https://www.gov.br" + root + listingPage
+    /// Where ANP had the survey for two days in December 2026. Asked only while the first page is gone.
+    public static let secondListingPageUrl = "https://www.gov.br" + secondRoot + listingPage
 
     public static let approvedHosts: Set<String> = ["www.gov.br"]
-    public static let approvedPathPrefixes = ["/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/"]
+    public static let approvedPathPrefixes = [root, secondRoot]
 
     public static func isApprovedUrl(_ raw: String) -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -255,59 +259,45 @@ public enum AnpPriceTableKind: String, Codable, Sendable {
     case stationDetail = "STATION_DETAIL"
 }
 
-/// Canonical and legacy gov.br file names (Android `AnpPriceTableUrlParser`).
+/// The file names that ANP has used, and what a link says when its file has another name (Android
+/// `AnpPriceTableUrlParser`). The observed names are pinned in `contracts/testdata/anp-source/source-v1.json`.
 public enum AnpPriceTableUrl {
-    private static let canonical = AnpPattern(
-        "arquivos-lpc/\\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-](\\d{4}-\\d{2}-\\d{2})[-_](\\d{4}-\\d{2}-\\d{2})(?:-\\d+)?\\.xlsx"
+    private static let name = "arquivos-lpc/\\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-]"
+    /// Year, month and day with any of the separators ANP has used, also without the zero of a day.
+    private static let separatedDate = AnpPattern(
+        name + "(\\d{4})[-_.](\\d{1,2})[-_.](\\d{1,2})[-_](\\d{4})[-_.](\\d{1,2})[-_.](\\d{1,2})(?:-\\d+)?\\.xlsx"
     )
-    private static let legacyHyphen = AnpPattern(
-        "arquivos-lpc/\\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-](\\d{4}-\\d{2}-\\d{2})[-_](\\d{4}-\\d{2}-\\d{2})\\.xlsx"
-    )
-    private static let dotDate = AnpPattern(
-        "arquivos-lpc/\\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-](\\d{4})\\.(\\d{2})\\.(\\d{2})[_-](\\d{4})\\.(\\d{2})\\.(\\d{2})\\.xlsx"
-    )
-    private static let compactDate = AnpPattern(
-        "arquivos-lpc/\\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-](\\d{2})(\\d{2})(\\d{4})-a-(\\d{2})(\\d{2})(\\d{4})\\.xlsx"
-    )
-    private static let lpcFile = AnpPattern("arquivos-lpc/\\d{4}/.*\\.xlsx")
+    private static let compactDate = AnpPattern(name + "(\\d{2})(\\d{2})(\\d{4})-a-(\\d{2})(\\d{2})(\\d{4})\\.xlsx")
+    private static let lpcFile = AnpPattern("/arquivos-lpc/.+\\.xlsx")
+
+    /// The words of ANP for each file, the same ones that the server knows. The summary comes first.
+    private static let summaryWords = AnpPattern("resumo|m[eé]dios")
+    private static let stationWords = AnpPattern("posto|revend")
 
     static var patternsCompile: Bool {
-        [canonical, legacyHyphen, dotDate, compactDate, lpcFile].allSatisfy { $0.regex != nil }
+        [separatedDate, compactDate, lpcFile, summaryWords, stationWords].allSatisfy { $0.regex != nil }
     }
 
-    public static func isPriceTableUrl(_ url: String) -> Bool {
-        canonical.contains(url) || legacyHyphen.contains(url) || dotDate.contains(url)
-            || compactDate.contains(url) || lpcFile.contains(url)
-    }
+    /// A spreadsheet of the folder of the survey, whatever its name.
+    public static func isPriceTableUrl(_ url: String) -> Bool { lpcFile.contains(url) }
 
     public static func parse(_ url: String) -> (kind: AnpPriceTableKind, week: AnpSurveyWeekRef)? {
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let groups = canonical.firstGroups(in: trimmed) {
-            return build(groups, start: groups[2], end: groups[3])
-        }
-        if let groups = legacyHyphen.firstGroups(in: trimmed) {
-            return build(groups, start: groups[2], end: groups[3])
-        }
-        if let groups = dotDate.firstGroups(in: trimmed), groups.count == 8 {
-            let start = join(groups[2], groups[3], groups[4])
-            let end = join(groups[5], groups[6], groups[7])
-            return build(groups, start: start, end: end)
+        if let groups = separatedDate.firstGroups(in: trimmed), groups.count == 8 {
+            return build(groups, start: join(groups[2], groups[3], groups[4]), end: join(groups[5], groups[6], groups[7]))
         }
         if let groups = compactDate.firstGroups(in: trimmed), groups.count == 8 {
-            let start = join(groups[4], groups[3], groups[2])
-            let end = join(groups[7], groups[6], groups[5])
-            return build(groups, start: start, end: end)
+            return build(groups, start: join(groups[4], groups[3], groups[2]), end: join(groups[7], groups[6], groups[5]))
         }
         return nil
     }
 
-    public static func inferKind(linkText: String) -> AnpPriceTableKind? {
-        let normalized = linkText.lowercased()
-        if normalized.contains("médios semanais") || normalized.contains("medios semanais") {
-            return .weeklySummary
-        }
-        if normalized.contains("posto revendedor") { return .stationDetail }
-        return nil
+    /// Which file a link says it is, by its text and the name of the file; nil when it says neither.
+    public static func inferKind(linkText: String, url: String = "") -> AnpPriceTableKind? {
+        let path = url.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        let says = linkText + " " + (path.split(separator: "/", omittingEmptySubsequences: false).last ?? "")
+        if summaryWords.contains(says) { return .weeklySummary }
+        return stationWords.contains(says) ? .stationDetail : nil
     }
 
     /// The final path segment, refused when blank, traversal-like or non-printable ASCII.
@@ -335,7 +325,8 @@ public enum AnpPriceTableUrl {
 
     private static func join(_ year: String?, _ month: String?, _ day: String?) -> String? {
         guard let year, let month, let day else { return nil }
-        return "\(year)-\(month)-\(day)"
+        let twoDigits = { (text: String) in text.count == 1 ? "0" + text : text }
+        return "\(year)-\(twoDigits(month))-\(twoDigits(day))"
     }
 
     private static func tableKind(_ token: String) -> AnpPriceTableKind? {
@@ -534,10 +525,10 @@ public enum AnpListingParser {
             let hrefRange = quoted.location != NSNotFound ? quoted : match.range(at: 2)
             guard hrefRange.location != NSNotFound,
                   let href = absoluteUrl(ns.substring(with: hrefRange), baseUrl: baseUrl),
-                  AnpPriceTableUrl.isPriceTableUrl(href) else { continue }
+                  AnpEndpoints.isApprovedUrl(href), AnpPriceTableUrl.isPriceTableUrl(href) else { continue }
             let textRange = match.range(at: 3)
             let linkText = textRange.location == NSNotFound ? "" : plainText(ns.substring(with: textRange))
-            guard let kind = AnpPriceTableUrl.parse(href)?.kind ?? AnpPriceTableUrl.inferKind(linkText: linkText) else {
+            guard let kind = AnpPriceTableUrl.parse(href)?.kind ?? AnpPriceTableUrl.inferKind(linkText: linkText, url: href) else {
                 continue
             }
             let published = parseUpdatedAt(contextText(ns, match: match, fallback: linkText))

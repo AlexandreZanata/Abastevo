@@ -35,7 +35,7 @@ public struct AnpDownloadedFile: Sendable {
 
 /// Where the page and the files of the survey come from. The tests give the shared files instead of gov.br.
 public protocol AnpSurveySource: Sendable {
-    func fetchListingHtml(automatic: Bool) async throws -> String
+    func fetchListingHtml(_ page: String, automatic: Bool) async throws -> String
     func downloadTable(
         _ rawUrl: String, automatic: Bool, progress: @escaping @Sendable (Int64, Int64?) -> Void
     ) async throws -> AnpDownloadedFile
@@ -69,8 +69,8 @@ public final class AnpSurveyClient: AnpSurveySource, @unchecked Sendable {
         return acceptedContentTypes.contains(mime)
     }
 
-    public func fetchListingHtml(automatic: Bool) async throws -> String {
-        guard AnpEndpoints.isApprovedUrl(AnpEndpoints.listingPageUrl), let url = URL(string: AnpEndpoints.listingPageUrl) else {
+    public func fetchListingHtml(_ page: String, automatic: Bool) async throws -> String {
+        guard AnpEndpoints.isApprovedUrl(page), let url = URL(string: page) else {
             throw AnpSurveyClientError.refusedUrl
         }
         let fetched = try await fetch(url, cap: Self.maxListingBytes, automatic: automatic) { _, _ in }
@@ -215,14 +215,29 @@ public final class AnpSurveyService: @unchecked Sendable {
 
     /// UC-009: newest-first listing weeks.
     public func discoverCatalog(automatic: Bool, now: Date = Date()) async throws -> [AnpSurveyCatalogEntry] {
-        let html = try await client.fetchListingHtml(automatic: automatic)
-        let catalog = AnpListingParser.parseCatalog(html: html)
+        let catalog = try await listedWeeks(automatic: automatic)
         guard let latest = catalog.first else { throw AnpSurveyClientError.emptyCatalog }
         store.mutateState {
             $0.lastCatalogCheckEpochSeconds = Int64(now.timeIntervalSince1970)
             if $0.verification?.weekId != latest.id { $0.verification = nil }
         }
         return catalog
+    }
+
+    /// B-BR-APP-SURVEY-06: only while the page is gone, the same page below the second root is read, and it counts only
+    /// when it has the files of a week. Any other failure stays the one of the first page.
+    private func listedWeeks(automatic: Bool) async throws -> [AnpSurveyCatalogEntry] {
+        func weeks(at page: String) async throws -> [AnpSurveyCatalogEntry] {
+            AnpListingParser.parseCatalog(html: try await client.fetchListingHtml(page, automatic: automatic), baseUrl: page)
+        }
+        do {
+            return try await weeks(at: AnpEndpoints.listingPageUrl)
+        } catch AnpSurveyClientError.httpStatus(let status) where status == 404 || status == 410 {
+            let second = (try? await weeks(at: AnpEndpoints.secondListingPageUrl)) ?? []
+            try Task.checkCancellation()
+            guard !second.isEmpty else { throw AnpSurveyClientError.httpStatus(status) }
+            return second
+        }
     }
 
     /// The listed files of a week that are not on the device: ANP may publish the stations days after the averages. A
