@@ -50,7 +50,8 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Moderation cases/actions | Accountability | 12 months initially | Restricted operators | Closed cases purge after 12 months with audit rows first |
 | Upload sessions/intents | Quota, idempotency, verification | 24 h idle/stuck expiry | Owner status only | Sweeper; erasure expires immediately |
 | Challenges/nonces | Proof of possession, replay defense | Until expiry (5 min) | Server only | Retention sweeper (`privacy-retention-daily`) |
-| Idempotency windows | Safe mobile retries | 7 days | Server only | Retention sweeper |
+| Identity idempotency windows | Safe mobile retries | 7 days | Server only | Retention sweeper |
+| [Offline station feedback receipts](../product/community/feedback-delivery.md) when enabled | Prevent duplicate comments, votes and reports after a lost acknowledgement | Until account erasure, subject to backup retention | Server only. Two digests, owner and optional created comment ID. Excluded from user archives | Account erasure worker |
 | IP digests/quota windows | Abuse/cost bounding | ≤24 h rotating digest | Server only | Self-clean on check; provider edge retention configured consistently |
 | Public name, legacy alias | Author attribution on comments and the forum | While the account lives | Public | Clear profile name when the account is deleted, with content erasure handled by its owning module |
 | Recovery email hash and masked hint | Verify control of address and recover access | Until replaced or the account is deleted | Server hash lookup and owner-only hint | Unbind and remove on replacement or deletion |
@@ -80,7 +81,7 @@ policy](privacy-policy.md) for the wider Android inventory.
 ## Enforcement
 
 - `evidence-sweep-every-minute`: quarantine/final/orphan/hash lifecycle.
-- `privacy-retention-daily`: challenges, idempotency, closed
+- `privacy-retention-daily`: challenges, identity idempotency windows, closed
   moderation cases, expired export bytes, aged-out ledger rows, plus
   per-category overdue metrics in the structured log.
 - `helpdesk-sweep-every-five-minutes`: closes quiet help reports and removes

@@ -11,8 +11,8 @@ periods.
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
 | `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
-| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), observation-age metric |
-| `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
+| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, identity idempotency windows, closed moderation cases (12 mo), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), observation-age metric |
+| `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion (including offline feedback receipts) and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
 
 All enqueue through the durable job queue with dedupe keys; poison
@@ -86,7 +86,11 @@ counts, timestamps and failure flags without account or address identifiers.
 
 ## Per-category behavior
 
-- Challenges/idempotency: strictly-expired rows only (`expires_at`
+- [Offline station feedback receipts](../product/community/feedback-delivery.md)
+  prevent a delayed retry from duplicating a write. The account erasure
+  worker removes up to 32 receipts for that account per feedback batch.
+  A full batch requests another pass. The daily sweep leaves them intact.
+- Challenges/identity idempotency: strictly-expired rows only (`expires_at`
   equality stays); 500-row batches, oldest first; totals plus oldest
   reported.
 - Rate windows (`identity-rate-windows`): every expired per-client or

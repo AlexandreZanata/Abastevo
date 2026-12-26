@@ -361,6 +361,10 @@ The signed contributor export of BUC-007
 - **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
   provider grants, push tokens, purchase tokens, key fingerprints, private
   object keys, precise location and the data of other people.
+  [Station feedback receipts](../product/community/feedback-delivery.md)
+  are technical retry records. Neither digest nor the optional result ID
+  belongs in the archive. Station ratings and comments remain named in
+  `not_included`.
 - **EXP-10** Each list holds at most 20 000 entries and the document at most
   32 MiB. A list cut by a limit is named in `capped`. Data the document does
   not carry is named in `not_included` and can be asked from support.

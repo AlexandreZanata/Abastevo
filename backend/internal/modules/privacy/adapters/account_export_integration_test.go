@@ -22,6 +22,7 @@ import (
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
 	cloudadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/adapters"
 	cloudapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/application"
+	feedbackadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/adapters"
 	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
@@ -752,6 +753,62 @@ func TestAccountExportAbandonedRequestsFailAndCostNothing(t *testing.T) {
 	}
 }
 
+// B-BR-EXP-09/10. Keep this classification narrow. Adding payload to the
+// receipt or copying a result identifier into a download requires review.
+func TestAccountExportOfflineFeedbackReceiptsStayTechnical(t *testing.T) {
+	_, pool := freshStore(t)
+	ctx := context.Background()
+	var columns []string
+	if err := pool.QueryRow(ctx, `SELECT array_agg(column_name::text ORDER BY column_name)
+        FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='feedback_offline_receipts'`).Scan(&columns); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(columns, []string{"account_id", "created_comment_id", "intent_digest", "key_digest"}) {
+		t.Fatalf("review offline receipt classification for columns %v", columns)
+	}
+	owner, other := seedExportOwner(t, pool, 1), seedExportOwner(t, pool, 2)
+	key, intent, comment := strings.Repeat("a", 64), strings.Repeat("b", 64), exportID(1, 91)
+	if _, err := pool.Exec(ctx, `INSERT INTO feedback_offline_receipts
+        (account_id,key_digest,intent_digest,created_comment_id) VALUES
+        ($1,$2,$3,$4),($5,repeat('c',64),repeat('d',64),NULL)`, owner, key, intent, comment, other); err != nil {
+		t.Fatal(err)
+	}
+	// Cross the 32-receipt boundary and leave one receipt to a new worker.
+	if _, err := pool.Exec(ctx, `INSERT INTO feedback_offline_receipts (account_id,key_digest,intent_digest)
+        SELECT $1,lpad(to_hex(n),64,'0'),repeat('e',64) FROM generate_series(1,32) AS n`, owner); err != nil {
+		t.Fatal(err)
+	}
+	_, raw := buildExport(t, exportPorts(pool), owner)
+	for _, value := range []string{key, intent, comment, "feedback_offline_receipts"} {
+		if strings.Contains(string(raw), value) {
+			t.Fatal("technical feedback receipt in account document")
+		}
+	}
+	var document struct {
+		Missing []string `json:"not_included"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil || !slices.Contains(document.Missing, "station_ratings_and_comments") {
+		t.Fatal("station feedback must still be disclosed as a separate data group", err)
+	}
+	now := time.Now().Unix()
+	if _, err := accountadapters.NewPGStore(pool).DeleteAccount(ctx, owner, now); err != nil {
+		t.Fatal(err)
+	}
+	for pass, want := range []int{1, 0, 0} {
+		done, err := feedbackadapters.NewPGStore(pool).EraseAccountBatch(ctx, owner, now)
+		if err != nil || done != (want == 0) {
+			t.Fatal("receipt erasure", pass, done, err)
+		}
+		var left, unrelated int
+		err = pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE account_id=$1),
+            count(*) FILTER (WHERE account_id=$2) FROM feedback_offline_receipts`, owner, other).Scan(&left, &unrelated)
+		if err != nil || left != want || unrelated != 1 {
+			t.Fatal("unexpected owner receipt counts", pass, left, unrelated, err)
+		}
+	}
+}
+
 // Every table that points at an account or a contributor is carried by the
 // document, named as not included, or listed here as holding no data a person
 // wrote or did (B-BR-EXP-10). A new table has to be placed in one of the three.
@@ -801,7 +858,8 @@ func TestAccountExportAccountsForEveryOwnerTable(t *testing.T) {
 var technicalOwnerTables = map[string]string{
 	"account_erasure_intents": "erasure queue", "account_erasure_requests": "erasure queue",
 	"account_export_requests": "the export itself", "account_provider_grants": "provider secrets",
-	"alert_operations": "idempotency receipts", "ledger_operations": "idempotency receipts",
+	"feedback_offline_receipts": "idempotency receipts",
+	"alert_operations":          "idempotency receipts", "ledger_operations": "idempotency receipts",
 	"cloud_changes": "sync log", "cloud_device_revocations": "sync log", "cloud_erased_ids": "sync tombstones",
 	"cloud_operations": "idempotency receipts", "cloud_restores": "sync bookkeeping",
 	"forum_changes": "change feed", "identity_idempotency": "idempotency receipts", "identity_keys": "device keys",
