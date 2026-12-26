@@ -1236,7 +1236,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	registerCommunitySafety(router, safetyDeps, newSafetyStore(safetyDeps))
-	registerDriverProfiles(router, safetyDeps, cfg.R2, monthlyVisits)
+	registerDriverProfiles(router, safetyDeps, cfg, monthlyVisits)
 	registerAccountExport(router, cfg, pool.Underlying(), accountService)
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
