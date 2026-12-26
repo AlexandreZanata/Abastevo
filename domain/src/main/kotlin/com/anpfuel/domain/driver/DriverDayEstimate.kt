@@ -30,9 +30,9 @@ data class DayInput(
         val costs = fuelExpense + rent + variable.toLong()
         if (costs > DRIVER_MAX_AMOUNT) return null
         val takeHome = income - costs
-        // Amounts are bounded by DRIVER_MAX_AMOUNT before multiplying by 100 or 1000.
+        // Amounts are bounded by DRIVER_MAX_AMOUNT before multiplying by 100.
         val progress = if (target == 0L) null else (takeHome.coerceIn(0, target) * 100 / target).toInt()
-        val minimum = if (metres == 0L) null else (costs * 1000 + metres - 1) / metres
+        val minimum = DriverMoney.breakEvenPerKm(costs, metres)
         return DriverDayEstimate(takeHome, rent, variable.toLong(), minimum, progress)
     }
 
