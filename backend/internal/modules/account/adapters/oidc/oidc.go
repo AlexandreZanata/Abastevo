@@ -64,6 +64,7 @@ type Verifier struct {
 	CacheTTL time.Duration
 	// The native-only presenter policy leaves legacy provider links unchanged.
 	GoogleNativeAudience    string
+	CompanyGoogleAudience   string
 	GoogleAuthorizedParties map[string]bool
 }
 
@@ -113,6 +114,15 @@ func (v Verifier) Verify(ctx context.Context, provider, rawToken, audience, nonc
 	}
 	if !claims.audienceHas(audience) {
 		return domain.ProviderSubject{}, domain.ErrOIDCWrongAudience
+	}
+	if provider == "google" && v.CompanyGoogleAudience != "" && (audience == v.CompanyGoogleAudience || claims.audienceHas(v.CompanyGoogleAudience)) {
+		// A mixed audience must never upgrade web proof to a rotating app session.
+		aud, ok := claims.Aud.(string)
+		party, partyOK := claims.AuthorizedParty.(string)
+		if audience != v.CompanyGoogleAudience || !ok || aud != audience ||
+			(claims.AuthorizedParty != nil && (!partyOK || party != audience)) {
+			return domain.ProviderSubject{}, domain.ErrOIDCWrongAudience
+		}
 	}
 	if provider == "google" && audience == v.GoogleNativeAudience && len(v.GoogleAuthorizedParties) > 0 {
 		party, _ := claims.AuthorizedParty.(string)

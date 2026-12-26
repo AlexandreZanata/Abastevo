@@ -1,3 +1,4 @@
+import type { GoogleProof } from './companygoogle.js';
 import { ApiError, type SessionPort } from './api.js';
 import { outage, waitMessage } from './forms.js';
 import { type Authority, type MembershipSnapshot, type Organization, type Route, validOrganization, validSnapshot } from './model.js';
@@ -114,7 +115,7 @@ export class CompanyController {
     if (route.kind === 'not-found') { this.#show('not-found'); return; }
     await this.#load(route, epoch, signal);
   }
-  async signIn(key: string, route: Route): Promise<void> {
+  async signIn(key: string | GoogleProof, route: Route): Promise<void> {
     const { epoch, signal } = this.#begin('loading');
     try {
       await this.session.signIn(key, signal);

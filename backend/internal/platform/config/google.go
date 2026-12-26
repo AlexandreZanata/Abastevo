@@ -14,6 +14,7 @@ const (
 // Android client IDs allowed to present its tokens.
 type GoogleSignInConfig struct {
 	NativeAudience    string
+	CompanyAudience   string
 	AuthorizedParties map[string]bool
 }
 
@@ -35,6 +36,13 @@ func loadGoogle(getenv func(string) (string, bool)) (GoogleSignInConfig, error) 
 			}
 			cfg.AuthorizedParties[party] = true
 		}
+	}
+	rawCompany, _ := getenv("ANPFUEL_GOOGLE_COMPANY_AUDIENCE")
+	if web := strings.TrimSpace(rawCompany); web != "" {
+		if !validGoogleClientID(web) || web == linkAudience || web == audience || cfg.AuthorizedParties[web] {
+			return GoogleSignInConfig{}, fmt.Errorf("ANPFUEL_GOOGLE_COMPANY_AUDIENCE requires a distinct Google Web client ID")
+		}
+		cfg.CompanyAudience = web
 	}
 	return cfg, nil
 }

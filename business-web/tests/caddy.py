@@ -76,6 +76,10 @@ def run():
         (portal / "consultar").mkdir()
         (portal / "consultar/index.html").write_text("current page")
         shutil.copytree(ROOT / "business-web/dist", tree / "empresas")
+        google = tree / "empresas/google/index.html"
+        google.parent.mkdir(exist_ok=True)
+        if not google.exists():
+            google.write_text("company identity page")
         (tree / "index.html").write_text("Synthetic landing sentinel")
         association = tree / ".well-known" / "apple-app-site-association"
         association.parent.mkdir()
@@ -139,6 +143,12 @@ def run():
             assert status == 200 and not headers.get("X-Robots-Tag")
             code, headers, _ = request("/empresas")
             assert code == 308 and headers["Location"] == "/empresas/"
+            code, headers, _ = request("/empresas/google/")
+            assert code == 200 and headers["Cache-Control"] == "no-store"
+            policy = headers["Content-Security-Policy"]
+            assert "script-src 'self' https://accounts.google.com/gsi/client;" in policy
+            assert "frame-src https://accounts.google.com/gsi/;" in policy
+            assert "unsafe-" not in policy and "frame-ancestors 'none'" in policy
             for path in ["/empresas/", "/empresas/entrar/", "/empresas/criar/",
                          "/empresas/organizacoes/7b0e2a54-0000-4000-8000-000000000002/",
                          "/empresas/organizacoes/7b0e2a54-0000-4000-8000-000000000002/configuracao/"]:
@@ -150,6 +160,7 @@ def run():
                     assert headers["Referrer-Policy"] == "no-referrer"
                     assert "noindex" in headers["X-Robots-Tag"]
                     assert "base-uri 'none'" in headers["Content-Security-Policy"]
+                    assert "accounts.google.com" not in headers["Content-Security-Policy"]
             for path in ["/empresas/unknown/", "/empresas/assets/missing.js", "/empresas/organizacoes/foreign/", "/empresas/_headers",
                          "/empresas/criar/unknown/", "/empresas/configuracao/", "/empresas/organizacoes/foreign/configuracao/",
                          "/empresas/organizacoes/7b0e2a54-0000-4000-8000-000000000002/configuracao/unknown/",

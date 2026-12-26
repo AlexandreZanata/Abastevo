@@ -646,6 +646,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Skew:                    time.Duration(accountdomain.OIDCClockSkewSeconds) * time.Second,
 		CacheTTL:                time.Duration(accountdomain.JWKSCacheTTLSeconds) * time.Second,
 		GoogleNativeAudience:    cfg.GoogleSignIn.NativeAudience,
+		CompanyGoogleAudience:   cfg.GoogleSignIn.CompanyAudience,
 		GoogleAuthorizedParties: cfg.GoogleSignIn.AuthorizedParties,
 	}
 	// Contributor device-key proofs (P13-T04C) resolve through the
@@ -683,6 +684,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		AliasGen:        accountdomain.GenerateAlias,
 		KeyGen:          accountdomain.GenerateAccountKey,
 		IDGen:           newUUID,
+	}
+	if cfg.EnterpriseEnabled {
+		accountService.CompanyGoogleAudience = cfg.GoogleSignIn.CompanyAudience
 	}
 	accountService.RequestBillingExit = billingExit.RequestAccountExit
 	if err := registerRevendas(router, pool.Underlying(), cfg.Revendas, accountService); err != nil {

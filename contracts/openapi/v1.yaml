@@ -9966,13 +9966,13 @@ paths:
           $ref: '#/components/responses/Unavailable'
   /v1/accounts/providers/login:
     post:
-      summary: Sign in with a native Google or Apple identity token.
+      summary: Sign in with a Google or Apple identity token.
       operationId: loginWithProvider
       tags: [accounts]
       security: []
       description: >
         The server verifies issuer, signature, expiry and the configured
-        native audience, then compares the token nonce claim to the lowercase
+        purpose-specific audience, then compares the token nonce claim to the lowercase
         hex SHA-256 of the raw nonce and consumes it once. Issuer and subject
         establish identity. A new Google subject can add an authoritative,
         verified recovery email only if unbound. Google returns
@@ -10007,6 +10007,10 @@ paths:
                   pattern: '^[\x21-\x7E]+$'
                   description: Raw nonce whose SHA-256 hex the app placed in the provider request.
                   example: 3f9c1d2e7a6b4c58
+                purpose:
+                  type: string
+                  enum: [company_web]
+                  description: Google only. Uses a separate Web audience and a single-use company cookie exchange family. Omit for native sign-in.
                 authorization_code:
                   type: string
                   minLength: 1

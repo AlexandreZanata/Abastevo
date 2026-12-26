@@ -10,7 +10,8 @@ import { companyShell } from './portal.mjs';
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const mount='/empresas';
 export const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex').slice(0,8);
-export function build({outDir=path.join(root,'dist')}={}){
+export function build({outDir=path.join(root,'dist'),googleClient=process.env.ANPFUEL_GOOGLE_COMPANY_AUDIENCE??''}={}){
+ if(googleClient && (googleClient.length>255 || !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClient)))throw new Error('Invalid Google Web client ID');
  const out=path.resolve(outDir);
  if(root.startsWith(out+path.sep)||out===root||out.startsWith(path.join(root,'src')+path.sep)||out===path.join(root,'src')||out===path.join(root,'static'))throw new Error('Unsafe output directory');
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-build-'));
@@ -31,6 +32,11 @@ export function build({outDir=path.join(root,'dist')}={}){
    visiting.delete(name);return write(name,text);
   }
   module('main.js');
+  if(googleClient){
+   const script=module('googleidentity.js');
+   fs.mkdirSync(path.join(out,'google'));
+   fs.writeFileSync(path.join(out,'google/index.html'),`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar com Google · Abastevo Empresas</title><link rel="stylesheet" href="/empresas/assets/${write('signin.css',fs.readFileSync(path.join(root,'static/assets/signin.css')))}"><main><h1>Abastevo Empresas</h1><div id="google-identity" data-client="${googleClient}">Aguardando a solicitação do painel…</div><p>Ao finalizar, volte ao painel de Empresas.</p></main><script type="module" src="/empresas/assets/${script}"></script></html>`);
+  }
   // Header, tokens, fonts and brand come from the home (B-BR-SEO-67).
   write('site.css',siteStyles({fonts:mount+'/assets/fonts'}));write('business.css',fs.readFileSync(path.join(root,'static/assets/business.css')));
   // The frame of the signed-in portals (B-BR-PORTAL-01).
@@ -42,6 +48,7 @@ export function build({outDir=path.join(root,'dist')}={}){
   for(const [source,dest]of [['index.html','index.html'],['index.html','entrar/index.html'],['index.html','criar/index.html'],['404.html','404.html']]){
    // Indentation serves the source only; the page has no preformatted text.
    let html=fs.readFileSync(path.join(root,'static',source),'utf8').replace(/^[ \t]+/gm,'');
+   if(googleClient)html=html.replace('<!-- GOOGLE_LOGIN -->','<button type="button" hidden id="google-login" class="button-quiet">Entrar com Google</button>');
    for(const [slot,value]of Object.entries({'<!-- SITE_HEADER -->':header.replace(/^[ \t]+/gm,''),'<!-- FONT_HINTS -->':hints,...source==='index.html'?shell:{}})){
     if(!html.includes(slot))throw new Error('Missing '+slot+' in '+source);
     html=html.replace(slot,()=>value);

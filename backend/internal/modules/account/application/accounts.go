@@ -143,7 +143,8 @@ type Service struct {
 	// server-configured client audience its identity tokens carry
 	// (Apple: the app bundle ID). A missing or empty entry refuses
 	// native sign-in closed with ErrProviderLoginUnavailable.
-	NativeAudiences map[string]string
+	NativeAudiences       map[string]string
+	CompanyGoogleAudience string
 	// Grants redeems native authorization codes into sealed provider
 	// refresh tokens for revocation on deletion (App Store 5.1.1(v)).
 	// Nil disables capture: sign-in still works and deletion queues
@@ -460,7 +461,11 @@ func (s *Service) rotate(ctx context.Context, fam domain.SessionFamily, now int6
 }
 
 func (s *Service) storeSession(ctx context.Context, accountID, familyID string, now int64) (Session, error) {
+	return s.storeSessionPurpose(ctx, accountID, familyID, now, domain.SessionPurposeStandard)
+}
+func (s *Service) storeSessionPurpose(ctx context.Context, accountID, familyID string, now int64, purpose domain.SessionPurpose) (Session, error) {
 	fam, session, err := s.mintSession(accountID, familyID, now)
+	fam.Purpose = purpose
 	if err != nil {
 		return Session{}, err
 	}

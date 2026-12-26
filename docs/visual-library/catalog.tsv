@@ -11821,3 +11821,11 @@ AV-011791	add	landing	renderer	stationItem.unit	landing/src/search.ts
 AV-011792	add	landing	renderer	renderOutcome.p	landing/src/tools.ts
 AV-011793	add	landing	renderer	resultNodes.make.element	landing/src/tools.ts
 AV-011794	add	landing	renderer	enhancePublicPage.notice	landing/static/assets/navigation.js
+AV-011795	add	business-web	css	body	business-web/static/assets/signin.css
+AV-011796	add	business-web	css	h1	business-web/static/assets/signin.css
+AV-011797	add	business-web	css	main	business-web/static/assets/signin.css
+AV-011798	add	business-web	css	p	business-web/static/assets/signin.css
+AV-011799	add	business-web	renderer	build	business-web/scripts/build.mjs
+AV-011800	add	business-web	renderer	googleEntry	business-web/src/companygoogle.ts
+AV-011801	add	business-web	renderer	finish	business-web/src/googleidentity.ts
+AV-011802	add	business-web	renderer	script	business-web/src/googleidentity.ts
