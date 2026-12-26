@@ -183,6 +183,7 @@ class HomeViewModelTest {
     private fun homeViewModel(
         engagement: com.anpfuel.data.local.preferences.DriverEngagementStore,
         stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
+        shownWeek: com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase? = null,
     ) = HomeViewModel(
         getDataReadinessUseCase = getDataReadinessUseCase,
         getMunicipalityPricesUseCase = getMunicipalityPricesUseCase,
@@ -198,7 +199,82 @@ class HomeViewModelTest {
         communitySnapshot = communitySnapshot,
         driverEngagement = engagement,
         stationPin = stationPin,
+        shownWeek = shownWeek,
+    ).also { it.ioDispatcher = dispatcher }
+
+    private val refusedWeek = com.anpfuel.domain.rule.NewerSurveyWeek(
+        SurveyWeek.fromIsoDates("2026-06-14", "2026-06-20"),
+        com.anpfuel.domain.rule.NewerSurveyWeek.Reason.UNREADABLE,
     )
+
+    private fun shownWeek(newer: com.anpfuel.domain.rule.NewerSurveyWeek?) =
+        mockk<com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase> {
+            coEvery { this@mockk.invoke() } returns
+                com.anpfuel.application.usecase.price.ShownSurveyWeek(surveyWeek, newer = newer)
+        }
+
+    @Test
+    fun aRefusedWeekLeavesTheLastGoodOneWithItsDatesAndTheReason() = runTest(dispatcher) {
+        stubStaleHome(displayedWeek = surveyWeek, latestWeek = surveyWeek)
+        useInMemoryVerificationStore()
+        stubSync(com.anpfuel.domain.event.SyncJobOutcome.NO_NEW_DATA)
+        val home = homeViewModel(FakeEngagement().store, shownWeek = shownWeek(refusedWeek))
+
+        home.load(Locale.US)
+        advanceUntilIdle()
+        assertEquals(surveyWeek, home.uiState.value.surveyWeek)
+        assertEquals(refusedWeek, home.uiState.value.newerWeek)
+
+        // "ANP has no newer week" would be false here.
+        home.refresh(Locale.US)
+        advanceUntilIdle()
+        assertEquals(null, home.uiState.value.syncNotice)
+        assertEquals(false, home.uiState.value.isStaleVerified)
+    }
+
+    @Test
+    fun aRefreshThatBringsOnlyTheStationsSaysWhatFailed() = runTest(dispatcher) {
+        stubStaleHome(displayedWeek = surveyWeek, latestWeek = surveyWeek)
+        stubSync(
+            com.anpfuel.domain.event.SyncJobOutcome.PARTIAL,
+            error = com.anpfuel.application.error.AppError.SyncParseError,
+        )
+
+        viewModel.refresh(Locale.US)
+        advanceUntilIdle()
+
+        assertEquals(com.anpfuel.application.error.AppError.SyncParseError, viewModel.uiState.value.syncError)
+        assertEquals(null, viewModel.uiState.value.syncNotice)
+    }
+
+    @Test
+    fun theNoticeComesWhenTheSyncOfTheAppStartEnds() = runTest(dispatcher) {
+        stubStaleHome(displayedWeek = surveyWeek, latestWeek = surveyWeek)
+        val idle = getDataReadinessUseCase()
+        val running = idle.copy(readiness = DataReadinessState.SYNCING)
+        coEvery { getDataReadinessUseCase.invoke() } returnsMany listOf(running, running, idle)
+        val home = homeViewModel(FakeEngagement().store, shownWeek = shownWeek(refusedWeek))
+
+        home.load(Locale.US)
+        runCurrent()
+        assertEquals(null, home.uiState.value.newerWeek)
+
+        advanceUntilIdle()
+        assertEquals(refusedWeek, home.uiState.value.newerWeek)
+        assertEquals(DataReadinessState.STALE, home.uiState.value.readiness)
+    }
+
+    @Test
+    fun aSyncThatNeverEndsIsNotWaitedForEver() = runTest(dispatcher) {
+        stubStaleHome(displayedWeek = surveyWeek, latestWeek = surveyWeek)
+        val running = getDataReadinessUseCase().copy(readiness = DataReadinessState.SYNCING)
+        coEvery { getDataReadinessUseCase.invoke() } returns running
+
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+
+        assertEquals(120_000L, testScheduler.currentTime)
+    }
 
     @Test
     fun loadLeavesTankFillEstimatesEmptyWhenNoVehicles() = runTest(dispatcher) {

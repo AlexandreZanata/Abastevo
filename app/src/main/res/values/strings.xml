@@ -469,6 +469,8 @@
     <string name="sync_failed">Sync failed</string>
     <string name="info_sync_up_to_date">Already up to date.</string>
     <string name="home_stale_verified">Checked %1$s — ANP hasn\'t published a newer week yet. Showing %2$s (latest available).</string>
+    <string name="home_newer_week_unreadable">We could not open the prices for the week of %1$s. These are from the week of %2$s, the latest we have.</string>
+    <string name="home_newer_week_only_stations">For the week of %1$s we only have the prices by station for now. The city average is from the week of %2$s.</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">Could not reach ANP. Check your connection and try again.</string>

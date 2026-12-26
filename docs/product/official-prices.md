@@ -214,6 +214,14 @@ weeks on the phone stay as they are.
   keeps the last stations and says so. An older week that the driver chose stays.
   The first week of a new installation has averages, because the first screen
   shows them.
+- **B-BR-APP-SURVEY-05.** The last good week stays on the screen with its dates,
+  and the dates are always the ones of the prices below them, also in the week
+  chip and on the map. When the averages of a newer week could not be downloaded
+  or used, or only its stations came, the home screen says in one sentence what
+  happened and which week is shown. It says nothing while the file is on its way
+  or when the driver went back to an older week. With the automatic update on, a
+  refused summary is asked for again at every start of the app and once a day; a
+  refused station file only when the driver updates by hand.
 
 The names, the limits and the reason codes are the ones of the server. Both apps
 prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`.

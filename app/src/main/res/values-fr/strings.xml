@@ -351,6 +351,8 @@
     <string name="sync_failed">Échec de la synchronisation</string>
     <string name="info_sync_up_to_date">Déjà à jour.</string>
     <string name="home_stale_verified">Vérifié %1$s — l\'ANP n\'a pas encore publié de semaine plus récente. Affichage %2$s (dernière disponible).</string>
+    <string name="home_newer_week_unreadable">Nous n\'avons pas pu ouvrir les prix de la semaine %1$s. Ceux-ci datent de la semaine %2$s, les derniers que nous avons.</string>
+    <string name="home_newer_week_only_stations">Pour la semaine %1$s, nous n\'avons pour l\'instant que les prix par station. La moyenne de la ville date de la semaine %2$s.</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">Impossible d\'accéder à l\'ANP. Vérifiez votre connexion et réessayez.</string>

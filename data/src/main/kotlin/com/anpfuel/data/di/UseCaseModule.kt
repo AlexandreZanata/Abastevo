@@ -60,6 +60,7 @@ import com.anpfuel.application.usecase.onboarding.OnboardingSelectWeekAndSyncUse
 import com.anpfuel.application.usecase.readiness.GetDataReadinessUseCase
 import com.anpfuel.application.usecase.price.GetMunicipalityPricesUseCase
 import com.anpfuel.application.usecase.price.GetPriceHistoryUseCase
+import com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase
 import com.anpfuel.application.usecase.price.GetStationPricesUseCase
 import com.anpfuel.application.usecase.settings.ApplyStationDetailRetentionUseCase
 import com.anpfuel.application.usecase.settings.ClearCacheUseCase
@@ -237,6 +238,18 @@ object UseCaseModule {
         priceTableRepository: PriceTableRepository,
         syncJobRepository: SyncJobRepository,
     ): GetDataReadinessUseCase = GetDataReadinessUseCase(
+        priceTableRepository = priceTableRepository,
+        syncJobRepository = syncJobRepository,
+    )
+
+    @Provides
+    @Singleton
+    fun provideGetShownSurveyWeekUseCase(
+        userPreferencesRepository: UserPreferencesRepository,
+        priceTableRepository: PriceTableRepository,
+        syncJobRepository: SyncJobRepository,
+    ): GetShownSurveyWeekUseCase = GetShownSurveyWeekUseCase(
+        userPreferencesRepository = userPreferencesRepository,
         priceTableRepository = priceTableRepository,
         syncJobRepository = syncJobRepository,
     )

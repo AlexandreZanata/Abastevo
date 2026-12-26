@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
+import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.maps.engine.FocusPinTracker
 import com.anpfuel.maps.engine.FocusedPriceLabel
@@ -136,7 +137,8 @@ fun MapScreen(
     onOpenCity: (() -> Unit)? = null,
     mapReady: Boolean = true,
     onMapReady: (Boolean) -> Unit = {},
-    periodContent: @Composable (() -> Unit) -> Unit = {},
+    /** The week chip, with the week that the map asks for. */
+    periodContent: @Composable (SurveyWeek?, () -> Unit) -> Unit = { _, _ -> },
     viewModel: MapScreenViewModel = hiltViewModel(),
     discovery: MapDiscoveryViewModel? = null,
     sheet: MapSheetViewModel? = null,
@@ -568,7 +570,9 @@ fun MapScreen(
                     onRetry = viewModel::retry,
                     onOpenDownloads = onOpenDownloads,
                     onOpenRoute = if (planner != null) { { destinationQuery = ""; showRoute = true } } else null,
-                    periodContent = { periodContent { viewModel.refreshAvailability() } },
+                    periodContent = {
+                        periodContent(RealSheetPriceSource.parseSurveyWeek(ui.selectedSurveyPeriod)) { viewModel.refreshAvailability() }
+                    },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
                 ui.regionSuggestion?.let { suggestion ->

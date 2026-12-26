@@ -39,4 +39,16 @@ object ActiveSurveyWeekRule {
         return importedSurveys.filter { it.hasStationData }.maxByOrNull { it.surveyWeek.endDate }?.surveyWeek
             ?: resolveDisplayWeek(activeSurveyWeek, importedSurveys)
     }
+
+    /**
+     * The week that the map asks the server for. A chosen week without any file on the phone gives way to the one of the
+     * averages: when a file cannot be used here, the server may not have the week either.
+     */
+    fun resolveMapWeek(
+        activeSurveyWeek: SurveyWeek?,
+        importedSurveys: List<PriceSurvey>,
+    ): SurveyWeek? =
+        activeSurveyWeek?.takeIf { week -> importedSurveys.any { it.surveyWeek == week } }
+            ?: resolveDisplayWeek(activeSurveyWeek, importedSurveys)
+            ?: activeSurveyWeek
 }

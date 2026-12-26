@@ -111,6 +111,10 @@ import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.application.error.AppError
+import com.anpfuel.app.ui.weekpicker.SurveyWeekNotice
+import com.anpfuel.app.ui.weekpicker.surveyWeekLabel
+import com.anpfuel.domain.rule.NewerSurveyWeek
 import java.util.Locale
 
 @Composable
@@ -299,6 +303,7 @@ internal fun HomeContent(
                 },
                 onLocationClick = { onNavigate(Routes.LOCATION) },
                 onWeekChanged = if (includeSurveyWeekChip && uiState.priceSource == HomePriceSource.ANP) onWeekChanged else null,
+                shownWeek = uiState.surveyWeek,
             )
         },
     ) { innerPadding ->
@@ -312,7 +317,9 @@ internal fun HomeContent(
         ) {
             // A verified STALE week stays quiet: the user already synced and
             // ANP has nothing newer; the transient notice explained it once.
-            if (uiState.priceSource == HomePriceSource.ANP && !uiState.isStaleVerified) {
+            val newerWeek = uiState.newerWeek.takeIf { uiState.priceSource == HomePriceSource.ANP && uiState.hasCachedData }
+            val staleSaidByNotice = newerWeek != null && uiState.readiness == DataReadinessState.STALE
+            if (uiState.priceSource == HomePriceSource.ANP && !uiState.isStaleVerified && !staleSaidByNotice) {
                 SyncStatusBanner(readiness = uiState.readiness)
             }
 
@@ -320,8 +327,13 @@ internal fun HomeContent(
                 OfflineBanner()
             }
 
+            if (newerWeek != null && uiState.surveyWeek != null) {
+                SurveyWeekNotice(newerWeekText(newerWeek, uiState.surveyWeek), Modifier.testTag("home_newer_week"))
+            }
+
             if (uiState.priceSource == HomePriceSource.ANP && !uiState.isRefreshing) {
-                uiState.syncError?.let { syncError ->
+                // The notice above already says that the file could not be read.
+                uiState.syncError?.takeUnless { it == AppError.SyncParseError && newerWeek != null }?.let { syncError ->
                     Text(
                         text = stringResource(AppErrorMapper.toStringRes(syncError)),
                         style = MaterialTheme.typography.bodySmall,
@@ -693,6 +705,17 @@ private fun VehicleCarousel(
         }
     }
 }
+
+/** Which week is on the screen, and what happened with the newer one (B-BR-APP-SURVEY-05). */
+@Composable
+private fun newerWeekText(newer: NewerSurveyWeek, shown: SurveyWeek): String = stringResource(
+    when (newer.reason) {
+        NewerSurveyWeek.Reason.UNREADABLE -> R.string.home_newer_week_unreadable
+        NewerSurveyWeek.Reason.ONLY_STATIONS -> R.string.home_newer_week_only_stations
+    },
+    surveyWeekLabel(newer.week),
+    surveyWeekLabel(shown),
+)
 
 @Composable
 private fun syncNoticeText(notice: HomeSyncNotice, uiState: HomeUiState): String = when (notice) {

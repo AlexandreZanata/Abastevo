@@ -16,6 +16,9 @@ interface PriceTableRepository {
 
     suspend fun findPriceTableByUrl(sourceUrl: String): PriceTable?
 
+    /** The files that were downloaded, also those that were refused afterwards. */
+    suspend fun getDownloadedPriceTables(): List<PriceTable>
+
     suspend fun savePriceSurvey(priceSurvey: PriceSurvey)
 
     suspend fun saveDiscoveredPriceTable(priceTable: PriceTable)

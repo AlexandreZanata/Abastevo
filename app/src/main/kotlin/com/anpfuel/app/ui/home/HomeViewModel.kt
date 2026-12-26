@@ -14,7 +14,9 @@ import com.anpfuel.application.usecase.network.ObserveNetworkConnectivityUseCase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
 import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.application.usecase.price.GetMunicipalityPricesUseCase
+import com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase
 import com.anpfuel.application.usecase.readiness.GetDataReadinessUseCase
+import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
 import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
 import com.anpfuel.application.usecase.vehicle.GetTankFillCostEstimatesUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
@@ -25,13 +27,16 @@ import com.anpfuel.data.local.preferences.ManualSyncVerificationStore
 import com.anpfuel.app.mapper.TankFillCostUiMapper
 import com.anpfuel.app.ui.model.AveragePriceUiModel
 import com.anpfuel.app.ui.model.TankFillCostEstimateUiModel
+import com.anpfuel.domain.event.PriceTableImported
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.rule.DriverEngagementRule
+import com.anpfuel.domain.rule.NewerSurveyWeek
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
+import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
@@ -62,6 +67,8 @@ data class HomeUiState(
     val municipality: String? = null,
     val state: BrazilianState? = null,
     val surveyWeek: SurveyWeek? = null,
+    /** B-BR-APP-SURVEY-05: a week after [surveyWeek] whose averages are not on the phone. */
+    val newerWeek: NewerSurveyWeek? = null,
     val prices: List<AveragePriceUiModel> = emptyList(),
     /** B-BR-HOME-SAVINGS-01: null whenever the week's sample cannot support it. */
     val savings: HomeSavingsUiModel? = null,
@@ -137,6 +144,7 @@ class HomeViewModel @Inject constructor(
     private val premiumOfferSource: HomePremiumOffer? = null,
     private val updateNoticeSource: HomeUpdateNotice? = null,
     private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
+    private val shownWeek: GetShownSurveyWeekUseCase? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -410,6 +418,9 @@ class HomeViewModel @Inject constructor(
                 val readinessResult = getDataReadinessUseCase()
                 val preferred = selectLocationUseCase.getPreferredLocation()
                 val vehicles = listVehiclesUseCase()
+                val syncing = readinessResult.readiness == DataReadinessState.SYNCING
+                // The last answer stays while a sync runs: only its end says whether the file can be used.
+                val newerWeek = if (syncing) _uiState.value.newerWeek else shownWeek?.invoke()?.newer
                 if(ticket!=loadGeneration) return@launch
                 val newest = readinessResult.latestSurveyWeek
                 if (checkedAtMillis != null && newest != null) {
@@ -423,7 +434,7 @@ class HomeViewModel @Inject constructor(
                 if (preferred == null || !readinessResult.hasCachedData) {
                     homeVehiclePresenceStore.setHasVehicle(vehicles.isNotEmpty())
                     val displayed = readinessResult.latestSurveyWeek
-                    val verification = resolveVerification(displayed, readinessResult.latestSurveyWeek)
+                    val verification = resolveVerification(displayed, readinessResult.latestSurveyWeek, newerWeek)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -433,6 +444,7 @@ class HomeViewModel @Inject constructor(
                             municipality = preferred?.municipality,
                             state = preferred?.state,
                             surveyWeek = displayed,
+                            newerWeek = newerWeek,
                             prices = emptyList(),
                             savings = null,
                             tankFillCostEstimates = emptyList(),
@@ -473,6 +485,7 @@ class HomeViewModel @Inject constructor(
                 val verification = resolveVerification(
                     pricesResult.surveyWeek,
                     readinessResult.latestSurveyWeek,
+                    newerWeek,
                 )
                 _uiState.update {
                     it.copy(
@@ -483,6 +496,7 @@ class HomeViewModel @Inject constructor(
                         municipality = pricesResult.municipality,
                         state = pricesResult.state,
                         surveyWeek = pricesResult.surveyWeek,
+                        newerWeek = newerWeek,
                         prices = uiPrices,
                         savings = HomeSavingsUiMapper.toUiModel(pricesResult.prices, pricesResult.surveyWeek, locale),
                         tankFillCostEstimates = uiTankFillEstimates.routedTo(storedPins),
@@ -501,6 +515,7 @@ class HomeViewModel @Inject constructor(
                 if (ticket == loadGeneration && foundPins.isNotEmpty()) {
                     _uiState.update { it.copy(tankFillCostEstimates = it.tankFillCostEstimates.routedTo(foundPins)) }
                 }
+                loadAfterRunningSync(syncing, locale)
             }.onFailure { error ->
                 if(error is kotlinx.coroutines.CancellationException) throw error
                 if(ticket!=loadGeneration) return@launch
@@ -515,6 +530,22 @@ class HomeViewModel @Inject constructor(
                 hasPresentedContent = true
             }
         }
+    }
+
+    private var syncChecks = 0
+
+    /**
+     * The sync of the app start runs behind this screen. Its week, or the notice that it could not be used, shows as
+     * soon as it ends. A sync that a closed app left open is not waited for.
+     */
+    private suspend fun loadAfterRunningSync(syncing: Boolean, locale: Locale) {
+        if (!syncing || syncChecks == MAX_SYNC_CHECKS) {
+            syncChecks = 0
+            return
+        }
+        syncChecks++
+        kotlinx.coroutines.delay(SYNC_CHECK_MILLIS)
+        load(locale)
     }
 
     fun onPriceSortChanged(order: HomePriceSortOrder) {
@@ -636,12 +667,14 @@ class HomeViewModel @Inject constructor(
                     // even when ANP itself has not published a fresher week yet.
                     SyncJobOutcome.NO_NEW_DATA -> {
                         checkedAtMillis = nowMillis()
-                        notice = HomeSyncNotice.VERIFIED_NO_NEW_WEEK
+                        // A newer week whose averages are missing has its own notice on the screen.
+                        notice = HomeSyncNotice.VERIFIED_NO_NEW_WEEK.takeIf { _uiState.value.newerWeek == null }
                     }
                     SyncJobOutcome.SUCCESS, SyncJobOutcome.PARTIAL -> {
                         manualSyncVerificationStore.clear()
                         checkedAtMillis = nowMillis()
-                        notice = HomeSyncNotice.UPDATED
+                        syncError = sync.error.takeUnless { sync.broughtAverages }
+                        notice = HomeSyncNotice.UPDATED.takeIf { syncError == null }
                     }
                     SyncJobOutcome.FAILED -> syncError = sync.error ?: AppError.SyncNetworkError
                 }
@@ -728,7 +761,9 @@ class HomeViewModel @Inject constructor(
     private fun resolveVerification(
         displayed: SurveyWeek?,
         latest: SurveyWeek?,
+        newer: NewerSurveyWeek?,
     ): Triple<Long?, SurveyWeek?, SyncJobOutcome?> {
+        if (newer != null) return Triple(null, null, null)
         val stored = manualSyncVerificationStore.get() ?: return Triple(null, null, null)
         if (displayed == null || latest == null) return Triple(null, null, null)
         if (stored.weekStartIso != displayed.startDate.toString() ||
@@ -746,6 +781,10 @@ class HomeViewModel @Inject constructor(
         return Triple(stored.verifiedAtMillis, displayed, SyncJobOutcome.NO_NEW_DATA)
     }
 
+    /** The prices of this screen; the stations of the same week may have come alone. */
+    private val SyncPriceTablesResult.broughtAverages: Boolean
+        get() = events.any { it is PriceTableImported && it.payload.tableType == PriceTableType.WEEKLY_SUMMARY }
+
     /** B-BR-MAP-ROUTE-04: stations without a known position stay out and keep their address. */
     private suspend fun stationPins(
         cnpjs: List<String>,
@@ -761,4 +800,9 @@ class HomeViewModel @Inject constructor(
                 estimate.copy(stationNavigationQuery = com.anpfuel.app.ui.map.MapRouteTarget.pointQuery(it))
             } ?: estimate
         }
+
+    private companion object {
+        const val SYNC_CHECK_MILLIS = 2_000L
+        const val MAX_SYNC_CHECKS = 60
+    }
 }

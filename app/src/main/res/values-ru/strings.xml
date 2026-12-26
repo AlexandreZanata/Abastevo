@@ -351,6 +351,8 @@
     <string name="sync_failed">Синхронизация не удалась</string>
     <string name="info_sync_up_to_date">Уже актуально.</string>
     <string name="home_stale_verified">Проверено %1$s — ANP пока не опубликовал новую неделю. Показана %2$s (последняя доступная).</string>
+    <string name="home_newer_week_unreadable">Не удалось открыть цены за неделю %1$s. Показаны цены за неделю %2$s — последние, что у нас есть.</string>
+    <string name="home_newer_week_only_stations">За неделю %1$s пока есть только цены по АЗС. Средняя цена по городу — за неделю %2$s.</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">Не удалось связаться с ANP. Проверьте подключение и повторите попытку.</string>

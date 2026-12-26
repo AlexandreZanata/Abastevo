@@ -35,7 +35,7 @@ fun SurveyWeekChipAction(
     onWeekChanged: () -> Unit,
     modifier: Modifier = Modifier,
     hasTrailingAction: Boolean = false,
-    /** The week of what the screen shows, when it is not the week of the averages. */
+    /** The week that the screen shows; without it, the one of the averages. A new one reads the chip again. */
     shownWeek: SurveyWeek? = null,
     activeSurveyWeekViewModel: ActiveSurveyWeekViewModel = hiltViewModel(),
     trigger: @Composable (
@@ -60,7 +60,7 @@ fun SurveyWeekChipAction(
     val uiState by activeSurveyWeekViewModel.uiState.collectAsStateWithLifecycle()
     var sheetVisible by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(shownWeek) {
         activeSurveyWeekViewModel.load()
     }
 
