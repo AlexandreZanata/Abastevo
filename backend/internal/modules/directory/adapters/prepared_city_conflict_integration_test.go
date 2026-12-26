@@ -137,6 +137,20 @@ func TestACorrectedCityIsKeptAndTheRestIsPublished(t *testing.T) {
 		t.Fatalf("repeated: %+v %v", report, err)
 	}
 
+	// Neither does an operator who publishes the latest facts of every station again.
+	for i, want := range []string{"STREET OF STATION 0", "STREET OF CHANGED 1"} {
+		var id string
+		if err := pool.QueryRow(ctx, "SELECT station_id::text FROM directory_identifiers WHERE normalized_value=$1", syntheticCNPJ(i)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if err := canon.ProjectLatestSourceFacts(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, name, street := station(i); street != want {
+			t.Errorf("station %d got the facts of another city: %s, %s", i, name, street)
+		}
+	}
+
 	// More than 1% is no longer a few corrections. Nothing of the edition enters.
 	correct(1, 11, "3509502")
 	third := load("33333333-5555-4333-8444-555555555555", first)
