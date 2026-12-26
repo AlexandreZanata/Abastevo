@@ -263,7 +263,9 @@ Nothing by hand. The migration job adds the privileges of its release to
 longer needs stays until the complete script runs again. To converge it, follow
 steps 0, 1 and 3 under the agent lock whenever `git diff <SHA> <new SHA> --
 infra/db/runtime-role.sql` removes a grant, then repeat the `permission denied`
-check. The password and the secret do not change.
+check. Do it only when no server runs the earlier release any more; going back to it
+then needs [its privileges again](rollback.md#by-hand). The password and the secret
+do not change.
 
 ## Unattended company work (off by default)
 

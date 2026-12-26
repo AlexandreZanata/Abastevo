@@ -50,7 +50,8 @@ Any failure after the image update runs `rollout undo` and restores the
 previous landing; earlier failures leave the cluster untouched. Failed applies
 write a failure receipt, and `current.json` changes only on success.
 Migrations are never rolled back; the additive window keeps the previous image
-valid. A cluster call or Job that fails leaves its last three lines in the
+valid. Going back after an accepted release is done
+[by hand, and only until a date](../../../docs/operations/rollback.md). A cluster call or Job that fails leaves its last three lines in the
 journal, with credentials in addresses cut.
 
 Every apply run, also one without a new release, first removes old dumps: the

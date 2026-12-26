@@ -82,7 +82,8 @@ The rules start on the date in `accountRetentionSince`
 ([`account_retention.go`](../../backend/cmd/worker/account_retention.go)), which
 must be later than the release that brings them. An erasure completed before it is
 left as it is: cleaning it needs the owner's confirmation. Expired sessions leave
-from that date on.
+from that date on, and with them the way back to
+[an earlier release](../operations/rollback.md#until-when).
 
 ## Powered-off devices (frozen limitation, M05)
 

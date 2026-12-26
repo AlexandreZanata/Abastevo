@@ -47,6 +47,7 @@
 |-------|---------|
 | Backups | [backup.md](backup.md) |
 | Restore and recovery | [recovery.md](recovery.md) |
+| Going back one release, and until when | [rollback.md](rollback.md) |
 | Monitoring, host check and outside check | [monitoring.md](monitoring.md) |
 | Cloudflare: DNS, cache rules, TLS settings as adopted | [cloudflare.md](cloudflare.md) |
 | Edge cache | [edge-cache.md](edge-cache.md) |
