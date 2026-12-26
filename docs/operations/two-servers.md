@@ -16,7 +16,7 @@ pair: [agent README](../../infra/deploy/agent/README.md#two-servers).
 | Database | reads and writes | live copy, read only, some milliseconds behind |
 | API | everything | anonymous reads of `backend/cmd/api/testdata/split_reads.json` |
 | Worker, CronJobs, registry timers | run | wait; they start with the promotion |
-| Photo storage | runs | stopped; its files are copied every two minutes, except [help report attachments](backup.md#help-report-attachments) |
+| Photo storage | runs | stopped; its files are copied every two minutes, except [help report attachments](backup.md#help-report-attachments). In an [external storage](photo-storage.md), if ever switched on, both use the same files and this copy is empty |
 | Pages | served here | the landing, only when the primary's web tier is down; generated pages never |
 | Release agent | newest signed release, backup, migrations | the release that the primary runs, after the copy has its migrations |
 

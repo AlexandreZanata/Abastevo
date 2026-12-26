@@ -46,6 +46,7 @@
 | Topic | Runbook |
 |-------|---------|
 | Backups | [backup.md](backup.md) |
+| Photo storage: move it to an external service and back (off) | [photo-storage.md](photo-storage.md) |
 | Restore and recovery | [recovery.md](recovery.md) |
 | Going back one release, and until when | [rollback.md](rollback.md) |
 | Monitoring, host check and outside check | [monitoring.md](monitoring.md) |

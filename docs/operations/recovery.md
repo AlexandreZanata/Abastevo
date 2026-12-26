@@ -51,6 +51,8 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
    must explain this accurately (SECURITY_PRIVACY).
 5. Run retention expiry (P07-T05 sweeper) so transient rows older than
    their caps do not survive through the backup.
+   With an external storage in use, also remove the
+   [files that the restored database does not know](backup.md#photos-in-an-external-storage).
 6. Rebuild projections that depend on unlinked rows (community
    consensus jobs drain through the worker; verify current-price
    reads before opening traffic).
@@ -67,7 +69,7 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
 | Public edge | [`infra/caddy/host`](edge-cache.md#host-edge); certificates and other sites are not in Git |
 | Namespace objects | [`infra/k8s/staging`](../../infra/k8s/staging/README.md), rendered with the release manifest as `STAGING_RELEASE_STATE`; Secrets and the ConfigMaps `abastevo-regions` and `abastevo-backup-key` ([key](backup.md#install-the-key)) are not in Git |
 | Agent, host check and timers | [`infra/deploy/agent`](../../infra/deploy/agent/README.md#install-and-rbac) and [`infra/deploy/registry`](../../infra/deploy/registry/README.md) |
-| Database and private media | [backup.md](backup.md#restore-a-copy), opened by the owner |
+| Database and private media | [backup.md](backup.md#restore-a-copy), opened by the owner. With an [external storage](photo-storage.md) in use, the media are there and the new host needs only the Secret `abastevo-object-storage` |
 
 ## Guarantees and limits
 

@@ -11,7 +11,8 @@ only patches images and switches the landing release
 | File | Object |
 |------|--------|
 | `api-deployment.yaml` | Deployment `abastevo-temp-api`: `api` and `worker` containers, rolled out together. |
-| `storage-deployment.yaml`, `storage-service.yaml`, `storage-configmap.yaml`, `storage-networkpolicy.yaml` | Singleton private S3 storage `abastevo-temp-storage` (`Recreate`, ClusterIP only, start script). Only the API pod may connect. |
+| `storage-deployment.yaml`, `storage-service.yaml`, `storage-configmap.yaml`, `storage-networkpolicy.yaml` | Singleton private S3 storage `abastevo-temp-storage` (`Recreate`, ClusterIP only, start script). Only the API pod and the copy Job below may connect. |
+| `jobs/storage-copy-job.yaml` | Job `abastevo-storage-copy`, created by hand to check an external storage or copy the files to it. As it is, it only compares. Not part of the desired state, so it is outside of `*.yaml`. |
 | `web-deployment.yaml`, `web-caddy-configmap.yaml` | Web Caddy serving the landing, portal, `/admin/` and `/empresas/`; the ConfigMap mirrors `infra/caddy/staging-web.Caddyfile`. |
 | `db-statefulset.yaml` | StatefulSet `abastevo-temp-db` on the pre-existing PVC `abastevo-temp-postgres-data` (not templated). |
 | `db-networkpolicy.yaml` | NetworkPolicy `abastevo-temp-db`: port 5432 answers only the API pod, the three CronJobs, guarded manual registry runs (`app=abastevo-rst-hardening`) and the Jobs of the deploy agent, found by the labels they already have. Any other manual pod that reads the database, such as the map overlay builder, needs one of these labels. **Not applied:** measured on 2026-12-22, a cluster with any rule refuses the first 0.4 to 1.5 s of a new pod, and 20 of 20 pods that connected once failed. First make the Jobs wait for the database. |
@@ -112,6 +113,11 @@ the files, so they appear as live only.
   ledger in the host directory `MONITORING_STATE_PATH`. The deploy agent does
   not patch its image: `MONITORING_IMAGE` stays pinned to a released API image
   digest until an operator re-pins it.
+- The optional Secret `abastevo-object-storage` moves the private files to an
+  external service ([bucket](../../object-storage/README.md)); without it they are in
+  the own storage. It has the five `ANPFUEL_STORAGE_*` keys, equal on both servers.
+  Creating it before the files are copied hides them, so everything that comes
+  before uses another Secret, `abastevo-object-storage-candidate`.
 - Private storage is a single writer: stop the old writer before starting a
   new one; never run two at once. Revisions of `abastevo-temp-api` up to 91
   (before 2026-12-22) carry their own storage container on the same directory:

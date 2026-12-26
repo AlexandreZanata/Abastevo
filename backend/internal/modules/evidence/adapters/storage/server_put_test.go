@@ -176,6 +176,76 @@ func (c *staleConn) Write(p []byte) (int, error) {
 	return c.Conn.Write(p)
 }
 
+const pooledConnections = 3
+
+// stalePool returns a client whose pooled connections were all closed by the
+// provider, and the number of connections it has opened. The handler receives
+// every request but the ones that filled the pool.
+func stalePool(t *testing.T, handler http.HandlerFunc) (string, *http.Client, func() int) {
+	t.Helper()
+	var mu sync.Mutex
+	arrived := make(chan struct{}, pooledConnections)
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/warm" {
+			// Hold every request so each one needs its own connection.
+			arrived <- struct{}{}
+			<-release
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		handler(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	var conns []*staleConn
+	dialer := &net.Dialer{}
+	transport := &http.Transport{MaxIdleConnsPerHost: pooledConnections, DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dialer.DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		tracked := &staleConn{Conn: conn}
+		mu.Lock()
+		conns = append(conns, tracked)
+		mu.Unlock()
+		return tracked, nil
+	}}
+	t.Cleanup(transport.CloseIdleConnections)
+	client := &http.Client{Transport: transport}
+
+	var warm sync.WaitGroup
+	for range pooledConnections {
+		warm.Add(1)
+		go func() {
+			defer warm.Done()
+			response, err := client.Get(server.URL + "/warm")
+			if err != nil {
+				t.Error("warm-up request failed")
+				return
+			}
+			_, _ = io.Copy(io.Discard, response.Body)
+			_ = response.Body.Close()
+		}()
+	}
+	for range pooledConnections {
+		<-arrived
+	}
+	close(release)
+	warm.Wait()
+
+	// Every pooled connection is idle now, and every one of them is stale.
+	mu.Lock()
+	defer mu.Unlock()
+	if len(conns) != pooledConnections {
+		t.Fatalf("warm-up pooled %d connections, want %d", len(conns), pooledConnections)
+	}
+	for _, conn := range conns {
+		conn.stale.Store(true)
+	}
+	return server.URL, client, func() int { mu.Lock(); defer mu.Unlock(); return len(conns) }
+}
+
 // A provider closes its idle keep-alive connections by age, so several pooled
 // connections go stale together. One replay is not enough when the replay
 // draws the next stale connection: eight concurrent conditional writes failed
@@ -183,19 +253,9 @@ func (c *staleConn) Write(p []byte) (int, error) {
 // reach a fresh connection however many stale ones are pooled, and the marker
 // that lets the transport replay it must never be sent to the provider.
 func TestPutIfAbsentSurvivesEveryStalePooledConnection(t *testing.T) {
-	const pooled = 3
 	var mu sync.Mutex
 	stored := map[string]string{}
-	arrived := make(chan struct{}, pooled)
-	release := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			// Warm-up: hold every request so each one needs its own connection.
-			arrived <- struct{}{}
-			<-release
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
+	url, client, opened := stalePool(t, func(w http.ResponseWriter, r *http.Request) {
 		if _, sent := r.Header["Idempotency-Key"]; sent {
 			t.Error("the replay marker reached the provider")
 		}
@@ -211,63 +271,53 @@ func TestPutIfAbsentSurvivesEveryStalePooledConnection(t *testing.T) {
 		}
 		stored[r.URL.Path] = string(raw)
 		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-
-	var conns []*staleConn
-	dialer := &net.Dialer{}
-	transport := &http.Transport{MaxIdleConnsPerHost: pooled, DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-		conn, err := dialer.DialContext(ctx, network, addr)
-		if err != nil {
-			return nil, err
-		}
-		tracked := &staleConn{Conn: conn}
-		mu.Lock()
-		conns = append(conns, tracked)
-		mu.Unlock()
-		return tracked, nil
-	}}
-	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport}
-
-	var warm sync.WaitGroup
-	for range pooled {
-		warm.Add(1)
-		go func() {
-			defer warm.Done()
-			response, err := client.Get(server.URL + "/warm")
-			if err != nil {
-				t.Error("warm-up request failed")
-				return
-			}
-			_, _ = io.Copy(io.Discard, response.Body)
-			_ = response.Body.Close()
-		}()
-	}
-	for range pooled {
-		<-arrived
-	}
-	close(release)
-	warm.Wait()
-
-	// Every pooled connection is idle now, and every one of them is stale.
-	mu.Lock()
-	if len(conns) != pooled {
-		mu.Unlock()
-		t.Fatalf("warm-up pooled %d connections, want %d", len(conns), pooled)
-	}
-	for _, conn := range conns {
-		conn.stale.Store(true)
-	}
-	mu.Unlock()
-
-	created, err := PutIfAbsent(context.Background(), client, server.URL+"/object", "image/jpeg", []byte("synthetic"))
+	})
+	created, err := PutIfAbsent(context.Background(), client, url+"/object", "image/jpeg", []byte("synthetic"))
 	mu.Lock()
 	defer mu.Unlock()
 	if err != nil || !created || stored["/object"] != "synthetic" {
 		t.Fatalf("conditional create lost to stale pooled connections: created=%v err=%v stored=%q", created, err, stored["/object"])
 	}
-	if len(conns) != pooled+1 {
-		t.Fatalf("the create used %d connections, want the %d stale ones and one fresh", len(conns), pooled)
+	if opened() != pooledConnections+1 {
+		t.Fatalf("the create used %d connections, want the %d stale ones and one fresh", opened(), pooledConnections)
+	}
+}
+
+// The plain write and the deletion are safe to repeat too, and a remote
+// service closes idle connections more often than the own storage.
+func TestPutAndDeleteSurviveEveryStalePooledConnection(t *testing.T) {
+	ctx := context.Background()
+	for method, send := range map[string]func(context.Context, *http.Client, string) error{
+		http.MethodPut: func(ctx context.Context, c *http.Client, url string) error {
+			return Put(ctx, c, url, "image/jpeg", []byte("synthetic"))
+		},
+		http.MethodDelete: Delete,
+	} {
+		var received atomic.Int32
+		url, client, opened := stalePool(t, func(w http.ResponseWriter, r *http.Request) {
+			raw, _ := io.ReadAll(r.Body)
+			if _, sent := r.Header["Idempotency-Key"]; sent || r.Method != method || r.Header.Get("If-None-Match") != "" ||
+				(method == http.MethodPut) != (string(raw) == "synthetic") {
+				t.Errorf("%s arrived as %s %q %v", method, r.Method, raw, r.Header)
+			}
+			received.Add(1)
+		})
+		if err := send(ctx, client, url+"/object"); err != nil || received.Load() != 1 || opened() != pooledConnections+1 {
+			t.Errorf("%s lost to stale pooled connections: %v, received %d times on %d connections", method, err, received.Load(), opened())
+		}
+		// A lost answer is asked for again once; a dead service is not asked for ever.
+		lost := &flakyTransport{next: client.Transport, fail: func(n int) (bool, bool) { return false, n == 1 }}
+		if err := send(ctx, &http.Client{Transport: lost}, url+"/object"); err != nil || lost.attempts != 2 {
+			t.Errorf("%s after a lost answer: %v, %d attempts", method, err, lost.attempts)
+		}
+		down := &flakyTransport{next: client.Transport, fail: func(int) (bool, bool) { return true, false }}
+		if err := send(ctx, &http.Client{Transport: down}, url+"/object"); err == nil || down.attempts != 2 || strings.Contains(err.Error(), url) {
+			t.Errorf("%s to a dead service: %v, %d attempts", method, err, down.attempts)
+		}
+		abandoned, cancel := context.WithCancel(ctx)
+		late := &flakyTransport{next: client.Transport, fail: func(int) (bool, bool) { cancel(); return true, false }}
+		if err := send(abandoned, &http.Client{Transport: late}, url+"/object"); err == nil || late.attempts != 1 {
+			t.Errorf("%s after its caller gave up: %v, %d attempts", method, err, late.attempts)
+		}
 	}
 }

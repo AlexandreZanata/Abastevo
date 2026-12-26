@@ -23,6 +23,13 @@
                 "app": "abastevo-temp-api"
               }
             }
+          },
+          {
+            "podSelector": {
+              "matchLabels": {
+                "app": "abastevo-storage-copy"
+              }
+            }
           }
         ],
         "ports": [

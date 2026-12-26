@@ -236,6 +236,28 @@ them: the daily tar and the [follower](two-servers.md) leave out the storage
 prefixes `helpdesk/` and `helpdesk-q/`. After a restore or a change of the
 primary, a report keeps its text and its attachments answer "not found".
 
+### Photos in an external storage
+
+The copies take the files from the disk of the primary. If the files are ever
+[moved to an external service](photo-storage.md), no copy has the driver photos any
+more: the service protects against a broken disk, not against a deletion by mistake
+or a lost account. After a restore the photos are where they were, and one that was
+deleted since the backup answers "unavailable" until the person sends another.
+
+A photo or an attachment that arrived after the backup stays in the service without a
+row in the restored database, so nothing deletes it: neither its person nor the end of
+the account. No rule of the bucket erases it either. Before the traffic returns, list
+`driver-photos/` and `helpdesk/` at the service, compare with the names that the
+database knows, and remove the files that it does not have:
+
+```sql
+SELECT 'driver-photos/' || id || '.jpg' FROM community_driver_photos
+UNION ALL SELECT final_key FROM helpdesk_files WHERE final_key IS NOT NULL
+UNION ALL SELECT thumbnail_key FROM helpdesk_files WHERE thumbnail_key IS NOT NULL
+UNION ALL SELECT object_key FROM helpdesk_purge
+ORDER BY 1;
+```
+
 ### Before turning help reports on
 
 A release changes images, not manifests or scripts. The help reports ship off:

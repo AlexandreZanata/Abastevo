@@ -122,6 +122,26 @@
                 "value": "http://abastevo-temp-storage:9000"
               },
               {
+                "name": "ANPFUEL_STORAGE_ENDPOINT",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_ENDPOINT", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_BUCKET",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_BUCKET", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_REGION",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_REGION", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_ACCESS_KEY_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_ACCESS_KEY_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_SECRET_ACCESS_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_SECRET_ACCESS_KEY", "optional": true } }
+              },
+              {
                 "name": "ANPFUEL_MAIL_MODE",
                 "value": "smtp"
               },
@@ -645,6 +665,26 @@
               {
                 "name": "ANPFUEL_R2_INTERNAL_ENDPOINT",
                 "value": "http://abastevo-temp-storage:9000"
+              },
+              {
+                "name": "ANPFUEL_STORAGE_ENDPOINT",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_ENDPOINT", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_BUCKET",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_BUCKET", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_REGION",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_REGION", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_ACCESS_KEY_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_ACCESS_KEY_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_SECRET_ACCESS_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage", "key": "ANPFUEL_STORAGE_SECRET_ACCESS_KEY", "optional": true } }
               },
               {
                 "name": "ANPFUEL_DEFENSE_MODE",

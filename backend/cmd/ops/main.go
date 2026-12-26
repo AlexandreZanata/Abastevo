@@ -74,6 +74,8 @@ func run(args []string, getenv func(string) string) error {
 		return runEnterprise(args[1:], getenv, os.Stdout)
 	case "defense":
 		return runDefense(context.Background(), args[1:], local.Path(), os.Stdout)
+	case "storage":
+		return runStorage(context.Background(), args[1:], getenv, os.Stdout)
 	case "-h", "-help", "--help", "help":
 		return errors.New(usage)
 	default:
@@ -124,6 +126,8 @@ const usage = `usage:
   ops api grant-pilot --workspace <uuid> --plan <plan> --until <RFC3339> [--operator <id>]
   ops api suspend|restore --workspace <uuid> [--operator <id>]
   ops defense stop|status|clients  (in the container of the API; needs no database)
+  ops storage check  (the external storage of ANPFUEL_STORAGE_*; needs no database)
+  ops storage copy [--reverse] [--dry-run] [--keys]  (from ANPFUEL_R2_* to ANPFUEL_STORAGE_*, deletes nothing)
   ops enterprise pending
   ops enterprise capability show --org <uuid> --capability organizations [--operator <uuid>]
   ops enterprise capability set --org <uuid> --capability organizations --enabled|--disabled
