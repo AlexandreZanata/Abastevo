@@ -84,8 +84,9 @@ def viewports(page, name):
         for width in (360, 768, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
-            # The black column goes on below the menu, and only where the menu stays in view.
-            assert (page.evaluate("getComputedStyle(document.body).backgroundImage") != "none") == (width > 960), (name, width)
+            # The black column goes on below the menu, and only where the menu stays in view: sign-in has no menu.
+            column = width > 960 and not page.locator("#view-login").is_visible()
+            assert (page.evaluate("getComputedStyle(document.body).backgroundImage") != "none") == column, (name, width)
             if SCREENSHOTS:
                 page.screenshot(path=SCREENSHOTS / f"backoffice-{name}-{width}-{scheme}.png", full_page=True)
     page.emulate_media(color_scheme="light")
@@ -141,8 +142,29 @@ def exercise(origin, dsn, key):
         owner.get_by_role("button", name="Criar convite").click()
         expect(owner.locator("#team-invited")).to_be_visible()
         invitation = owner.locator("#team-invitation").input_value()
+        expect(owner.locator("#team-invited p")).to_be_in_viewport(ratio=1)
         expect(owner.locator("#team-members")).to_contain_text("Convite enviado")
         viewports(owner, "team")
+        # Every answer is on screen in both tabs, and a form opens in view also on a phone.
+        tab(owner, "Cargos")
+        owner.set_viewport_size({"width": 360, "height": 740})
+        owner.locator("#team-roles li", has_text="Análise de postos").get_by_role("button", name="Editar").click()
+        expect(owner.locator("#team-editor-title")).to_be_in_viewport()
+        owner.locator("#team-reason").fill("Conferência do cargo da equipe")
+        owner.get_by_role("button", name="Salvar cargo").click()
+        expect(owner.locator("#team-status")).to_have_text("Cargo salvo.")
+        expect(owner.locator("#team-status")).to_be_in_viewport()
+        owner.locator("#team-roles li", has_text="Análise de postos").get_by_role("button", name="Editar").click()
+        owner.locator("#team-name").fill("Outro nome")
+        owner.locator("#team-reason").fill("Conferência do cargo da equipe")
+        owner.route("**/v1/admin/team/roles/*/edit", lambda route: route.fulfill(status=503, content_type="application/json", body='{"error":{"code":"admin.unavailable","message":"x"}}'))
+        owner.get_by_role("button", name="Salvar cargo").click()
+        expect(owner.locator("#team-form-error")).to_contain_text("Serviço indisponível")
+        expect(owner.locator("#team-form-error")).to_be_in_viewport()
+        owner.unroute("**/v1/admin/team/roles/*/edit")
+        owner.get_by_role("button", name="Cancelar").click()
+        owner.set_viewport_size({"width": 1440, "height": 1000})
+        tab(owner, "Pessoas")
         print("PASS: the owner creates a role and invites an employee")
 
         ana.goto(admin + "/admin/login/")
@@ -200,6 +222,34 @@ def exercise(origin, dsn, key):
         expect(owner.locator("#audit-list")).to_contain_text("Ana Revisora")
         viewports(owner, "audit")
         print("PASS: a suspension ends the access on the next click and the audit names the person")
+
+        owner.locator("#main-nav summary", has_text="Números").click()
+        menu(owner, "Fontes de dados")
+        expect(owner.locator("#sources-rows")).to_contain_text("Preços semanais da ANP")
+        viewports(owner, "sources")
+        owner.set_viewport_size({"width": 360, "height": 900})
+        names = owner.locator("#sources-rows th").evaluate_all("cells => cells.map(cell => cell.clientWidth)")
+        assert len(names) > 10 and min(names) >= 140, names  # A name reads as words also on a phone.
+        assert owner.locator("#view-sources thead").evaluate("head => head.offsetHeight") < 90, "a heading breaks inside its words"
+        print("PASS: the owner reads the state of every data source, also on a phone")
+
+        # What the search opens stays below the black bar, which has two lines here.
+        # Where the page rests: on its way a smooth scroll passes good places.
+        rest = """async title => {
+          for (let still = 0, last = -1; still < 20; still = scrollY === last ? still + 1 : 0) { last = scrollY; await new Promise(requestAnimationFrame); }
+          const box = title.getBoundingClientRect();
+          return [document.querySelector('.portal-bar').getBoundingClientRect().bottom, box.top, box.bottom, innerHeight];
+        }"""
+        for words, title in (("Últimas ações", "Últimas ações"), ("Conceder benefício", "Contas")):
+            owner.keyboard.press("/")
+            owner.locator("#portal-query").fill(words)
+            owner.keyboard.press("Enter")
+            heading = owner.locator("main :is(h1, h2, h3):visible", has_text=re.compile("^" + title + "$")).first
+            expect(heading).to_be_focused()
+            edges = heading.evaluate(rest)
+            assert edges == sorted(edges), (words, edges)
+        expect(owner.locator(".portal-note")).to_contain_text("aparece aqui depois que você abre um registro")
+        print("PASS: on a phone the search brings a title into view and says when a record must be opened first")
         assert not errors, errors
         browser.close()
 
@@ -909,6 +959,9 @@ def defence(origin, dsn, key):
         viewports(owner, "defense-incident")
         owner.get_by_role("button", name="Alarme falso").click()
         expect(status).to_have_text("Resposta guardada.")
+        tab(owner, "Agora")
+        owner.locator("#defense-open").get_by_role("button", name="Enxurrada de consultas de uma conexão").click()
+        expect(owner.locator("#defense-case")).to_be_visible()  # The one already open opens again.
         assert read("198.18.200.2") != 429
         print("PASS: off counts nothing; observing names a flood and slows nobody")
 

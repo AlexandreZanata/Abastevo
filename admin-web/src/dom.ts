@@ -12,6 +12,14 @@ export function clear(parent: HTMLElement): void {
   while (parent.firstChild !== null) parent.removeChild(parent.firstChild);
 }
 
+// Shows a part that a person asked for. The frame opens the tab of a part when
+// its `hidden` changes, so one that is already open is hidden first.
+export function openPart(id: string): void {
+  const part = node(id);
+  part.hidden = true;
+  part.hidden = false;
+}
+
 export function setAlert(id: string, message: string): void {
   node(id).textContent = message;
 }
@@ -82,20 +90,20 @@ export class Commands {
   constructor(private readonly statusId: string, private readonly errorId: string) {}
 
   // The answer is false when an earlier command is still on its way: nothing was
-  // sent.
-  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>): Promise<boolean> {
+  // sent. A form may name its own place for a failure, asked when it arrives.
+  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>, errorId = (): string => this.errorId): Promise<boolean> {
     if (this.busy) return false;
     const content = `${path} ${JSON.stringify(body)}`;
     if (this.last.content !== content) this.last = { content, id: crypto.randomUUID() };
     this.busy = true;
-    node(this.errorId).textContent = '';
+    for (const id of [this.errorId, errorId()]) node(id).textContent = '';
     node(this.statusId).textContent = 'Enviando…';
     try {
       await send(this.last.id);
       this.last = { content: '', id: '' };
     } catch (failure) {
       node(this.statusId).textContent = '';
-      if (!isUnauthorized(failure)) node(this.errorId).textContent = errorMessage(failure);
+      if (!isUnauthorized(failure)) node(errorId()).textContent = errorMessage(failure);
     } finally {
       this.busy = false;
     }

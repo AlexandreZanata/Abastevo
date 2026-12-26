@@ -2,7 +2,7 @@
 import test, { after, afterEach, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { compileApp, FakeElement, jsonResponse, settle } from './support/fake-dom.mjs';
+import { compileApp, FakeElement, jsonResponse, openings, settle } from './support/fake-dom.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const NOW = Date.parse('2026-12-25T12:00:00Z');
@@ -265,6 +265,24 @@ test('an incident shows the facts first, names the connections and slows only th
   assert.equal(page.text('status'), 'Pedido enviado. Feito.');
   assert.match(box.textContent, /Desacelerada agora até/);
   assert.match(page.text('holds'), /Conexão aaaaaaaa.*1\.200 pedidos segurados/s);
+});
+
+test('each choice of an incident opens its tab, also with one already open', async () => {
+  const page = await open(overview({ open: [incident(), incident({ id: id(7), rule: 'flood' })] }));
+  const opened = openings(page.byId('defense-detail'));
+  for (const name of ['Uma conexão tentando adivinhar', 'Enxurrada', 'Enxurrada']) {
+    const before = opened();
+    await press(page.byId('defense-open'), name);
+    assert.ok(page.text('case').startsWith(name));
+    assert.ok(opened() > before, name);
+  }
+  // Only a person moves the page: a new reading of it opens nothing.
+  const before = opened();
+  page.state = overview({ open: [incident({ id: id(7), rule: 'flood', count: 99 })] });
+  page.byId('defense-refresh').click();
+  await settle();
+  assert.match(page.text('case'), /99 em 60 min/);
+  assert.equal(opened(), before);
 });
 
 test('an order that a process refused is not called done', async () => {

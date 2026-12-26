@@ -7,7 +7,7 @@ import {
   followed, minutesAgo, modeName, modesInForce, modeText, number, place, rank, serverName, serverNames, silences, unsure, words, type Hold, type Incident, type Minute,
   type Overview, type Sent, type Server,
 } from './defensewords.js';
-import { add, button, checkbox, clear, Commands, facts, menuCount, node, PagedList, when, type Page } from './dom.js';
+import { add, button, checkbox, clear, Commands, facts, menuCount, node, openPart, PagedList, when, type Page } from './dom.js';
 import { reasonError } from './validators.js';
 
 export const DEFENSE_PATH = '/admin/defense/';
@@ -223,6 +223,7 @@ export class DefenseView {
     const row = add(list, 'li');
     button(row, words(RULES, item.rule), () => {
       this.showIncident(item);
+      openPart('defense-detail');
       // The frame opens the tab of the part after its own turn.
       void Promise.resolve().then(() => node('defense-detail-title').focus());
     });

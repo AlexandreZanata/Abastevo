@@ -31,7 +31,7 @@ import { TEAM_PATH, TeamView } from './team.js';
 import { SECURITY_PATH, SecurityView } from './security.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
-import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
+import { clear as clearChildren, node as el, openPart, setAlert, text, when as formatDateTime } from './dom.js';
 import { rowTitle, stateName } from './labels.js';
 import {
   forumBodyError,
@@ -905,6 +905,7 @@ async function selectForumPost(postId: string): Promise<void> {
     const detail = await api.getForumPost(postId);
     selectedForumPost = detail;
     renderSelectedForumPost(detail);
+    openPart('forum-detail-card');
   } catch (error) {
     if (!isUnauthorized(error)) {
       setAlert('forum-list-error', errorMessage(error));

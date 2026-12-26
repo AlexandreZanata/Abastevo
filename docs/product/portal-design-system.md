@@ -101,6 +101,12 @@ child, next to the strip and the menu.
 | `data-tab` | `section` | Name of the tab. A section without it goes with the one before; `*` is always shown |
 | `aria-current="page"` | Menu link | The open page. The portal sets it; the frame follows it |
 
+The tab of a detail opens when its `hidden` goes away. A page that shows another
+record in a detail already open hides it first (`openPart` in `admin-web`).
+
+The answer to a command stays outside the tabs, or in the tab of its button. A
+failure of an open form shows beside the button of that form.
+
 | Event on `document` | The portal sends it |
 |---|---|
 | `portal:ready` | Once, when every page is in the document and no record is |

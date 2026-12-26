@@ -242,6 +242,18 @@ export function compileApp(root) {
   };
 }
 
+// How many times a part of a tab was opened. The frame opens the tab only when
+// `hidden` changes, so a part that is already open and stays open counts zero.
+export function openings(element) {
+  let { hidden } = element;
+  let count = 0;
+  Object.defineProperty(element, 'hidden', {
+    get: () => hidden,
+    set: (value) => { if (hidden && !value) count += 1; hidden = value; },
+  });
+  return () => count;
+}
+
 // Lets pending fetch promises and their continuations run.
 export async function settle(rounds = 10) {
   for (let i = 0; i < rounds; i += 1) {
