@@ -93,3 +93,10 @@ func TestValidSecret_BO06(t *testing.T) {
 		}
 	}
 }
+
+func TestCrashReadIsSeparateFromUsage(t *testing.T) {
+	need, known := RoutePermission("GET", "/v1/admin/crashes")
+	if !known || need != CrashesRead || Allowed(false, []Permission{UsageRead}, need) || !Allowed(false, []Permission{CrashesRead}, need) {
+		t.Fatal("diagnostics need a separate grant")
+	}
+}

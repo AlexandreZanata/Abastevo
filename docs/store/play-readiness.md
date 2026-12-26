@@ -116,6 +116,7 @@ declared ephemeral. Independent security review: **no**.
 | App activity — app interactions | Yes | No | Yes | App functionality, fraud prevention | Price contributions, votes, reports, blocks, training-consent choices. |
 | App activity — other user-generated content | Yes | No | Yes | App functionality | Forum, charging observations, quality reports, station corrections, the optional contributor profile. |
 | App info and performance — diagnostics | Yes | No | Yes | Analytics | Google ML Kit through Play services, only when OCR runs ([ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)); image content stays on the device. |
+| App info and performance — crash logs and diagnostics (first-party, gated) | Only if activated | No | Yes | Analytics | [Consent, retention and declaration before activation](../operations/android-crashes.md). |
 | Device or other IDs | Yes | No | Yes | App functionality, fraud prevention, analytics | App-generated P-256 device key fingerprint on signed requests; ML Kit diagnostics. |
 
 Not collected: contacts, SMS, call logs, calendar, audio, health, web history,

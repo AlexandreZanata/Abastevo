@@ -202,7 +202,8 @@ type Config struct {
 	AccountExportEnabled bool
 	// HelpdeskEnabled serves the help reports; default off. Their retention
 	// runs either way.
-	HelpdeskEnabled bool
+	HelpdeskEnabled     bool
+	CrashReportsEnabled bool
 	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
 	// zero keeps the default.
 	HelpdeskStorageBudgetBytes int64
@@ -535,6 +536,13 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 
+	if raw, present := getenv("ANPFUEL_CRASH_REPORTS_ENABLED"); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_CRASH_REPORTS_ENABLED must be boolean")
+		}
+		cfg.CrashReportsEnabled = enabled
+	}
 	if err := loadHelpdesk(&cfg, getenv); err != nil {
 		return Config{}, err
 	}

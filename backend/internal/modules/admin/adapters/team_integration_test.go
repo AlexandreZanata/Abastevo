@@ -476,3 +476,19 @@ func TestTeam_BO10_AuditKeepsTheRolesBeforeAndAfter(t *testing.T) {
 		}
 	}
 }
+
+func TestCrashPermissionWithRuntimeRole(t *testing.T) {
+	h := newTeam(t)
+	_, key := h.member("Reviewer", h.role("Crash review", "crashes.read"))
+	reviewer := h.login(key)
+	if err := h.alive(reviewer, domain.CrashesRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.alive(reviewer, domain.UsageRead); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("usage unexpectedly available: %v", err)
+	}
+	_, other := h.member("Analyst", h.role("Counts", "usage.read"))
+	if err := h.alive(h.login(other), domain.CrashesRead); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("diagnostics unexpectedly available: %v", err)
+	}
+}
