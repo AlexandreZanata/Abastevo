@@ -18,6 +18,7 @@ import { auditActor, auditName } from './audit.js';
 import { AFFILIATES_PATH, AffiliateView } from './affiliates.js';
 import { INDICATORS_PATH, IndicatorsView } from './indicators.js';
 import { USAGE_PATH, UsageView } from './usage.js';
+import { CRASHES_PATH, CrashView } from './crashes.js';
 import { AGENDA_PATH, AgendaView } from './agenda.js';
 import { STATIONS_PATH, StationLookup } from './stations.js';
 import { CompaniesView, PILOTS_PATH } from './companies.js';
@@ -62,6 +63,7 @@ const api = new AdminApi(sameOriginFetch, () => {
 
 const supportView = new SupportView(api);
 const usageView = new UsageView(api);
+const crashView = new CrashView(api);
 const stationLookup = new StationLookup(api);
 const companiesView = new CompaniesView(api, allows);
 const moderationView = new ModerationView(api);
@@ -90,6 +92,7 @@ const ROUTE_NEEDS: Record<string, string | string[]> = {
   [SUPPORT_PATH]: 'companies.support',
   [AUDIT_PATH]: 'audit.read',
   [USAGE_PATH]: 'usage.read',
+  [CRASHES_PATH]: 'crashes.read',
   [TEAM_PATH]: 'owner',
   [INDICATORS_PATH]: 'owner',
   [AFFILIATES_PATH]: 'owner',
@@ -129,6 +132,7 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
   [SUPPORT_PATH]: ['view-support'],
   [USAGE_PATH]: ['view-usage', () => void usageView.load()],
+  [CRASHES_PATH]: ['view-crashes', () => void crashView.load()],
   [PILOTS_PATH]: ['view-pilots', () => companiesView.load()],
   [INDICATORS_PATH]: ['view-indicators', () => void indicatorsView.load()],
   [AFFILIATES_PATH]: ['view-affiliates', () => void affiliateView.load()],
@@ -174,7 +178,8 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk']) {
+  crashView.clear();
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-crashes', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
