@@ -1,0 +1,19 @@
+<resources>
+    <string name="estimate_today">Today’s take-home estimate</string>
+    <string name="estimate_intro">Select the shift start date. Enter zero if none. Only the latest estimate is kept on this device.</string>
+    <string name="estimate_earned">After fees (R$)</string>
+    <string name="estimate_fuel">Fuel (R$)</string>
+    <string name="estimate_rent">Weekly rent (R$)</string>
+    <string name="estimate_days">Days per week (1–7)</string>
+    <string name="estimate_distance">Total distance (km)</string>
+    <string name="estimate_cost">Other costs (R$/km)</string>
+    <string name="estimate_goal">Daily take-home goal (R$)</string>
+    <string name="estimate_rate">Break-even per km · %1$s</string>
+    <string name="estimate_parts">Daily rent %1$s · Distance costs %2$s</string>
+    <string name="estimate_progress">Goal progress · %1$d%%</string>
+    <string name="estimate_invalid">Check the amounts, distance and working days.</string>
+    <string name="estimate_save">Save estimate</string>
+    <string name="estimate_clear">Delete saved estimate</string>
+    <string name="estimate_saved">Saved on this device</string>
+    <string name="estimate_failed">Could not save changes</string>
+</resources>

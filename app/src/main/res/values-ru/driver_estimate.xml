@@ -1,0 +1,19 @@
+<resources>
+    <string name="estimate_today">Остаток за день (оценка)</string>
+    <string name="estimate_intro">Выберите дату начала смены. Если суммы нет, введите ноль. На устройстве хранится только последний расчёт.</string>
+    <string name="estimate_earned">Доход после комиссий (R$)</string>
+    <string name="estimate_fuel">Топливо (R$)</string>
+    <string name="estimate_rent">Аренда за неделю (R$)</string>
+    <string name="estimate_days">Рабочих дней в неделю (1–7)</string>
+    <string name="estimate_distance">Общий пробег (км)</string>
+    <string name="estimate_cost">Прочие расходы (R$/км)</string>
+    <string name="estimate_goal">Цель за день после расходов (R$)</string>
+    <string name="estimate_rate">Безубыточность за км · %1$s</string>
+    <string name="estimate_parts">Аренда за день %1$s · Расходы на пробег %2$s</string>
+    <string name="estimate_progress">Прогресс · %1$d%%</string>
+    <string name="estimate_invalid">Проверьте суммы, расстояние и дни работы.</string>
+    <string name="estimate_save">Сохранить расчёт</string>
+    <string name="estimate_clear">Удалить сохранённый расчёт</string>
+    <string name="estimate_saved">Сохранено на устройстве</string>
+    <string name="estimate_failed">Не удалось сохранить изменения</string>
+</resources>
