@@ -1,0 +1,118 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "Job",
+  "metadata": {
+    "name": "abastevo-storage-copy",
+    "namespace": "abastevo-temp",
+    "labels": {
+      "app": "abastevo-storage-copy"
+    }
+  },
+  "spec": {
+    "backoffLimit": 0,
+    "activeDeadlineSeconds": 3600,
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "abastevo-storage-copy"
+        }
+      },
+      "spec": {
+        "restartPolicy": "Never",
+        "automountServiceAccountToken": false,
+        "enableServiceLinks": false,
+        "terminationGracePeriodSeconds": 30,
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 65532,
+          "runAsGroup": 65532,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "name": "ops",
+            "image": "${API_IMAGE}",
+            "imagePullPolicy": "IfNotPresent",
+            "command": ["/ops", "storage"],
+            "args": ["copy", "--dry-run"],
+            "env": [
+              {
+                "name": "GOMAXPROCS",
+                "value": "1"
+              },
+              {
+                "name": "GOMEMLIMIT",
+                "value": "384MiB"
+              },
+              {
+                "name": "ANPFUEL_R2_INTERNAL_ENDPOINT",
+                "value": "http://abastevo-temp-storage:9000"
+              },
+              {
+                "name": "ANPFUEL_R2_ENDPOINT",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-temp-secrets", "key": "ANPFUEL_R2_ENDPOINT" } }
+              },
+              {
+                "name": "ANPFUEL_R2_BUCKET",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-temp-secrets", "key": "ANPFUEL_R2_BUCKET" } }
+              },
+              {
+                "name": "ANPFUEL_R2_REGION",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-temp-secrets", "key": "ANPFUEL_R2_REGION", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_R2_ACCESS_KEY_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-temp-secrets", "key": "ANPFUEL_R2_ACCESS_KEY_ID" } }
+              },
+              {
+                "name": "ANPFUEL_R2_SECRET_ACCESS_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-temp-secrets", "key": "ANPFUEL_R2_SECRET_ACCESS_KEY" } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_ENDPOINT",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage-candidate", "key": "ANPFUEL_STORAGE_ENDPOINT" } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_BUCKET",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage-candidate", "key": "ANPFUEL_STORAGE_BUCKET" } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_REGION",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage-candidate", "key": "ANPFUEL_STORAGE_REGION" } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_ACCESS_KEY_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage-candidate", "key": "ANPFUEL_STORAGE_ACCESS_KEY_ID" } }
+              },
+              {
+                "name": "ANPFUEL_STORAGE_SECRET_ACCESS_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-object-storage-candidate", "key": "ANPFUEL_STORAGE_SECRET_ACCESS_KEY" } }
+              }
+            ],
+            "resources": {
+              "limits": {
+                "cpu": "500m",
+                "memory": "512Mi"
+              },
+              "requests": {
+                "cpu": "50m",
+                "memory": "128Mi"
+              }
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": ["ALL"]
+              },
+              "readOnlyRootFilesystem": true
+            },
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "FallbackToLogsOnError"
+          }
+        ]
+      }
+    }
+  }
+}

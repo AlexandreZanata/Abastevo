@@ -101,15 +101,18 @@ class StagingManifests(unittest.TestCase):
             env = {e["name"]: e.get("value") for e in container["env"]}
             self.assertEqual(env.get("ANPFUEL_R2_INTERNAL_ENDPOINT"), direct, container["name"])
 
-    def test_storage_answers_only_the_api_pod(self):
+    def test_storage_answers_only_the_api_pod_and_the_copy_job(self):
         # The storage left the API pod's loopback for the cluster network that
-        # neighbour projects share: only the API pod may open the S3 port.
+        # neighbour projects share: only the API pod and the Job that copies the
+        # files to another storage may open the S3 port.
         storage = obj("storage-deployment.yaml")["spec"]
         policy = obj("storage-networkpolicy.yaml")["spec"]
         self.assertEqual(policy["podSelector"], storage["selector"])
         self.assertEqual(policy["policyTypes"], ["Ingress"])
+        copy = obj("jobs/storage-copy-job.yaml")["spec"]["template"]["metadata"]["labels"]
+        self.assertEqual(copy, {"app": "abastevo-storage-copy"})
         self.assertEqual(policy["ingress"], [{
-            "from": [{"podSelector": obj("api-deployment.yaml")["spec"]["selector"]}],
+            "from": [{"podSelector": obj("api-deployment.yaml")["spec"]["selector"]}, {"podSelector": {"matchLabels": copy}}],
             "ports": [{"protocol": "TCP", "port": 9000}]}])
         pod = storage["template"]["spec"]
         self.assertFalse(pod["automountServiceAccountToken"])
@@ -119,6 +122,47 @@ class StagingManifests(unittest.TestCase):
         self.assertNotIn("envFrom", container)
         # Signatures carry the region, so the server must keep the live one.
         self.assertIn("MINIO_REGION_NAME", {e["name"] for e in container["env"]})
+
+    EXTERNAL_STORAGE=["ANPFUEL_STORAGE_"+n for n in ("ENDPOINT","BUCKET","REGION","ACCESS_KEY_ID","SECRET_ACCESS_KEY")]
+
+    def test_external_storage_is_off_without_its_secret(self):
+        # B-BR-M07: a missing Secret leaves the five variables unset and the files
+        # in the own storage. API and worker must use the same one.
+        for container in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"]:
+            values=[e for e in container["env"] if e["name"].startswith("ANPFUEL_STORAGE_")]
+            self.assertEqual(values,[{"name":n,"valueFrom":{"secretKeyRef":{"name":"abastevo-object-storage","key":n,"optional":True}}} for n in self.EXTERNAL_STORAGE],container["name"])
+
+    def test_storage_copy_job_prepares_without_switching(self):
+        # It reads another Secret than the Deployment: with one Secret, any restart
+        # during the preparation would switch before the files were copied.
+        job=obj("jobs/storage-copy-job.yaml")
+        self.assertEqual((job["kind"],job["metadata"]),("Job",{"name":"abastevo-storage-copy","namespace":"abastevo-temp","labels":{"app":"abastevo-storage-copy"}}))
+        spec=job["spec"]
+        self.assertEqual(spec["backoffLimit"],0)
+        self.assertLessEqual(spec["activeDeadlineSeconds"],3600)
+        pod=spec["template"]["spec"]
+        self.assertEqual(pod["restartPolicy"],"Never")
+        self.assertFalse(pod["automountServiceAccountToken"])
+        self.assertEqual(pod["securityContext"],{"runAsNonRoot":True,"runAsUser":65532,"runAsGroup":65532,"seccompProfile":{"type":"RuntimeDefault"}})
+        # An interrupted check needs 20 s to remove its files.
+        self.assertGreaterEqual(pod["terminationGracePeriodSeconds"],30)
+        self.assertNotIn("volumes",pod)
+        [container]=pod["containers"]
+        self.assertEqual((container["image"],container["command"],container["args"]),("${API_IMAGE}",["/ops","storage"],["copy","--dry-run"]))
+        self.assertEqual(container["securityContext"],{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":True})
+        self.assertEqual(container["resources"]["limits"],{"cpu":"500m","memory":"512Mi"})
+        # Eight files of 20 MiB at a time, with room for what was not collected yet.
+        env={e["name"]:e for e in container["env"]}
+        self.assertEqual((env.pop("GOMAXPROCS")["value"],env.pop("GOMEMLIMIT")["value"]),("1","384MiB"))
+        # Two storages and nothing else: no database, payment or mail secret.
+        self.assertNotIn("envFrom",container)
+        [api]=[c for c in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"] if c["name"]=="api"]
+        [inside]=[e for e in api["env"] if e["name"]=="ANPFUEL_R2_INTERNAL_ENDPOINT"]
+        self.assertEqual(env.pop("ANPFUEL_R2_INTERNAL_ENDPOINT"),inside)
+        own={"ANPFUEL_R2_"+n:{"name":"abastevo-temp-secrets","key":"ANPFUEL_R2_"+n} for n in ("ENDPOINT","BUCKET","ACCESS_KEY_ID","SECRET_ACCESS_KEY")}
+        own["ANPFUEL_R2_REGION"]={"name":"abastevo-temp-secrets","key":"ANPFUEL_R2_REGION","optional":True}
+        candidate={n:{"name":"abastevo-object-storage-candidate","key":n} for n in self.EXTERNAL_STORAGE}
+        self.assertEqual({n:e["valueFrom"]["secretKeyRef"] for n,e in env.items()},{**own,**candidate})
 
     def test_web_tier_keeps_the_capability_its_binary_needs(self):
         # The image gives /usr/bin/caddy a file capability, and Linux does not
@@ -236,7 +280,7 @@ class StagingManifests(unittest.TestCase):
     def test_manifests_hold_no_release_state_or_private_names(self):
         # The agent writes the revision; a stale copy here would replace it. The
         # repository is public: the mail host and cloud accounts are placeholders.
-        text="".join(p.read_text() for p in ROOT.glob("*.yaml"))
+        text="".join(p.read_text() for p in [*ROOT.glob("*.yaml"),*ROOT.glob("jobs/*.yaml")])
         self.assertNotIn("source-revision",text)
         for private in ("gserviceaccount.com","projects/","smtp."):
             self.assertNotIn(private,text)
@@ -663,6 +707,9 @@ class StagingManifests(unittest.TestCase):
         self.assertIn("STAGING_RELEASE_STATE",refused.stderr)
         done=self.render("${API_IMAGE}",{"API_IMAGE":old},{"images":{"api":new}})
         self.assertEqual((done.returncode,done.stdout),(0,new),done.stderr)
+        job=self.render((ROOT/"jobs/storage-copy-job.yaml").read_text(),{},{"images":{"api":new}})
+        self.assertEqual(job.returncode,0,job.stderr)
+        self.assertEqual(json.loads(job.stdout)["spec"]["template"]["spec"]["containers"][0]["image"],new)
 
     def test_render_refuses_an_image_that_can_change(self):
         pinned="caddy:2.10.2-alpine@sha256:"+"c"*64
