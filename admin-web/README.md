@@ -4,7 +4,7 @@ Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
 accounts, grants and staff roles, contributors, station lookup, the visits of
 [Abastevo Coins](../docs/product/community/coins.md) that wait for a person, forum and its agenda, audit,
 the [help reports](../docs/product/helpdesk.md) of app accounts,
-the daily usage funnel, the owner's indicators, the
+the daily usage funnel, the state of the data sources, the owner's indicators, the
 [Pauta affiliate panel](../docs/product/pauta-affiliates.md), the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
 calls only same-origin relative `/v1/...` paths (`/v1/admin/*` plus public
@@ -32,6 +32,7 @@ station lookups). It is not the company app
 | `src/accounts.ts` | Filtered cursor navigation, account details, grant history and staff roles. |
 | `src/dom.ts` | Shared safe text and DOM helpers, commands and paged lists. |
 | `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |
+| `src/sources.ts` | State of the data sources, with the Portuguese words for every code of `contracts/testdata/anp-source`. Read-only. |
 | `src/app.ts` | Page wiring and rendering. |
 | `scripts/portal.mjs` | Menu of the panel, in the shared frame of the [portal design system](../docs/product/portal-design-system.md). |
 | `static/app/index.html` | Single shell served for every admin route. |

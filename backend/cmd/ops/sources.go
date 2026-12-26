@@ -14,20 +14,20 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/anp"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 )
 
 const (
 	sourcesUsage = "usage: ops sources [--weeks <1..52>] | ops sources accept --source " + domain.SourceSurvey +
-		" --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>] | ops sources check <workbook.xlsx>..."
-	// The current prices of a station go twelve weeks back. An acceptance looks at
-	// all the weeks that the list can show.
-	defaultHeldWeeks = 12
-	maxHeldWeeks     = 52
+		" --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>] | ops sources check <workbook.xlsx> [<workbook.xlsx>...]"
+	// An acceptance looks at all the weeks that the list can show.
+	maxHeldWeeks = 52
 )
 
 var (
@@ -44,7 +44,7 @@ type sourceArgs struct {
 func parseSourcesArgs(args []string, getenv func(string) string) (sourceArgs, error) {
 	fs := flag.NewFlagSet("sources", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	weeks := fs.Int("weeks", defaultHeldWeeks, "survey weeks to look at, newest backwards")
+	weeks := fs.Int("weeks", adapters.WaitingWeeks, "survey weeks to look at, newest backwards")
 	if len(args) == 0 || args[0] != "accept" {
 		if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *weeks < 1 || *weeks > maxHeldWeeks {
 			return sourceArgs{}, errSources
@@ -56,7 +56,7 @@ func parseSourcesArgs(args []string, getenv func(string) string) (sourceArgs, er
 	reasons := fs.String("reasons", "", "every reason that was shown")
 	text := fs.String("text", "", "why the file is right")
 	operator := fs.String("operator", "", "restricted operator identity")
-	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || *weeks != defaultHeldWeeks {
+	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || *weeks != adapters.WaitingWeeks {
 		return sourceArgs{}, errSources
 	}
 	if *source != domain.SourceSurvey {
@@ -97,12 +97,27 @@ func runSources(args []string, getenv func(string) string, out io.Writer) error 
 		return err
 	}
 	defer pool.Close()
-	importer := adapters.NewImporter(pool.Underlying())
 	since := officialjobs.WeekStart(time.Now().UTC()).AddDate(0, 0, -7*parsed.weeks)
 	if parsed.accept {
-		return acceptSource(ctx, importer, parsed.decision, since, out)
+		return acceptSource(ctx, adapters.NewImporter(pool.Underlying()), parsed.decision, since, out)
 	}
-	return listSources(ctx, importer, since, out)
+	return showSources(ctx, pool.Underlying(), since, out)
+}
+
+// showSources shows how each source is, and then what waits for a decision. It only
+// reads.
+func showSources(ctx context.Context, pool *pgxpool.Pool, since time.Time, out io.Writer) error {
+	listed, err := sourcehealth.List(ctx, pool)
+	if err != nil {
+		return err
+	}
+	if err := writeHealth(listed, out); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(out, "\n"); err != nil {
+		return err
+	}
+	return listSources(ctx, adapters.NewImporter(pool), since, out)
 }
 
 // listSources shows the held weeks with everything a person needs to decide. It

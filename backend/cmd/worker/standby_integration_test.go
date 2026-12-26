@@ -55,6 +55,8 @@ func TestWorkerBesideAStandbyWaitsForItsPromotion(t *testing.T) {
 		}
 	}
 	cmd.Env = append(cmd.Env, "ANPFUEL_WORKER_HELPER=1", "ANPFUEL_ENV=development", "ANPFUEL_ANP_DISCOVERY_ENABLED=false", "ANPFUEL_COINS_ENABLED=true",
+		// The check of the sources is on. A proxy that refuses keeps it from the network after the promotion.
+		"ANPFUEL_SOURCE_HEALTH_ENABLED=true", "HTTPS_PROXY=http://127.0.0.1:1",
 		"ANPFUEL_DATABASE_URL="+pair.Standby, "ANPFUEL_METRICS_ADDR=", "ANPFUEL_CANONICAL_HOST=test.invalid", "ANPFUEL_CURSOR_SECRET="+strings.Repeat("synthetic", 8))
 	path := filepath.Join(t.TempDir(), "worker.log")
 	log, err := os.Create(path)
@@ -96,6 +98,15 @@ func TestWorkerBesideAStandbyWaitsForItsPromotion(t *testing.T) {
 	if lines := bytes.Count(written(), []byte("\n")); lines != 1 {
 		t.Fatalf("%d log lines beside a standby, want one:\n%s", lines, written())
 	}
+	waiting, err := pgx.Connect(t.Context(), pair.Standby)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checks int
+	if err := waiting.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM source_checks) + (SELECT count(*) FROM job_queue WHERE kind = 'source-health')`).Scan(&checks); err != nil || checks != 0 {
+		t.Fatalf("%d checks of the sources beside a standby (%v)", checks, err)
+	}
+	_ = waiting.Close(t.Context())
 
 	pair.Promote(t)
 	awaitLine("worker.started")

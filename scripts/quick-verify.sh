@@ -266,11 +266,12 @@ else
     # typecheck, build, dist check and tests, mirroring the landing. Its
     # build copies the landing stylesheet, fonts, brand and hero art, so a
     # landing change selects it too (a removed asset otherwise only fails
-    # in release-staging, after the merge).
+    # in release-staging, after the merge). Its tests also read the reasons
+    # of the data sources, so that each one has words in the panel.
     ADMIN_WEB_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            admin-web/*|landing/*)
+            admin-web/*|landing/*|contracts/testdata/anp-source/*)
                 ADMIN_WEB_CHANGED=1
                 break
                 ;;

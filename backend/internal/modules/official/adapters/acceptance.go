@@ -36,6 +36,10 @@ type Accepted struct {
 	Already bool
 }
 
+// WaitingWeeks is how far back a held week is shown and told, as long as nobody
+// decides: the current prices of a station go twelve weeks back.
+const WaitingWeeks = 12
+
 // HeldWeek is a survey week whose last reading was refused.
 type HeldWeek struct {
 	Start, End          time.Time

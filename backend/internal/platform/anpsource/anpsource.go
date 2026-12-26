@@ -1,5 +1,6 @@
-// Package anpsource holds the shared names of the ANP weekly survey: how each
-// column, fuel and unit is written in each kind of file. The same tables are in
+// Package anpsource holds the shared names of the ANP files: how each column,
+// fuel and unit of the weekly survey is written in each kind of file, and the
+// form of the station registry. The same tables are in
 // contracts/testdata/anp-source, where the other readers take them from.
 package anpsource
 
@@ -116,8 +117,8 @@ func inverse(names map[string][]string) map[string]string {
 	return out
 }
 
-// Edition changes with every change of the tables, so a release that only adds a
-// name counts as another reader of the files.
+// Edition changes with every change of the survey tables, so a release that only
+// adds a name counts as another reader of the files.
 func Edition() string { return edition(layoutJSON, vocabularyJSON) }
 
 func edition(tables ...[]byte) string {

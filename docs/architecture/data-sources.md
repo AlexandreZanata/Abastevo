@@ -14,6 +14,10 @@ moved the survey from `.../precos-e-defesa-da-concorrencia/precos/` to
 `.../arquivos-precos/` on 2026-12-05..06 without a redirect, then reverted it
 back to `.../precos/` by 2026-12-07 (`.../arquivos-precos/` now answers 404).
 
+Every data source of the project, with its address and the greatest age of its data,
+is in [`sources-v1.json`](../../contracts/testdata/anp-source/sources-v1.json), which
+the [daily check](../operations/source-health.md) reads.
+
 ## Download URL pattern
 
 Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/{YEAR}/`
@@ -119,8 +123,9 @@ The same as in the summary. Every sheet with the header of the station file is r
 
 ## Shared names
 
-The exact names of the columns, fuels and units of both files, the plausible
-prices and the reasons that hold a file are tables that every reader can use,
+The exact names of the columns, fuels and units of both survey files, the plausible
+prices, the reasons that hold a file and the form of the station registry are tables
+that every reader can use,
 beside the address in `contracts/testdata/anp-source/`:
 
 | File | Holds |
@@ -128,7 +133,9 @@ beside the address in `contracts/testdata/anp-source/`:
 | [`layout-survey-v1.json`](../../contracts/testdata/anp-source/layout-survey-v1.json) | Known names of each column, per file kind, and which ones are needed |
 | [`vocabulary-v1.json`](../../contracts/testdata/anp-source/vocabulary-v1.json) | Spellings of the fuels and units, per file kind, and the range of a possible price |
 | [`reasons-v1.json`](../../contracts/testdata/anp-source/reasons-v1.json) | Codes and sentences of the reasons that hold a file |
-| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason. [`app-cases-v1.json`](../../contracts/testdata/anp-source/cases/app-cases-v1.json) adds the summary and the limits of the apps |
+| [`layout-registry-v1.json`](../../contracts/testdata/anp-source/layout-registry-v1.json) | The station registry: known names of its columns, separators and encodings |
+| [`city-names-v1.json`](../../contracts/testdata/anp-source/city-names-v1.json) | Old names and second spellings of cities, each with its IBGE code |
+| [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason. [`app-cases-v1.json`](../../contracts/testdata/anp-source/cases/app-cases-v1.json) adds the summary and the limits of the apps. The [`registry-` files](../../contracts/testdata/anp-source/cases/registry-cases-v1.json) are the same for the station registry |
 
 A program that carries a copy compares it byte by byte in a test
 (`backend/internal/platform/anpsource`, `data/src/main/resources/anp-source`

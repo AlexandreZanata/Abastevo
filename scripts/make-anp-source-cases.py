@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the synthetic ANP survey files under contracts/testdata/anp-source/cases.
+"""Make the synthetic ANP files under contracts/testdata/anp-source/cases.
 
 Every reader of the survey (Go, Rust, Kotlin, Swift) can use the same files.
 Nothing in them is real: the stations are invented and the CNPJs are the ones
@@ -8,6 +8,9 @@ written in another form, and cases-v1.json says what a reader must answer:
 the same rows, or the code of the reason that holds the file. The apps also read
 the summary, which the server does not; app-cases-v1.json holds what they must
 answer besides, and the limits that they judge a file with.
+
+The registry-*.csv files are the station registry, also one content in several
+forms, and registry-cases-v1.json is their index.
 
 Only the standard library, no compression and fixed dates inside the archives,
 so the same script always writes the same bytes.
@@ -319,6 +322,57 @@ FUEL_SIZES = [
 ]
 
 
+REGISTRY = ["CODIGOISIMP", "AUTORIZACAO", "DATAPUBLICACAO", "RAZAOSOCIAL", "CNPJ", "ENDERECO", "COMPLEMENTO", "BAIRRO", "CEP",
+            "UF", "MUNICIPIO", "BANDEIRA", "DATAVINCULACAO"]
+REGISTERED = [
+    ["1001", "PR/0001", "01/03/2024", "POSTO ALFA LTDA", "04218406000104", "RUA UM 10", "", "CENTRO", "80000000", "PR", "CURITIBA", "BRANCA", "10/03/2024"],
+    ["1002", "SP/0002", "02/03/2024", "POSTO SÃO JOÃO; FILIAL", "11222333000181", "AVENIDA DOIS, 20", "LOJA 1", "JARDIM AMÉRICA", "01000000", "SP", "SÃO PAULO", "BRANCA", "11/03/2024"],
+    ["1003", "MT/0003", "03/03/2024", "POSTO TRÊS LTDA", "12ABC34501DE35", "RODOVIA 364 KM 3", "", "ZONA RURAL", "78000000", "MT", "CUIABÁ", "", "12/03/2024"],
+]
+
+
+def registry(rows=REGISTERED, header=REGISTRY, separator=";", encoding="utf-8"):
+    """The registry as text. A cell with the separator is between quotes."""
+    def text(value):
+        return f'"{value}"' if separator in value else value
+    return "".join(separator.join(map(text, row)) + "\n" for row in [header, *rows]).encode(encoding)
+
+
+def registry_cases():
+    """Yield name, bytes and the code that holds the file, or None for the same stations."""
+    order = [4, 3, 10, 9, 8, 7, 6, 5, 11, 12, 2, 1, 0]
+    names = {"CODIGOISIMP": "Código  Simp", "DATAPUBLICACAO": "Data de Publicação", "RAZAOSOCIAL": "Razão Social", "CNPJ": "CNPJ da Revenda",
+             "ENDERECO": "Endereço", "UF": "Estado", "MUNICIPIO": "Cidade", "DATAVINCULACAO": "Data Vinculação"}
+    yield "registry-original.csv", registry(), None
+    yield "registry-columns-shuffled.csv", registry(moved(REGISTERED, order), moved([REGISTRY], order)[0]), None
+    yield "registry-comma.csv", registry(separator=","), None
+    yield "registry-tab.csv", registry(separator="\t"), None
+    yield "registry-windows-1252.csv", registry(encoding="cp1252"), None
+    yield "registry-byte-order-mark.csv", b"\xef\xbb\xbf" + registry(), None
+    yield "registry-names-other.csv", registry(header=[names.get(title, title) for title in REGISTRY]), None
+    yield "registry-columns-more.csv", registry([[*row, "livre", ""] for row in REGISTERED], [*REGISTRY, "OBSERVAÇÃO", ""]), None
+    yield "registry-quotes-literal.csv", registry().replace(b"POSTO ALFA LTDA", b'"POSTO ALFA" LTDA'), None
+    yield "registry-column-missing.csv", registry([row[:11] + row[12:] for row in REGISTERED], REGISTRY[:11] + REGISTRY[12:]), "missing-column"
+    yield "registry-column-twice.csv", registry([[*row, "RECIFE"] for row in REGISTERED], [*REGISTRY, "CIDADE"]), "ambiguous-column"
+    yield "registry-mixed-encoding.csv", registry() + registry(encoding="cp1252").split(b"\n", 1)[1], "unreadable-csv"
+    yield "registry-cut.csv", registry()[:-40], "unreadable-csv"
+    yield "registry-page.csv", b"<!DOCTYPE html><html><body>Em manuten\xc3\xa7\xc3\xa3o</body></html>\n", "unreadable-csv"
+    yield "registry-header-alone.csv", registry([]), "empty"
+
+
+def registry_index(held):
+    codes = {"PR": "4106902", "SP": "3550308", "MT": "5103403"}
+    value = {
+        "schema_version": 1,
+        "about": "Synthetic files made by scripts/make-anp-source-cases.py. A file without a hold gives exactly these stations; "
+                 "the others are held with that code of sources-v1.json or reasons-v1.json.",
+        "files": [{"file": name, "hold": code} if code else {"file": name} for name, code in held],
+        "cities": [{"uf": row[9], "ibge": codes[row[9]], "aliases": [row[10]]} for row in REGISTERED],
+        "stations": [dict(zip(REGISTRY, row)) for row in REGISTERED],
+    }
+    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+
+
 def day_text(number, form):
     return (dt.date(1899, 12, 30) + dt.timedelta(int(number))).strftime(form)
 
@@ -388,6 +442,9 @@ def main():
     summaries += [("summary.xlsx", "missing-column"), ("original.xlsx", "missing-column"), ("format-html.bin", "unreadable-format")]
     files["cases-v1.json"] = index(shared_held)
     files["app-cases-v1.json"] = app_index(summaries, stations)
+    made = list(registry_cases())
+    files |= {name: body for name, body, _ in made}
+    files["registry-cases-v1.json"] = registry_index([(name, code) for name, _, code in made])
     old = {path.name for path in CASES.iterdir()} if CASES.is_dir() else set()
     if check:
         wrong = sorted(old ^ files.keys() | {name for name in old & files.keys() if (CASES / name).read_bytes() != files[name]})

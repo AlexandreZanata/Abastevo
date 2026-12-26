@@ -208,6 +208,10 @@ type Config struct {
 	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
 	// zero keeps the default.
 	HelpdeskStorageBudgetBytes int64
+	// SourceHealthEnabled runs the daily check of the sources in the worker, and
+	// SourceAlertsEnabled lets the alert evaluator tell about it. Both default off.
+	SourceHealthEnabled bool
+	SourceAlertsEnabled bool
 	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
 	// (B-BR-COIN-19). Default off; off still finishes pending visits.
 	CoinsEnabled bool
@@ -354,6 +358,8 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("account_export_enabled", c.AccountExportEnabled),
 		slog.Bool("coins_enabled", c.CoinsEnabled),
 		slog.Bool("helpdesk_enabled", c.HelpdeskEnabled),
+		slog.Bool("source_health_enabled", c.SourceHealthEnabled),
+		slog.Bool("source_alerts_enabled", c.SourceAlertsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
@@ -427,6 +433,8 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		keyQualitySanctionsDiscoveryEnabled:   &cfg.QualitySanctionsDiscoveryEnabled,
 		keyQualityDiscoveryEnabled:            &cfg.QualityDiscoveryEnabled,
 		keyQualityRevalidationEnabled:         &cfg.QualityRevalidationEnabled,
+		keySourceHealthEnabled:                &cfg.SourceHealthEnabled,
+		keySourceAlertsEnabled:                &cfg.SourceAlertsEnabled,
 	} {
 		if raw, present := getenv(key); present {
 			enabled, err := strconv.ParseBool(raw)

@@ -99,15 +99,21 @@ jobs_dead
 | `coin_reviews_due` | warning | photos of [coin visits](../product/community/coins.md) that nobody decided and that expire within six hours (`due=N`) | Open "Moedas" in the administration panel and compare the first photos. A flagged visit without a decision closes with zero coins (B-BR-COIN-11) |
 | `coin_visits_waiting` | warning | queued `coins-visit` jobs with three or more failed attempts (`waiting=N`) | [Waiting coin visits](#waiting-coin-visits): repair the coins now, before the photos expire |
 | `helpdesk_storage_high` | warning | attachments of [help reports](../product/helpdesk.md) hold 80% or more of their budget (`used_percent=N`) | Uploads are refused at 100%. Close reports that are done, so their files leave after 30 days, or raise `ANPFUEL_HELPDESK_STORAGE_BUDGET_BYTES` (default 5 GB) on the API and on the evaluator if the disk allows it |
+| `sources_unhealthy` | warning | the [daily check](source-health.md) found sources that changed, are away, are late or hold a file (`name=STATE,…`) | `ops sources` says why, and [the table](source-health.md#look-at-it) what to do. Repeats only when the list changes, or after 30 days |
+| `survey_held` | warning | an ANP week waits for a decision (first day and codes) | [Decide on the week](anp-source-drift.md#accept-a-held-week): its prices are not published meanwhile. Reminds once a day |
+| `source_health_stale` | warning | no source was checked for 30 hours (`age_hours=N`, `code=never_checked`) | Look for the `source-health` job in the worker log and whether its schedule is on |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
 A check error stops the evaluation at that rule and raises `eval_failed`;
 when `db_down` fires, the database rules after it are skipped without
-`eval_failed`. A one-shot run with `--state` keeps a ledger file, so
+`eval_failed`. The three rules of the sources are off until
+`ANPFUEL_SOURCE_ALERTS_ENABLED=true` in the CronJob
+([steps](source-health.md#turn-it-on)). A one-shot run with `--state` keeps a ledger file, so
 scheduled runs notify a rule when it starts firing, when the `jobs_dead`
-or `pilots_waiting` count changes, again every `--repeat` (default 4 h) while it keeps firing,
-and once with a resolved notice when it stops. Without `--state`, a
+or `pilots_waiting` count or the list of `sources_unhealthy` or `survey_held`
+changes, again every `--repeat` (default 4 h, or the longer time in the table)
+while it keeps firing, and once with a resolved notice when it stops. Without `--state`, a
 15-minute cooldown lives in the process only.
 
 ### Waiting coin visits
@@ -176,7 +182,7 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` and `helpdesk_files (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)` and `source_checks (source, checked_on, state, reason, detail, checked_at)` only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
@@ -245,12 +251,16 @@ Operate:
   the first of them without its grant raises `eval_failed`; they come after the
   older rules, so those keep working.
 - `helpdesk_storage_high` came with migration 000450: after it, re-apply the
-  role script, which now also grants five columns of `helpdesk_files` (`state`,
-  `kind`, `declared_bytes`, `final_bytes`, `held_until`), and then re-pin the
-  image. It is the last rule, so an older login loses only it.
+  role script, which now also grants six columns of `helpdesk_files`, and then
+  re-pin the image. It comes after the rules above, so an older login loses only
+  it and the ones that follow.
+- `sources_unhealthy`, `survey_held` and `source_health_stale` came with migration
+  000501. They are the last rules and read nothing while their switch is off, so
+  re-pin the image at any time, but re-apply the role script before
+  [turning them on](source-health.md#turn-it-on).
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
-  `org_platform_index`, `coin_visits` or `helpdesk_files`, re-apply the role script before re-pinning the image;
-  `eval_failed` names a missing grant.
+  `org_platform_index`, `coin_visits`, `helpdesk_files` or `source_checks`, re-apply
+  the role script before re-pinning the image; `eval_failed` names a missing grant.
 
 ## Worker process
 
@@ -264,7 +274,9 @@ the schema is not the one it was built for.
   general lane never delays a photo, and the general lane never takes a photo
   check. A worker that starts without the photo check handler refuses to start.
   Attachments of help reports (`helpdesk-process`) have a lane too, one file at a
-  time, so a screen recording never delays a price photo.
+  time, so a screen recording never delays a price photo. The
+  [daily check of the sources](source-health.md) (`source-health`) has one because
+  a source may answer slowly.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,
@@ -356,8 +368,8 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
 - After a rollback, the older worker fails the kinds it does not know as
   `unknown kind`, so they can park as dead and page. Acknowledge
   `coins-sweep`, `account-erasure-survivors`, `alerts-evaluate`,
-  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule` and
-  `account-export-build`: the scheduled kinds are queued again by the next
+  `alerts-dispatch`, `org-finding-escalation`, `org-report-schedule`,
+  `source-health` and `account-export-build`: the scheduled kinds are queued again by the next
   release, and an export request left open reads as `FAILED` after one hour and
   no longer blocks a new one. Keep `coins-visit` and replay it once a worker
   that knows it is back, within 24 hours of the photo, before its receipt is

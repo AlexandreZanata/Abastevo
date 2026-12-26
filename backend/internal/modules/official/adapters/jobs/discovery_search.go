@@ -142,7 +142,6 @@ func (s *search) readPage(ctx context.Context) {
 		return
 	}
 	s.page.weeks = map[string][]source.WeekLinks{}
-	present := weekOf(s.now)
 	for _, block := range links {
 		// ANP has typed Monday to Sunday above a normal week, and a wrong year
 		// on one side, so the middle of the period decides, from both ends.
@@ -152,11 +151,37 @@ func (s *search) readPage(ctx context.Context) {
 		if last != first {
 			s.page.weeks[last] = append(s.page.weeks[last], block)
 		}
-		// A period that ends after this week is a typing error, not a newer survey.
-		if block.HasFiles() && block.End.After(s.page.newest.end) && !block.End.After(present.end.AddDate(0, 0, 1)) {
-			s.page.newest = surveyWeek{block.Start, block.End}
+	}
+	newest := newestFiles(links, s.now)
+	s.page.newest = surveyWeek{newest.Start, newest.End}
+}
+
+// newestFiles returns the newest week of the page with a station file. A period that
+// ends after the present week is a typing error, not a newer survey.
+func newestFiles(links []source.WeekLinks, now time.Time) (newest source.WeekLinks) {
+	last := weekOf(now).end.AddDate(0, 0, 1)
+	for _, block := range links {
+		if block.HasFiles() && block.End.After(newest.End) && !block.End.After(last) {
+			newest = block
 		}
 	}
+	return newest
+}
+
+// NewestListed says which week is the newest one that the ANP page has files of, by
+// its last day, or gives the code of the reason why the page cannot be used
+// (B-BR-HEALTH-06). It downloads nothing.
+func NewestListed(pageURL string, page []byte, now time.Time) (end time.Time, code string) {
+	links, err := source.Weeks(source.SurveyAllowlist(), pageURL, page)
+	newest := newestFiles(links, now)
+	switch {
+	case err != nil || !newest.HasFiles():
+		return time.Time{}, odomain.HoldNoWeekLinks
+	case len(newest.Stations) == 0:
+		return time.Time{}, odomain.HoldUnknownAddress
+	}
+	// As in readPage, the middle of the period decides which week it is.
+	return weekOf(newest.End.AddDate(0, 0, -3)).end, ""
 }
 
 // moveToSecond goes on at the second known root when its page has the files of a

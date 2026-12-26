@@ -232,16 +232,25 @@ WHERE m.run_id = @run_id AND m.supersedes_checksum <> '' AND NOT EXISTS (
  WHERE newer_membership.run_id = m.run_id AND newer.source_key = older.source_key
    AND newer.checksum = m.supersedes_checksum
    AND newer.id <> older.id
-   AND (older.superseded_by IS NULL OR older.superseded_by = newer.id)
 );
 
 -- name: LinkPreparedSupersedes :execrows
+-- The published edition says which line of a station is the current one, so the
+-- link of an earlier edition gives way. Every edition keeps its own in the
+-- membership, and that one decides what is published.
 UPDATE registry_assertions older SET superseded_by = newer.id
 FROM registry_run_assertions m, registry_assertions newer, registry_run_assertions n
 WHERE m.run_id = @run_id AND m.assertion_id = older.id
   AND m.supersedes_checksum <> '' AND newer.checksum = m.supersedes_checksum
   AND newer.source_key = older.source_key AND n.run_id = m.run_id AND n.assertion_id = newer.id
-  AND older.superseded_by IS NULL AND older.id <> newer.id;
+  AND older.superseded_by IS DISTINCT FROM newer.id AND older.id <> newer.id;
+
+-- name: RestorePreparedAssertions :execrows
+-- A line that no other one of this edition replaces is a current one again.
+UPDATE registry_assertions a SET superseded_by = NULL
+FROM registry_run_assertions m
+WHERE m.run_id = @run_id AND m.assertion_id = a.id
+  AND m.supersedes_checksum = '' AND a.superseded_by IS NOT NULL;
 
 -- name: GetPreparedRunBinding :one
 SELECT prepared_manifest_sha256 FROM registry_source_runs
@@ -253,7 +262,7 @@ FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id = a.
 WHERE m.run_id = @run_id AND a.id > @after_id
   AND a.municipality_code IS NOT NULL AND a.state IS NOT NULL
   AND a.source = 'station-prep' AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= @run_id
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at
@@ -296,13 +305,13 @@ SELECT id FROM confirmed UNION ALL SELECT id FROM changed;
 -- name: CountPreparedPublicationRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = @run_id AND a.source='station-prep' AND a.municipality_code IS NOT NULL
-  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL;
+  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = '';
 
 -- name: CountUnpublishedPreparedRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = @run_id AND a.source='station-prep' AND a.municipality_code IS NOT NULL
   AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= @run_id
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at
@@ -313,7 +322,7 @@ WHERE m.run_id = @run_id AND a.source='station-prep' AND a.municipality_code IS 
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 JOIN directory_stations s ON s.id=a.station_id
 WHERE m.run_id= @run_id AND a.source='station-prep' AND a.municipality_code IS NOT NULL
- AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL
+ AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = ''
  AND (s.display_name IS DISTINCT FROM a.display_name OR s.address IS DISTINCT FROM a.address);
 
 -- Resolve references only for the bounded search page; do not walk the catalog.

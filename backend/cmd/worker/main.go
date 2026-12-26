@@ -93,6 +93,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -1215,6 +1216,9 @@ func run() error {
 	// price photo (B-BR-HELP-05).
 	registerHelpdesk(handlers, cfg, raw)
 	nativeKinds = append(nativeKinds, helpdeskapp.ProcessKind)
+	// A source that answers slowly keeps no other job waiting.
+	handlers[sourcehealth.JobKind] = sourceHealth(cfg, raw)
+	nativeKinds = append(nativeKinds, sourcehealth.JobKind)
 	dispatchers, err := workerDispatchers(queue, handlers, nativeKinds...)
 	if err != nil {
 		return err
@@ -1304,6 +1308,7 @@ func run() error {
 		consensusBoundarySchedule(),
 		coinsjobs.SweepSchedule(),
 		helpdeskjobs.SweepSchedule(),
+		sourceHealthSchedule(cfg.SourceHealthEnabled),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),

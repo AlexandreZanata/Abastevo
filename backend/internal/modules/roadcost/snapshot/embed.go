@@ -9,3 +9,9 @@ import "embed"
 //
 //go:embed *.json road-graph.bin
 var Files embed.FS
+
+// Dated holds only the files that say from when each table is, for a program that
+// serves no road costs.
+//
+//go:embed energy.json freight-floor.json manifest.json motor-oils.json tolls.json vehicles.json
+var Dated embed.FS
