@@ -1,10 +1,12 @@
 //! Actual ANP enforcement workbook reader (MEX-20a).
 //!
 //! The pinned profile is the official enforcement workbook published from
-//! 2019 on: one worksheet, the source wording of every column and the
-//! workbook date system as the only clock. A row keeps its own source
-//! record: distinct results that share a document stay distinct rows,
-//! nothing is merged and no fine, guilt, payment or finality is derived.
+//! 2019 on: the source wording of every column and the workbook date
+//! system as the only clock. Columns are found by their names, and every
+//! worksheet with the known names is read (B-BR-ENF-03). A row keeps its
+//! own source record: distinct results that share a document stay distinct
+//! rows, nothing is merged and no fine, guilt, payment or finality is
+//! derived.
 //!
 //! The reader minimizes what it emits. A company identifier is kept only
 //! when it is a valid CNPJ; personal identifiers, names, neighbourhoods
@@ -13,7 +15,7 @@
 
 use crate::cnpj::normalize_cnpj;
 use crate::types::{reason, sha256_hex, Counts, Limits, QuarantineRow, RunState};
-use crate::xlsx::{read_shared_strings, read_workbook, SheetRows, XlsxError};
+use crate::xlsx::{read_shared_strings, read_workbook, read_worksheets, SheetRows, XlsxError};
 use crate::zip::{ZipArchive, ZipLimits};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
@@ -21,11 +23,11 @@ use std::collections::{BTreeMap, HashSet};
 /// Source label of the enforcement workbook stream.
 pub const ENFORCEMENT_XLSX_SOURCE: &str = "anp-enforcement-xlsx";
 /// Pinned source profile of the enforcement workbook. The typed boundary
-/// (MEX-20b) requires this exact profile; a workbook revision that changes
-/// the columns needs a new profile and a new acceptance, never an
-/// automatic adaptation.
+/// (MEX-20b) requires this exact profile. More columns, another order or one
+/// more worksheet are the same profile; a known column that is renamed, missing
+/// or repeated needs a new one and a new acceptance.
 pub const ENFORCEMENT_XLSX_PROFILE: &str = "anp-enforcement-xlsx-2019-v1";
-/// Frozen column order of the pinned enforcement profile.
+/// Column names of the pinned enforcement profile, each needed exactly once.
 pub const ENFORCEMENT_XLSX_HEADERS: [&str; 11] = [
     "UF",
     "Município",
@@ -41,6 +43,8 @@ pub const ENFORCEMENT_XLSX_HEADERS: [&str; 11] = [
 ];
 /// Column count of the pinned enforcement profile.
 pub const ENFORCEMENT_XLSX_WIDTH: usize = 11;
+/// Widest worksheet that is read: the known columns and some that ANP may add.
+const MAX_COLUMNS: usize = 64;
 
 /// Refusal reasons of the enforcement workbook reader.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -205,18 +209,112 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (year, month as u32, day as u32)
 }
 
-/// Shape of the source subject identifier.
-fn subject_shape(raw: &str) -> &'static str {
-    let digits: String = raw
+/// Shape of the source subject identifier, and the company when it is one: a
+/// CNPJ, with letters or without, whose check digits are right. A person is only
+/// counted, and any other text, a CNPJ with wrong digits included, has no company.
+fn subject(raw: &str) -> (&'static str, Option<String>) {
+    let text: String = raw
         .chars()
         .filter(|character| !matches!(character, '.' | '/' | '-' | ' ' | '\t' | '\n' | '\r'))
         .collect();
-    if digits.len() == 14 && digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        "company-shaped"
-    } else if digits.len() == 11 && digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        "personal-shaped"
+    if let Ok(cnpj) = normalize_cnpj(&text) {
+        ("company-shaped", Some(cnpj))
+    } else if text.len() == 11 && text.bytes().all(|byte| byte.is_ascii_digit()) {
+        ("personal-shaped", None)
     } else {
-        "other"
+        ("other", None)
+    }
+}
+
+/// The place of each known column in one worksheet.
+type Places = [usize; ENFORCEMENT_XLSX_WIDTH];
+
+/// The worksheets with the known columns, or the known names that a table does
+/// not have exactly once. Its cells are not kept: a table without a header
+/// starts with the data of a person or a company.
+enum Tables {
+    Known(Vec<(String, Places)>),
+    Mismatch(Vec<&'static str>),
+}
+
+/// Finds every worksheet to read before any row is. A worksheet that has no
+/// known name and is too narrow for the table, such as a page of notes, is left
+/// alone; any other one without the known columns holds the workbook.
+fn find_tables(archive: &ZipArchive, strings: &[String]) -> Result<Tables, EnforcementXlsxError> {
+    let mut tables = Vec::new();
+    let mut notes = false;
+    for path in read_worksheets(archive).map_err(map_xlsx_error)? {
+        let mut rows =
+            SheetRows::new(archive, &path, strings, MAX_COLUMNS).map_err(map_xlsx_error)?;
+        let Some(first) = rows.next().transpose().map_err(map_xlsx_error)? else {
+            continue;
+        };
+        let unknown = match known_places(&first.cells) {
+            Ok(places) => {
+                tables.push((path, places));
+                continue;
+            }
+            Err(unknown) => unknown,
+        };
+        if unknown.len() < ENFORCEMENT_XLSX_WIDTH || holds_table(&first.cells) {
+            return Ok(Tables::Mismatch(unknown));
+        }
+        for row in rows {
+            if holds_table(&row.map_err(map_xlsx_error)?.cells) {
+                return Ok(Tables::Mismatch(unknown));
+            }
+        }
+        notes = true;
+    }
+    match (tables.is_empty(), notes) {
+        (false, _) => Ok(Tables::Known(tables)),
+        (true, true) => Ok(Tables::Mismatch(ENFORCEMENT_XLSX_HEADERS.to_vec())),
+        (true, false) => Err(EnforcementXlsxError::Contract(
+            "the worksheet has no header row".to_string(),
+        )),
+    }
+}
+
+/// The place of each known column, or the ones that are not there exactly once.
+fn known_places(cells: &[String]) -> Result<Places, Vec<&'static str>> {
+    let mut places = [0; ENFORCEMENT_XLSX_WIDTH];
+    let mut unknown = Vec::new();
+    for (place, name) in places.iter_mut().zip(ENFORCEMENT_XLSX_HEADERS) {
+        let mut at = (0..cells.len()).filter(|index| cells[*index] == name);
+        match (at.next(), at.next()) {
+            (Some(index), None) => *place = index,
+            _ => unknown.push(name),
+        }
+    }
+    if unknown.is_empty() {
+        Ok(places)
+    } else {
+        Err(unknown)
+    }
+}
+
+/// Whether a row is as wide as the known table.
+fn holds_table(cells: &[String]) -> bool {
+    cells
+        .iter()
+        .rposition(|cell| !cell.trim().is_empty())
+        .is_some_and(|last| last + 1 >= ENFORCEMENT_XLSX_WIDTH)
+}
+
+fn header_mismatch(file: &str, census: EnforcementCensus, unknown: &[&str]) -> EnforcementXlsxRun {
+    EnforcementXlsxRun {
+        state: RunState::Quarantined,
+        error_code: "header_mismatch".to_string(),
+        counts: Counts::default(),
+        census,
+        quarantine: vec![QuarantineRow {
+            schema_version: "station-quarantine-v1",
+            source: ENFORCEMENT_XLSX_SOURCE,
+            row_locator: format!("{file}:header"),
+            reason: reason::HEADER_MISMATCH,
+            detail: format!("columns that are not there exactly once: {unknown:?}"),
+            source_key: None,
+        }],
     }
 }
 
@@ -260,172 +358,137 @@ where
     let mut results: HashSet<String> = HashSet::new();
     let mut seen: HashSet<[u8; 32]> = HashSet::new();
 
-    let rows = SheetRows::new(
-        &archive,
-        &workbook.sheet_path,
-        &strings,
-        ENFORCEMENT_XLSX_WIDTH,
-    )
-    .map_err(map_xlsx_error)?;
-    let mut header: Option<Vec<String>> = None;
-    for row in rows {
-        let row = row.map_err(map_xlsx_error)?;
-        if header.is_none() {
-            let cells = pad(&row.cells);
-            if cells != ENFORCEMENT_XLSX_HEADERS {
-                return Ok(EnforcementXlsxRun {
-                    state: RunState::Quarantined,
-                    error_code: "header_mismatch".to_string(),
-                    counts: Counts::default(),
-                    census,
-                    quarantine: vec![QuarantineRow {
-                        schema_version: "station-quarantine-v1",
-                        source: ENFORCEMENT_XLSX_SOURCE,
-                        row_locator: format!("{file}:header"),
-                        reason: reason::HEADER_MISMATCH,
-                        detail: format!(
-                            "expected {ENFORCEMENT_XLSX_HEADERS:?}, received {cells:?}"
-                        ),
-                        source_key: None,
-                    }],
-                });
+    let tables = match find_tables(&archive, &strings)? {
+        Tables::Known(tables) => tables,
+        Tables::Mismatch(unknown) => return Ok(header_mismatch(file, census, &unknown)),
+    };
+    for (path, places) in tables {
+        // The number of a row goes on in the next worksheet.
+        let before = counts.input as u64;
+        let rows =
+            SheetRows::new(&archive, &path, &strings, MAX_COLUMNS).map_err(map_xlsx_error)?;
+        for row in rows.skip(1) {
+            let row = row.map_err(map_xlsx_error)?;
+            let locator = format!("{file}#row:{}", before + row.number);
+            if counts.input >= limits.max_rows {
+                return Err(EnforcementXlsxError::RowCap);
             }
-            header = Some(cells);
-            continue;
-        }
-        if counts.input >= limits.max_rows {
-            return Err(EnforcementXlsxError::RowCap);
-        }
-        counts.input += 1;
-        let cells = pad(&row.cells);
-        let subject_raw = cells[4].as_str();
-        let shape = subject_shape(subject_raw);
-        *census.subject_shapes.entry(shape.to_string()).or_insert(0) += 1;
-        let subject_cnpj = match shape {
-            "company-shaped" => match normalize_cnpj(subject_raw) {
-                Ok(cnpj) => {
-                    census.subjects_admitted += 1;
-                    Some(cnpj)
-                }
-                Err(_) => None,
-            },
-            _ => None,
-        };
+            counts.input += 1;
+            let cells = places.map(|place| row.cells.get(place).cloned().unwrap_or_default());
+            let subject_raw = cells[4].as_str();
+            let (shape, subject_cnpj) = subject(subject_raw);
+            *census.subject_shapes.entry(shape.to_string()).or_insert(0) += 1;
+            census.subjects_admitted += usize::from(subject_cnpj.is_some());
 
-        let date_text = cells[7].as_str();
-        let document_date = match numeric_date(date_text) {
-            Some(serial) => match serial_to_day(serial, workbook.date1904) {
-                Some((year, month, day)) => format!("{year:04}-{month:02}-{day:02}"),
+            let date_text = cells[7].as_str();
+            let document_date = match numeric_date(date_text) {
+                Some(serial) => match serial_to_day(serial, workbook.date1904) {
+                    Some((year, month, day)) => format!("{year:04}-{month:02}-{day:02}"),
+                    None => {
+                        counts.quarantined += 1;
+                        quarantine.push(QuarantineRow {
+                            schema_version: "station-quarantine-v1",
+                            source: ENFORCEMENT_XLSX_SOURCE,
+                            row_locator: locator,
+                            reason: reason::INVALID_FIELD,
+                            detail: "source date serial has no calendar day".to_string(),
+                            source_key: subject_cnpj.clone(),
+                        });
+                        continue;
+                    }
+                },
                 None => {
+                    census.nonnumeric_dates += 1;
                     counts.quarantined += 1;
                     quarantine.push(QuarantineRow {
                         schema_version: "station-quarantine-v1",
                         source: ENFORCEMENT_XLSX_SOURCE,
-                        row_locator: format!("{file}#row:{}", row.number),
+                        row_locator: locator,
                         reason: reason::INVALID_FIELD,
-                        detail: "source date serial has no calendar day".to_string(),
+                        detail: "source date is not an exact day serial".to_string(),
                         source_key: subject_cnpj.clone(),
                     });
                     continue;
                 }
-            },
-            None => {
-                census.nonnumeric_dates += 1;
-                counts.quarantined += 1;
-                quarantine.push(QuarantineRow {
-                    schema_version: "station-quarantine-v1",
-                    source: ENFORCEMENT_XLSX_SOURCE,
-                    row_locator: format!("{file}#row:{}", row.number),
-                    reason: reason::INVALID_FIELD,
-                    detail: "source date is not an exact day serial".to_string(),
-                    source_key: subject_cnpj.clone(),
-                });
-                continue;
+            };
+
+            let uf = cells[0].clone();
+            let municipality = cells[1].clone();
+            let segment = cells[6].clone();
+            let document_number = cells[8].clone();
+            let procedure = cells[9].clone();
+            let result = cells[10].clone();
+
+            documents.insert(document_number.clone());
+            let tuple = digest16(subject_raw, date_text, &document_number, &procedure);
+            tuples.insert(tuple);
+            let tuple_hash = bytes_to_hex(&tuple);
+
+            results.insert(result.clone());
+            let result_chars = result.chars().count();
+            if result_chars > census.result_max_chars {
+                census.result_max_chars = result_chars;
             }
-        };
-
-        let uf = cells[0].clone();
-        let municipality = cells[1].clone();
-        let segment = cells[6].clone();
-        let document_number = cells[8].clone();
-        let procedure = cells[9].clone();
-        let result = cells[10].clone();
-
-        documents.insert(document_number.clone());
-        let tuple = digest16(subject_raw, date_text, &document_number, &procedure);
-        tuples.insert(tuple);
-        let tuple_hash = bytes_to_hex(&tuple);
-
-        results.insert(result.clone());
-        let result_chars = result.chars().count();
-        if result_chars > census.result_max_chars {
-            census.result_max_chars = result_chars;
-        }
-        if result_chars > 64 {
-            census.results_over_64_chars += 1;
-        }
-        *census.segments.entry(segment.clone()).or_insert(0) += 1;
-        match census.first_date.as_ref() {
-            Some(first) if first.as_str() > document_date.as_str() => {
-                census.first_date = Some(document_date.clone());
+            if result_chars > 64 {
+                census.results_over_64_chars += 1;
             }
-            None => census.first_date = Some(document_date.clone()),
-            _ => {}
-        }
-        match census.last_date.as_ref() {
-            Some(last) if last.as_str() < document_date.as_str() => {
-                census.last_date = Some(document_date.clone());
+            *census.segments.entry(segment.clone()).or_insert(0) += 1;
+            match census.first_date.as_ref() {
+                Some(first) if first.as_str() > document_date.as_str() => {
+                    census.first_date = Some(document_date.clone());
+                }
+                None => census.first_date = Some(document_date.clone()),
+                _ => {}
             }
-            None => census.last_date = Some(document_date.clone()),
-            _ => {}
-        }
+            match census.last_date.as_ref() {
+                Some(last) if last.as_str() < document_date.as_str() => {
+                    census.last_date = Some(document_date.clone());
+                }
+                None => census.last_date = Some(document_date.clone()),
+                _ => {}
+            }
 
-        let record_hash = sha256_hex(
-            [
-                subject_cnpj.as_deref().unwrap_or_default(),
-                uf.as_str(),
-                municipality.as_str(),
-                segment.as_str(),
-                document_date.as_str(),
-                document_number.as_str(),
-                procedure.as_str(),
-                result.as_str(),
-            ]
-            .join("\u{1f}")
-            .as_bytes(),
-        );
-        let mut digest = [0u8; 32];
-        digest.copy_from_slice(&hex_to_bytes(&record_hash));
-        let exact_repeat = !seen.insert(digest);
-        if exact_repeat {
-            counts.duplicates += 1;
-        } else {
-            counts.accepted += 1;
+            let record_hash = sha256_hex(
+                [
+                    subject_cnpj.as_deref().unwrap_or_default(),
+                    uf.as_str(),
+                    municipality.as_str(),
+                    segment.as_str(),
+                    document_date.as_str(),
+                    document_number.as_str(),
+                    procedure.as_str(),
+                    result.as_str(),
+                ]
+                .join("\u{1f}")
+                .as_bytes(),
+            );
+            let mut digest = [0u8; 32];
+            digest.copy_from_slice(&hex_to_bytes(&record_hash));
+            let exact_repeat = !seen.insert(digest);
+            if exact_repeat {
+                counts.duplicates += 1;
+            } else {
+                counts.accepted += 1;
+            }
+            let record = EnforcementSourceRecord {
+                schema_version: "enforcement-source-record-v1",
+                source: ENFORCEMENT_XLSX_SOURCE,
+                row_locator: locator,
+                record_hash,
+                tuple_hash,
+                subject_cnpj,
+                subject_kind: shape,
+                uf,
+                municipality,
+                segment,
+                document_date,
+                document_number,
+                procedure,
+                result,
+                exact_repeat,
+            };
+            emit(&record)?;
         }
-        let record = EnforcementSourceRecord {
-            schema_version: "enforcement-source-record-v1",
-            source: ENFORCEMENT_XLSX_SOURCE,
-            row_locator: format!("{file}#row:{}", row.number),
-            record_hash,
-            tuple_hash,
-            subject_cnpj,
-            subject_kind: shape,
-            uf,
-            municipality,
-            segment,
-            document_date,
-            document_number,
-            procedure,
-            result,
-            exact_repeat,
-        };
-        emit(&record)?;
-    }
-
-    if header.is_none() {
-        return Err(EnforcementXlsxError::Contract(
-            "the worksheet has no header row".to_string(),
-        ));
     }
     census.rows = counts.input;
     census.distinct_documents = documents.len();
@@ -451,14 +514,6 @@ fn map_xlsx_error(error: XlsxError) -> EnforcementXlsxError {
             EnforcementXlsxError::Contract("shared string refused".to_string())
         }
     }
-}
-
-fn pad(cells: &[String]) -> Vec<String> {
-    let mut padded = cells.to_vec();
-    while padded.len() < ENFORCEMENT_XLSX_WIDTH {
-        padded.push(String::new());
-    }
-    padded
 }
 
 /// Exact day serial of a source date value. A value with a fractional
@@ -508,7 +563,8 @@ fn bytes_to_hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        numeric_date, parse_enforcement_xlsx, serial_to_day, subject_shape, EnforcementXlsxError,
+        numeric_date, parse_enforcement_xlsx, serial_to_day, subject, EnforcementSourceRecord,
+        EnforcementXlsxError, EnforcementXlsxRun,
     };
     use crate::types::RunState;
     use crate::zip::tests::stored_archive;
@@ -522,48 +578,69 @@ mod tests {
     /// Synthetic enforcement workbook: the pinned column order, one
     /// company subject, one personal subject and one exact repeat.
     fn workbook_bytes(rows: &[Vec<String>]) -> Vec<u8> {
+        workbook_of(&[rows])
+    }
+
+    /// The same workbook with more sheets.
+    fn workbook_of(sheets: &[&[Vec<String>]]) -> Vec<u8> {
         let mut strings: Vec<String> = Vec::new();
         let mut shared = String::from(
             "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"0\" uniqueCount=\"0\">",
         );
-        let mut sheet = String::from(
-            "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>",
-        );
-        for (index, row) in rows.iter().enumerate() {
-            let number = index + 1;
-            sheet.push_str(&format!("<row r=\"{number}\">"));
-            for (column, value) in row.iter().enumerate() {
-                let letter = column_letter(column);
-                if index > 0 && column == 7 {
-                    sheet.push_str(&format!("<c r=\"{letter}{number}\"><v>{value}</v></c>"));
-                    continue;
-                }
-                let position = match strings.iter().position(|existing| existing == value) {
-                    Some(position) => position,
-                    None => {
-                        strings.push((*value).to_string());
-                        shared.push_str(&format!("<si><t>{}</t></si>", escape(value)));
-                        strings.len() - 1
+        let mut parts: Vec<(String, String)> = Vec::new();
+        for (position, rows) in sheets.iter().enumerate() {
+            let mut sheet = String::from(
+                "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>",
+            );
+            for (index, row) in rows.iter().enumerate() {
+                let number = index + 1;
+                sheet.push_str(&format!("<row r=\"{number}\">"));
+                for (column, value) in row.iter().enumerate() {
+                    let letter = column_letter(column);
+                    if index > 0 && rows[0].get(column).is_some_and(|name| name == HEADER[7]) {
+                        sheet.push_str(&format!("<c r=\"{letter}{number}\"><v>{value}</v></c>"));
+                        continue;
                     }
-                };
-                sheet.push_str(&format!(
-                    "<c r=\"{letter}{number}\" t=\"s\"><v>{position}</v></c>"
-                ));
+                    let position = match strings.iter().position(|existing| existing == value) {
+                        Some(position) => position,
+                        None => {
+                            strings.push((*value).to_string());
+                            shared.push_str(&format!("<si><t>{}</t></si>", escape(value)));
+                            strings.len() - 1
+                        }
+                    };
+                    sheet.push_str(&format!(
+                        "<c r=\"{letter}{number}\" t=\"s\"><v>{position}</v></c>"
+                    ));
+                }
+                sheet.push_str("</row>");
             }
-            sheet.push_str("</row>");
+            sheet.push_str("</sheetData></worksheet>");
+            parts.push((format!("xl/worksheets/sheet{}.xml", position + 1), sheet));
         }
-        sheet.push_str("</sheetData></worksheet>");
         shared.push_str("</sst>");
-        let workbook = WORKBOOK.as_bytes().to_vec();
-        let rels = RELS.as_bytes().to_vec();
-        let shared = shared.into_bytes();
-        let sheet = sheet.into_bytes();
+        let mut names = String::new();
+        let mut targets = String::new();
+        for number in 2..=sheets.len() {
+            names.push_str(&format!(
+                "<sheet name=\"Planilha{number}\" sheetId=\"{number}\" r:id=\"rId{number}\"/>"
+            ));
+            targets.push_str(&format!(
+                "<Relationship Id=\"rId{number}\" Target=\"worksheets/sheet{number}.xml\"/>"
+            ));
+        }
+        let workbook = WORKBOOK.replace("</sheets>", &format!("{names}</sheets>"));
+        let rels = RELS.replace("</Relationships>", &format!("{targets}</Relationships>"));
         let mut members: Vec<(&str, &[u8])> = vec![
-            ("xl/workbook.xml", workbook.as_slice()),
-            ("xl/_rels/workbook.xml.rels", rels.as_slice()),
-            ("xl/sharedStrings.xml", shared.as_slice()),
-            ("xl/worksheets/sheet1.xml", sheet.as_slice()),
+            ("xl/workbook.xml", workbook.as_bytes()),
+            ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+            ("xl/sharedStrings.xml", shared.as_bytes()),
         ];
+        members.extend(
+            parts
+                .iter()
+                .map(|(name, sheet)| (name.as_str(), sheet.as_bytes())),
+        );
         members.sort_by(|left, right| left.0.cmp(right.0));
         stored_archive(&members)
     }
@@ -822,6 +899,181 @@ mod tests {
         );
     }
 
+    /// One row that differs from the others in its document number.
+    fn action(subject: &str, document: &str) -> Vec<String> {
+        row(
+            "SP",
+            "São Paulo",
+            "Centro Sintético",
+            "Rua Sintética 1",
+            subject,
+            "Empresa Sintética Ltda",
+            "Revenda de Combustíveis",
+            "43467",
+            document,
+            "Procedimento sintético",
+            "Resultado sintético",
+        )
+    }
+
+    fn read(sheets: &[&[Vec<String>]]) -> (EnforcementXlsxRun, Vec<EnforcementSourceRecord>) {
+        let mut records = Vec::new();
+        let run = parse_enforcement_xlsx(
+            "synthetic.xlsx",
+            workbook_of(sheets),
+            &Limits::default(),
+            |record| {
+                records.push(record.clone());
+                Ok(())
+            },
+        )
+        .unwrap();
+        (run, records)
+    }
+
+    fn cells(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_string()).collect()
+    }
+
+    fn held(sheets: &[&[Vec<String>]]) {
+        let mut emitted = 0;
+        let refused = parse_enforcement_xlsx(
+            "synthetic.xlsx",
+            workbook_of(sheets),
+            &Limits::default(),
+            |_record| {
+                emitted += 1;
+                Ok(())
+            },
+        )
+        .and_then(|run| {
+            // A sheet without a header starts with somebody's data.
+            assert!(!format!("{:?}", run.quarantine).contains("Sintético"));
+            run.require_rows()
+        });
+        assert_eq!(emitted, 0);
+        assert_eq!(
+            refused,
+            Err(EnforcementXlsxError::Profile("header_mismatch".into()))
+        );
+    }
+
+    #[test]
+    fn a_second_sheet_with_the_known_header_is_read_after_the_first() {
+        let first = [
+            header_row(),
+            action("36754752000195", "1"),
+            action("36754752000195", "2"),
+        ];
+        let second = [
+            header_row(),
+            action("36754752000195", "3"),
+            // The same row in both sheets is one repeat, not a second fact.
+            action("36754752000195", "1"),
+        ];
+        let (run, records) = read(&[&first, &second]);
+        assert_eq!(run.require_rows(), Ok(()));
+        assert_eq!((run.counts.input, run.census.rows), (4, 4));
+        assert_eq!((run.counts.accepted, run.counts.duplicates), (3, 1));
+        let places: Vec<_> = records
+            .iter()
+            .map(|record| record.row_locator.as_str())
+            .collect();
+        // One number for each row of the workbook: it goes on in the next sheet.
+        assert_eq!(
+            places,
+            [
+                "synthetic.xlsx#row:2",
+                "synthetic.xlsx#row:3",
+                "synthetic.xlsx#row:4",
+                "synthetic.xlsx#row:5"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_sheet_that_cannot_hold_the_table_is_left_alone() {
+        let data = [header_row(), action("36754752000195", "1")];
+        let notes = [cells(&["Observação"]), cells(&["Texto sintético", "2026"])];
+        let (alone, _) = read(&[&data]);
+        for sheets in [
+            vec![&data[..], &notes[..]],
+            vec![&notes[..], &data[..]],
+            vec![&data[..], &[]],
+        ] {
+            let (run, records) = read(&sheets);
+            assert_eq!(run.require_rows(), Ok(()));
+            assert_eq!(run.counts, alone.counts);
+            assert_eq!(records[0].row_locator, "synthetic.xlsx#row:2");
+        }
+    }
+
+    #[test]
+    fn a_second_sheet_with_another_header_holds_the_workbook() {
+        let data = [header_row(), action("36754752000195", "1")];
+        let mut renamed = header_row();
+        renamed[10] = "Situação".to_string();
+        held(&[&data, &[renamed, action("36754752000195", "2")]]);
+        // Rows that go on without a header.
+        held(&[&data, &[action("36754752000195", "2")]]);
+        // A title above rows that the notes of a workbook never have.
+        held(&[
+            &data,
+            &[cells(&["Ações de 2027"]), action("36754752000195", "2")],
+        ]);
+        // A part of the known table.
+        held(&[&data, &[cells(&["UF", "Resultado"]), cells(&["SP", "x"])]]);
+    }
+
+    #[test]
+    fn more_columns_and_another_order_change_no_record() {
+        let plain = [header_row(), action("36754752000195", "1")];
+        let (_, expected) = read(&[&plain]);
+        let mut wider = plain.clone();
+        wider[0].insert(3, "CEP".to_string());
+        wider[1].insert(3, "01001000".to_string());
+        wider[0].push("Situação".to_string());
+        wider[1].push("Texto que ninguém pediu".to_string());
+        let mut reversed = plain.clone();
+        reversed.iter_mut().for_each(|row| row.reverse());
+        for changed in [wider, reversed] {
+            let (run, records) = read(&[&changed]);
+            assert_eq!(run.require_rows(), Ok(()));
+            assert_eq!(
+                serde_json::to_string(&records).unwrap(),
+                serde_json::to_string(&expected).unwrap()
+            );
+        }
+        // A known name twice says nothing about which one is right.
+        let mut twice = plain.clone();
+        twice[0].push("Resultado".to_string());
+        twice[1].push("Outro".to_string());
+        held(&[&twice]);
+    }
+
+    #[test]
+    fn a_company_number_with_letters_is_a_company() {
+        let rows = [
+            header_row(),
+            action("12.abc.345/01de-35", "1"),
+            action("12ABC34501DE36", "2"),
+            action("36754752000196", "3"),
+        ];
+        let (run, records) = read(&[&rows]);
+        assert_eq!(run.require_rows(), Ok(()));
+        assert_eq!((run.counts.accepted, run.counts.quarantined), (3, 0));
+        assert_eq!(records[0].subject_cnpj.as_deref(), Some("12ABC34501DE35"));
+        assert_eq!(records[0].subject_kind, "company-shaped");
+        // Wrong check digits, with letters or without: the action stays, and it
+        // belongs to no company.
+        for record in &records[1..] {
+            assert_eq!(record.subject_cnpj, None);
+            assert_eq!(record.subject_kind, "other");
+        }
+        assert_eq!(run.census.subjects_admitted, 1);
+        assert_eq!(run.census.subject_shapes.get("other"), Some(&2));
+    }
+
     #[test]
     fn a_workbook_without_rows_never_becomes_an_edition() {
         let run = parse_enforcement_xlsx(
@@ -869,11 +1121,12 @@ mod tests {
 
     #[test]
     fn classifies_the_subject_shape_without_keeping_the_value() {
-        assert_eq!(subject_shape("36754752000195"), "company-shaped");
-        assert_eq!(subject_shape("36.754.752/0001-95"), "company-shaped");
-        assert_eq!(subject_shape("12345678901"), "personal-shaped");
-        assert_eq!(subject_shape("7"), "other");
-        assert_eq!(subject_shape(""), "other");
+        let shape = |raw| subject(raw).0;
+        assert_eq!(shape("36754752000195"), "company-shaped");
+        assert_eq!(shape("36.754.752/0001-95"), "company-shaped");
+        assert_eq!(shape("12345678901"), "personal-shaped");
+        assert_eq!(shape("7"), "other");
+        assert_eq!(shape(""), "other");
     }
 
     #[test]

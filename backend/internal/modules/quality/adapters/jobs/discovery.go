@@ -38,7 +38,8 @@ type ImportPayload struct {
 // Converged dedupe replays never charge the budget, so repeated runs make
 // forward progress through later members instead of re-charging the same
 // already-enqueued editions; a dead converged job is left for the audited
-// operator replay path and never forks duplicate work.
+// operator replay path or a newer reader (readerVersion) and never forks
+// duplicate work.
 type Discovery struct {
 	Source      string
 	Stream      string

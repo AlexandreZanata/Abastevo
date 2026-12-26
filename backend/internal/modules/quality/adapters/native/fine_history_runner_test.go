@@ -13,8 +13,8 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/prepared"
 )
 
-func TestSevenFineResourcesUseExactVerifiedPeriods(t *testing.T) {
-	for _, tc := range []struct{ period, file string }{{"2016-2019", "multas-aplicadas-2016a2019.csv"}, {"2020", "multas-aplicadas-2020.csv"}, {"2021", "multas-2021-junho22.xlsx"}, {"2022", "multas-aplicadas-2022.csv"}, {"2023", "multas-aplicadas-2023.csv"}, {"2024", "multas-aplicadas-2024.csv"}, {"2025", "multas-aplicadas-2025.csv"}} {
+func TestFineResourcesUseExactVerifiedPeriods(t *testing.T) {
+	for _, tc := range []struct{ period, file string }{{"2016-2019", "multas-aplicadas-2016a2019.csv"}, {"2020", "multas-aplicadas-2020.csv"}, {"2021", "multas-2021-junho22.xlsx"}, {"2022", "multas-aplicadas-2022.csv"}, {"2023", "multas-aplicadas-2023.csv"}, {"2024", "multas-aplicadas-2024.csv"}, {"2025", "multas-aplicadas-2025.csv"}, {"2026", "multas-aplicadas-2026.csv"}} {
 		raw := "https://www.gov.br" + FineResourcePrefix + tc.file
 		if got, e := FineResourcePeriod(raw); e != nil || got != tc.period || ValidateFineResourceSelection(raw, tc.period) != nil {
 			t.Fatal("exact resource refused", tc.period, e)
@@ -25,7 +25,7 @@ func TestSevenFineResourcesUseExactVerifiedPeriods(t *testing.T) {
 			}
 		}
 	}
-	for _, file := range []string{"multas-aplicadas-2016.csv", "multas-aplicadas-2017.csv", "multas-aplicadas-2021.csv", "multas-aplicadas-2024-excel.xlsx", "multas-aplicadas-2026.csv"} {
+	for _, file := range []string{"multas-aplicadas-2016.csv", "multas-aplicadas-2017.csv", "multas-aplicadas-2021.csv", "multas-aplicadas-2024-excel.xlsx", "multas-2026.csv", "multas-aplicadas-26.csv"} {
 		if _, e := FineResourcePeriod("https://www.gov.br" + FineResourcePrefix + file); e == nil {
 			t.Fatal("invented/unverified profile accepted")
 		}

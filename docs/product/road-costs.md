@@ -52,6 +52,12 @@ Prices are integer centavos for three bases: `car` (two axles, single wheel),
 A plaza that the table lists without a car price is `UNKNOWN`: the map value is
 never used there, because the table says that this price does not exist.
 
+A price in the table has one or two decimals, after a comma or a point: `11,40`
+and `11.40` are the same. A dot separates thousands only beside a comma. A price
+without a certain meaning, such as `1.140` or `1140`, or above R$ 200 holds the
+preparation, and the snapshot in use stays. The same happens when the new list of
+tolls is empty or has over a fifth fewer than the stored one.
+
 Weekend prices, when published, are kept apart and apply on Saturday and
 Sunday. Tolls charged by distance travelled (`by_distance`) are listed with a
 notice and never added to the total.

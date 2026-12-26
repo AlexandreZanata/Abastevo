@@ -3,6 +3,7 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -167,8 +168,21 @@ func testFineFileRustPostGISRecoveryCorrectionAndCleanup(t *testing.T, period st
 	if e = im.Handle(ctx, makeJob(raw)); e == nil || strings.Contains(e.Error(), "private invalid source") {
 		t.Fatal("malformed native source accepted/leaked", e)
 	}
+	// A file with only its header, or with people only, is not an edition.
+	lines := bytes.SplitAfter(original, []byte("\n"))
+	people := bytes.ReplaceAll(original, []byte("11.222.333/0001-81"), []byte("000.000.000-00"))
+	for name, body := range map[string][]byte{"header only": bytes.Join(lines[:7], nil), "people only": people} {
+		raw = body
+		if e = im.Handle(ctx, makeJob(raw)); e == nil || !strings.Contains(e.Error(), "empty: no row of the file could be used") {
+			t.Fatal(name, "published or without its reason", e)
+		}
+		_, _, kept, e := reader.Sanctions(ctx, time.Now(), "sanctions", "sanction-v1", "", "", "", 10)
+		if e != nil || kept.RevisionID != latest.RevisionID {
+			t.Fatal(name, "replaced the published fines", e)
+		}
+	}
 	children, e := os.ReadDir(root)
-	if e != nil || len(children) != 0 || closed != 8 {
+	if e != nil || len(children) != 0 || closed != 10 {
 		t.Fatal("owned native file cleanup", len(children), closed, e)
 	}
 	if e = p.QueryRow(ctx, "SELECT count(*) FROM quality_revisions").Scan(&n); e != nil || n != 2 {

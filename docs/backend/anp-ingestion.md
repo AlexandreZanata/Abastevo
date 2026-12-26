@@ -38,12 +38,32 @@ A harmless change of the workbook enters alone. A change whose meaning is not ce
 - **B-BR-SOURCE-11 (reading again).** Content that gave a week its prices is never published again, whatever version of the reader comes later: no new revision, no second notice. Content that was refused is read again once by a newer reader, once for each acceptance, and once when the week that it was compared with is no longer the last published one. A release with another code number of the reader (`ParserVersion`) or with any change of the shared tables is a newer reader; discovery then queues the refused files of the last five weeks once more, also when their three jobs ended long ago.
 - **B-BR-SOURCE-12 (acceptance).** The owner or an admin may accept a held week with [one command](../operations/anp-source-drift.md#accept-a-held-week). It names the content by its checksum, every reason that was shown and why the file is right, and it is kept for ever in `source_acceptances`. It publishes nothing itself: the next import of the same bytes does, with the rows that can be used, and a reason that nobody saw holds the week again. The import that held the week does it, so a past week that the price history brought still creates no station (B-BR-HIST-03). A file that is not certain is never accepted: an unreadable format, a missing or repeated column, sheets that differ, the summary, another week, dates with the month first, another unit, or no usable row. After a real price shock every week is held; accepting the first one is enough when the next ones follow it, because each publication reads the later held weeks again against itself.
 
+## Fuel quality archives
+
+The quality programme (PMQC) publishes one ZIP for each year or month, with one CSV for each month inside. `quality-discovery` walks the archives that its page links, one a day, and queues one `quality-import` for each month that is new or has new bytes.
+
+- **B-BR-PMQC-01 (form).** A CSV is read when its 19 known columns are there once each, by their exact names and in any order. More columns are ignored. A missing, renamed or repeated one refuses the file, and so does a month without a row that can be used (`empty`): the published month stays.
+- **B-BR-PMQC-02 (documents).** A PDF, text or word processor file inside the archive is counted and left alone; the log says how many (`quality.archive-documents`). Any other unknown member refuses the archive, because it may be data under a new name.
+- **B-BR-PMQC-03 (bad archive).** An archive that cannot be downloaded or read fails the job with its name and the reason, and holds no other one back: the same run plans the next readable archive, after at most three downloads. Each attempt of the job asks for the bad one again. The last attempt leaves it behind, so the job ends dead and the next day goes on from there; the walk comes back to it after the whole page.
+- **B-BR-PMQC-04 (one preference).** A month that has its own file on the page belongs to that file. The annual archive only fills such a month while nothing of it is recorded, so a new version of the year never replaces it. A month without its own file follows the annual archive.
+- **B-BR-QUALITY-01 (reading again).** It holds for the fines and the enforcement workbook too. A file that is published is never queued again. One that was refused is read once more by a newer reader, when discovery comes to it again: every release that accepts a form refused before raises `readerVersion`, because a job that ended dead is never queued a second time under the same key.
+
+## Fines
+
+ANP publishes one CSV of fines for each year, and one for 2016 to 2019. `quality-sanctions-discovery` looks at one listed file a day and queues a `quality-sanctions-import` when its bytes are new.
+
+- **B-BR-FINE-01 (new year).** A file `multas-aplicadas-YYYY.csv` from 2025 on is read in the form of 2025: the title has to name the same year, and the nine columns have to be the same, in the same order. Any other form is refused and changes nothing that is published. The files of 2016 to 2024 have their own forms. The newest year is the edition that a read shows when it asks for none; the years before stay in the history.
+- **B-BR-FINE-02 (unknown file).** A linked file of data (CSV, Excel, ODS or ZIP) that is in the folder of the fines, or whose name starts with `multas`, and is none of the known ones is not downloaded. A link to the page of the file (`/view`) or to its download address (`/@@download`) counts as such a file, unless the page also links the known file itself. The job reads the next known file, and then fails with `unknown-address` and the addresses, every day while the link is there. Documents and pages are ignored.
+- **B-BR-FINE-03 (empty).** A file without a row that can be used, such as one with only its header, is refused with `empty`: the published year stays.
+
 ## Enforcement workbook
 
 The enforcement edition is one cumulative workbook, so each version replaces the whole published one.
 
-- **B-BR-ENF-01.** A workbook without rows, or whose columns are not the known ones, is refused. The preparer writes nothing, a manifest with zero rows is not accepted, and the published edition stays. The job fails with `native preparation unavailable`, which does not say which of the two it was: open the workbook and compare its first row.
+- **B-BR-ENF-01.** A workbook without rows, or without the known columns, is refused. The preparer writes nothing, a manifest with zero rows is not accepted, and the published edition stays. The job fails with `native preparation unavailable`, which does not say which of the two it was: open the workbook and compare its first row.
 - **B-BR-ENF-02.** A workbook with over a fifth fewer rows than the published edition is held with `row-drop` and both counts, because a cumulative file only grows. A real fall of that size waits for a release: nobody can accept it by hand.
+- **B-BR-ENF-03 (form).** The 11 known columns are found by their exact names, each once, in the first row and in any order. More columns are ignored, and their text is never stored. Every sheet with these names is read, and the number of a row goes on from one sheet to the next; a row that is in two sheets counts once. A sheet that has none of the names and is too narrow for the table, such as a page of notes, is left alone. Any other sheet refuses the whole workbook.
+- **B-BR-ENF-04 (company).** The CNPJ may have letters, as in the rest of the project. When its check digits are wrong, the action stays in the edition and belongs to no company (`other`), as one with an unreadable number does.
 
 ## Geolocation plan
 

@@ -90,6 +90,9 @@ func (im FileImport) importFile(ctx context.Context, payload ImportPayload) (err
 	if e = verifyArtifact(ctx, file, payload.SHA256); e != nil {
 		return e
 	}
+	if batch.Counts.Accepted == 0 {
+		return fileImportError("empty: no row of the file could be used")
+	}
 	if batch.Guard == nil {
 		return fileImportError("live identity guard unavailable")
 	}

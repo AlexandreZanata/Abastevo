@@ -1,5 +1,6 @@
 //! ANTT toll tables: one page per concession, category 1 per plaza.
-use super::text::{br_decimal, fold, html_tables, iso_date, strip_tags};
+use super::text::{br_decimal, dot_decimal, fold, html_tables, iso_date, strip_tags};
+use super::tolls::MAX_CHARGE;
 use super::{refuse, RoadError};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -71,32 +72,59 @@ fn trimmed(row: &[String]) -> &[String] {
     &row[start..end]
 }
 
+/// A price in centavos, or nothing for a cell without a digit, such as a dash.
+/// `11,40` and `11.40` are the same price. Dots separate thousands only beside a
+/// comma, so `1.140` and `1140` have no certain meaning and hold the page, as a
+/// price that no toll can have does (B-BR-ROAD-02).
+fn amount(cell: &str) -> Result<Option<i64>, RoadError> {
+    if !cell.contains(|c: char| c.is_ascii_digit()) {
+        return Ok(None);
+    }
+    let text = cell.trim().trim_start_matches("R$").trim();
+    let value = match (text.split_once(','), text.split_once('.')) {
+        (Some((whole, _)), _) => {
+            let mut groups = whole.split('.');
+            let first = groups.next().map_or(0, str::len);
+            let grouped = groups.all(|group| group.len() == 3);
+            (grouped && (first <= 3 || !whole.contains('.')))
+                .then(|| br_decimal(text, 2))
+                .flatten()
+        }
+        (None, Some((_, fraction))) if fraction.len() <= 2 => dot_decimal(text, 2),
+        _ => None,
+    };
+    match value {
+        Some(value) if value <= MAX_CHARGE => Ok(Some(value)),
+        _ => refuse(format!("toll price without a certain meaning: {cell:?}")),
+    }
+}
+
 /// Values after the multiplier column of a category row.
-fn category_values(row: &[String]) -> Option<Vec<Option<i64>>> {
+fn category_values(row: &[String]) -> Result<Option<Vec<Option<i64>>>, RoadError> {
     let cells = trimmed(row);
     let multiplier = cells
         .iter()
         .skip(2)
-        .position(|cell| matches!(fold(cell).as_str(), "SIMPLES" | "DUPLA"))?
-        + 3;
-    Some(
-        cells
-            .get(multiplier + 1..)?
-            .iter()
-            .map(|cell| br_decimal(cell, 2))
-            .collect(),
-    )
+        .position(|cell| matches!(fold(cell).as_str(), "SIMPLES" | "DUPLA"));
+    multiplier
+        .and_then(|at| cells.get(at + 4..))
+        .map(|values| values.iter().map(|cell| amount(cell)).collect())
+        .transpose()
 }
 
 /// Motorcycle price per plaza. The row carries dashes or nothing when the
 /// contract exempts motorcycles; one dash among prices is only a missing value.
 fn motorcycle_values(row: &[String], plazas: usize) -> Result<Vec<Option<i64>>, RoadError> {
-    let mut values = category_values(row).unwrap_or_default();
+    let mut values = category_values(row)?.unwrap_or_default();
     if values.iter().any(Option::is_some) {
         values.resize(plazas, None);
         return Ok(values);
     }
-    if trimmed(row).iter().skip(2).any(|cell| cell.contains(',')) {
+    if trimmed(row)
+        .iter()
+        .skip(2)
+        .any(|cell| cell.contains([',', '.']))
+    {
         return refuse("motorcycle row with prices in unknown columns");
     }
     Ok(vec![Some(0); plazas])
@@ -149,7 +177,7 @@ fn table_tariff(table: &[Vec<String>], date: &str) -> Result<Option<OperatorTari
     let Some(car_row) = position("1", "AUTOMOVEL") else {
         return Ok(None);
     };
-    let Some(cars) = category_values(&table[car_row]) else {
+    let Some(cars) = category_values(&table[car_row])? else {
         return refuse("tariff table without values");
     };
     let motos = table
@@ -161,8 +189,10 @@ fn table_tariff(table: &[Vec<String>], date: &str) -> Result<Option<OperatorTari
         })
         .map(|row| motorcycle_values(row, cars.len()))
         .transpose()?;
-    let trucks: Option<Vec<Option<i64>>> =
-        position("2", "CAMINHAO").and_then(|at| category_values(&table[at]));
+    let trucks = match position("2", "CAMINHAO") {
+        Some(at) => category_values(&table[at])?,
+        None => None,
+    };
     let price = |index: usize| Price {
         car: cars[index],
         moto: cars[index].and_then(|_| motos.as_ref().and_then(|values| values[index])),
@@ -292,6 +322,62 @@ mod tests {
         let exempt = read("<td>-</td><td>Dupla</td><td>-</td><td>-</td><td>-</td><td>-</td>");
         assert_eq!(exempt.unwrap().price(Some(1)).unwrap().moto, Some(0));
         assert!(read("<td>2</td><td>0,5</td><td>5,40</td><td>5,40</td><td>-</td>").is_err());
+    }
+
+    /// One plaza: a car, a truck of two axles and a motorcycle.
+    fn one_plaza(car: &str, truck: &str, moto: &str) -> Result<OperatorTariff, RoadError> {
+        parse_tariff_page(&page(&format!(
+            "<tr><td>1</td><td>Automóvel</td><td>2</td><td>Simples</td><td>1,0</td><td>{car}</td></tr>\
+             <tr><td>2</td><td>Caminhão leve</td><td>2</td><td>Dupla</td><td>2,0</td><td>{truck}</td></tr>\
+             <tr><td>9</td><td>Motocicletas</td><td>2</td><td>Simples</td><td>0,5</td><td>{moto}</td></tr>"
+        )))
+    }
+
+    #[test]
+    fn a_decimal_point_and_a_comma_are_the_same_price() {
+        let comma = one_plaza("11,40", "22,80", "5,70").unwrap();
+        assert_eq!(comma.price(None).unwrap().car, Some(1140));
+        assert_eq!(comma.price(None).unwrap().axle, Some(1140));
+        assert_eq!(comma.price(None).unwrap().moto, Some(570));
+        assert_eq!(one_plaza("11.40", "22.80", "5.70").unwrap(), comma);
+        assert_eq!(one_plaza("R$ 11.40", "R$ 22,80", "5,7").unwrap(), comma);
+    }
+
+    #[test]
+    fn a_price_without_a_certain_meaning_holds_the_page() {
+        for cell in [
+            "1.140", "1140", "11", "1.140,00", "200,01", "1.1,40", "11.4.0", "11,40*", "11,405",
+            "-11,40",
+        ] {
+            assert!(one_plaza(cell, "22,80", "5,70").is_err(), "car {cell}");
+            assert!(one_plaza("11,40", cell, "5,70").is_err(), "truck {cell}");
+            assert!(one_plaza("11,40", "22,80", cell).is_err(), "moto {cell}");
+        }
+        assert_eq!(
+            one_plaza("200,00", "", "5,70")
+                .unwrap()
+                .price(None)
+                .unwrap(),
+            &Price {
+                car: Some(20_000),
+                moto: Some(570),
+                axle: Some(20_000),
+                ..Price::default()
+            }
+        );
+    }
+
+    #[test]
+    fn motorcycle_prices_with_a_point_in_unknown_columns_are_not_an_exemption() {
+        let read = |price: &str| {
+            parse_tariff_page(&page(&format!(
+                "<tr><td>1</td><td>Automóvel</td><td>2</td><td>Simples</td><td>1,0</td><td>11,40</td></tr>\
+                 <tr><td>9</td><td>Motocicletas</td><td>2</td><td>-</td><td>{price}</td></tr>"
+            )))
+        };
+        assert!(read("5,70").is_err());
+        assert!(read("5.70").is_err());
+        assert_eq!(read("-").unwrap().price(None).unwrap().moto, Some(0));
     }
 
     #[test]

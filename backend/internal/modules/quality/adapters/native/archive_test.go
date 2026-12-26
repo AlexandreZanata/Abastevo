@@ -43,9 +43,54 @@ func archiveFixture(t *testing.T, names ...string) (string, prepared.InputIdenti
 }
 func TestInventoryKeepsMonthlyMembers(t *testing.T) {
 	p, id := archiveFixture(t, "2025/PMQC_2025_01.csv", "2025/PMQC_2025_01.json", "2025/PMQC_2025_02.csv")
-	entries, e := Inventory(context.Background(), p, id, annualURL)
+	contents, e := Inventory(context.Background(), p, id, annualURL)
+	entries := contents.Months
 	if e != nil || len(entries) != 2 || entries[0].Label != "2025-01" || entries[1].Label != "2025-02" || entries[0].Member == entries[1].Member || entries[0].SHA256 != id.SHA256 {
 		t.Fatal(entries, e)
+	}
+}
+func TestInventoryReadsTheTwelveMonthsOfAYear(t *testing.T) {
+	var names []string
+	for month := 12; month >= 1; month-- {
+		names = append(names, fmt.Sprintf("2025/PMQC_2025_%02d.csv", month))
+	}
+	p, id := archiveFixture(t, names...)
+	contents, e := Inventory(context.Background(), p, id, annualURL)
+	if e != nil || len(contents.Months) != 12 || contents.Documents != 0 {
+		t.Fatal(contents, e)
+	}
+	for i, entry := range contents.Months {
+		if entry.Label != fmt.Sprintf("2025-%02d", i+1) || entry.Member != names[11-i] {
+			t.Fatal("a month took the member of another one", entry)
+		}
+	}
+}
+
+// B-BR-PMQC-02: a document says nothing about the assays, so it is counted and
+// left alone; a file of data under a name nobody knows still refuses the archive.
+func TestInventoryCountsDocumentsAndRefusesUnknownData(t *testing.T) {
+	p, id := archiveFixture(t, "leiame.pdf", "2025/PMQC_2025_01.csv", "2025/LEIAME.TXT", "2025/Notas t\x82cnicas.docx") // The last one in the code page of older ZIP programs.
+	contents, e := Inventory(context.Background(), p, id, annualURL)
+	if e != nil || contents.Documents != 3 || len(contents.Months) != 1 || contents.Months[0].Member != "2025/PMQC_2025_01.csv" {
+		t.Fatal(contents, e)
+	}
+	a, e := openArchive(context.Background(), p, id, annualURL)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer a.file.Close()
+	if _, e = a.extract(context.Background(), "leiame.pdf", "2025-01", filepath.Join(t.TempDir(), "input.csv")); e == nil {
+		t.Fatal("a document was read as a month")
+	}
+	for _, name := range []string{"resultados.csv", "PMQC_2025_02.xlsx", "PMQC_2025_02.txt", "pmqc_2025_02.pdf", "../leiame.pdf", "/leiame.pdf", `2025\leiame.pdf`, "leiame.pdf.exe", ".pdf"} {
+		p, id = archiveFixture(t, "PMQC_2025_01.csv", name)
+		if _, e = Inventory(context.Background(), p, id, annualURL); e == nil {
+			t.Fatal("unknown member accepted", name)
+		}
+	}
+	p, id = archiveFixture(t, "leiame.pdf")
+	if _, e = Inventory(context.Background(), p, id, annualURL); e == nil {
+		t.Fatal("archive without a month accepted")
 	}
 }
 func TestArchiveRefusals(t *testing.T) {

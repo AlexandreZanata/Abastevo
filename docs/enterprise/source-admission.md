@@ -160,7 +160,9 @@ nearby station's value.
   SHA-256 `0b2c4fd2…c0e36b` declares CC BY, annual cadence, CSV/XLSX.
 - **Verified resources:** seven exact files accepted by FQ-07R5E (grouped
   2016–2019, annual 2020 and 2022–2025, and the 2021 CSV served as
-  `multas-2021-junho22.xlsx`). Unsupported years/formats/query/fragments refuse.
+  `multas-2021-junho22.xlsx`), and each later year in the form of 2025
+  ([rules](../backend/anp-ingestion.md#fines)). Unsupported
+  formats/query/fragments refuse.
 - **Ingestion:** FQ-07 native preparer, typed bridge, storage, publication and
   worker. Imports/schedules remain off. CPF is minimized before publication.
 - **Native key/dedupe:** content observation identity, proceeding reference and
