@@ -32,7 +32,7 @@ No command prints a secret.
    ```sh
    NS=abastevo-temp DEPLOY=abastevo-temp-api DBPOD=abastevo-temp-db-0
    exec 9>/var/lib/abastevo-deploy/apply.lock
-   flock -n 9 || echo "deploy agent busy: wait and retry"
+   flock -n 9 || { echo "deploy agent busy: wait and retry"; exit 1; }
    ```
 
 2. Read the release before from the receipt of the last installation. The images
