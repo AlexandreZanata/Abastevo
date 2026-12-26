@@ -1732,7 +1732,12 @@
       "suites": [
         "TrainingConsent",
         "PublishedDocuments"
-      ]
+      ],
+      "reviewed": {
+        "change": "dded9db59e11",
+        "as": "equivalent",
+        "why": "IosLocalStore.swift asks again for policy 1.6 and PublishedDocuments.json carries its text"
+      }
     },
     "rules-premium": {
       "android": [
