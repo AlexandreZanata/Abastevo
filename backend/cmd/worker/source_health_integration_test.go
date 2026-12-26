@@ -248,6 +248,25 @@ func TestAListedWeekHasOneNightToArrive(t *testing.T) {
 	}
 }
 
+// Somebody repairs the import and checks again on the same day. Nobody is asked twice,
+// so the page of the morning says nothing about the week that came after it.
+func TestASecondCheckSeesTheWeekThatArrived(t *testing.T) {
+	w := newHealthWorld(t, "2026-12-18")
+	w.week("2026-12-06", weekFile("2026-12-06"), 6000)
+	w.pages[source.ANPListingURL] = surveyPage("2026-12-13", "2026-12-06")
+	w.check()
+	w.want(w.nextDay(), sourcehealth.Survey, sourcehealth.Late, sourcehealth.ReasonNewer)
+	w.want(w.check(), sourcehealth.Survey, sourcehealth.Late, sourcehealth.ReasonNewer)
+	w.week("2026-12-13", weekFile("2026-12-13"), 6000)
+	for range 2 {
+		w.want(w.check(), sourcehealth.Survey, sourcehealth.Healthy, "")
+		if n := w.askedOf(source.ANPListingURL); n != 0 {
+			t.Errorf("the page was asked %d times more", n)
+		}
+	}
+	w.want(w.nextDay(), sourcehealth.Survey, sourcehealth.Healthy, "")
+}
+
 func TestAHeldWeekWaitsForAPerson(t *testing.T) {
 	w := newHealthWorld(t, "2026-12-18")
 	w.week("2026-12-06", weekFile("2026-12-06"), 6000)

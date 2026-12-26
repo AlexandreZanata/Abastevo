@@ -100,8 +100,11 @@ func (j Job) check(ctx context.Context, source Source, now time.Time) error {
 		return err
 	}
 	answer := today.Answer
-	if today.Failure != "" {
+	switch {
+	case today.Failure != "":
 		answer = today.Failure
+	case answer == ReasonNewer && !signal.EditionOn.Equal(today.EditionOn):
+		answer = Answered // what was newer in the morning has arrived since then
 	}
 	if answer == "" && source.Ask != nil && !signal.Off {
 		address := *source.Ask
