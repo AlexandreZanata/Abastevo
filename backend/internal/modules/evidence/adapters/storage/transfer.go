@@ -35,29 +35,34 @@ func (e *StatusError) Error() string {
 // are buffered, and anything beyond fails instead of truncating
 // silently, so oversize objects can never shrink into verified bytes.
 func Get(ctx context.Context, client *http.Client, rawURL string, limit int64) ([]byte, error) {
+	raw, _, err := fetch(ctx, client, rawURL, limit)
+	return raw, err
+}
+
+func fetch(ctx context.Context, client *http.Client, rawURL string, limit int64) ([]byte, http.Header, error) {
 	if limit < 1 {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	resp, err := privateClient(client).Do(req)
 	if err != nil {
-		return nil, errTransport
+		return nil, nil, errTransport
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		return nil, statusError(resp)
+		return nil, nil, statusError(resp)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, err
+		return nil, nil, fmt.Errorf("%w: %w", errTransport, err)
 	}
 	if int64(len(raw)) > limit {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
-	return raw, nil
+	return raw, resp.Header, nil
 }
 
 // Open streams length bytes from start of an object of size bytes, without

@@ -41,7 +41,8 @@ func (s Service) List(ctx context.Context, prefix string) ([]Object, error) {
 		if err != nil {
 			return nil, err
 		}
-		raw, err := Get(ctx, s.Client, address, maxListPage)
+		var raw []byte
+		err = patiently(ctx, func() (err error) { raw, err = Get(ctx, s.Client, address, maxListPage); return err })
 		if err != nil {
 			return nil, err
 		}

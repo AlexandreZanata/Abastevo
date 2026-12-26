@@ -107,3 +107,33 @@ func TestListAndVersioningOnRealStorage(t *testing.T) {
 		t.Fatalf("a versioned bucket keeps the file and the deletion counts: %v", err)
 	}
 }
+
+// The own storage is reached inside, under the public name that its signatures
+// carry, and the service under its own address, in the same process.
+func TestCopyBetweenRealStorages(t *testing.T) {
+	ownAddress, elsewhere := startMinIO(t, "own-photos"), startMinIO(t, "photos-elsewhere")
+	const public = "https://photos.example.invalid"
+	routeInternally(t, public, ownAddress)
+	own, external, ctx := realService(public, "own-photos"), realService(elsewhere, "photos-elsewhere"), context.Background()
+	for i := range 30 {
+		own.store(t, fmt.Sprintf("driver-photos/%02d.jpg", i), fmt.Appendf(nil, "photo %d", i))
+	}
+	own.store(t, "helpdesk/recording", bytes.Repeat([]byte("r"), MaxFileBytes))
+
+	report, err := Copy(ctx, own, external, false, nil)
+	if total := report.Total(); err != nil || total.Copied != 31 || !total.Complete() || total.Bytes < MaxFileBytes {
+		t.Fatalf("copy: %+v, %v", total, err)
+	}
+	body, contentType, err := external.read(ctx, "driver-photos/07.jpg")
+	if err != nil || string(body) != "photo 7" || contentType != "image/jpeg" {
+		t.Fatalf("copied %q as %q, %v", body, contentType, err)
+	}
+	external.store(t, "driver-photos/07.jpg", []byte("changed"))
+	external.store(t, "driver-photos/new.jpg", []byte("only there"))
+	if report, err = Copy(ctx, own, external, false, nil); err != nil || report.Total().Different != 1 || report.Total().Extra != 1 || report.Total().Equal != 30 {
+		t.Fatalf("differences: %+v, %v", report.Total(), err)
+	}
+	if report, err = Copy(ctx, external, own, false, nil); err != nil || report.Total().Copied != 1 || report.Total().Different != 1 {
+		t.Fatalf("way back: %+v, %v", report.Total(), err)
+	}
+}
