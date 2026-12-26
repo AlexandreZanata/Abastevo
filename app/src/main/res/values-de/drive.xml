@@ -1,0 +1,20 @@
+<resources>
+    <string name="drive_arrival">Ankunft gegen %1$s</string>
+    <string name="drive_then">Danach %1$s</string>
+    <string name="drive_previous">Vorherige Route · %1$s · %2$s</string>
+    <string name="drive_same">Beide Optionen folgen denselben Straßen</string>
+    <string name="drive_prefer_previous">Vorherige Route empfohlen</string>
+    <string name="drive_prefer_current">Aktuelle Route empfohlen</string>
+    <string name="drive_restore">Zur vorherigen Route</string>
+    <string name="drive_avoid_toll">Vergleichen mit Mautvermeidung</string>
+    <string name="drive_avoid_motorway">Vergleichen mit Autobahnvermeidung</string>
+    <string name="drive_now">Jetzt</string>
+    <string name="drive_follow">Der Route folgen</string>
+    <string name="drive_left">Links abbiegen</string>
+    <string name="drive_right">Rechts abbiegen</string>
+    <string name="drive_uturn">Wenden</string>
+    <string name="drive_roundabout">Am Kreisverkehr</string>
+    <string name="drive_exit_left">Die linke Ausfahrt nehmen</string>
+    <string name="drive_exit_right">Die rechte Ausfahrt nehmen</string>
+    <string name="drive_straight">Geradeaus weiterfahren</string>
+</resources>

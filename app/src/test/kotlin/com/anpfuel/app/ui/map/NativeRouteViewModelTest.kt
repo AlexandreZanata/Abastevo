@@ -41,6 +41,38 @@ class NativeRouteViewModelTest {
             vm.cancel()
         }
     }
+    @Test fun `alternative keeps stops and restrictions and can restore original after missing maps`() = runTest {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val requests = mutableListOf<NativeRouteRequest>()
+        val callbacks = mutableListOf<(NativeRouteResult) -> Unit>()
+        every { engine.buildRoute(capture(requests), any()) } answers {
+            callbacks += secondArg<(NativeRouteResult) -> Unit>()
+            true
+        }
+        val vm = NativeRouteViewModel(engine, SavedStateHandle())
+        val via = RoutePoint(-25.425, -49.265, "Stop")
+        vm.restorePlan(listOf(start, via, end), setOf(RoadAvoidance.TOLL))
+        vm.build("pt")
+        callbacks.last()(NativeRouteResult.Ready(preview))
+        vm.compareRoute("pt")
+        assertEquals(setOf(RoadAvoidance.TOLL, RoadAvoidance.MOTORWAY), requests.last().avoid)
+        assertEquals(listOf(start, via, end), requests.last().points)
+        assertNull(vm.ui.value.preview)
+        callbacks.last()(NativeRouteResult.Failed(9, listOf("Brazil_Parana_East")))
+        assertNull(vm.ui.value.preview)
+        assertEquals(setOf(RoadAvoidance.TOLL), vm.ui.value.avoid)
+        vm.restorePrevious("pt")
+        assertEquals(requests.first(), requests.last())
+        callbacks[1](NativeRouteResult.Ready(preview))
+        assertNull(vm.ui.value.preview)
+        callbacks.last()(NativeRouteResult.Ready(preview))
+        assertEquals(preview, vm.ui.value.preview)
+        vm.compareRoute("pt")
+        vm.point(RouteInputSlot.DESTINATION, via)
+        assertNull(vm.ui.value.previousRoute)
+        assertEquals(setOf(RoadAvoidance.TOLL), vm.ui.value.avoid)
+        vm.cancel()
+    }
     private val dispatcher=StandardTestDispatcher()
     private val start=RoutePoint(-25.43,-49.27,"Origin")
     private val end=RoutePoint(-25.42,-49.26,"Destination")

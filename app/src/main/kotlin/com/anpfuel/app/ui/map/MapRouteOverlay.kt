@@ -1,6 +1,9 @@
 package com.anpfuel.app.ui.map
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -105,11 +108,18 @@ internal fun MapRouteOverlay(
     var cameraHeight by remember { mutableIntStateOf(0) }
     var footerHeight by remember { mutableIntStateOf(0) }
     val verticalGap = with(density) { 8.dp.roundToPx() }
+    // In slow traffic keep the car nearer the centre. At road speed give
+    // the driver the entire available forward view without fighting a pan.
+    val usable = (surfaceSize.height - headerHeight - cameraHeight - footerHeight -
+        safeInsets.getTop(density) - safeInsets.getBottom(density) - verticalGap * 2).coerceAtLeast(0)
+    val lead = if (usable > with(density) { 240.dp.roundToPx() }) {
+        (guidance.cameraZoom - 15).coerceIn(0, 3) * usable / 30
+    } else 0
     val visible = IntRect(
         left = safeInsets.getLeft(density, direction),
         top = safeInsets.getTop(density) + verticalGap + headerHeight,
         right = surfaceSize.width - safeInsets.getRight(density, direction),
-        bottom = surfaceSize.height - safeInsets.getBottom(density) - verticalGap - cameraHeight - footerHeight,
+        bottom = surfaceSize.height - safeInsets.getBottom(density) - verticalGap - cameraHeight - footerHeight - lead,
     )
     LaunchedEffect(guidance.active, visible, surfaceSize) {
         if (guidance.active && headerHeight > 0 && cameraHeight > 0 && footerHeight > 0) {
@@ -120,7 +130,7 @@ internal fun MapRouteOverlay(
     val progress = guidance.progress
     val waiting = route.findingOrigin || route.checkingEntrance || route.building || guidance.starting
     var showSteps by remember(preview) { mutableStateOf(false) }
-    var guidanceSteps by remember(guidance.active) { mutableStateOf<List<RouteManeuver>?>(null) }
+    var guidanceSteps by remember(guidance.active, guidance.routeRevision, guidance.instructionsPaused, preview) { mutableStateOf<List<RouteManeuver>?>(null) }
     val destination = guidance.destinationLabel.ifBlank {
         route.destination?.label.orEmpty().ifBlank { stringResource(R.string.map22_destination) }
     }
@@ -132,39 +142,28 @@ internal fun MapRouteOverlay(
         Surface(
             modifier = Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height },
             shape = MaterialTheme.shapes.large,
-            color = if (guidance.active) MaterialTheme.colorScheme.primaryContainer
+            color = if (guidance.active) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 4.dp,
         ) {
-            Row(
-                Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (guidance.active) {
-                    Icon(turnIcon(progress?.direction), contentDescription = null, modifier = Modifier.size(42.dp))
+            if (guidance.active) {
+                val room = with(density) {
+                    (surfaceSize.height - safeInsets.getTop(density) - safeInsets.getBottom(density)).toDp()
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (guidance.active) {
-                        val turnDistance = progress?.turnMeters?.takeIf { it.isFinite() && it > 0 }
-                        Text(
-                            turnDistance?.let { distanceLabel(it) } ?: stringResource(
-                                if (progress == null) R.string.map_host_waiting_fix else R.string.map23_next,
-                            ),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.testTag("guidance-turn-distance"),
-                        )
-                        val instruction = guidance.notifications.firstOrNull()
-                            ?: progress?.nextStreet?.takeIf { it.isNotBlank() }
-                        instruction?.let {
-                            Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("guidance-maneuver"))
-                        }
-                    } else {
+                Column(Modifier.heightIn(max = (room * .33f).coerceAtLeast(76.dp)).verticalScroll(rememberScrollState())) {
+                    LiveTurnHeader(guidance) { guidanceSteps = loadManeuvers() }
+                }
+            } else {
+                Row(
+                    Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             if (guidance.arrived) stringResource(R.string.map_route_arrived) else destination,
                             style = MaterialTheme.typography.titleLarge,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         if (guidance.arrived) {
                             Text(destination, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -174,8 +173,6 @@ internal fun MapRouteOverlay(
                             }
                         }
                     }
-                }
-                if (!guidance.active) {
                     IconButton(onClick = onClose, modifier = Modifier.testTag("map-route-close")) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_dismiss))
                     }
@@ -383,6 +380,88 @@ private fun ExternalStationAction(route: NativeRouteUi) {
 }
 
 @Composable
+private fun LiveTurnHeader(state: GuidanceUiState, onDirections: () -> Unit) {
+    val next = state.progress
+    val status = when {
+        state.gpsLost -> R.string.map23_gps_lost
+        state.gpsPoor -> R.string.map23_gps_poor
+        state.rerouteFailed -> R.string.map23_reroute_failed
+        state.recalculating -> R.string.map23_recalculating
+        next == null -> R.string.map_host_waiting_fix
+        else -> null
+    }
+    if (status != null || next == null) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp).testTag("guidance-status")
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(status ?: R.string.map_host_waiting_fix),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (state.recalculating) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        return
+    }
+    val turn = next.turnMeters.takeIf { it.isFinite() && it >= 0.0 }
+    val street = next.nextStreet.trim()
+    val instruction = state.notifications.firstOrNull { it.isNotBlank() }
+        ?: street.ifEmpty { stringResource(R.string.drive_follow) }
+    val show = stringResource(R.string.map_route_steps)
+    val directionLabel = stringResource(turnText(next.direction))
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag("guidance-directions")
+            .clickable(onClickLabel = show, onClick = onDirections).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .15f),
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Icon(turnIcon(next.direction), contentDescription = directionLabel, modifier = Modifier.padding(6.dp).size(48.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                when {
+                    turn == null -> stringResource(R.string.map23_next)
+                    next.direction == "NO_TURN" -> stringResource(R.string.drive_follow)
+                    turn < 1 -> stringResource(R.string.drive_now)
+                    else -> distanceLabel(turn)
+                },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("guidance-turn-distance"),
+            )
+            Text(
+                instruction, style = MaterialTheme.typography.titleMedium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("guidance-maneuver"),
+            )
+            val later = state.streetAfterTurn
+            val direction = state.directionAfterTurn
+            if (!later.isNullOrBlank() && !direction.isNullOrBlank() && direction != "NO_TURN" &&
+                turn != null && turn <= 300 && LocalDensity.current.fontScale < 1.5f
+            ) {
+                Row(
+                    Modifier.testTag("guidance-following-turn").padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(turnIcon(direction), stringResource(turnText(direction)), Modifier.size(18.dp))
+                    Text(
+                        stringResource(R.string.drive_then, later), style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ActiveGuidancePanel(
     guidance: GuidanceUiState,
     preview: NativeRoutePreview?,
@@ -390,41 +469,60 @@ private fun ActiveGuidancePanel(
     onVoiceMuted: (Boolean) -> Unit,
     onManeuvers: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+    val compact = LocalConfiguration.current.screenHeightDp < 440
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val progress = guidance.progress
+        val paused = guidance.instructionsPaused
+        if (!paused && progress != null && progress.completionPercent.isFinite()) {
+            LinearProgressIndicator(
+                progress = { (progress.completionPercent / 100).toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().testTag("guidance-progress-bar"),
+            )
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(
-                modifier = Modifier.weight(1f).heightIn(max = 90.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.weight(1f).heightIn(max = if (compact) 56.dp else 104.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                val progress = guidance.progress
-                val seconds = if (progress == null) preview?.seconds else progress.seconds
-                val meters = if (progress == null) preview?.distanceMeters else progress.remainingMeters
-                if (seconds != null && seconds >= 0 && meters != null && meters.isFinite() && meters >= 0.0) {
+                val seconds = progress?.seconds ?: preview?.seconds
+                val meters = progress?.remainingMeters ?: preview?.distanceMeters
+                if (!paused && seconds != null && seconds >= 0 && meters != null && meters.isFinite() && meters >= 0.0) {
                     Text(
                         stringResource(R.string.map_route_estimate, timeLabel(seconds), distanceLabel(meters)),
                         style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.testTag("guidance-progress"),
                     )
+                    guidance.etaEpochMillis?.let { arrival ->
+                        val format = android.text.format.DateFormat.getTimeFormat(LocalContext.current)
+                        Text(
+                            stringResource(R.string.drive_arrival, format.format(java.util.Date(arrival))),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("guidance-arrival"),
+                        )
+                    }
+                } else if (guidance.destinationLabel.isNotBlank()) {
+                    Text(guidance.destinationLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                val message = when {
-                    guidance.rerouteFailed -> R.string.map23_reroute_failed
-                    guidance.recalculating -> R.string.map23_recalculating
-                    guidance.gpsLost -> R.string.map23_gps_lost
-                    guidance.gpsPoor -> R.string.map23_gps_poor
-                    guidance.voiceUnavailable -> R.string.map23_voice_unavailable
-                    else -> null
+                if (guidance.voiceUnavailable) {
+                    Text(stringResource(R.string.map23_voice_unavailable), style = MaterialTheme.typography.bodySmall)
                 }
-                message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
             }
             GuidanceIcon(
                 if (guidance.voiceMuted || guidance.voiceUnavailable) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                 if (guidance.voiceMuted) R.string.map_guidance_unmute else R.string.map_guidance_mute,
-                "guidance-voice-toggle",
-                enabled = !guidance.voiceUnavailable,
+                "guidance-voice-toggle", enabled = !guidance.voiceUnavailable,
             ) { onVoiceMuted(!guidance.voiceMuted) }
-            GuidanceIcon(Icons.AutoMirrored.Filled.List, R.string.map_route_steps, "guidance-maneuvers", onClick = onManeuvers)
+            if (compact) {
+                GuidanceIcon(Icons.Default.Close, R.string.map23_stop, "guidance-stop", onClick = onStop)
+            }
+            GuidanceIcon(
+                Icons.AutoMirrored.Filled.List, R.string.map_route_steps, "guidance-maneuvers",
+                enabled = !paused && progress != null, onClick = onManeuvers,
+            )
         }
-        Button(onClick = onStop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("guidance-stop")) {
+        if (!compact) Button(onClick = onStop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("guidance-stop")) {
             Text(stringResource(R.string.map23_stop))
         }
     }
@@ -439,7 +537,7 @@ private fun GuidanceIcon(icon: ImageVector, label: Int, tag: String, enabled: Bo
 
 
 @Composable
-private fun distanceLabel(meters: Double): String {
+internal fun distanceLabel(meters: Double): String {
     val locale = LocalConfiguration.current.locales[0]
     val format = NumberFormat.getNumberInstance(locale)
     return if (meters < 1000) {
@@ -452,10 +550,22 @@ private fun distanceLabel(meters: Double): String {
 }
 
 @Composable
-private fun timeLabel(seconds: Int): String {
+internal fun timeLabel(seconds: Int): String {
     val minutes = ceil(seconds.coerceAtLeast(0) / 60.0).toInt()
     return if (minutes < 60) stringResource(R.string.map_route_minutes, minutes)
     else stringResource(R.string.map_route_hours_minutes, minutes / 60, minutes % 60)
+}
+
+private fun turnText(direction: String?) = when (direction) {
+    "TURN_LEFT", "TURN_SHARP_LEFT", "TURN_SLIGHT_LEFT" -> R.string.drive_left
+    "TURN_RIGHT", "TURN_SHARP_RIGHT", "TURN_SLIGHT_RIGHT" -> R.string.drive_right
+    "EXIT_HIGHWAY_TO_LEFT" -> R.string.drive_exit_left
+    "EXIT_HIGHWAY_TO_RIGHT" -> R.string.drive_exit_right
+    "U_TURN_LEFT", "U_TURN_RIGHT" -> R.string.drive_uturn
+    "ENTER_ROUND_ABOUT", "LEAVE_ROUND_ABOUT", "STAY_ON_ROUND_ABOUT" -> R.string.drive_roundabout
+    "REACHED_YOUR_DESTINATION" -> R.string.map_route_arrived
+    "GO_STRAIGHT" -> R.string.drive_straight
+    else -> R.string.drive_follow
 }
 
 private fun turnIcon(direction: String?) = when (direction) {
