@@ -158,6 +158,7 @@ fun AnpNavGraph(
     val isMapRoute = currentRoute == Routes.MAP || currentRoute == Routes.MAP_PLAN || currentRoute == Routes.MISSIONS_MAP
     var mapHostStarted by rememberSaveable { mutableStateOf(isMapRoute) }
     var mapReady by remember { mutableStateOf(false) }
+    var mapStartupFailed by remember { mutableStateOf(false) }
     var mapBottomOverlayInset by remember { mutableStateOf(164.dp) }
     LaunchedEffect(isMapRoute) {
         if (isMapRoute) mapHostStarted = true
@@ -193,8 +194,14 @@ fun AnpNavGraph(
                 .consumeWindowInsets(innerPadding),
         ) {
             if (mapHostStarted) {
+                val showMissionError = mapStartupFailed && currentRoute == Routes.MISSIONS_MAP
                 com.anpfuel.maps.engine.MapHost(
-                    modifier = Modifier.matchParentSize().onMapInteraction(mapDiscovery::onMapInteraction),
+                    modifier = Modifier.matchParentSize()
+                        .padding(
+                            top = if (showMissionError) 72.dp else 0.dp,
+                            bottom = if (showMissionError) mapBottomOverlayInset else 0.dp,
+                        )
+                        .onMapInteraction(mapDiscovery::onMapInteraction),
                     darkMode = darkTheme,
                     recenterDescription = mapRecenter,
                     initErrorMessage = mapInitError,
@@ -204,6 +211,7 @@ fun AnpNavGraph(
                     waitingForFixMessage = mapWaitingFix,
                     onViewportChanged = if (followingRoute) null else mapDiscovery::onViewport,
                     onReady = { mapReady = it },
+                    onStartupErrorChanged = { mapStartupFailed = it },
                     active = isMapRoute,
                     showRecenterControls = !followingRoute,
                     recenterBottomInset = mapBottomOverlayInset,
@@ -305,6 +313,7 @@ fun AnpNavGraph(
             com.anpfuel.app.ui.coins.MissionsMapScreen(
                 discovery = mapDiscovery,
                 mapReady = mapReady,
+                mapStartupFailed = mapStartupFailed,
                 onNavigate = navController::navigate,
                 onBack = { navController.popBackStack() },
                 onInformPrice = { navController.navigate(it?.let { id -> Routes.capture(id) } ?: Routes.CAPTURE) },
@@ -375,7 +384,7 @@ fun AnpNavGraph(
             ),
         ) {
             MapDestination(
-                navController, mapDiscovery, mapReady,
+                navController, mapDiscovery, mapReady, mapStartupFailed,
                 routeTarget = pendingRouteTarget,
                 onRouteTargetConsumed = { pendingRouteTarget = null },
                 onBottomOverlayInsetChanged = { mapBottomOverlayInset = it },
@@ -389,7 +398,7 @@ fun AnpNavGraph(
             val trip by planViewModel.trip.collectAsStateWithLifecycle()
             val tripId = entry.arguments?.getString("tripId").orEmpty()
             androidx.compose.runtime.LaunchedEffect(tripId) { planViewModel.load(tripId) }
-            MapDestination(navController, mapDiscovery, mapReady, trip, onBottomOverlayInsetChanged = { mapBottomOverlayInset = it })
+            MapDestination(navController, mapDiscovery, mapReady, mapStartupFailed, trip, onBottomOverlayInsetChanged = { mapBottomOverlayInset = it })
         }
         composable("map/saved") {
             com.anpfuel.app.ui.map.SavedScreen(
@@ -947,6 +956,7 @@ private fun MapDestination(
     navController: NavHostController,
     discovery: com.anpfuel.app.ui.map.MapDiscoveryViewModel,
     mapReady: Boolean,
+    mapStartupFailed: Boolean,
     initialPlan: com.anpfuel.domain.map.saved.SavedTrip? = null,
     routeTarget: com.anpfuel.app.ui.map.MapRouteTarget? = null,
     onRouteTargetConsumed: () -> Unit = {},
@@ -958,6 +968,7 @@ private fun MapDestination(
         routeTarget = routeTarget,
         onRouteTargetConsumed = onRouteTargetConsumed,
         mapReady = mapReady,
+        mapStartupFailed = mapStartupFailed,
         discovery = discovery,
         mapContent = {},
         onBottomOverlayInsetChanged = onBottomOverlayInsetChanged,

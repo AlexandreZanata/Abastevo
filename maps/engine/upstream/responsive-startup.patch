@@ -1,0 +1,291 @@
+--- a/libs/base/thread_checker.hpp
++++ b/libs/base/thread_checker.hpp
+@@ -3,23 +3,35 @@
+ #include "base/assert.hpp"
+ #include "base/macros.hpp"
+
++#include <atomic>
++#include <memory>
+ #include <thread>
+
+-/// This class remembers id of a thread on which it was created, and
+-/// then can be used to verify that CalledOnOriginalThread() is called
+-/// from a thread on which it was created.
++// Only the framework constructor hands newly-created state to the UI.
++// A normal checker always stays on its creating thread.
+ class ThreadChecker
+ {
++  struct Startup
++  {
++    explicit Startup(std::thread::id ui) : m_ui(ui) {}
++    std::thread::id const m_ui;
++    std::atomic<bool> m_published{false};
++  };
++  static thread_local std::shared_ptr<Startup> s_startup;
+ public:
+-  ThreadChecker();
++  class StartupScope
++  {
++  public:
++    explicit StartupScope(std::thread::id ui);
++    ~StartupScope();
++    DISALLOW_COPY_AND_MOVE(StartupScope);
++  };
+
+-  /// \return True if this method is called from a thread on which
+-  ///         current ThreadChecker's instance was created, false otherwise.
++  ThreadChecker();
+   bool CalledOnOriginalThread() const;
+-
+ private:
+   std::thread::id const m_id;
+-
++  std::shared_ptr<Startup const> const m_startup;
+   DISALLOW_COPY_AND_MOVE(ThreadChecker);
+ };
+
+--- a/libs/base/thread_checker.cpp
++++ b/libs/base/thread_checker.cpp
+@@ -1,8 +1,25 @@
+ #include "base/thread_checker.hpp"
+
+-ThreadChecker::ThreadChecker() : m_id(std::this_thread::get_id()) {}
++thread_local std::shared_ptr<ThreadChecker::Startup> ThreadChecker::s_startup;
++
++ThreadChecker::StartupScope::StartupScope(std::thread::id ui)
++{
++  if (s_startup || ui == std::thread::id{} || ui == std::this_thread::get_id())
++    std::abort();
++  s_startup = std::make_shared<Startup>(ui);
++}
++
++ThreadChecker::StartupScope::~StartupScope()
++{
++  s_startup->m_published.store(true, std::memory_order_release);
++  s_startup.reset();
++}
++
++ThreadChecker::ThreadChecker() : m_id(std::this_thread::get_id()), m_startup(s_startup) {}
+
+ bool ThreadChecker::CalledOnOriginalThread() const
+ {
+-  return std::this_thread::get_id() == m_id;
++  auto const owner = m_startup && m_startup->m_published.load(std::memory_order_acquire)
++                         ? m_startup->m_ui : m_id;
++  return std::this_thread::get_id() == owner;
+ }
+--- a/android/sdk/src/main/cpp/app/organicmaps/sdk/OrganicMaps.cpp
++++ b/android/sdk/src/main/cpp/app/organicmaps/sdk/OrganicMaps.cpp
+@@ -4,6 +4,13 @@
+
+ #include "app/organicmaps/sdk/core/jni_helper.hpp"
+
++#include "base/thread_checker.hpp"
++
++namespace
++{
++std::thread::id g_platformThread;
++}
++
+ extern "C"
+ {
+ // static void nativeSetSettingsDir(String settingsPath);
+@@ -19,6 +26,7 @@
+     JNIEnv * env, jclass clazz, jobject context, jstring apkPath, jstring writablePath, jstring privatePath,
+     jstring tmpPath, jstring flavorName, jstring buildType, jboolean isTablet)
+ {
++  g_platformThread = std::this_thread::get_id();
+   android::Platform::Instance().Initialize(env, context, apkPath, writablePath, privatePath, tmpPath, flavorName,
+                                            buildType, isTablet);
+ }
+@@ -29,6 +37,7 @@
+ {
+   if (!g_framework)
+   {
++    ThreadChecker::StartupScope const startup(g_platformThread);
+     g_framework = std::make_unique<android::Framework>([onComplete = jni::make_global_ref_safe(onComplete)]()
+     {
+       JNIEnv * env = jni::GetEnv();
+--- a/android/sdk/src/main/cpp/app/organicmaps/sdk/util/UiThread.cpp
++++ b/android/sdk/src/main/cpp/app/organicmaps/sdk/util/UiThread.cpp
+@@ -3,6 +3,12 @@
+
+ extern "C"
+ {
++// Ownership matches GuiThread::Push. A failed constructor has no UI to call.
++JNIEXPORT void JNICALL Java_app_organicmaps_sdk_util_concurrency_UiThread_nativeDiscardTask(JNIEnv *, jclass, jlong task)
++{
++  delete reinterpret_cast<base::TaskLoop::Task *>(task);
++}
++
+ // static void nativeProcessTask(long taskPointer);
+ JNIEXPORT void JNICALL Java_app_organicmaps_sdk_util_concurrency_UiThread_nativeProcessTask(JNIEnv * env, jclass clazz,
+                                                                                             jlong taskPointer)
+--- a/android/sdk/src/main/java/app/organicmaps/sdk/OrganicMaps.java
++++ b/android/sdk/src/main/java/app/organicmaps/sdk/OrganicMaps.java
+@@ -53,6 +53,7 @@
+   private final SensorHelper mSensorHelper;
+
+   private volatile boolean mFrameworkInitialized;
++  private boolean mFrameworkStarting;
+   private volatile boolean mPlatformInitialized;
+
+   @NonNull
+@@ -118,8 +119,57 @@
+    */
+   public boolean init(@NonNull Runnable onComplete) throws IOException
+   {
++    return init(onComplete, () -> { throw new IllegalStateException("Map startup failed"); },
++                task -> new Thread(task, "MapFramework").start());
++  }
++
++  public boolean init(@NonNull Runnable onComplete, @NonNull Runnable onFailure,
++                      @NonNull java.util.concurrent.Executor worker) throws IOException
++  {
++    if (!UiThread.isUiThread() || mFrameworkStarting || mFrameworkInitialized)
++      return false;
+     initNativePlatform();
+-    return initNativeFramework(onComplete);
++    mFrameworkStarting = true;
++    UiThread.beginFrameworkStartup();
++    final Runnable construct = () -> {
++      try
++      {
++        if (UiThread.isUiThread())
++          throw new IllegalStateException("Map constructor needs a worker");
++        nativeInitFramework(onComplete);
++      }
++      catch (RuntimeException | LinkageError failure)
++      {
++        UiThread.runLater(() -> {
++          UiThread.abortFrameworkStartup();
++          onFailure.run();
++        });
++        return;
++      }
++      UiThread.runLater(() -> {
++        try
++        {
++          finishFramework();
++        }
++        catch (RuntimeException | LinkageError failure)
++        {
++          UiThread.abortFrameworkStartup();
++          onFailure.run();
++          return;
++        }
++        UiThread.finishFrameworkStartup();
++      });
++    };
++    try
++    {
++      worker.execute(construct);
++    }
++    catch (RuntimeException | LinkageError failure)
++    {
++      UiThread.abortFrameworkStartup();
++      throw failure;
++    }
++    return true;
+   }
+
+   public boolean arePlatformAndCoreInitialized()
+@@ -178,17 +228,12 @@
+     Logger.i(TAG, "Platform initialized");
+   }
+
+-  private boolean initNativeFramework(@NonNull Runnable onComplete)
+-  {
+-    if (mFrameworkInitialized)
+-      return false;
+-
+-    nativeInitFramework(onComplete);
+-
++  private void finishFramework()
++  {
+     initNativeStrings();
+     SearchEngine.INSTANCE.initialize();
+     BookmarkManager.loadBookmarks();
+-    TtsPlayer.INSTANCE.initialize(mContext);
++    // Abastevo owns local TTS explicitly during foreground guidance only.
+     RoutingController.get().initialize(mLocationHelper);
+
+     TrafficManager.INSTANCE.initialize();
+@@ -198,7 +243,7 @@
+
+     Logger.i(TAG, "Framework initialized");
+     mFrameworkInitialized = true;
+-    return true;
++    mFrameworkStarting = false;
+   }
+
+   private void createPlatformDirectories(@NonNull String writablePath, @NonNull String privatePath,
+--- a/android/sdk/src/main/java/app/organicmaps/sdk/util/concurrency/UiThread.java
++++ b/android/sdk/src/main/java/app/organicmaps/sdk/util/concurrency/UiThread.java
+@@ -58,13 +58,65 @@
+     sUiHandler.removeCallbacks(task);
+   }
+
++  // A native constructor may enqueue work before publishing the framework.
++  // Keep ownership of each native task until the Java UI bindings are ready.
++  private static java.util.ArrayDeque<Long> sPending;
++  private static boolean sFailed;
++
++  public static synchronized void beginFrameworkStartup()
++  {
++    if (!isUiThread() || sFailed || sPending != null)
++      throw new IllegalStateException("Framework startup requires a free UI gate");
++    sPending = new java.util.ArrayDeque<>();
++  }
++
++  public static synchronized void finishFrameworkStartup()
++  {
++    if (!isUiThread() || sPending == null)
++      throw new IllegalStateException("No pending UI gate");
++    for (long task : sPending)
++      runLater(() -> nativeProcessTask(task));
++    sPending = null;
++  }
++
++  // A partly constructed singleton cannot be reused. Release closures without
++  // invoking them. Destructors may use JNI, so never hold the queue monitor.
++  public static void abortFrameworkStartup()
++  {
++    final java.util.ArrayDeque<Long> abandoned;
++    synchronized (UiThread.class)
++    {
++      if (!isUiThread() || sPending == null)
++        throw new IllegalStateException("No pending UI gate");
++      sFailed = true;
++      abandoned = sPending;
++      sPending = null;
++    }
++    for (long task : abandoned)
++      nativeDiscardTask(task);
++  }
++
+   // Called from JNI.
+   @Keep
+   @SuppressWarnings("unused")
+   private static void forwardToMainThread(final long taskPointer)
+   {
+-    runLater(() -> nativeProcessTask(taskPointer), 0);
++    synchronized (UiThread.class)
++    {
++      if (sPending != null)
++      {
++        sPending.addLast(taskPointer);
++        return;
++      }
++      if (!sFailed)
++      {
++        runLater(() -> nativeProcessTask(taskPointer));
++        return;
++      }
++    }
++    nativeDiscardTask(taskPointer);
+   }
+
++  private static native void nativeDiscardTask(long taskPointer);
+   private static native void nativeProcessTask(long taskPointer);
+ }

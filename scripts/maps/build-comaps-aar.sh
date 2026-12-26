@@ -43,7 +43,8 @@ ndk="$sdk_dir/ndk/28.2.13676358"
 patch_file="$repo_root/maps/engine/upstream/ndk-r28-lld.patch"
 privacy_patch="$repo_root/maps/engine/upstream/private-diagnostics.patch"
 voice_patch="$repo_root/maps/engine/upstream/explicit-guidance-voice.patch"
-for applied_patch in "$patch_file" "$privacy_patch" "$voice_patch"; do
+startup_patch="$repo_root/maps/engine/upstream/responsive-startup.patch"
+for applied_patch in "$patch_file" "$privacy_patch" "$voice_patch" "$startup_patch"; do
   if git -C "$source_dir" apply --check "$applied_patch" 2>/dev/null; then
     git -C "$source_dir" apply "$applied_patch"
   elif ! git -C "$source_dir" apply --reverse --check "$applied_patch" 2>/dev/null; then
@@ -60,7 +61,12 @@ fi
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 printf '%s\n' "$submodules" > "$work_dir/submodules.txt"
-git -C "$source_dir" diff --binary HEAD -- CMakeLists.txt cmake android/sdk > "$work_dir/runtime-source.diff"
+git -C "$source_dir" diff --binary HEAD -- CMakeLists.txt cmake android/sdk libs/base/thread_checker.cpp libs/base/thread_checker.hpp > "$work_dir/runtime-source.diff"
+c++ -DRELEASE -std=c++20 -pthread -I"$source_dir/libs" -I"$source_dir" \
+  "$source_dir/libs/base/thread_checker.cpp" "$repo_root/scripts/maps/test-startup-ownership.cpp" \
+  -o "$work_dir/test-startup-ownership"
+"$work_dir/test-startup-ownership"
+bash "$repo_root/scripts/maps/test-startup-tasks.sh" --source "$source_dir"
 export ANDROID_HOME="$sdk_dir" ANDROID_SDK_ROOT="$sdk_dir"
 (
   cd "$source_dir/android"
@@ -83,7 +89,7 @@ python3 "$repo_root/scripts/maps/prepare-comaps-assets.py" \
 python3 "$repo_root/scripts/maps/verify-comaps-aar.py" \
   --aar "$work_dir/admitted.aar" --abi "$abi" --ndk "$ndk" --output "$output_dir"
 cp "$work_dir/build.log" "$work_dir/submodules.txt" "$work_dir/runtime-source.diff" "$output_dir/"
-cp "$patch_file" "$privacy_patch" "$voice_patch" "$output_dir/"
+cp "$patch_file" "$privacy_patch" "$voice_patch" "$startup_patch" "$output_dir/"
 cp "$source_dir/LICENSE" "$source_dir/NOTICE" "$output_dir/"
 if [[ -f "$source_dir/data/copyright.html" ]]; then cp "$source_dir/data/copyright.html" "$output_dir/"; fi
 printf 'Candidate ready: -PcomapsSdkDir=%s\nThis builder checks static inputs only; consult the versioned MAP-14 acceptance receipt for runtime/gate status.\n' "$(realpath "$output_dir")"

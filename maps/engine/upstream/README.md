@@ -158,7 +158,7 @@ See MAP-22 evidence for that revision's actual runtime matrix.
 
 ## MAP-23 explicit-guidance revision
 
-The current build input is `7ad828883c4aca8afc46601ea98ed340db5056cbc61df2e1896d8916d98d6837`
+The explicit-guidance input was `7ad828883c4aca8afc46601ea98ed340db5056cbc61df2e1896d8916d98d6837`
 (40,063,612 bytes; `classes.jar`
 `071120e96b1c27be14d166183dd96b37751119fc4da45c74cb76a3647e0ee66a`;
 `arm64-v8a` `bb2aed7bdbc26e52fc90d0cfc0cf05e01b2e7aab96119b7f2e1d01533ba1c45b`;
@@ -169,8 +169,26 @@ longer auto-initializes Android TTS at startup and exposes
 `TtsPlayer.configureNativeNotifications` so the host enables native turn
 instruction text only during explicit foreground guidance. No cloud voice or
 background tracking is added.
-The builder applies all three recorded patches; actual release AARs for both ABIs are
+That builder applied the first three patches; actual release AARs for both ABIs are
 verified/admitted before merge. No resource/endpoint/license gate is bypassed.
 See MAP-23 evidence for this revision's actual runtime matrix; the earlier MAP-14
 comparison and acceptance above describe the prior artifact, not a new clean-clone
 comparison or production certification.
+
+## Responsive startup
+
+The current build input is `b4d8bd3d1506d1a8e4ea7f699aa0c173fad7fd14d9648eb8fa107f9a138db902`
+(40,071,671 bytes; `classes.jar`
+`6ed9e9a3cc1292c5d8ce94120199b82dc3694d1ab77bb94b4727097360899afc`;
+`arm64-v8a` `d9a2fecfbc768742078dd2a8ded522e7e3c15ee6b3069efabdd33eda79a1fbb0`;
+`armeabi-v7a` `4b1bdbe158c0c5250e24ee4489237a8e8b35de1ca2939c08b532a9c900a61613`).
+It preserves the MAP-23 assets, third-party licenses and explicit voice policy.
+The app notice includes the current license alongside the original MIT text.
+The fourth [startup patch](responsive-startup.patch) constructs the framework
+on a worker. Thread checks for objects created in that scope change owner
+exactly once. The Java bridge queues native tasks until UI binding finishes.
+On terminal failure the JNI bridge frees queued and future tasks without invoking them.
+The builder checks ownership, ordering and disposal on the host before compiling each ABI.
+Run the [cold-start scenario](../ROUTING.md#b-br-nav-03--keep-input-responsive-during-a-cold-start)
+in its own app process. A passing build alone does not prove responsiveness
+or production hardware acceptance.

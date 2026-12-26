@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import io
 from pathlib import Path
 import re
 import tempfile
@@ -34,6 +35,15 @@ class LicenseInventoryTest(unittest.TestCase):
                 core, = [c for c in sbom['components'] if c['name'] == 'comaps/comaps']
                 patches = [p['value'] for p in core['properties'] if p['name'] == 'abastevo:patch']
                 self.assertEqual(expected, patches)
+
+    def test_app_and_original_notices_ship_with_the_sdk(self):
+        vendor = audit.REPO_ROOT / "maps/engine/vendor"
+        with zipfile.ZipFile(vendor / "sdk-release.aar") as sdk:
+            payload = sdk.read("assets/abastevo-map-licenses/notices.zip")
+        with zipfile.ZipFile(io.BytesIO(payload)) as notices:
+            for name, source in (("ABASTEVO-LICENSE", "LICENSE"),
+                                 ("ABASTEVO-ORIGINAL-MIT", "LICENSES/MIT-original.txt")):
+                self.assertEqual(notices.read(name), (audit.REPO_ROOT / source).read_bytes())
 
     def test_compressed_java_runtime_constants_are_scanned(self):
         with tempfile.TemporaryDirectory() as temporary:

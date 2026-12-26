@@ -1,24 +1,26 @@
 # Source access for the pinned native build input
 
-This directory distributes the MAP-23 explicit-guidance revision of the MAP-14 development dependency,
+This directory distributes the responsive framework startup revision of the MAP-14 development dependency,
 not an Abastevo application release or a map-data package.
 
-- AAR: `sdk-release.aar`, 40,063,612 bytes.
-- SHA-256: `7ad828883c4aca8afc46601ea98ed340db5056cbc61df2e1896d8916d98d6837`.
+- AAR: `sdk-release.aar`, 40,071,671 bytes.
+- SHA-256: `b4d8bd3d1506d1a8e4ea7f699aa0c173fad7fd14d9648eb8fa107f9a138db902`.
 - Corresponding upstream source: [CoMaps commit 4587b8ad4d12c9f59982709fdaf03cc925948827](https://github.com/comaps/comaps/tree/4587b8ad4d12c9f59982709fdaf03cc925948827).
 - All recursively pinned submodule commits are preserved in `submodules.txt`;
   their repository URLs come from the upstream `.gitmodules` at those commits.
   `sbom.cdx.json` identifies the shipped components and selected notices.
 - Abastevo's source modifications are supplied in
   [ndk-r28-lld.patch](../upstream/ndk-r28-lld.patch),
-  [private-diagnostics.patch](../upstream/private-diagnostics.patch) and
-  [explicit-guidance-voice.patch](../upstream/explicit-guidance-voice.patch). The owned host/adapter
+  [private-diagnostics.patch](../upstream/private-diagnostics.patch),
+  [explicit-guidance-voice.patch](../upstream/explicit-guidance-voice.patch) and
+  [responsive-startup.patch](../upstream/responsive-startup.patch). The owned host/adapter
   source is in this repository under `maps/engine/src/`.
 - The full license texts and component notices are retained in the AAR under
   `assets/abastevo-map-licenses/`, alongside its Android resources. The core
   LICENSE and NOTICE are also adjacent to this document; the copyright
   inventory is retained inside the AAR.
-  Project MIT does not replace these component/data terms.
+  The project license and original MIT notice are both included.
+  Each bundled component retains its own terms.
 
 Retrieve the corresponding source without an account or payment:
 
@@ -26,7 +28,7 @@ Retrieve the corresponding source without an account or payment:
 git clone https://github.com/comaps/comaps.git comaps-source
 git -C comaps-source checkout 4587b8ad4d12c9f59982709fdaf03cc925948827
 git -C comaps-source submodule update --init --recursive
-# Apply all three patches in maps/engine/upstream/ (ndk-r28-lld, private-diagnostics and explicit-guidance-voice).
+# Apply all four patches in maps/engine/upstream/ (ndk-r28-lld, private-diagnostics, explicit-guidance-voice, responsive-startup).
 ```
 
 The build/preparation commands, toolchain versions, admitted resource hashes,

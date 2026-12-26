@@ -3,19 +3,20 @@ package com.anpfuel.maps.engine
 /** Readiness callbacks belong to one host generation, including after dispatch. */
 internal class MapReadyCallbacks {
     private var generation = 0L
-    private val pending = mutableListOf<Pair<Long, () -> Unit>>()
+    private data class Entry(val host: Long, val failure: () -> Unit, val ready: () -> Unit)
+    private val pending = mutableListOf<Entry>()
 
     @Synchronized
-    fun add(callback: () -> Unit) {
-        pending += generation to callback
+    fun add(failure: () -> Unit = {}, callback: () -> Unit) {
+        pending += Entry(generation, failure, callback)
     }
 
     @Synchronized
-    fun take(): List<() -> Unit> {
+    fun take(success: Boolean = true): List<() -> Unit> {
         val current = pending.toList()
         pending.clear()
-        return current.map { (owner, callback) ->
-            { deliver(owner, callback) }
+        return current.map { entry ->
+            { deliver(entry.host, if (success) entry.ready else entry.failure) }
         }
     }
 

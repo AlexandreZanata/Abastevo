@@ -54,8 +54,14 @@ data class GuidanceFeed(
 
 /** Narrow Abastevo-owned surface over the pinned native map core. */
 interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
+    /** Only a fresh process can replace a partially constructed native singleton. */
+    val canRetryStartup: Boolean get() = true
+
     override fun buildRoute(request: com.anpfuel.domain.routing.NativeRouteRequest, onResult: (com.anpfuel.domain.routing.NativeRouteResult) -> Unit): Boolean = false
     fun initialize(context: Context, onReady: () -> Unit): Boolean
+    /** Initial rejection returns false. A later error belongs to the requesting host only. */
+    fun initialize(context: Context, onFailure: () -> Unit, onReady: () -> Unit): Boolean =
+        initialize(context, onReady)
     fun newMapView(context: Context): View
     fun setViewport(latitude: Double, longitude: Double, zoom: Int)
     /** Pan to a search target without resetting the driver's current zoom. */
@@ -92,6 +98,13 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
     fun isInitialized(): Boolean
     fun reloadMaps(): Boolean = false
     fun suspendMapReads(): Boolean = false
+    /**
+     * B-BR-MAP-NATIVE-SYNC-01. Reserve the entire interval of a package swap, including a cold engine.
+     * Refuse while constructing or guiding. An opening requested during a swap waits asynchronously
+     * for the restored storage. The publisher pairs these calls in a non-cancellable finally block.
+     */
+    fun beginMapPublication(): Boolean = !isInitialized() || suspendMapReads()
+    fun finishMapPublication(): Boolean = !isInitialized() || reloadMaps()
     fun writableDir(): String? = null
     fun isDownloadedMapAtScreenCenter(): Boolean = false
     fun downloadedMapsCount(): Int = 0
@@ -125,5 +138,9 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
     fun guidanceManeuvers(language: String): List<com.anpfuel.domain.routing.RouteManeuver> = emptyList()
     fun stopGuidance() = Unit
     fun isGuiding(): Boolean = false
+    /** A host token is stable across retries and never holds an Activity. */
+    fun attachHost(token: Any) = Unit
+    /** True only when disposing this host owns the final teardown. */
+    fun detachHost(token: Any): Boolean = true
     fun release()
 }

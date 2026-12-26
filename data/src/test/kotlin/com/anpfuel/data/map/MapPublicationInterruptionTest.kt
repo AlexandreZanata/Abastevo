@@ -2,6 +2,7 @@ package com.anpfuel.data.map
 
 import com.anpfuel.data.local.map.*
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.coroutines.*
 import okhttp3.OkHttpClient
@@ -67,7 +68,62 @@ class MapPublicationInterruptionTest {
         assertArrayEquals(oldBytes, File(root, "native/2601/rect.mwm").readBytes())
         assertFalse(journal.exists())
     }
+    @Test fun `crash recovery waits for native readers and never reports a refused repair`() = runBlocking {
+        val events = mutableListOf<String>()
+        var busy = true
+        val observer = object : MapActivationObserver {
+            override suspend fun beforeActivation() {
+                if (busy) throw IOException("native-map-readers-busy")
+                events += "detach"
+            }
+            override suspend fun afterActivation() {
+                if (!busy) events += "resume"
+            }
+        }
+        val (repo, _) = setup(observer)
+        val live = File(root, "native/2601/rect.mwm").apply { writeBytes(newBytes) }
+        val journal = File(live.parentFile, ".rollback").apply { mkdirs() }
+        File(journal, "generation.txt").writeText("b")
+        File(journal, "ready").writeText("ready")
+        File(journal, "backup/rect.mwm").apply { parentFile.mkdirs(); writeBytes(oldBytes) }
+        withTimeout(5_000L) {
+            val refusal = runCatching { repo.publishedState() }.exceptionOrNull()
+            assertTrue(refusal is IOException)
+            assertEquals("native-map-readers-busy", refusal?.message)
+            assertTrue(journal.exists())
+            assertArrayEquals(newBytes, live.readBytes())
+            assertTrue(events.isEmpty())
+            busy = false
+            assertTrue(repo.publishedState(forceVerify = true)!!.complete)
+            assertArrayEquals(oldBytes, live.readBytes())
+            assertFalse(journal.exists())
+            assertTrue(repo.publishedState()!!.complete)
+            assertEquals(listOf("detach", "resume"), events)
+        }
+    }
+    @Test fun `retiring a native version requires the same guard and a no-op reclaim skips it`() = runBlocking {
+        var busy = true
+        var attempts = 0
+        val retired = File(root, "native/2501/old.mwm").apply { parentFile.mkdirs(); writeBytes(oldBytes) }
+        val (repo, _) = setup(object : MapActivationObserver {
+            override suspend fun beforeActivation() {
+                attempts++
+                if (busy) throw IOException("native-map-readers-busy")
+            }
+            override suspend fun afterActivation() = Unit
+        })
+        withTimeout(5_000L) {
+            assertTrue(runCatching { repo.reclaimRetiredGenerations() }.exceptionOrNull() is IOException)
+            assertTrue(retired.exists())
+            busy = false
+            repo.reclaimRetiredGenerations()
+            assertFalse(retired.exists())
+            repo.reclaimRetiredGenerations()
+            assertEquals(2, attempts)
+        }
+    }
     @Test fun `native readers are detached before replacement and restored afterwards`() = runBlocking {
+        val retired = File(root, "native/2601/old.mwm").apply { parentFile.mkdirs(); writeBytes(oldBytes) }
         val events = mutableListOf<String>()
         val observer = object : MapActivationObserver {
             override suspend fun beforeActivation() {
@@ -76,6 +132,7 @@ class MapPublicationInterruptionTest {
             }
             override suspend fun afterActivation() {
                 events += "after"
+                assertFalse(retired.exists())
                 assertArrayEquals(newBytes, File(root, "native/2601/rect.mwm").readBytes())
             }
         }

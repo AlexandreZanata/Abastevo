@@ -7,7 +7,7 @@ plugins {
 }
 
 import java.security.MessageDigest
-val pinnedCandidateRevision = "7ad828883c4aca8a"
+val pinnedCandidateRevision = "b4d8bd3d1506d1a8"
 val comapsSdkDir = rootProject.extra["comapsSdkDirResolved"] as String
 
 val sdkRoot = file(comapsSdkDir)
@@ -47,9 +47,9 @@ fun verifyCandidateSha256(relativePath: String, expectedSha256: String) {
     }
 }
 
-verifyCandidateSha256("classes.jar", "071120e96b1c27be14d166183dd96b37751119fc4da45c74cb76a3647e0ee66a")
-verifyCandidateSha256("jni/arm64-v8a/liborganicmaps.so", "bb2aed7bdbc26e52fc90d0cfc0cf05e01b2e7aab96119b7f2e1d01533ba1c45b")
-verifyCandidateSha256("jni/armeabi-v7a/liborganicmaps.so", "7d61b573c6a15bcb1bd7de463ec420a02b716f88c872099ff7d8e901f3fba842")
+verifyCandidateSha256("classes.jar", "6ed9e9a3cc1292c5d8ce94120199b82dc3694d1ab77bb94b4727097360899afc")
+verifyCandidateSha256("jni/arm64-v8a/liborganicmaps.so", "d9a2fecfbc768742078dd2a8ded522e7e3c15ee6b3069efabdd33eda79a1fbb0")
+verifyCandidateSha256("jni/armeabi-v7a/liborganicmaps.so", "4b1bdbe158c0c5250e24ee4489237a8e8b35de1ca2939c08b532a9c900a61613")
 
 android {
     namespace = "app.organicmaps.sdk"

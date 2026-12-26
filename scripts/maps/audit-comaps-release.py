@@ -373,6 +373,7 @@ def write_notices(source: Path, candidate: Path, out_dir: Path, report: dict) ->
     if (candidate / "copyright.html").is_file():
         shutil.copy2(candidate / "copyright.html", out_dir / "copyright.html")
     shutil.copy2(REPO_ROOT / "LICENSE", out_dir / "ABASTEVO-LICENSE")
+    shutil.copy2(REPO_ROOT / "LICENSES/MIT-original.txt", out_dir / "ABASTEVO-ORIGINAL-MIT")
     shutil.copy2(REPO_ROOT / "maps/engine/upstream/licenses/ODbL-1.0.txt", out_dir / "ODbL-1.0.txt")
     (out_dir / "SOURCE_OFFER.md").write_text(SOURCE_OFFER)
 
@@ -437,6 +438,7 @@ def write_sbom(out: Path, report: dict) -> None:
                 {"name": "abastevo:patch", "value": "maps/engine/upstream/ndk-r28-lld.patch"},
                 {"name": "abastevo:patch", "value": "maps/engine/upstream/private-diagnostics.patch"},
                 {"name": "abastevo:patch", "value": "maps/engine/upstream/explicit-guidance-voice.patch"},
+                {"name": "abastevo:patch", "value": "maps/engine/upstream/responsive-startup.patch"},
             ],
         }
     ]

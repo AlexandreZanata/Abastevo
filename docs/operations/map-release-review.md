@@ -6,7 +6,7 @@ an earlier commit covers that commit only.
 
 ## Verify the SDK without signing or publishing
 
-Run from the repository root for SDK `7ad828883c4aca8a`.
+Run from the repository root for SDK `b4d8bd3d1506d1a8`.
 
 ```sh
 (
@@ -22,7 +22,7 @@ Run from the repository root for SDK `7ad828883c4aca8a`.
 
 1. Open the [source offer](../../maps/engine/vendor/SOURCE_OFFER.md) at the exact
    public commit without signing in. Check the upstream revision, recursive
-   pins, build recipe, notices and all three patches. Apply the patches in
+   pins, build recipe, notices and all four patches. Apply the patches in
    [builder order](../../scripts/maps/build-comaps-aar.sh) on a disposable
    upstream checkout. Compare the AAR, JAR and both native libraries with the
    [SBOM](../../maps/engine/vendor/sbom.cdx.json).

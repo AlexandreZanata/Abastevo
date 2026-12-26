@@ -17,6 +17,16 @@ import org.junit.jupiter.api.Test
  */
 class MapInitTest {
     private class InitFakeEngine(var result: Boolean = true) : MapEngine {
+        override var canRetryStartup = true
+        var failLater = false
+        var failure: (() -> Unit)? = null
+        override fun initialize(context: Context, onFailure: () -> Unit, onReady: () -> Unit): Boolean {
+            if (!failLater) return initialize(context, onReady)
+            failure = onFailure
+            pending = onReady
+            calls++
+            return true
+        }
         var calls = 0
         val contexts = mutableListOf<Context>()
         var pending: (() -> Unit)? = null
@@ -86,5 +96,99 @@ class MapInitTest {
         vm.dispose()
         engine.pending?.invoke()
         assertFalse(vm.state.value.ready)
+    }
+
+    @Test fun `async failure releases the loading screen and invalidates an old reply`() {
+        val engine = InitFakeEngine().apply { failLater = true }
+        val vm = MapViewModel(engine, FakeStore())
+        val (activity, _) = contexts()
+        vm.ensureInitialized(activity)
+        val stale = engine.pending!!
+        val failed = engine.failure!!
+        failed()
+        assertEquals("map-init-failed", vm.state.value.initError)
+        vm.retryInit(activity)
+        stale()
+        failed()
+        assertFalse(vm.state.value.ready)
+        assertEquals(null, vm.state.value.initError)
+        engine.pending!!()
+        assertTrue(vm.state.value.ready)
+        assertEquals(2, engine.calls)
+    }
+
+    @Test fun `a partial native singleton cannot be retried in this process`() {
+        val engine = InitFakeEngine().apply { failLater = true }
+        val vm = MapViewModel(engine, FakeStore())
+        val context = contexts().first
+        vm.ensureInitialized(context)
+        engine.canRetryStartup = false
+        engine.failure!!()
+        vm.retryInit(context)
+        assertEquals(1, engine.calls)
+        assertFalse(vm.canRetryStartup)
+        assertFalse(vm.state.value.ready)
+        assertEquals("map-init-failed", vm.state.value.initError)
+    }
+
+    @Test fun `closing an overlapping Activity preserves the other startup outcome`() {
+        for (success in listOf(true, false)) {
+            val waiting = MapReadyCallbacks()
+            val engine = object : MapEngine by ComapsMapEngine() {
+                var releases = 0
+                override fun initialize(context: Context, onFailure: () -> Unit, onReady: () -> Unit): Boolean {
+                    waiting.add(onFailure, onReady)
+                    return true
+                }
+                override fun setViewport(latitude: Double, longitude: Double, zoom: Int) = Unit
+                override fun release() {
+                    releases++
+                    waiting.invalidate()
+                }
+            }
+            val first = MapViewModel(engine, FakeStore())
+            val second = MapViewModel(engine, FakeStore())
+            first.ensureInitialized(contexts().first)
+            second.ensureInitialized(contexts().first)
+            second.dispose()
+            waiting.take(success).forEach { it() }
+            assertEquals(success, first.state.value.ready)
+            assertEquals(if (success) null else "map-init-failed", first.state.value.initError)
+            assertFalse(second.state.value.ready)
+            assertEquals(null, second.state.value.initError)
+            assertEquals(0, engine.releases)
+            first.dispose()
+            assertEquals(1, engine.releases)
+        }
+    }
+
+    @Test fun `explicit release discards old registrations before a new host attaches`() {
+        val engine = ComapsMapEngine()
+        val old = Any()
+        val current = Any()
+        engine.attachHost(old)
+        engine.release()
+        engine.attachHost(current)
+        engine.attachHost(current)
+        assertFalse(engine.detachHost(old))
+        assertTrue(engine.detachHost(current))
+    }
+
+    @Test fun `a missing settings directory is retryable without masking other assertions`() {
+        val first = createMapPlatform<String> { throw AssertionError("Can't create settingsDir fixture") }
+        assertEquals(null, first)
+        assertEquals("ready", createMapPlatform { "ready" })
+        org.junit.jupiter.api.Assertions.assertThrows(AssertionError::class.java) {
+            createMapPlatform<String> { throw AssertionError("unexpected invariant") }
+        }
+    }
+
+    @Test fun `detached host ignores failed startup`() {
+        val engine = InitFakeEngine().apply { failLater = true }
+        val vm = MapViewModel(engine, FakeStore())
+        vm.ensureInitialized(contexts().first)
+        vm.dispose()
+        engine.failure!!()
+        assertEquals(null, vm.state.value.initError)
     }
 }

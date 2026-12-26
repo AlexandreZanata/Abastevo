@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.map
 
 import com.anpfuel.data.map.MapActivationObserver
 import com.anpfuel.maps.engine.MapEngine
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -13,14 +14,11 @@ class MapEngineActivationObserver @Inject constructor(
     private val engine: MapEngine,
 ) : MapActivationObserver {
     override suspend fun beforeActivation() = withContext(Dispatchers.Main.immediate) {
-        if (engine.isInitialized()) {
-            check(engine.suspendMapReads()) { "native-map-readers-busy" }
-        }
+        // The worker retries transient failures without losing its verified package.
+        if (!engine.beginMapPublication()) throw IOException("native-map-readers-busy")
     }
 
     override suspend fun afterActivation() = withContext(Dispatchers.Main.immediate) {
-        if (engine.isInitialized()) {
-            check(engine.reloadMaps()) { "native-map-reload-failed" }
-        }
+        if (!engine.finishMapPublication()) throw IOException("native-map-reload-failed")
     }
 }

@@ -119,3 +119,27 @@ directions or map data are imported from those products.
 - A synthetic replay cannot certify live traffic, road legality, audibility,
   accessibility, battery consumption or safety. Leave the field row open
   until an independent observer checks these on target hardware.
+
+## B-BR-NAV-03 · Keep input responsive during a cold start
+
+Initialize Android's platform bridge on the main thread. Construct the native
+framework on a single worker. No UI task may see a half-built framework.
+Transfer ownership of objects created inside that construction scope once,
+after construction, to the original UI thread. Keep ordinary thread checks
+unchanged. Finish Java routing, bookmarks and lifecycle subscriptions on
+the main thread before delivering queued native events and map readiness.
+A detached screen must not receive a callback. Reopening during startup
+must reuse the same operation. Startup failure must leave a visible error.
+
+BUC-NAV-03. On a fresh process, hold the native constructor and check that
+the main queue remains responsive. Exercise two observers, detach, reopen,
+and require one ready callback on the main thread for each current owner.
+Check the system ANR history in addition to instrumentation output.
+
+BUC-NAV-04. If the singleton fails after native initialization starts, discard
+pending and future JNI tasks without calling the unfinished framework. Keep
+the shared error message visible through the destination and mission screens.
+Never expose controls that require readiness in this state. A recoverable
+preparation failure offers retry, a terminal failure requires an app restart.
+Run the error scenario in MapScreenInstrumentedTest and the queue and ownership
+checks invoked by the upstream builder. Keep the cold test in its own process.

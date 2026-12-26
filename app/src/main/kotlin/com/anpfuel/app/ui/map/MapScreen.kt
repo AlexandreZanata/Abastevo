@@ -98,6 +98,7 @@ private fun RealMapHost(
     modifier: Modifier = Modifier,
     onViewportChanged: ((latitude: Double, longitude: Double, radiusMeters: Int) -> Unit)? = null,
     onReady: ((Boolean) -> Unit)? = null,
+    onStartupErrorChanged: (Boolean) -> Unit,
     recenterBottomInset: Dp = 164.dp,
     darkMode: Boolean = com.anpfuel.app.ui.theme.LocalAnpDarkTheme.current,
 ) {
@@ -111,6 +112,7 @@ private fun RealMapHost(
         waitingForFixMessage = stringResource(R.string.map_host_waiting_fix),
         onViewportChanged = onViewportChanged,
         onReady = onReady,
+        onStartupErrorChanged = onStartupErrorChanged,
         recenterBottomInset = recenterBottomInset,
         darkMode = darkMode,
         recenterIcon = { Icon(Icons.Default.MyLocation, contentDescription = null) },
@@ -151,7 +153,10 @@ fun MapScreen(
     onOpenTripCalculator: () -> Unit = {},
     onAddTollExpense: (vehicleId: String, centavos: Long) -> Unit = { _, _ -> },
     onAddVehicle: () -> Unit = {},
+    mapStartupFailed: Boolean = false,
 ) {
+    var embeddedStartupFailed by remember { mutableStateOf(false) }
+    val startupFailed = if (mapContent == null) embeddedStartupFailed else mapStartupFailed
     val density = LocalDensity.current
     var bottomOverlayInset by remember { mutableStateOf(164.dp) }
     var sheetHeight by remember { mutableStateOf(0.dp) }
@@ -495,6 +500,7 @@ fun MapScreen(
                 modifier = Modifier.fillMaxSize().onMapInteraction { discovery?.onMapInteraction() },
                 onViewportChanged = if (guidanceUi.active || guidanceUi.starting) null else discovery?.let { it::onViewport },
                 onReady = onMapReady,
+                onStartupErrorChanged = { embeddedStartupFailed = it },
                 recenterBottomInset = if (station != null) with(density) { panelHeight.toDp() + MAP_CONTROL_GAP } else bottomOverlayInset,
             )
         }
@@ -511,7 +517,7 @@ fun MapScreen(
                 camera = discovery,
             )
         }
-        if (mapReady && routeVisible) {
+        if (mapReady && !startupFailed && routeVisible) {
             MapRouteOverlay(
                 route = routeUi,
                 guidance = guidanceUi,
@@ -531,7 +537,7 @@ fun MapScreen(
                 loadManeuvers = { planner?.guidanceManeuvers(routeLanguage).orEmpty() },
                 tolls = { RouteTollsButton(tollUi) { showTolls = true } },
             )
-        } else if (mapReady && station == null) {
+        } else if (mapReady && !startupFailed && station == null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -623,7 +629,8 @@ fun MapScreen(
                 )
 
             }
-        } else if (!mapReady) {
+        } else if (!mapReady && !startupFailed) {
+            // The host owns retry and terminal messages below this destination.
             MapScreenSkeleton()
         }
         if (station != null && sheet != null) {

@@ -80,6 +80,7 @@ fun MapHost(
     /** Height of app-owned controls drawn just above recenter; status pills clear them. */
     statusClearance: Dp = 0.dp,
     showRecenterControls: Boolean = true,
+    onStartupErrorChanged: ((Boolean) -> Unit)? = null,
 ) {
     val vm: MapViewModel = hiltViewModel()
     MapHostContent(
@@ -100,6 +101,7 @@ fun MapHost(
         extraControls = extraControls,
         statusClearance = statusClearance,
         showRecenterControls = showRecenterControls,
+        onStartupErrorChanged = onStartupErrorChanged,
     )
 }
 
@@ -131,6 +133,7 @@ fun MapHost(
     /** Height of app-owned controls drawn just above recenter; status pills clear them. */
     statusClearance: Dp = 0.dp,
     showRecenterControls: Boolean = true,
+    onStartupErrorChanged: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val store = cameraStore ?: remember(context) { SharedPreferencesMapCameraStore(context) }
@@ -163,6 +166,7 @@ fun MapHost(
         extraControls = extraControls,
         statusClearance = statusClearance,
         showRecenterControls = showRecenterControls,
+        onStartupErrorChanged = onStartupErrorChanged,
     )
 }
 
@@ -189,6 +193,7 @@ private fun MapHostContent(
     /** Height of app-owned controls drawn just above recenter; status pills clear them. */
     statusClearance: Dp = 0.dp,
     showRecenterControls: Boolean = true,
+    onStartupErrorChanged: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -215,6 +220,10 @@ private fun MapHostContent(
         updatePermission(context, vm)
         vm.onGpsState(isGpsEnabled(context))
         vm.ensureInitialized(context.applicationContext)
+    }
+    // A failed initialization is neither a loading surface nor a usable map.
+    LaunchedEffect(state.initError) {
+        onStartupErrorChanged?.invoke(state.initError != null)
     }
     LaunchedEffect(state.ready) {
         if (!state.ready) {
@@ -260,10 +269,11 @@ private fun MapHostContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    initErrorMessage,
+                    if (vm.canRetryStartup) initErrorMessage
+                    else androidx.compose.ui.res.stringResource(app.organicmaps.sdk.R.string.abastevo_restart_map),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                androidx.compose.material3.TextButton(
+                if (vm.canRetryStartup) androidx.compose.material3.TextButton(
                     onClick = { vm.retryInit(context.applicationContext) },
                     modifier = Modifier.size(width = 160.dp, height = 48.dp).semantics {
                         contentDescription = retryLabel

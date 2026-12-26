@@ -9,7 +9,7 @@ import stat
 import tempfile
 import zipfile
 
-AAR_SHA256 = '7ad828883c4aca8afc46601ea98ed340db5056cbc61df2e1896d8916d98d6837'
+AAR_SHA256 = 'b4d8bd3d1506d1a8e4ea7f699aa0c173fad7fd14d9648eb8fa107f9a138db902'
 
 
 def sha(data):

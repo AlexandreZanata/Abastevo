@@ -64,10 +64,15 @@ class ComapsMapEngine(
     private val flavor: String = "fdroid",
     private val versionCode: Int = 1,
     private val versionName: String = "1",
+    private val startupWorker: java.util.concurrent.Executor = java.util.concurrent.Executor {
+        Thread(it, "MapFramework").start()
+    },
 ) : MapEngine {
     private var organicMaps: OrganicMaps? = null
-    private var initializing = false
-    private var initialized = false
+    @Volatile private var initializing = false
+    @Volatile private var initialized = false
+    private var startupFailed = false
+    override val canRetryStartup: Boolean get() = !startupFailed
     @Volatile private var renderingReady = false
     private var appContext: Context? = null
     private var stationFrame: StationViewport? = null
@@ -100,7 +105,9 @@ class ComapsMapEngine(
     private var highlightListener: DataChangedListener? = null
     private var firstFixListener: LocationListener? = null
     private var firstFixCenters = false
+    private val hostTokens = mutableSetOf<Any>()
     private val readyCallbacks = MapReadyCallbacks()
+    private val publication = MapPublicationGate()
     private var searchGeneration = 0L
     @Volatile
     private var lastViewport: MapCamera? = null
@@ -124,24 +131,42 @@ class ComapsMapEngine(
     private val driveCamera = DriveCamera()
     private var guidanceSurfaceSize: IntSize? = null
 
+    override fun initialize(context: Context, onReady: () -> Unit): Boolean =
+        initialize(context, {}, onReady)
+
     @Synchronized
-    override fun initialize(context: Context, onReady: () -> Unit): Boolean {
-        readyCallbacks.add(onReady)
-        if (initialized) {
-            appContext?.let { app ->
-                if (Looper.myLooper() == Looper.getMainLooper()) {
-                    syncStorageAndReloadOnMain(app, forceReload = false)
-                }
+    override fun initialize(context: Context, onFailure: () -> Unit, onReady: () -> Unit): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper() || startupFailed) return false
+        if (publication.publishing) {
+            val app = context.applicationContext
+            return publication.defer(onFailure) {
+                if (!initialize(app, onFailure, onReady)) onFailure()
             }
+        }
+        readyCallbacks.add(onFailure, onReady)
+        if (initialized) {
+            appContext?.let { syncStorageAndReloadOnMain(it, forceReload = false) }
             installPlacePageListener()
             readyCallbacks.take().forEach { it() }
             return true
         }
-        if (initializing) {
-            return true
-        }
+        if (initializing) return true
         initializing = true
-        val app = context.applicationContext
+        val accepted = try {
+            start(context.applicationContext)
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
+        if (!accepted) {
+            initializing = false
+            readyCallbacks.invalidate()
+        }
+        return accepted
+    }
+
+    private fun start(app: Context): Boolean {
         appContext = app
         ConnectionState.INSTANCE.initialize(app)
         val locationFactory = object : LocationProviderFactory {
@@ -151,36 +176,42 @@ class ComapsMapEngine(
                 listener: BaseLocationProvider.Listener,
             ): BaseLocationProvider = AndroidNativeProvider(context, listener)
         }
-        val engine = OrganicMaps(
-            app,
-            flavor,
-            app.packageName,
-            versionCode,
-            versionName,
-            "${app.packageName}.mapfileprovider",
-            locationFactory,
-        )
+        val engine = createMapPlatform {
+            OrganicMaps(
+                app,
+                flavor,
+                app.packageName,
+                versionCode,
+                versionName,
+                "${app.packageName}.mapfileprovider",
+                locationFactory,
+            )
+        } ?: return false
         runCatching { Config.setStoragePath(canonicalStorageRoot(app)) }
         organicMaps = engine
-        return try {
-            engine.init {
-                initialized = true
-                initializing = false
-                syncStorageAndReloadOnMain(app, forceReload = false)
-                val callbacks = readyCallbacks.take()
-                if (callbacks.isNotEmpty()) installPlacePageListener()
-                callbacks.forEach { it() }
-            }
-            true
-        } catch (error: Exception) {
+        return engine.init({
+            initialized = true
             initializing = false
-            readyCallbacks.invalidate()
-            Log.e("ComapsMapEngine", "native map initialization failed", error)
-            false
-        }
+            syncStorageAndReloadOnMain(app, forceReload = false)
+            val callbacks = readyCallbacks.take()
+            if (callbacks.isNotEmpty()) installPlacePageListener()
+            callbacks.forEach { it() }
+        }, {
+            // A partially published native singleton may not be constructed twice.
+            startupFailed = true
+            initializing = false
+            readyCallbacks.take(success = false).forEach { it() }
+        }, { task ->
+            try {
+                startupWorker.execute(task)
+            } catch (error: RuntimeException) {
+                startupFailed = true
+                throw error
+            }
+        })
     }
 
-    @SuppressLint("ClickableViewAccessibility") // Observes only; MapView still handles and announces every touch.
+    @SuppressLint("ClickableViewAccessibility") // Observes only. MapView handles and announces touches.
     override fun newMapView(context: Context): View {
         check(initialized) { "Map surface requested before native initialization" }
         renderingReady = false
@@ -391,8 +422,20 @@ class ComapsMapEngine(
 
     override fun isInitialized(): Boolean = initialized
 
+    override fun beginMapPublication(): Boolean {
+        check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
+        return publication.begin(guiding || initializing || startupFailed) { suspendMapReads() }
+    }
+
+    override fun finishMapPublication(): Boolean {
+        check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
+        return publication.finish {
+            !initialized || syncStorageAndReloadOnMain(checkNotNull(appContext), forceReload = true)
+        }
+    }
+
     override fun suspendMapReads(): Boolean {
-        if (guiding) return false
+        if (guiding || initializing || startupFailed) return false
         if (!initialized) return true
         check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
         val empty = File(checkNotNull(appContext).filesDir, "map-publication-idle").apply { mkdirs() }
@@ -401,7 +444,7 @@ class ComapsMapEngine(
     }
 
     override fun reloadMaps(): Boolean {
-        if (guiding) return false
+        if (guiding || publication.publishing) return false
         if (!initialized) return false
         val app = appContext ?: return false
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -411,7 +454,7 @@ class ComapsMapEngine(
         var ok = false
         Handler(Looper.getMainLooper()).post {
             try {
-                ok = syncStorageAndReloadOnMain(app, forceReload = true)
+                ok = !guiding && !publication.publishing && syncStorageAndReloadOnMain(app, forceReload = true)
             } finally {
                 latch.countDown()
             }
@@ -531,7 +574,7 @@ class ComapsMapEngine(
     }
 
     override fun buildRoute(request: NativeRouteRequest, onResult: (NativeRouteResult) -> Unit): Boolean {
-        if (guiding) return false
+        if (guiding || publication.publishing) return false
         lastReadyRequest = null
         readyPreview = null
         cameraKeeper.release()
@@ -552,7 +595,7 @@ class ComapsMapEngine(
         cameraEpoch++
         check(Looper.myLooper() == Looper.getMainLooper()) { "Guidance requires Main" }
         request.validate()
-        if (!initialized || !renderingReady || guiding || !Framework.nativeIsRouteBuilt()) return false
+        if (!initialized || !renderingReady || guiding || publication.publishing || !Framework.nativeIsRouteBuilt()) return false
         val ready = lastReadyRequest ?: return false
         if (!GuidancePolicy.sameRoute(ready, request)) return false
         cameraKeeper.release()
@@ -1101,10 +1144,20 @@ class ComapsMapEngine(
     }
 
     @Synchronized
+    override fun attachHost(token: Any) {
+        hostTokens.add(token)
+    }
+
+    @Synchronized
+    override fun detachHost(token: Any): Boolean = hostTokens.remove(token) && hostTokens.isEmpty()
+
+    @Synchronized
     override fun release() {
+        hostTokens.clear()
+        publication.detachHost()
         readyCallbacks.invalidate()
         cameraKeeper.release()
-        organicMaps?.locationHelper?.stop()
+        if (initialized) organicMaps?.locationHelper?.stop()
         overlayGeneration++
         cancelSearch()
         cancelRoute()
@@ -1204,4 +1257,12 @@ internal fun MotionEvent.toSurfaceTouch(): MapSurfaceTouch? {
         List(minOf(pointerCount, 2)) { MapPixel(getX(it).toDouble(), getY(it).toDouble()) },
         eventTime,
     )
+}
+
+/** The pinned SDK signals an unwritable settings directory before starting the native framework. */
+internal inline fun <T> createMapPlatform(create: () -> T): T? = try {
+    create()
+} catch (failure: AssertionError) {
+    if (failure.message?.startsWith("Can't create settingsDir ") != true) throw failure
+    null
 }

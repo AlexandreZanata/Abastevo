@@ -7,6 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
@@ -60,6 +62,65 @@ private fun emptyStore() = object : MapPackageStore {
 @RunWith(AndroidJUnit4::class)
 class MapScreenInstrumentedTest {
     @get:Rule val compose = createComposeRule()
+
+    /** B-BR-NAV-03: the shared host sits below the destination, just as in AnpNavGraph. */
+    @Test fun sharedMapFailureUncoversRetryThenTerminalMessageWithoutEnablingControls() {
+        val ready = androidx.compose.runtime.mutableStateOf(false)
+        val failed = androidx.compose.runtime.mutableStateOf(false)
+        val screen = MapScreenViewModel(emptyStore())
+        val guidance = testGuidance()
+        val engine = object : com.anpfuel.maps.engine.MapEngine by com.anpfuel.maps.engine.ComapsMapEngine() {
+            override var canRetryStartup = true
+            var attempts = 0
+            lateinit var fail: () -> Unit
+            override fun initialize(context: android.content.Context, onFailure: () -> Unit, onReady: () -> Unit): Boolean {
+                attempts++
+                fail = onFailure
+                return true
+            }
+            override fun release() = Unit
+            override fun stopMyLocation() = Unit
+        }
+        compose.setContent {
+            Box(Modifier.fillMaxSize()) {
+                com.anpfuel.maps.engine.MapHost(
+                    engine = engine,
+                    initErrorMessage = "Map unavailable",
+                    retryLabel = "Retry",
+                    onReady = { ready.value = it },
+                    onStartupErrorChanged = { failed.value = it },
+                )
+                MapScreen(
+                    guidance = guidance,
+                    onOpenStation = { _, _ -> },
+                    onOpenDownloads = {},
+                    viewModel = screen,
+                    mapContent = {},
+                    mapReady = ready.value,
+                    mapStartupFailed = failed.value,
+                )
+            }
+        }
+        compose.onNodeWithTag("map-skeleton").assertIsDisplayed()
+        compose.runOnIdle { engine.fail() }
+        compose.onNodeWithTag("map-skeleton").assertDoesNotExist()
+        compose.onNodeWithTag("map-controls-toggle").assertDoesNotExist()
+        compose.onNodeWithText("Map unavailable").assertIsDisplayed()
+        compose.onNodeWithText("Retry").performTouchInput { click() }
+        compose.onNodeWithTag("map-skeleton").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(2, engine.attempts)
+            engine.canRetryStartup = false
+            engine.fail()
+        }
+        val restart = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(app.organicmaps.sdk.R.string.abastevo_restart_map)
+        compose.onNodeWithTag("map-skeleton").assertDoesNotExist()
+        compose.onNodeWithTag("map-controls-toggle").assertDoesNotExist()
+        compose.onNodeWithText("Retry").assertDoesNotExist()
+        compose.onNodeWithText(restart).assertIsDisplayed()
+        compose.runOnIdle { assertTrue(failed.value && !ready.value) }
+    }
 
     @Test fun shellShowsSourceSelectorAndFunctionalEntries() {
         compose.setContent {
