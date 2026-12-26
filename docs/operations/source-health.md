@@ -49,6 +49,7 @@ has the same states in Portuguese, without the details of a held file.
 | `city-conflicts` | Many stations were corrected by hand to another city than the one of ANP. Decide for each one, and the next run takes the same edition up again |
 | `kept-cities` | A note: a few stations keep the city corrected here by hand, and their name and address wait too |
 | `cities-missing`, `stored-list` | The stations are published with the last good list of cities. Open the address of IBGE in a browser: a new form needs a release, and a source that was away comes back by itself |
+| `names-emptied` | Stations keep the trade names of the last good edition, and new stations have none. Look at the newest month of the Federal Revenue: a field with another name needs a release of the program that reads it |
 | `no-week-links`, `unknown-address`, `moved-away`, `other-form` | Open the address of the source in a browser. If it changed for good, the address or the marker in `sources-v1.json` and the program that loads the source need a release |
 | `address-gone`, `not-answering` | Open it in a browser. A source that answers there blocks this server or was away for some days: wait. Otherwise look for its new address |
 | `older-than-limit` | A source with an import: look at the page of the source, then at the log of its job. A hand-made table: make it again ([road costs](../architecture/sources/road-costs.md)) |

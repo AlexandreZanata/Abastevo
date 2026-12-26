@@ -60,7 +60,9 @@ identities are queried. Output stays globally sorted and byte-identical
 regardless of projection coverage. The daily worker reads the monthly source
 projection through its read-only mount and refuses an uncached full-edition
 build when no matching projection exists. A new RFB hash requires the monthly
-oneshot to prepare names first; old-month names cannot stand in for it.
+oneshot to prepare names first; old-month names cannot stand in for it, except
+when the new month lost more than 20% of the trade names: then the names of the
+last good edition stay, and `rfb-names` is held with `names-emptied`.
 Both cache roots are locked during reads/writes, hashes/counts and minimized
 fields are checked, and conflicting projections fail closed. Pending jobs reuse
 their frozen bytes, including the edition comparison report, after a crash.

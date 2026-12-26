@@ -47,6 +47,7 @@ export const SOURCE_REASONS: Record<string, string> = {
   'column-emptied': 'Uma coluna que tinha valores está vazia no arquivo inteiro.',
   'city-conflicts': 'Mais de 1% dos postos está em uma cidade diferente da que foi corrigida aqui à mão.',
   'cities-missing': 'A lista de cidades é menor que o país ou tem outra forma, e a última lista boa é usada.',
+  'names-emptied': 'A parte dos postos com nome fantasia caiu mais de 20%, e os últimos nomes bons são usados.',
   'no-week-links': 'A página da ANP responde sem os arquivos de nenhuma semana.',
   'unknown-address': 'A ANP aponta para um endereço que não conhecemos, e nada foi baixado.',
   'moved-away': 'O endereço conhecido leva a outro, que não foi seguido.',

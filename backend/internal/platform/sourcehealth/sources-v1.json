@@ -120,6 +120,7 @@
     {"code": "column-emptied", "state": "HELD", "sentence": "a column that had values is empty in the whole file"},
     {"code": "city-conflicts", "state": "HELD", "sentence": "more than 1% of the stations are in another city than the one corrected here by hand"},
     {"code": "cities-missing", "state": "HELD", "sentence": "the list of cities is shorter than the country or has another form, so the last good list is used"},
+    {"code": "names-emptied", "state": "HELD", "sentence": "the share of stations with a trade name fell by more than 20%, so the last good names are used"},
     {"code": "no-week-links", "state": "CHANGED", "sentence": "the ANP page answers without the files of any week"},
     {"code": "unknown-address", "state": "CHANGED", "sentence": "ANP points to an address that is not in the contract, and nothing was downloaded"},
     {"code": "moved-away", "state": "CHANGED", "sentence": "the known address sends the reader to another one, which was not followed"},

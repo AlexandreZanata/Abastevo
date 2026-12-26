@@ -127,6 +127,10 @@ func (r *Runner) refresh(ctx context.Context, s *state) error {
 		}
 	}
 	if nameInputs != "" {
+		nameInputs, e = r.chooseNames(ctx, s, temp, nameInputs)
+		if e != nil {
+			return e
+		}
 		namesHash, e = freezeNameInputs(nameInputs, temp)
 		if e != nil {
 			return e

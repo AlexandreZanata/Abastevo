@@ -31,7 +31,7 @@ const (
 
 // Reasons lists the codes that this package puts in a verdict by itself.
 func Reasons() []string {
-	return []string{unreadableCSV, missingColumn, ambiguousColumn, emptyFile, quarantineShare, rowDrop, stationsChanged, columnEmptied, citiesMissing, storedList}
+	return []string{unreadableCSV, missingColumn, ambiguousColumn, emptyFile, quarantineShare, rowDrop, stationsChanged, columnEmptied, citiesMissing, storedList, namesEmptied}
 }
 
 const (

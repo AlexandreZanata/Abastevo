@@ -94,7 +94,7 @@ func TestEveryRecordedReasonHasASentence(t *testing.T) {
 			t.Errorf("%s has no sentence", code)
 		}
 	}
-	for _, id := range []string{syncer.RegistrySource, syncer.CitiesSource} {
+	for _, id := range []string{syncer.RegistrySource, syncer.CitiesSource, syncer.NamesSource} {
 		if !slices.ContainsFunc(sourcehealth.Sources(), func(s sourcehealth.Source) bool { return s.ID == id }) {
 			t.Errorf("%s is in no list", id)
 		}
