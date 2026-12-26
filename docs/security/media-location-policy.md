@@ -31,7 +31,7 @@ M08: Strong compression of stored photos is a switch, `ANPFUEL_PHOTO_STRONG_COMP
 - The claimed digest, the duplicate signals, the key and the recorded pixel size of a price photo come from the photo as it was sent, and the small copy of a help report picture from its full pixels.
 - It never makes a file larger, never encodes again a photo that is already within the side and as coarse, and never refuses a photo: one that it cannot make smaller is stored as sanitized.
 - It never touches the bytes a phone sent (`q/`, help report parts), recordings, small copies, documents, exports or files stored before. Switching it off does not bring detail back.
-- API and worker need the same value, on both servers. The sizes and qualities are constants of the code: the digest of a stored driver photo also recognizes a photo removed by moderation ([B-BR-DRIVER-PHOTO-03](../product/community/public-drivers.md)).
+- API and worker need the same value, on both servers. The sizes and qualities are constants of the code: the digest of a stored driver photo also recognizes a photo removed by moderation ([B-BR-DRIVER-PHOTO-03](../product/community/public-drivers.md)). A release from before this rule compares only the sanitized bytes: after a rollback to one, a driver photo that was removed while the switch was on can be published again.
 
 Measured with synthetic pictures through the whole chain (encoder of the phone, sanitized copy, strong compression). `compact_measure_test.go` says how to repeat it and leaves samples to judge by eye. The height is the smallest from which a program that knows the place of each digit reads at least 99 of 100, on every kind of board or page, so a person needs larger ones:
 
