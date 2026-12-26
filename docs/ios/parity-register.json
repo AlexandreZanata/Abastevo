@@ -2696,16 +2696,6 @@
     },
     {
       "unit": "charging",
-      "state": "pending",
-      "what": "The reference for charging at home says when its flag is of a past month.",
-      "risk": "low",
-      "since": "f38baf431",
-      "texts": [
-        "home_charging_old_flag"
-      ]
-    },
-    {
-      "unit": "charging",
       "state": "different",
       "what": "The planner uses the national catalog and Apple roads, and names each missing datum on its own.",
       "why": "Apple Maps has no offline roads, so there is no offline corridor to check",
@@ -3188,13 +3178,6 @@
       "texts": [
         "enterprise_assets_back_*"
       ]
-    },
-    {
-      "unit": "rules-vehicles",
-      "state": "pending",
-      "what": "From the fifth day of a month on, the energy flag of an earlier month is late (B-BR-ROAD-10).",
-      "risk": "low",
-      "since": "f38baf431"
     },
     {
       "unit": "rules-account",

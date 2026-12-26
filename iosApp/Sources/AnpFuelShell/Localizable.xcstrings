@@ -197005,6 +197005,59 @@
         }
       }
     },
+    "android.home_charging_old_flag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This flag is from a month that has passed. This month's may be another one and change the price."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta bandeira é de um mês que já passou. A deste mês pode ser outra e mudar o valor."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta bandera es de un mes que ya pasó. La de este mes puede ser otra y cambiar el valor."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Tarifflagge gilt für einen vergangenen Monat. Die aktuelle kann anders sein und den Preis ändern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce drapeau date d’un mois passé. Celui de ce mois peut être différent et changer le prix."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この料金フラグは過ぎた月のものです。今月は別のフラグになり、金額が変わる場合があります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это тарифный флаг прошедшего месяца. В этом месяце он может быть другим, и цена изменится."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该旗标属于已过去的月份。本月的旗标可能不同，价格也会随之变化。"
+          }
+        }
+      }
+    },
     "android.home_charging_pick": {
       "extractionState": "manual",
       "localizations": {
