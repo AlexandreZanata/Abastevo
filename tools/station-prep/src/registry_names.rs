@@ -228,6 +228,10 @@ fn clean(raw: &str) -> String {
 }
 
 fn usable(trade: &str, legal: &str, cnpj: &str) -> bool {
+    // A database takes no zero byte.
+    if trade.contains('\0') {
+        return false;
+    }
     let trade = clean(trade);
     let identity: String = trade
         .chars()
