@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -71,7 +72,10 @@ func (r *Repository) ReactivateStation(ctx context.Context, in ReactivationReque
 	if err := audit(ctx, tx, record); err != nil {
 		return out, err
 	}
-	return out, tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return out, fmt.Errorf("%w: %w", application.ErrNotConfirmed, err)
+	}
+	return out, nil
 }
 
 // stationOfCNPJ refuses a CNPJ that moved: the station that had it before may be

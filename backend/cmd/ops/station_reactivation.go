@@ -145,6 +145,8 @@ func explainReactivation(station application.Reactivation, err error) error {
 		return fmt.Errorf("%w: another station has it or had it; nothing changed. Find the right one and use --station <uuid>", err)
 	case errors.Is(err, application.ErrReadOnlyCopy):
 		return err
+	case errors.Is(err, application.ErrNotConfirmed):
+		return fmt.Errorf("%w. Run the command without --apply: it says whether the station is active already", err)
 	}
 	return fmt.Errorf("%w; nothing changed", err)
 }

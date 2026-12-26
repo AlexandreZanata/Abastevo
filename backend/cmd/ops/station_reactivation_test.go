@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -124,6 +125,16 @@ func TestReactivateReports(t *testing.T) {
 		if !errors.Is(err, step.err) || !strings.Contains(err.Error(), step.want) || out.Len() != 0 {
 			t.Errorf("%s: %v and %q, want %q", name, err, out.String(), step.want)
 		}
+	}
+}
+
+// A commit without an answer may have been written, so the command does not say
+// that nothing changed.
+func TestReactivateWithoutConfirmation(t *testing.T) {
+	var out bytes.Buffer
+	err := reactivateStation(context.Background(), &out, fakeReactivation{err: fmt.Errorf("%w: unexpected EOF", application.ErrNotConfirmed)}, directory.ReactivationRequest{Apply: true})
+	if !errors.Is(err, application.ErrNotConfirmed) || strings.Contains(err.Error(), "nothing changed") || !strings.Contains(err.Error(), "without --apply") || out.Len() != 0 {
+		t.Errorf("%v and %q", err, out.String())
 	}
 }
 

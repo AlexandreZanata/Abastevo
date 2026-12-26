@@ -249,6 +249,21 @@ func TestTheNextEditionAfterAReactivation(t *testing.T) {
 	}
 }
 
+// A connection that ends during the commit leaves a doubt, not a refusal.
+func TestReactivationWithoutAnAnswerToTheCommit(t *testing.T) {
+	r := newStatusRegistry(t)
+	r.refresh("day-1", "CANCELADA")
+	_, err := r.canon.Repo.ReactivateStation(t.Context(), r.request("revoked"), func(ctx context.Context, tx pgx.Tx, record application.AuditRecord) error {
+		if err := writeAudit(ctx, tx, record); err != nil {
+			return err
+		}
+		return tx.Conn().PgConn().Conn().Close()
+	})
+	if !errors.Is(err, application.ErrNotConfirmed) {
+		t.Errorf("%v, want %v", err, application.ErrNotConfirmed)
+	}
+}
+
 func TestReactivationTwiceAtOnce(t *testing.T) {
 	r := newStatusRegistry(t)
 	r.refresh("day-1", "SUSPENSA")

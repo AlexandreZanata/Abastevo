@@ -82,8 +82,10 @@ audit record.
    public site at its next export.
 
 A refused command changes nothing and ends with an error; so does a
-repeated one, because the station is active already. The audit page of the
-backoffice shows the decision as "Posto recolocado nas listas".
+repeated one, because the station is active already. When the connection ends
+before the database confirms the change, the error says so: step 1 then shows
+whether it was written. The audit page of the backoffice shows the decision as
+"Posto recolocado nas listas".
 
 **When the registry still refuses the station**, the next edition or act that
 says so again delists it, and the command has to be repeated. The lasting

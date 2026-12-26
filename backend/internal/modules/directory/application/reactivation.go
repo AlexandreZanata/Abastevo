@@ -17,6 +17,8 @@ var (
 	ErrReadOnlyCopy    = errors.New("directory: this server has a read-only copy of the database; run the command on the primary server")
 	// The registry names a station by its CNPJ.
 	ErrStationWithoutCNPJ = errors.New("directory: the station has no CNPJ now, so the registry could never take it off the lists again")
+	// The connection ended during the commit: written or not, nobody knows here.
+	ErrNotConfirmed = errors.New("directory: the database did not confirm the change")
 )
 
 const (
