@@ -16,7 +16,7 @@ import (
 // of the day is published with the names of the last good edition.
 func TestAMonthWithoutTradeNamesKeepsTheOnesBefore(t *testing.T) {
 	names, _, _ := openCNPJFixture(t)
-	filled, competence := 120, "2026-10"
+	filled, competence, trade := 120, "2026-10", "POSTO DE TESTE"
 	names.Run = func(_ context.Context, args ...string) ([]byte, error) {
 		if args[0] == "info" {
 			return []byte(`{"competence":"` + competence + `"}`), nil
@@ -26,7 +26,7 @@ func TestAMonthWithoutTradeNamesKeepsTheOnesBefore(t *testing.T) {
 			row := map[string]any{"cnpj": id, "situacao_cadastral": "02"}
 			// The invented CNPJs count from 1.
 			if id[:12] <= fmt.Sprintf("%012d", filled) {
-				row["nome_fantasia"] = "POSTO DE TESTE"
+				row["nome_fantasia"] = trade
 			}
 			raw, _ := json.Marshal(row)
 			rows = append(rows, string(raw))
@@ -36,7 +36,8 @@ func TestAMonthWithoutTradeNamesKeepsTheOnesBefore(t *testing.T) {
 	month := func(name string, count int) {
 		t.Helper()
 		competence, filled = name, count
-		raw := []byte("synthetic snapshot " + name)
+		// Another content is another snapshot, or the names come from the cache.
+		raw := fmt.Appendf(nil, "synthetic snapshot %s %d %q", name, count, trade)
 		sum := sha256.Sum256(raw)
 		snapshot := filepath.Join(names.DataRoot, "snapshots", "synthetic.ocnpj")
 		for path, data := range map[string][]byte{snapshot: raw, snapshot + ".sha256": []byte(hex.EncodeToString(sum[:]))} {
@@ -76,6 +77,12 @@ func TestAMonthWithoutTradeNamesKeepsTheOnesBefore(t *testing.T) {
 	if second.Key == first.Key || second.NameInputsHash != first.NameInputsHash || *applied != 2 {
 		t.Fatal("the registry was not published with the names of before", second, *applied)
 	}
+	trade = "POSTO\x00DE TESTE" // such a name is left out, so it is no name
+	month("2026-09", 120)
+	if last := day(held); last.NameInputsHash != first.NameInputsHash {
+		t.Fatal("names with a zero byte came in")
+	}
+	trade = "POSTO DE TESTE"
 	month("2026-09", 95)
 	if last := day(held); last.NameInputsHash != first.NameInputsHash {
 		t.Fatal("95 names instead of 120 came in")
