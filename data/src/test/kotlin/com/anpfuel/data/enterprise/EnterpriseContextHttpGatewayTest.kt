@@ -17,6 +17,7 @@ import com.anpfuel.data.enterprise.fueling.EnterpriseFuelingHttpGateway
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.every
 import io.mockk.mockk
+import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -139,7 +140,7 @@ class EnterpriseContextHttpGatewayTest {
         fun review() = amounts().put("expense_id", c).put("asset_id", b).put("reporting_day", "2026-11-15")
             .put("revision", 1).put("sequence", 3).put("state", "RETURNED").put("attachments", JSONArray())
             .put("history", JSONArray().put(entry(1, "SUBMIT", "SUBMITTED")).put(entry(2, "OPEN", "IN_REVIEW"))
-                .put(entry(3, "RETURN", "RETURNED", "Conferir o valor")))
+                .put(entry(3, "RETURN", "RETURNED", "Conferir o valor").put("recorded_at", "2026-11-15T16:02:00.123456Z")))
         var reply = review()
         var status = 200
         val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
@@ -151,6 +152,7 @@ class EnterpriseContextHttpGatewayTest {
         val expense = (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value
         assertEquals("/v1/orgs/$a/expenses/$c/mine/read", fixture.requests.last().url.encodedPath)
         assertEquals("Conferir o valor", expense.reason)
+        assertEquals(Instant.parse("2026-11-15T16:02:00.123456Z"), expense.recordedAt)
         assertFalse(expense.toString().contains(expense.reason))
         for (bad in listOf(review().put("state", "APPROVED"), review().put("revision", 3), review().put("company_centavos", "1300"),
             review().put("company_centavos", 1250), review().put("sequence", "3"), review().put("extra", a),
@@ -163,6 +165,7 @@ class EnterpriseContextHttpGatewayTest {
         reply = review().put("expense_id", b)
         error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
         val correction = ExpenseCorrection(a, expense, ExpenseReviewValues("PARKING", "EMPLOYEE", 980, 800))
+        assertNull(expense.afterCorrection(correction.amounts).recordedAt)
         reply = JSONObject().put("sequence", 4).put("revision", 2).put("state", "SUBMITTED").put("replayed", true)
         assertTrue(gateway.resubmit(summary(), correction) is EnterpriseAccessResult.Ok)
         val request = fixture.requests.last()

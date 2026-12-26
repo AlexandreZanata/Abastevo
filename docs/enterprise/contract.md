@@ -9782,6 +9782,9 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-428 — An outdated return notice.** A driver corrects and resends
   an expense. Opening its old notice no longer shows the previous reason,
   even if a reviewer subsequently returns the same expense again.
+  If a new return intervenes between listing and opening the expense,
+  the detail must match the original decision instant as well as the ID,
+  state and reason. A repeated reason alone cannot identify that decision.
 - **BUC-EMP-420 — One photo, two vehicles.** A driver sends the same pump photo with a
   fueling of the truck and, a day later, with an expense of the van. Carla opens the
   expense and reads that a fueling of 21/12 for R$ 324,50 has the same receipt. She opens

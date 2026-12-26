@@ -303,7 +303,7 @@ class EnterpriseCompanyNoticeFlowTest {
                 override suspend fun read(context: EnterpriseContextSummary, expenseId: String): EnterpriseAccessResult<ExpenseAuthorReview> {
                     assertEquals(a, context)
                     return EnterpriseAccessResult.Ok(ExpenseAuthorReview(expenseId, id(10), 3, 2,
-                        ReviewState.RETURNED, amounts, if (changed) "Changed" else row.reason))
+                        ReviewState.RETURNED, amounts, if (changed) "Changed" else row.reason, recordedAt = created))
                 }
                 override suspend fun resubmit(context: EnterpriseContextSummary, request: ExpenseCorrection) = error("write")
             },
@@ -321,6 +321,10 @@ class EnterpriseCompanyNoticeFlowTest {
             assertEquals(amounts.takeIf { kind == Decision.Record.EXPENSE }, review.expense)
             assertFalse(review.toString().contains(row.reason))
         }
+        // The reviewer sent the same expense back a second time with the same reason.
+        val earlierReturn = ReturnedRecord(row.id, created.minusSeconds(60), row.reason)
+        assertEquals(EnterpriseAccessResult.Err(EnterpriseAccessError.STALE),
+            reader.read(a, Decision.Record.EXPENSE, earlierReturn))
         changed = true
         for (kind in Decision.Record.entries) assertEquals(EnterpriseAccessError.STALE,
             (reader.read(a, kind, row) as EnterpriseAccessResult.Err).error)

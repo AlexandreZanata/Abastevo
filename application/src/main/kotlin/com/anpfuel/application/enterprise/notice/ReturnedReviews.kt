@@ -38,7 +38,7 @@ class ReturnedReviews(
             Record.EXPENSE -> when (val result = expenses.read(context, row.id)) {
                 is EnterpriseAccessResult.Err -> result
                 is EnterpriseAccessResult.Ok -> with(result.value) {
-                    confirm(expenseId, state == ReviewState.RETURNED, reason, revision, expense = amounts)
+                    confirm(expenseId, state == ReviewState.RETURNED && recordedAt == row.returnedAt, reason, revision, expense = amounts)
                 }
             }
             Record.TRIP -> when (val result = trips.read(context, row.id)) {
