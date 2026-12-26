@@ -209,6 +209,7 @@ def exercise(origin, dsn, key):
         owner.set_viewport_size({"width": 360, "height": 900})
         names = owner.locator("#sources-rows th").evaluate_all("cells => cells.map(cell => cell.clientWidth)")
         assert len(names) > 10 and min(names) >= 140, names  # A name reads as words also on a phone.
+        assert owner.locator("#view-sources thead").evaluate("head => head.offsetHeight") < 90, "a heading breaks inside its words"
         print("PASS: the owner reads the state of every data source, also on a phone")
         assert not errors, errors
         browser.close()

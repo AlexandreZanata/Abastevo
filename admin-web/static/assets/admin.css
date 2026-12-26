@@ -385,8 +385,11 @@
   overflow-x: auto;
 }
 
+/* The page lets a long word break anywhere. In a table that scrolls sideways it
+   would leave a narrow column with one letter per line. */
 .usage-table {
   width: 100%;
+  overflow-wrap: break-word;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
@@ -423,7 +426,6 @@
   white-space: normal;
 }
 
-/* Without it the page lets a narrow screen break a name after each letter. */
 .sources-table tbody th {
   min-width: 10rem;
 }
