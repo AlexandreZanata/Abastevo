@@ -288,7 +288,7 @@
       ],
       "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
       "reviewed": {
-        "change": "bb4361f24532",
+        "change": "ac01b7654c3c",
         "as": "equivalent",
         "why": "ExploreQuestionsViews.swift already shows the offline notice only from ConnectionWatch, keeps one request at a time with its ticket, shows the loading circle in place of the button and, on trying again, asks from the first page while the held rows stay"
       }
@@ -367,7 +367,7 @@
       ],
       "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
       "reviewed": {
-        "change": "6a6a4c2b2dca",
+        "change": "2f302a8b03f1",
         "as": "different",
         "why": "The feed sort opens Android's choice sheet, with a title and a close button"
       }
@@ -475,7 +475,7 @@
       ],
       "acceptance": "Paginação, busca, escopo regional e reconexão.",
       "reviewed": {
-        "change": "4aa34d6d1262",
+        "change": "88efcd2db0fc",
         "as": "pending",
         "why": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft"
       }
@@ -500,7 +500,7 @@
       ],
       "acceptance": "Respostas, reações, edição e exclusão pelo titular.",
       "reviewed": {
-        "change": "06188ca83bcf",
+        "change": "84ce6ae07ae9",
         "as": "pending",
         "why": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft"
       }
@@ -711,7 +711,7 @@
       ],
       "acceptance": "Rota real com pedágios e conta Premium.",
       "reviewed": {
-        "change": "3ed0143eb56b",
+        "change": "16079f340c64",
         "as": "pending",
         "why": "Without Premium, the calculator shows the Premium card with three benefits, the store price and a separate card for the free toll total; checking access shows a skeleton."
       }
@@ -826,7 +826,7 @@
       ],
       "acceptance": "Conferir receita e relatório com conta vinculada.",
       "reviewed": {
-        "change": "d264777fa3bc",
+        "change": "d3392ff84fc6",
         "as": "pending",
         "why": "Before the first car and without a verified subscription, the hub leads with the free vehicle and a car drawing, then the locked trip calculator and a compact Premium card; loading shows a skeleton."
       }
@@ -1466,7 +1466,7 @@
         "LocationSignals"
       ],
       "reviewed": {
-        "change": "9c6847b708e2",
+        "change": "68a4d359e1ab",
         "as": "pending",
         "why": "City and station names are found by a typed part without regard to case or accents, for the forum filter"
       }
@@ -2417,6 +2417,12 @@
       ]
     },
     {
+      "unit": "design",
+      "state": "different",
+      "what": "Choice lists and short forms open in Android's own white bottom sheets, fitted around the Android system bars",
+      "why": "iOS uses native menus and system sheets, which handle their own insets"
+    },
+    {
       "unit": "shared-parts",
       "state": "different",
       "what": "Names of the states come from the list in the code; errors of a download come from the page of the week.",
@@ -2466,6 +2472,18 @@
       "why": "Same choice, other place",
       "ios_texts": [
         "android.map_sheet_price_source"
+      ]
+    },
+    {
+      "unit": "station-page",
+      "state": "pending",
+      "what": "Suggesting a correction is a sheet with one row per choice, a label for the new value and a confirmation before reporting a closure",
+      "risk": "low",
+      "since": "7fd9af7df",
+      "texts": [
+        "station_correction_address_field",
+        "station_correction_closed_confirm",
+        "station_correction_name_field"
       ]
     },
     {
@@ -2594,6 +2612,16 @@
       ]
     },
     {
+      "unit": "contribution",
+      "state": "pending",
+      "what": "The no-station-nearby notice is a tinted card with a title and a line of help",
+      "risk": "low",
+      "since": "7fd9af7df",
+      "ios_texts": [
+        "android.capture_station_none"
+      ]
+    },
+    {
       "unit": "my-contributions",
       "state": "different",
       "what": "A record shows its state without the number of tries.",
@@ -2614,6 +2642,37 @@
         "coins_sent_was_stale",
         "coins_visits_in_month",
         "coins_title"
+      ]
+    },
+    {
+      "unit": "forum",
+      "state": "pending",
+      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
+      "risk": "medium",
+      "since": "0fc0cb962"
+    },
+    {
+      "unit": "forum-topic",
+      "state": "pending",
+      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
+      "risk": "medium",
+      "since": "f434b1176",
+      "texts": [
+        "forum_filter_all_cities",
+        "forum_filter_all_stations",
+        "forum_filter_apply_all",
+        "forum_filter_city_first",
+        "forum_filter_clear_all",
+        "forum_filter_no_results",
+        "forum_filter_search_city"
+      ],
+      "ios_texts": [
+        "android.forum_filter_apply",
+        "android.forum_filter_cancel",
+        "android.forum_filter_ibge",
+        "android.forum_filter_invalid_ibge",
+        "android.forum_filter_invalid_station",
+        "android.forum_filter_station"
       ]
     },
     {
@@ -3204,6 +3263,20 @@
       ]
     },
     {
+      "unit": "rules-city",
+      "state": "pending",
+      "what": "City and station names are found by a typed part without regard to case or accents, for the forum filter",
+      "risk": "low",
+      "since": "7fd9af7df"
+    },
+    {
+      "unit": "rules-forum",
+      "state": "pending",
+      "what": "Another state drops the city and station of the forum filter, and another city drops the station",
+      "risk": "low",
+      "since": "7fd9af7df"
+    },
+    {
       "unit": "rules-account",
       "state": "pending",
       "risk": "high",
@@ -3223,79 +3296,6 @@
       "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
       "risk": "medium",
       "since": "2bdf342df"
-    },
-    {
-      "unit": "design",
-      "state": "different",
-      "what": "Choice lists and short forms open in Android's own white bottom sheets, fitted around the Android system bars",
-      "why": "iOS uses native menus and system sheets, which handle their own insets"
-    },
-    {
-      "unit": "station-page",
-      "state": "pending",
-      "what": "Suggesting a correction is a sheet with one row per choice, a label for the new value and a confirmation before reporting a closure",
-      "risk": "low",
-      "since": "7fd9af7df",
-      "texts": [
-        "station_correction_address_field",
-        "station_correction_closed_confirm",
-        "station_correction_name_field"
-      ]
-    },
-    {
-      "unit": "contribution",
-      "state": "pending",
-      "what": "The no-station-nearby notice is a tinted card with a title and a line of help",
-      "risk": "low",
-      "since": "7fd9af7df",
-      "ios_texts": [
-        "android.capture_station_none"
-      ]
-    },
-    {
-      "unit": "forum",
-      "state": "pending",
-      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
-      "risk": "medium",
-      "since": "0fc0cb962"
-    },
-    {
-      "unit": "forum-topic",
-      "state": "pending",
-      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
-      "risk": "medium",
-      "since": "f434b1176",
-      "texts": [
-        "forum_filter_all_cities",
-        "forum_filter_all_stations",
-        "forum_filter_apply_all",
-        "forum_filter_city_first",
-        "forum_filter_clear_all",
-        "forum_filter_no_results",
-        "forum_filter_search_city"
-      ],
-      "ios_texts": [
-        "android.forum_filter_apply",
-        "android.forum_filter_cancel",
-        "android.forum_filter_ibge",
-        "android.forum_filter_invalid_ibge",
-        "android.forum_filter_invalid_station",
-        "android.forum_filter_station"
-      ]
-    },
-    {
-      "unit": "rules-city",
-      "state": "pending",
-      "what": "City and station names are found by a typed part without regard to case or accents, for the forum filter",
-      "risk": "low",
-      "since": "7fd9af7df"
-    },
-    {
-      "unit": "rules-forum",
-      "state": "pending",
-      "what": "Another state drops the city and station of the forum filter, and another city drops the station",
-      "risk": "low",
-      "since": "7fd9af7df"
     }
   ],
   "look": {
