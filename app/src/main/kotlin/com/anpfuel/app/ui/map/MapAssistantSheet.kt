@@ -139,8 +139,9 @@ private fun AssistantQuestion(
     ).joinToString(" ")
 
     // Consume the grant even on delivery failure. A stale second tap must not reuse it.
-    fun transfer(app: AssistantTarget?) {
-        if (cityInPreview != MapAssistant.city(city, includeCity)) return
+    // Capture the reviewed text as a dependency of both button callbacks.
+    val transfer: (AssistantTarget?) -> Unit = send@{ app ->
+        if (cityInPreview != MapAssistant.city(city, includeCity)) return@send
         includeCity = false
         val ok = if (app == null) onCopy(preview) else onShare(app, preview)
         if (ok) onTransferred(app == null)
@@ -193,7 +194,7 @@ private fun AssistantQuestion(
         ) { Text(stringResource(R.string.map_assistant_copy)) }
         Button(
             enabled = target != null,
-            onClick = { target?.let(::transfer) },
+            onClick = { target?.let(transfer) },
             modifier = Modifier.weight(1.4f).testTag("assistant-send"),
             shape = CircleShape,
         ) { Text(stringResource(R.string.map_assistant_share)) }

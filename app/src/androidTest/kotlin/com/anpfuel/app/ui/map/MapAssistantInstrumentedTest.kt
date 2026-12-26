@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.map
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -82,8 +83,10 @@ class MapAssistantInstrumentedTest {
         assertFalse(reviewed.contains(pin.title))
         assertFalse(reviewed.contains("0.0"))
         assertTrue(transfers.isEmpty())
+        compose.onNodeWithTag("assistant-send").assertIsEnabled()
         tap("assistant-send")
         compose.onNodeWithTag("assistant-city").assertIsOff()
+        assertEquals(anonymous, preview())
         assertEquals(listOf(AssistantTarget.CHATGPT to reviewed), transfers)
         assertTrue(copies.isEmpty())
         tap("assistant-copy")
