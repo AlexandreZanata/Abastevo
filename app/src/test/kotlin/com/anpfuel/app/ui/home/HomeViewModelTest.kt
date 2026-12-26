@@ -184,6 +184,7 @@ class HomeViewModelTest {
         engagement: com.anpfuel.data.local.preferences.DriverEngagementStore,
         stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
         shownWeek: com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase? = null,
+        serverAverages: com.anpfuel.domain.repository.PublishedCityAverages? = null,
     ) = HomeViewModel(
         getDataReadinessUseCase = getDataReadinessUseCase,
         getMunicipalityPricesUseCase = getMunicipalityPricesUseCase,
@@ -200,6 +201,7 @@ class HomeViewModelTest {
         driverEngagement = engagement,
         stationPin = stationPin,
         shownWeek = shownWeek,
+        serverAverages = serverAverages,
     ).also { it.ioDispatcher = dispatcher }
 
     private val refusedWeek = com.anpfuel.domain.rule.NewerSurveyWeek(
@@ -233,6 +235,56 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun theServerAveragesOfARefusedWeekComeBesideTheLastGoodOnes() = runTest(dispatcher) {
+        stubReadyHome(vehicles = emptyList(), tankItems = emptyList(), prices = listOf(average(surveyWeek, "4.35")))
+        val asked = mutableListOf<SurveyWeek>()
+        var answers = false
+        val home = homeViewModel(FakeEngagement().store, shownWeek = shownWeek(refusedWeek), serverAverages = { week, _, _ ->
+            asked += week
+            if (answers) listOf(average(week, "4.29")) else emptyList()
+        })
+
+        home.load(Locale.US)
+        advanceUntilIdle()
+        assertTrue(home.uiState.value.serverPrices.isEmpty())
+
+        answers = true
+        repeat(2) {
+            home.load(Locale.US)
+            advanceUntilIdle()
+        }
+        val state = home.uiState.value
+        assertEquals(surveyWeek, state.surveyWeek)
+        assertTrue(state.prices.single().averageFormatted.orEmpty().contains("4,35"))
+        assertTrue(state.serverPrices.single().averageFormatted.orEmpty().contains("4,29"))
+        // Asked until it answers, and then no more.
+        assertEquals(listOf(refusedWeek.week, refusedWeek.week), asked)
+    }
+
+    @Test
+    fun theServerIsAskedOnlyAboutARefusedWeek() = runTest(dispatcher) {
+        stubReadyHome(vehicles = emptyList(), tankItems = emptyList())
+        val onlyStations = refusedWeek.copy(reason = com.anpfuel.domain.rule.NewerSurveyWeek.Reason.ONLY_STATIONS)
+        for (newer in listOf(null, onlyStations)) {
+            val home = homeViewModel(FakeEngagement().store, shownWeek = shownWeek(newer), serverAverages = { _, _, _ ->
+                throw AssertionError("asked")
+            })
+            home.load(Locale.US)
+            advanceUntilIdle()
+            assertEquals(null, home.uiState.value.error)
+        }
+    }
+
+    private fun average(week: SurveyWeek, amount: String) = com.anpfuel.domain.model.AveragePrice.create(
+        priceSurveyId = com.anpfuel.domain.valueobject.DomainId.forSurveyWeek(week),
+        surveyWeek = week,
+        state = state,
+        municipality = municipality,
+        fuelProduct = com.anpfuel.domain.valueobject.FuelProduct.ETHANOL,
+        average = com.anpfuel.domain.valueobject.PriceAmount.of(amount),
+    )
+
+    @Test
     fun aRefreshThatBringsOnlyTheStationsSaysWhatFailed() = runTest(dispatcher) {
         stubStaleHome(displayedWeek = surveyWeek, latestWeek = surveyWeek)
         stubSync(
@@ -262,6 +314,26 @@ class HomeViewModelTest {
         advanceUntilIdle()
         assertEquals(refusedWeek, home.uiState.value.newerWeek)
         assertEquals(DataReadinessState.STALE, home.uiState.value.readiness)
+    }
+
+    @Test
+    fun theServerIsAskedAgainOnlyWhenARunningSyncEnds() = runTest(dispatcher) {
+        stubReadyHome(vehicles = emptyList(), tankItems = emptyList())
+        val idle = getDataReadinessUseCase()
+        val running = idle.copy(readiness = DataReadinessState.SYNCING)
+        coEvery { getDataReadinessUseCase.invoke() } returnsMany listOf(idle, running, running, running, idle)
+        var asked = 0
+        val home = homeViewModel(FakeEngagement().store, shownWeek = shownWeek(refusedWeek), serverAverages = { _, _, _ ->
+            asked++
+            emptyList()
+        })
+
+        repeat(2) {
+            home.load(Locale.US)
+            advanceUntilIdle()
+        }
+
+        assertEquals(2, asked)
     }
 
     @Test

@@ -31,6 +31,8 @@ import com.anpfuel.domain.event.PriceTableImported
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.exception.DomainException
+import com.anpfuel.domain.model.AveragePrice
+import com.anpfuel.domain.repository.PublishedCityAverages
 import com.anpfuel.domain.rule.DriverEngagementRule
 import com.anpfuel.domain.rule.NewerSurveyWeek
 import com.anpfuel.domain.state.DataReadinessState
@@ -69,6 +71,8 @@ data class HomeUiState(
     val surveyWeek: SurveyWeek? = null,
     /** B-BR-APP-SURVEY-05: a week after [surveyWeek] whose averages are not on the phone. */
     val newerWeek: NewerSurveyWeek? = null,
+    /** B-BR-APP-SURVEY-07: the averages of [newerWeek] by the server, beside [prices]. Empty while there is none. */
+    val serverPrices: List<AveragePriceUiModel> = emptyList(),
     val prices: List<AveragePriceUiModel> = emptyList(),
     /** B-BR-HOME-SAVINGS-01: null whenever the week's sample cannot support it. */
     val savings: HomeSavingsUiModel? = null,
@@ -145,6 +149,7 @@ class HomeViewModel @Inject constructor(
     private val updateNoticeSource: HomeUpdateNotice? = null,
     private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
     private val shownWeek: GetShownSurveyWeekUseCase? = null,
+    private val serverAverages: PublishedCityAverages? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -445,6 +450,7 @@ class HomeViewModel @Inject constructor(
                             state = preferred?.state,
                             surveyWeek = displayed,
                             newerWeek = newerWeek,
+                            serverPrices = emptyList(),
                             prices = emptyList(),
                             savings = null,
                             tankFillCostEstimates = emptyList(),
@@ -482,6 +488,8 @@ class HomeViewModel @Inject constructor(
 
                 if(ticket!=loadGeneration) return@launch
                 homeVehiclePresenceStore.setHasVehicle(vehicles.isNotEmpty())
+                val asked = newerWeek?.takeIf { it.reason == NewerSurveyWeek.Reason.UNREADABLE }
+                    ?.let { ServerQuestion(it.week, pricesResult.state, pricesResult.municipality) }
                 val verification = resolveVerification(
                     pricesResult.surveyWeek,
                     readinessResult.latestSurveyWeek,
@@ -497,6 +505,7 @@ class HomeViewModel @Inject constructor(
                         state = pricesResult.state,
                         surveyWeek = pricesResult.surveyWeek,
                         newerWeek = newerWeek,
+                        serverPrices = answerTo(asked, locale),
                         prices = uiPrices,
                         savings = HomeSavingsUiMapper.toUiModel(pricesResult.prices, pricesResult.surveyWeek, locale),
                         tankFillCostEstimates = uiTankFillEstimates.routedTo(storedPins),
@@ -515,6 +524,11 @@ class HomeViewModel @Inject constructor(
                 if (ticket == loadGeneration && foundPins.isNotEmpty()) {
                     _uiState.update { it.copy(tankFillCostEstimates = it.tankFillCostEstimates.routedTo(foundPins)) }
                 }
+                // A running sync reloads every few seconds; the server is asked when it ends.
+                if (asked != null && !syncing && answerTo(asked, locale).isEmpty()) {
+                    serverAnswer = asked to serverAverages?.of(asked.week, asked.state, asked.municipality).orEmpty()
+                    if (ticket == loadGeneration) _uiState.update { it.copy(serverPrices = answerTo(asked, locale)) }
+                }
                 loadAfterRunningSync(syncing, locale)
             }.onFailure { error ->
                 if(error is kotlinx.coroutines.CancellationException) throw error
@@ -531,6 +545,16 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
+
+    private data class ServerQuestion(val week: SurveyWeek, val state: BrazilianState, val municipality: String)
+
+    /** The last answer of the server, so coming back to this screen does not ask again. */
+    private var serverAnswer: Pair<ServerQuestion, List<AveragePrice>>? = null
+
+    private fun answerTo(question: ServerQuestion?, locale: Locale): List<AveragePriceUiModel> =
+        com.anpfuel.app.mapper.AveragePriceUiMapper.toUiModels(
+            serverAnswer?.takeIf { it.first == question }?.second.orEmpty(), locale,
+        )
 
     private var syncChecks = 0
 

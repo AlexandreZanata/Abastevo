@@ -1,5 +1,8 @@
 package com.anpfuel.app.ui.home
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -328,7 +331,7 @@ internal fun HomeContent(
             }
 
             if (newerWeek != null && uiState.surveyWeek != null) {
-                SurveyWeekNotice(newerWeekText(newerWeek, uiState.surveyWeek), Modifier.testTag("home_newer_week"))
+                SurveyWeekNotice(newerWeekText(newerWeek, uiState.surveyWeek, uiState.serverPrices.isNotEmpty()), Modifier.testTag("home_newer_week"))
             }
 
             if (uiState.priceSource == HomePriceSource.ANP && !uiState.isRefreshing) {
@@ -528,6 +531,19 @@ internal fun HomeContent(
                         current = uiState.priceSort,
                         onOpenFilters = { filterOpen = true },
                     )
+                    if (newerWeek != null && uiState.surveyWeek != null && uiState.serverPrices.isNotEmpty()) {
+                        HomeAveragesHeading(newerWeek.week, R.string.home_averages_by_server)
+                        uiState.serverPrices.forEach { price ->
+                            HomeReferencePriceCard(
+                                price = price,
+                                darkTheme = darkTheme,
+                                onClick = { onNavigate(Routes.stations(price.fuelProduct)) },
+                                priceSort = uiState.priceSort,
+                                source = R.string.home_source_server,
+                            )
+                        }
+                        HomeAveragesHeading(uiState.surveyWeek, R.string.home_averages_by_anp)
+                    }
                     uiState.prices.forEach { price ->
                         HomeReferencePriceCard(
                             price = price,
@@ -706,11 +722,25 @@ private fun VehicleCarousel(
     }
 }
 
+/** The week of the averages below, and who worked them out. Only when two weeks are on the screen. */
+@Composable
+private fun HomeAveragesHeading(week: SurveyWeek, @StringRes source: Int) {
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }) {
+        Text(
+            stringResource(R.string.home_averages_week, surveyWeekLabel(week)),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(stringResource(source), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 /** Which week is on the screen, and what happened with the newer one (B-BR-APP-SURVEY-05). */
 @Composable
-private fun newerWeekText(newer: NewerSurveyWeek, shown: SurveyWeek): String = stringResource(
+private fun newerWeekText(newer: NewerSurveyWeek, shown: SurveyWeek, fromServer: Boolean): String = stringResource(
     when (newer.reason) {
-        NewerSurveyWeek.Reason.UNREADABLE -> R.string.home_newer_week_unreadable
+        NewerSurveyWeek.Reason.UNREADABLE ->
+            if (fromServer) R.string.home_newer_week_from_server else R.string.home_newer_week_unreadable
         NewerSurveyWeek.Reason.ONLY_STATIONS -> R.string.home_newer_week_only_stations
     },
     surveyWeekLabel(newer.week),

@@ -471,6 +471,11 @@
     <string name="home_stale_verified">Checked %1$s — ANP hasn\'t published a newer week yet. Showing %2$s (latest available).</string>
     <string name="home_newer_week_unreadable">We could not open the prices for the week of %1$s. These are from the week of %2$s, the latest we have.</string>
     <string name="home_newer_week_only_stations">For the week of %1$s we only have the prices by station for now. The city average is from the week of %2$s.</string>
+    <string name="home_newer_week_from_server">We could not open the ANP averages for the week of %1$s. Below are the ones that Abastevo worked out from ANP\'s prices by station of that week, and the latest from ANP, for the week of %2$s.</string>
+    <string name="home_averages_week">Week of %1$s</string>
+    <string name="home_averages_by_server">Average worked out by Abastevo from ANP\'s prices by station</string>
+    <string name="home_averages_by_anp">Average published by ANP</string>
+    <string name="home_source_server">Abastevo</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">Could not reach ANP. Check your connection and try again.</string>

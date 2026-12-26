@@ -353,6 +353,11 @@
     <string name="home_stale_verified">%1$sに確認 — ANPはまだ新しい週を公開していません。%2$sを表示中（利用可能な最新）。</string>
     <string name="home_newer_week_unreadable">%1$s の週の価格を開けませんでした。表示しているのは %2$s の週の価格で、現在ある最新のものです。</string>
     <string name="home_newer_week_only_stations">%1$s の週は、現時点ではスタンド別の価格しかありません。都市の平均は %2$s の週のものです。</string>
+    <string name="home_newer_week_from_server">%1$s の週の ANP の平均を開けませんでした。以下は、その週のスタンド別価格から Abastevo が計算した平均と、%2$s の週の ANP の最新の平均です。</string>
+    <string name="home_averages_week">%1$s の週</string>
+    <string name="home_averages_by_server">ANP のスタンド別価格から Abastevo が計算した平均</string>
+    <string name="home_averages_by_anp">ANP が公表した平均</string>
+    <string name="home_source_server">Abastevo</string>
 
     <!-- Errors (AppError i18n keys) -->
     <string name="error_sync_network">ANPに接続できませんでした。接続を確認して再試行してください。</string>

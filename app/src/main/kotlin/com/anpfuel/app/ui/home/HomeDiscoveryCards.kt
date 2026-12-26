@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.home
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ internal fun HomeReferencePriceCard(
     onClick: () -> Unit,
     priceSort: HomePriceSortOrder = HomePriceSortOrder.DEFAULT,
     community: Boolean = false,
+    @StringRes source: Int = if (community) R.string.home_source_community else R.string.home_reference_source,
 ) {
     val fuelLabel = stringResource(FuelProductI18n.toStringRes(price.fuelProduct))
     val featured = priceSort.featuredPrice(price) ?: stringResource(R.string.prices_not_available)
@@ -104,7 +106,7 @@ internal fun HomeReferencePriceCard(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
             ) {
                 Text(
-                    stringResource(if(community) R.string.home_source_community else R.string.home_reference_source),
+                    stringResource(source),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelSmall,
                 )

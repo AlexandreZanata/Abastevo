@@ -230,6 +230,13 @@ weeks on the phone stay as they are.
   the second root of the
   [contract](../../contracts/testdata/anp-source/source-v1.json), and stays there
   while that page has the files of a week.
+- **B-BR-APP-SURVEY-07.** When the averages of the newest week cannot be used and
+  the server has published that same week, the home screen also shows the
+  averages that the server works out from the station prices of ANP, one per fuel
+  of the city. They come above the last good week, under their dates and the
+  sentence "Average worked out by Abastevo from ANP's prices by station", and
+  each card has the tag of its source. They are not stored, and they enter no
+  history, alert or cost. Without an answer, only the last good week is shown.
 
 The names, the limits and the reason codes are the ones of the server. Both apps
 prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`
