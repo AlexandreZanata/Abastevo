@@ -64,8 +64,10 @@ func (r *Runner) Run(ctx context.Context) error {
 		return e
 	}
 	if s.Pending != nil {
-		// A refused edition gives way to the next one, which may be good.
-		if e = r.publish(ctx, &s); !errors.As(e, new(Refusal)) {
+		// A refused edition gives way to the next one, which may be good. One that
+		// could not be set aside comes with another error, and is still in the way.
+		e = r.publish(ctx, &s)
+		if refusal, held := errors.AsType[Refusal](e); !held || e != error(refusal) {
 			return e
 		}
 	}

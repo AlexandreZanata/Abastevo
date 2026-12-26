@@ -113,6 +113,45 @@ func TestARefusedPendingEditionGivesWayInTheSameRun(t *testing.T) {
 	}
 }
 
+// While the refused edition cannot be moved, the next one waits: its folder would be
+// taken for a pending edition later, and the old one published over the new.
+func TestARefusedEditionThatStaysInTheWayLetsNoOtherPass(t *testing.T) {
+	r, _, _, _ := fixture(t)
+	serve(t, r, writeEdition(t, 200, nil), writeEdition(t, 201, nil))
+	r.Apply = func(context.Context, string) error { return os.ErrDeadlineExceeded }
+	ctx := context.Background()
+	if r.Run(ctx) == nil {
+		t.Fatal("an interruption is no success")
+	}
+	state, _ := readState(r.Root)
+	old := *state.Pending
+	var published []string
+	r.Apply = func(_ context.Context, dir string) error {
+		if strings.Contains(dir, old.Key) {
+			return Refusal{"city-conflicts"}
+		}
+		published = append(published, dir)
+		return nil
+	}
+	inTheWay := filepath.Join(r.Root, "refused-city-conflicts-"+old.SourceHash[:12])
+	if err := os.WriteFile(inTheWay, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Run(ctx); !isHeld(err, "city-conflicts") || len(published) != 0 {
+		t.Fatal("another edition passed", err, published)
+	}
+	if err := os.Remove(inTheWay); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	state, _ = readState(r.Root)
+	if len(published) != 1 || state.Pending != nil || !strings.Contains(published[0], state.Success.Key) || len(setAside(t, r)) != 1 {
+		t.Fatal(published, state)
+	}
+}
+
 // What the database refused can be right tomorrow, after somebody corrected it. The
 // same edition is then taken up again: a new one would add rows of every station.
 func TestAnEditionRefusedByTheDatabaseIsNotLoadedTwice(t *testing.T) {
