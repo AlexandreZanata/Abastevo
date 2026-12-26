@@ -51,6 +51,8 @@ type Bucket struct {
 	NoRanges bool
 	// Expires has the prefixes with an expiry, announced in the answers.
 	Expires []string
+	// ExpiresAt is the announced date; the zero time means a day long past.
+	ExpiresAt time.Time
 	// Encryption is the algorithm that the service reports.
 	Encryption string
 	// PageSize of a listing; 0 means 1000.
@@ -217,7 +219,11 @@ func (b *Bucket) announce(w http.ResponseWriter, key string) {
 		w.Header().Set("x-amz-server-side-encryption", b.Encryption)
 	}
 	if slices.ContainsFunc(b.Expires, func(prefix string) bool { return strings.HasPrefix(key, prefix) }) {
-		w.Header().Set("x-amz-expiration", `expiry-date="Fri, 02 Jan 2026 00:00:00 GMT", rule-id="synthetic"`)
+		date := "Fri, 02 Jan 2026 00:00:00 GMT"
+		if !b.ExpiresAt.IsZero() {
+			date = b.ExpiresAt.UTC().Format(http.TimeFormat)
+		}
+		w.Header().Set("x-amz-expiration", fmt.Sprintf(`expiry-date="%s", rule-id="synthetic"`, date))
 	}
 }
 

@@ -7,10 +7,13 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -146,17 +149,44 @@ func TestCopyBetweenRealStorages(t *testing.T) {
 func TestCheckOnRealStorage(t *testing.T) {
 	endpoint, ctx := startMinIO(t, "checked"), context.Background()
 	service := realService(endpoint, "checked")
-	const rule = `<LifecycleConfiguration><Rule><ID>%s</ID><Status>Enabled</Status><Filter><Prefix>%s</Prefix></Filter><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>`
-	service.configure(t, "lifecycle", fmt.Sprintf(rule, "quotes", "q/"))
+	const rule = `<Rule><ID>%s</ID><Status>Enabled</Status><Filter><Prefix>%s</Prefix></Filter><Expiration><Days>%d</Days></Expiration></Rule>`
+	expire := func(rules ...string) {
+		t.Helper()
+		service.configure(t, "lifecycle", "<LifecycleConfiguration>"+strings.Join(rules, "")+"</LifecycleConfiguration>")
+	}
+	// The rules that the owner gives to the bucket.
+	raw, err := os.ReadFile("../../../../../../infra/object-storage/lifecycle.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var documented struct {
+		Rules []struct {
+			ID         string
+			Filter     struct{ Prefix string }
+			Expiration struct{ Days int }
+		}
+	}
+	if err := json.Unmarshal(raw, &documented); err != nil || len(documented.Rules) == 0 {
+		t.Fatalf("%d rules, %v", len(documented.Rules), err)
+	}
+	var rules []string
+	for _, r := range documented.Rules {
+		rules = append(rules, fmt.Sprintf(rule, r.ID, r.Filter.Prefix, r.Expiration.Days))
+	}
+	expire(rules...)
 	ready, said := checked(t, ctx, service)
-	if !ready || said[StepRule].Level != Passed || said[StepPhotos].Level != Passed {
+	if !ready || said[StepRule].Level != Passed || said[StepLasting].Level != Passed {
 		t.Fatalf("a good bucket: %+v", said)
 	}
 	if left, err := service.List(ctx, ""); err != nil || len(left) != 0 {
 		t.Fatalf("left behind: %v, %v", left, err)
 	}
-	service.configure(t, "lifecycle", fmt.Sprintf(rule, "everything", ""))
-	if ready, said = checked(t, ctx, service); ready || said[StepPhotos].Level != Failed {
+	expire(rules[1:]...)
+	if ready, said = checked(t, ctx, service); ready || said[StepRule].Level != Failed {
+		t.Errorf("a prefix without its rule: %+v", said)
+	}
+	expire(fmt.Sprintf(rule, "everything", "", 1))
+	if ready, said = checked(t, ctx, service); ready || said[StepLasting].Level != Failed {
 		t.Errorf("a rule for the whole bucket: %+v", said)
 	}
 	service.configure(t, "policy", `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::checked/*"}]}`)

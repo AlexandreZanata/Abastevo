@@ -64,8 +64,8 @@ Days before. Nothing in this part changes what is in use.
 
    Go on with `the storage can be used`. A line `FAIL` says what to correct; a line
    `look` is a thing that the service does not show and a person confirms in its
-   console. The check leaves nothing behind; if it could not delete its two files, it
-   says their names.
+   console. The check leaves nothing behind; if it could not delete its files, it says
+   their names.
 6. **Dry run**, on the primary, while the product runs. The Job as it is compares
    and copies nothing. It ends with an error that counts the files still to copy.
    `a file is outside of the prefixes of the product` means that somebody put one there

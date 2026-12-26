@@ -55,7 +55,7 @@ func storageCommand(t *testing.T, vars map[string]string, args ...string) (strin
 }
 
 func TestStorageCheckSaysEachStepAndFailsWhenOneFails(t *testing.T) {
-	good := (&storagetest.Bucket{Expires: []string{"q/"}, Encryption: "AES256"}).Start(t)
+	good := (&storagetest.Bucket{Expires: []string{"q/", "f/", "org/", "claims/", "training/", "helpdesk-q/"}, Encryption: "AES256"}).Start(t)
 	out, err := storageCommand(t, storageEnv(nil, good), "check")
 	if err != nil || strings.Count(out, "\nok ") != 10 || !strings.Contains(out, storagetest.Name) || !strings.Contains(out, storagetest.Region) || len(good.Files()) != 0 {
 		t.Errorf("%v\n%s", err, out)

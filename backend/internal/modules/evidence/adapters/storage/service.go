@@ -3,6 +3,7 @@ package storage
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -14,9 +15,13 @@ const (
 	TrainingPrefix    = "training/"
 )
 
-var productPrefixes = [...]string{
-	QuarantinePrefix, FinalPrefix, DriverPhotoPrefix, HelpdeskPartPrefix, HelpdeskPrefix, ClaimPrefix, ServerPrefix, TrainingPrefix,
-}
+// The rules of the bucket erase the files of oneDayPrefixes after a day and
+// never those of lastingPrefixes, which only the product deletes.
+var (
+	oneDayPrefixes  = [...]string{QuarantinePrefix, FinalPrefix, ServerPrefix, ClaimPrefix, TrainingPrefix, HelpdeskPartPrefix}
+	lastingPrefixes = [...]string{DriverPhotoPrefix, HelpdeskPrefix}
+	productPrefixes = slices.Concat(oneDayPrefixes[:], lastingPrefixes[:])
+)
 
 // ErrUnknownPrefix marks a file that no part of the product stores.
 var ErrUnknownPrefix = errors.New("storage: a file is outside of the prefixes of the product")

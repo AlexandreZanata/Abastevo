@@ -54,5 +54,7 @@ read and write of objects.
 
 ## Proof
 
-`ops storage check` proves these choices from each server with two small files of its
-own. A service may not show its expiry rules; the check then asks for a look by hand.
+`ops storage check` proves these choices from each server, with a small file of its
+own under each prefix. When the service shows its expiry rules, as AWS does, it proves
+each rule; otherwise it asks for a look by hand. It cannot see replication, object lock
+or access logs.

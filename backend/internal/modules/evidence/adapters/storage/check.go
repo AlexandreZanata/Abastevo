@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,13 +32,13 @@ const (
 	StepCondition  = "never overwrite"
 	StepStrangers  = "refuse strangers"
 	StepList       = "list"
-	StepRule       = "one-day rule"
+	StepRule       = "one-day rules"
 	StepEncryption = "encryption"
-	StepPhotos     = "keep driver photos"
+	StepLasting    = "keep the other files"
 	StepDelete     = "delete"
 )
 
-// removalTime is what the removal of the two files may take, also after the
+// removalTime is what the removal of the files may take, also after the
 // check was stopped: the Job gives it longer before it is killed.
 var removalTime = 20 * time.Second
 
@@ -49,14 +50,13 @@ type Finding struct {
 	Text  string
 }
 
-// Check proves with two small files of its own that a service can hold the
-// files of the product, and says one finding for each step. It returns true
-// only when every step ran and none failed. Both files have random names and
+// Check proves with a small file of its own under each prefix that a service can
+// hold the files of the product, and says one finding for each step. It returns
+// true only when every step ran and none failed. The files have random names and
 // are removed at the end, also when ctx ends before it.
 func Check(ctx context.Context, s Service, say func(Finding)) bool {
-	name := rand.Text()
-	check := checker{service: s, file: QuarantinePrefix + "ops-check/" + name, photo: DriverPhotoPrefix + "ops-check/" + name,
-		content: []byte(strings.Repeat(strings.ToLower(rand.Text()), 200))}
+	check := checker{service: s, name: "ops-check/" + rand.Text(), content: []byte(strings.Repeat(strings.ToLower(rand.Text()), 200))}
+	check.file = QuarantinePrefix + check.name
 	ready := true
 	tell := func(step string, level Level, text string) {
 		ready = ready && level != Failed
@@ -68,7 +68,7 @@ func Check(ctx context.Context, s Service, say func(Finding)) bool {
 		// The answer may have been lost after the file was stored.
 		last, cancel := removal(ctx)
 		defer cancel()
-		_ = check.remove(last, check.file)
+		_, _ = check.removeAll(last)
 		return false
 	}
 	for _, step := range []struct {
@@ -76,7 +76,7 @@ func Check(ctx context.Context, s Service, say func(Finding)) bool {
 		run  func(context.Context) (Level, string)
 	}{
 		{StepRead, check.readBack}, {StepRange, check.readPart}, {StepCondition, check.condition}, {StepStrangers, check.strangers},
-		{StepList, check.list}, {StepRule, check.rule}, {StepEncryption, check.encryption}, {StepPhotos, check.photos},
+		{StepList, check.list}, {StepRule, check.rule}, {StepEncryption, check.encryption}, {StepLasting, check.lasting},
 	} {
 		level, text := step.run(ctx)
 		if ctx.Err() != nil {
@@ -98,11 +98,12 @@ func removal(ctx context.Context) (context.Context, context.CancelFunc) {
 }
 
 type checker struct {
-	service     Service
-	file, photo string
-	content     []byte
-	stored      []byte // the content as the service gave it back
-	showsRules  bool
+	service    Service
+	name, file string   // the name under every prefix, and the file under q/
+	left       []string // every file that may be stored
+	content    []byte
+	stored     []byte // the content as the service gave it back
+	showsRules bool
 }
 
 // send signs and sends one request for a file. Every answer outside of 2xx is
@@ -137,6 +138,7 @@ func (c *checker) ask(ctx context.Context, method, address string, header http.H
 }
 
 func (c *checker) write(ctx context.Context) (Level, string) {
+	c.left = append(c.left, c.file)
 	if _, err := c.send(ctx, http.MethodPut, c.file, c.content); err != nil {
 		return Failed, reason(err, "s3:PutObject")
 	}
@@ -234,16 +236,55 @@ func (c *checker) list(ctx context.Context) (Level, string) {
 	return Passed, "the list has the file"
 }
 
+// longestDay is what a rule of one day may take: a service counts from the next
+// midnight. The rest is for its clock.
+const longestDay = 49 * time.Hour
+
+// expiry reads the date on which a rule erases a file. A service that shows no
+// rule, or not in this form, gives none.
+func expiry(header http.Header) (time.Time, bool) {
+	_, rest, _ := strings.Cut(header.Get("X-Amz-Expiration"), `expiry-date="`)
+	date, _, _ := strings.Cut(rest, `"`)
+	at, err := http.ParseTime(date)
+	return at, err == nil
+}
+
 func (c *checker) rule(ctx context.Context) (Level, string) {
-	header, err := c.send(ctx, http.MethodHead, c.file, nil)
-	if err != nil {
-		return Failed, reason(err, "s3:GetObject")
+	var without, late []string
+	var last time.Time
+	for _, prefix := range oneDayPrefixes {
+		key := prefix + c.name
+		if key != c.file {
+			c.left = append(c.left, key)
+			if _, err := c.send(ctx, http.MethodPut, key, c.content); err != nil {
+				return Failed, "no file can be stored under " + prefix + ": " + reason(err, "s3:PutObject")
+			}
+		}
+		header, err := c.send(ctx, http.MethodHead, key, nil)
+		if err != nil {
+			return Failed, reason(err, "s3:GetObject")
+		}
+		at, shown := expiry(header)
+		switch {
+		case !shown:
+			without = append(without, prefix)
+		case time.Until(at) > longestDay:
+			late = append(late, prefix)
+		}
+		if at.After(last) {
+			last = at
+		}
 	}
-	if expiry := header.Get("X-Amz-Expiration"); expiry != "" {
-		c.showsRules = true
-		return Passed, "a file under q/ expires: " + expiry
+	c.showsRules = len(without) < len(oneDayPrefixes)
+	switch {
+	case !c.showsRules:
+		return Noted, "the service shows no expiry for a file. Look at the rules of the bucket by hand: one day for " + strings.Join(oneDayPrefixes[:], ", ")
+	case len(without) != 0:
+		return Failed, "no rule erases the files under " + strings.Join(without, ", ") + " after one day"
+	case len(late) != 0:
+		return Failed, "the files under " + strings.Join(late, ", ") + " must expire after one day, and stay until " + last.Format(time.DateOnly)
 	}
-	return Noted, "the service shows no expiry for a file under q/. Look at the rules of the bucket by hand"
+	return Passed, "the files under " + strings.Join(oneDayPrefixes[:], ", ") + " are erased by " + last.Format(time.DateOnly)
 }
 
 func (c *checker) encryption(ctx context.Context) (Level, string) {
@@ -257,22 +298,28 @@ func (c *checker) encryption(ctx context.Context) (Level, string) {
 	return Noted, "the service does not say how it encrypts what it stores. Look at its documentation"
 }
 
-// photos uses the prefix that nothing may expire, so its file is written last.
-func (c *checker) photos(ctx context.Context) (Level, string) {
-	if _, err := c.create(ctx, c.photo, c.content); err != nil {
-		return Failed, "a driver photo cannot be stored: " + reason(err, "s3:PutObject")
+// lasting uses the prefixes that nothing may expire, so its files are written
+// last, as the product writes a driver photo.
+func (c *checker) lasting(ctx context.Context) (Level, string) {
+	for _, prefix := range lastingPrefixes {
+		key := prefix + c.name
+		c.left = append(c.left, key)
+		if _, err := c.create(ctx, key, c.content); err != nil {
+			return Failed, "no file can be stored under " + prefix + ": " + reason(err, "s3:PutObject")
+		}
+		header, err := c.send(ctx, http.MethodHead, key, nil)
+		if err != nil {
+			return Failed, reason(err, "s3:GetObject")
+		}
+		if at, shown := expiry(header); shown {
+			return Failed, "a rule of the bucket would erase the files under " + prefix + " on " + at.Format(time.DateOnly) + ". They have to stay"
+		}
 	}
-	header, err := c.send(ctx, http.MethodHead, c.photo, nil)
-	if err != nil {
-		return Failed, reason(err, "s3:GetObject")
-	}
-	if expiry := header.Get("X-Amz-Expiration"); expiry != "" {
-		return Failed, "a rule of the bucket would erase the driver photos: " + expiry
-	}
+	all := strings.Join(lastingPrefixes[:], " and ")
 	if !c.showsRules {
-		return Noted, "the service shows no rule for a driver photo, but it did not show the one of q/ either. Look at the rules of the bucket by hand"
+		return Noted, "the service shows no rule for " + all + ", but it did not show the one of " + QuarantinePrefix + " either. Look at the rules of the bucket by hand"
 	}
-	return Passed, "no rule erases the driver photos"
+	return Passed, "no rule erases the files under " + all
 }
 
 // remove deletes one file and asks whether it is gone. A refusal to answer is
@@ -294,18 +341,26 @@ func (c *checker) remove(ctx context.Context, key string) error {
 	return nil
 }
 
+// removeAll removes the files at the same time, so that a slow service leaves
+// none of them for lack of time.
 func (c *checker) removeAll(ctx context.Context) (Level, string) {
+	failures := make([]error, len(c.left))
+	var group sync.WaitGroup
+	for i, key := range c.left {
+		group.Go(func() { failures[i] = c.remove(ctx, key) })
+	}
+	group.Wait()
 	var left []string
 	causes := map[string]bool{}
-	for _, key := range [...]string{c.photo, c.file} {
-		if err := c.remove(ctx, key); err != nil {
-			left, causes[err.Error()] = append(left, key), true
+	for i, err := range failures {
+		if err != nil {
+			left, causes[err.Error()] = append(left, c.left[i]), true
 		}
 	}
 	if len(left) != 0 {
 		return Failed, strings.Join(slices.Sorted(maps.Keys(causes)), "; ") + ". Look for the files of this check and remove them by hand: " + strings.Join(left, ", ")
 	}
-	return Passed, "both files are gone, and the service says so"
+	return Passed, "the files of this check are gone, and the service says so"
 }
 
 // reason puts the answer of a service into words. permission is what the key

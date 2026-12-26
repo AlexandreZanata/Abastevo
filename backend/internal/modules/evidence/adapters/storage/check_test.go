@@ -12,9 +12,10 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage/storagetest"
 )
 
-var checkSteps = []string{StepWrite, StepRead, StepRange, StepCondition, StepStrangers, StepList, StepRule, StepEncryption, StepPhotos, StepDelete}
+var checkSteps = []string{StepWrite, StepRead, StepRange, StepCondition, StepStrangers, StepList, StepRule, StepEncryption, StepLasting, StepDelete}
 
-var oneDay = []string{QuarantinePrefix, FinalPrefix, ServerPrefix, ClaimPrefix, TrainingPrefix, HelpdeskPartPrefix}
+// Written out, as the rules of the bucket are (infra/object-storage/lifecycle.json).
+var oneDay = []string{"q/", "f/", "org/", "claims/", "training/", "helpdesk-q/"}
 
 // checked runs the check and returns what it said, by step.
 func checked(t *testing.T, ctx context.Context, service Service) (bool, map[string]Finding) {
@@ -57,7 +58,7 @@ func TestCheckAcceptsAWellConfiguredBucket(t *testing.T) {
 	// proves that the driver photos stay either, and a person has to look.
 	bucket = (&storagetest.Bucket{}).Start(t)
 	ready, said = checked(t, context.Background(), serviceOf(bucket))
-	if !ready || said[StepRule].Level != Noted || said[StepEncryption].Level != Noted || said[StepPhotos].Level != Noted || len(bucket.Files()) != 0 {
+	if !ready || said[StepRule].Level != Noted || said[StepEncryption].Level != Noted || said[StepLasting].Level != Noted || len(bucket.Files()) != 0 {
 		t.Errorf("ready %v: %+v", ready, said)
 	}
 }
@@ -97,17 +98,22 @@ func TestCheckNamesEachProblem(t *testing.T) {
 		"a key that may not read": {prepare: answer(403, func(r *http.Request) bool {
 			return r.Method == http.MethodGet && !unsigned(r) && !r.URL.Query().Has("list-type")
 		}), failed: []string{StepRead, StepRange, StepCondition}, text: "s3:GetObject"},
-		"no ranges":                   {bucket: &storagetest.Bucket{NoRanges: true}, failed: []string{StepRange}, text: "help report"},
-		"it overwrites":               {bucket: &storagetest.Bucket{Condition: 200}, failed: []string{StepCondition}, text: "Do not use this service"},
-		"no conditional writes":       {bucket: &storagetest.Bucket{Condition: 501}, failed: []string{StepCondition, StepPhotos}, text: "Do not use this service"},
-		"files open to anybody":       {bucket: &storagetest.Bucket{PublicFiles: true}, failed: []string{StepStrangers}, text: "THE BUCKET IS PUBLIC"},
-		"a list open to anybody":      {bucket: &storagetest.Bucket{PublicList: true}, failed: []string{StepStrangers}, text: "THE BUCKET IS PUBLIC"},
-		"strangers sent elsewhere":    {prepare: answer(302, unsigned), failed: []string{StepStrangers}, text: "THE BUCKET IS PUBLIC"},
-		"no answer to strangers":      {prepare: answer(503, unsigned), failed: []string{StepStrangers}, text: "not proven"},
-		"a key that may not list":     {bucket: &storagetest.Bucket{HidesAbsence: true}, failed: []string{StepList, StepDelete}, text: "s3:ListBucket"},
-		"versioning":                  {bucket: &storagetest.Bucket{Versioned: true}, failed: []string{StepDelete}, text: "ersioning"},
-		"a rule for the whole bucket": {bucket: &storagetest.Bucket{Expires: []string{""}}, failed: []string{StepPhotos}, text: "erase the driver photos"},
-		"a key that may not delete":   {prepare: answer(403, func(r *http.Request) bool { return r.Method == http.MethodDelete }), failed: []string{StepDelete}, text: "s3:DeleteObject", left: 2},
+		"no ranges":                {bucket: &storagetest.Bucket{NoRanges: true}, failed: []string{StepRange}, text: "help report"},
+		"it overwrites":            {bucket: &storagetest.Bucket{Condition: 200}, failed: []string{StepCondition}, text: "Do not use this service"},
+		"no conditional writes":    {bucket: &storagetest.Bucket{Condition: 501}, failed: []string{StepCondition, StepLasting}, text: "Do not use this service"},
+		"files open to anybody":    {bucket: &storagetest.Bucket{PublicFiles: true}, failed: []string{StepStrangers}, text: "THE BUCKET IS PUBLIC"},
+		"a list open to anybody":   {bucket: &storagetest.Bucket{PublicList: true}, failed: []string{StepStrangers}, text: "THE BUCKET IS PUBLIC"},
+		"strangers sent elsewhere": {prepare: answer(302, unsigned), failed: []string{StepStrangers}, text: "THE BUCKET IS PUBLIC"},
+		"no answer to strangers":   {prepare: answer(503, unsigned), failed: []string{StepStrangers}, text: "not proven"},
+		"a key that may not list":  {bucket: &storagetest.Bucket{HidesAbsence: true}, failed: []string{StepList, StepDelete}, text: "s3:ListBucket"},
+		"versioning":               {bucket: &storagetest.Bucket{Versioned: true}, failed: []string{StepDelete}, text: "ersioning"},
+		"a prefix without its rule": {bucket: &storagetest.Bucket{Expires: slices.DeleteFunc(slices.Clone(oneDay), func(p string) bool { return p == HelpdeskPartPrefix })},
+			failed: []string{StepRule}, text: "helpdesk-q/"},
+		"a rule of a month": {bucket: &storagetest.Bucket{ExpiresAt: time.Now().Add(30 * 24 * time.Hour)}, failed: []string{StepRule}, text: "one day"},
+		// Written by hand without its last characters, it takes helpdesk/ too.
+		"a rule that is too wide":     {bucket: &storagetest.Bucket{Expires: append(slices.Clone(oneDay), "helpdesk")}, failed: []string{StepLasting}, text: "under helpdesk/"},
+		"a rule for the whole bucket": {bucket: &storagetest.Bucket{Expires: []string{""}}, failed: []string{StepLasting}, text: "under driver-photos/"},
+		"a key that may not delete":   {prepare: answer(403, func(r *http.Request) bool { return r.Method == http.MethodDelete }), failed: []string{StepDelete}, text: "s3:DeleteObject", left: 8},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bucket := tc.bucket
