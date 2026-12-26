@@ -10744,6 +10744,29 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Overloaded'
+  /v1/feedback/capabilities:
+    get:
+      summary: Check support for queued station feedback.
+      operationId: feedbackCapabilities
+      tags: [feedback]
+      security: []
+      description: Disabled by default pending approval of offline terms. A client must receive true before dispatching a queued action.
+      responses:
+        '200':
+          description: Current server support for idempotent delivery.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [idempotent_writes]
+                additionalProperties: false
+                properties:
+                  idempotent_writes: {type: boolean, example: false}
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments:
     post:
       summary: Submit a station/fuel comment.
@@ -10754,6 +10777,8 @@ paths:
         Session-authenticated write (P14-T03, B-BR-F01/F03): the author
         derives server-side from the live session; only active accounts
         write. Tombstoned rows and foreign keys share the 404 shape.
+      parameters:
+        - $ref: '#/components/parameters/OfflineFeedbackKey'
       requestBody:
         required: true
         description: Live session plus target and plain text.
@@ -10762,7 +10787,12 @@ paths:
             schema:
               type: object
               required: [family_id, access_token, station_id, product, text]
+              additionalProperties: false
               properties:
+                offline:
+                  type: boolean
+                  enum: [true]
+                  description: Send only with Idempotency-Key after a positive capability check.
                 family_id:
                   type: string
                   format: uuid
@@ -10800,6 +10830,20 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          description: Feedback storage unavailable. Retry with the same key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: List station/fuel comments.
       operationId: listComments
@@ -10996,6 +11040,7 @@ paths:
         choices converge, changes rewrite, authors never vote on
         their own comments. Returns the exact revision tally.
       parameters:
+        - $ref: '#/components/parameters/OfflineFeedbackKey'
         - name: id
           in: path
           required: true
@@ -11012,7 +11057,23 @@ paths:
             schema:
               type: object
               required: [family_id, access_token, choice]
+              oneOf:
+                - required: [offline, expected_revision]
+                - not:
+                    anyOf:
+                      - required: [offline]
+                      - required: [expected_revision]
+              additionalProperties: false
               properties:
+                offline:
+                  type: boolean
+                  enum: [true]
+                  description: Send only with Idempotency-Key after a positive capability check.
+                expected_revision:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                  description: Required only for a queued command. Bind to the exact revision seen.
                 family_id:
                   type: string
                   format: uuid
@@ -11046,6 +11107,18 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          description: Feedback storage unavailable. Retry with the same key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/votes/remove:
     post:
       summary: Remove my validity vote from a comment.
@@ -11163,6 +11236,7 @@ paths:
         targets instead of flooding the queue. Report volume is quota
         bounded.
       parameters:
+        - $ref: '#/components/parameters/OfflineFeedbackKey'
         - name: id
           in: path
           required: true
@@ -11179,7 +11253,23 @@ paths:
             schema:
               type: object
               required: [family_id, access_token, reason]
+              oneOf:
+                - required: [offline, expected_revision]
+                - not:
+                    anyOf:
+                      - required: [offline]
+                      - required: [expected_revision]
+              additionalProperties: false
               properties:
+                offline:
+                  type: boolean
+                  enum: [true]
+                  description: Send only with Idempotency-Key after a positive capability check.
+                expected_revision:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                  description: Required only for a queued command. Bind to the exact revision seen.
                 family_id:
                   type: string
                   format: uuid
@@ -11217,6 +11307,16 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          description: Feedback storage unavailable. Retry with the same key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/edit:
     post:
       summary: Edit an owned comment.
@@ -39491,6 +39591,20 @@ components:
       description: Private organization responses are never cacheable.
       schema: {type: string, enum: [no-store]}
   parameters:
+    OfflineFeedbackKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Random key of one queued action. Required exactly once with offline
+        set to true. Never reuse it for another action. A retry with a valid
+        session of the same account reads the current result without
+        reapplying the original command.
+      schema:
+        type: string
+        format: uuid
+        pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        not: {enum: ['00000000-0000-0000-0000-000000000000']}
     HelpdeskReportID:
       name: report_id
       in: path

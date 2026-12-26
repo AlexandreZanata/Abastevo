@@ -81,7 +81,7 @@ func (s *PGStore) ListVotesByAccount(ctx context.Context, accountID string) ([]d
 	return out, nil
 }
 
-// EraseAccountBatch removes at most 96 live rows. Rating/vote removals
+// EraseAccountBatch removes at most 96 live rows and 32 receipts. Rating/vote removals
 // update their aggregates in the same transaction, so crashes cannot
 // leave a removed row counted. Export history is never loaded here.
 func (s *PGStore) EraseAccountBatch(ctx context.Context, accountID string, now int64) (bool, error) {
@@ -116,6 +116,9 @@ func (s *PGStore) EraseAccountBatch(ctx context.Context, accountID string, now i
 		if _, err := s.RemoveVote(ctx, accountID, uuidString(v.CommentID), int(v.CommentRevision), now); err != nil {
 			return false, err
 		}
+	}
+	if n, err := q.EraseOfflineReceipts(ctx, id); err != nil || n == 32 {
+		return false, err
 	}
 	pending, err := q.HasPendingAccountErasure(ctx, id)
 	return pending.Valid && !pending.Bool, err

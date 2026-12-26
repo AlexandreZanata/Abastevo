@@ -848,6 +848,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	)
 
 	feedbackhttp.Handler{
+		Offline: offlineFeedback(cfg.FeedbackOfflineEnabled, feedbackStore, feedbackService, accountStore, accountService.Hasher, identityLimiter, moderationStore),
 		Service: feedbackService,
 		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
 			id, err := accountService.ValidateAccess(ctx, familyID, accessToken)

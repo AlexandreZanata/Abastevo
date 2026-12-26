@@ -429,6 +429,7 @@ sql:
       - db/migrations/000039_claim_decisions_grants.sql
       - db/migrations/000040_comment_business_attribution.sql
       - db/migrations/000302_account_recovery_profile.sql
+      - db/migrations/000521_feedback_offline_receipts.sql
     gen:
       go:
         package: feedback
