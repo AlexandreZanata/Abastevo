@@ -237,7 +237,7 @@ func TestBudgetExceptionHoldsInTheDatabase(t *testing.T) {
 		delegation         any
 		skipHeader         bool
 		skipLine, skipPost bool
-		late, twice        bool
+		late               bool
 	}
 	// written runs one approval as the runtime role, below the application.
 	written := func(edit func(*attempt)) error {
