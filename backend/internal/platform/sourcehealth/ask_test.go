@@ -3,6 +3,7 @@ package sourcehealth
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -130,13 +131,20 @@ func TestASlowAnswerIsLeft(t *testing.T) {
 	}
 }
 
-// The real client opens public addresses only, whatever a name server says.
+// The real client opens public addresses only, whatever a name server says. It does not
+// trust the test server either, so the connections are counted and not the requests.
 func TestAPrivateAddressIsNeverOpened(t *testing.T) {
-	var asked atomic.Int64
-	server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
+	var opened atomic.Int64
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			opened.Add(1)
+		}
+	}
+	server.StartTLS()
 	defer server.Close()
-	if got := NewAsker().Ask(t.Context(), Address{URL: server.URL, MaxBytes: 64}, nil); got != ReasonSilent || asked.Load() != 0 {
-		t.Errorf("%q after %d requests", got, asked.Load())
+	if got := NewAsker().Ask(t.Context(), Address{URL: server.URL, MaxBytes: 64}, nil); got != ReasonSilent || opened.Load() != 0 {
+		t.Errorf("%q after %d connections", got, opened.Load())
 	}
 }
 
