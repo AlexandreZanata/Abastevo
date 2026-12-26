@@ -13,6 +13,7 @@ import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.junit.jupiter.api.AfterEach
@@ -74,5 +75,21 @@ class CompanyNoticeViewModelTest {
         fence.lock(); advanceUntilIdle()
         assertNull(model.state.value.page)
         assertEquals(EnterpriseAccessError.STALE, model.state.value.error)
+    }
+
+    @Test fun `a pending connectivity answer cannot reopen a withdrawn or background company`(): Unit = runTest(dispatcher) {
+        val signal = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+        val model = CompanyNoticeViewModel(CompanyNoticeFlow(gateway, fence), object : NetworkConnectivityGateway {
+            override fun observeIsConnected() = signal
+        }, fence).also { holder.put("notices", it) }
+        for (leave in listOf<() -> Unit>({ model.withdraw() }, { fence.markBackground() })) {
+            model.open(context, fence.epoch)
+            runCurrent()
+            leave()
+            signal.emit(true)
+            advanceUntilIdle()
+            assertEquals(0, asked)
+            assertNull(model.state.value.context)
+        }
     }
 }

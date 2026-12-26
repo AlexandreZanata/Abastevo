@@ -1,0 +1,8 @@
+<resources>
+    <string name="enterprise_unread_total">Unread · %1$s</string>
+    <string name="enterprise_returns_title">Returned to me</string>
+    <string name="enterprise_return_open">Open returned record</string>
+    <string name="enterprise_returns_empty">No matching records are currently returned.</string>
+    <string name="enterprise_returns_copy">Check your company notices and the records sent back to you.</string>
+    <string name="enterprise_returns_more">Show more returned records</string>
+</resources>

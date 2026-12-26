@@ -160,4 +160,74 @@ class EnterpriseNoticeHttpGatewayTest {
         fixture = Fixture { fixture.stored = PortableAuth.Session(id(9), id(9), "other-access", "other-refresh", 2000, 4000); 200 to page(notice()).toString() }
         error(EnterpriseAccessError.STALE, fixture.list())
     }
+
+    @Test fun `count is membership bound capped and never invents a zero`(): Unit = runBlocking {
+        fun value(n: Any, more: Boolean) = JSONObject().put("unread", n).put("more", more).put("data_mode", "SYNTHETIC")
+        val payload = value(99, true)
+        val fixture = Fixture { 200 to payload.toString() }
+        // A passive badge may not log in or displace another company operation.
+        error(EnterpriseAccessError.STALE, fixture.gateway.count(context))
+        assertTrue(fixture.requests.isEmpty())
+        payload.remove("unread")
+        payload.remove("more")
+        payload.put("notices", JSONArray()).put("next_cursor", "")
+        fixture.list()
+        payload.remove("notices")
+        payload.remove("next_cursor")
+        payload.put("unread", 99).put("more", true)
+        assertEquals("99+", (fixture.gateway.count(context) as EnterpriseAccessResult.Ok).value.label)
+        assertEquals("/v1/orgs/$org/memberships/${id(3)}/notifications/self/count", fixture.requests.last().url.encodedPath)
+        for (n in listOf(-1, 100, "3", 1.5, 98)) {
+            payload.put("unread", n)
+            error(EnterpriseAccessError.UNAVAILABLE, fixture.gateway.count(context))
+        }
+        payload.put("unread", 0).put("more", false)
+        assertNull((fixture.gateway.count(context) as EnterpriseAccessResult.Ok).value.label)
+        payload.put("data_mode", "PILOT")
+        error(EnterpriseAccessError.UNAVAILABLE, fixture.gateway.count(context))
+        val other = context.copy(partition = EnterprisePartition.of(id(6), origin, org))
+        error(EnterpriseAccessError.ACCESS_DENIED, fixture.gateway.count(other))
+    }
+
+    @Test fun `only a single author record can resolve a returned notice`(): Unit = runBlocking {
+        val item = JSONObject().put("record_id", id(8)).put("returned_at", "2026-12-20T12:00:00Z").put("reason", "Test")
+        val body = JSONObject().put("items", JSONArray().put(item)).put("next_cursor", "").put("data_mode", "SYNTHETIC")
+        val fixture = Fixture { 200 to body.toString() }
+        for ((kind, route) in listOf(Decision.Record.FUELING to "fuelings", Decision.Record.EXPENSE to "expenses", Decision.Record.TRIP to "trips")) {
+            val result = fixture.gateway.returns(context, kind, null, id(42)) as EnterpriseAccessResult.Ok
+            assertEquals(id(8), result.value.items.single().id)
+            assertEquals("/v1/orgs/$org/$route/mine/returns/list", fixture.requests.last().url.encodedPath)
+            val bytes = Buffer()
+            fixture.requests.last().body!!.writeTo(bytes)
+            assertEquals(id(42), JSONObject(bytes.readUtf8()).getString("notice_id"))
+        }
+        val kind = Decision.Record.TRIP
+        body.put("next_cursor", "unexpected")
+        error(EnterpriseAccessError.UNAVAILABLE, fixture.gateway.returns(context, kind, null, id(42)))
+        body.put("next_cursor", "").getJSONArray("items").put(item)
+        error(EnterpriseAccessError.UNAVAILABLE, fixture.gateway.returns(context, kind, null, id(42)))
+        body.put("items", JSONArray().put(item.put("unexpected", "value")))
+        error(EnterpriseAccessError.UNAVAILABLE, fixture.gateway.returns(context, kind, null, null))
+        item.remove("unexpected")
+        item.put("reason", " ")
+        error(EnterpriseAccessError.UNAVAILABLE, fixture.gateway.returns(context, kind, null, null))
+    }
+
+    @Test fun `the author route refuses a lost membership another account and a late logout`(): Unit = runBlocking {
+        val kind = Decision.Record.TRIP
+        for (status in listOf(403, 404)) {
+            error(EnterpriseAccessError.ACCESS_DENIED, answering(JSONObject(), status).gateway.returns(context, kind, null, null))
+        }
+        val response = JSONObject().put("items", JSONArray()).put("next_cursor", "").put("data_mode", "SYNTHETIC")
+        val test = answering(response)
+        val other = context.copy(partition = EnterprisePartition.of(id(6), origin, org))
+        error(EnterpriseAccessError.ACCESS_DENIED, test.gateway.returns(other, kind, null, null))
+        assertTrue(test.requests.isEmpty())
+        test.stored = null
+        error(EnterpriseAccessError.SIGN_IN_REQUIRED, test.gateway.returns(context, kind, null, null))
+        error(EnterpriseAccessError.SIGN_IN_REQUIRED, test.gateway.count(context))
+        lateinit var late: Fixture
+        late = Fixture { late.stored = null; 200 to response.toString() }
+        error(EnterpriseAccessError.STALE, late.gateway.returns(context, kind, null, id(8)))
+    }
 }

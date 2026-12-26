@@ -35,6 +35,8 @@ APP = (
     'com.anpfuel.app.ui.community.CommunityDriversScreenTest',
     'com.anpfuel.app.ui.map.LiveDirectionsTest',
     'com.anpfuel.app.ui.map.MapAssistantInstrumentedTest',
+    'com.anpfuel.app.ui.account.AccountArchiveCardTest',
+    'com.anpfuel.app.ui.enterprise.CompanyReturnsDeviceTest',
 )
 
 FIXTURE = 'needs a private fixture of a disposable company, in stages'

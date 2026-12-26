@@ -15,6 +15,9 @@ import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Advance
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Delegation
+import com.anpfuel.domain.enterprise.notice.ReturnedPage
+import com.anpfuel.domain.enterprise.notice.ReturnedRecord
+import com.anpfuel.domain.enterprise.notice.UnreadNotices
 import java.time.Instant
 import java.time.LocalDate
 import org.json.JSONObject
@@ -25,6 +28,38 @@ import org.json.JSONObject
  */
 class EnterpriseNoticeHttpGateway(private val client: CompanyAccessClient) : CompanyNoticeGateway {
     private val owner = CompanyAccessClient.Owner()
+
+    override suspend fun count(context: EnterpriseContextSummary): EnterpriseAccessResult<UnreadNotices> =
+        parsed(client.countOwnNotices(context)) { root ->
+            root.keysExactly(setOf("unread", "more", "data_mode"))
+            require(root.strictString("data_mode") == context.dataMode.name)
+            val number = when (val raw = root.get("unread")) {
+                is Int -> raw
+                is Long -> Math.toIntExact(raw)
+                else -> throw IllegalArgumentException()
+            }
+            UnreadNotices(number, root.strictBoolean("more"))
+        }
+
+    override suspend fun returns(context: EnterpriseContextSummary, kind: Decision.Record,
+        cursor: String?, notice: String?): EnterpriseAccessResult<ReturnedPage> {
+        require(cursor == null || notice == null && cursor.isNotEmpty() && CURSOR.matches(cursor))
+        val body = JSONObject().put("limit", LIMIT)
+        if (cursor != null) body.put("cursor", cursor)
+        if (notice != null) body.put("notice_id", EnterprisePartition.requireId(notice))
+        return parsed(client.returnedRecords(owner, context, kind, body)) { root ->
+            root.keysExactly(setOf("items", "next_cursor", "data_mode"))
+            require(root.strictString("data_mode") == context.dataMode.name)
+            val rows = root.getJSONArray("items")
+            val next = root.strictString("next_cursor").ifEmpty { null }
+            require(rows.length() <= LIMIT && (notice == null || (rows.length() <= 1 && next == null)))
+            ReturnedPage(kind, (0 until rows.length()).map { index ->
+                val row = rows.getJSONObject(index)
+                row.keysExactly(setOf("record_id", "returned_at", "reason"))
+                ReturnedRecord(row.strictString("record_id"), Instant.parse(row.strictString("returned_at")), row.strictString("reason"))
+            }, next)
+        }
+    }
 
     override suspend fun list(context: EnterpriseContextSummary, unreadOnly: Boolean, cursor: String?): EnterpriseAccessResult<CompanyNoticePage> {
         val body = JSONObject().put("limit", LIMIT).put("unread_only", unreadOnly).apply { if (cursor != null) put("cursor", cursor) }

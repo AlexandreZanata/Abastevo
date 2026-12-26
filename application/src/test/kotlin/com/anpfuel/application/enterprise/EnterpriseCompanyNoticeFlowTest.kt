@@ -1,8 +1,26 @@
 package com.anpfuel.application.enterprise
 
+import com.anpfuel.application.enterprise.expense.ExpenseAuthorReviewGateway
+import com.anpfuel.application.enterprise.notice.ReturnedReviews
+import com.anpfuel.domain.enterprise.expense.ExpenseAuthorReview
+import com.anpfuel.domain.enterprise.expense.ExpenseCorrection
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
+import com.anpfuel.domain.enterprise.fueling.FillLevel
+import com.anpfuel.domain.enterprise.fueling.FuelProduct
+import com.anpfuel.domain.enterprise.fueling.FuelingAuthorReview
+import com.anpfuel.domain.enterprise.fueling.FuelingRevisionValues
+import com.anpfuel.domain.enterprise.review.ReviewState
+import com.anpfuel.domain.enterprise.trip.TripAuthorReview
+import com.anpfuel.domain.enterprise.trip.TripReviewState
 import com.anpfuel.application.enterprise.notice.CompanyNoticeFlow
 import com.anpfuel.application.enterprise.notice.CompanyNoticeGateway
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.application.enterprise.notice.ReturnedReviewReader
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
+import com.anpfuel.domain.enterprise.notice.ReturnedPage
+import com.anpfuel.domain.enterprise.notice.ReturnedRecord
+import com.anpfuel.domain.enterprise.notice.ReturnedReview
+import com.anpfuel.domain.enterprise.notice.UnreadNotices
 import com.anpfuel.domain.enterprise.notice.CompanyNotice
 import com.anpfuel.domain.enterprise.notice.CompanyNoticePage
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
@@ -32,6 +50,12 @@ class EnterpriseCompanyNoticeFlowTest {
         var mark: suspend (String) -> EnterpriseAccessResult<CompanyNotice> = { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) },
         var answer: suspend (EnterpriseContextSummary, Boolean, String?) -> EnterpriseAccessResult<CompanyNoticePage>,
     ) : CompanyNoticeGateway {
+        var counting: suspend (EnterpriseContextSummary) -> EnterpriseAccessResult<UnreadNotices> = { EnterpriseAccessResult.Ok(UnreadNotices(1, false)) }
+        var returned: suspend (Decision.Record, String?, String?) -> EnterpriseAccessResult<ReturnedPage> =
+            { _, _, _ -> EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
+        override suspend fun count(context: EnterpriseContextSummary) = counting(context)
+        override suspend fun returns(context: EnterpriseContextSummary, kind: Decision.Record, cursor: String?, notice: String?) =
+            returned(kind, cursor, notice)
         val asked = mutableListOf<Pair<Boolean, String?>>()
         val marked = mutableListOf<Pair<String, String>>()
         override suspend fun list(context: EnterpriseContextSummary, unreadOnly: Boolean, cursor: String?): EnterpriseAccessResult<CompanyNoticePage> {
@@ -169,5 +193,149 @@ class EnterpriseCompanyNoticeFlowTest {
         flow.markRead(id(1), fence.epoch, old)
         assertEquals(2, gateway.asked.size)
         assertTrue(gateway.marked.isEmpty())
+    }
+
+    @Test fun `a delayed badge cannot follow another membership or a background event`() = runTest {
+        val delay = CompletableDeferred<Unit>()
+        val gateway = Gateway { _, _, _ -> page(notice(1)) }
+        gateway.counting = { context ->
+            if (context == a) delay.await()
+            EnterpriseAccessResult.Ok(UnreadNotices(if (context == a) 23 else 4, false))
+        }
+        val flow = CompanyNoticeFlow(gateway, fence, countEnabled = true)
+        launch { flow.badge(a, fence.epoch) }
+        runCurrent()
+        flow.badge(b, fence.epoch)
+        delay.complete(Unit)
+        runCurrent()
+        assertTrue(gateway.asked.isEmpty())
+        assertEquals("4", flow.state.value.unread?.label)
+        assertEquals(b.membershipId, flow.state.value.context?.membershipId)
+        fence.markBackground()
+        flow.invalidateIfStale()
+        assertNull(flow.state.value.unread)
+        gateway.counting = { EnterpriseAccessResult.Err(EnterpriseAccessError.SIGN_IN_REQUIRED) }
+        flow.badge(a, fence.epoch)
+        assertNull(flow.state.value.unread)
+    }
+
+    @Test fun `the count follows confirmed reads without optimistic subtraction`() = runTest {
+        val gateway = Gateway { _, _, _ -> page(notice(1)) }
+        var queries = 0
+        gateway.counting = {
+            queries++
+            EnterpriseAccessResult.Ok(UnreadNotices(if (queries == 1) 99 else 12, queries == 1))
+        }
+        val flow = CompanyNoticeFlow(gateway, fence, countEnabled = true)
+        flow.open(a, true, fence.epoch)
+        assertEquals("99+", flow.state.value.unread?.label)
+        flow.markRead(id(1), fence.epoch, flow.generation)
+        assertEquals(1, queries)
+        gateway.mark = { EnterpriseAccessResult.Ok(notice(1, true)) }
+        flow.markRead(id(1), fence.epoch, flow.generation)
+        assertEquals("12", flow.state.value.unread?.label)
+    }
+
+    @Test fun `returned notices require the exact private row and a second author check`() = runTest {
+        val kind = Decision.Record.TRIP
+        val gateway = Gateway { _, _, _ ->
+            page(CompanyNotice(id(4), Decision(kind, false), created, null), CompanyNotice(id(5), Decision(kind, true), created, null))
+        }
+        val row = ReturnedRecord(id(12), created, "Test reason")
+        val asks = mutableListOf<String?>()
+        gateway.returned = { type, _, notice ->
+            asks += notice
+            EnterpriseAccessResult.Ok(ReturnedPage(type, listOf(row), null))
+        }
+        var denied = false
+        val reader = ReturnedReviewReader { context, type, target ->
+            assertEquals(a, context)
+            assertEquals(kind, type)
+            assertSame(row, target)
+            if (denied) EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+            else EnterpriseAccessResult.Ok(ReturnedReview(row, 7))
+        }
+        val flow = CompanyNoticeFlow(gateway, fence, reader = reader)
+        flow.open(a, true, fence.epoch)
+        flow.returns(kind, id(5), false, fence.epoch, flow.generation)
+        flow.returns(Decision.Record.EXPENSE, id(4), false, fence.epoch, flow.generation)
+        assertTrue(asks.isEmpty())
+        flow.returns(kind, id(4), false, fence.epoch, flow.generation)
+        assertEquals(listOf(id(4)), asks)
+        assertEquals(7L, flow.state.value.review?.revision)
+        denied = true
+        flow.review(row.id, fence.epoch, flow.generation)
+        assertNull(flow.state.value.review)
+        assertNull(flow.state.value.returned)
+        assertNull(flow.state.value.page)
+    }
+
+    @Test fun `a late returned list cannot move to a second company`() = runTest {
+        val gateway = Gateway { _, _, _ -> page(notice(1)) }
+        val pending = CompletableDeferred<Unit>()
+        gateway.returned = { type, _, _ ->
+            pending.await()
+            EnterpriseAccessResult.Ok(ReturnedPage(type, listOf(ReturnedRecord(id(8), created, "Synthetic")), null))
+        }
+        val flow = CompanyNoticeFlow(gateway, fence, reader = ReturnedReviewReader { _, _, _ -> error("no detail") })
+        flow.open(a, true, fence.epoch)
+        launch { flow.returns(Decision.Record.EXPENSE, null, false, fence.epoch, flow.generation) }
+        runCurrent()
+        flow.open(b, true, fence.epoch)
+        pending.complete(Unit)
+        runCurrent()
+        assertNull(flow.state.value.returned)
+        assertEquals(b, flow.state.value.context)
+    }
+
+    @Test fun `the three review readers expose only the current returned revision`() = runTest {
+        val row = ReturnedRecord(id(8), created, "Synthetic reason")
+        val fuel = FuelingRevisionValues(FuelProduct.ETHANOL, 15000L, 4350L, FillLevel.FULL)
+        val amounts = ExpenseReviewValues("TOLL", "COMPANY", 4200L, 3800L)
+        var changed = false
+        val reader = ReturnedReviews(
+            fuelings = { context, record ->
+                assertEquals(a, context)
+                EnterpriseAccessResult.Ok(FuelingAuthorReview(record, ReviewState.RETURNED, 2, 3, row.reason,
+                    if (changed) created.plusSeconds(60) else created, fuel))
+            },
+            expenses = object : ExpenseAuthorReviewGateway {
+                override suspend fun read(context: EnterpriseContextSummary, expenseId: String): EnterpriseAccessResult<ExpenseAuthorReview> {
+                    assertEquals(a, context)
+                    return EnterpriseAccessResult.Ok(ExpenseAuthorReview(expenseId, id(10), 3, 2,
+                        ReviewState.RETURNED, amounts, if (changed) "Changed" else row.reason))
+                }
+                override suspend fun resubmit(context: EnterpriseContextSummary, request: ExpenseCorrection) = error("write")
+            },
+            trips = { context, record ->
+                assertEquals(a, context)
+                EnterpriseAccessResult.Ok(TripAuthorReview(record, if (changed) TripReviewState.REJECTED else TripReviewState.RETURNED,
+                    2, 3, row.reason, created))
+            },
+        )
+        for (kind in Decision.Record.entries) {
+            val review = (reader.read(a, kind, row) as EnterpriseAccessResult.Ok).value
+            assertSame(row, review.record)
+            assertEquals(2L, review.revision)
+            assertEquals(fuel.takeIf { kind == Decision.Record.FUELING }, review.fueling)
+            assertEquals(amounts.takeIf { kind == Decision.Record.EXPENSE }, review.expense)
+            assertFalse(review.toString().contains(row.reason))
+        }
+        changed = true
+        for (kind in Decision.Record.entries) assertEquals(EnterpriseAccessError.STALE,
+            (reader.read(a, kind, row) as EnterpriseAccessResult.Err).error)
+    }
+
+    @Test fun `the current kind may continue in record order only and never reuse a cursor`() {
+        val kind = Decision.Record.EXPENSE
+        val x = ReturnedRecord(id(8), created, "Synthetic")
+        val y = ReturnedRecord(id(9), created.plusSeconds(10), "Another")
+        val first = ReturnedPage(kind, listOf(x), "n1")
+        assertEquals(listOf(x, y), first.followedBy(ReturnedPage(kind, listOf(y), null)).items)
+        for (bad in listOf(ReturnedPage(kind, listOf(x), null), ReturnedPage(kind, listOf(y), "n1"),
+            ReturnedPage(Decision.Record.TRIP, listOf(y), null))) {
+            assertThrows(IllegalArgumentException::class.java) { first.followedBy(bad) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { ReturnedPage(kind, listOf(y, x), null) }
     }
 }
