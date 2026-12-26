@@ -131,12 +131,13 @@ public enum AnpCalendar {
         return isoDay(date)
     }
 
-    /// Excel 1900-system serial day to ISO (Android `AnpDateMapper`: epoch 1899-12-30, fraction truncated).
-    public static func excelSerialToIso(_ text: String?) -> String? {
+    /// Excel serial day to ISO (Android `AnpDateMapper`: epoch 1899-12-30, fraction truncated). An old Mac workbook
+    /// counts its days from 1904.
+    public static func excelSerialToIso(_ text: String?, from1904: Bool = false) -> String? {
         guard let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
               let value = Double(raw), value.isFinite, value > -1_000_000, value < 3_000_000,
               let epoch = day(year: 1899, month: 12, day: 30),
-              let date = utc.date(byAdding: .day, value: Int(value), to: epoch) else {
+              let date = utc.date(byAdding: .day, value: Int(value) + (from1904 ? 1_462 : 0), to: epoch) else {
             return nil
         }
         return isoDay(date)

@@ -75,9 +75,17 @@ enum TestZip {
 
 /// Synthetic ANP-shaped workbooks: same sheet names, header row and columns as gov.br files.
 enum TestWorkbook {
+    static let summary: [String?] = [
+        "DATA INICIAL", "DATA FINAL", "ESTADO", "MUNICÍPIO", "PRODUTO", "NÚMERO DE POSTOS PESQUISADOS", "UNIDADE DE MEDIDA",
+        "PREÇO MÉDIO REVENDA", "DESVIO PADRÃO REVENDA", "PREÇO MÍNIMO REVENDA", "PREÇO MÁXIMO REVENDA", "COEF DE VARIAÇÃO REVENDA",
+    ]
+    static let stations: [String?] = [
+        "CNPJ", "RAZÃO", "FANTASIA", "ENDEREÇO", "NÚMERO", "COMPLEMENTO", "BAIRRO", "CEP", "MUNICÍPIO", "ESTADO", "BANDEIRA",
+        "PRODUTO", "UNIDADE DE MEDIDA", "PREÇO DE REVENDA", "DATA DA COLETA",
+    ]
     static let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
-    static func xlsx(sheetName: String, rows: [[String?]], sharedStrings: [String] = [], deflate: Bool = true) -> Data {
+    static func xlsx(sheetName: String, header: [String?], rows: [[String?]], sharedStrings: [String] = [], deflate: Bool = true) -> Data {
         let relationshipsNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
         let packageNamespace = "http://schemas.openxmlformats.org/package/2006/relationships"
         let workbook = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
@@ -86,12 +94,12 @@ enum TestWorkbook {
             + "<sheet name=\"\(sheetName)\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>"
         let rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
             + "<Relationships xmlns=\"\(packageNamespace)\">"
-            + "<Relationship Id=\"rId1\" Type=\"worksheet\" Target=\"worksheets/sheet1.xml\"/>"
-            + "<Relationship Id=\"rId2\" Type=\"worksheet\" Target=\"worksheets/sheet2.xml\"/></Relationships>"
+            + "<Relationship Id=\"rId1\" Type=\"\(relationshipsNamespace)/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
+            + "<Relationship Id=\"rId2\" Type=\"\(relationshipsNamespace)/worksheet\" Target=\"worksheets/sheet2.xml\"/></Relationships>"
         let strings = "<sst xmlns=\"\(main)\">" + sharedStrings.map { "<si><t>\(escape($0))</t></si>" }.joined() + "</sst>"
-        var sheet = "<worksheet xmlns=\"\(main)\"><sheetData><row r=\"10\"><c r=\"A10\" t=\"inlineStr\"><is><t>CABEÇALHO</t></is></c></row>"
-        for (index, row) in rows.enumerated() {
-            let number = 11 + index
+        var sheet = "<worksheet xmlns=\"\(main)\"><sheetData>"
+        for (index, row) in ([header] + rows).enumerated() {
+            let number = 10 + index
             sheet += "<row r=\"\(number)\">"
             for (column, value) in row.enumerated() {
                 guard let value else { continue }
@@ -138,7 +146,7 @@ final class AnpXlsxImportTests: XCTestCase {
     func testWeeklySummaryImportMapsRowsAndQuarantinesUnknownLabels() throws {
         let expected = try XCTUnwrap(week)
         let xlsx = TestWorkbook.xlsx(
-            sheetName: AnpWeekImporter.summarySheet,
+            sheetName: "MUNICIPIOS", header: TestWorkbook.summary,
             rows: [
                 summaryRow("SAO PAULO", "#s0", "GASOLINA COMUM", average: "6.385"),
                 summaryRow("SP", "SAO PAULO", "ETANOL HIDRATADO", average: "4.1899999999999995"),
@@ -164,17 +172,17 @@ final class AnpXlsxImportTests: XCTestCase {
 
     func testSummaryForAnotherWeekIsRefused() throws {
         let other = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-11-02", endIso: "2026-11-08"))
-        let xlsx = TestWorkbook.xlsx(sheetName: AnpWeekImporter.summarySheet, rows: [summaryRow("SP", "SAO PAULO", "GASOLINA COMUM", average: "6.1")])
+        let xlsx = TestWorkbook.xlsx(sheetName: "MUNICIPIOS", header: TestWorkbook.summary, rows: [summaryRow("SP", "SAO PAULO", "GASOLINA COMUM", average: "6.1")])
         XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: xlsx, expectedWeek: other)) { error in
             XCTAssertEqual(error as? AnpXlsxError, .weekMismatch)
         }
-        let empty = TestWorkbook.xlsx(sheetName: AnpWeekImporter.summarySheet, rows: [])
+        let empty = TestWorkbook.xlsx(sheetName: "MUNICIPIOS", header: TestWorkbook.summary, rows: [])
         XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: empty, expectedWeek: other)) { error in
             XCTAssertEqual(error as? AnpXlsxError, .noDataRows)
         }
-        let wrongSheet = TestWorkbook.xlsx(sheetName: "RESUMO", rows: [summaryRow("SP", "SAO PAULO", "GASOLINA COMUM", average: "6.1")])
+        let wrongSheet = TestWorkbook.xlsx(sheetName: "RESUMO", header: TestWorkbook.summary, rows: [summaryRow("SP", "SAO PAULO", "GASOLINA COMUM", average: "6.1")])
         XCTAssertThrowsError(try AnpWeekImporter.importSummary(xlsx: wrongSheet, expectedWeek: other)) { error in
-            XCTAssertEqual(error as? AnpXlsxError, .sheetMissing(AnpWeekImporter.summarySheet))
+            XCTAssertEqual(error as? AnpSurveyRefusal, .missingColumn)
         }
     }
 
@@ -205,7 +213,7 @@ final class AnpXlsxImportTests: XCTestCase {
         func row(_ cnpj: String, _ state: String, _ city: String, _ product: String, _ price: String) -> [String?] {
             [cnpj, "RAZAO", "POSTO \(cnpj.suffix(2))", "AV BRASIL", "100", nil, "CENTRO", "78890000", city, state, "BANDEIRA", product, "R$ / litro", price, "46336"]
         }
-        let xlsx = TestWorkbook.xlsx(sheetName: AnpWeekImporter.stationSheet, rows: [
+        let xlsx = TestWorkbook.xlsx(sheetName: "POSTOS REVENDEDORES", header: TestWorkbook.stations, rows: [
             row("4218406000104", "MATO GROSSO", "SORRISO", "GASOLINA COMUM", "6.19"),
             row("04.218.406/0001-04", "MATO GROSSO", "SORRISO", "GASOLINA COMUM", "6.29"),
             row("11222333000181", "MATO GROSSO", "SORRISO", "ETANOL", "4.49"),

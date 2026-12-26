@@ -131,8 +131,8 @@ beside the address in `contracts/testdata/anp-source/`:
 | [`cases/`](../../contracts/testdata/anp-source/cases/cases-v1.json) | Synthetic files of one week, each in another form, with the expected rows or reason. [`app-cases-v1.json`](../../contracts/testdata/anp-source/cases/app-cases-v1.json) adds the summary and the limits of the apps |
 
 A program that carries a copy compares it byte by byte in a test
-(`backend/internal/platform/anpsource` and
-`data/src/main/resources/anp-source` do). The files in `cases/` come from
+(`backend/internal/platform/anpsource`, `data/src/main/resources/anp-source`
+and `iosApp/Sources/AnpFuelCore/Resources` do). The files in `cases/` come from
 `scripts/make-anp-source-cases.py`; change the script, never a file.
 
 ## Product name mapping

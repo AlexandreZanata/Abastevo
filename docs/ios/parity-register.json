@@ -3260,12 +3260,10 @@
     {
       "unit": "rules-official-prices",
       "state": "pending",
-      "what": "A file of ANP is read by the exact names of its columns and stored only when its rows can be trusted: a missing or repeated column, another week, another unit, prices out of the limits or an average outside the minimum and the maximum refuse the file; a row of an unknown fuel or state is left out. The expected result of each file is in app-cases-v1.json (B-BR-APP-SURVEY-01 to 03).",
+      "what": "A file of ANP is stored only when its rows can be trusted: another week, another unit, prices out of the limits or an average outside the minimum and the maximum refuse the file; a row of an unknown fuel or state is left out (B-BR-APP-SURVEY-02 and 03).",
       "risk": "high",
       "since": "f38baf431",
       "fixtures": [
-        "anp-source/cases/app-cases-v1.json",
-        "anp-source/layout-survey-v1.json",
         "anp-source/vocabulary-v1.json"
       ]
     },

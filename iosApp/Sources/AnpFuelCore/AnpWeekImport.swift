@@ -112,12 +112,71 @@ public struct AnpStationImport: Equatable, Sendable {
 }
 
 public enum AnpWeekImporter {
-    public static let summarySheet = "MUNICIPIOS"
-    public static let stationSheet = "POSTOS REVENDEDORES"
-    public static let headerRow = 10
-    public static let firstDataRow = 11
-    public static let maxSummaryRows = 200_000
-    public static let maxStationRows = 400_000
+    /// The sheet of the capitals has the same columns, so only the name tells them apart.
+    private static let summarySheet = "MUNICIPIOS"
+    private static let maxSummaryRows = 200_000
+    private static let maxStationRows = 400_000
+
+    /// Gives the rows of every sheet that has the columns of the stations. A file whose columns are not certain is
+    /// refused with `AnpSurveyRefusal` before any row is given. Beside a sheet of stations, only another one matters.
+    static func readStations(xlsx: Data, onRow: @escaping (AnpSurveyRow) -> Bool) throws {
+        try read(xlsx) { workbook in
+            var found: [(sheet: String, header: AnpSurveyHeader)] = []
+            var refusals: [AnpSurveyRefusal] = []
+            for sheet in workbook.sheetNames {
+                do {
+                    let rows = try workbook.firstRows(of: sheet, limit: AnpSurveyNames.headerScanRows)
+                    if let header = try AnpSurveyHeader.find(.stationDetail, in: rows) { found.append((sheet, header)) }
+                } catch let refusal as AnpSurveyRefusal {
+                    refusals.append(refusal)
+                }
+            }
+            guard let first = found.first else {
+                // Both say more about the file than a missing column does.
+                throw [.summaryFile, .ambiguousColumn].first(where: refusals.contains) ?? refusals.first ?? .missingColumn
+            }
+            guard found.allSatisfy({ $0.header.hasTheColumns(of: first.header) }),
+                  refusals.allSatisfy({ $0 == .summaryFile }) else { throw AnpSurveyRefusal.sheetsDiffer }
+            for (sheet, header) in found { try readRows(workbook, sheet, header, limit: maxStationRows, onRow) }
+        }
+    }
+
+    /// Gives the averages by city. The columns are found as in `readStations`.
+    static func readSummary(xlsx: Data, onRow: @escaping (AnpSurveyRow) -> Bool) throws {
+        try read(xlsx) { workbook in
+            guard let sheet = workbook.sheetNames.first(where: { AnpSurveyNames.fold($0) == summarySheet }),
+                  // Only the sheets of larger areas have neither a state nor a city.
+                  let header = try AnpSurveyHeader.find(
+                      .weeklySummary, in: workbook.firstRows(of: sheet, limit: AnpSurveyNames.headerScanRows),
+                      alsoRequired: ["state", "city"]
+                  ) else { throw AnpSurveyRefusal.missingColumn }
+            try readRows(workbook, sheet, header, limit: maxSummaryRows, onRow)
+        }
+    }
+
+    private static func readRows(
+        _ workbook: AnpWorkbook, _ sheet: String, _ header: AnpSurveyHeader, limit: Int,
+        _ onRow: @escaping (AnpSurveyRow) -> Bool
+    ) throws {
+        var count = 0
+        try workbook.readRows(of: sheet, after: header.rowNumber) { cells in
+            count += 1
+            guard count <= limit else { return false }
+            return header.isBlank(cells) || onRow(AnpSurveyRow(header: header, cells: cells, usesDates1904: workbook.usesDates1904))
+        }
+        if count > limit { throw AnpXlsxError.limitExceeded("rows") }
+    }
+
+    /// A page, another format or a damaged workbook is a refusal, never a lost connection.
+    private static func read(_ xlsx: Data, _ body: (AnpWorkbook) throws -> Void) throws {
+        do {
+            try body(AnpWorkbook(xlsx: xlsx))
+        } catch let refusal as AnpSurveyRefusal {
+            throw refusal
+        } catch {
+            throw AnpSurveyRefusal.unreadableFormat
+        }
+    }
 
     /// Imports the weekly summary. The first data row fixes the survey week and must
     /// match the catalog week the file was downloaded for.
@@ -125,43 +184,32 @@ public enum AnpWeekImporter {
         var week: AnpSurveyWeekRef?
         var mismatch = false
         var quarantined = 0
-        var seenRows = 0
         var byKey: [String: AnpMunicipalityAverage] = [:]
         var order: [String] = []
-        do {
-            try AnpXlsxReader.readSheet(
-                xlsx: xlsx, sheetName: summarySheet, firstDataRow: firstDataRow, headerRow: headerRow
-            ) { row in
-                guard row.rowNumber >= AnpWeekImporter.firstDataRow else { return true }
-                seenRows += 1
-                guard seenRows <= AnpWeekImporter.maxSummaryRows else { return false }
-                switch AnpWeekImporter.summaryRow(row) {
-                case .skipped:
-                    return true
-                case .quarantined:
+        try readSummary(xlsx: xlsx) { row in
+            switch summaryRow(row) {
+            case .skipped:
+                return true
+            case .quarantined:
+                quarantined += 1
+                return true
+            case .average(let rowWeek, let average):
+                if week == nil {
+                    week = rowWeek
+                    if rowWeek != expectedWeek {
+                        mismatch = true
+                        return false
+                    }
+                }
+                guard rowWeek == week else {
                     quarantined += 1
                     return true
-                case .average(let rowWeek, let average):
-                    if week == nil {
-                        week = rowWeek
-                        if rowWeek != expectedWeek {
-                            mismatch = true
-                            return false
-                        }
-                    }
-                    guard rowWeek == week else {
-                        quarantined += 1
-                        return true
-                    }
-                    let key = "\(average.state.rawValue)|\(average.normalizedMunicipality)|\(average.product.rawValue)"
-                    if byKey[key] == nil { order.append(key) }
-                    byKey[key] = average
-                    return true
                 }
+                let key = "\(average.state.rawValue)|\(average.normalizedMunicipality)|\(average.product.rawValue)"
+                if byKey[key] == nil { order.append(key) }
+                byKey[key] = average
+                return true
             }
-        } catch {
-            if mismatch { throw AnpXlsxError.weekMismatch }
-            throw error
         }
         if mismatch { throw AnpXlsxError.weekMismatch }
         guard let importedWeek = week, !order.isEmpty else { throw AnpXlsxError.noDataRows }
@@ -175,16 +223,10 @@ public enum AnpWeekImporter {
     /// Imports station prices of one state only (the downloaded scope).
     public static func importStations(xlsx: Data, scope: BrazilianState) throws -> AnpStationImport {
         var quarantined = 0
-        var seenRows = 0
         var byKey: [String: AnpStationWeekPrice] = [:]
         var order: [String] = []
-        try AnpXlsxReader.readSheet(
-            xlsx: xlsx, sheetName: stationSheet, firstDataRow: firstDataRow, headerRow: headerRow
-        ) { row in
-            guard row.rowNumber >= AnpWeekImporter.firstDataRow else { return true }
-            seenRows += 1
-            guard seenRows <= AnpWeekImporter.maxStationRows else { return false }
-            switch AnpWeekImporter.stationRow(row, scope: scope) {
+        try readStations(xlsx: xlsx) { row in
+            switch stationRow(row, scope: scope) {
             case .outOfScope:
                 return true
             case .quarantined:
@@ -206,29 +248,27 @@ public enum AnpWeekImporter {
         case average(AnpSurveyWeekRef, AnpMunicipalityAverage)
     }
 
-    static func summaryRow(_ row: AnpSheetRow) -> SummaryRowOutcome {
-        guard let label = row.cell(4), !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let start = AnpCalendar.excelSerialToIso(row.cell(0)),
-              let end = AnpCalendar.excelSerialToIso(row.cell(1)) else {
+    static func summaryRow(_ row: AnpSurveyRow) -> SummaryRowOutcome {
+        guard let label = row.text("product"), let start = row.day("first_day"), let end = row.day("last_day") else {
             return .skipped
         }
         guard let week = AnpSurveyWeekRef(startIso: start, endIso: end),
-              let state = AnpTextNormalizer.state(anpLabel: row.cell(2) ?? ""),
+              let state = AnpTextNormalizer.state(anpLabel: row.text("state") ?? ""),
               let product = AnpTextNormalizer.fuelProduct(anpLabel: label) else {
             return .quarantined
         }
-        let municipality = (row.cell(3) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let municipality = (row.text("city") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !municipality.isEmpty else { return .quarantined }
-        let unit = row.cell(6)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let unit = row.text("unit")?.trimmingCharacters(in: .whitespacesAndNewlines)
         let average = AnpMunicipalityAverage(
             state: state,
             municipality: municipality,
             product: product,
-            stationCount: row.cell(5).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) },
+            stationCount: row.text("stations").flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) },
             unit: unit?.isEmpty == true ? nil : unit,
-            averageMilli: AnpPriceRounding.milli(fromCell: row.cell(7)),
-            minimumMilli: AnpPriceRounding.milli(fromCell: row.cell(9)),
-            maximumMilli: AnpPriceRounding.milli(fromCell: row.cell(10))
+            averageMilli: AnpPriceRounding.milli(fromCell: row.text("average")),
+            minimumMilli: AnpPriceRounding.milli(fromCell: row.text("minimum")),
+            maximumMilli: AnpPriceRounding.milli(fromCell: row.text("maximum"))
         )
         return .average(week, average)
     }
@@ -239,29 +279,30 @@ public enum AnpWeekImporter {
         case price(AnpStationWeekPrice)
     }
 
-    static func stationRow(_ row: AnpSheetRow, scope: BrazilianState) -> StationRowOutcome {
-        guard let state = AnpTextNormalizer.state(anpLabel: row.cell(9) ?? "") else { return .quarantined }
+    static func stationRow(_ row: AnpSurveyRow, scope: BrazilianState) -> StationRowOutcome {
+        guard let state = AnpTextNormalizer.state(anpLabel: row.text("state") ?? "") else { return .quarantined }
         guard state == scope else { return .outOfScope }
-        guard let product = AnpTextNormalizer.fuelProduct(anpLabel: row.cell(11) ?? ""),
-              let price = AnpPriceRounding.milli(fromCell: row.cell(13)) else {
+        guard let product = AnpTextNormalizer.fuelProduct(anpLabel: row.text("product") ?? ""),
+              let price = AnpPriceRounding.milli(fromCell: row.text("price")) else {
             return .quarantined
         }
-        let cnpj = AnpTextNormalizer.cnpjDigits(row.cell(0) ?? "")
-        let municipality = (row.cell(8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let cnpj = AnpTextNormalizer.cnpjDigits(row.text("cnpj") ?? "")
+        let municipality = (row.text("city") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard cnpj != String(repeating: "0", count: 14), !municipality.isEmpty else { return .quarantined }
         return .price(AnpStationWeekPrice(
             cnpj: cnpj,
-            tradeName: trimmedOrNil(row.cell(2)),
-            legalName: trimmedOrNil(row.cell(1)),
-            brand: trimmedOrNil(row.cell(10)),
+            tradeName: trimmedOrNil(row.text("trade_name")),
+            legalName: trimmedOrNil(row.text("legal_name")),
+            brand: trimmedOrNil(row.text("brand")),
             address: formatAddress(
-                street: row.cell(3), number: row.cell(4), complement: row.cell(5), neighborhood: row.cell(6)
+                street: row.text("address"), number: row.text("number"), complement: row.text("complement"),
+                neighborhood: row.text("district")
             ),
             municipality: municipality,
             state: state,
             product: product,
             priceMilli: price,
-            collectedOnIso: AnpCalendar.excelSerialToIso(row.cell(14))
+            collectedOnIso: row.day("collected_on")
         ))
     }
 

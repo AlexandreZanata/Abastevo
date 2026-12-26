@@ -202,9 +202,9 @@ from the server, such as the ranking and the price radar, follow the server colu
 | Address of the page | Uses the second root; another one is held | Uses the second root; another one: no new week | No new week | No new week |
 | Name of a file under its week | Follows the link | Follows the link when its text or name says which file it is | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | Needs the usual link text, or a name of before October 2026 |
 | Only one of the two files is there | Needs only the station file | Shows what the file has, and says what is missing | The week does not appear | The week does not appear |
-| Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
-| A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
-| Header on another row | Same prices | Same prices | Lower: refuses the station file. Higher: loses rows | Lower: same prices. Higher: loses rows |
+| Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Same prices |
+| A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Refused |
+| Header on another row | Same prices | Same prices | Lower: refuses the station file. Higher: loses rows | Same prices |
 | A new fuel, or another spelling | Leaves a new fuel out and tells it; known spellings enter | Leaves a new fuel out, without a message; known spellings enter | Refuses the whole week | Leaves the rows out and counts them |
 | Another unit | Held | Refused | Shows the number as it is | Shows the number as it is |
 | File of another week | Held | Refused | Summary: stored under its own week. Stations: stored under the week asked for | Summary: refused. Stations: stored under the week asked for |
