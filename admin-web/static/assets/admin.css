@@ -2132,3 +2132,17 @@
     max-width: 94%;
   }
 }
+
+/* Defence: the state comes first and large. */
+.defense-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.defense-line > p { flex: 1 1 20rem; margin: 0; }
+#defense-state { font: 800 1.125rem/1.2 var(--display); padding: 0.5rem 0.875rem; }
+#defense-read { color: var(--muted); font-size: 0.9375rem; }
+.defense-peaks > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+.defense-peaks dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.defense-peaks progress { flex: 0 1 10rem; height: 0.625rem; accent-color: var(--ink); }
+#view-defense > .admin-card:not([data-tab], .admin-detail) { margin-top: 2.5rem; }
+#view-defense .portal-tabs { margin-top: 1.5rem; }
+#view-defense .admin-list li > span { display: block; }
+#view-defense .admin-list > li > .admin-row:last-child:not(:first-child) { padding: 0 0.5rem 0.875rem; }
+.defense-now button { min-height: 3.25rem; }

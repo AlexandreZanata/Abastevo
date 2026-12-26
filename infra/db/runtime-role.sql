@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000502. Relations: 554 granted, 7 without access.
--- Sequences: 8. Explicit functions: 14.
+-- Schema version: 000502. Relations: 560 granted, 7 without access.
+-- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -170,6 +170,12 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.contributor_github_links TO :"runti
 GRANT SELECT, INSERT, DELETE ON TABLE public.contributor_links TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.contributor_profile_edits TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.contributor_profiles TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_ai_spending TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_incidents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_instances TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.defense_keeper TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.defense_orders TO :"runtime_role";
+GRANT SELECT, UPDATE ON TABLE public.defense_settings TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.directory_access_points TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.directory_identifiers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.directory_location_revisions TO :"runtime_role";
@@ -633,6 +639,7 @@ GRANT USAGE ON SEQUENCE public.account_key_admission_events_id_seq TO :"runtime_
 GRANT USAGE ON SEQUENCE public.admin_audit_events_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_activations_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_control_events_id_seq TO :"runtime_role";
+GRANT USAGE ON SEQUENCE public.defense_orders_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.helpdesk_report_number TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";

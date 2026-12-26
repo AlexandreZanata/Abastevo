@@ -245,6 +245,10 @@ unsafe combinations; staging and production require an explicit DSN.
   [Abastevo Coins](../docs/product/community/coins.md)),
   `ANPFUEL_HELPDESK_ENABLED` (default off; API only, needs R2;
   [release steps](../docs/operations/backup.md#before-turning-help-reports-on)),
+  `ANPFUEL_DEFENSE_{MODE,POLICY,EXEMPT}` (mode default off, for API and worker;
+  policy and exemptions for the API) and, for the worker only,
+  `ANPFUEL_DEFENSE_AI_{PROVIDERS,KEY,KEY_2}` and `ANPFUEL_MONITORING_WEBHOOK`
+  ([active defence](../docs/operations/active-defense.md)),
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
   the database),

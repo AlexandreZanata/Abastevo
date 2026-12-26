@@ -146,6 +146,16 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/helpdesk/reports/{id}/close":              HelpdeskReply,
 	"POST /v1/admin/helpdesk/files/{id}/open":                 HelpdeskRead,
 	"GET /v1/admin/helpdesk/files/{id}/content":               HelpdeskRead,
+	"GET /v1/admin/defense":                                   OwnerOnly,
+	"GET /v1/admin/defense/incidents":                         OwnerOnly,
+	"GET /v1/admin/defense/incidents/{id}":                    OwnerOnly,
+	"POST /v1/admin/defense/settings":                         OwnerOnly,
+	"POST /v1/admin/defense/incidents/{id}/approve":           OwnerOnly,
+	"POST /v1/admin/defense/incidents/{id}/diagnose":          OwnerOnly,
+	"POST /v1/admin/defense/incidents/{id}/verdict":           OwnerOnly,
+	"POST /v1/admin/defense/clients/{id}/release":             OwnerOnly,
+	"POST /v1/admin/defense/release-all":                      OwnerOnly,
+	"POST /v1/admin/defense/tests":                            OwnerOnly,
 }
 
 // Routes lists every route of the table.

@@ -278,6 +278,13 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance and take a place in their room.
 	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
+	// The defence sees what the cache did not answer, the refusals of the next
+	// limits included (B-BR-DEF, ADR-036).
+	defense := newActiveDefense(cfg.Defense, logger, clientIP, regions.Lookup)
+	if err := defense.measure(metricsReg); err != nil {
+		return err
+	}
+	router.Use(defense.middleware)
 	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
 	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
 	// Innermost, so that it names the slow routes and not those that queued
@@ -329,6 +336,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	primaryPool := rawPool // of both servers
 	if cfg.UsageDatabaseURL != "" {
 		// The own database may be a standby, which cannot store the counts.
 		counters, err := database.Open(context.Background(), cfg.UsageDatabaseURL, database.CounterOptions())
@@ -336,7 +344,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return err
 		}
 		defer counters.Close()
-		usageRecorder.Store = usageadapters.Store{Pool: counters.Underlying()}
+		primaryPool = counters.Underlying()
+		usageRecorder.Store = usageadapters.Store{Pool: primaryPool}
 	}
 	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
@@ -717,7 +726,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	accounthttp.Handler{
-		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
+		Created: func(r *http.Request) { traffic.AccountCreated(r); defense.accountMade(r) }, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
 		RecoveryBudget: accountRecoveryBudget.Spend,
 	}.RegisterRoutes(router)
@@ -1280,7 +1289,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			screens.Documents = claimdocuments.Storage{Config: cfg.R2}
 		}
 		addCoinReviews(&screens, coins, pool.Underlying(), cfg.R2)
-		adminSurface.Pending = screens.Pending()
+		adminSurface.Pending = append(screens.Pending(), defense.pending(pool.Underlying()))
 		adminSurface.RegisterRoutes(router)
 		screens.RegisterRoutes(router)
 		if err := enterprisesuite.RegisterAdmin(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, Pool: pool.Underlying()}, adminSurface); err != nil {
@@ -1312,6 +1321,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)
 			registerHelpdeskAdmin(g, cfg, pool.Underlying(), adminSurface, helpdesk, notificationsStore)
+			defense.registerAdmin(g, cfg.Defense, pool.Underlying(), adminSurface)
 			if cfg.ForumEnabled {
 				forumAdmin.RegisterRoutes(g)
 			}
@@ -1989,6 +1999,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		defer close(usageDone)
 		usageRecorder.Run(usageCtx, time.Minute)
 	}()
+	go defense.run(ctx, primaryPool, rawPool)
 	err = server.Run(ctx)
 	stopUsage()
 	<-usageDone

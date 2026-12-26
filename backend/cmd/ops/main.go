@@ -17,6 +17,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/defense/adapters/local"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
@@ -71,6 +72,8 @@ func run(args []string, getenv func(string) string) error {
 		return runAPI(args[1:], getenv, os.Stdout)
 	case "enterprise":
 		return runEnterprise(args[1:], getenv, os.Stdout)
+	case "defense":
+		return runDefense(context.Background(), args[1:], local.Path(), os.Stdout)
 	case "-h", "-help", "--help", "help":
 		return errors.New(usage)
 	default:
@@ -119,6 +122,7 @@ const usage = `usage:
   ops api health [--operator <id>]
   ops api grant-pilot --workspace <uuid> --plan <plan> --until <RFC3339> [--operator <id>]
   ops api suspend|restore --workspace <uuid> [--operator <id>]
+  ops defense stop|status|clients  (in the container of the API; needs no database)
   ops enterprise pending
   ops enterprise capability show --org <uuid> --capability organizations [--operator <uuid>]
   ops enterprise capability set --org <uuid> --capability organizations --enabled|--disabled

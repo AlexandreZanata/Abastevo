@@ -307,6 +307,46 @@ no session is opened. The person's own state and changes are under
 `/v1/admin/second-factor`; steps in
 [the runbook](../operations/backoffice-second-factor.md).
 
+### Defence
+
+The area **Defesa** (`/admin/defense/`) shows and controls the
+[active defence](../security/active-defense.md). What the defence itself may do
+is in `B-BR-DEF-*`; these are the rules of the screen.
+
+- **BO-80** Only the owner opens it and reads or writes `/v1/admin/defense*`. No
+  role can receive it.
+- **BO-81** The first line answers "is somebody watching?" with one of: `Vigiando`,
+  `Desligada`, `Desligada, sem confirmação`, `Desligando`,
+  `Esperando a confirmação`, `Parada`, `Parada em um servidor`, `Sem notícias`. Its
+  words come from the mode in force on each server, never from the one chosen. A
+  server that stopped reporting is never shown as calm, and is named also when the
+  defence is off. While it may still hold somebody, the page does not say that
+  nobody is slowed.
+- **BO-82** What was asked and what each server confirmed are two different things.
+  After an order the page reads again for one minute and shows the real answer of
+  each server, a refusal included; without one it says that nobody confirmed. It
+  never reads on a standing timer. A new reading keeps what the owner marked.
+- **BO-83** `Parar tudo` is on every tab. It asks one question, needs no reason
+  typed, and ends every measure on both servers. It never waits for another
+  order, nor for a reading of the page; any other order that could not go out says
+  so.
+- **BO-84** A mode above what the servers allow is shown, disabled, with the reason.
+  The words of `Agir` name the rules that the policy of the servers lets act
+  alone.
+- **BO-85** An incident shows the counts first. The answer of the AI comes after
+  them, is called a guess, has no percentage and uses only our words.
+- **BO-86** An approval lists the connections that the owner saw and slows only the
+  marked ones. One that shows up later, or that was released, is not marked by
+  itself. The screen says
+  that many people can share one connection.
+- **BO-87** A connection has a random name. The screen never shows an address, an
+  account or a text of a request, and says what it cannot see.
+- **BO-88** The owner may judge an incident as `Ataque de verdade` or `Alarme falso`.
+  That measures the defence and changes no measure.
+- **BO-89** Every order writes the audit with its reason. The AI area shows what was
+  spent against each ceiling. The switch of the AI never changes the mode, and the
+  mode never changes the switch of the AI.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
@@ -326,3 +366,4 @@ no session is opened. The person's own state and changes are under
 | BUC-BO-13 | Anyone in the team | Starts an enrolment with their key, keeps the recovery codes, adds the secret to the authenticator, confirms with a code | wrong code refused, too many 429 |
 | BUC-BO-14 | Anyone in the team | Disables their own second factor with a code | wrong code refused |
 | BUC-BO-15 | Operator | Resets the second factor of a person who lost the authenticator and the recovery codes | nobody enrolled: nothing changes |
+| BUC-BO-16 | Owner | Sees an alert of the defence, reads the incident, slows or releases a connection, changes the mode or stops everything | screen older than the last change 409, incident over 409, mode above the ceiling 400 |

@@ -109,6 +109,13 @@
   background: var(--portal-black); color: var(--portal-white);
 }
 .portal > .portal-nav { grid-column: 1; }
+/* The black column goes on below the menu to the end of a page taller than it. */
+@media screen and (min-width: 60.01rem) {
+  .portal:has(> .portal-nav:not([hidden])) {
+    background-image: linear-gradient(var(--portal-black), var(--portal-black));
+    background-repeat: repeat-y; background-size: var(--portal-menu-width) 100%;
+  }
+}
 .portal-group { margin: 0 0 .75rem; }
 .portal-group:not(:has(a:not([hidden]))) { display: none; }
 .portal-group > p { margin: 1rem 0 .375rem; padding: 0 .75rem; color: var(--portal-quiet); font: 600 .875rem/1.4 var(--font-sans); }

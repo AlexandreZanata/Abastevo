@@ -25,6 +25,7 @@ import { CompaniesView, PILOTS_PATH } from './companies.js';
 import { MODERATION_PATH, ModerationView } from './moderation.js';
 import { ClaimsView } from './claims.js';
 import { COINS_PATH, CoinsView } from './coins.js';
+import { DEFENSE_PATH, DefenseView } from './defense.js';
 import { HELPDESK_PATH, HelpdeskView } from './helpdesk.js';
 import { TEAM_PATH, TeamView } from './team.js';
 import { SECURITY_PATH, SecurityView } from './security.js';
@@ -70,6 +71,7 @@ const companiesView = new CompaniesView(api, allows);
 const moderationView = new ModerationView(api);
 const claimsView = new ClaimsView(api, allows);
 const coinsView = new CoinsView(api, allows);
+const defenseView = new DefenseView(api);
 const teamView = new TeamView(api);
 const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
@@ -97,6 +99,7 @@ const ROUTE_NEEDS: Record<string, string | string[]> = {
   [SOURCES_PATH]: 'sources.read',
   [TEAM_PATH]: 'owner',
   [INDICATORS_PATH]: 'owner',
+  [DEFENSE_PATH]: 'owner',
   [AFFILIATES_PATH]: 'owner',
 };
 const SECTION_NEEDS: Record<string, string> = {
@@ -132,6 +135,7 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [MODERATION_PATH]: ['view-moderation', () => moderationView.load()],
   [HELPDESK_PATH]: ['view-helpdesk', () => helpdeskView.load()],
   [COINS_PATH]: ['view-coins', () => coinsView.load()],
+  [DEFENSE_PATH]: ['view-defense', () => defenseView.load()],
   [TEAM_PATH]: ['view-team', () => void teamView.load()],
   [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
   [SUPPORT_PATH]: ['view-support'],
@@ -184,7 +188,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-sources', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk', 'view-security']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-sources', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-defense', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk', 'view-security']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -222,7 +226,7 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, teamView, overviewView, indicatorsView, affiliateView, agendaView, helpdeskView, securityView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, defenseView, teamView, overviewView, indicatorsView, affiliateView, agendaView, helpdeskView, securityView]) view.leave();
   clearAccounts();
   if (api.hasSession() && !opens(window.location.pathname)) {
     window.history.replaceState({}, '', OVERVIEW_PATH);

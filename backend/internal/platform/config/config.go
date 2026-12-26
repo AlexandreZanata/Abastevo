@@ -338,6 +338,8 @@ type Config struct {
 	GoogleSignIn GoogleSignInConfig
 	// ConsensusShadow turns the worker's consensus-v3 measurement on.
 	ConsensusShadow bool
+	// Defense configures the active defence, off by default (ADR-036).
+	Defense Defense
 }
 
 // LogValue renders Config for slog without secrets: the DSN never appears,
@@ -379,6 +381,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Any("store_billing", c.StoreBilling.logValue()),
 		slog.Any("rewarded_ads", c.RewardedAds.logValue()),
 		slog.Bool("push_configured", c.Push.Configured()),
+		slog.String("defense_mode", c.Defense.Mode),
 	)
 }
 
@@ -646,6 +649,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	cfg.AlertEvaluationEnabled = alerts
+	cfg.Defense = loadDefense(getenv)
 	cfg.PriceRankingEnabled = true
 	if raw, present := getenv(keyPriceRankingEnabled); present {
 		enabled, err := strconv.ParseBool(raw)

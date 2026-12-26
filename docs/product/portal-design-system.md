@@ -30,7 +30,8 @@ them grows into a work area with more than one page, it takes this frame.
   its icon, in short groups. More than that go into folding groups that carry
   the icon; the group of the open page is the only one open. A link the
   person may not open is `hidden`, and an empty group disappears. The menu is
-  a courtesy: the server still refuses.
+  a courtesy: the server still refuses. Its black column reaches the end of
+  the page, also when the page is taller than the window.
 - **B-BR-PORTAL-03 Search.** One field finds every section, action, filter,
   list and number of the portal, at any depth. It reads the pages once, before
   any record arrives. It sends, stores and logs nothing. It never offers what

@@ -4,7 +4,7 @@ Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
 accounts, grants and staff roles, contributors, station lookup, the visits of
 [Abastevo Coins](../docs/product/community/coins.md) that wait for a person, forum and its agenda, audit,
 the [help reports](../docs/product/helpdesk.md) of app accounts,
-the daily usage funnel, the state of the data sources, the owner's indicators, the
+the daily usage funnel, the state of the data sources, the owner's indicators, the [active defence](../docs/security/active-defense.md), the
 [Pauta affiliate panel](../docs/product/pauta-affiliates.md), the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
 calls only same-origin relative `/v1/...` paths (`/v1/admin/*` plus public
@@ -22,6 +22,7 @@ station lookups). It is not the company app
 | `src/pilots.ts` | Companies waiting for the pilot and their approval, cleared when the view closes. |
 | `src/stations.ts` | Directory facts of one station. |
 | `src/coins.ts` | Moedas: queue, photo and decision of coin visits, the account in the program and the totals. The photo is drawn on a canvas and has no address. |
+| `src/defense.ts`, `src/defensewords.ts` | Defesa (owner only): state of the [active defence](../docs/security/active-defense.md), mode, incidents, measures, AI spending and notices, and the Portuguese words of the codes that the server sends. After an order it reads again for one minute, never on a standing timer. |
 | `src/helpdesk.ts` | Chamados: queue by state, one report with diagnostics, messages and attachments, and the answers. An attachment is pointed at only after its audited opening. |
 | `src/helpdeskparts.ts` | What the two views of Chamados, Conversa and Protocolo, are made of. One page serves both; the style sheet tells them apart. |
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |

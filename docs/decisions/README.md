@@ -33,5 +33,6 @@ supersedes it, never by editing history.
 | [032](032-second-server-as-a-live-follower.md) | A second server as a live follower of the first |
 | [033](033-abastevo-coins.md) | Abastevo Coins: Premium days for useful price visits, never trust |
 | [034](034-android-main-is-the-base-of-the-ios-app.md) | Android on `main` is the base of the iPhone app, with a register and a check |
+| [036](036-active-defense.md) | Active defence: rules contain, AI only explains, the owner chooses the mode |
 
 Enterprise-suite decisions are recorded in [enterprise/decisions.md](../enterprise/decisions.md).

@@ -1440,3 +1440,13 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/defense
+    schema: db/migrations/000491_defense.sql
+    gen:
+      go:
+        package: defense
+        out: db/queries/defense
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
